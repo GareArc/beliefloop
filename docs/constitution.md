@@ -1,0 +1,46 @@
+# Constitution
+
+The small set of rules that constrain every design and implementation decision. Section numbers (§) refer to the spec in [product.md](product.md). Changing anything here needs human approval.
+
+## Product invariants
+
+These are the design baseline. Challenge one when you have evidence it is wrong. Never change one silently.
+
+1. **Belief is the only cognitive atom.** Observations, assertions and inferences share one Belief model (subject, aspect, claim, scope, plus kind, state, revision, basis). Insights, risks, gaps, exceptions and intents are Beliefs or output interactions, never new knowledge types. (§2.1, §2.3, §3.1)
+2. **Belief Space is the only canonical record of cognition.** Everything else that holds cognitive content is derived from it. (§2.6)
+3. **Observed World and Believed World are two views of one system,** not two data models or two databases. (§4.1)
+4. **The system surfaces gaps. It does not force them closed.** A gap can be a real omission, a known exception, a changed intent, stale understanding, or missing evidence. People with standing decide. Changing a Belief never means reality changed; only new evidence updates observations. (§4.2, §9.4)
+5. **Interpreter and Investigator are distinct, replaceable roles.** They share only the Proposal and reference contracts. Neither writes to Belief Space directly; all writes go through the Lifecycle Manager. (§5.2, §6)
+6. **Memory Projections are replaceable and rebuildable.** Replacing one must not change any Belief ID, revision, or basis. A projection hit that cannot be mapped to a real Belief revision is not a valid premise. (§7.2)
+7. **Every judgment is grounded.** It cites real sources and exact Belief revisions (`B-014@2`), recorded at the time of the run. Historical records keep their original revisions. (§2.4, §10.2)
+8. **Feedback must change later judgments for real.** Learning means persisted Belief changes that a later, unseen run actually retrieves and uses. A status colour or "learning complete" message is not learning. Confirmed exceptions stay scoped and never become global ignore rules. (§4.3, §8.3, §9.5)
+9. **No fake cognition.** Inputs, trigger method, event order, owner mapping and visuals may be fixed. Conclusions, matched Beliefs, basis, feedback-driven changes and later reuse may not. Replays and mock-ups are labelled as such. (§11.1)
+
+## Engineering principles
+
+1. **Every addition earns its place.** A new persistent entity, field, enum, relation, service or workflow names the acceptance criterion (C1–C12, §11.3) it serves. Future flexibility is not a reason. (§12)
+2. **Simplest vertical slice first.** One process, plain functions, small persistence, one simple projection. No microservices, plugin registries, schedulers, or multi-framework integration in the POC. (§11.1)
+3. **Contracts before parallel work.** Shared boundaries are expressed as executable types, schemas and contract tests where practical, not prose alone. A contract change needs its owner's review.
+4. **Trace is written at execution time.** Never ask a model to reconstruct sources or reasoning for display after the fact. (§10.2)
+5. **History is append-only.** Revisions are never overwritten. Retire instead of delete. (§5.1)
+6. **Acceptance criteria are fixed targets.** Agents may propose new or stronger tests. Nobody weakens an approved criterion to get a pass. Do not adjust a prompt, seed, or sample after a bad eval result to make it pass. (§11.3)
+7. **Done means verified.** Report the commands you ran, their actual output, and known limits. "It compiles" and "the agent says it works" are not evidence.
+8. **Authorized, sanitized material only.** Source permissions carry through to Trace and Belief Inspector. (§1.1, §10.2)
+
+## How intent and implementation evolve
+
+The spec is a living spec. Engineering findings may change it, through this process:
+
+1. Explain the problem and the evidence.
+2. Propose a revision.
+3. Get human approval if it changes product intent, an invariant, an acceptance criterion, or a shared contract.
+4. Update the spec, contract, implementation and tests together.
+
+Never rewrite intent to match what the code happens to do.
+
+## How project knowledge is kept
+
+- **Update in place.** Each fact has one home. When it changes, edit that home and delete what it replaces. Git history keeps the past.
+- **Working artifacts are temporary.** Plans, task specs and handoff notes live in issues and PRs and are not committed. Keep one only if it holds information with no better home.
+- **Decision records are rare.** Write one in `docs/decisions/` only when all three hold: reversing it would be costly; the reason cannot be read from the code; and there was a real trade-off between reasonable options. Search for an existing record first. When a decision changes, edit or supersede its record and remove obsolete guidance elsewhere. Format: Context, Decision, Rationale, and Consequences if they matter.
+- **Checks where possible, review where not.** Deterministic checks run in CI. Semantic consistency needs the context-review skill and human judgment; no tool guarantees it.

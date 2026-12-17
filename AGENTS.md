@@ -1,0 +1,80 @@
+# BeliefLoop: agent guide
+
+BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
+
+**Current status: bootstrap.** No stack, code, or contracts exist yet. Open decisions are listed in [docs/architecture.md](docs/architecture.md).
+
+## Governing documents
+
+Read only what the task needs, in this order.
+
+| Document | What it holds | Who may change it |
+|---|---|---|
+| [docs/product.md](docs/product.md) | Canonical product and system spec v0.3 (Chinese). Intended behaviour and POC acceptance C1–C12. | Human approval |
+| [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
+| [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
+| [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
+| `contracts/` (not yet created) | Executable shared contracts. | Contract owner review |
+| `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
+
+Spec map for quick lookup: §1 motivation and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 run protocol, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent work contract.
+
+If you are new here, you should be able to answer the five questions in spec §12 before designing anything.
+
+## Workflow
+
+Discover context → clarify objective → define scope and acceptance → design the minimal implementation → implement, verify, refine → review → merge and maintain context.
+
+Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that folder directly. Claude Code reads it through the `.claude/skills` symlink.
+
+| Skill | Use it to |
+|---|---|
+| [specify](.agents/skills/specify/SKILL.md) | Turn a request into a scoped task with acceptance criteria. Challenge assumptions. |
+| [implement](.agents/skills/implement/SKILL.md) | Build an approved task and prove it works. |
+| [review](.agents/skills/review/SKILL.md) | Check a change against intent, invariants, contracts and acceptance. |
+| [context-review](.agents/skills/context-review/SKILL.md) | Find obsolete, duplicated, contradictory or missing guidance. |
+| [handoff](.agents/skills/handoff/SKILL.md) | Pass working context to another agent or session. |
+
+## Build, test, verify
+
+| Command | What it checks |
+|---|---|
+| `python3 scripts/check_docs.py` | Relative doc links, CLAUDE.md imports, skill frontmatter, size budget of this file. |
+
+Product build and test commands do not exist yet. Add them here when the stack is chosen.
+
+Verification has four levels: unit tests, contract tests, cognitive evals, integration scenarios. A task is done when its acceptance criteria pass with evidence you actually ran, not when the code compiles.
+
+## Needs human approval first
+
+- Changing product intent, an invariant, or an acceptance criterion.
+- Changing a shared contract (its owner reviews it).
+- Adding a persistent domain entity, field, enum, relation, service, or workflow. Name the acceptance criterion it serves (spec §12).
+- Adding a runtime service, datastore, or infrastructure component.
+- Adding real internal material (code, docs, people, data) as fixtures. The POC uses authorized, sanitized samples.
+- Pushing to `main`, force-pushing, deleting branches, or posting anything outside this repo.
+
+## Where context lives
+
+- **Active context:** the governing documents above and the code. Keep them short and current.
+- **Working context:** GitHub issues and pull requests. Do not commit plans, task specs, or handoff notes.
+- **Historical context:** git history, closed issues, merged PRs. Do not load by default.
+
+Do not assume another agent or person has seen your conversation. Everything durable goes into the repo or a GitHub issue or PR.
+
+## When information conflicts
+
+- The spec says what is intended. The code says what actually happens. When they disagree, investigate and raise it. Do not quietly change either side.
+- `docs/product.md` and `docs/constitution.md` win over every other document. If those two disagree, stop and ask.
+- A failing acceptance test never authorizes weakening the criterion.
+- If you disagree with a decision or instruction, say what is wrong, the evidence, the consequence, and what you recommend.
+
+## Keeping context current
+
+For every meaningful change, check whether it affects product intent, terminology, architecture, shared contracts, engineering constraints, or acceptance criteria. Update only what it affects, in the same PR. If nothing durable changed, write nothing. The PR template asks this.
+
+Repeated agent mistakes are a signal that the repo is missing a constraint, test, or explanation. Fix the repo, not just the instance.
+
+## Branches
+
+One branch or worktree per task. Merge through a PR. Before merging, rebase onto the latest `main` and rerun the checks against current contracts.
