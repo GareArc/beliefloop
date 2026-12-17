@@ -21,6 +21,10 @@ Spec map for quick lookup: §1 motivation and the five-step test, §2 Belief mod
 
 If you are new here, you should be able to answer the five questions in spec §12 before designing anything.
 
+## Session roles
+
+Choose an optional working mode when useful: Product Partner, Principal Engineer, Implementation Engineer, Verification Engineer, or Integration Lead. See [docs/roles.md](docs/roles.md) for responsibilities, boundaries and expected outputs. These are collaboration roles, not product runtime roles. All use the same governing documents; no independent role memory or mandatory session allocation is required. The role does not grant approval authority.
+
 ## Workflow
 
 Discover context → clarify objective → define scope and acceptance → design the minimal implementation → implement, verify, refine → review → merge and maintain context.
