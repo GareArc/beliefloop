@@ -33,13 +33,14 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 ## Architecture
 
 <p align="center">
-  <img src="./assets/brand/architecture.svg" alt="Signals such as PRs and docs reach the Provider, which keeps the original files in the SourceStore and sends candidate Beliefs to the Lifecycle Manager. The Lifecycle Manager is the only writer to the Belief Space. Projections index the Belief Space for the Cognitive Interface, which the Investigator and Dream use to read. Both send changes back through the Lifecycle Manager. The Investigator sends findings to the Review Board, and human feedback returns as a new signal." width="820">
+  <img src="./assets/brand/architecture.svg" alt="Belief Space sits in the center. Above it, PRs, docs and feedback arrive as signals to Providers, which keep raw sources in the SourceStore and send changes to the Lifecycle Manager, the only writer to Belief Space. Below it, Memory Projections feed the Cognitive Interface, which Investigator and Dream read from. Both send their changes back through the Lifecycle Manager. Investigator sends findings to the Cognitive Board, and feedback returns as new signals." width="680">
 </p>
 
-- **Provider** takes in PRs, docs and human feedback. It keeps the original files in the **SourceStore** and turns them into candidate Beliefs.
+- **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They keep the original files in the **SourceStore**.
 - **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
-- **Investigator** looks for gaps and sends them to the **Review Board**, which asks the right person. **Dream** tidies the Beliefs in the background, merging duplicates and retiring stale ones.
-- Both read through the **Cognitive Interface**, which can sit on more than one search index.
+- **Memory Projections** index the Belief Space. **Investigator** and **Dream** read it through the **Cognitive Interface**.
+- **Investigator** looks for gaps and posts them to the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
+- **Dream** tidies the Beliefs in the background, merging duplicates and retiring stale ones.
 
 Details are in [docs/architecture.md](docs/architecture.md).
 
