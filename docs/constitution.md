@@ -1,6 +1,6 @@
 # Constitution
 
-The small set of rules that constrain every design and implementation decision. Section numbers (§) refer to the spec in [product.md](product.md). Changing anything here needs human approval.
+The small set of rules that constrain every design and implementation decision. Section numbers (§) refer to the product design rationale in [product.md](product.md). Changing anything here needs human approval.
 
 ## Product invariants
 
@@ -33,12 +33,12 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 
 ## How intent and implementation evolve
 
-The spec is a living spec. Engineering findings may change it, through this process:
+The product design baseline is a living record of intent and rationale, separate from concrete implementation specs and executable contracts. Engineering findings may change it through this process:
 
 1. Explain the problem and the evidence.
 2. Propose a revision.
 3. Get human approval if it changes product intent, an invariant, an acceptance criterion, or a shared contract.
-4. Update the spec, contract, implementation and tests together.
+4. Update the affected product design, implementation spec/contract, code and tests together.
 
 Never rewrite intent to match what the code happens to do.
 
