@@ -10,7 +10,7 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 2. **Belief Space is the only canonical record of cognition.** Everything else that holds cognitive content is derived from it. (§2.6)
 3. **Observed World and Believed World are two views of one system,** not two data models or two databases. (§4.1)
 4. **The system surfaces gaps. It does not force them closed.** A gap can be a real omission, a known exception, a changed intent, stale understanding, or missing evidence. People with standing decide. Changing a Belief never means reality changed; only new evidence updates observations. (§4.2, §9.4)
-5. **Provider (with Interpreter), Investigator and Dream are distinct, replaceable roles.** They share mutation/reference contracts, not implementation. All canonical writes go through the Lifecycle Manager. (§5.2, §6)
+5. **Provider (with Interpreter), Investigator and Dream are distinct, replaceable roles.** They share mutation/reference contracts and owner-provided capabilities, not role-specific reasoning implementations. All canonical writes go through the Lifecycle Manager. (§5.2, §6)
 6. **Memory Projections are replaceable and rebuildable.** Replacing one must not change any Belief ID, revision, or basis. A projection hit that cannot be mapped to a real Belief revision is not a valid premise. (§7.2)
 7. **Every judgment is grounded.** It cites real sources and exact Belief revisions (`B-014@2`), recorded at the time of the run. Historical records keep their original revisions. (§2.4, §10.2)
 8. **Feedback must change later judgments for real.** Learning means persisted Belief changes that a later, unseen run actually retrieves and uses. A status colour or "learning complete" message is not learning. Confirmed exceptions stay scoped and never become global ignore rules. (§4.3, §8.3, §9.5)
@@ -30,6 +30,9 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 6. **Acceptance criteria are fixed targets.** Agents may propose new or stronger tests. Nobody weakens an approved criterion to get a pass. Do not adjust a prompt, seed, or sample after a bad eval result to make it pass. (§11.3)
 7. **Done means verified.** Report the commands you ran, their actual output, and known limits. "It compiles" and "the agent says it works" are not evidence.
 8. **Authorized, sanitized material only.** Source permissions carry through to Trace and Belief Inspector. (§1.1, §10.2)
+9. **One home for domain semantics and behavior.** Apply pragmatic DDD in a modular monolith: each domain invariant and capability has one owner. Reuse its public application interface; never copy a schema, validator, business rule, service or repository that already implements the same semantics. Discover existing contracts and capabilities before adding one. Coincidentally similar code with different domain intent need not share an abstraction.
+10. **One executable contract definition.** Derive types, validation, tool schemas and client representations from the canonical schema where practical. No manually maintained competing definitions or generated artifacts treated as separate authorities. Shared kernel/utilities stay small, stable and domain-neutral; domain-specific shared behavior stays with its owner.
+11. **Encapsulation and dependency inversion.** Call public contracts/ports, never another module's internal files, database tables or adapters. Compose concrete dependencies at the composition root. Keep framework/driver/vendor details at the edges. Module boundaries are logical, not separate deployables. Add inexpensive import/contract checks when implementation exists; avoid empty layers and premature abstractions.
 
 ## How intent and implementation evolve
 
