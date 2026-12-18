@@ -1,0 +1,23 @@
+/* BeliefLoop landing-page marketing palette, version 14.
+ * Not the application UI, component library, or product requirements. */
+:root {
+  --bg: #f8fafc;
+  --paper: #fff;
+  --ink: #17243a;
+  --muted: #64748b;
+  --line: #dce3ec;
+  --blue: #4f79bc;
+  --purple: #8a67c3;
+  --amber: #b27520;
+  --pale: #f3effb;
+
+  --logo-blue: #638bc7;
+  --logo-purple: #9675c9;
+  --logo-diamond: #8562b8;
+  --inferred-green: #407d70;
+  --inferred-accent: #6fae9e;
+  --retired-gray: #818b9d;
+
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
