@@ -30,6 +30,20 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 - **Believed World:** what the organization understands and intends, stored as small, sourced statements called *Beliefs*.
 - When the two don't match, BeliefLoop **asks a person**. Their answer updates the Beliefs, and the next check uses it.
 
+## Architecture
+
+<p align="center">
+  <img src="./assets/brand/architecture.svg" alt="Belief Space sits in the center. Above it, PRs, docs and feedback arrive as signals to Providers, which keep raw sources in the SourceStore and send changes to the Lifecycle Manager, the only writer to Belief Space. Below it, Memory Projections feed the Cognitive Interface, which Investigator and Dream read from. Both send their changes back through the Lifecycle Manager. Investigator sends findings to the Cognitive Board, and feedback returns as new signals." width="680">
+</p>
+
+- **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They keep the original files in the **SourceStore**.
+- **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
+- **Memory Projections** index the Belief Space. **Investigator** and **Dream** read it through the **Cognitive Interface**.
+- **Investigator** looks for gaps and posts them to the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
+- **Dream** tidies the Beliefs in the background, merging duplicates and retiring stale ones.
+
+Details are in [docs/architecture.md](docs/architecture.md).
+
 ## Getting started
 
 New to the project? Read these in order.
