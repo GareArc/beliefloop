@@ -256,18 +256,7 @@ Retired 默认不进入活跃检索；显式历史检索与 exact revision 查�
 
 ### 5.2 Belief Mutation Protocol
 
-所有 Provider、Investigator、Dream 都提交同一种 Mutation Batch；只有 Lifecycle Manager 有 canonical 写权限。示意契约（字段拼写由 executable contract 决定）：
-
-```text
-MutationBatch = { operationId, actor, rootId, causeId, mutations[] }
-Mutation =
-  Create(candidate)
-  | Revise(id, expectedRevision, candidate)
-  | Retire(id, expectedRevision, reason)
-Commit = { operationId, watermark, changedRevisionRefs[] }
-```
-
-验证 schema、授权、来源存在和 exact premise refs、不可产生环形依据、预期版本；同批全成功或全失败。写入 revisions、更新 heads、分配 workspace 内单调递增 commit watermark、写 durable change/outbox 事件在同一事务。相同 operationId 重试返回原结果而非重复写；版本冲突返回现有 revision，调用者重新读取、重新判断（有界重试），不自动覆盖。并行 Create 可产生语义重复，不依赖 LLM 去做全局唯一性，交给 Dream；结构 ID 唯一。无事件不代表成功，拒绝/冲突可观察并留痕。已经明确的人类声明不应由 Agent 擅自改写为另一个意图；新观测、推断、反馈分别保留，必要时发 Review。Lifecycle Manager 不做语义去重、推理或真伪裁决。
+所有 Provider、Investigator、Dream 都提交同一种 Mutation Batch；只有 Lifecycle Manager 有 canonical 写权限。修订不可改写；预期版本保护、原子提交、幂等重试、持久有序变更保障并行认知活动安全。冲突由调用者重新读取和判断，不自动覆盖；Lifecycle Manager 不做语义去重、推理或真伪裁决。具体输入、输出、事务与错误协议的唯一工程定义见 [Architecture — Mutation Contract](architecture.md#mutation-contract-approved-executable-contract-pending)。
 
 ---
 
@@ -278,7 +267,7 @@ Commit = { operationId, watermark, changedRevisionRefs[] }
 ### 6.1 模块职责与资产边界
 
 ```text
-Trigger → Provider [Listener → Collector → Interpreter]
+Provider [own Trigger/Listener → Collector → Interpreter]
                  ├─ raw Source → SourceStore
                  └─ Belief candidates → Lifecycle Manager ──→ Belief Space
                                             ↑                      │
@@ -293,7 +282,7 @@ Trigger → Provider [Listener → Collector → Interpreter]
                            human feedback → Feedback Provider → same write path
 ```
 
-SourceStore 保存原始资源；Belief Space 保存原子和修订。Projection 只保存派生读模型；Cognitive Interface 提供统一读能力。Investigator 探索认知和现实的差距，Dream 优化记忆本身。Runtime 负责缓冲、调度、重试、预算。所有模块可在同一进程通过普通函数、持久化小队列与显式契约连接；没有通用插件市场或独立服务要求。
+SourceStore 保存原始资源；Belief Space 保存原子和修订。Projection 只保存派生读模型；Cognitive Interface 提供统一读能力。Investigator 探索认知和现实的差距，Dream 优化记忆本身。Runtime 负责内部认知触发、缓冲和调度；Runner 管理单次实际执行。各 Provider 自己拥有外部触发，可复用 Runtime 的可靠调度。模块通过显式依赖组装，按本领域接口直接调用；详见 [Architecture](architecture.md)。
 
 ### 6.2 Provider 与 Interpreter
 
@@ -303,19 +292,9 @@ Provider 是外部信号到候选 Belief 的完整可替换单位，内部可以
 
 Investigator 围绕任务 seed，使用 Cognitive Interface 查询/扩展/核验局部认知，比较 scope、现实与意图，产出新推断、修订建议、问题和实际 Trace。一个任务可以进行多次查询；允许主动提出新问题，受任务预算约束。不全空间扫描，不要求固定领域规则。可替换为 Agent 或其他实现，输出统一 Mutation Batch 与可追溯 review。Dream 维护认知质量与活跃工作集（§8.4），不承担面向业务的主动侦查。二者独立、共享读写协议、可并行多个 worker；各自不直接改存储或彼此调用。
 
-### 6.4 最小角色契约（逻辑示意，非定稿 SDK）
+### 6.4 角色契约的工程边界
 
-| 角色 | 输入 | 输出 |
-|---|---|---|
-| Provider | Trigger、source authorization | 持久 Source refs + grounding candidates / Mutation Batch |
-| Lifecycle Manager | Mutation Batch | Commit / typed rejection (conflict, invalid, unavailable) |
-| Projection | ordered change events / rebuild snapshot | index + durable checkpoint |
-| Cognitive Interface | task scope, query, required watermark | canonical refs + optional native context, freshness |
-| Investigator | bounded investigation task, cognitive read capabilities | Mutation Batch、Trace、Review candidate（可空） |
-| Dream | bounded maintenance task, cognitive read capabilities | Mutation Batch、Trace（可空） |
-| Review & Feedback | candidate、exact revision、Trace | Review Request / feedback Source, target refs |
-
-模块不关心其他模块内部算法；统一的是输入输出及语义，不是工具的实现。Agent 不需要知道 projection 原生数据库。Investigator / Dream 输出先验证、提交，再把成功提交的 exact refs 写入 Trace 和 Review，不把未持久化建议当作已生效认知。
+具体公共读写、服务调用与运行边界以 [Architecture](architecture.md) 为准。模块不关心其他模块内部算法；统一的是共享认知读写语义，不是工具实现。Investigator / Dream 提议通过 Lifecycle Manager 提交，再以成功提交的 exact refs 关联 Trace 与 Review，不把未持久化建议当作已生效认知。
 
 ---
 
@@ -333,14 +312,7 @@ Investigation task 带 seed commit 的 required watermark。选定的必需投�
 
 ### 7.3 Cognitive Interface（统一认知读取）
 
-基础能力：`search(query, scope, limit, freshness)`、`inspect(ref)`、`read_source(sourceId, locator?)`，支持显式 history search。查询可选使用投影暴露的能力：每项具有 name、description、input schema、result contract（类似 tool calling）；例如 graph neighbors、vector similarity、temporal lookup。通过普通函数工具注册给 Agent，不依赖 MCP；日后可加 MCP adapter。能力名称和解释由开发者提供，不强制每个 projection 假装提供相同算法。
-
-```text
-ReadResult = { hits: [{ beliefRef, optionalNativeContext }],
-               projection, checkpoint, coverage, limitations }
-```
-
-统一的是可检查的引用与 freshness envelope，不强制原生 score、path、cluster 互相等价。Canonical inspect 获取准确语义、状态、basis 与权限；source read 获取授权原件。结果候选 ≠ 实际使用前提。上层 Investigator / Dream 根据任务组合能力，记录调用和采纳引用，不能直接把算法输出当事实。Projection 不产生新的 Belief，推断输出走 mutation。
+基础查询、准确 revision 检视、Source 读取及投影原生能力由 [Architecture — Cognitive Read Contract](architecture.md#cognitive-read-contract-approved-executable-contract-pending) 定义。能力名称和解释由开发者提供，Graph、Vector 等不必假装提供相同算法。统一的是可检查引用与 freshness envelope。原生 score、path、cluster 不是事实；候选不等于实际使用前提。上层选择工具、核验所见、记录实际结果和采纳引用；推断输出走 Mutation。
 
 ### 7.4 通用推理机制位于上层
 
@@ -352,16 +324,7 @@ ReadResult = { hits: [{ beliefRef, optionalNativeContext }],
 
 ### 8.1 Trigger Protocol：有界批处理
 
-外部 Source event 进入 durable buffer，达到时间窗 OR 条数触发一个 batch（例如 5 min / 20 条，仅示意）；不是要求一个 LLM 一次处理整批。按来源/对象轻量分组，Provider 产生候选、Lifecycle 提交，形成本批 changed refs。提交成功才入调查任务，支持重试和 replay。初始化、外部变化、人反馈均为有 cause 的触发；人工/计划任务可开启新的根，不必制造主动/被动两套系统。
-
-```text
-envelope: taskId, rootId, causeId, origin, seeds[], requiredWatermark, budget
-external/feedback batch → commit → group changed seeds → queue investigations
-investigation/dream commits → sync projections + mark maintenance dirty
-periodic bounded maintenance → dream candidates → mutate
-```
-
-不因任何 Belief mutation 自动递归触发同一 Investigator/Dream。Investigator 自身输出在同一 run 继续检查（计入预算），不立即排新 investigator；Dream 输出不立即排新 Dream。去重 task/operation IDs，任务数量、tool calls、重试与根 cause fanout 有界。持久的 dirty 集合允许后续 maintenance 合批，失败可观察。反馈作为新授权信号可以开启有明确原问题的重新调查。POC 单进程、一队列、一 worker 起步，可调少量 workers；横向扩展接口不要求真实集群或 swarm。
+外部事件由各 Provider 自己监听和解释，可以复用可靠缓冲/调度；Runtime 不维护外部事件到 Provider 的映射。已提交的外部变更形成调查 seed，达到时间窗 OR 数量触发调查。所有内部写入同步投影，但不无条件启动新的 Investigator 或 Dream。反馈作为新授权信号可关联原问题；Dream 周期地处理有界维护候选。具体调度、恢复、触发策略、Runner 与资源生命周期遵从 [Architecture — Runtime and Runner](architecture.md#runtime-and-runner-approved-executable-contracts-pending)。POC 单进程起步，不要求集群或 swarm。
 
 ### 8.2 Investigator：从 delta 划定搜索
 
@@ -529,29 +492,7 @@ Activity
 
 ### 10.2 最小溯源合同
 
-以下为一个真实分析运行所需的逻辑记录示意。不要求记录模型私有的完整思维链；面向用户的是实际输入与可核对依据、简明理由、替代解释和未知。执行时记录，而非在 UI 展示阶段再请模型编造来源。
-
-```json
-{
-  "run_id": "R-018",
-  "trigger_source_refs": ["E-021"],
-  "input_source_refs": ["E-021", "E-022", "E-010"],
-  "input_belief_refs": ["B-021@1", "B-022@1", "B-014@2"],
-  "used_belief_refs": ["B-021@1", "B-022@1", "B-014@2"],
-  "output_belief_refs": ["B-039@1"],
-  "rationale_summary": "两个已检查片段的字段集合不同，已有共享契约可能适用",
-  "missing_information": "EE 是否存在另一初始化路径，或该入口是既有例外",
-  "question": "这可能是同步遗漏还是有意差异？",
-  "processing_state": "completed"
-}
-```
-
-- 实际输入是模型获得的上下文，不等于它全部采用的信息。输出引用要从实际提供的来源/认知中核对；不声称这是模型的私有内部思维过程。
-- 不可用当前 revision 替换历史 run 的精确引用。保留人反馈与实际生效版本，有助于复核学习变化。
-- 来源权限延续到 Trace 与 Belief Inspector；公开演示使用示意素材，不能因为引用可点击而越权查看源文件。
-- 问题和通知只是面向人的交互，认知语义仍然由原子表达。
-
-Trace 可递归遍历 exact premise refs 到 SourceStore 原件，标记权限/不可用、去重并限制深度防循环；按需展开而不是全图展示。记录实际 tool/query 与读取 watermark、候选与最终引用；面向用户提供可复核 rationale，不要求私有思维链。
+用户需要从一条 Review 或判断追溯真实执行、已采纳的认知、实际投影读取结果和原始 Source；跨任务和反馈的历史仍连续可查。候选不等于实际使用，历史 revision 不能替换为现行版本。只显示执行时记录的实际输入、输出、简明可检查理由及未知，不要求模型私有思维链，也不重算当前 Projection 伪装历史回放。来源权限延续到 Trace 和 Belief Inspector；公开演示使用示意素材。详细记录与回放边界见 [Architecture — Instrumentation and Trace](architecture.md#instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending)。
 
 前端 P0 DoD：可检索 board-only 和 proactive 事项，区分状态与打扰等级；从两者均可溯源并提交解释；从实际候选推断能点开两份来源和一个旧 Belief 版本；能区分观察、声明、推断与未核验；能提交真实反馈、看到旧/新版本差异；能查看下一次实际复用的新版本；处理错误、历史回放与示例都有清楚标记。
 
@@ -625,7 +566,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 4. Provider / Interpreter、Investigator、Dream、Lifecycle Manager、Cognitive Interface、Memory Projections 各自负责什么，哪些实现可以被替换，哪个部分不能有独立认知事实源？
 5. 怎样通过真实前端溯源和新事件对照证明反馈被学习而非仅修改通知？
 
-未来独立的技术 Spec 及可执行契约应从本设计背景推导，而不是复制本文的逻辑示例。技术 Agent 的第一份设计应包含：最小物理数据模型与字段理由；Provider、Investigator、Dream 及共享读/写合同的纵向流程；源/认知 revision/真实分析 Trace 的保存；一个最简检索/投影实现选择与后续替换边界；两个演示场景的读写与反馈顺序；P0 验收与版本实验。
+[Architecture](architecture.md) 保存已确认的英文工程边界；后续技术 Spec 及可执行契约应从本设计背景和架构边界推导，而不是复制本文的逻辑示例。技术 Agent 的第一份设计应包含：最小物理数据模型与字段理由；Provider、Investigator、Dream 及共享读/写合同的纵向流程；源/认知 revision/真实分析 Trace 的保存；一个最简检索/投影实现选择与后续替换边界；两个演示场景的读写与反馈顺序；P0 验收与版本实验。
 
 前端 Agent 的第一份设计应围绕 Judgment → Trace → Source / Belief → Feedback → Revision → Next Judgment，说明每种状态、节点与交互所对应的真实记录，优先做一个工作台最小闭环。风格可参考主页，但不能用静态示意代替真实运行记录。
 
@@ -637,7 +578,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 |---|---|
 | Belief 是唯一认知原子，四维自然语言，开发者控制的 kind、少量 state、可追溯 revision | 具体持久化 schema、索引及模型调用格式 |
 | 两个认知视图、差异发现、人类解释、反馈实际复用 | 检索召回与精度、比较质量、触发阈值和预算 |
-| Provider（含 Interpreter）、Investigator、Dream 三个独立可替换职责，共享 Lifecycle Manager | 角色执行方式、提示词与模型/算法选择，错误及重试机制 |
+| Provider（含 Interpreter）、Investigator、Dream 三个独立可替换职责，共享 Lifecycle Manager | 具体 Provider 输入、提示词与模型/算法选择，重试持久化实现 |
 | canonical Belief Space 与可替换派生 Memory Projections、统一读取 | 具体适配器/框架、checkpoint 与重建性能 |
 | Cognitive Board + selective ask、真实可观察与溯源是 P0；差异化场景和复用实验 | 最终交互与布局、协作人手、实际日程、授权来源 |
 | 不到 20 天以 POC 验证核心命题 | 生产级多租户、权限体系、实时覆盖能力与实际业务指标 |
@@ -645,3 +586,4 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 本文保存的是当前产品意图、设计依据与 POC 验收目标，综合早期讨论、既有 BRD、逻辑架构和概念主页。已确定的逻辑语义及职责不是最终实现、运行结果或已证实的技术兼容性。后续具体 Spec 应在各任务中独立形成，引用需求的来源章节、明确可执行合同与验收条件，并通过实际验证修正设计。不要将历史讨论中未采用的方案当成当前约束。
 
 **最终验收问句：用户能否从这一次主动提出的判断，追溯系统使用的证据与认知，给出一条解释，并在下一次真正发生的分析中看见该解释准确地被学习和复用？**
+
