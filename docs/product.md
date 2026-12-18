@@ -1,10 +1,14 @@
-<!-- Canonical design baseline. Proposed POC, not implemented. Changes follow docs/constitution.md. -->
+<!-- Product intent and design rationale. Not an executable implementation spec. Changes follow docs/constitution.md. -->
 
-# BeliefLoop — Core Product & System Spec
+# BeliefLoop — Product Vision & Design Rationale
 
-**v0.4 · Canonical Agent Handoff · Hackfest POC**
+**v0.4 · 产品愿景、思考路径与 POC 设计基线**
 
-这是一份从产品动机到系统契约的完整设计基线。它与 [BeliefLoop 概念主页](https://context-radar-lab.naturaltruffle9.chatgpt.site/) 互补：主页让评审看见产品如何运转；本文让接手的工程、产品或 AI Agent 明白为什么如此设计、哪些是必须保留的原则、哪些只是待验证的实现选择。本文中的案例、ID 和代码片段均为示意，不代表已接入真实内部系统。
+这份文档的目的不是提前定义所有技术实现，而是保存 BeliefLoop 从真实问题出发、逐步推导出产品 mental model 与架构的过程。让人和 Agent 即使没有参与早期讨论，也能理解每个元素为什么存在、它解决了什么矛盾、下一步不能丢掉什么。
+
+本文是当前产品意图和 POC 验收目标的唯一设计基线；**不是最终技术 Spec，也不是已实现的系统说明。** §2–10 的字段、协议、流程描述是已经达成共识的逻辑语义及示意合同，具体 schema、API、存储、算法与实现验收将在 POC 的独立任务 Spec、可执行 contracts 和 tests 中逐步确定。不能把示意代码当作已定 API，也不能因为实现困难而静默改变产品意图。批准的约束见 [constitution.md](constitution.md)，模块和实现状态见 [architecture.md](architecture.md)。
+
+[BeliefLoop 概念主页](https://context-radar-lab.naturaltruffle9.chatgpt.site/) 负责展示概念；本仓库负责保存设计认知与后续实现。本文案例、ID 和代码片段均为示意，不代表已接入真实内部系统。
 
 ## 1. 背景：我们为什么要做 BeliefLoop？
 
@@ -18,20 +22,29 @@ Hackfest 的主题是 Work Smarter / 内部效率革命。目标是利用 Dify�
 
 下文以脱敏、简化的 Account 契约示例说明机制，不公开真实内部实现、提交、人员或数据。
 
-### 1.2 从问题推导产品方向
+### 1.2 设计演进：从跨产品差异到持续学习的认知系统
 
-| 我们观察到的问题 | 推导出的设计原则 | 在产品里的落点 |
+以下是对早期讨论的**论证路径重建**，按想法之间的因果关系排列，并非逐字聊天记录或精确日期日志。阅读时先理解左侧问题为什么必须解决，再看右侧概念；完整的当前定义在对应章节内，避免在这里另写一套 Spec。
+
+| 起点 / 思考中的关键矛盾 | 由此推导出的认知 | 最终落点与溯源 |
 |---|---|---|
-| 变化在不同团队之间传播不及时 | 仅靠人主动阅读和提问不足；系统应持续接收变化并主动发现关联 | 信号触发、主动分析、相关人员的待确认事项 |
-| 相似代码或字段差异不一定是 Bug；真实约束经常是隐含的 | 必须理解依赖、范围、产品意图和已有例外；相似度只用于找候选 | 关联检索、范围复核、证据驱动的推断 |
-| 熟悉业务的人也无法一次性列出所有隐性上下文，且记忆会变化 | 组织认知必须逐步形成；每次分析与反馈都可能贡献未来有用的认知 | Belief 资产、版本、反馈学习、后续复用 |
-| 一次 PR 触发的跨仓库分析本身并不是主要差异化 | PR 可以是入口，但分析之后留下的可追踪认知必须更有价值 | 同一套认知机制支持新差异、重复例外、意图变化和主动探索 |
-| 现有文档、规范和知识片段的粒度不一致 | 要将可被独立支持、反驳、组合和修订的内容变成稳定认知单元 | 四维自然语言 Belief；观察、声明与推断统一 |
-| 现实与现有认知有时不一致，但无法预先客观判断谁应该改 | 系统负责揭示差距，不负责无条件消除差距；让有资格的人决定 | Observed World / Believed World、Compare、Human Feedback |
-| 多种记忆、检索和推理技术可能各有所长，且未来会变 | 资产与处理实现必须解耦；角色的职责稳定，具体算法可替换 | Belief Space、Memory Projections、Cognitive Interface、Interpreter、Investigator |
-| 用户无法信任不可复核的 AI 判断或学习声明 | 每一次判断应能回到实际来源和当时的认知版本；反馈成果必须被后续判断使用 | Judgment Trace、Belief Inspector、反馈前后对照 |
+| **跨团队失配。** 依赖社区版共享服务的企业版可能没有及时获得变更信息；实际遗漏甚至会影响存量数据。 | 系统需要在新信息出现时主动发现值得追问的关联，而不是等人发现 Bug 后来提问。两个独立产品不天然需要相同规则，必须考虑依赖、业务范围和产品意图。 | Trigger、依赖产品场景（§1.1、§8.1–2、§9） |
+| **静态 PR Review 并不独特。** PR 比较可由已有工具实现；代码相似或不同也不能判断有意与无意。隐性 context 很复杂，负责人也未必能完整表述或记住。 | 真正积累的资产应该是每次观察、解释、推断形成的组织认知。系统的价值要随使用而沉淀，并能主动追问产品方向，不只是提醒代码差异。 | Belief Space、持续学习、Investigator（§1.3–4、§2、§3） |
+| **怎样形成最小单元？** 文档、spec 或单一事实陈述粒度不一致；给每种业务概念建立专有 schema 会限制泛化。 | 将 Belief 定义成一条可独立变化的 scoped claim，以 subject / aspect / claim / scope 四个自然语言维度表达。观察、声明和推断共用一个模型，kind 有限且由开发者控制。 | Belief、四维语义、Observed / Asserted / Inferred（§2.1–3） |
+| **认知也会推导认知。** 推断（如“可能缺少某项同步”）不必发明单独的 Insight 原子。仅靠关联相似度又不能证明真实冲突。 | 推断也是 Belief；组合通过可核验的 exact premises 与 source basis 表达，检索/cluster 只负责找候选，推断要复核 scope 和替代解释。 | Basis、Belief → Belief、Cluster（§2.4、§3、§9.3） |
+| **证据不能在抽取中丢失。** 文本摘要可能失真，PR 链接会变化，图片/PDF/binary 不必被转成文字。 | Source 不是新的认知原子，而是保持原件的证据载体。稳定引用与 exact revision 让每个判断可回溯；原始资源独立存于可替换的 SourceStore。 | Source、SourceStore、Trace（§2.4–6、§10） |
+| **认知与现实没有客观裁判。** Kubernetes 的 reconcile 类比启发持续循环，但主观产品意图不能被算法自动归并到所谓正确状态。 | Observed World 与 Believed World 独立变化；Compare 的任务是发现差距，不是消灭差距。人可以解释任一方向，原有观测不会被人类意图覆盖。 | Dual Loop、Human Feedback（§4、§9.4、§9.7） |
+| **反馈不是点赞按钮。** 如果只保存“已确认例外”或抽象教训，系统下一次仍答不出具体产品行为。 | 人的反馈作为新 Signal / Source 形成具体、带范围的认知，再被实际未来判断使用；置信度反映依据强度，不是重要性或绝对真伪。 | Feedback Provider、Revision、confidence、复用实验（§2.4、§4.3、§8.3、§9.5、§9.7） |
+| **谁维护同一个资产？** 新 Source 的解释与从已有认知发现关系是两种不同任务，不能强迫共享同一 Agent 实现。 | Provider（Listener / Collector / Interpreter）形成认知；Investigator 做局部发现；Dream 异步维护活跃认知。三个职责可以独立替换，任何写入必须经 Lifecycle Manager。 | 角色分工、Belief Mutation Protocol（§5、§6） |
+| **持续输入的成本。** 每条 PR 都进行 Agent 级语义预处理、全局去重和重要性评估，容易吞吐不足且过度筛选。 | 低门槛形成带来源的原子 Belief，接受低支持认知；通过 batching、异步 Dream、有限的候选集合逐步整理。保留具体独立主张，退役而非无条件删除。 | Provider、Trigger、Dream、历史 recall（§5.1、§6.2、§8.1、§8.4） |
+| **图、向量、Memory 框架各有所长。** 将认知资产绑定某个 framework 会破坏替换性；统一查询结果也不该抹掉原生工具能力。 | Belief Space 只维护 canonical cognition；派生 Memory Projections 提供各自能力，Cognitive Interface 统一 exact refs、freshness 与工具契约。 | Projections、Cognitive Interface（§2.6、§7） |
+| **持续运行与并行的边界。** 多 Provider / Investigator / Dream 同时工作，投影更新速度不一致；每次内部写入再触发自己会形成循环。 | 外部事件按时间或数量合批，调查从 changed seeds 划定范围；mutation 原子化、有版本保护和可追踪事件；projection 增量 checkpoint；内部任务有明确 cause 和预算。 | Mutation、Projection Sync、Trigger 协议（§5.2、§7.2、§8.1–2） |
+| **不是什么都要打扰人。** 未验证的发现也可能有价值；用户无法信任不可追溯的 AI 判断与“学习完成”。 | 一份 Review Request 支持可搜索的 Cognitive Board 与少量 Proactive Ask。两者都能追踪到 Belief revisions 和原始 Sources；关闭事项不等于改变认知。 | Review、Cognitive Board、Judgment Trace、工作台（§8.3、§10） |
+| **POC 必须证明持续学习，而非技术堆叠。** 一次 PR 检测、一个漂亮的知识图谱或预设结论并不能证明核心价值。 | 最小纵向闭环；用未见过的 held-out 事件验证新 revision 被实际复用；通过多场景、溯源、可替换与有界运行的验收证明机制，具体框架仍待工程验证。 | POC 验收 C1–C16、实现边界（§9.5–7、§11、§12） |
 
-这条推导链比具体工具或技术更重要。它决定了哪些模块值得投入研发，哪些模块只是可以替换的实现手段。
+这条推导链解释了为什么我们最终围绕 Belief Space 而不是 PR、图数据库或一个 Agent 设计整个产品。它不是一组永久不变的技术方案：如果新的实验证据推翻某个实现假设，应回到它试图解决的问题，提出更合适的方案，并记录依据。
+
+仓库演进中的参考节点：[PR #5](https://github.com/GareArc/beliefloop/pull/5) 将 POC 架构、运行协议和 Review 闭环收敛为 v0.4；[PR #7](https://github.com/GareArc/beliefloop/pull/7) 将可视化改为以 Belief Space 为中心，反馈与外部 Signal 同源进入 Providers。它们是已保存的决策节点，而不是完整原始讨论记录。
 
 ### 1.3 产品定义与价值
 
@@ -602,17 +615,17 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 
 ---
 
-## 12. 给实现 Agent 的工作契约
+## 12. 给实现 Agent 的设计上下文与后续 Spec 边界
 
 先对齐产品意图，再选择实现。读完本文件与主页后，应能回答这五个问题：
 
 1. 为什么一次跨仓库 PR 检查不是核心产品？真正积累下来的资产是什么？
 2. 同一个 Belief 如何表达观察、声明、假设；为什么要有四维、kind、state、revision 和依据？
 3. Observed World 与 Believed World 之间的差异为什么不一定是错，又如何通过人类反馈演进？
-4. Interpreter、Investigator、Lifecycle Manager、Cognitive Interface、Memory Projections 各自负责什么，哪些实现可以被替换，哪个部分不能有独立认知事实源？
+4. Provider / Interpreter、Investigator、Dream、Lifecycle Manager、Cognitive Interface、Memory Projections 各自负责什么，哪些实现可以被替换，哪个部分不能有独立认知事实源？
 5. 怎样通过真实前端溯源和新事件对照证明反馈被学习而非仅修改通知？
 
-技术 Agent 的第一份设计应包含：最小物理数据模型与字段理由；Provider、Investigator、Dream 及共享读/写合同的纵向流程；源/认知 revision/真实分析 Trace 的保存；一个最简检索/投影实现选择与后续替换边界；两个演示场景的读写与反馈顺序；P0 验收与版本实验。
+未来独立的技术 Spec 及可执行契约应从本设计背景推导，而不是复制本文的逻辑示例。技术 Agent 的第一份设计应包含：最小物理数据模型与字段理由；Provider、Investigator、Dream 及共享读/写合同的纵向流程；源/认知 revision/真实分析 Trace 的保存；一个最简检索/投影实现选择与后续替换边界；两个演示场景的读写与反馈顺序；P0 验收与版本实验。
 
 前端 Agent 的第一份设计应围绕 Judgment → Trace → Source / Belief → Feedback → Revision → Next Judgment，说明每种状态、节点与交互所对应的真实记录，优先做一个工作台最小闭环。风格可参考主页，但不能用静态示意代替真实运行记录。
 
@@ -629,6 +642,6 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 | Cognitive Board + selective ask、真实可观察与溯源是 P0；差异化场景和复用实验 | 最终交互与布局、协作人手、实际日程、授权来源 |
 | 不到 20 天以 POC 验证核心命题 | 生产级多租户、权限体系、实时覆盖能力与实际业务指标 |
 
-本文是当前统一的产品与系统设计来源，结合既有 BRD/Core Spec、后续讨论和概念主页，凝结为这一版。已确定的是逻辑与角色职责，不是最终实现、运行结果或已证实的技术兼容性。后续技术和产品设计应在不破坏这些约束的前提下继续验证、修订。
+本文保存的是当前产品意图、设计依据与 POC 验收目标，综合早期讨论、既有 BRD、逻辑架构和概念主页。已确定的逻辑语义及职责不是最终实现、运行结果或已证实的技术兼容性。后续具体 Spec 应在各任务中独立形成，引用需求的来源章节、明确可执行合同与验收条件，并通过实际验证修正设计。不要将历史讨论中未采用的方案当成当前约束。
 
 **最终验收问句：用户能否从这一次主动提出的判断，追溯系统使用的证据与认知，给出一条解释，并在下一次真正发生的分析中看见该解释准确地被学习和复用？**
