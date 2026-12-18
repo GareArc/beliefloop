@@ -34,6 +34,8 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 10. **One executable contract definition.** Derive types, validation, tool schemas and client representations from the canonical schema where practical. No manually maintained competing definitions or generated artifacts treated as separate authorities. Shared kernel/utilities stay small, stable and domain-neutral; domain-specific shared behavior stays with its owner.
 11. **Encapsulation and dependency inversion.** Call public contracts/ports, never another module's internal files, database tables or adapters. Compose concrete dependencies at the composition root. Keep framework/driver/vendor details at the edges. Module boundaries are logical, not separate deployables. Add inexpensive import/contract checks when implementation exists; avoid empty layers and premature abstractions.
 
+12. **Explicit lifetimes, independent execution.** Construct reusable services and shared technical dependencies in the composition root, inject factories for ephemeral resources, isolate Run state, and use short transaction scopes. No Service Locator or DI reflection. Runtime schedules; Runner executes; modules own behavior and external Provider triggers. Each module exposes one real service entry usable by automatic dispatch, CLI and tests, supplies a runnable fixture, and respects shared contracts. See [Architecture](architecture.md#runtime-and-runner-approved-executable-contracts-pending) for engineering details.
+
 ## How intent and implementation evolve
 
 The product design baseline is a living record of intent and rationale, separate from concrete implementation specs and executable contracts. Engineering findings may change it through this process:
@@ -51,3 +53,4 @@ Never rewrite intent to match what the code happens to do.
 - **Working artifacts are temporary.** Plans, task specs and handoff notes live in issues and PRs and are not committed. Keep one only if it holds information with no better home.
 - **Decision records are rare.** Write one in `docs/decisions/` only when all three hold: reversing it would be costly; the reason cannot be read from the code; and there was a real trade-off between reasonable options. Search for an existing record first. When a decision changes, edit or supersede its record and remove obsolete guidance elsewhere. Format: Context, Decision, Rationale, and Consequences if they matter.
 - **Checks where possible, review where not.** Deterministic checks run in CI. Semantic consistency needs the context-review skill and human judgment; no tool guarantees it.
+
