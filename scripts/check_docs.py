@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic checks for the repository's agent-facing context.
 
-Checks relative Markdown links, CLAUDE.md imports, skill frontmatter,
+Checks relative Markdown and HTML links and image sources, CLAUDE.md imports, skill frontmatter,
 the .claude/skills link, and the AGENTS.md size budget.
 Standard library only, so it runs before any product stack exists.
 """
@@ -24,6 +24,7 @@ SKILL_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SKIPPED_DIRS = {".git", ".claude", "node_modules", ".venv"}
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+HTML_REF_PATTERN = re.compile(r"<(?:a|img|source)\b[^>]*?\b(?:href|src|srcset)=\"([^\"]+)\"")
 FENCE_PATTERN = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 INLINE_CODE_PATTERN = re.compile(r"`[^`\n]*`")
 FRONTMATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
@@ -39,7 +40,7 @@ def check_links(errors):
     for path in markdown_files():
         text = FENCE_PATTERN.sub("", path.read_text(encoding="utf-8"))
         text = INLINE_CODE_PATTERN.sub("", text)
-        for target in LINK_PATTERN.findall(text):
+        for target in LINK_PATTERN.findall(text) + HTML_REF_PATTERN.findall(text):
             if target.startswith(EXTERNAL_PREFIXES):
                 continue
             resolved = (path.parent / target.split("#", 1)[0]).resolve()
