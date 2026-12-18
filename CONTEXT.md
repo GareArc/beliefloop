@@ -42,7 +42,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Roles and components
 
-**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Takes an external, initialization or feedback trigger; records authorized Sources and yields grounded candidates. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
+**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; records authorized Sources and yields grounded candidates. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
 
 **Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 
@@ -62,7 +62,13 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Watermark.** Workspace commit sequence, used to express how far a projection must have synchronized for a task. Not guarantee of global latest or a shared snapshot. (§7.2)
 
-**Trigger / Task.** Durable batch buffer (time OR count); seed refs, root/cause, required watermark and bounded budget. Internal writes synchronize projections, not unconditionally recurse. (§8.1)
+**Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches eligible external commit seeds. Internal writes synchronize projections, not unconditionally recurse.
+
+**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable dispatch, concurrency and retries. Does not own external trigger interpretation.
+
+**Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
+
+**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner-approved-executable-contracts-pending).
 
 **Cluster.** A temporary grouping of related Beliefs. Means "worth checking together", not conflict, entailment or cause. (§3.2)
 
@@ -70,7 +76,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Judgment.** What one Investigator run concludes or asks. Recorded through its Trace and any Beliefs it proposes. Not a separate cognitive entity. (§10.1)
 
-**Trace (run record).** Written during execution: trigger sources, input sources and Beliefs, Beliefs actually used, output Beliefs, rationale summary, missing information, question, and processing state, all as exact references. Never reconstructed afterwards. (§10.2)
+**Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending).
 
 **Insight / Review.** A question or finding presented to a person, referencing Beliefs and a Trace. An output interaction, not a knowledge type. (§3.3, §6.4)
 
@@ -87,3 +93,4 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - "Learning" meaning model training. In this project it means persisted Belief change that later runs use.
 - "Delete" for ordinary Belief maintenance. Use "retire"; no hard delete in POC.
 - "Issue" as a new cognition type. Review Request is a workflow record; its cognitive content stays Beliefs.
+
