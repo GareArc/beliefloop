@@ -50,7 +50,8 @@ Every module must run independently through the same public service entry used b
 
 **Own** bounded exploration, grounded judgments and selection of Review exposure. M6 owns delivery. M5 owns routine maintenance. **C3, C4, C6–C10, C16.**
 
-- Start fresh runs from one or many seeds. Discover a related premise outside the work unit and a single-product intent change using the same tools. Stop within configured call, time and token budgets.
+- Start fresh runs from one or many seeds. Discover a related premise outside the work unit and a single-product intent change using the same tools. Exercise the [Harness](architecture.md#investigator) with mixed scopes, noise and an indirect exception. Stop within the configured round, time and token budgets.
+- Pair solo and grouped runs on identical inputs. Inject an extra plan key, duplicate result and omitted seed. Verify selective repair, explicit unresolved coverage on exhaustion and no cross-seed citation without an authorized read. Score missing outputs as failures. See [pilot evidence](../evals/tracer-bullets.md#paired-batch-pilot).
 - Show no finding, a silent inference, a board question and an urgent notification. Missing coverage remains unknown. Do not label a policy difference a defect without support.
 - Produce two outputs with different adopted premises. Resolve their distinct read bindings and exact targets. Reject invalid intent indices before writing.
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
@@ -78,15 +79,16 @@ Every module must run independently through the same public service entry used b
 **Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
-- Exercise both count and time triggers. Split 100 external seeds into ten default units sharing the batch high watermark. Bound concurrent runs independently of unit size.
+- Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Bound concurrent runs independently of unit size.
 - Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Resume unfinished Review publication without repeating inference.
-- Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers.
+- Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Race two calls for the last available tokens and verify isolated Run allowances and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
 ## M8 Trace
 
 **Own** recorder, cross-run resolution and deterministic explanation. Module authors instrument their own call sites. M6 renders the result. **C1, C9, C12, C16.**
 
 - Record interleaved calls, actual bounded reads, sanitized model I/O, failures, decisions and commits. Distinguish retrieved candidates from the adopted basis of each output.
+- Reconcile a shared judgment, a rejected call, its repair and a compression call against a fake usage ledger. Check cache and reasoning subsets, missing counters and repeated Trace traversal without double counting.
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
 - Mark unavailable or restricted branches without leaking data. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
 

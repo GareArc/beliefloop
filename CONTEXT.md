@@ -44,7 +44,11 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; prepares authorized Sources and grounded drafts for atomic create-only admission. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
 
-**Model Gateway.** Shared technical model invocation, structured output, concurrency and tracing; role Harness owns prompts and interpretation. See Architecture, Provider Contract.
+**Model Gateway.** Shared model invocation and metering boundary. See [Usage Contract](docs/architecture.md#model-gateway-and-usage-contract).
+
+**Harness.** A role’s replaceable instructions, tool selection, context management and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns its investigation strategy.
+
+**Work Unit.** The seed revisions and minimum watermark assigned together for one cognitive task. A Run is one execution attempt. A Mutation Batch is the separate atomic write boundary.
 
 **Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 

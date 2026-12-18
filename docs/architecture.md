@@ -271,9 +271,34 @@ interface Provider<TSignal> {
 - Capture authorized source bytes/version/coverage and prepare zero-to-many atomic drafts in memory. Existing structured input can use deterministic code; unstructured input can use a single schema-constrained LLM call (POC default) or provider-local Agent Harness. Validate the whole output, including real references/coverage. Failed, refused or truncated extraction is not an empty success. A legitimate zero-draft result is a no-op with no orphan source.
 - Invoke the existing Lifecycle atomic admission boundary: one short database transaction persists new source bytes/metadata, draft creates, heads, idempotency, and ordered commit; any failure rolls back all. No durable staging/ingestion table, no object-store compensation or DB transaction spanning a model call. One signal is an independent atomic unit; other signals can prepare concurrently under bounded backpressure. Provider creates only, never mutates or semantically searches Belief Space; semantic duplicates and supersession are downstream work. Changed upstream evidence creates a new immutable snapshot.
 - Retry transient failures finitely (POC default three attempts total, configurable). Preparation failures re-prepare; known commit rollback can retry already-prepared payload; uncertain commit uses the same operation ID and exact payload or queries the existing committed result, never invents another ID. Permanent failure/exhaustion logs and explicitly drops or leaves input available for redelivery; no partial data retained. Acknowledge/advance upstream only after successful admission or explicit drop. No exactly-once external consumption guarantee and no rollback of model/API costs. After a crash, recover a committed operation or recapture when the source is replayable; prepared memory is not durable.
-- **Shared Model Gateway** is infrastructure, not a new cognitive role: model adapters, structured output/validation utilities, bounded global concurrency, cancellation/timeouts, trace and retry policy. Role/profile owns prompts, context, tools and interpretation; do not put business extraction in the Gateway or multiply retries across layers. Prefer direct structured API calls to a full agent framework in Provider; choose concrete SDK through Bun spike. Shared capabilities also serve Investigator and Dream.
+- Use the [shared Model Gateway](#model-gateway-and-usage-contract) for model-based preparation. Prefer a direct structured call in the POC. Provider owns extraction semantics.
 
 **Verification (C1,C2,C9,C13):** binary/text snapshots and 0/N drafts; reject malformed/refused/truncated results and invalid refs; simulated source/draft write failure leaves no partial source/Belief/commit; retry identical operation; independent parallel signals; bounded model calls.
+
+## Model Gateway and Usage Contract
+
+Proposed shared boundary for owner review (M7 invocation, M8 recording, C9/C12). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation and timeouts. Each role owns its Harness. Transport retries draw from the caller's bounded allowance. A semantic repair is a new call within that same allowance.
+
+```ts
+type ModelUsage = {
+  inputTokens: number
+  cachedInputTokens: number | null
+  outputTokens: number
+  reasoningTokens: number | null
+  totalTokens: number
+}
+type RunUsage = {
+  runId: string
+  model: string
+  calls: number
+  usage: ModelUsage | null
+  estimatedCost?: number // USD
+}
+```
+
+- Attach the actual model and normalized usage to the existing [Trace](#recorded-output-bindings) call outcome, including rejected answers. Use null usage when totals are unavailable. Input includes cache hits and output includes reasoning. Total equals input plus output. Normalize provider counters once. Record counts only for reasoning, never private reasoning text.
+- Derive one RunUsage per (runId, model) from distinct physical calls. Count each call ID once, including failed attempts, retries and any model-based compression. Replaying a recorded result adds no call. Missing breakdowns stay null. If a total is unknown, return null aggregate usage and expose the known subtotal and gap through Trace. Omit cost without reliable usage and pricing. Sum per-call estimates using the recorded rate version, time band and applicable categories. A shared call costs once even when many seeds or Reviews link to it. Per-seed averages are estimates.
+- The Runner tracks one allowance per Run, shared only by calls within it. Reserve estimated input plus bounded output before concurrent calls, settle against reported totals and retain a conservative reservation for unknown usage. Include cached input. Stop if the next call cannot fit. A recovered dispatch accounts for prior attempts before granting remaining budget. This is cooperative admission control, not a billing guarantee.
 
 ## Investigator and Dream contracts (approved; executable contracts pending)
 
@@ -290,11 +315,19 @@ type CognitiveWorkUnit = {
 
 ### Investigator
 
-External committed batches (count OR time) split by **quantity only**, default 10 seeds per work unit, not by source/type/cluster. Configure concurrency separately. All runs see the same authorized Space; set every unit’s minWatermark to the same batch high watermark and report actual coverage. A Run is stateless between executions; the canonical Belief Space is lasting memory, not an agent session.
+Runtime partitions eligible changes by count per [product §8.2](product.md), with the same batch high watermark for each unit. Split incompatible authorization scopes before sharing context. Runner concurrency is independent of unit size. Reuse the Harness definition, allocate fresh messages, candidates, coverage and budget per Run. No conversation state crosses attempts.
 
-Default Harness: bounded seed context retrieval → reason → optionally formulate a hypothesis and query additional evidence → submit a mutation or no finding. Source access and native capabilities are optional targeted tools. Do not require exhaustive relationship/obsolescence audits, repeated searches or a separate hypothesis entity; may revise/retire when directly justified in discovery. A historical event remains true as history even when a current-state claim becomes obsolete. Scoped evidence, not mere recency, supports retirement. Directly submit via Lifecycle; create review-worthy findings through the review boundary after commit/trace.
+**Default Harness (M4).** A work unit shares planning and judgment. Each seed retains its exact revision, discovery path and outcome.
 
-**Why.** Partition work, not knowledge. A retrieval-limited model can miss relationships; a more elaborate Harness cannot guarantee complete discovery. Accept independently inferred semantic duplicates for Dream; exact write retries stay idempotent. Creating a new inference does not require the cited revisions to be latest. Strong data consistency, asynchronous cognitive revision, not a guarantee of truth or global cognitive convergence.
+1. **Plan.** After the [freshness check](#projection-sync-and-freshness), perform a bounded initial search per seed. Use one planning call to propose complementary queries about the concrete change, underlying intent and possible dependencies or exceptions. Query hypotheses cannot serve as evidence. Ignore and trace unrequested keys. Fall back to the seed query for a missing plan.
+2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract-approved-executable-contract-pending). Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and authorized Sources when needed. Keep conflicting evidence visible.
+3. **Compare.** Give the judge the observations and bounded evidence pool. For each seed request the applicable scope, comparison, exact references, uncertainties and short rationale. Other observations in the batch do not automatically become premises. Validate cited revisions against authorized reads for that seed. Explicitly inspect and bind any newly adopted cross-seed premise. Reject contradictions between comparison and proposed action. A difference may be intentional. Insufficient evidence cannot establish agreement.
+4. **Check coverage.** Key results by the requested seed refs. Reject unknown IDs and ambiguous duplicates. Keep valid results and retry only missing or invalid entries once if budget permits. Distinguish a reasoned no-finding from an unprocessed seed. Record the covered and unresolved seed refs on the Run outcome in Trace, with reasons for incomplete coverage. Never requeue indefinitely.
+5. **Publish.** Bind each accepted result to its contributing seeds and reads. Assemble one [Judgment](#judgment-and-review-handoff) for the unit, using the existing Lifecycle and Review handoff. Do not publish from incomplete results. Scoped evidence may justify revision or retirement. Preserve historical facts and leave routine cleanup to Dream.
+
+**Provisional tuning.** Start with 5,000 cumulative tokens for one seed or 15,000 for a multi-seed unit, up to seven model rounds including repair, subject to the invocation deadline and [usage accounting](#model-gateway-and-usage-contract). Reserve room for a final answer. Bound tool responses and stop on exhausted budget or stalled discovery. No separate fixed tool-call count. Revisit these starting values against incomplete coverage, missed questions and actual cost on representative inputs.
+
+**Why.** The [tracer bullets](../evals/tracer-bullets.md) found indirect evidence beyond the first search, repeated context and invented task IDs. Sharing retrieval saves input at the cost of possible evidence leakage across decisions. Per-seed validation makes that trade-off testable. Independent runs can still propose semantic duplicates for Dream. Writes remain idempotent without requiring latest-premise checks.
 
 ### Dream (best-effort)
 
@@ -377,7 +410,7 @@ type JudgmentRecord = {
 }
 ```
 
-Sequence is unique within an attempt. Correlate concurrent start/result events by call ID in data. Links can span runs and multiple causal inputs. Keep one binding per mutation, including an empty read list for direct inputs. Store relevant read links and unknowns on the judgment event even for an existing-ref question with no mutations. For each output, exact adopted premises and SourceRefs live in its Basis. A retrieved candidate alone does not count. For retirement retain the prior basis and the recorded retirement reason.
+Sequence is unique within an attempt. Correlate concurrent start/result events by call ID in data. Links can span runs and multiple causal inputs. Keep one binding per mutation, including an empty read list for direct inputs. For grouped investigations preserve the seed-to-output mapping, including seeds with no output, in the corresponding event data. Store relevant read links and unknowns on the judgment event even for an existing-ref question with no mutations. For each output, exact adopted premises and SourceRefs live in its Basis. A retrieved candidate alone does not count. For retirement retain the prior basis and the recorded retirement reason.
 
 - `resolve(reviewId | BeliefRef | runId)` returns the authorized linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment and its output binding → actual calls. Join answers to the originating Review through the captured submission. Follow exact references, guard revisits and mark missing or restricted branches without leaking protected content.
 - `explain(BeliefRef)` deterministically displays the recorded claim, reason, cited revisions grouped by kind, original Source locators and recorded unknowns. Follow Basis recursively. No LLM or fresh search. UI can progressively disclose explanation, provenance and execution records from the same response. Do not retain failed-ingestion raw bytes in diagnostic traces.
@@ -396,4 +429,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model gateway/tool support, authorization, budgets, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.
+ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model adapter/tool support, authorization, rate sources and budget calibration, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.
