@@ -113,17 +113,17 @@ Hackfest 的主题是 Work Smarter / 内部效率革命。目标是利用 Dify�
 | Asserted | 设计文档、人类或其他可信来源提出的声明、契约、意图或解释 | 共享创建路径应满足相同账号契约 |
 | Inferred | 由已有 Beliefs / 来源推导的候选理解、关系或假设 | EE 相关创建路径可能需要同步 C |
 
-kind 是系统预先定义、由开发者有控制地扩展的轻量枚举。Agent 从已有值选择，不自由发明新类型。它不是业务本体、事实/假设的真假判据，也与生命周期状态独立。比如同一条 Inferred 可以 Open 或经过核验后 Held；一条 Asserted 未必准确。
+kind 是系统预先定义、由开发者有控制地扩展的轻量枚举。Agent 从已有值选择，不自由发明新类型。它不是业务本体、事实/假设的真假判据，也与生命周期状态独立。比如同一条 Inferred 可以 Open 或经过核验后 Held；一条 Asserted 未必准确。同一 identity 的 kind 固定；人的确认形成独立的具体 Asserted Belief，而非将原有 Inferred 或 Observed 改成另一种认知。
 
 **Insight、风险、差异、例外、契约和产品意图都不是新的原子类型或子类。** 如果它们表达可独立验证和复用的认知，就用相同的四维模型、kind 和依据表达。生成的追问或提示是输出交互，引用上述 Belief，而不是复制一个新的知识模型。
 
 ### 2.4 可演进、可信管理信息
 
-四维描述认知的语义；必要的管理元数据使它可被追溯和学习。以下是逻辑合同示意，不是已经决定的数据库结构、API 或枚举命名格式。
+四维描述认知的语义；必要的管理元数据使它可被追溯和学习。以下是逻辑合同示意，不是数据库结构或已实现的 API。已确认的具体认知数据契约与验收见 [architecture.md](architecture.md#cognitive-data-contract-agreed-design-executable-schema-pending)；可执行 Schema 落地后以对应契约为工程定义。
 
 ```json
 {
-  "belief_id": "B-014",
+  "id": "B-014",
   "revision": 2,
   "kind": "asserted",
   "state": "held",
@@ -133,8 +133,8 @@ kind 是系统预先定义、由开发者有控制地扩展的轻量枚举。Age
   "scope": "当前 CE 与依赖该服务的 EE 同步创建路径；例外尚未获知",
   "confidence": "medium",
   "basis": {
-    "source_refs": ["E-010"],
-    "premise_refs": ["B-009@1"],
+    "source_refs": [{"source_id": "E-010"}],
+    "premise_refs": [{"belief_id": "B-009", "revision": 1}],
     "reason": "相关设计声明与服务依赖认知支持；范围仍可被核验"
   },
   "recorded_at": "<timestamp>"
@@ -150,7 +150,7 @@ kind 是系统预先定义、由开发者有控制地扩展的轻量枚举。Age
 
 ### 2.5 Source：证据的原始载体
 
-Source 不是第二个认知原子，而是支撑认知的不可变原始资源。URL 可以是定位信息，但不是稳定证据（网页、PR、文件会改变或消失）。Provider 收集获授权的原始内容：包括 diff、文本、截图、PDF、二进制等；保留字节、媒体类型、来源定位、捕获时间、版本/覆盖范围和内容 hash。用稳定 Source ID（如 E-021）引用，不将 bucket 路径绑定进 Belief。对象存储或本地文件适配均可，manifest 与 bytes 可以都在 SourceStore；不强制将原文或 manifest 放进认知数据库，不强制 OCR/文本化。引用外部链接可作补充；没有快照的内容不得声称可完整核验。SourceStore 提供 put/get/metadata，权限从输入延续到读取。Provider 先持久化来源，再提交引用它的认知；失败可以重试，不产生悬空引用。
+Source 不是第二个认知原子，而是支撑认知的不可变原始资源。URL 可以是定位信息，但不是稳定证据（网页、PR、文件会改变或消失）。Provider 收集获授权的原始内容：包括 diff、文本、截图、PDF、二进制等；保留字节、媒体类型、来源定位、捕获时间、版本/覆盖范围和内容 hash。用稳定 Source ID（如 E-021）引用，不将 bucket 路径绑定进 Belief。每个 Source ID 是一个不可变采集快照，同一上游资源的变更可以形成新快照；字节去重不能抹除独立来源。Reference 只是带可选定位信息的值对象，不是新的持久化领域实体。对象存储或本地文件适配均可，manifest 与 bytes 可以都在 SourceStore；不强制将原文或 manifest 放进认知数据库，不强制 OCR/文本化。引用外部链接可作补充；没有快照的内容不得声称可完整核验。SourceStore 提供 put/get/metadata，权限从输入延续到读取。Provider 先持久化来源，再提交引用它的认知；失败可以重试，不产生悬空引用。
 
 ### 2.6 Belief Space 是什么？
 
