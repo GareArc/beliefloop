@@ -18,7 +18,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Right now it holds the product spec and the team workflow. There is no code yet.**
+This repository is an internal Hackfest proof of concept. **Right now it holds the product design rationale and team workflow; implementation specs and executable contracts will be developed during the POC.**
 
 ## How it works
 
@@ -35,7 +35,7 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 New to the project? Read these in order.
 
 1. **[CONTEXT.md](CONTEXT.md)**: the key terms. About 5 minutes.
-2. **[docs/product.md](docs/product.md)**: the full product spec (in Chinese). Start with sections 1 and 11.
+2. **[docs/product.md](docs/product.md)**: Product Vision & Design Rationale (in Chinese): why the project exists, how its core concepts were derived, and what the POC must prove. Start with §1.2 (design journey) and §11 (acceptance). Detailed technical specs come later.
 3. **[AGENTS.md](AGENTS.md)**: how we work, for people and coding agents alike. Read it before your first change.
 
 Then pick a task from the GitHub issues.
