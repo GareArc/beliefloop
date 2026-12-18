@@ -142,6 +142,8 @@ type Commit = {
 }
 ```
 
+**Why.** A retry after a lost response asks whether the same write succeeded. A revision conflict means another writer changed the claim under consideration. Automatically retrying against the new head could erase a scoped exception that the original author never saw. We accept a fresh judgment on conflict to preserve that distinction.
+
 - Revise supplies a full next draft, with an exact expected revision; one operation per existing identity in each batch. Retire appends a revision preserving the prior claim/basis and records its retirement reason. Reinforce is Revise; merge is a batch; keep needs no operation. No temporary intra-batch premise references; basis refers to already committed revisions.
 - Atomic transaction: validate authorized refs, basis and stable kind, compare expected heads, write immutable revisions, advance heads, record operation idempotency, increment a transactional per-workspace watermark and append the Commit Log/outbox. A sequence allocated before commit is not sufficient for commit order. Return ordered before/after refs matching operations. No LLM or remote SourceStore I/O held in the write transaction.
 - Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on conflict reread and reconsider under a new ID. Never silently rebase a semantic change. No hard delete or semantic arbitration.
@@ -170,9 +172,13 @@ type CapabilityDescriptor = {
 }
 ```
 
+**Why.** A graph path can explain how two claims connect, while a vector score can suggest which claim to inspect first. Converting both to a shared score would discard the path and imply a ranking we have never calibrated. Callers therefore interpret native results and verify the selected premises.
+
 `listCapabilities()` / `invoke(capability, input)` expose native abilities without forcing algorithms into one score scale. Derive each descriptor and validator from one schema; register concrete tools with the model rather than an untyped generic invoke prompt. Validate exact refs, authorization and budget. Paths/clusters/scores remain retrieval context, not truths. Native outputs must reference authorized canonical revisions.
 
 ### Projection sync and freshness
+
+**Why.** Waiting for every index would let the slowest optional adapter stall unrelated investigations. Reading immediately could hide the very change that triggered the run. A required watermark protects that minimum while leaving callers responsible for disclosing incomplete coverage.
 
 Consume Commit Log in watermark order; apply idempotently, advance continuous checkpoint only on success. Rebuild from a consistent canonical snapshot W plus replay after W. Never block all reads on optional projections. Runtime/reader bind required watermark and budget; the model cannot lower those constraints. If a required projection lags, defer or explicitly use a bounded canonical fallback. Optional lag is disclosed; absence is not proof; check actual heads and inspect exact refs. No claim of global snapshot or equal progress.
 
@@ -183,6 +189,8 @@ Consume Commit Log in watermark order; apply idempotently, advance continuous ch
 Runtime is a deterministic cognitive scheduler. Provider owns external trigger acquisition (PR webhook, doc listener, initialization, human feedback); the provider may request durable dispatch of its own work. Runtime never maps external event formats to providers. The provider's ingestion protocol will be specified next.
 
 ### Lifecycle and trigger policy
+
+**Why.** A PR listener knows which upstream change matters and which revision to capture. Moving that choice into Runtime would require editing the scheduler for each new source. Scheduling investigation from committed changes gives all Providers a common starting point, at the cost of waiting for admission to finish.
 
 1. Receive provider dispatch request, committed external delta, or internal manual/scheduled cognitive trigger.
 2. Decide eligibility using deterministic policy (not semantic judgment); batch eligible committed external seeds by count OR time.
@@ -213,11 +221,15 @@ interface Runner {
 await runner.run(invocation, ctx => investigator.investigate(input, ctx))
 ```
 
+**Why.** CLI, tests and scheduled work need the same cancellation and tracing behavior. Wrapping a typed call lets them share that behavior without maintaining a second payload schema for every service. The trade-off is that recovery must rebuild the call from durable inputs.
+
 Invocation state contains stable task/dispatch ID, root/cause and causal event references, actor, budget and required watermark where applicable. Runner adds unique run ID per attempt, run-bound tracing, cancellation/timeout signal; module-specific inputs remain on their own public service contracts. Root/cause links may cross tasks and batches; preserve multi-parent input links, not a fictitious single parent. Runner records start/outcome and cooperatively enforces budget/cancellation; Runtime owns retry/concurrency. It does not inspect service arguments, discover dependencies, route targets through a universal registry, or run the role's internal Agent loop. A callback is not durable data: Runtime reconstructs calls from its private dispatch records on recovery. Remote adapter calls can later use the same application port; network failures/cancellation require their own semantics.
 
 ### Dependency injection and resource lifetime
 
 **Application-scoped Services + Execution-scoped State + Explicit Dependency Injection.** A composition root (handwritten TypeScript, akin to generated Go Wire wiring) creates adapters and service instances, then injects concrete dependencies via constructors or explicit factory functions. Logical module boundaries need not be separate services. Default one reusable, concurrency-safe instance per application process; a non-reentrant implementation may use an explicit factory. No mutable global run state, dependency reflection, Service Locator or generic DI container.
+
+**Why.** If only Investigator needs a sandbox, adding it to the shared run context couples every caller to its lifecycle. Injecting a factory keeps that cost local and allows concurrent runs to use isolated sandboxes. The consuming operation must handle cleanup even on cancellation.
 
 | Lifetime | Construction and disposal responsibility | Examples |
 |---|---|---|
@@ -237,6 +249,8 @@ Every cognitive module must be independently executable, testable and replaceabl
 ## Instrumentation and Trace (approved boundary; concrete storage/adapter pending)
 
 Execution instrumentation is a horizontal shared capability, not a new cognitive role or a second knowledge system. Distinguish Belief provenance (basis DAG) from Run history (what actually happened). One user-visible trace must span multiple runs, batches, reads, commits and feedback; a ticket anchors an exact committed Belief and judgment trace.
+
+**Why.** A later index rebuild can change which candidates a query returns even when the cited revisions survive. Saving only the winning references would lose what the reviewer needs to check for overlooked alternatives. Retaining bounded read snapshots costs storage and requires the same access controls as the underlying material.
 
 - Shared Trace Recorder records append-only per-run events with run ID/sequence and call IDs (parallel calls may interleave): start, actual call input/output/failure, judgment, end. Instrument Runtime, cognitive reads, model gateway, Lifecycle and Review boundaries at execution time, not after the fact. Reuse actual immutable Commit refs (operation ID/watermark) rather than clone the domain record.
 - Record each actual ReadResult snapshot including native context, projection checkpoint/readiness, capability/implementation version and query; return a trace ref to the caller alongside the result via instrumentation wrapper. Projection's own return schema remains unwrapped. Later replay reads the recorded result, never re-queries the current projection to fake history. Preserve actual bounded model inputs/outputs/config, exclude secrets. Record failures as well as success.
