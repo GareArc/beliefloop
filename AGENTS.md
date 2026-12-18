@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC design baseline v0.4.** Product design is agreed; executable contracts, stack and code do not exist yet. Open decisions are listed in [docs/architecture.md](docs/architecture.md).
+**Current status: POC product baseline v0.4; initial engineering design agreed.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. Executable contracts and code do not exist yet. See [docs/architecture.md](docs/architecture.md) for agreed Cognitive Data Contract, stack choices, ownership boundaries and open decisions.
 
 ## Governing documents
 
@@ -29,6 +29,8 @@ Choose an optional working mode when useful: Product Partner, Principal Engineer
 
 Discover context → clarify objective → define scope and acceptance → design the minimal implementation → implement, verify, refine → review → merge and maintain context.
 
+Before adding a schema, service or utility, inspect the existing contracts and capability owners. Reuse public module interfaces; follow [engineering principles](docs/constitution.md#engineering-principles). Do not preemptively scaffold abstractions.
+
 Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that folder directly. Claude Code reads it through the `.claude/skills` symlink.
 
 | Skill | Use it to |
@@ -45,7 +47,7 @@ Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that 
 |---|---|
 | `python3 scripts/check_docs.py` | Relative doc links, CLAUDE.md imports, skill frontmatter, size budget of this file. |
 
-Product build and test commands do not exist yet. Add them here when the stack is chosen.
+Product build and test commands do not exist yet. Add the actual Bun commands when executable contracts and code land.
 
 Verification has four levels: unit tests, contract tests, cognitive evals, integration scenarios. A task is done when its acceptance criteria pass with evidence you actually ran, not when the code compiles.
 
