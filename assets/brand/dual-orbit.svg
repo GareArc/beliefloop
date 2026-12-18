@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="orbit" viewBox="0 0 820 510" role="img" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
-        <rect width="820" height="515" rx="12" fill="#f8fafc"/><title id="orbit-title">Dual Orbit</title><desc id="orbit-desc">Two complete clockwise loops, connected by continuous comparison and human feedback. Observations change only with new evidence. Original website geometry, static English export.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" id="orbit" viewBox="0 0 820 526" role="img" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
+        <rect width="820" height="526" rx="12" fill="#f8fafc"/><title id="orbit-title">Dual Orbit</title><desc id="orbit-desc">Two complete clockwise loops, connected by continuous comparison and human feedback. Observations change only with new evidence. Original website geometry, static English export.</desc>
         <defs><pattern id="dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="#ccd3e0" opacity=".65"/></pattern>
           <linearGradient id="obs-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4f8ff"/><stop offset="1" stop-color="#e8f0fc"/></linearGradient><linearGradient id="belief-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f8f5ff"/><stop offset="1" stop-color="#ede7fa"/></linearGradient>
           <marker id="arr-blue" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#5c84c4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
           <marker id="arr-purple" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#9373c9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
           <marker id="arr-gray" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#8795a9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
         </defs>
-        <rect x="0" y="0" width="820" height="510" fill="url(#dots)"/>
+        <rect x="0" y="0" width="820" height="526" fill="url(#dots)"/>
         <!-- Source and forward-only transfer -->
         <g><rect x="335" y="8" width="150" height="44" rx="22" fill="#fff" stroke="#c8d1df"/><g fill="none" stroke="#607086" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M355 19v21m1-14h14m-5-5 5 5-5 5"/><rect x="402" y="18" width="15" height="23" rx="2"/><path d="M405 23h9m-9 5h9m-9 5h6M452 22l-6 8 6 8m10-16 6 8-6 8"/></g></g>
         <text x="410" y="70" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">External signals · PRs / Docs / Events</text>
@@ -49,7 +49,7 @@
         <rect x="380" y="357" width="60" height="23" rx="11.5" fill="#f9fafc"/>
         <text x="410" y="372" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">Ask</text>
         <circle cx="410" cy="471" r="24" fill="#fff" stroke="#c0c9d6" stroke-width="1.5"/><g transform="translate(410 470)" fill="none" stroke="#59677b" stroke-width="1.7" stroke-linecap="round"><circle cy="-6" r="5"/><path d="M-10 11v-2a10 10 0 0 1 20 0v2"/></g>
-        <text x="410" y="505" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">Human feedback</text>
+        <text x="410" y="515" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">Human feedback</text>
         <!-- particles are positioned by path length, never reversed -->
         <g id="signal-particle" opacity="1" transform="translate(118 152)"><circle r="10" fill="#6b92d2" opacity=".18"/><circle r="4.8" fill="#537fbe"/></g>
         <g id="belief-particle" opacity="1" transform="translate(702 356)"><circle r="10" fill="#ad91db" opacity=".23"/><rect x="-4" y="-4" width="8" height="8" rx="1.5" transform="rotate(45)" fill="#9373c9"/></g>

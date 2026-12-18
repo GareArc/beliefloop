@@ -23,12 +23,12 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 ## How it works
 
 <p align="center">
-  <img src="./assets/brand/architecture.svg" alt="External signals flow to the Interpreter, which proposes belief candidates to the Lifecycle Manager; it commits to the canonical Belief Space, which syncs Memory Projections; the Investigator reads through the Cognitive Interface and raises insights and questions." width="860">
+  <img src="./assets/brand/dual-orbit.svg" alt="Two loops side by side. External signals such as PRs, docs and events feed the Observed World on the left. Candidate beliefs feed the Believed World on the right. A Compare step between them asks a human; their feedback drives learning, and only new evidence updates what is observed." width="820">
 </p>
 
-- The **Interpreter** reads new changes and turns them into *Beliefs*: small, sourced statements about the product.
-- The **Investigator** compares Beliefs and asks a person when something looks off.
-- Every Belief is stored, with its history, in one place: the **Belief Space**.
+- **Observed World:** what has actually been checked in PRs, code and docs.
+- **Believed World:** what the organization understands and intends, stored as small, sourced statements called *Beliefs*.
+- When the two don't match, BeliefLoop **asks a person**. Their answer updates the Beliefs, and the next check uses it.
 
 ## Getting started
 
