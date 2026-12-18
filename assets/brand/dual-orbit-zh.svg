@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="orbit" viewBox="0 0 820 510" role="img" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
+        <rect width="820" height="515" rx="12" fill="#f8fafc"/><title id="orbit-title">两个对称的认知循环与独立比较通道</title><desc id="orbit-desc">外部信号进入观察世界，经过完整顺时针观察循环，提炼候选认知进入学习循环。两个世界持续比较，差异询问人类；人类反馈更新认知或促成现实变更，观察世界仅根据新证据更新。</desc>
+        <defs><pattern id="dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="#ccd3e0" opacity=".65"/></pattern>
+          <linearGradient id="obs-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4f8ff"/><stop offset="1" stop-color="#e8f0fc"/></linearGradient><linearGradient id="belief-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f8f5ff"/><stop offset="1" stop-color="#ede7fa"/></linearGradient>
+          <marker id="arr-blue" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#5c84c4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          <marker id="arr-purple" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#9373c9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          <marker id="arr-gray" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1l5 3-5 3" fill="none" stroke="#8795a9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        </defs>
+        <rect x="0" y="0" width="820" height="510" fill="url(#dots)"/>
+        <!-- Source and forward-only transfer -->
+        <g><rect x="335" y="8" width="150" height="44" rx="22" fill="#fff" stroke="#c8d1df"/><g fill="none" stroke="#607086" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M355 19v21m1-14h14m-5-5 5 5-5 5"/><rect x="402" y="18" width="15" height="23" rx="2"/><path d="M405 23h9m-9 5h9m-9 5h6M452 22l-6 8 6 8m10-16 6 8-6 8"/></g></g>
+        <text x="410" y="70" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">外部信号 · PR / Docs / Events</text>
+        <path id="source-path" d="M335 30H244Q220 30 220 54V110" marker-end="url(#arr-blue)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#5c84c4"/>
+        <path id="transfer-path" d="M220 110H600" marker-end="url(#arr-purple)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#9373c9"/>
+        <rect x="347" y="98" width="126" height="24" rx="12" fill="#f9fafc"/>
+        <text x="410" y="114" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">提炼候选认知</text>
+        <!-- two equal complete clock-wise orbits -->
+        <circle cx="220" cy="254" r="144" fill="url(#obs-fill)" stroke="#aec6e8" stroke-width="1.5"/>
+        <circle cx="600" cy="254" r="144" fill="url(#belief-fill)" stroke="#c9b8e9" stroke-width="1.5"/>
+        <circle cx="220" cy="254" r="132" fill="none" stroke-width="1" stroke-dasharray="2 5" stroke="#c2d6ef"/><circle cx="600" cy="254" r="132" fill="none" stroke-width="1" stroke-dasharray="2 5" stroke="#d9c9ef"/>
+        <path id="obs-path" d="M220 110A144 144 0 1 1 220 398A144 144 0 1 1 220 110" fill="none" stroke="#88a9db" stroke-width="1.5"/>
+        <path id="belief-path" d="M600 110A144 144 0 1 1 600 398A144 144 0 1 1 600 110" fill="none" stroke="#b39cdd" stroke-width="1.5"/>
+        <path d="M220 110A144 144 0 0 1 364 254" marker-end="url(#arr-blue)" fill="none" stroke-width="2.5" stroke-linecap="round" stroke="#5c84c4"/>
+        <path d="M220 398A144 144 0 0 1 76 254" marker-end="url(#arr-blue)" fill="none" stroke-width="2.5" stroke-linecap="round" stroke="#5c84c4"/>
+        <path d="M600 110A144 144 0 0 1 744 254" marker-end="url(#arr-purple)" fill="none" stroke-width="2.5" stroke-linecap="round" stroke="#9373c9"/>
+        <path d="M600 398A144 144 0 0 1 456 254" marker-end="url(#arr-purple)" fill="none" stroke-width="2.5" stroke-linecap="round" stroke="#9373c9"/>
+        <text x="220" y="151" text-anchor="middle" font-size="11" letter-spacing="1" font-weight="650" fill="#4f79bc">OBSERVATION LOOP</text><text x="600" y="151" text-anchor="middle" font-size="11" letter-spacing="1" font-weight="650" fill="#8a67c3">BELIEF LEARNING LOOP</text>
+        <!-- observed world glyph -->
+        <g id="observed-glyph" transform="translate(220 208)"><path d="M-23 -12L0 12L23 -12" fill="none" stroke="#8facd6" stroke-width="1.5"/><g transform="translate(-23 -12) scale(1)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#dceafa" stroke="#7094c6" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#80a4d8" stroke="#7094c6" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#afc8e9" stroke="#7094c6" stroke-width="1.1"/></g><g transform="translate(23 -12) scale(1)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#dceafa" stroke="#7094c6" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#80a4d8" stroke="#7094c6" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#afc8e9" stroke="#7094c6" stroke-width="1.1"/></g><g transform="translate(0 12) scale(1.12)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#dceafa" stroke="#7094c6" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#80a4d8" stroke="#7094c6" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#afc8e9" stroke="#7094c6" stroke-width="1.1"/></g></g>
+        <!-- belief world glyph: connected cognitive atoms -->
+        <g id="belief-glyph" transform="translate(600 207)"><path d="M0 0L-26-18M0 0L26-18M0 0L-20 23M0 0L23 23" opacity=".7" stroke="#ac93d6" stroke-width="1.5" fill="none"/><g transform="translate(-26 -18) scale(0.8)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#e7dcf9" stroke="#9a7cc5" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#a084d1" stroke="#9a7cc5" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#c5b0e7" stroke="#9a7cc5" stroke-width="1.1"/></g><g transform="translate(26 -18) scale(0.8)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#e7dcf9" stroke="#9a7cc5" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#a084d1" stroke="#9a7cc5" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#c5b0e7" stroke="#9a7cc5" stroke-width="1.1"/></g><g transform="translate(-20 23) scale(0.72)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#e7dcf9" stroke="#9a7cc5" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#a084d1" stroke="#9a7cc5" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#c5b0e7" stroke="#9a7cc5" stroke-width="1.1"/></g><g transform="translate(0 0) scale(1.13)"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#e7dcf9" stroke="#9a7cc5" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#a084d1" stroke="#9a7cc5" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#c5b0e7" stroke="#9a7cc5" stroke-width="1.1"/></g><g transform="translate(23 23) scale(0.75)" id="new-belief-node" opacity=".5"><path d="M0 -12 11 -6 0 0 -11 -6Z" fill="#ecf5f2" stroke="#74ab9b" stroke-width="1.1"/><path d="M-11 -6 0 0 0 12 -11 6Z" fill="#9bc8bd" stroke="#74ab9b" stroke-width="1.1"/><path d="M0 0 11 -6 11 6 0 12Z" fill="#cae2da" stroke="#74ab9b" stroke-width="1.1"/></g></g>
+        <text x="220" y="270" text-anchor="middle" font-size="23" letter-spacing="-.5" font-weight="700" fill="#4f79bc">Observed World</text><text x="600" y="270" text-anchor="middle" font-size="23" letter-spacing="-.5" font-weight="700" fill="#8a67c3">Believed World</text>
+        <text x="220" y="292" text-anchor="middle" fill="#79879b" font-size="13">基于观察的认知</text><text x="600" y="292" text-anchor="middle" fill="#79879b" font-size="13">产品规则、意图与推断</text>
+        <g id="obs-state"><rect x="129" y="311" width="182" height="30" rx="15" fill="#fff" stroke="#cbd9ef"/><circle cx="145" cy="326" r="3.5" fill="#6b92d2"/><text id="obs-text" x="222" y="330" text-anchor="middle" fill="#54647c" font-size="12.5" font-weight="550">CE 2 · EE 2 字段</text></g>
+        <g id="belief-state"><rect x="509" y="311" width="182" height="30" rx="15" fill="#fff" stroke="#d6c9ec"/><circle cx="525" cy="326" r="3.5" fill="#9877ce"/><text id="belief-text" x="604" y="330" text-anchor="middle" fill="#54647c" font-size="12.5" font-weight="550">共享契约应一致</text></g>
+        <!-- independent continuous comparison -->
+        <path id="compare-left" d="M364 254H392" marker-end="url(#arr-gray)" stroke="#9ba9bc" stroke-width="1.5" fill="none"/>
+        <path id="compare-right" d="M456 254H428" marker-end="url(#arr-gray)" stroke="#9ba9bc" stroke-width="1.5" fill="none"/>
+        <circle id="compare-halo" cx="410" cy="254" r="26" fill="#a8b5c8" opacity=".13"/>
+        <circle id="compare-core" cx="410" cy="254" r="18" fill="#fff" stroke="#a5b1c3" stroke-width="1.5"/>
+        <text id="compare-symbol" x="410" y="261" text-anchor="middle" font-size="22" font-weight="600" fill="#617188">Δ</text>
+        <text x="410" y="289" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">Compare</text>
+        <text x="410" y="304" text-anchor="middle" font-size="10" fill="#8793a5">持续比较</text>
+        <!-- Human feedback: outward question, independent inward learn; observed update requires new evidence -->
+        <path id="ask-path" d="M410 309V448" marker-end="url(#arr-gray)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#8795a9"/>
+        <path id="learn-path" d="M435 471H574Q600 471 600 445V398" marker-end="url(#arr-purple)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#9373c9"/>
+        <path id="evidence-path" d="M385 471H246Q220 471 220 445V398" marker-end="url(#arr-blue)" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#5c84c4"/>
+        <text x="510" y="461" text-anchor="middle" font-size="13" fill="#8a67c3" font-weight="520">反馈 → 学习</text><text x="310" y="461" text-anchor="middle" font-size="13" fill="#4f79bc" font-weight="520">变更后重新观察</text>
+        <rect x="380" y="357" width="60" height="23" rx="11.5" fill="#f9fafc"/>
+        <text x="410" y="372" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">询问</text>
+        <circle cx="410" cy="471" r="24" fill="#fff" stroke="#c0c9d6" stroke-width="1.5"/><g transform="translate(410 470)" fill="none" stroke="#59677b" stroke-width="1.7" stroke-linecap="round"><circle cy="-6" r="5"/><path d="M-10 11v-2a10 10 0 0 1 20 0v2"/></g>
+        <text x="410" y="505" text-anchor="middle" font-size="13" fill="#65748a" font-weight="520">Human feedback</text>
+        <!-- particles are positioned by path length, never reversed -->
+        <g id="signal-particle" opacity="1" transform="translate(118 152)"><circle r="10" fill="#6b92d2" opacity=".18"/><circle r="4.8" fill="#537fbe"/></g>
+        <g id="belief-particle" opacity="1" transform="translate(702 356)"><circle r="10" fill="#ad91db" opacity=".23"/><rect x="-4" y="-4" width="8" height="8" rx="1.5" transform="rotate(45)" fill="#9373c9"/></g>
+        <circle id="compare-dot-left" r="3" fill="#7194c7" opacity="0"/><circle id="compare-dot-right" r="3" fill="#a68bd4" opacity="0"/>
+        <circle id="ask-dot" r="3.7" fill="#ce8d35" opacity="0"/><g id="learning-dot" opacity="0"><rect x="-3.5" y="-3.5" width="7" height="7" rx="1.2" transform="rotate(45)" fill="#9373c9"/></g><circle id="evidence-dot" r="3.7" fill="#5c84c4" opacity="0"/>
+      </svg>
+
