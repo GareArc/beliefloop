@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.4; approved contract-first architecture baseline. No implementation or executable contracts yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; detailed Provider and Review contracts are the next design work.
+**Status: POC product baseline v0.4; approved contract-first architecture baseline. No implementation or executable contracts yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; Provider, Investigator and Dream contracts are now agreed; detailed Review/Feedback and Trace contracts remain next.
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -8,25 +8,25 @@
 
 | Component | Receives / reads | Owns / produces |
 |---|---|---|
-| Provider (Listener, Collector, Interpreter) | Its own authorized external/init/feedback signals | Source snapshots via SourceStore; grounded drafts submitted through Lifecycle |
+| Provider (Listener, Collector, Interpreter) | Its own authorized external/init/feedback signals | Prepared immutable snapshots and zero or more grounded drafts; create-only atomic admission |
 | SourceStore | Authorized bytes and metadata | Immutable captured bytes and stable Source refs |
 | Lifecycle Manager / Belief Space | Mutation Batch, exact expected revisions | Canonical revisions, heads, ordered durable Commit Log and typed outcomes |
 | Memory Projection | Ordered commits, rebuild snapshot | Rebuildable index and independent durable checkpoint |
 | Cognitive Interface | Standard queries and optional native capabilities | Exact refs, explicit freshness and coverage; no cognition writes |
-| Runtime | Provider dispatch requests, committed external deltas, internal scheduled/manual triggers | Batch, persistent dispatch, concurrency, retry and freshness policy |
+| Runtime | Committed external deltas, optional Provider dispatch, scheduled/manual cognitive triggers | Batch, persistent dispatch, concurrency, retry and freshness policy |
 | Runner (inside Runtime) | Execution context and module operation | A single Run; cancellation, budget and execution instrumentation |
 | Investigator | Changed seeds, Cognitive Interface | Bounded discovery and mutation proposals; review-worthy findings |
-| Dream | Bounded neighborhood, dirty/sampled candidates, Cognitive Interface | Consolidation proposals, concrete scope and protected history |
+| Dream | Bounded incrementally changed seeds and Cognitive Interface | Independent Deduplicator / Curator / Synthesizer strategies; best-effort maintenance |
 | Instrumentation | Actual calls, inputs, results and judgments | Immutable linked Run traces and recorded read snapshots |
 | Review / Workbench | Committed finding, exact revision, trace | One searchable Review Request, selective ask; feedback goes through its Provider |
 
-Only Lifecycle writes canonical cognition; role modules use public ports, not another module's tables. Raw bytes are durable before they are cited. Projections are derived; read candidates are not automatically premises. Review is a workflow, not a cognitive entity.
+Only Lifecycle writes canonical cognition; role modules use public ports, not another module's tables. New source bytes and their first Belief drafts become durable in the same admission transaction. Projections are derived; read candidates are not automatically premises. Review is a workflow, not a cognitive entity.
 
 ## Engineering architecture and stack
 
 **Agreed:** TypeScript + Bun, pragmatic DDD, a modular monolith, contract-first development, replaceable persistence and SourceStore adapters. Use one deployable backend process with in-process capability calls and a composition root; the workbench can be served as static assets. Local/test SQLite must not constrain production persistence. Do not scaffold microservices, RPC, a plugin registry or a universal database framework.
 
-**Recommended, not yet validated:** PostgreSQL as the first production-grade persistence adapter, Zod as the schema source (derive TypeScript types and JSON Schema from it), Bun SQL or a thin adapter over the necessary drivers, Hono, an AI SDK/model gateway, React + Vite. Local files / object storage are SourceStore adapter choices; actual adapters and versions are selected in a short implementation spike. Validate model tool calls, structured output, SQL transaction/concurrency behavior, typechecking, build/run on the target platform and local resource footprint before locking dependencies. No multi-runtime support requirement, no production-readiness claim.
+**Recommended, not yet validated:** PostgreSQL as the first production-grade persistence adapter, Zod as the schema source (derive TypeScript types and JSON Schema from it), Bun SQL or a thin adapter over the necessary drivers, Hono, an AI SDK/model gateway, React + Vite. Use database-backed SourceStore bytes for POC atomic admission (SQLite BLOB / PostgreSQL BYTEA); keep the port replaceable. Other storage adapters must preserve the same admission guarantee; object storage is deferred, not assumed transactional. Validate model tool calls, structured output, SQL transaction/concurrency behavior, typechecking, build/run on the target platform and local resource footprint before locking dependencies. No multi-runtime support requirement, no production-readiness claim.
 
 ### Module ownership and shared capabilities
 
@@ -40,15 +40,15 @@ Apply the [engineering principles](constitution.md#engineering-principles), not 
 | Task admission, batching, scheduling | runtime / internal scheduling and direct service invocation | providers requesting reliable dispatch, investigation, maintenance |
 | Execution trace capture and lookup | trace / shared recording and query capability | Investigator, Dream, runtime, review and UI |
 | Review and feedback workflow | review / Review Request and feedback entry | Investigator, human/agent reviewers; feedback delegates to Provider |
-| Model/tool adapter, clock, ID, logging | shared technical ports and adapters | any role needing the same capability |
+| Model Gateway, tool execution utilities, clock, ID, logging | shared technical ports and adapters | any role needing the same capability |
 
 Expose narrow functions/services via a public `index.ts` or equivalent. Modules do not import each other's domain internals, SQL tables or adapter implementations. The composition root binds dependencies and concrete adapters; domain code is independent of Bun, database drivers, HTTP and AI vendor SDKs. Use direct calls for synchronous collaboration and the durable commit/dispatch records for asynchronous work. Reuse identical business behavior through its owner; use `shared/` only for stable cross-cutting utilities/ports, not as an ownerless business-services folder. Separate role implementations may compose the same capabilities differently. Do not merge coincidentally similar logic with different intent.
 
 ### Persistence boundary
 
-Define stores around domain needs (e.g. BeliefStore, DispatchStore, TraceStore, ReviewStore) rather than a universal CRUD or SQL abstraction. Lifecycle owns the validation and atomic commit boundary: new revisions, head updates, operation dedupe, workspace watermark and ordered outbox commit together, even if implemented behind several internal ports. State-dependent checks belong inside the transaction or an equivalent correct concurrency control boundary. Adapters may use database-specific SQL/migrations; do not force lowest-common-denominator search on memory projections. Source snapshots are independent of the cognition transaction and must be durable before referenced.
+Define stores around domain needs (e.g. BeliefStore, DispatchStore, TraceStore, ReviewStore) rather than a universal CRUD or SQL abstraction. Lifecycle owns the validation and atomic commit boundary: new revisions, head updates, operation dedupe, workspace watermark and ordered outbox commit together, even if implemented behind several internal ports. State-dependent checks belong inside the transaction or an equivalent correct concurrency control boundary. Adapters may use database-specific SQL/migrations; do not force lowest-common-denominator search on memory projections. New source snapshots and their draft creates participate in the same short admission transaction, coordinated by Lifecycle. Existing source references remain immutable.
 
-Use SQLite for fast local runs and tests; run the same persistence contract suite against the selected production-grade adapter (recommended PostgreSQL) in integration/CI, especially expected-revision races, atomic rollback, dedupe, and ordered outbox replay. A green SQLite suite is not evidence of correct PostgreSQL concurrency. SourceStore can use filesystem or object storage without changing Source IDs or callers. Keep unverified behavior marked as such.
+Use SQLite for fast local runs and tests; run the same persistence contract suite against the selected production-grade adapter (recommended PostgreSQL) in integration/CI, especially expected-revision races, atomic rollback, dedupe, and ordered outbox replay. A green SQLite suite is not evidence of correct PostgreSQL concurrency. SourceStore is a logical port; a future filesystem/object-store adapter may retain IDs, but ordinary SQL rollback cannot remove external bytes. Do not adopt one for POC without an equivalent atomic publication/storage design. Keep unverified behavior marked as such.
 
 ## Cognitive Data Contract (agreed design, executable schema pending)
 
@@ -145,18 +145,18 @@ type Commit = {
 **Why.** A retry after a lost response asks whether the same write succeeded. A revision conflict means another writer changed the claim under consideration. Automatically retrying against the new head could erase a scoped exception that the original author never saw. We accept a fresh judgment on conflict to preserve that distinction.
 
 - Revise supplies a full next draft, with an exact expected revision; one operation per existing identity in each batch. Retire appends a revision preserving the prior claim/basis and records its retirement reason. Reinforce is Revise; merge is a batch; keep needs no operation. No temporary intra-batch premise references; basis refers to already committed revisions.
-- Atomic transaction: validate authorized refs, basis and stable kind, compare expected heads, write immutable revisions, advance heads, record operation idempotency, increment a transactional per-workspace watermark and append the Commit Log/outbox. A sequence allocated before commit is not sufficient for commit order. Return ordered before/after refs matching operations. No LLM or remote SourceStore I/O held in the write transaction.
-- Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on conflict reread and reconsider under a new ID. Never silently rebase a semantic change. No hard delete or semantic arbitration.
+- Atomic transaction: validate authorized refs, basis and stable kind, compare expected heads, write immutable revisions, advance heads, record operation idempotency, increment a transactional per-workspace watermark and append the Commit Log/outbox. A sequence allocated before commit is not sufficient for commit order. Return ordered before/after refs matching operations. No LLM or remote I/O held in the write transaction. Validate exact premise revisions exist, not that they are still current; expected-head checks apply only to mutation targets. An inference based on a historical revision can be committed and later reconsidered. No read-set/latest-premise rejection or synchronous dependency cascade.
+- Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on target conflict skip or reread and reconsider under a new ID; never force automatic semantic retries. Never silently rebase a semantic change. No hard delete or semantic arbitration.
 - Transaction adapter/Unit of Work obtains a connection, binds transaction-local repositories, commits or rolls back, and releases resources. This is a narrow persistence boundary, not an ORM change tracker or a new domain module.
 
 **Verification (C5,C13):** atomic rollback on any failed op, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind rejection, retire/revise semantics, persistence adapter parity.
 
 ## Cognitive Read Contract (approved; executable contract pending)
 
-`search(query: SearchQuery): Promise<ReadResult>`, `inspect(ref: BeliefRef)`, `readSource(ref: SourceRef)`. Search uses natural-language query, optional scope/limit and explicit include_retired; inspect returns exact requested revision plus current head ref, never substitutes it. Authorized source read exposes raw bytes or a bounded representation with coverage. Canonical read implementations belong to the Belief/Source owners; the interface composes them, not copies them.
+One logical `search(query: SearchQuery)`, `get(ref: BeliefRef)` (exact canonical revision, formerly called inspect), and `readSource(ref: SourceRef)` for all consumers. Search supports natural language, optional scope/limit and explicit include_retired. Canonical get returns the requested revision and current head ref, never substitutes the head; source reads return authorized raw bytes or a bounded representation with coverage. Neither get nor source reads need a projection implementation.
 
 ```ts
-type ReadResult = {
+type ProjectionReadResult = {
   projection: string
   checkpoint: number
   status: "ready" | "partial" | "not_ready"
@@ -165,6 +165,10 @@ type ReadResult = {
   hits: BeliefRef[]
   native_context?: JsonValue
 }
+type SearchResult = {
+  hits: BeliefRef[]
+  contributions: ProjectionReadResult[]
+}
 type CapabilityDescriptor = {
   name: string
   description: string
@@ -172,9 +176,9 @@ type CapabilityDescriptor = {
 }
 ```
 
-**Why.** A graph path can explain how two claims connect, while a vector score can suggest which claim to inspect first. Converting both to a shared score would discard the path and imply a ranking we have never calibrated. Callers therefore interpret native results and verify the selected premises.
+Search-capable projections implement an internal search port; the composition root configures the default set. The Cognitive Interface queries that set in parallel within budget, deduplicates exact refs, and uses simple fixed quotas or rank fusion (not arithmetic on incomparable raw scores). The Agent sees one search tool, not N copies; optional native-only projections need not implement search. Preserve per-projection contributions, readiness, coverage, partial failures and original native results in Trace. POC can use one useful projection.
 
-`listCapabilities()` / `invoke(capability, input)` expose native abilities without forcing algorithms into one score scale. Derive each descriptor and validator from one schema; register concrete tools with the model rather than an untyped generic invoke prompt. Validate exact refs, authorization and budget. Paths/clusters/scores remain retrieval context, not truths. Native outputs must reference authorized canonical revisions.
+**Why.** The Agent should spend its context on reasoning, not choosing among identical tools. A graph path and vector score are different kinds of retrieval context, not calibrated cognitive truth. Expose genuinely different native abilities with `listCapabilities()` / `invoke(capability, input)`; validate descriptors and outputs using shared schemas, authorized exact refs and budgets. Similarity, paths and clusters guide exploration but are not evidence of a conflict; no mandatory contradiction-search algorithm. Record exact historical refs; no claim that every relevant belief was recalled.
 
 ### Projection sync and freshness
 
@@ -186,7 +190,7 @@ Consume Commit Log in watermark order; apply idempotently, advance continuous ch
 
 ## Runtime and Runner (approved; executable contracts pending)
 
-Runtime is a deterministic cognitive scheduler. Provider owns external trigger acquisition (PR webhook, doc listener, initialization, human feedback); the provider may request durable dispatch of its own work. Runtime never maps external event formats to providers. The provider's ingestion protocol will be specified next.
+Runtime is a deterministic cognitive scheduler. Provider owns external trigger acquisition (PR webhook, doc listener, initialization, human feedback); the provider may request durable dispatch of its own work. Runtime never maps external event formats to providers. Providers can execute their own fast intake directly; reliable Runtime dispatch is optional, not a mandatory hop.
 
 ### Lifecycle and trigger policy
 
@@ -206,7 +210,7 @@ Runtime is a deterministic cognitive scheduler. Provider owns external trigger a
 | Scheduled or manual maintenance | No | Bounded work |
 | Manual investigation | Explicit seeds | No |
 
-All commits synchronize projections. Maintenance chooses bounded dirty/sampled candidates from prior progress, not all beliefs. Commit consumption progress and durable dispatch admission must not lose work after restart; coalesced batches preserve every causal input reference. Internal dispatch data is not a shared Task contract. Recover pending/interrupted activity with bounded retries and stable mutation operation IDs. At-least-once attempts, idempotent effects, not exactly-once execution. If a prior attempt already committed, recover its result instead of blindly recomputing under the same ID. Prefer a single final atomic batch per bounded cognitive run in POC.
+All commits synchronize projections. Maintenance chooses bounded dirty/sampled candidates from prior progress, not all beliefs. For durable external investigation dispatch, commit consumption progress and admission preserve causal inputs and restart recovery. Dream is best-effort: a simple per-strategy in-memory cursor and bounded re-read after restart are acceptable; no separate durable Dream queue/checkpoint recovery protocol. Internal dispatch data is not a shared Task contract. Recover pending/interrupted activity with bounded retries and stable mutation operation IDs. At-least-once attempts, idempotent effects, not exactly-once execution. If a prior attempt already committed, recover its result instead of blindly recomputing under the same ID. Prefer a single final atomic batch per bounded cognitive run in POC.
 
 ### Runner and service calls
 
@@ -244,7 +248,64 @@ Inject instance for long-lived shared resource; inject factory for per-call reso
 
 Every cognitive module must be independently executable, testable and replaceable without requiring the full Runtime or unrelated cognitive modules to run. Application ports are the same for automatic, manual/CLI and test invocation. Compose real or test adapters through the same root; do not bypass the canonical boundary. Deliver at least one runnable acceptance fixture per module. Provide a one-command local environment startup (and per-module run entry) when code lands; starting the system makes services ready, it does not fabricate investigations. Listeners and sync background loops start where needed.
 
-**Verification (C13,C14; module acceptance):** quantity OR time, no lost dispatch after restart, no self-trigger, concurrent runs with isolated state, bounded retries/cancellation, required checkpoint, real mutation idempotency, same service entry via CLI/test/Runtime, one independently runnable fixture per module, end-to-end causal trace. Concrete queue, worker and CLI implementation remains ARD work.
+**Verification (C13,C14; module acceptance):** quantity OR time, no lost dispatch after restart, no self-trigger, concurrent runs with isolated state, bounded retries/cancellation, required checkpoint, real mutation idempotency, same service entry via CLI/test/Runtime, one independently runnable fixture per module, end-to-end causal trace. Concrete external dispatch queue, worker and CLI implementation remains ARD work; no exactly-once Dream execution requirement.
+
+## Provider Contract (approved; executable contract pending)
+
+Provider owns the trigger and the entire source-to-draft interpretation, including its prompt/Harness. Listener, collection and interpretation are logical steps, not mandatory separate interfaces or services.
+
+```ts
+// Internal prepared inputs: reuse canonical Source metadata / BeliefDraft schemas.
+type PreparedIngestion = {
+  sources: PreparedSource[]
+  drafts: BeliefDraft[]
+}
+// PreparedSource = Source metadata (preallocated snapshot ID) + exact raw bytes.
+interface Provider<TSignal> {
+  prepare(signal: TSignal): Promise<PreparedIngestion>
+}
+```
+
+- Capture authorized source bytes/version/coverage and prepare zero-to-many atomic drafts in memory. Existing structured input can use deterministic code; unstructured input can use a single schema-constrained LLM call (POC default) or provider-local Agent Harness. Validate the whole output, including real references/coverage. Failed, refused or truncated extraction is not an empty success. A legitimate zero-draft result is a no-op with no orphan source.
+- Invoke the existing Lifecycle atomic admission boundary: one short database transaction persists new source bytes/metadata, draft creates, heads, idempotency, and ordered commit; any failure rolls back all. No durable staging/ingestion table, no object-store compensation or DB transaction spanning a model call. One signal is an independent atomic unit; other signals can prepare concurrently under bounded backpressure. Provider creates only, never mutates or semantically searches Belief Space; semantic duplicates and supersession are downstream work. Changed upstream evidence creates a new immutable snapshot.
+- Retry transient failures finitely (POC default three attempts total, configurable). Preparation failures re-prepare; known commit rollback can retry already-prepared payload; uncertain commit uses the same operation ID and exact payload or queries the existing committed result, never invents another ID. Permanent failure/exhaustion logs and explicitly drops or leaves input available for redelivery; no partial data retained. Acknowledge/advance upstream only after successful admission or explicit drop. No exactly-once external consumption guarantee and no rollback of model/API costs. After a crash, recover a committed operation or recapture when the source is replayable; prepared memory is not durable.
+- **Shared Model Gateway** is infrastructure, not a new cognitive role: model adapters, structured output/validation utilities, bounded global concurrency, cancellation/timeouts, trace and retry policy. Role/profile owns prompts, context, tools and interpretation; do not put business extraction in the Gateway or multiply retries across layers. Prefer direct structured API calls to a full agent framework in Provider; choose concrete SDK through Bun spike. Shared capabilities also serve Investigator and Dream.
+
+**Verification (C1,C2,C9,C13):** binary/text snapshots and 0/N drafts; reject malformed/refused/truncated results and invalid refs; simulated source/draft write failure leaves no partial source/Belief/commit; retry identical operation; independent parallel signals; bounded model calls.
+
+## Investigator and Dream contracts (approved; executable contracts pending)
+
+Reuse a small cognitive input shape and the existing Runner/typed service entry, not a new generic executor contract:
+
+```ts
+type CognitiveWorkUnit = {
+  seeds: BeliefRef[]
+  minWatermark: number
+}
+// Service methods consume CognitiveWorkUnit and ExecutionContext;
+// call Cognitive Interface and Lifecycle directly; no result-routing layer.
+```
+
+### Investigator
+
+External committed batches (count OR time) split by **quantity only**, default 10 seeds per work unit, not by source/type/cluster. Configure concurrency separately. All runs see the same authorized Space; use minimum seed watermark and explicit coverage. A Run is stateless between executions; the canonical Belief Space is lasting memory, not an agent session.
+
+Default Harness: bounded seed context retrieval → reason → optionally formulate a hypothesis and query additional evidence → submit a mutation or no finding. Source access and native capabilities are optional targeted tools. Do not require exhaustive relationship/obsolescence audits, repeated searches or a separate hypothesis entity; may revise/retire when directly justified in discovery. A historical event remains true as history even when a current-state claim becomes obsolete. Scoped evidence, not mere recency, supports retirement. Directly submit via Lifecycle; create review-worthy findings through the review boundary after commit/trace (detailed Review Contract pending).
+
+**Why.** Partition work, not knowledge. A retrieval-limited model can miss relationships; a more elaborate Harness cannot guarantee complete discovery. Accept independently inferred semantic duplicates for Dream; exact write retries stay idempotent. Creating a new inference does not require the cited revisions to be latest. Strong data consistency, asynchronous cognitive revision, not a guarantee of truth or global cognitive convergence.
+
+### Dream (best-effort)
+
+One module, independent replaceable strategies (prompts, agents or deterministic code):
+| Strategy | Default timer | Goal |
+|---|---:|---|
+| Deduplicator | 2 min | Merge equivalent claim + scope and basis; retire redundant active items |
+| Curator | 5 min | Check scoped supersession/obsolescence; revise/retire on evidence, preserve history |
+| Synthesizer | 20 min | Create a useful independently checkable abstraction; preserve concrete distinct claims |
+
+Each timer/manual call reads a limited increment of eligible changed refs from the existing Commit Log, deduplicates seed refs, quantity-splits using the same work unit/Runner, and uses normal Cognitive Read to find local candidates. Eligible seeds: external and Investigator writes; Dream writes do not immediately trigger a new maintenance cycle and may be discovered via later local queries. No global scan, semantic task planner, per-runner offsets, separate maintenance records, durable Dream barrier or coordination service. Each strategy has one simple cursor (in-memory acceptable); no work means no LLM call, skip timer when same strategy already running. Independent strategies and units may run concurrently. Observe/log failures; on target revision conflict skip until later maintenance rather than automatic reinference. Best effort: a bounded recent re-read on restart and occasional skipped/duplicated maintenance are acceptable; no claim every change is processed. Explicit manual runs may select seeds. Keep exact revisions and retire reasons, no hard delete or blind age/low-confidence retirement. No automatic merge across scopes. POC config is editable, not a fixed business invariant.
+
+**Convergence check (C13,C15):** stop external input; finite investigation work drains; Dream ticks without eligible changes no-op, no self-generated recursive investigation/maintenance chain; repeated inference is not independent evidence or reinforced confidence. Measure active count, redundant findings, actual calls and coverage, not a guarantee of semantic convergence. Historical recall is explicit. Test independent bounded runs, no entire-space scan, true duplicates preserved in ancestry, distinct scopes retained, held-out reuse and trace.
 
 ## Instrumentation and Trace (approved boundary; concrete storage/adapter pending)
 
@@ -270,8 +331,8 @@ Executable schema/contract suites are next, not already implemented. Preserve C1
 | Cognitive Data and Mutation | Approved design; implement schemas and atomic store suite | Core |
 | Cognitive Read and projection sync | Approved design; one useful projection and lag test | Memory |
 | Runtime/Runner, service wiring, dispatch recovery | Approved boundary; choose persistence/CLI implementation | Acquisition/Runtime |
-| Provider / Source capture | Next contract: exact SourceStore and service input/output, admission recovery | Acquisition/Runtime |
-| Investigator and Dream | Role semantics and common reads/mutations defined; role input/limits and scenarios next | Cognitive Intelligence |
+| Provider / Source capture | Approved design; atomic admission and structured preparation tests | Acquisition/Runtime |
+| Investigator and Dream | Approved work units, exploration and best-effort strategy design; implement shared read/write and evals | Cognitive Intelligence |
 | Instrumentation/Trace; Review and feedback | Trace requirements established; detailed review/feedback and trace persistence interfaces pending | Cognitive Experience |
 
 ## Planned repository layout
@@ -280,4 +341,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-Next approve Provider Contract, role-specific service input/fixtures, and detailed Review/Feedback protocol. ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model gateway/tool support, authorization, budgets, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.
+Next approve detailed Review/Feedback and Trace contracts; then freeze executable schemas and per-module acceptance fixtures. ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model gateway/tool support, authorization, budgets, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.

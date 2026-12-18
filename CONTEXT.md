@@ -42,21 +42,23 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Roles and components
 
-**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; records authorized Sources and yields grounded candidates. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
+**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; prepares authorized Sources and grounded drafts for atomic create-only admission. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
+
+**Model Gateway.** Shared technical model invocation, structured output, concurrency and tracing; role Harness owns prompts and interpretation. See Architecture, Provider Contract.
 
 **Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 
-**SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate from canonical cognition. (§2.5)
+**SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)
 
-**Investigator.** Uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run parallel tasks. (§6.3, §8.2)
+**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; no mandatory audit. (§6.3, §8.2)
 
-**Dream.** Asynchronous, incremental cognitive consolidation: selects changed or sampled neighborhoods; merges equivalent claims and retires obsolete ones while preserving concrete scope, basis and history. (§8.4)
+**Dream.** Asynchronous, incremental cognitive consolidation: best-effort timer/manual maintenance of bounded changed neighborhoods via independently replaceable Deduplicator, Curator and Synthesizer strategies; preserves concrete scope, basis and history. (§8.4)
 
 **Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations, Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
 
 **Lifecycle Manager.** The only canonical writer. Validates shape, refs, authorization and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
-**Cognitive Interface.** Standard search, inspect, read_source, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
+**Cognitive Interface.** One configured aggregate search, exact canonical get (inspect), readSource, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
 
 **Memory Projection.** Derived, rebuildable read model. Independent ordered incrementally synchronized checkpoint, optional native retrieval abilities; not canonical. (§7)
 
@@ -64,7 +66,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches eligible external commit seeds. Internal writes synchronize projections, not unconditionally recurse.
 
-**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable dispatch, concurrency and retries. Does not own external trigger interpretation.
+**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, concurrency and retries; best-effort Dream scheduling. Does not own external trigger interpretation.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 

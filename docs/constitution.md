@@ -16,14 +16,14 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 8. **Feedback must change later judgments for real.** Learning means persisted Belief changes that a later, unseen run actually retrieves and uses. A status colour or "learning complete" message is not learning. Confirmed exceptions stay scoped and never become global ignore rules. (§4.3, §8.3, §9.5)
 9. **No fake cognition.** Inputs, trigger method, event order, owner mapping and visuals may be fixed. Conclusions, matched Beliefs, basis, feedback-driven changes and later reuse may not. Replays and mock-ups are labelled as such. (§11.1)
 
-10. **Admission is cheap; consolidation is asynchronous.** Providers preserve raw authorized sources, admit grounded low-confidence candidates, and need not run an Agent per signal. Dream maintains quality without collapsing concrete scoped claims. (§2.5, §6.2, §8.4)
-11. **All writes are revision-safe; projection freshness is explicit.** Atomic idempotent mutation batches with expected revisions; ordered change events; independent projection checkpoints; bounded tasks and no unconditional recursive self-trigger. (§5.2, §7.2, §8.1)
+10. **Admission is cheap; consolidation is asynchronous.** Providers atomically admit raw authorized sources and grounded low-confidence drafts, create only, and need not run an Agent per signal. Dream maintains quality without collapsing concrete scoped claims. (§2.5, §6.2, §8.4)
+11. **All writes are revision-safe; projection freshness is explicit.** Atomic idempotent mutation batches with expected revisions on write targets, exact historical basis refs without latest-premise checks; ordered change events; independent projection checkpoints; bounded tasks and no unconditional recursive self-trigger. (§5.2, §7.2, §8.1)
 12. **Review is not cognition.** One searchable Board record may receive selective proactive delivery. Both trace to exact revisions and Sources. Feedback stores concrete assertions; dismissing an issue cannot change cognition or reality. (§8.3)
 
 ## Engineering principles
 
 1. **Every addition earns its place.** A new persistent entity, field, enum, relation, service or workflow names the acceptance criterion (C1–C16, §11.3) it serves. Future flexibility is not a reason. (§12)
-2. **Simplest vertical slice first.** One process, plain functions, small persistence, one simple projection, durable batch queue, checkpoint and bounded maintenance. No microservices, plugin registries, complex schedulers or multi-framework integration in the POC. (§11.1)
+2. **Simplest vertical slice first.** One process, plain functions, small persistence, one simple projection, durable external investigation dispatch, projection checkpoint and best-effort bounded Dream maintenance. No microservices, plugin registries, complex schedulers or multi-framework integration in the POC. (§11.1)
 3. **Contracts before parallel work.** Shared boundaries are expressed as executable types, schemas and contract tests where practical, not prose alone. A contract change needs its owner's review.
 4. **Trace is written at execution time.** Never ask a model to reconstruct sources or reasoning for display after the fact. (§10.2)
 5. **History is append-only.** Revisions are never overwritten. Retire instead of delete; no hard delete in POC. Retired items default out of active search; exact history remains available. (§5.1)

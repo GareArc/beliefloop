@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 830" font-family="Inter, system-ui, -apple-system, sans-serif" role="img" aria-labelledby="bl-architecture-title bl-architecture-desc">
-<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to batched Providers. Raw sources are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator and Dream independently. Both return mutations through Lifecycle Manager. Investigator outputs reviewable findings to Cognitive Board; feedback returns as a signal through a Feedback Provider. Module implementations are examples, not shipped technology.</desc>
+<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to Providers. Prepared raw Sources and drafts are admitted atomically by Lifecycle; raw bytes are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator and Dream independently. Both return mutations through Lifecycle Manager. Investigator outputs reviewable findings to Cognitive Board; feedback returns as a signal through a Feedback Provider. Module implementations are examples, not shipped technology.</desc>
 <defs>
 <radialGradient id="bl-architecture-bg" cx=".5" cy=".44" r=".68"><stop offset="0" stop-color="#f1ebfa"/><stop offset=".48" stop-color="#f8fafc"/><stop offset="1" stop-color="#ffffff"/></radialGradient>
 <pattern id="bl-architecture-dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".67" fill="#d5dbe5" opacity=".6"/></pattern>
@@ -13,7 +13,7 @@
 </defs>
 <rect width="800" height="830" rx="18" fill="url(#bl-architecture-bg)"/><rect x="6" y="6" width="788" height="818" rx="15" fill="url(#bl-architecture-dots)" opacity=".37"/>
 <path d="M400.0 84V97" fill="none" stroke="#407d70" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-green)"/>
-<path d="M426.0 121H632.0" fill="none" stroke="#407d70" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-green)"/>
+<path d="M420.0 200H620.0V121H632.0" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M400.0 177V193" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M400.0 256V274" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M400.0 450V466" fill="none" stroke="#4f79bc" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-blue)"/>
@@ -29,7 +29,7 @@
 <text x="400.00" y="55.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Docs</text>
 <g transform="translate(466.00 18.00) scale(1.00000)" stroke="#b27520" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-4-.9L3 21l1.9-5.4a8.5 8.5 0 1 1 16.1-4.1Z"/><path d="M8 10h8M8 14h5"/></g>
 <text x="478.00" y="55.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Feedback</text>
-<text x="400.00" y="78.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Signals · batch buffer</text>
+<text x="400.00" y="78.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >External signals</text>
 <g data-arch-node="provider">
 <g class="arch-orb"> <circle class="arch-node-ring" cx="400.00" cy="121.00" r="22" fill="#fff" stroke="#407d70" stroke-opacity=".43" stroke-width="1.25"/>
 <g transform="translate(388.12 109.12) scale(0.99000)" stroke="#407d70" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18l-7 8v7l-4 1v-8z"/><path d="M7 7h10"/></g>
@@ -42,13 +42,14 @@
 <g transform="translate(645.74 110.74) scale(0.85500)" stroke="#407d70" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></g>
 </g>
 <text x="656.00" y="151.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >SourceStore</text>
-<text x="656.00" y="168.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Raw sources</text>
+<text x="656.00" y="168.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Atomic snapshot</text>
 </g>
 <g data-arch-node="lifecycle">
 <g class="arch-orb"> <circle class="arch-node-ring" cx="400.00" cy="218.00" r="22" fill="#fff" stroke="#8a67c3" stroke-opacity=".43" stroke-width="1.25"/>
 <g transform="translate(388.12 206.12) scale(0.99000)" stroke="#8a67c3" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 20 6v6c0 5-4.4 8.1-8 10-3.6-1.9-8-5-8-10V6z"/><path d="m8 12 2.6 2.6L16.5 9"/></g>
 </g>
 <text x="400.00" y="252.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Lifecycle Manager</text>
+<text x="400.00" y="268.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Source + drafts atomic</text>
 </g>
 <g data-arch-node="belief">
 <g transform="translate(294.40 277.00) scale(0.96)"><ellipse cx="110" cy="70" rx="105" ry="64" fill="#fff" fill-opacity=".7" stroke="#d7c8ee" stroke-dasharray="3 5"/><ellipse cx="110" cy="70" rx="80" ry="47" fill="none" stroke="#e4d9f1"/><g stroke="#aa98c7" stroke-width="1.5" opacity=".78" stroke-linecap="round" fill="none"><path d="M42 47 106 31 173 50M42 47 60 93 110 63 160 94 173 50M60 93 110 111 160 94M106 31 110 63"/></g>
@@ -77,7 +78,7 @@
 <g transform="translate(389.74 556.74) scale(0.85500)" stroke="#4f79bc" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="m5.5 6.5 4.3 3.6m8.7-3.6-4.3 3.6m-8.7 7.4 4.3-3.6m8.7 3.6-4.3-3.6"/></g>
 </g>
 <text x="400.00" y="597.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Cognitive Interface</text>
-<text x="400.00" y="612.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Canonical refs · tools</text>
+<text x="400.00" y="612.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >One search · exact get</text>
 </g>
 <g data-arch-node="investigator">
 <g class="arch-orb"> <circle class="arch-node-ring" cx="216.00" cy="655.00" r="25" fill="#fff" stroke="#4f79bc" stroke-opacity=".43" stroke-width="1.25"/>
@@ -91,7 +92,7 @@
 <g transform="translate(570.50 641.50) scale(1.12500)" stroke="#8a67c3" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/><path d="M18 2v6m-3-3h6"/></g>
 </g>
 <text x="584.00" y="691.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Dream</text>
-<text x="584.00" y="706.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Incremental</text>
+<text x="584.00" y="706.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >3 strategies</text>
 </g>
 <g data-arch-node="review">
 <g class="arch-orb"> <circle class="arch-node-ring" cx="400.00" cy="728.00" r="16" fill="#fff" stroke="#b27520" stroke-opacity=".43" stroke-width="1.25"/>
