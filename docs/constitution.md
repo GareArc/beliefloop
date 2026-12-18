@@ -10,19 +10,23 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 2. **Belief Space is the only canonical record of cognition.** Everything else that holds cognitive content is derived from it. (§2.6)
 3. **Observed World and Believed World are two views of one system,** not two data models or two databases. (§4.1)
 4. **The system surfaces gaps. It does not force them closed.** A gap can be a real omission, a known exception, a changed intent, stale understanding, or missing evidence. People with standing decide. Changing a Belief never means reality changed; only new evidence updates observations. (§4.2, §9.4)
-5. **Interpreter and Investigator are distinct, replaceable roles.** They share only the Proposal and reference contracts. Neither writes to Belief Space directly; all writes go through the Lifecycle Manager. (§5.2, §6)
+5. **Provider (with Interpreter), Investigator and Dream are distinct, replaceable roles.** They share mutation/reference contracts, not implementation. All canonical writes go through the Lifecycle Manager. (§5.2, §6)
 6. **Memory Projections are replaceable and rebuildable.** Replacing one must not change any Belief ID, revision, or basis. A projection hit that cannot be mapped to a real Belief revision is not a valid premise. (§7.2)
 7. **Every judgment is grounded.** It cites real sources and exact Belief revisions (`B-014@2`), recorded at the time of the run. Historical records keep their original revisions. (§2.4, §10.2)
 8. **Feedback must change later judgments for real.** Learning means persisted Belief changes that a later, unseen run actually retrieves and uses. A status colour or "learning complete" message is not learning. Confirmed exceptions stay scoped and never become global ignore rules. (§4.3, §8.3, §9.5)
 9. **No fake cognition.** Inputs, trigger method, event order, owner mapping and visuals may be fixed. Conclusions, matched Beliefs, basis, feedback-driven changes and later reuse may not. Replays and mock-ups are labelled as such. (§11.1)
 
+10. **Admission is cheap; consolidation is asynchronous.** Providers preserve raw authorized sources, admit grounded low-confidence candidates, and need not run an Agent per signal. Dream maintains quality without collapsing concrete scoped claims. (§2.5, §6.2, §8.4)
+11. **All writes are revision-safe; projection freshness is explicit.** Atomic idempotent mutation batches with expected revisions; ordered change events; independent projection checkpoints; bounded tasks and no unconditional recursive self-trigger. (§5.2, §7.2, §8.1)
+12. **Review is not cognition.** One searchable Board record may receive selective proactive delivery. Both trace to exact revisions and Sources. Feedback stores concrete assertions; dismissing an issue cannot change cognition or reality. (§8.3)
+
 ## Engineering principles
 
-1. **Every addition earns its place.** A new persistent entity, field, enum, relation, service or workflow names the acceptance criterion (C1–C12, §11.3) it serves. Future flexibility is not a reason. (§12)
-2. **Simplest vertical slice first.** One process, plain functions, small persistence, one simple projection. No microservices, plugin registries, schedulers, or multi-framework integration in the POC. (§11.1)
+1. **Every addition earns its place.** A new persistent entity, field, enum, relation, service or workflow names the acceptance criterion (C1–C16, §11.3) it serves. Future flexibility is not a reason. (§12)
+2. **Simplest vertical slice first.** One process, plain functions, small persistence, one simple projection, durable batch queue, checkpoint and bounded maintenance. No microservices, plugin registries, complex schedulers or multi-framework integration in the POC. (§11.1)
 3. **Contracts before parallel work.** Shared boundaries are expressed as executable types, schemas and contract tests where practical, not prose alone. A contract change needs its owner's review.
 4. **Trace is written at execution time.** Never ask a model to reconstruct sources or reasoning for display after the fact. (§10.2)
-5. **History is append-only.** Revisions are never overwritten. Retire instead of delete. (§5.1)
+5. **History is append-only.** Revisions are never overwritten. Retire instead of delete; no hard delete in POC. Retired items default out of active search; exact history remains available. (§5.1)
 6. **Acceptance criteria are fixed targets.** Agents may propose new or stronger tests. Nobody weakens an approved criterion to get a pass. Do not adjust a prompt, seed, or sample after a bad eval result to make it pass. (§11.3)
 7. **Done means verified.** Report the commands you ran, their actual output, and known limits. "It compiles" and "the agent says it works" are not evidence.
 8. **Authorized, sanitized material only.** Source permissions carry through to Trace and Belief Inspector. (§1.1, §10.2)
