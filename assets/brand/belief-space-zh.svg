@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 390" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" role="img">
+  <title>Belief Space</title><desc>Illustrative, connected observed, asserted, inferred and retired beliefs. Original website SVG geometry, exported as a static illustration.</desc><rect width="650" height="390" rx="12" fill="#f8fafc"/><defs>
+    <radialGradient id="nebula-blue"><stop stop-color="#b8d4ff" stop-opacity=".42"/><stop offset="1" stop-color="#eaf2ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="nebula-purple"><stop stop-color="#d7c0fb" stop-opacity=".51"/><stop offset="1" stop-color="#f3edff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="node-glow"><stop stop-color="#c9b4ed" stop-opacity=".55"/><stop offset="1" stop-color="#c9b4ed" stop-opacity="0"/></radialGradient>
+    <pattern id="space-dots" x="0" y="0" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#bac7da" opacity=".55"/></pattern>
+  </defs>
+  <rect width="650" height="390" fill="url(#space-dots)" opacity=".7"/>
+  <ellipse cx="155" cy="169" rx="250" ry="190" fill="url(#nebula-blue)"/>
+  <ellipse cx="421" cy="190" rx="260" ry="196" fill="url(#nebula-purple)"/>
+  <g fill="none" stroke="#b5a5d7" stroke-width=".8" stroke-dasharray="2 7" opacity=".37">
+    <ellipse cx="327" cy="195" rx="288" ry="151" transform="rotate(-10 327 195)"/>
+    <ellipse cx="324" cy="195" rx="241" ry="128" transform="rotate(15 324 195)"/>
+  </g>
+  <g><path d="M302 48 Q310 117 315 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/><path d="M112 121 Q207 107 315 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/><path d="M112 267 Q226 275 315 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/><path d="M315 187 Q415 168 519 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/><path d="M112 121 Q350 38 519 187" fill="none" stroke="#b5a9d3" stroke-width="1.1" opacity=".55"/><path d="M112 267 Q363 336 519 187" fill="none" stroke="#b5a9d3" stroke-width="1.1" opacity=".55"/><path d="M317 326 Q350 260 315 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/><path d="M537 53 Q568 123 519 187" fill="none" stroke="#b5a9d3" stroke-width="1.1" opacity=".55"/><path d="M555 312 Q430 340 315 187" fill="none" stroke="#9a7cce" stroke-width="1.7" opacity=".85"/></g><g fill="#9ba9c8" opacity=".55"><circle cx="27" cy="54" r="1.5"/><circle cx="74" cy="177" r="1.4"/><circle cx="45" cy="307" r="1.9"/><circle cx="185" cy="45" r="1.7"/><circle cx="239" cy="107" r="1.2"/><circle cx="208" cy="317" r="1.9"/><circle cx="369" cy="68" r="1.5"/><circle cx="420" cy="104" r="1.3"/><circle cx="420" cy="290" r="1.7"/><circle cx="606" cy="98" r="1.5"/><circle cx="625" cy="238" r="1.5"/><circle cx="605" cy="342" r="1.8"/><circle cx="250" cy="355" r="1.5"/><circle cx="354" cy="374" r="1.1"/><circle cx="607" cy="24" r="1.4"/><circle cx="31" cy="362" r="1.2"/><circle cx="490" cy="355" r="1.1"/><circle cx="183" cy="213" r="1.5"/><circle cx="379" cy="146" r="1.4"/></g><g transform="translate(302 48)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#9879c9" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(1.062)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#e0d3f5" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#9a80c9" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#b79fdf" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#665183" font-size="15" font-weight="550">服务依赖</text>
+      <text y="54" text-anchor="middle" fill="#665183" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-009</text>
+    </g><g transform="translate(112 121)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#7092c3" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(1.0)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#dce9fb" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#7598cc" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#a4bfe5" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#45678e" font-size="15" font-weight="550">CE 创建字段</text>
+      <text y="54" text-anchor="middle" fill="#45678e" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-021</text>
+    </g><g transform="translate(112 267)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#7092c3" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(1.0)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#dce9fb" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#7598cc" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#a4bfe5" stroke="#7092c3" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#45678e" font-size="15" font-weight="550">EE 创建字段</text>
+      <text y="54" text-anchor="middle" fill="#45678e" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-022</text>
+    </g><g transform="translate(315 187)">
+      <circle r="44" fill="url(#node-glow)" opacity="1"/>
+      <circle r="29" fill="none" opacity="1" stroke="#9879c9" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(1.312)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#e0d3f5" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#9a80c9" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#b79fdf" stroke="#9879c9" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#665183" font-size="15" font-weight="750">共享账号契约</text>
+      <text y="54" text-anchor="middle" fill="#665183" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-014</text>
+    </g><g transform="translate(519 187)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#72a99a" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(1.125)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#f6fbf9" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#e9f5f0" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#fbfffd" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#407d70" font-size="15" font-weight="550">可能遗漏字段</text>
+      <text y="54" text-anchor="middle" fill="#407d70" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-039</text>
+    </g><g transform="translate(317 326)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#72a99a" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(0.938)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#f6fbf9" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#e9f5f0" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#fbfffd" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#407d70" font-size="15" font-weight="550">独立导入范围</text>
+      <text y="54" text-anchor="middle" fill="#407d70" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-051</text>
+    </g><g transform="translate(537 53)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#72a99a" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(0.875)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#f6fbf9" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#e9f5f0" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#fbfffd" stroke="#72a99a" stroke-width="1" stroke-linejoin="round" stroke-dasharray="3 2"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#407d70" font-size="15" font-weight="550">初始化时机</text>
+      <text y="54" text-anchor="middle" fill="#407d70" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-057</text>
+    </g><g transform="translate(555 312)">
+      <circle r="44" fill="url(#node-glow)" opacity="0"/>
+      <circle r="29" fill="none" opacity="0" stroke="#a6afbd" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="scale(0.875)">
+        <path d="M0 -17 16 -8 0 1 -16 -8Z" fill="#eceef2" stroke="#a6afbd" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M-16 -8 0 1 0 18 -16 9Z" fill="#d6dbe2" stroke="#a6afbd" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M0 1 16 -8 16 9 0 18Z" fill="#e4e7ec" stroke="#a6afbd" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+      <text y="38" text-anchor="middle" fill="#818b9d" font-size="15" font-weight="550">旧版契约</text>
+      <text y="54" text-anchor="middle" fill="#818b9d" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" opacity=".77" font-weight="500">B-090</text>
+    </g></svg>
+
