@@ -10,16 +10,16 @@ Read only what the task needs, in this order.
 
 | Document | What it holds | Who may change it |
 |---|---|---|
-| [docs/product.md](docs/product.md) | Canonical product and system spec v0.4 (Chinese). Intended behaviour and POC acceptance C1–C16. | Human approval |
+| [docs/product.md](docs/product.md) | Product Vision & Design Rationale v0.4 (Chinese). Design journey, current intent and POC acceptance C1–C16; not an executable tech spec. | Human approval |
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
 | `contracts/` (not yet created) | Executable shared contracts. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 
-Spec map for quick lookup: §1 motivation and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, board/feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent work contract.
+Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, board/feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
 
-If you are new here, you should be able to answer the five questions in spec §12 before designing anything.
+If you are new here, you should be able to answer the five questions in product design §12 before designing anything.
 
 ## Session roles
 
@@ -53,7 +53,7 @@ Verification has four levels: unit tests, contract tests, cognitive evals, integ
 
 - Changing product intent, an invariant, or an acceptance criterion.
 - Changing a shared contract (its owner reviews it).
-- Adding a persistent domain entity, field, enum, relation, service, or workflow. Name the acceptance criterion it serves (spec §12).
+- Adding a persistent domain entity, field, enum, relation, service, or workflow. Name the acceptance criterion it serves (product design §12).
 - Adding a runtime service, datastore, or infrastructure component.
 - Adding real internal material (code, docs, people, data) as fixtures. The POC uses authorized, sanitized samples.
 - Pushing to `main`, force-pushing, deleting branches, or posting anything outside this repo.
@@ -68,7 +68,7 @@ Do not assume another agent or person has seen your conversation. Everything dur
 
 ## When information conflicts
 
-- The spec says what is intended. The code says what actually happens. When they disagree, investigate and raise it. Do not quietly change either side.
+- Product design says what is intended; approved task specs and executable contracts define implementation requirements. Code says what actually happens. When they disagree, investigate and raise it. Do not quietly change either side.
 - `docs/product.md` and `docs/constitution.md` win over every other document. If those two disagree, stop and ask.
 - A failing acceptance test never authorizes weakening the criterion.
 - If you disagree with a decision or instruction, say what is wrong, the evidence, the consequence, and what you recommend.
