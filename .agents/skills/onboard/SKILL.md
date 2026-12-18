@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Guide a teammate taking ownership of a BeliefLoop module or track. Use when they introduce their assignment ("我负责 Investigator", "我接手 Dream", "I'm taking over Memory Projections") or ask how to get started. Give a read-only, repository-grounded implementation proposal.
+description: Guide a teammate taking ownership of a BeliefLoop module or track. Use when they introduce their assignment ("我负责 Investigator", "我接手 Dream", "I'm taking over Memory Projections") or ask how to get started. Lead with a visual map of responsibilities, then give a read-only, repository-grounded implementation proposal.
 ---
 
 # Module onboarding
@@ -17,7 +17,18 @@ Use the teammate's language. A module name is enough. Infer it from the request 
 
 Cite repository paths and headings or symbols next to the decisions they support. Distinguish **approved design**, **implemented behavior**, **proposal** and **open question** wherever they could be confused.
 
-- **Purpose and boundaries.** Explain the problem, the reason for the design, what this module owns and what it delegates. Show its callers and dependencies in one short flow.
+### Lead with a responsibility map
+
+After one sentence on purpose, draw one compact diagram in chat by default. Use a fenced Mermaid flowchart when the client renders it. In terminals or when rendering is uncertain, use a monospaced text diagram with arrows and branches. Respect requests for text only.
+
+- Center the assigned module or track. Mark it “You own” in the teammate's language and put two or three short actions inside its boundary. Keep delegated work outside, beside its actual owner.
+- Show the caller or trigger, key dependencies and where the result goes. Label arrows with the action and data or contract crossing the boundary. Distinguish calls from returned data and asynchronous events. Keep parallel dependencies on separate branches.
+- Draw only the relationships needed for the example below. Use current repository evidence, cite the relevant section beneath the diagram and label the diagram's status. Keep unconfirmed connections out of the approved flow. Never rely on color alone.
+- Check that a teammate can point to what starts the work, what they implement and what they hand off. Keep the layout narrow enough for chat.
+
+### Explain the map
+
+- **Design rationale.** Explain the constraint behind the most important ownership boundary. Avoid repeating the diagram as prose.
 - **One worked example.** Follow a real repository scenario or a clearly labeled hypothetical. For each important handoff show who calls whom, the contract and a concrete input or output. Include one failure or uncertainty and how to verify the outcome.
 - **Minimal implementation.** Recommend a small first slice using existing capabilities. Explain one consequential trade-off. Challenge any assumption that conflicts with the evidence or adds unnecessary complexity.
 - **Coordination.** Identify what can start independently and which unresolved decisions block integration. Pair each blocking question with the relevant module owner or track.
