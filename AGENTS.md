@@ -14,6 +14,7 @@ Read only what the task needs, in this order.
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
+| [docs/modules.md](docs/modules.md) | M1–M8 responsibilities, parallel fixtures and module acceptance mapped to C1–C16. | Any PR, reviewed |
 | `contracts/` (not yet created) | Executable shared contracts. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 

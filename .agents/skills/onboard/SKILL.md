@@ -9,7 +9,7 @@ Use the teammate's language. A module name is enough. Infer it from the request 
 
 ## Find the evidence
 
-1. Start with [AGENTS.md](../../../AGENTS.md), the [vocabulary](../../../CONTEXT.md) and the relevant sections of [architecture](../../../docs/architecture.md). Identify the owner, adjacent modules and open decisions.
+1. Start with [AGENTS.md](../../../AGENTS.md), the [vocabulary](../../../CONTEXT.md) and the relevant sections of [architecture](../../../docs/architecture.md). Find the M1–M8 boundary, independent fixture and handoff checks in [module acceptance](../../../docs/modules.md). Identify adjacent modules and open decisions. Module IDs do not assign people.
 2. Follow the relevant rationale, scenarios and acceptance criteria in [product design](../../../docs/product.md) and applicable [invariants](../../../docs/constitution.md). Read only the sections needed for this assignment.
 3. Check current executable contracts, public entry points, tests and fixtures where present. Check the linked task if supplied and accessible. Flag gaps or conflicts, including any difference between documented intent and working code. Never invent a signature, command, decision rationale or owner.
 
