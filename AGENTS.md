@@ -35,6 +35,7 @@ Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that 
 
 | Skill | Use it to |
 |---|---|
+| [onboard](.agents/skills/onboard/SKILL.md) | When a teammate simply names their assignment (e.g. “我负责 Investigator” or “I own Dream”), use this skill to explain the module and propose a first deliverable in chat. Follow specific task requests directly. |
 | [specify](.agents/skills/specify/SKILL.md) | Turn a request into a scoped task with acceptance criteria. Challenge assumptions. |
 | [implement](.agents/skills/implement/SKILL.md) | Build an approved task and prove it works. |
 | [review](.agents/skills/review/SKILL.md) | Check a change against intent, invariants, contracts and acceptance. |
