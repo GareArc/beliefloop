@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: bootstrap.** No stack, code, or contracts exist yet. Open decisions are listed in [docs/architecture.md](docs/architecture.md).
+**Current status: POC design baseline v0.4.** Product design is agreed; executable contracts, stack and code do not exist yet. Open decisions are listed in [docs/architecture.md](docs/architecture.md).
 
 ## Governing documents
 
@@ -10,14 +10,14 @@ Read only what the task needs, in this order.
 
 | Document | What it holds | Who may change it |
 |---|---|---|
-| [docs/product.md](docs/product.md) | Canonical product and system spec v0.3 (Chinese). Intended behaviour and POC acceptance C1–C12. | Human approval |
+| [docs/product.md](docs/product.md) | Canonical product and system spec v0.4 (Chinese). Intended behaviour and POC acceptance C1–C16. | Human approval |
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
 | `contracts/` (not yet created) | Executable shared contracts. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 
-Spec map for quick lookup: §1 motivation and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 run protocol, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent work contract.
+Spec map for quick lookup: §1 motivation and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, board/feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent work contract.
 
 If you are new here, you should be able to answer the five questions in spec §12 before designing anything.
 

@@ -24,9 +24,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Confidence.** A coarse support level (Low / Medium / High). Not a calibrated probability, and not the same as importance. (§2.4)
 
-**Source (Evidence).** A raw input record: PR, diff, document, code excerpt, or feedback text, with a stable reference such as `E-021`, location, version and coverage. A Source is not a Belief. The system's interpretation of it is. (§2.5)
+**Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable ID, version, location, hash and coverage, accessed via SourceStore. A Source is not a Belief. The system's interpretation of it is. (§2.5)
 
-**Belief Space.** The logical store of all Beliefs, their revisions and their sources. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
+**Belief Space.** The logical store of all Beliefs, their revisions and their source references. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 
 ## Two worlds
 
@@ -38,19 +38,27 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Roles and components
 
-**Interpreter.** Turns a Source into zero or more grounded Belief Proposals. Source-driven. Does not explore across Beliefs. (§6.2)
+**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Takes an external, initialization or feedback trigger; records authorized Sources and yields grounded candidates. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
 
-**Investigator.** Uses relevant Beliefs to propose inferences, comparisons and questions. Stays silent when nothing relevant is found. (§6.3)
+**Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 
-**Belief Proposal.** A request to Propose, Reinforce, Revise or Retire a Belief. Produced by either role. Applied only by the Lifecycle Manager. (§5.2)
+**SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate from canonical cognition. (§2.5)
 
-**Lifecycle operations.** Propose (new identity), Reinforce (new independent support, same claim and scope), Revise (claim, scope or basis changed), Retire (out of use), Keep / Wait (not enough to decide). Not a fixed state machine. (§5.1)
+**Investigator.** Uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run parallel tasks. (§6.3, §8.2)
 
-**Lifecycle Manager.** The single write path into Belief Space. Validates structure and references, checks the target revision, prevents silent overwrite, applies required human confirmation, writes the revision, and notifies projections. It does not decide what is objectively right. (§5.2)
+**Dream.** Asynchronous, incremental cognitive consolidation: selects changed or sampled neighborhoods; merges equivalent claims and retires obsolete ones while preserving concrete scope, basis and history. (§8.4)
 
-**Cognitive Interface.** The single read path for both roles: `search` (bounded candidates for a task and scope) and `get` / `inspect` (an exact revision with its sources and premises). Returns canonical IDs and revisions, and separates recalled candidates from premises actually used. (§7.3)
+**Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations, Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
 
-**Memory Projection.** A derived, rebuildable read model of Belief Space: graph, vector, temporal index, or agent-memory framework. It may suggest candidates; it never holds canonical cognition. (§7.1, §7.2)
+**Lifecycle Manager.** The only canonical writer. Validates shape, refs, authorization and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
+
+**Cognitive Interface.** Standard search, inspect, read_source, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
+
+**Memory Projection.** Derived, rebuildable read model. Independent ordered incrementally synchronized checkpoint, optional native retrieval abilities; not canonical. (§7)
+
+**Watermark.** Workspace commit sequence, used to express how far a projection must have synchronized for a task. Not guarantee of global latest or a shared snapshot. (§7.2)
+
+**Trigger / Task.** Durable batch buffer (time OR count); seed refs, root/cause, required watermark and bounded budget. Internal writes synchronize projections, not unconditionally recurse. (§8.1)
 
 **Cluster.** A temporary grouping of related Beliefs. Means "worth checking together", not conflict, entailment or cause. (§3.2)
 
@@ -62,7 +70,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Insight / Review.** A question or finding presented to a person, referencing Beliefs and a Trace. An output interaction, not a knowledge type. (§3.3, §6.4)
 
-**Human Feedback.** A person's confirmation, explanation, correction, or "I don't know". Stored as a Source, then interpreted into Proposals. It may change the Believed World. It does not change the Observed World. (§4.3, §8.3)
+**Review Request.** One reviewable finding workflow record, anchored to an exact Belief revision and Trace. Open/Answered/Resolved/Dismissed tracks the question, not truth. Cognitive Board lists searchable requests; Proactive Ask selectively delivers the same request. (§8.3)
+
+**Human Feedback.** A person's confirmation, explanation, correction, or "I don't know". Stored as a Source, then interpreted into concrete Asserted Beliefs through the Feedback Provider. It may change the Believed World. It does not change the Observed World. (§4.3, §8.3)
 
 **Held-out reuse experiment.** The core POC proof. Run an unseen event before and after feedback with everything else held constant, and show that the later run retrieved and used the new revision, without over-generalizing outside its scope. (§9.5, C6, C7)
 
@@ -71,4 +81,5 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - "Fact" for a Belief. Use "held Belief".
 - "Gap", "Issue", "Insight" or "Risk" as stored entity types. They are Beliefs or output interactions.
 - "Learning" meaning model training. In this project it means persisted Belief change that later runs use.
-- "Delete" for Beliefs or Sources. Use "retire".
+- "Delete" for ordinary Belief maintenance. Use "retire"; no hard delete in POC.
+- "Issue" as a new cognition type. Review Request is a workflow record; its cognitive content stays Beliefs.
