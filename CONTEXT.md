@@ -84,7 +84,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Review Request.** One reviewable finding workflow record, anchored to an exact Belief revision and Trace. Open/Answered/Resolved/Dismissed tracks the question, not truth. Cognitive Board lists searchable requests; Proactive Ask selectively delivers the same request. (§8.3)
 
-**Human Feedback.** A person's confirmation, explanation, correction, or "I don't know". Stored as a Source, then interpreted into concrete Asserted Beliefs through the Feedback Provider. It may change the Believed World. It does not change the Observed World. (§4.3, §8.3)
+**Human Feedback.** A person answers an existing Review or volunteers a decision via Teach. The Human Provider captures substantive replies as Sources for scoped Asserted Beliefs. A reply with no claim stays in the Review workflow. Neither changes observations. (§4.3, §8.3)
+
+**Ask / Teach.** Ask is read-only conversation. Teach submits new knowledge. Proactive Ask is delivery of a Review, distinct from Ask. See [Human interaction](docs/architecture.md#human-interaction).
 
 **Held-out reuse experiment.** The core POC proof. Run an unseen event before and after feedback with everything else held constant, and show that the later run retrieved and used the new revision, without over-generalizing outside its scope. (§9.5, C6, C7)
 

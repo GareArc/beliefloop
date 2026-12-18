@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.4; approved contract-first architecture baseline. No implementation or executable contracts yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; Provider, Investigator and Dream contracts are now agreed; detailed Review/Feedback and Trace contracts remain next.
+**Status: POC product baseline v0.4; approved contract-first architecture baseline. No implementation or executable contracts yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -129,6 +129,7 @@ type MutationBatch = {
   actor: ActorRef
   root_id: string
   cause_id: string
+  sources?: PreparedSource[]
   mutations: Mutation[]
 }
 type BeliefChange = { before: BeliefRef | null; after: BeliefRef }
@@ -145,6 +146,7 @@ type Commit = {
 **Why.** A retry after a lost response asks whether the same write succeeded. A revision conflict means another writer changed the claim under consideration. Automatically retrying against the new head could erase a scoped exception that the original author never saw. We accept a fresh judgment on conflict to preserve that distinction.
 
 - Revise supplies a full next draft, with an exact expected revision; one operation per existing identity in each batch. Retire appends a revision preserving the prior claim/basis and records its retirement reason. Reinforce is Revise; merge is a batch; keep needs no operation. No temporary intra-batch premise references; basis refers to already committed revisions.
+- **Source admission (M2 → M1, C1/C13).** Only authenticated Provider calls can attach prepared captures. M2 maps one nonempty PreparedIngestion to one batch with its sources and an ordered create per draft. A valid zero-draft result bypasses commit. Validate SourceRefs against authorized stored snapshots or this batch's prepared captures. Reject duplicate snapshot IDs, unauthorized locators, unreferenced captures and non-create Provider mutations. Persist bytes and metadata inside the same Unit of Work as revisions. Include source identity, metadata and byte digest in request equality. Recover a committed operation before checking whether its snapshot ID already exists.
 - Atomic transaction: validate authorized refs, basis and stable kind, compare expected heads, write immutable revisions, advance heads, record operation idempotency, increment a transactional per-workspace watermark and append the Commit Log/outbox. A sequence allocated before commit is not sufficient for commit order. Return ordered before/after refs matching operations. No LLM or remote I/O held in the write transaction. Validate exact premise revisions exist, not that they are still current; expected-head checks apply only to mutation targets. An inference based on a historical revision can be committed and later reconsidered. No read-set/latest-premise rejection or synchronous dependency cascade.
 - Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on target conflict skip or reread and reconsider under a new ID; never force automatic semantic retries. Never silently rebase a semantic change. No hard delete or semantic arbitration.
 - Transaction adapter/Unit of Work obtains a connection, binds transaction-local repositories, commits or rolls back, and releases resources. This is a narrow persistence boundary, not an ORM change tracker or a new domain module.
@@ -288,9 +290,9 @@ type CognitiveWorkUnit = {
 
 ### Investigator
 
-External committed batches (count OR time) split by **quantity only**, default 10 seeds per work unit, not by source/type/cluster. Configure concurrency separately. All runs see the same authorized Space; use minimum seed watermark and explicit coverage. A Run is stateless between executions; the canonical Belief Space is lasting memory, not an agent session.
+External committed batches (count OR time) split by **quantity only**, default 10 seeds per work unit, not by source/type/cluster. Configure concurrency separately. All runs see the same authorized Space; set every unit’s minWatermark to the same batch high watermark and report actual coverage. A Run is stateless between executions; the canonical Belief Space is lasting memory, not an agent session.
 
-Default Harness: bounded seed context retrieval → reason → optionally formulate a hypothesis and query additional evidence → submit a mutation or no finding. Source access and native capabilities are optional targeted tools. Do not require exhaustive relationship/obsolescence audits, repeated searches or a separate hypothesis entity; may revise/retire when directly justified in discovery. A historical event remains true as history even when a current-state claim becomes obsolete. Scoped evidence, not mere recency, supports retirement. Directly submit via Lifecycle; create review-worthy findings through the review boundary after commit/trace (detailed Review Contract pending).
+Default Harness: bounded seed context retrieval → reason → optionally formulate a hypothesis and query additional evidence → submit a mutation or no finding. Source access and native capabilities are optional targeted tools. Do not require exhaustive relationship/obsolescence audits, repeated searches or a separate hypothesis entity; may revise/retire when directly justified in discovery. A historical event remains true as history even when a current-state claim becomes obsolete. Scoped evidence, not mere recency, supports retirement. Directly submit via Lifecycle; create review-worthy findings through the review boundary after commit/trace.
 
 **Why.** Partition work, not knowledge. A retrieval-limited model can miss relationships; a more elaborate Harness cannot guarantee complete discovery. Accept independently inferred semantic duplicates for Dream; exact write retries stay idempotent. Creating a new inference does not require the cited revisions to be latest. Strong data consistency, asynchronous cognitive revision, not a guarantee of truth or global cognitive convergence.
 
@@ -307,6 +309,46 @@ Each timer/manual call reads a limited increment of eligible changed refs from t
 
 **Convergence check (C13,C15):** stop external input; finite investigation work drains; Dream ticks without eligible changes no-op, no self-generated recursive investigation/maintenance chain; repeated inference is not independent evidence or reinforced confidence. Measure active count, redundant findings, actual calls and coverage, not a guarantee of semantic convergence. Historical recall is explicit. Test independent bounded runs, no entire-space scan, true duplicates preserved in ancestry, distinct scopes retained, held-out reuse and trace.
 
+## Judgment and Review handoff
+
+M4 decides whether a finding warrants a question. M6 owns the searchable Review and its delivery. M8 records the decision. These are application messages and trace payloads, never new cognitive atoms (C4, C9, C13, C16).
+
+```ts
+type ReviewIntent = {
+  target: { mutationIndex: number } | { ref: BeliefRef }
+  question: string
+  reason: string
+  delivery: "board" | "notify"
+}
+type Judgment = { mutations: Mutation[]; reviews: ReviewIntent[] }
+```
+
+No question means an empty reviews array. A bounded run can produce no mutations and no question. Use board for a useful unresolved issue and notify for a consequential decision needing a specific person's input. Notification points to the same record. Lack of coverage alone cannot establish a product defect.
+
+1. Allocate a stable operation ID for the decision, independent of the attempt Run ID. Validate all targets before writing. A zero-based index refers only to this judgment's ordered mutations. A direct ref must be an authorized committed revision.
+2. Durably record the judgment including ordered intents and output bindings described below before attempting a reviewed write. Submit mutations once through Lifecycle. If none are needed, use the exact existing ref and durable judgment without an empty commit.
+3. On success resolve each indexed target to `commit.changes[index].after`. Link the committed result to the recorded decision. On rejection publish nothing. On ambiguous completion look up the original operation first.
+4. M6 creates one Open Review per intent with the exact target, judgment TraceRef, question, reason and delivery. Deduplicate by workspace, operation ID and stable review index. Retrying notify reuses the Review. This key does not collapse independent semantic discoveries.
+5. M7 resumes interrupted work from recorded intent and committed outcome. A crash after commit must not rerun inference. Repair only provable links, withhold publication if required evidence is missing, and expose incomplete runs. A trace failure cannot roll back a successful canonical write.
+
+## Human interaction
+
+```ts
+type HumanSignal = {
+  submissionId: string
+  author: ActorRef
+  content: string
+  reviewId?: string
+  target?: BeliefRef
+}
+```
+
+- **Ask** reads authorized cognition through M3 and may use the Gateway. No admission, mutation, Review creation or investigation. Proactive Ask is a notification from an existing Review.
+- **Teach** submits a claim to M2, optionally with an authorized target. **Answer** requires a Review ID and its exact target. M6 binds the authenticated author, checks access and target match and passes the original answer to the Human Provider. Keep the original scope and these anchors in the immutable structured Source. Use the submission ID scoped to workspace and Provider as the stable operation identity. Reject changed replay content.
+- Admit concrete scoped Asserted drafts via normal atomic creation. Example: community defaults to public and enterprise defaults to restricted become two claims. Preserve observations. Link the Review to the resulting Source and exact refs, mark Answered, and let the ordinary external delta trigger investigation once. Include the original target as context when authorized. No separate feedback trigger.
+- A crash between admission and Answered is recoverable by submission ID and committed Source. Reapply only the missing Review links/status idempotently. An explicit resolution can move Answered to Resolved independently of whether further inference occurs. Never reopen a closed Review on retry.
+- An uncertain reply with no claim remains on the Open Review only. Dismiss changes workflow to Dismissed only. Neither produces a Source, mutation or investigation. Failed interpretation is a visible error, never an uncertain answer (C5–C7, C10, C16).
+
 ## Instrumentation and Trace (approved boundary; concrete storage/adapter pending)
 
 Execution instrumentation is a horizontal shared capability, not a new cognitive role or a second knowledge system. Distinguish Belief provenance (basis DAG) from Run history (what actually happened). One user-visible trace must span multiple runs, batches, reads, commits and feedback; a ticket anchors an exact committed Belief and judgment trace.
@@ -318,22 +360,35 @@ Execution instrumentation is a horizontal shared capability, not a new cognitive
 - Judgment records actual used Belief/Source/read-trace refs, short checkable rationale and missing information. Verify supplied refs were available in actual run context with permissions; distinguish candidates from adopted premises. Never claim access to private model cognition. Trace refs and snapshots are operational data, not Beliefs or persistent semantic relation types.
 - Preserve source permissions on traversal, revision identity, exact historical read and unavailable/redaction states. Publish Review only when necessary committed evidence and durable trace are present; trace write failure after canonical commit cannot undo the commit. Recover linked outcome via operation ID; surface incomplete traces without fabricated detail.
 
+### Recorded output bindings
+
+```ts
+type TraceRef = { runId: string; sequence: number }
+type TraceEvent = TraceRef & {
+  timestamp: Timestamp
+  name: string
+  links: TraceRef[]
+  data: JsonValue
+}
+type JudgmentRecord = {
+  operationId: string
+  outputs: { mutationIndex: number; reads: TraceRef[]; reason: string }[]
+  reviews: ReviewIntent[]
+}
+```
+
+Sequence is unique within an attempt. Correlate concurrent start/result events by call ID in data. Links can span runs and multiple causal inputs. Keep one binding per mutation, including an empty read list for direct inputs. Store relevant read links and unknowns on the judgment event even for an existing-ref question with no mutations. For each output, exact adopted premises and SourceRefs live in its Basis. A retrieved candidate alone does not count. For retirement retain the prior basis and the recorded retirement reason.
+
+- `resolve(reviewId | BeliefRef | runId)` returns the authorized linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment and its output binding → actual calls. Join answers to the originating Review through the captured submission. Follow exact references, guard revisits and mark missing or restricted branches without leaking protected content.
+- `explain(BeliefRef)` deterministically displays the recorded claim, reason, cited revisions grouped by kind, original Source locators and recorded unknowns. Follow Basis recursively. No LLM or fresh search. UI can progressively disclose explanation, provenance and execution records from the same response. Do not retain failed-ingestion raw bytes in diagnostic traces.
+
 Recorded replay, not identical LLM re-execution, is POC acceptance. Consider OpenTelemetry for operational spans/clients/export later; it is not the provenance model or proof of semantic replay.
 
-**Verification (C9,C12,C16):** trace from actual review through used reads, native snapshot and revisions to original source, newly changed projection does not alter old replay, failed call visible, unauthorized source withheld, feedback bridges old and new runs, committed mutation reconciles with trace. Concrete Trace Contract and instrumentation adapter/storage details remain ARD work.
+**Verification (C9,C12,C16):** trace from actual review through used reads, native snapshot and revisions to original source, newly changed projection does not alter old replay, failed call visible, unauthorized source withheld, feedback bridges old and new runs, committed mutation reconciles with trace. Physical trace storage and instrumentation adapters remain ARD work.
 
 ## Contracts before parallel work
 
-Executable schema/contract suites are next, not already implemented. Preserve C1–C16 from product rationale; additional checks above refine them.
-
-| Boundary | Status | Owner handoff |
-|---|---|---|
-| Cognitive Data and Mutation | Approved design; implement schemas and atomic store suite | Core |
-| Cognitive Read and projection sync | Approved design; one useful projection and lag test | Memory |
-| Runtime/Runner, service wiring, dispatch recovery | Approved boundary; choose persistence/CLI implementation | Acquisition/Runtime |
-| Provider / Source capture | Approved design; atomic admission and structured preparation tests | Acquisition/Runtime |
-| Investigator and Dream | Approved work units, exploration and best-effort strategy design; implement shared read/write and evals | Cognitive Intelligence |
-| Instrumentation/Trace; Review and feedback | Trace requirements established; detailed review/feedback and trace persistence interfaces pending | Cognitive Experience |
+Use the [M1–M8 acceptance map](modules.md) to pair each boundary with its producer, consumers, test doubles and integration evidence. Freeze executable contracts and shared fixtures before parallel implementation. The boundary map above describes capabilities inside those modules.
 
 ## Planned repository layout
 
@@ -341,4 +396,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-Next approve detailed Review/Feedback and Trace contracts; then freeze executable schemas and per-module acceptance fixtures. ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model gateway/tool support, authorization, budgets, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.
+ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model gateway/tool support, authorization, budgets, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.

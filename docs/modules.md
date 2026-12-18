@@ -1,0 +1,101 @@
+# Module responsibilities and acceptance
+
+POC design targets, not implementation status. M1–M8 identify responsibility boundaries in one modular monolith. They imply neither staffing nor deployment units. [Architecture](architecture.md) owns the contracts. [Product §11.3](product.md) owns C1–C16. The checks below show how to demonstrate those outcomes.
+
+## Parallel development
+
+Agree on shared schemas, a sanitized scenario and contract-compatible test doubles first. Consumers can then start all eight slices independently. Replace doubles one boundary at a time. Keep one implementation of each public capability.
+
+| Module | Start independently with | First real integration |
+|---|---|---|
+| [M1 Cognitive Core](#m1-cognitive-core) | SQLite, binary capture and competing writers | M2 admission and M3 ordered replay |
+| [M2 Ingestion](#m2-ingestion) | Recorded PR, document and reply, fake Gateway and Lifecycle | M1 writes, M7 model calls, M6 answers |
+| [M3 Memory & Read](#m3-memory-and-read) | Snapshot and commit stream, delayed test index | M1 history and M4 retrieval |
+| [M4 Investigator](#m4-investigator) | Fixture reads, real model, recording writer | M3 search, M1 commit, M8 trace, M6 Review |
+| [M5 Dream](#m5-dream) | Dirty refs, scoped duplicates and replacements | M7 timer, M3 reads and M1 writes |
+| [M6 Interaction](#m6-interaction) | Stub Review, evidence tree and reply API | M4 intents, M8 evidence, M2 feedback, M3 Ask |
+| [M7 Platform](#m7-platform) | Fake clock, fake services and a failing model | Real dispatch from M1, M4 and M5 execution |
+| [M8 Trace](#m8-trace) | Interleaved run events and historical refs | Instrument M7 calls and M3 reads, link M1 commits to M6 |
+
+Every module must run independently through the same public service entry used by the application. Supply a repeatable fixture, contract tests, a failure case and evidence from a real integration. Record the command, observed output and limitations. Label mocks and replay. A module demo alone cannot establish product acceptance.
+
+## M1 Cognitive Core
+
+**Own** Belief Space, Lifecycle Manager, SourceStore, canonical persistence, migrations and Unit of Work. Producers propose mutations. Only M1 writes canonical data. M1 does not decide product intent. **C1, C2, C5, C10, C13.**
+
+- Round-trip all three kinds and arbitrary captured bytes. Reject missing, unauthorized and cyclic evidence. Revise and retire, then fetch the original exact revision and its bytes.
+- Inject failure after capture and after a revision. Verify no orphan, head advance, deduplication entry or log change. Successful batches return one ordered commit.
+- Race two edits against one head. One wins and one reports conflict. A changed historical premise alone cannot veto a write. Repeat an operation and recover the original result. Change its payload and observe rejection.
+- Run the same consistency suite against SQLite and one production database adapter.
+
+## M2 Ingestion
+
+**Own** Provider triggers, collection, interpretation, role prompts and conversion to create-only batches. M7 supplies model infrastructure. M1 commits. No semantic cleanup or Space search on admission. **C1, C2, C8, C12, C13.**
+
+- Import a real authorized PR, initialize from background material and process Teach and Review answers. Show the captured scope and verifiable locator for each atomic draft.
+- Demonstrate zero, one and multiple drafts. Empty success leaves nothing. Refusal, truncation and malformed output fail visibly. Missing coverage cannot become a claim of absence.
+- Redeliver a signal without a second commit. Admit an updated upstream version as a distinct snapshot. Simulate lost acknowledgment and recover the original operation.
+- Stop transient retries after three total attempts by default. Fail permanent errors immediately. A failed signal leaves no partial admission and does not block independent signals.
+
+## M3 Memory and Read
+
+**Own** projection adapters, sync, aggregate retrieval and native tools. Delegate exact history and authorized Source reads to M1. Index hits cannot establish truth. **C3, C11, C14.**
+
+- Use one real index plus a lagging adapter. From a community change retrieve related enterprise behavior and the shared contract, or expose the actual coverage gap.
+- Merge duplicate exact refs while retaining individual ranks, native results and readiness. Reject unresolvable hits. The caller uses one search entry.
+- Replay duplicate commits, interrupt sync and restart without advancing past a failed commit. A required lag defers or triggers explicit bounded fallback. Optional lag stays visible without blocking.
+- Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
+
+## M4 Investigator
+
+**Own** bounded exploration, grounded judgments and selection of Review exposure. M6 owns delivery. M5 owns routine maintenance. **C3, C4, C6–C10, C16.**
+
+- Start fresh runs from one or many seeds. Discover a related premise outside the work unit and a single-product intent change using the same tools. Stop within configured call, time and token budgets.
+- Show no finding, a silent inference, a board question and an urgent notification. Missing coverage remains unknown. Do not label a policy difference a defect without support.
+- Produce two outputs with different adopted premises. Resolve their distinct read bindings and exact targets. Reject invalid intent indices before writing.
+- Pass the held-out and counterexample checks below with a real model and no private session memory.
+
+## M5 Dream
+
+**Own** Deduplicator, Curator and Synthesizer strategies. Reuse the shared work unit, retrieval and mutation ports. No hard deletion or full-space audit. **C5, C7, C15.**
+
+- Exercise each strategy manually and on its configured timer. Advance separate cursors through bounded increments. Skip overlaps and empty work without a model call.
+- Consolidate equivalent claims with source coverage intact. Preserve distinct scopes and concrete claims when synthesizing a higher-level inference.
+- Retire an explicitly superseded claim. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
+- Simulate a concurrent revision. Skip the conflicting edit without overwriting it or recursively scheduling maintenance.
+
+## M6 Interaction
+
+**Own** Review workflow, Board, notification, Ask and Teach entry points, Belief inspection and Trace presentation. Delegate interpretation to M2 and evidence traversal to M8. **C5–C7, C9, C10, C16.**
+
+- Search and filter a board-only question and a notified question. Both reach the exact judgment, version and authorized source. Retrying delivery creates no second ticket.
+- Answer in natural language. Show the resulting scoped assertions and unchanged observations. Reject a mismatched target. Interrupt after admission, retry and restore links and Answered status once.
+- Keep an uncertain response on the Open Review. Dismiss another. Neither changes cognition. Ask returns cited answers without writing. Teach admits a new decision without a Review.
+- Demonstrate the Board, Belief detail, evidence and execution views, then ask about differences after feedback.
+
+## M7 Platform
+
+**Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
+
+- Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
+- Exercise both count and time triggers. Split 100 external seeds into ten default units sharing the batch high watermark. Bound concurrent runs independently of unit size.
+- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Resume unfinished Review publication without repeating inference.
+- Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers.
+
+## M8 Trace
+
+**Own** recorder, cross-run resolution and deterministic explanation. Module authors instrument their own call sites. M6 renders the result. **C1, C9, C12, C16.**
+
+- Record interleaved calls, actual bounded reads, sanitized model I/O, failures, decisions and commits. Distinguish retrieved candidates from the adopted basis of each output.
+- Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
+- Mark unavailable or restricted branches without leaking data. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
+
+## Shared integration proof
+
+Use authorized sanitized inputs and fixed expectations. Test I/O deterministically with doubles, then exercise real retrieval and model calls. Record input/version, model configuration, observed refs, failures and unknowns. Never hardcode matches or judgments.
+
+1. **Discover.** Import independent observations of community and enterprise publication defaults and evidence of shared publishing capability. Ask whether the divergence is intended. A missing enterprise observation in a separate variant must remain unknown.
+2. **Learn.** Answer that community should default to public and enterprise to restricted. Trace both concrete assertions to the answer. Observed behavior stays unchanged.
+3. **Reuse.** Compare the same unseen publishing entry point against pre- and post-feedback memory in fresh runs. Hold input, tools, prompt, model and configuration fixed. Show the new revision actually retrieved and cited and the changed judgment. The original Review status alone cannot pass.
+4. **Challenge.** Make enterprise default public and verify the discrepancy resurfaces. Test an unrelated scope and a single-product intent change. No global suppression or special domain engine.
+5. **Recover.** Repeat with a lagging index, a competing edit, duplicate delivery and interrupted publication. After Dream consolidation, show both historical evidence and current scoped answers.
