@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.4; initial engineering design agreed.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. Executable contracts and code do not exist yet. See [docs/architecture.md](docs/architecture.md) for agreed Cognitive Data Contract, stack choices, ownership boundaries and open decisions.
+**Current status: POC product baseline v0.4; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. Executable contracts and code do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, trace boundary, ownership and next decisions.
 
 ## Governing documents
 
@@ -47,7 +47,7 @@ Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that 
 |---|---|
 | `python3 scripts/check_docs.py` | Relative doc links, CLAUDE.md imports, skill frontmatter, size budget of this file. |
 
-Product build and test commands do not exist yet. Add the actual Bun commands when executable contracts and code land.
+Product build and test commands do not exist yet. When code lands, provide one-command local startup, individual module execution, and an independently runnable acceptance fixture per module; see [Architecture](docs/architecture.md#independent-execution).
 
 Verification has four levels: unit tests, contract tests, cognitive evals, integration scenarios. A task is done when its acceptance criteria pass with evidence you actually ran, not when the code compiles.
 
@@ -84,3 +84,4 @@ Repeated agent mistakes are a signal that the repo is missing a constraint, test
 ## Branches
 
 One branch or worktree per task. Merge through a PR. Before merging, rebase onto the latest `main` and rerun the checks against current contracts.
+
