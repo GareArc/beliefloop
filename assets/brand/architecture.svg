@@ -22,14 +22,14 @@
 <path d="M613 131V224" stroke="#8a67c3" marker-end="url(#purple)" class="flow"/>
 <path d="M613 350V395H442V426" stroke="#4f79bc" marker-end="url(#blue)" class="flow"/>
 <path d="M613 350V395H759V426" stroke="#4f79bc" marker-end="url(#blue)" class="flow"/>
-<path d="M442 490V521H581" stroke="#4f79bc" marker-end="url(#blue)"/>
-<path d="M759 490V521H645" stroke="#4f79bc" marker-end="url(#blue)"/>
+<path d="M442 490V521H475" stroke="#4f79bc" marker-end="url(#blue)"/>
+<path d="M759 490V521H751" stroke="#4f79bc" marker-end="url(#blue)"/>
 <path d="M613 558V574H441V600" stroke="#4f79bc" marker-end="url(#blue)" class="flow"/>
 <path d="M613 558V574H782V600" stroke="#4f79bc" marker-end="url(#blue)" class="flow"/>
 <path d="M335 631H274V156H613V131" stroke="#8a67c3" marker-end="url(#purple)" class="flow"/>
 <path d="M888 631H927V156H613" stroke="#8a67c3" class="flow"/>
 <path d="M335 616H235V468H176" stroke="#b27520" marker-end="url(#amber)" class="flow"/>
-<path d="M96 426V94H42" stroke="#b27520" marker-end="url(#amber)" class="flow"/>
+<path d="M96 426V134" stroke="#b27520" marker-end="url(#amber)" class="flow"/>
 <path d="M280 282H337" stroke="#64748b" stroke-dasharray="4 5" marker-end="url(#blue)"/>
 <path d="M837 290H1001V521H750" stroke="#4f79bc" stroke-dasharray="4 5" marker-end="url(#blue)"/>
 </g>
@@ -68,6 +68,6 @@
 <path d="M0 68H26" stroke="#4f79bc" stroke-width="2"/><text x="34" y="72" class="tiny">sync / read</text>
 <path d="M0 87H26" stroke="#b27520" stroke-width="2"/><text x="34" y="91" class="tiny">review / feedback</text>
 </g>
-<text x="954" y="277" class="tiny" text-anchor="middle">canonical</text><text x="954" y="292" class="tiny" text-anchor="middle">exact read</text>
+<text x="964" y="265" class="tiny" text-anchor="middle">canonical</text><text x="964" y="280" class="tiny" text-anchor="middle">exact read</text>
 <text x="284" y="415" class="tiny">mutations</text><text x="937" y="415" class="tiny">mutations</text>
 </svg>
