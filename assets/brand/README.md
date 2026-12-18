@@ -15,7 +15,7 @@ Source: [BeliefLoop landing page](https://context-radar-lab.naturaltruffle9.chat
 | [belief-space.svg](belief-space.svg) | Isometric cognitive atoms, links, kinds and lifecycle states | Original SVG geometry; CSS styles embedded and labels localized |
 | [reasoning.svg](reasoning.svg) | Observed beliefs + asserted contract → open inference | Static vector adaptation of homepage HTML/SVG |
 | [dual-orbit.svg](dual-orbit.svg) | Observation and belief learning loops, comparison, human feedback | Original SVG geometry; CSS styles embedded, labels localized and representative particles |
-| [architecture.svg](architecture.svg) | Belief Space-centered architecture; inputs above, projections and roles below, symmetric mutation paths | v0.4 logical architecture, approved core-centered static SVG |
+| [architecture.svg](architecture.svg) | Belief Space-centered architecture; inputs above, projections and roles below, symmetric mutation paths | v0.4 logical architecture, atomic admission and unified read; matches the current concept site |
 | [belief-space-zh.svg](belief-space-zh.svg), [dual-orbit-zh.svg](dual-orbit-zh.svg) | Chinese source-label variants | Original geometry with embedded styles |
 
 SVGs are self-contained, editable vector files with no required JavaScript, fonts, remote resources or screenshots. The website's interactions and animations are intentionally not reproduced in GitHub images. The diagrams have light backgrounds, so they remain legible in either GitHub theme.
