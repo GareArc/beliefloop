@@ -5,7 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">Change doesn't wait. Neither should understanding.</h3>
+<h3 align="center">Seeing is believing. We check if believing is seeing.</h3>
+<p align="center"><strong>让所信，即所见</strong></p>
 
 <p align="center">
   BeliefLoop notices when related products drift apart, asks the people who know why,<br>
