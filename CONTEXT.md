@@ -56,6 +56,10 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; no mandatory audit. (§6.3, §8.2)
 
+**Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
+
+**Brief.** A disposable summary of selected Beliefs with references per claim. It may omit details. It has no authority as evidence and never enters Belief Space as a new observation.
+
 **Dream.** Asynchronous, incremental cognitive consolidation: best-effort timer/manual maintenance of bounded changed neighborhoods via independently replaceable Deduplicator, Curator and Synthesizer strategies; preserves concrete scope, basis and history. (§8.4)
 
 **Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations, Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
