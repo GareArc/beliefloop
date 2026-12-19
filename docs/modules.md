@@ -92,6 +92,10 @@ Every module must run independently through the same public service entry used b
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
 - Mark unavailable or restricted branches without leaking data. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
 
+## Optional Distiller experiment
+
+Can run in parallel using M3 read fixtures and M7 model usage accounting. [Distiller](architecture.md#distiller) is an independent reader outside the required M1–M8 delivery path. For a C11/C12 demonstration, inspect a claim back to sampled revisions, swap the grouping strategy without changing canonical state, and disable Briefs without blocking ingestion. Report weak or negative results. No additional acceptance gate.
+
 ## Shared integration proof
 
 Use authorized sanitized inputs and fixed expectations. Test I/O deterministically with doubles, then exercise real retrieval and model calls. Record input/version, model configuration, observed refs, failures and unknowns. Never hardcode matches or judgments.

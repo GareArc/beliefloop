@@ -17,6 +17,7 @@
 | Runner (inside Runtime) | Execution context and module operation | A single Run; cancellation, budget and execution instrumentation |
 | Investigator | Changed seeds, Cognitive Interface | Bounded discovery and mutation proposals; review-worthy findings |
 | Dream | Bounded incrementally changed seeds and Cognitive Interface | Independent Deduplicator / Curator / Synthesizer strategies; best-effort maintenance |
+| Distiller (optional) | Scoped Cognitive Interface reads | Rebuildable [Briefs](#distiller) for inspection and optional context |
 | Instrumentation | Actual calls, inputs, results and judgments | Immutable linked Run traces and recorded read snapshots |
 | Review / Workbench | Committed finding, exact revision, trace | One searchable Review Request, selective ask; feedback goes through its Provider |
 
@@ -341,6 +342,14 @@ One module, independent replaceable strategies (prompts, agents or deterministic
 Each timer/manual call reads a limited increment of eligible changed refs from the existing Commit Log, deduplicates seed refs, quantity-splits using the same work unit/Runner, and uses normal Cognitive Read to find local candidates. Eligible seeds: external and Investigator writes; Dream writes do not immediately trigger a new maintenance cycle and may be discovered via later local queries. No global scan, semantic task planner, per-runner offsets, separate maintenance records, durable Dream barrier or coordination service. Each strategy has one simple cursor (in-memory acceptable); no work means no LLM call, skip timer when same strategy already running. Independent strategies and units may run concurrently. Observe/log failures; on target revision conflict skip until later maintenance rather than automatic reinference. Best effort: a bounded recent re-read on restart and occasional skipped/duplicated maintenance are acceptable; no claim every change is processed. Explicit manual runs may select seeds. Keep exact revisions and retire reasons, no hard delete or blind age/low-confidence retirement. No automatic merge across scopes. POC config is editable, not a fixed business invariant.
 
 **Convergence check (C13,C15):** stop external input; finite investigation work drains; Dream ticks without eligible changes no-op, no self-generated recursive investigation/maintenance chain; repeated inference is not independent evidence or reinforced confidence. Measure active count, redundant findings, actual calls and coverage, not a guarantee of semantic convergence. Historical recall is explicit. Test independent bounded runs, no entire-space scan, true duplicates preserved in ancestry, distinct scopes retained, held-out reuse and trace.
+
+## Distiller
+
+An optional reader alongside Investigator and Dream. Start manually on a bounded snapshot. Group records by similarity, sample representative and varied members, and use the Model Gateway to produce a short topic, claims with exact Belief revision references, and limits. Allow abstention. The grouping and model can change independently of consumers. No extra scheduler, durable queue or generic head framework is required.
+
+Keep the latest result as a disposable derived view in existing storage. A read operation may return authorized Briefs within a token budget. Each Brief must be scoped to its inputs. Drop unsupported references and withhold a Brief if its cited revisions become inaccessible or stale. Record the snapshot, model usage and actual sampled references for inspection. Humans can follow citations to Sources and correct via Teach. Distiller cannot mutate Beliefs, create Reviews or trigger another investigation.
+
+Provider use is opt-in for experiments. Missing or unavailable Briefs leave ingestion unchanged. Background can guide attention but cannot substantiate a draft. The [pilot](../evals/tracer-bullets.md#distiller-pilot) tested a snapshot and downstream judgments only. Production refresh, serving and Provider fidelity remain unverified.
 
 ## Judgment and Review handoff
 

@@ -1,4 +1,4 @@
-# Investigator tracer bullets
+# Cognitive tracer bullets
 
 These synthetic pilots informed the [Investigator design](../docs/architecture.md#investigator). They predate the repository implementation. They do not certify [product acceptance](../docs/modules.md#shared-integration-proof). Counts below are observations from external prototypes. Raw runs, model weights and executable benchmarks are outside this repository.
 
@@ -23,3 +23,15 @@ DeepSeek Flash planned without thinking and judged with thinking. Each observati
 One shared plan and judgment per group reduced calls from 62 to 6 and tokens from 36,289 to 19,355 (46.7%). Estimated cost fell about 30% at the tested rate mix. In the mixed group output grew from 3,359 to 4,307 tokens, so 35.6% token savings yielded only about 5% estimated cost savings. Compare actual input and output separately.
 
 Solo runs raised three extra questions about undecided preferences and returned one invalid result even after retry. The mixed planner invented five additional IDs. Filtering against the request kept those out of retrieval. No grouped output was missing or cited outside its own candidate list. Each composition ran once. Topics varied across groups, 9,900 distractors were templated and some materials came from prior pilots. The grouped prototype scaled output limits with batch size. It did not enforce a cumulative batch cap or demonstrate production accuracy, guaranteed cost savings or the optimal unit size.
+
+## Distiller pilot
+
+External snapshot prototype using the previous 10,000 synthetic records (9,900 template-based background records and 100 curated notes). Existing E5 vectors, K-means with 18 groups and seed 42, six central and fourteen diversity-selected members per group. Only IDs and text entered the writer. No topic names, sample labels, background or evaluation answers were supplied. DeepSeek Flash without thinking returned 18 Briefs, 38 claims and 254 distinct cited IDs. Every cited ID belonged to the supplied sample. Citation validity does not establish semantic support.
+
+| Stage | Calls | Tokens | Correct action | Correct action with required citations |
+|---|---:|---:|---:|---:|
+| Write Briefs | 18 | 14,364 | — | — |
+| Six retrieved records | 6 | 6,351 | 29/30 | 25/30 |
+| Same records plus two Briefs | 6 | 12,804 | 26/30 | 24/30 |
+
+Same 30 synthetic observations, five per call. Character TF-IDF ranked records and Briefs independently. Strict scoring requires all expected references and no out-of-pool citations. Across all Briefs, the union of citations covered every required ID for only 3 of 24 evidence-bearing observations. All three action flips were regressions. A single run cannot isolate distraction from model variance. This tests downstream judgment, not Provider extraction, incremental refresh or real-world performance. Keep [Distiller](../docs/architecture.md#distiller) optional.

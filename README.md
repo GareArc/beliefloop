@@ -34,7 +34,7 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 ## Architecture
 
 <p align="center">
-  <img src="./assets/brand/architecture.svg" alt="Belief Space sits in the center. Above it, PRs, docs and feedback arrive as signals to Providers, which prepare raw sources and drafts for atomic admission through the Lifecycle Manager, the only writer to Belief Space. Below it, Memory Projections feed the Cognitive Interface, which Investigator and Dream read from. Both send their changes back through the Lifecycle Manager. Investigator sends findings to the Cognitive Board, and feedback returns as new signals." width="680">
+  <img src="./assets/brand/architecture.svg" alt="Belief Space sits in the center. Above it, PRs, docs and feedback arrive as signals to Providers, which prepare raw sources and drafts for atomic admission through the Lifecycle Manager, the only writer to Belief Space. Below it, Memory Projections feed the Cognitive Interface, which Investigator, Dream and the optional Distiller read from. Both send their changes back through the Lifecycle Manager. Investigator sends findings to the Cognitive Board, and feedback returns as new signals." width="680">
 </p>
 
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
@@ -42,6 +42,7 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 - **Memory Projections** index the Belief Space. **Investigator** and **Dream** read it through the **Cognitive Interface**.
 - **Investigator** looks for gaps and posts them to the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
 - **Dream** performs best-effort background deduplication, validity maintenance and synthesis.
+- **Distiller** can summarize sampled Beliefs into cited Briefs for people to inspect. Provider use is experimental and off by default. See the [pilot results](evals/tracer-bullets.md#distiller-pilot).
 
 Details are in [docs/architecture.md](docs/architecture.md).
 

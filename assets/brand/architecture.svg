@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 830" font-family="Inter, system-ui, -apple-system, sans-serif" role="img" aria-labelledby="bl-architecture-title bl-architecture-desc">
-<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to Providers. Prepared raw Sources and drafts are admitted atomically by Lifecycle; raw bytes are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator and Dream independently. Both return mutations through Lifecycle Manager. Investigator outputs reviewable findings to Cognitive Board; feedback returns as a signal through a Feedback Provider. Module implementations are examples, not shipped technology.</desc>
+<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to Providers. Prepared raw Sources and drafts are admitted atomically by Lifecycle; raw bytes are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator, Dream and an optional Distiller. Distiller produces cited Briefs for people and optional Provider context. Only Investigator and Dream return mutations through Lifecycle Manager. Investigator outputs reviewable findings to Cognitive Board; feedback returns as a signal through a Feedback Provider. Module implementations are examples, not shipped technology.</desc>
 <defs>
 <radialGradient id="bl-architecture-bg" cx=".5" cy=".44" r=".68"><stop offset="0" stop-color="#f1ebfa"/><stop offset=".48" stop-color="#f8fafc"/><stop offset="1" stop-color="#ffffff"/></radialGradient>
 <pattern id="bl-architecture-dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".67" fill="#d5dbe5" opacity=".6"/></pattern>
@@ -13,16 +13,16 @@
 </defs>
 <rect width="800" height="830" rx="18" fill="url(#bl-architecture-bg)"/><rect x="6" y="6" width="788" height="818" rx="15" fill="url(#bl-architecture-dots)" opacity=".37"/>
 <path d="M400.0 84V97" fill="none" stroke="#407d70" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-green)"/>
-<path d="M420.0 200H620.0V121H632.0" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
+<path d="M420 200H570V121H632" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M400.0 177V193" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
-<path d="M400.0 256V274" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
+<path d="M400 271V280" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M400.0 450V466" fill="none" stroke="#4f79bc" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-blue)"/>
 <path d="M400.0 539V547" fill="none" stroke="#4f79bc" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-blue)"/>
 <path d="M377.0 567H230.0Q216.0 567 216.0 581V628" fill="none" stroke="#4f79bc" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-blue)"/>
 <path d="M423.0 567H570.0Q584.0 567 584.0 581V628" fill="none" stroke="#4f79bc" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-blue)"/>
 <path d="M187.0 655H72.0Q60.0 655 60.0 641V235Q60.0 218 78.0 218H373.0" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
 <path d="M613.0 655H728.0Q740.0 655 740.0 641V235Q740.0 218 722.0 218H427.0" fill="none" stroke="#8a67c3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75"  marker-end="url(#bl-architecture-arrow-purple)"/>
-<path d="M245.0 655H383.0Q400.0 655 400.0 672V708" fill="none" stroke="#b27520" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75" stroke-dasharray="4 5" marker-end="url(#bl-architecture-arrow-amber)"/>
+<path d="M216 710V723" fill="none" stroke="#b27520" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".75" stroke-dasharray="4 5" marker-end="url(#bl-architecture-arrow-amber)"/>
 <g transform="translate(310.00 18.00) scale(1.00000)" stroke="#407d70" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M9 6h3a6 6 0 0 1 6 6v3.5M10 3 7 6l3 3"/></g>
 <text x="322.00" y="55.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >PR</text>
 <g transform="translate(388.00 18.00) scale(1.00000)" stroke="#407d70" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></g>
@@ -95,14 +95,21 @@
 <text x="584.00" y="706.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >3 strategies</text>
 </g>
 <g data-arch-node="review">
-<g class="arch-orb"> <circle class="arch-node-ring" cx="400.00" cy="728.00" r="16" fill="#fff" stroke="#b27520" stroke-opacity=".43" stroke-width="1.25"/>
-<g transform="translate(391.36 719.36) scale(0.72000)" stroke="#b27520" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></g>
+<g class="arch-orb"> <circle class="arch-node-ring" cx="216.00" cy="740.00" r="16" fill="#fff" stroke="#b27520" stroke-opacity=".43" stroke-width="1.25"/>
+<g transform="translate(207.36 731.36) scale(0.72000)" stroke="#b27520" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></g>
 </g>
-<text x="400.00" y="754.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Cognitive Board</text>
-<text x="400.00" y="770.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Feedback ↻ signals</text>
+<text x="216" y="766" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Cognitive Board</text>
+<text x="216" y="782" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Feedback ↻ signals</text>
 </g>
 <path d="M120.0 800h18" stroke="#407d70" stroke-width="1.7" /><text x="144.0" y="804" fill="#64748b" font-size="13">Formation &amp; sources</text>
 <path d="M288.0 800h18" stroke="#8a67c3" stroke-width="1.7" /><text x="312.0" y="804" fill="#64748b" font-size="13">Mutation</text>
 <path d="M401.0 800h18" stroke="#4f79bc" stroke-width="1.7" /><text x="425.0" y="804" fill="#64748b" font-size="13">Read &amp; sync</text>
 <path d="M526.0 800h18" stroke="#b27520" stroke-width="1.7" stroke-dasharray="4 4"/><text x="550.0" y="804" fill="#64748b" font-size="13">Review</text>
-</svg>
+<g stroke="#4f79bc" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M400 617v12" marker-end="url(#bl-architecture-arrow-blue)"/>
+<circle cx="400" cy="655" r="25" fill="white" stroke-opacity=".43"/><path d="M387 644h26M390 650h20M394 656h12"/><path d="M400 660l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#edf4ff"/><circle cx="400" cy="740" r="16" fill="white" stroke-opacity=".43"/>
+<path d="M400 710v13" marker-end="url(#bl-architecture-arrow-blue)"/>
+<path d="M388 734q6-4 12 0 6-4 12 0v13q-6-4-12 0-6-4-12 0zM400 734v13"/>
+</g>
+<g text-anchor="middle" fill="#17243a" font-size="16" font-weight="650"><text x="400" y="691">Distiller</text><text x="400" y="766">Briefs</text></g>
+<g text-anchor="middle" fill="#64748b" font-size="13"><text x="400" y="706">Optional summary</text><text x="400" y="782">People · Providers</text></g></svg>
