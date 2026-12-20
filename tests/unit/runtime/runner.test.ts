@@ -148,7 +148,9 @@ test("a stop cancels the attempt, and an operation that fails with a foreign abo
   const run = runner.run(invocation, operation, stop.signal)
   await begun
   stop.abort()
-  await expect(run).rejects.toMatchObject({ code: OperationErrorCode.Cancelled })
+  // Not with `rejects`, which would block the whole test process if the run never ended.
+  const [outcome] = await Promise.allSettled([run])
+  expect(outcome).toMatchObject({ status: "rejected", reason: { code: OperationErrorCode.Cancelled } })
   expect(await ends()).toMatchObject([{ status: "cancelled", failure: { code: "cancelled" } }])
   expect(clock.waiting).toBe(0)
 })
