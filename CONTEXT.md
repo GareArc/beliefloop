@@ -4,7 +4,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Cognition
 
-**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked, refuted, revised and combined. It is the only cognitive atom. It is not an objective fact. (§2.1)
+**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked and refuted. Inferred claims may be revised or combined by Dream; Observed/Asserted retain their original semantics and evidence. It is the only cognitive atom. It is not an objective fact. (§2.1)
 
 **Four dimensions.** The natural-language semantics of a Belief: `subject` (what it is about), `aspect` (which dimension), `claim` (the assertion), `scope` (conditions, versions, time, boundaries). Unknown scope is stated, never dropped. (§2.2)
 
@@ -20,7 +20,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Revision.** One immutable version of a Belief. A reference to an exact revision is written `B-014@2`. Records of past analysis keep the revision they used. (§2.4)
 
-**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. It is Open or Held, never Retired. Not a second cognitive model; only Lifecycle commits it.
+**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. Not a second cognitive model; only Lifecycle commits it.
 
 **Reference.** Embedded value object, not a persistent entity: BeliefRef identifies an exact Belief revision; SourceRef identifies an immutable source snapshot with optional internal locator. A shorthand like `B-014@2` is a display representation, not a moving head. No generic relation model is required.
 
@@ -30,9 +30,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot rather than a Source revision; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
 
-**Access label.** Names one audience. A Source carries the labels it was captured under, and a Belief needs the labels of every Source it rests on. A Review needs the labels of its target and of its evidence. Not the same as `scope`, which limits a claim. (§2.5, §10.2)
-
-**Belief Space.** The logical store of all Beliefs, their revisions and their source references. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
+**Belief Space.** The single shared logical store of all Beliefs, their revisions and their source references in the POC. All admitted sources and beliefs are readable by participants and cognitive roles. No tenancy or user access-control model. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 
 ## Two worlds
 
@@ -44,19 +42,19 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Roles and components
 
-**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; prepares authorized Sources and grounded drafts for atomic create-only admission. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
+**Provider.** Replaceable intake unit, including Listener, Collector and Interpreter. Owns its external, initialization or feedback trigger; prepares approved shared Sources and grounded Observed/Asserted drafts for atomic create-only admission. Cheap extraction is allowed; no mandatory Agent or global admission analysis. (§6.2)
 
 **Model Gateway.** Shared model invocation and metering boundary. See [Usage Contract](docs/architecture.md#model-gateway-and-usage-contract).
 
 **Harness.** A role’s replaceable instructions, tool selection, context management and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns its investigation strategy.
 
-**Work Unit.** The seed revisions and minimum watermark assigned together for one cognitive task. A Run is one execution attempt. A Mutation Batch is the separate atomic write boundary.
+**Work Unit.** A transient value object containing exact Seed revisions and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
 
 **Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 
 **SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)
 
-**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; no mandatory audit. (§6.3, §8.2)
+**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; creates Inferred only, may propose Review content, and cannot Revise or Retire. (§6.3, §8.2)
 
 **Skeptic.** Optional M4 role sampling existing cognition for unresolved questions. Board-only, no independent knowledge expansion. See [policy](docs/architecture.md#optional-skeptic-policy).
 
@@ -64,31 +62,33 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Brief.** A disposable summary of selected Beliefs with references per claim. It may omit details. It has no authority as evidence and never enters Belief Space as a new observation.
 
-**Dream.** Asynchronous, incremental cognitive consolidation: best-effort timer/manual maintenance of bounded changed neighborhoods via independently replaceable Deduplicator, Curator and Synthesizer strategies; preserves concrete scope, basis and history. (§8.4)
+**Dream.** Asynchronous, incremental cognitive consolidation: best-effort timer/manual maintenance of bounded changed neighborhoods via independently replaceable Deduplicator, Curator and Synthesizer strategies; sole role that maintains existing beliefs; only Inferred can be revised or semantically merged. Observed/Asserted remain immutable historical claims and may be retired on supported supersession. (§8.4)
 
-**Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations, Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
+**Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations (both limited to Inferred under Dream), Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
 
-**Lifecycle Manager.** The only canonical writer. Validates shape, refs, authorization and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
+**Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
 **Cognitive Interface.** One configured aggregate search, exact canonical get (inspect), readSource, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
 
 **Memory Projection.** Derived, rebuildable read model. Independent ordered incrementally synchronized checkpoint, optional native retrieval abilities; not canonical. (§7)
 
-**Watermark.** Workspace commit sequence, used to express how far a projection must have synchronized for a task. Not guarantee of global latest or a shared snapshot. (§7.2)
+**Watermark.** Ordered commit sequence in the single Belief Space. minWatermark is the runtime wait target; after bounded waiting use available projection state and record actual checkpoints. It is not a shared snapshot or guarantee of freshness. (§7.2)
 
 **Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches eligible external commit seeds. Internal writes synchronize projections, not unconditionally recurse.
 
-**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, concurrency and retries; best-effort Dream scheduling. Does not own external trigger interpretation.
+**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, exact Seed-to-Result validation before judgment recording, bounded wait, concurrency and retries; best-effort Dream scheduling. Does not own external trigger interpretation.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 
-**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner).
+**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner-approved-executable-contracts-pending).
 
 **Cluster.** A temporary grouping of related Beliefs. Means "worth checking together", not conflict, entailment or cause. (§3.2)
 
 ## Judgment and feedback
 
-**Judgment.** What one M4 run concludes or asks. Recorded through its Trace and any Beliefs it proposes. Not a separate cognitive entity. (§10.1)
+**Judgment.** What one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
+
+**Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 
 **Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
@@ -100,7 +100,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Ask / Teach.** Ask is read-only conversation. Teach submits new knowledge. Proactive Ask is delivery of a Review, distinct from Ask. See [Human interaction](docs/architecture.md#human-interaction).
 
-**Held-out reuse experiment.** The core POC proof. Run an unseen event before and after feedback with everything else held constant, and show that the later run retrieved and used the new revision, without over-generalizing outside its scope. (§9.5, C6, C7)
+**Counterfactual Evaluation.** The core POC proof. Run the same unseen event from the same initial inputs, model and Harness in Control (no feedback), World A and World B (different feedback). Demonstrate formation, retrieval, adoption and resulting decision with actual trace, retaining scope and uncertainty. (§9.5, C6, C7)
 
 ## Words to avoid
 

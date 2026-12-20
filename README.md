@@ -40,11 +40,11 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
 - **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
 - **Memory Projections** index the Belief Space. **Investigator** and **Dream** read it through the **Cognitive Interface**.
-- **Investigator** looks for gaps and posts them to the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
-- **Dream** performs best-effort background deduplication, validity maintenance and synthesis.
+- **Investigator** explores independent Seeds, creates new inferred Beliefs and proposes questions for the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
+- **Dream** alone maintains existing Beliefs. It merges equivalent Inferred Beliefs and retires superseded claims when supported; Observed and Asserted keep their historical semantics.
 - **Distiller** can summarize sampled Beliefs into cited Briefs for people to inspect. Provider use is experimental and off by default. See the [pilot results](evals/tracer-bullets.md#distiller-pilot).
 
-Details are in [docs/architecture.md](docs/architecture.md).
+The POC uses one shared Belief Space for admitted team material. Details are in [docs/architecture.md](docs/architecture.md).
 
 ## Getting started
 
