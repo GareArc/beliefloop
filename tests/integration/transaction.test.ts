@@ -81,6 +81,29 @@ describe("transaction", () => {
   })
 })
 
+// SIMULATED driver. With the real one, parallel statements fail only now and then, so the order itself is checked.
+test("runs parallel statements one after the other and commits last, also when one fails and none is awaited", async () => {
+  const seen: string[] = []
+  const run = async (text: string) => {
+    seen.push(`start ${text}`)
+    await Bun.sleep(1)
+    seen.push(`end ${text}`)
+    if (text === "broken") throw new Error("broken")
+    return Object.assign([], { command: text.toUpperCase() })
+  }
+  // Like a query of Bun, it starts when something waits for it.
+  const unsafe = (text: string) => ({ then: (...handlers: Parameters<Promise<unknown>["then"]>) => run(text).then(...handlers) })
+  const client = { reserve: async () => ({ unsafe, release: async () => {} }) } as unknown as SQL
+
+  const texts = ["first", "broken", "third"]
+  let sent: Promise<PromiseSettledResult<unknown>[]> | undefined
+  await runTransaction(client, async queries => {
+    sent = Promise.allSettled(texts.map(text => queries.execute(sql.raw(text)).then()))
+  })
+  expect((await sent)?.map(({ status }) => status)).toEqual(["fulfilled", "rejected", "fulfilled"])
+  expect(seen).toEqual(["begin", ...texts, "commit"].flatMap(text => [`start ${text}`, `end ${text}`]))
+})
+
 describe("work that outlives its transaction", () => {
   const ENDED = "The transaction has already ended"
 
