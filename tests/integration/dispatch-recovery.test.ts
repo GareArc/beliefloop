@@ -190,10 +190,12 @@ test("a database that goes silent during a poll stops nothing for good", async (
   const { clock, desk } = direct
   await admitEvidence(direct.core, "evidence", 100)
   const settings = { databaseCallMs: 300 }
-  const { runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk, settings })
+  const { core, runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk, settings })
+  // Opens a connection. One that falls silent while it connects would end by the timeout of the driver instead.
+  await core.snapshot()
   replies(10)
   const before = requests()
-  // Every connection falls silent at its next message.
+  // Every connection falls silent at its next message. Only the limit of the call can end the poll.
   proxy.break(Cut.Silence, /./s)
   runtime.start()
   await until("dispatch_interrupted")
