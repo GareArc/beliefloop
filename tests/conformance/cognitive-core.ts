@@ -190,10 +190,11 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     test.each<[string, Partial<MutationBatch>]>([
       ["a different draft", { mutations: [create({ claim: "Something else" })] }],
       ["different bytes", { sources: [prepared("S-1", "visibility: restricted\n")] }],
+      ["other metadata for the same bytes", { sources: [prepared("S-1", "visibility: public\n", { coverage: "An excerpt" })] }],
       ["different causes", { causes: ["signal-9"] }],
       // Each of these would also be refused for a reason of its own.
       ["a write that the role may not make", { mutations: [create({ kind: "inferred" })] }],
-      ["bytes that do not match the hash", { sources: [{ ...prepared("S-1", "a"), bytes: new Uint8Array([1]) }] }],
+      ["bytes that do not match the hash", { sources: [{ ...batch().sources![0]!, bytes: new Uint8Array([1]) }] }],
       ["a source that does not exist", { mutations: [create(), create({ basis: citing("S-404") })] }],
       ["a premise that does not exist", { mutations: [create({ basis: { ...draft().basis, premise_refs: [UNKNOWN] } })] }],
     ])("rejects %s under a used operation ID", async (_, overrides) => {
@@ -431,6 +432,7 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       ["a line after the last line feed", TEXT, "\n", "L2", undefined, null],
       ["a last line without a line feed", TEXT, "a\nbc", "L2", undefined, OK("bc")],
       ["a range that ends after the last line", TEXT, "a\nbc", "L2-L3", undefined, null],
+      ["a range that ends after the last line feed", TEXT, "a\n", "L1-L2", undefined, null],
       ["every line", TEXT, "a\nbc\n", "L1-L2", undefined, OK("a\nbc")],
       ["a line that ends with CRLF", TEXT, "a\r\nb\r\n", "L1", undefined, OK("a\r")],
       ["a range with CRLF inside", TEXT, "a\r\nb\r\n", "L1-L2", undefined, OK("a\r\nb\r")],

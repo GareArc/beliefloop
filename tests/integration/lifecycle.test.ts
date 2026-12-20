@@ -353,7 +353,8 @@ test("records the clock once per commit, and IDs that do not repeat", async () =
 test("keeps a fingerprint of the request and not its content", async () => {
   await core.commit(batch(), PROVIDER)
   const { log } = createCanonicalStores(migrated.database)
-  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) } })
+  // A new value here means that a retry no longer recognises an operation that an earlier version committed.
+  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: "sha256:fdd9b1bffed57c2029d05da7b9301b7f1f66cfcced8810bd4a06a114fc4bf60c" } })
 })
 
 test.each([-1, 1.5, Number.NaN])("refuses to read %d bytes instead of returning the wrong ones", async maxBytes => {
