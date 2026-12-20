@@ -1,0 +1,277 @@
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { createsOf, type Investigator, MutationStatus, ReadStatus, type ReviewPublication } from "../../contracts"
+import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
+import { DispatchState, type Settlement } from "../../src/runtime/dispatch-store"
+import { ControlledClock } from "../clock"
+import { RecordingReviewDesk } from "../doubles/interaction"
+import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
+import { accepted, fakeVendor } from "../unit/models/support"
+import { Boundary, type ProcessOptions } from "./dispatch-process"
+import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+import { Cut, startProxy } from "./proxy"
+import { spawnApp } from "./support"
+
+const DOCKER_GRACE_SECONDS = 20
+const vendor = fakeVendor()
+const replies = (count: number) => vendor.reply(...Array.from({ length: count }, () => accepted()))
+const requests = () => vendor.received.length
+
+let current: Arranged[] = []
+const start = async (options: Partial<Parameters<typeof arrange>[0]> = {}) => {
+  const arranged = await arrange({ vendorUrl: vendor.url, ...options })
+  current.push(arranged)
+  return arranged
+}
+afterEach(async () => {
+  for (const arranged of current.reverse()) await arranged.end()
+  current = []
+})
+
+describe("a claim", () => {
+  const settlements: Settlement[] = [
+    { state: DispatchState.Completed },
+    { state: DispatchState.Failed, failure: { code: "refused", message: "Late", retryable: false } },
+    { state: DispatchState.Pending, claimableAt: new Date(0), failure: null, countsAttempt: true },
+    { state: DispatchState.Pending, claimableAt: new Date(0), failure: null, countsAttempt: false },
+  ]
+  async function claimTwice() {
+    const { core, database, clock, tasks } = await start()
+    const store = createDispatchStore(database)
+    const { changes } = await admitEvidence(core, "evidence")
+    const unit = { seeds: [changes[0]!.after], minWatermark: 1 }
+    await store.advance({ from: 0, to: 1, tasks: [{ taskId: "task-1", unit, causes: ["evidence"] }], now: clock.now() })
+    const claim = () => store.claim({ now: clock.now(), leaseEnd: new Date(clock.now().getTime() + 1_000) })
+    const first = await claim()
+    clock.advance(999)
+    expect(await claim()).toBeNull()
+    clock.advance(1)
+    const second = await claim()
+    expect(second).toMatchObject({ taskId: "task-1", unit, causes: ["evidence"], attempts: 2, failure: null })
+    return { store, first: first!, second: second!, tasks }
+  }
+
+  test.each(settlements.map((settlement, index) => [settlement.state, index, settlement] as const))(
+    "that ran out cannot make its task %s (%i)",
+    async (_, __, settlement) => {
+      const { store, first, second, tasks } = await claimTwice()
+      const before = await tasks()
+      expect(await store.settle(first, settlement)).toBe(false)
+      expect(await tasks()).toEqual(before)
+      expect(await store.settle(second, settlement)).toBe(true)
+      expect(await store.settle(second, settlement)).toBe(false)
+    },
+  )
+})
+
+test("two processes that flush and claim together create and run each task once", async () => {
+  const first = await start()
+  const { databaseUrl, clock, desk } = first
+  const second = await start({ databaseUrl, clock, desk })
+  await admitEvidence(first.core, "many", 100)
+  replies(10)
+  const before = requests()
+  const drained = await whileTimePasses(first, Promise.all([first, second].map(({ runtime }) => runtime.drain())))
+  expect(drained.map(({ completed }) => completed).reduce((a, b) => a + b)).toBe(10)
+  expect(await first.tasks()).toHaveLength(10)
+  expect((await first.tasks()).every(({ attempts, state }) => attempts === 1 && state === "completed")).toBe(true)
+  expect(requests() - before).toBe(10)
+  expect(await first.commits()).toHaveLength(11)
+})
+
+// With a recorded judgment, the late commit has the same payload. Without one, an owner has nothing to submit.
+test("an owner that wakes up after its lease can neither settle the task nor change what the next one did", async () => {
+  const suspended = Promise.withResolvers<void>()
+  const asleep = Promise.withResolvers<void>()
+  const late = Promise.withResolvers<unknown>()
+  const around = ({ investigate }: Investigator): Investigator => ({
+    investigate: (unit, context) =>
+      investigate(unit, {
+        ...context,
+        trace: {
+          ...context.trace,
+          async recordJudgment(...input) {
+            const recorded = await context.trace.recordJudgment(...input)
+            asleep.resolve()
+            await suspended.promise
+            const { taskId: operation_id, actor, causes } = context
+            late.resolve(await first.core.commit({ operation_id, actor, causes, mutations: createsOf(recorded.record) }, context))
+            return recorded
+          },
+        },
+      }),
+  })
+  const first = await start({ around })
+  const { databaseUrl, desk, settings } = first
+  await admitEvidence(first.core, "evidence")
+  replies(1)
+  const before = requests()
+  const drained = first.runtime.drain()
+  await asleep.promise
+
+  const clock = new ControlledClock()
+  clock.advance(settings.limits.timeoutMs * 2)
+  const second = await start({ databaseUrl, desk, clock })
+  expect(await second.runtime.drain()).toMatchObject({ completed: 1 })
+  const settled = { tasks: await second.tasks(), commits: await second.commits() }
+  expect(settled.tasks).toMatchObject([{ state: "completed", attempts: 2 }])
+
+  suspended.resolve()
+  expect(await late.promise).toEqual({ status: MutationStatus.Committed, commit: settled.commits[1]!.commit })
+  expect(await drained).toMatchObject({ completed: 0, failed: 0 })
+  expect(first.events("claim_lost")).toHaveLength(1)
+  expect({ tasks: await second.tasks(), commits: await second.commits() }).toEqual(settled)
+  expect(requests() - before).toBe(1)
+})
+
+describe("an outage", () => {
+  const steps: [string, RegExp][] = [
+    ["reading the cursor", /from "dispatch_cursor"/],
+    ["reading the feed", /from "commits"/],
+    ["flushing", /update "dispatch_cursor"/],
+    ["claiming", /update "dispatches" set "claim|for update skip locked/],
+    ["reading earlier runs", /from "trace_runs"/],
+    ["recording the start of the run", /run\.started/],
+    ["recording the judgment", /judgment\.recorded/],
+    ["committing", /insert into "commits"/],
+    ["recording the end of the run", /run\.ended/],
+    ["completing", /update "dispatches" set "state"/],
+  ]
+  const cases = steps.flatMap(([step, message]) => [Cut.Request, Cut.Answer].map(cut => [step, cut, message] as const))
+
+  test.each(cases)("while %s (lost %s) loses nothing and repeats no effect", async (_, cut, message) => {
+    const direct = await start()
+    const proxy = await startProxy(direct.databaseUrl)
+    const { clock, desk, settings } = direct
+    await admitEvidence(direct.core, "evidence")
+    clock.advance(settings.batch.maxAgeMs)
+    const { runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk })
+    replies(4)
+    const before = requests()
+    proxy.break(cut, message)
+    runtime.start()
+    await Promise.race([
+      until("dispatch_interrupted"),
+      until("run_end_not_recorded"),
+      until("attempt_settled"),
+    ])
+    proxy.repair()
+
+    // The same process goes on. One poll after another, until the lease of a lost claim has run out too.
+    while ((await direct.tasks())[0]?.state !== "completed") clock.advance(settings.pollMs)
+    const tasks = await direct.tasks()
+    expect(tasks).toHaveLength(1)
+    const { taskId, attempts } = tasks[0]!
+    expect(attempts).toBeLessThanOrEqual(2)
+    expect(await direct.commits()).toHaveLength(2)
+    expect(await direct.core.findCommit(taskId)).toMatchObject({ status: ReadStatus.Ok })
+    expect(await desk.findByOperation(taskId)).toMatchObject({ value: { length: 1 } })
+    // Only a decision that was not recorded is inferred again.
+    const judgmentLost = message.source.includes("judgment") && cut === Cut.Request
+    expect(requests() - before).toBe(judgmentLost ? 2 : 1)
+    // One line per outage, not one per poll.
+    expect(events("dispatch_interrupted").length).toBeLessThanOrEqual(1)
+    proxy.stop()
+  })
+})
+
+describe("a process", () => {
+  const desk = new RecordingReviewDesk()
+  let published = 0
+  const deskServer = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      published += 1
+      return Response.json(await desk.publish((await request.json()) as ReviewPublication))
+    },
+  })
+  afterAll(() => deskServer.stop(true))
+  const spawn = (databaseUrl: string, command: string, options: Partial<ProcessOptions> = {}) => {
+    const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href, ...options }
+    const environment = { DATABASE_URL: databaseUrl, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
+    return spawnApp(environment, ["tests/integration/dispatch-process.ts", command])
+  }
+  const AFTER_LEASE_MS = 60 * 60 * 1000
+
+  test.each([
+    [Boundary.Claim, 1, 1],
+    [Boundary.ModelCall, 2, 1],
+    [Boundary.Judgment, 1, 1],
+    [Boundary.Commit, 1, 1],
+    [Boundary.Publication, 1, 2],
+  ])("killed after the %s continues after a restart", async (diesAfter, calls, publications) => {
+    const observer = await start()
+    const { databaseUrl } = observer
+    await admitEvidence(observer.core, `evidence-${diesAfter}`.replace(" ", "-"), 3)
+    replies(2)
+    const before = { requests: requests(), published }
+    const killed = await spawn(databaseUrl, "drain", { diesAfter }).exit()
+    expect(killed.output).not.toContain("attempt_settled")
+    expect(await observer.tasks()).toMatchObject([{ state: "pending", attempts: 1, claim: expect.any(String) }])
+
+    const restarted = await spawn(databaseUrl, "drain", { clockAheadMs: AFTER_LEASE_MS }).exit()
+    expect(restarted).toMatchObject({ code: 0 })
+    const [task] = await observer.tasks()
+    expect(task).toMatchObject({ state: "completed", attempts: 2 })
+    expect(requests() - before.requests).toBe(calls)
+    expect(published - before.published).toBe(publications)
+    expect(await observer.commits()).toHaveLength(2)
+    const runs = await observer.runsOf(task!.taskId)
+    const judgments = runs.flat().filter(({ name }) => name === "judgment.recorded")
+    expect(judgments).toHaveLength(1)
+    expect((judgments[0]!.data as any).results).toHaveLength(3)
+  }, 30_000)
+
+  test("that dies in every attempt ends with a failed task instead of a loop", async () => {
+    const observer = await start()
+    await admitEvidence(observer.core, "poison")
+    const before = requests()
+    let clockAheadMs = 0
+    const restart = async () => {
+      clockAheadMs += AFTER_LEASE_MS
+      return spawn(observer.databaseUrl, "drain", { diesAfter: Boundary.Claim, clockAheadMs }).exit()
+    }
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await restart()
+      expect(await observer.tasks()).toMatchObject([{ state: "pending", attempts: attempt }])
+    }
+    expect((await restart()).code).toBe(1)
+    expect(await observer.tasks()).toMatchObject([{ state: "failed", attempts: 5, failure: { code: "budget_exhausted" } }])
+    expect(requests()).toBe(before)
+  }, 30_000)
+
+  test("gives its claim back at a stop, although the Investigator ignores it and holds a model call open", async () => {
+    const observer = await start()
+    await admitEvidence(observer.core, "evidence")
+    const asked = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<Response>()
+    vendor.reply(() => (asked.resolve(), answer.promise))
+    const app = spawn(observer.databaseUrl, "drain", { ignoresStop: true })
+    await asked.promise
+    const stopped = await app.exit("SIGTERM")
+    answer.resolve(new Response())
+    expect(stopped.output).toContain(`"event":"stopped"`)
+    expect(await observer.tasks()).toMatchObject([{ state: "pending", attempts: 0, claim: null, failure: null }])
+
+    replies(1)
+    expect((await spawn(observer.databaseUrl, "drain").exit()).code).toBe(0)
+    expect(await observer.tasks()).toMatchObject([{ state: "completed", attempts: 1 }])
+  }, 30_000)
+
+  // The slowest stop: the runs, the models and the pool each use up their time.
+  test("stops before Docker would kill it, although the database never answers again", async () => {
+    const observer = await start()
+    const proxy = await startProxy(observer.databaseUrl)
+    await admitEvidence(observer.core, "many", 100)
+    proxy.break(Cut.Silence, /run\.started/)
+    const app = spawn(proxy.url, "serve")
+    await app.waitFor("attempt_started")
+    const begun = performance.now()
+    const { code, output } = await app.exit("SIGTERM")
+    expect(code).toBe(0)
+    expect(output).toContain(`"event":"stopped"`)
+    const compose = Bun.YAML.parse(await Bun.file("compose.yaml").text()) as any
+    expect(compose.services.app.stop_grace_period).toBe(`${DOCKER_GRACE_SECONDS}s`)
+    expect(performance.now() - begun).toBeLessThan(DOCKER_GRACE_SECONDS * 1000)
+    proxy.stop()
+  }, 30_000)
+})

@@ -15,8 +15,25 @@ type ExitCode = ValueOf<typeof ExitCode>
 type Run = (call: { app: Application; config: Config; log: Log; stop: AbortSignal }) => Promise<ExitCode>
 type Command = (argv: string[]) => Run
 
-export class UsageError extends Error {
-  override name = "UsageError"
+// Something that stops the start, with a message that an operator needs.
+class StartupError extends Error {
+  override name = "StartupError"
+
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message)
+  }
+}
+
+function listen({ host, port }: Config, fetch: (request: Request) => Response | Promise<Response>) {
+  try {
+    return Bun.serve({ hostname: host, port, fetch })
+  } catch (error) {
+    const { code } = error as { code?: string }
+    throw new StartupError(`Cannot listen on ${host}:${port}`, code)
+  }
 }
 
 const aborted = (signal: AbortSignal) =>
@@ -30,14 +47,15 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   // The application itself.
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
     const http = createHttpApp(() => probeDatabase(app.database.db))
-    const server = Bun.serve({ hostname: config.host, port: config.port, fetch: http.fetch })
+    const server = listen(config, http.fetch)
     if (app.investigations) app.investigations.runtime.start()
     else reportUnbound(log)
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
     await app.investigations?.runtime.stop()
-    await server.stop()
+    // Without waiting for open requests, which could last forever.
+    await server.stop(true)
     return ExitCode.Done
   },
 
@@ -86,7 +104,7 @@ function parseInvestigation(argv: string[]) {
   const task = Id.safeParse(values.task)
   const unit = CognitiveWorkUnit.safeParse({ seeds: (values.seed ?? []).map(toSeed), minWatermark: 0 })
   if (!task.success || !unit.success) {
-    throw new UsageError("Usage: investigate --task <id> --seed <belief>@<revision> [--seed …], each seed once")
+    throw new StartupError("Usage: investigate --task <id> --seed <belief>@<revision> [--seed …], each seed once")
   }
   return { taskId: task.data, seeds: unit.data.seeds }
 }
@@ -102,7 +120,7 @@ export type CliOptions = Partial<CompositionOptions>
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
-  if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
+  if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
   const app = await compose(config, options)
@@ -116,6 +134,7 @@ async function execute(argv: string[], options: CliOptions & { log: Log }): Prom
   try {
     return await run({ app, config, log, stop: stop.signal })
   } catch (error) {
+    if (error instanceof StartupError) throw error
     log("command_failed", { code: toOperationError(error).code, at: framesOf(error) })
     return ExitCode.Failed
   } finally {

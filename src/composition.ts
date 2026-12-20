@@ -21,7 +21,7 @@ import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
-import { createFinishJudgment, type FinishJudgment } from "./runtime/finish-judgment"
+import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
 import { createRunner, within } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
@@ -64,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
 // settling its claim after it.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
+// A stop takes at most the time above, one grace period for the models and five seconds for the pool. Keep
+// `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
@@ -72,8 +74,8 @@ export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
 export type CognitiveServices = {
   desk: ReviewDesk
   monitor: ProjectionMonitor
-  // `finishJudgment` is the one step that commits and publishes a recorded judgment, also after a restart.
-  createInvestigator(tools: { finishJudgment: FinishJudgment }): Investigator
+  // Only records its judgment. See `InvestigationPorts`.
+  investigator: Investigator
 }
 
 export type CompositionOptions = {
@@ -113,14 +115,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
   const platform: Platform = { clock, core, models }
 
-  function connect({ desk, monitor, createInvestigator }: CognitiveServices): Investigations {
-    const finishJudgment = createFinishJudgment({ lifecycle: core, desk })
+  function connect({ desk, monitor, investigator }: CognitiveServices): Investigations {
     const { embedding } = modelConfig
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const investigation = createInvestigation({
       runner: createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: traces, now }, run) }),
-      investigator: createInvestigator({ finishJudgment }),
-      finishJudgment,
+      investigator,
+      finishJudgment: createFinishJudgment({ lifecycle: core, desk }),
       monitor,
       traces,
       reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
@@ -155,7 +156,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "The models did not close in time")
-      await within(clock, stopTimeOf(settings), models.close(), late).catch(() => log("models_not_closed"))
+      await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       await database.close()
     },
   }

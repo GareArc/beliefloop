@@ -1,0 +1,172 @@
+import { afterEach, expect, test } from "bun:test"
+import { type ExecutionContext, type Investigator, OperationError, OperationErrorCode, type ReviewDesk } from "../../contracts"
+import { RecordingReviewDesk } from "../doubles/interaction"
+import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
+import { accepted, fakeVendor } from "../unit/models/support"
+import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+
+const vendor = fakeVendor()
+const replies = (count: number) => vendor.reply(...Array.from({ length: count }, () => accepted()))
+const requests = () => vendor.received.length
+
+let current: Arranged[] = []
+const start = async (options: Partial<Parameters<typeof arrange>[0]> = {}) => {
+  const arranged = await arrange({ vendorUrl: vendor.url, ...options })
+  current.push(arranged)
+  return arranged
+}
+afterEach(async () => {
+  for (const arranged of current.reverse()) await arranged.end()
+  current = []
+})
+
+const failing = (code: OperationErrorCode) => new OperationError(code, `Simulated ${code}`)
+// Fails after the model was asked, as often as there are errors.
+const failingAfterwards = (errors: OperationError[]) => (investigator: Investigator): Investigator => ({
+  async investigate(unit, context) {
+    const error = errors.shift()
+    const recordJudgment: ExecutionContext["trace"]["recordJudgment"] = () => Promise.reject(error)
+    return investigator.investigate(unit, error ? { ...context, trace: { ...context.trace, recordJudgment } } : context)
+  },
+})
+class FailingDesk extends RecordingReviewDesk {
+  constructor(private failures: number) {
+    super()
+  }
+  override async publish(...input: Parameters<ReviewDesk["publish"]>) {
+    if (this.failures-- > 0) throw failing(OperationErrorCode.Unavailable)
+    return super.publish(...input)
+  }
+}
+
+const budgets = (runs: Awaited<ReturnType<Arranged["runsOf"]>>) =>
+  runs.map(events => (events[0]!.data as any).invocation.budget)
+const endOf = (events: Awaited<ReturnType<Arranged["runsOf"]>>[number]) =>
+  events.find(({ name }) => name === "run.ended")!.data as any
+
+test("a retry waits for its delay and spends only what is left, whatever the configuration says by then", async () => {
+  const errors = [failing(OperationErrorCode.Timeout)]
+  const first = await start({ around: failingAfterwards(errors) })
+  const { clock, databaseUrl, settings } = first
+  await admitEvidence(first.core, "evidence")
+  replies(2)
+  first.runtime.start()
+  clock.advance(settings.batch.maxAgeMs)
+  await first.until("attempt_settled")
+  await first.runtime.stop()
+  const [waiting] = await first.tasks()
+  expect(waiting).toMatchObject({ state: "pending", attempts: 1, claim: null, failure: { code: "timeout" } })
+  expect(Date.parse(waiting!.claimableAt) - clock.now().getTime()).toBe(settings.retryDelayMs)
+
+  const limits = { ...settings.limits, tokensForOneSeed: 99_999, modelCalls: 99, timeoutMs: 1_234 }
+  const second = await start({ databaseUrl, clock, settings: { limits } })
+  const begun = clock.now().getTime()
+  const drained = whileTimePasses(second, second.runtime.drain())
+  expect(await drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
+  expect(clock.now().getTime() - begun).toBeGreaterThanOrEqual(settings.retryDelayMs)
+  expect(budgets(await second.runsOf(waiting!.taskId))).toEqual([
+    { maxTokens: 5_000, maxModelCalls: 7, timeoutMs: 180_000 },
+    { maxTokens: 4_985, maxModelCalls: 6, timeoutMs: 1_234 },
+  ])
+  expect(await second.tasks()).toMatchObject([{ state: "completed", attempts: 2, failure: null }])
+})
+
+test("a task without a decision after its last attempt fails with its reason in the row and in Trace", async () => {
+  const errors = Array.from({ length: 5 }, () => failing(OperationErrorCode.MalformedOutput))
+  const arranged = await start({ around: failingAfterwards(errors) })
+  await admitEvidence(arranged.core, "evidence")
+  replies(5)
+  const before = requests()
+  const drained = await whileTimePasses(arranged, arranged.runtime.drain())
+  expect(drained).toEqual({ completed: 0, failed: 1, pending: 0, halted: false })
+  expect(requests() - before).toBe(3)
+  const [task] = await arranged.tasks()
+  const failure = {
+    code: "budget_exhausted",
+    message: "No attempt is left and nothing was decided. The last failure was malformed_output: Simulated malformed_output",
+    retryable: false,
+  }
+  expect(task).toMatchObject({ state: "failed", attempts: 4, claim: null, failure })
+  const runs = await arranged.runsOf(task!.taskId)
+  expect(runs.map(events => endOf(events).failure.code)).toEqual([...Array(3).fill("malformed_output"), "budget_exhausted"])
+  expect(endOf(runs[3]!)).toEqual({ status: "failed", failure })
+  expect(await arranged.commits()).toHaveLength(1)
+})
+
+test("a failure that no retry can cure ends the task at once and leaves the others alone", async () => {
+  const { core, runtime, tasks } = await start({ around: failingAfterwards([failing(OperationErrorCode.Refused)]) })
+  await admitEvidence(core, "many", 20)
+  replies(2)
+  expect(await runtime.drain()).toEqual({ completed: 1, failed: 1, pending: 0, halted: false })
+  const failed = (await tasks()).filter(({ state }) => state === "failed")
+  expect(failed).toMatchObject([{ attempts: 1, failure: { code: "refused", retryable: false } }])
+})
+
+test("a recorded decision is finished without another model call, also by the closing attempt", async () => {
+  const arranged = await start({ desk: new FailingDesk(3) })
+  await admitEvidence(arranged.core, "evidence")
+  replies(5)
+  const before = requests()
+  const drained = await whileTimePasses(arranged, arranged.runtime.drain())
+  expect(drained).toMatchObject({ completed: 1, failed: 0 })
+  expect(requests() - before).toBe(1)
+  const [task] = await arranged.tasks()
+  expect(task).toMatchObject({ state: "completed", attempts: 4 })
+  expect(await arranged.commits()).toHaveLength(2)
+  expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: [{ operationId: task!.taskId }] })
+})
+
+test("a decision that even the closing attempt cannot finish fails visibly, and a person can finish it later", async () => {
+  const arranged = await start({ desk: new FailingDesk(4) })
+  await admitEvidence(arranged.core, "evidence")
+  replies(5)
+  const before = requests()
+  expect(await whileTimePasses(arranged, arranged.runtime.drain())).toMatchObject({ completed: 0, failed: 1 })
+  const [task] = await arranged.tasks()
+  const { taskId, seeds } = task!
+  expect(task!.failure!.message).toStartWith("No attempt is left, but a recorded decision is waiting.")
+  expect(endOf((await arranged.runsOf(taskId))[3]!).failure).toEqual(task!.failure)
+
+  await arranged.investigate(taskId, seeds)
+  expect(requests() - before).toBe(1)
+  expect(await arranged.commits()).toHaveLength(2)
+  expect(await arranged.desk.findByOperation(taskId)).toMatchObject({ value: [{ operationId: taskId }] })
+})
+
+test("a manual task continues under its ID, and refuses other seeds and tasks of other roles", async () => {
+  const { core, investigate, tasks, commits, runsOf } = await start()
+  const { changes } = await admitEvidence(core, "evidence", 2)
+  const [first, second] = changes.map(({ after }) => after) as [any, any]
+  replies(3)
+  const before = requests()
+  await investigate("manual-1", [first])
+  await investigate("manual-1", [first])
+  expect(requests() - before).toBe(1)
+  expect(await commits()).toHaveLength(2)
+  expect(await tasks()).toEqual([])
+  expect((await runsOf("manual-1")).map(events => endOf(events).status)).toEqual(["completed", "completed"])
+
+  const refused = { code: OperationErrorCode.InvalidInput }
+  await expect(investigate("manual-1", [second])).rejects.toMatchObject(refused)
+  await expect(investigate("manual-1", [first, second])).rejects.toMatchObject(refused)
+  await expect(investigate("manual-2", [{ belief_id: "B-missing", revision: 1 }])).rejects.toMatchObject(refused)
+  expect(await commits()).toHaveLength(2)
+})
+
+test("a missing model key stops the claiming, loses no attempt, and the next start continues", async () => {
+  const key = process.env[SIMULATED_KEY]
+  delete process.env[SIMULATED_KEY]
+  const first = await start({ settings: { concurrentRuns: 1 } })
+  process.env[SIMULATED_KEY] = key
+  const { databaseUrl, clock } = first
+  expect(first.events("missing_secrets")).toEqual([{ variables: [SIMULATED_KEY] }])
+  await admitEvidence(first.core, "many", 30)
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true })
+  expect(first.events("dispatch_halted")).toEqual([{ code: "misconfigured" }])
+  expect(first.events("attempt_started")).toHaveLength(1)
+  expect((await first.tasks()).every(({ state, attempts, claim }) => state === "pending" && attempts === 0 && !claim)).toBe(true)
+
+  const second = await start({ databaseUrl, clock })
+  replies(3)
+  expect(await second.runtime.drain()).toMatchObject({ completed: 3, pending: 0 })
+})

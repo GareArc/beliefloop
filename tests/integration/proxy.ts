@@ -7,6 +7,8 @@ export const Cut = {
   Request: "request",
   // The server acts on the matching message, but its answer is lost.
   Answer: "answer",
+  // From the matching message on, that connection stays open and passes nothing more.
+  Silence: "silence",
 } as const
 export type Cut = (typeof Cut)[keyof typeof Cut]
 
@@ -19,9 +21,12 @@ export async function startProxy(databaseUrl: string) {
     const upstream = connect(Number(target.port), target.hostname)
     const breakConnection = () => [client, upstream].forEach((socket: Socket) => socket.destroy())
     let answerLost = false
+    let silent = false
     client.on("data", data => {
       const matches = fault.cut !== Cut.Never && fault.message.test(data.toString("latin1"))
       if (matches && fault.cut === Cut.Request) return breakConnection()
+      silent ||= matches && fault.cut === Cut.Silence
+      if (silent) return
       answerLost ||= matches
       upstream.write(data)
     })

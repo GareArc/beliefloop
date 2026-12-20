@@ -74,17 +74,14 @@ export function simulatedServices(
   return {
     desk,
     monitor: reads,
-    createInvestigator: ({ finishJudgment }) =>
-      around({
-        async investigate(unit, context) {
-          const traced = traceReads(reads, context)
-          const opened = await Promise.all(unit.seeds.map(async seed => ({ seed, read: (await traced.get(seed)).trace })))
-          await ask(context)
-          const recorded = await context.trace.recordJudgment(unit, judge(opened))
-          await finishJudgment(recorded, context)
-          return recorded.record
-        },
-      }),
+    investigator: around({
+      async investigate(unit, context) {
+        const traced = traceReads(reads, context)
+        const opened = await Promise.all(unit.seeds.map(async seed => ({ seed, read: (await traced.get(seed)).trace })))
+        await ask(context)
+        return (await context.trace.recordJudgment(unit, judge(opened))).record
+      },
+    }),
   }
 }
 

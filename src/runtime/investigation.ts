@@ -12,6 +12,7 @@ import {
   type OperationFailure,
   type ProjectionMonitor,
   ReadStatus,
+  type RecordedJudgment,
   type RunBudget,
   TRACE_EVENT_DATA,
   type TraceEvent,
@@ -35,6 +36,9 @@ export type InvestigationLimits = {
 
 export type InvestigationPorts = {
   runner: StoppableRunner
+  // Has to record its judgment through `context.trace.recordJudgment` before it resolves, or the attempt fails. It need
+  // not write or publish: every attempt ends by finishing what was recorded, so a fresh decision and a recovered one
+  // take the same path. One that finishes its judgment itself does no harm, because the operation ID is the same.
   investigator: Investigator
   finishJudgment: FinishJudgment
   monitor: ProjectionMonitor
@@ -73,22 +77,31 @@ export function createInvestigation(ports: InvestigationPorts) {
     return { taskId, causes: original.causes, actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
   }
 
-  async function perform(unit: CognitiveWorkUnit, context: ExecutionContext, { closing }: AttemptOptions) {
-    const earlier = await ports.reader.findJudgment(context.taskId)
-    if (earlier.status === ReadStatus.Ok) {
-      checkSeeds(unit, earlier.value.record.results.map(({ seed }) => seed))
-      await ports.finishJudgment(earlier.value, context).catch(error => {
-        throw closing && error instanceof OperationError ? stillDecided(error) : error
-      })
-      return
-    }
-    if (closing) throw exhausted(closing.lastFailure)
+  async function findDecision({ taskId }: ExecutionContext): Promise<RecordedJudgment | null> {
+    const found = await ports.reader.findJudgment(taskId)
+    return found.status === ReadStatus.Ok ? found.value : null
+  }
+
+  async function decide(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<RecordedJudgment> {
     const { minWatermark } = unit
     const waitMs = limits.projectionWaitMs
     await tracedCall(context.trace, "projection.wait", { minWatermark, waitMs }, () =>
       ports.monitor.waitFor(minWatermark, waitMs, context.signal),
     )
     await ports.investigator.investigate(unit, context)
+    const decision = await findDecision(context)
+    if (decision) return decision
+    throw new OperationError(OperationErrorCode.MalformedOutput, "The Investigator ended without recording a decision")
+  }
+
+  async function perform(unit: CognitiveWorkUnit, context: ExecutionContext, { closing }: AttemptOptions) {
+    const earlier = await findDecision(context)
+    if (!earlier && closing) throw exhausted(closing.lastFailure)
+    const decision = earlier ?? (await decide(unit, context))
+    checkSeeds(unit, decision.record.results.map(({ seed }) => seed))
+    await ports.finishJudgment(decision, context).catch(error => {
+      throw closing && error instanceof OperationError ? stillDecided(error) : error
+    })
   }
 
   return async (task: InvestigationTask, options: AttemptOptions = {}): Promise<void> => {

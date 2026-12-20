@@ -1,0 +1,176 @@
+import { expect, test } from "bun:test"
+import {
+  ActorKind,
+  type ExecutionContext,
+  type LifecycleManager,
+  type MutationResult,
+  MutationStatus,
+  OperationError,
+  OperationErrorCode,
+  type ProjectionProgress,
+  ReadStatus,
+  SeedStatus,
+  TraceEventName,
+} from "../../../contracts"
+import { createTraceRecorder, tracedCall } from "../../../src/modules/trace"
+import { createFinishJudgment } from "../../../src/runtime/finish-judgment"
+import { createInvestigation } from "../../../src/runtime/investigation"
+import { createRunner } from "../../../src/runtime/runner"
+import { ControlledClock } from "../../clock"
+import { createMemoryTraceStore } from "../../contract/memory-trace-store"
+import { as, draft } from "../../contract/examples"
+import { RecordingReviewDesk } from "../../doubles/interaction"
+
+const seed = { belief_id: "B-1", revision: 1 }
+const task = { taskId: "task-1", unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"] }
+const LIMITS = { tokensForOneSeed: 100, tokensForManySeeds: 300, modelCalls: 5, timeoutMs: 1_000, projectionWaitMs: 50 }
+const PROGRESS: ProjectionProgress[] = [{ projection: "index", checkpoint: 3, status: "not_ready" }]
+const COMMIT = {
+  operation_id: "task-1",
+  watermark: 8,
+  ...as(ActorKind.Investigator),
+  causes: ["evidence-1"],
+  changes: [{ before: null, after: { belief_id: "B-2", revision: 1 } }],
+}
+
+type Investigate = (context: ExecutionContext) => Promise<unknown>
+
+function setUp(written: MutationResult = { status: MutationStatus.Committed, commit: COMMIT }) {
+  const clock = new ControlledClock()
+  const store = createMemoryTraceStore()
+  const desk = new RecordingReviewDesk()
+  const commits: Parameters<LifecycleManager["commit"]>[] = []
+  const waits: unknown[][] = []
+  const commit: LifecycleManager["commit"] = async (...input) => (commits.push(input), written)
+  let investigate: Investigate = async () => {}
+  const investigation = createInvestigation({
+    runner: createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
+    investigator: { investigate: async (_, context) => (await investigate(context)) as never },
+    finishJudgment: createFinishJudgment({ lifecycle: { commit }, desk }),
+    monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), PROGRESS) },
+    traces: store,
+    reader: {
+      async findJudgment(operationId) {
+        const event = await store.findJudgment(operationId)
+        if (!event) return { status: ReadStatus.NotFound }
+        return { status: ReadStatus.Ok, value: { trace: { runId: event.runId, sequence: event.sequence }, record: event.data as any } }
+      },
+    },
+    isFree: profile => profile === "local",
+    limits: LIMITS,
+  })
+  const attempt = async (operation: Investigate, options = {}) => {
+    investigate = operation
+    await investigation(task, options)
+  }
+  const eventsOf = async () =>
+    (await Promise.all((await store.runsOf("task-1")).map(runId => store.findRun(runId)))).flatMap(run => run!.events)
+  return { attempt, commits, waits, desk, store, eventsOf }
+}
+
+// Records that the Belief was read, and then one inference about it.
+async function decide({ trace }: ExecutionContext) {
+  const value = { belief: { id: "B-1", revision: 1, ...draft(), recorded_at: "2026-01-01T00:00:00.000Z" }, head: seed }
+  const read = await tracedCall(trace, "read.get", seed, async () => ({ status: ReadStatus.Ok, value }))
+  const basis = { source_refs: [], premise_refs: [seed], reason: "Simulated" }
+  const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", state: "open", basis }), reads: [read.trace] }
+  return trace.recordJudgment(task.unit, { results: [{ seed, status: SeedStatus.Covered, outputs: [inference] }] })
+}
+
+const start = (trace: ExecutionContext["trace"], callId: string, profile: string) =>
+  trace.record({
+    name: TraceEventName.CallStarted,
+    data: { callId, operation: "model", input: null, model: { model: "m", profile, attempt: 1, purpose: null } },
+  })
+const end = (trace: ExecutionContext["trace"], callId: string, totalTokens: number | null) => {
+  const counted = { inputTokens: totalTokens!, cachedInputTokens: null, outputTokens: 0, reasoningTokens: null, totalTokens: totalTokens! }
+  const usage = totalTokens === null ? null : counted
+  return trace.record({
+    name: TraceEventName.CallEnded,
+    data: { callId, output: null, failure: null, model: { model: "m", usage } },
+  })
+}
+
+test("the wait for the projections happens once, and its answer is in Trace even if they lag", async () => {
+  const { attempt, waits, eventsOf } = setUp()
+  await attempt(decide)
+  expect(waits).toEqual([[7, 50]])
+  const ended = (await eventsOf()).find(({ name }) => name === TraceEventName.CallEnded)
+  expect(ended!.data).toMatchObject({ output: PROGRESS, failure: null })
+})
+
+test("calls without an end or a usage take one call each, and a local model takes nothing", async () => {
+  const { attempt } = setUp()
+  const failed = new OperationError(OperationErrorCode.Timeout, "Simulated")
+  const spend: Investigate = async ({ trace }) => {
+    for (const [callId, profile] of [["1", "vendor"], ["2", "vendor"], ["3", "vendor"], ["4", "local"]] as const) {
+      await start(trace, callId, profile)
+    }
+    await end(trace, "1", 30)
+    await end(trace, "2", null)
+    await end(trace, "4", null)
+    throw failed
+  }
+  await expect(attempt(spend)).rejects.toBe(failed)
+  let left: unknown
+  await attempt(context => {
+    left = context.allowance.remaining()
+    return decide(context)
+  })
+  expect(left).toEqual({ tokens: 70, modelCalls: 2 })
+})
+
+test("more spending than the limits leaves zero, which still finishes a recorded decision", async () => {
+  const { attempt, commits } = setUp()
+  const stopped = new OperationError(OperationErrorCode.Unavailable, "Simulated")
+  const first = attempt(async context => {
+    await start(context.trace, "1", "vendor")
+    await end(context.trace, "1", 10_000)
+    await decide(context)
+    throw stopped
+  })
+  await expect(first).rejects.toBe(stopped)
+  await attempt(() => Promise.reject(new Error("must not infer again")))
+  expect(commits).toHaveLength(1)
+  expect(commits[0]![0]).toMatchObject({ operation_id: "task-1", causes: ["evidence-1"], mutations: [{ type: "create" }] })
+})
+
+test.each([
+  [{ status: MutationStatus.Unavailable, reason: "Lost" }, OperationErrorCode.Unavailable],
+  [{ status: MutationStatus.Forbidden, reason: "No" }, OperationErrorCode.Forbidden],
+  [{ status: MutationStatus.Invalid, issues: [{ path: [], message: "No" }] }, OperationErrorCode.InvalidInput],
+  [{ status: MutationStatus.Conflict, conflicts: [{ target: seed, head: seed }] }, OperationErrorCode.InvalidInput],
+  [{ status: MutationStatus.IdempotencyMismatch, operation_id: "task-1" }, OperationErrorCode.InvalidInput],
+] as [MutationResult, OperationErrorCode][])("a write answered with $status publishes nothing and stays visible", async (written, code) => {
+  const { attempt, desk, eventsOf } = setUp(written)
+  const stopped = new OperationError(OperationErrorCode.Unavailable, "Simulated")
+  await expect(attempt(context => decide(context).then(() => Promise.reject(stopped)))).rejects.toBe(stopped)
+  await expect(attempt(async () => {})).rejects.toMatchObject({ code })
+  expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.NotFound })
+  expect(JSON.stringify(await eventsOf())).toContain(JSON.stringify(written).slice(1, -1).split(",")[0]!)
+})
+
+test("an Investigator that ends without a recorded decision fails the attempt", async () => {
+  const { attempt, commits, eventsOf } = setUp()
+  await expect(attempt(async () => ({ operationId: "task-1", results: [] }))).rejects.toMatchObject({
+    code: OperationErrorCode.MalformedOutput,
+  })
+  expect(commits).toEqual([])
+  expect((await eventsOf()).at(-1)!.data).toMatchObject({ status: "failed", failure: { code: "malformed_output" } })
+})
+
+test("an Investigator only has to record its decision, and the attempt commits and publishes it", async () => {
+  const { attempt, commits, desk } = setUp()
+  await attempt(decide)
+  expect(commits).toHaveLength(1)
+  expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
+})
+
+test("a task of another role is refused before anything runs", async () => {
+  const { attempt, store } = setUp()
+  const invocation = { taskId: "task-1", causes: [], ...as(ActorKind.Provider), budget: { maxTokens: 1, maxModelCalls: 1, timeoutMs: 1 } }
+  const recorder = createTraceRecorder({ store }, { runId: "provider-run", ...invocation })
+  await recorder.record({ name: TraceEventName.RunStarted, data: { invocation } })
+  await expect(attempt(async () => {})).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  expect(await store.runsOf("task-1")).toEqual(["provider-run"])
+})

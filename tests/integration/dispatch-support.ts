@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm"
-import type { Investigator, TraceEvent } from "../../contracts"
+import type { Investigator, ReviewDesk, TraceEvent } from "../../contracts"
 import { compose, type CompositionOptions, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
@@ -16,13 +16,13 @@ export type ArrangeOptions = {
   around?: (investigator: Investigator) => Investigator
   databaseUrl?: string
   clock?: ControlledClock
-  desk?: RecordingReviewDesk
+  desk?: ReviewDesk
 }
 
 // The application as the CLI composes it, on an empty PostgreSQL database and with a clock that the test moves. The
 // Investigator, the projection and the Review Desk are SIMULATED. Lifecycle, Trace, dispatch and gateway are real.
 export async function arrange(options: ArrangeOptions) {
-  const { vendorUrl, around, clock = new ControlledClock(), desk = new RecordingReviewDesk() } = options
+  const { vendorUrl, around, clock = new ControlledClock(), desk = new RecordingReviewDesk() as ReviewDesk } = options
   const empty = options.databaseUrl ? null : await createEmptyDatabase()
   const databaseUrl = options.databaseUrl ?? empty!.url
   const logged: { event: string; fields: Record<string, unknown> }[] = []
@@ -78,8 +78,20 @@ export async function arrange(options: ArrangeOptions) {
     async end() {
       await runtime.stop()
       await app.close()
+      listeners.clear()
       await empty?.drop()
     },
   }
 }
+// Moves the time while `work` waits for its next poll.
+export async function whileTimePasses<T>({ clock, settings }: Pick<Arranged, "clock" | "settings">, work: Promise<T>): Promise<T> {
+  let done = false
+  const end = work.finally(() => (done = true))
+  while (!done) {
+    await Promise.race([end, clock.untilWaitingFor(settings.pollMs)])
+    clock.advance(settings.pollMs)
+  }
+  return end
+}
+
 export type Arranged = Awaited<ReturnType<typeof arrange>>

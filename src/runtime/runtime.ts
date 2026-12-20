@@ -158,11 +158,13 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
     async drain() {
       for (;;) {
         await flush(true)
-        hire()
-        while (workers.size > 0) await Promise.all(workers)
         const pending = await store.countPending()
         if (pending === 0 || halted || stopping.signal.aborted) return { ...ended, pending, halted }
-        await pause(clock, policy.pollMs, stopping.signal)
+        hire()
+        while (workers.size > 0) await Promise.all(workers)
+        // What is left waits for its retry, or another process works on it.
+        const isDone = halted || (await store.countPending()) === 0
+        if (!isDone) await pause(clock, policy.pollMs, stopping.signal)
       }
     },
 

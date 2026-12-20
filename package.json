@@ -13,6 +13,7 @@
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
     "smoke:compose": "scripts/smoke-compose.sh",
+    "simulate:dispatch": "bun scripts/simulate-dispatch.ts",
     "smoke:embedding": "bun scripts/smoke-embedding.ts",
     "smoke:generation": "bun scripts/smoke-generation.ts"
   },

@@ -83,3 +83,74 @@ test.each(ARRIVALS)("a hundred external seeds in %s give ten units of ten with o
   await runtime.stop()
   expect(clock.waiting).toBe(0)
 }, 60_000)
+
+test("a few seeds wait until the oldest is old enough, also across a restart", async () => {
+  const first = await start()
+  await admitEvidence(first.core, "early", 2)
+  first.runtime.start()
+  // Waits for the one poll that has begun.
+  await first.runtime.stop()
+  expect(await first.tasks()).toEqual([])
+  expect(await first.cursor()).toBe(0)
+
+  first.clock.advance(first.settings.batch.maxAgeMs)
+  const { databaseUrl, clock } = first
+  const second = await start({ databaseUrl, clock })
+  replies(1)
+  second.runtime.start()
+  await second.until("attempt_settled")
+  expect(await second.tasks()).toMatchObject([{ state: "completed", seeds: [{ revision: 1 }, { revision: 1 }] }])
+})
+
+test("a batch ends with the commit that fills it, and the rest forms the next one", async () => {
+  const { core, runtime, tasks } = await start({ settings: { batch: { seeds: 5, maxAgeMs: 30_000, unitSize: 2 } } })
+  for (const [index, count] of [3, 4, 1].entries()) await admitEvidence(core, `commit-${index}`, count)
+  replies(5)
+  expect(await runtime.drain()).toMatchObject({ completed: 5, pending: 0 })
+  expect((await tasks()).map(({ taskId, seeds }) => [taskId, seeds.length])).toEqual([
+    ["investigate-2-1", 2],
+    ["investigate-2-2", 2],
+    ["investigate-2-3", 2],
+    ["investigate-2-4", 1],
+    ["investigate-3-1", 1],
+  ])
+})
+
+test("internal commits reach the feed and start nothing, and the system comes to rest", async () => {
+  const { core, runtime, tasks, commits, cursor, clock } = await start()
+  const evidence = await admitEvidence(core, "evidence")
+  replies(1)
+  expect(await runtime.drain()).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
+  const { taskId } = (await tasks())[0]!
+  const own = (await commits()).at(-1)!.commit
+  expect(own).toMatchObject({ operation_id: taskId, actor: { kind: ActorKind.Investigator }, causes: ["evidence"] })
+
+  for (const kind of [ActorKind.Skeptic, ActorKind.Dream]) await commitInternally(core, kind, kind, evidence.changes[0]!.after)
+  const before = { feed: await commits(), requests: requests() }
+  expect(before.feed).toHaveLength(4)
+  expect(await cursor()).toBe(2)
+  await runtime.drain()
+  await runtime.drain()
+  expect(await tasks()).toHaveLength(1)
+  expect(await cursor()).toBe(4)
+  expect({ feed: await commits(), requests: requests() }).toEqual(before)
+  expect(clock.waiting).toBe(0)
+})
+
+test("no more runs than allowed work at once, and each ends before the next begins", async () => {
+  let active = 0
+  let peak = 0
+  const { core, runtime } = await start({
+    settings: { concurrentRuns: 2 },
+    around: ({ investigate }) => ({
+      async investigate(unit, context) {
+        peak = Math.max(peak, ++active)
+        return investigate(unit, context).finally(() => (active -= 1))
+      },
+    }),
+  })
+  await admitEvidence(core, "many", 60)
+  replies(6)
+  expect(await runtime.drain()).toMatchObject({ completed: 6 })
+  expect({ active, peak }).toEqual({ active: 0, peak: 2 })
+})
