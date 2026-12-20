@@ -36,11 +36,18 @@ import { as, draft, prepared } from "../contract/examples"
 import { DamagedFacts, type Facts, simulatedFacts, SimulatedReplies } from "../doubles/canonical-facts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
-import { simulatedExecution, traceReads } from "../doubles/execution"
+import { simulatedExecution } from "../doubles/execution"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import type { CognitiveCore } from "./cognitive-core"
 
+export type Instrumentation = {
+  toJson(value: unknown): JsonValue
+  tracedCall<T>(recorder: TraceRecorder, operation: string, input: unknown, call: () => Promise<T>): Promise<Traced<T>>
+  traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead
+}
+
 export type RecorderHarness = {
+  instrumentation: Instrumentation
   // Where the history is written and looked up. Simulated if it is left out.
   canonical?: { core: CognitiveCore; facts: Facts }
   recorder(runId: Id, run: Pick<ExecutionContext, "taskId" | "actor">): TraceRecorder
@@ -49,6 +56,8 @@ export type RecorderHarness = {
   findJudgment(operationId: Id): Promise<ReadOutcome<RecordedJudgment>>
 }
 export type ReaderHarness = RecorderHarness & {
+  // Deletes one stored event, as damage to the storage would.
+  lose(event: TraceRef): Promise<void>
   reader(facts: Facts, reviews: Pick<ReviewDesk, "get" | "findByOperation">): TraceReader
 }
 
@@ -177,6 +186,29 @@ export function describeTraceRecorder(name: string, create: () => Promise<Record
       })
     })
 
+    test("a Skeptic is held to its own rules", async () => {
+      const world = await createWorld(await create())
+      const [seed] = world.premises
+      const deciding = (actor: ActorKind) =>
+        world.run({ taskId: `decide-${actor}`, ...as(actor) }, async ({ context, reads }) => {
+          const { trace } = await reads.get(seed!)
+          return context.trace.recordJudgment(unit(seed!), world.judging(seed!, world.inferring([seed!], [trace]), world.asking(0)))
+        })
+      await expect(deciding(ActorKind.Skeptic)).rejects.toMatchObject(invalidInput)
+      expect((await deciding(ActorKind.Investigator)).trace.sequence).toBe(3)
+    })
+
+    test("a run starts under its own task", async () => {
+      const harness = await create()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const starting = (taskId: Id) => {
+        const budget = { maxTokens: 1, maxModelCalls: 1, timeoutMs: 1 }
+        return recorder.record({ name: TraceEventName.RunStarted, data: { invocation: { taskId, causes: [], ...INVESTIGATOR, budget } } })
+      }
+      await expect(starting("task-2")).rejects.toMatchObject(invalidInput)
+      expect(await starting("task-1")).toEqual({ runId: "run-1", sequence: 0 })
+    })
+
     test("a maintenance record names its own operation and completed reads of its own run", async () => {
       const world = await createWorld(await create())
       const target = world.premises[0]!
@@ -198,15 +230,67 @@ export function describeTraceRecorder(name: string, create: () => Promise<Record
   })
 }
 
-export type Instrumentation = {
-  toJson(value: unknown): JsonValue
-  tracedCall<T>(recorder: TraceRecorder, operation: string, input: unknown, call: () => Promise<T>): Promise<Traced<T>>
-  traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead
-}
-
-export function describeInstrumentation(name: string, instrumentation: Instrumentation, create: () => Promise<RecorderHarness>): void {
+export function describeInstrumentation(name: string, create: () => Promise<RecorderHarness>): void {
   describe(`trace instrumentation: ${name}`, () => {
-    test("bytes never enter a trace, whatever kind of array holds them", () => {
+    test("records what each read was asked, and returns the reference of its end", async () => {
+      const harness = await create()
+      const { core, premises } = await createWorld(harness)
+      const recorder = harness.recorder("reading", { taskId: "reading", ...INVESTIGATOR })
+      const answer = { projection: "cluster", checkpoint: 3, status: "ready" as const, coverage: "All", limitations: [], hits: [] }
+      const index = new SimulatedRead(core)
+      index.invoke = async () => answer
+      const reads = harness.instrumentation.traceReads(index, recorder)
+
+      const source = { source_id: "S-1", locator: "L1" }
+      const query = { text: "publishing", limit: 2 }
+      const calls: [string, unknown, Traced<unknown>][] = [
+        ["read.search", query, await reads.search(query)],
+        ["read.get", premises[0], await reads.get(premises[0]!)],
+        ["read.source", { ref: source, maxBytes: 3 }, await reads.readSource(source, { maxBytes: 3 })],
+        ["read.capabilities", null, await reads.listCapabilities()],
+        ["read.invoke", { capability: "cluster", input: { depth: 2 } }, await reads.invoke("cluster", { depth: 2 })],
+      ]
+      const events = await harness.eventsOf("reading")
+      expect(events).toHaveLength(2 * calls.length)
+      for (const [index, [operation, input, { result, trace }]] of calls.entries()) {
+        const [start, end] = [events[2 * index]!, events[2 * index + 1]!]
+        expect(start).toMatchObject({ name: TraceEventName.CallStarted, data: { operation, input } })
+        expect(trace).toEqual({ runId: "reading", sequence: end.sequence })
+        const { callId } = start.data as { callId: string }
+        expect(end.data).toEqual({ callId, output: harness.instrumentation.toJson(result), failure: null })
+      }
+    })
+
+    test("refuses a number that JSON cannot hold instead of recording null", async () => {
+      const { instrumentation, ...harness } = await create()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      for (const number of [NaN, Infinity, -Infinity]) {
+        const called = instrumentation.tracedCall(recorder, "test", { nested: [number] }, async () => "never")
+        await expect(called).rejects.toMatchObject(invalidInput)
+      }
+      expect(await harness.eventsOf("run-1")).toEqual([])
+    })
+
+    test("a failed call keeps its own error when its end cannot be recorded either", async () => {
+      const { instrumentation, ...harness } = await create()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const failing: TraceRecorder = {
+        ...recorder,
+        record: async event => {
+          if (event.name === TraceEventName.CallEnded) throw new OperationError(OperationErrorCode.Unavailable, "No database")
+          return recorder.record(event)
+        },
+      }
+      const refuse = () => Promise.reject(new OperationError(OperationErrorCode.Refused, "No"))
+      await expect(instrumentation.tracedCall(failing, "test", null, refuse)).rejects.toMatchObject({ code: OperationErrorCode.Refused })
+      await expect(instrumentation.tracedCall(failing, "test", null, async () => "done")).rejects.toMatchObject({
+        code: OperationErrorCode.Unavailable,
+      })
+      expect((await harness.eventsOf("run-1")).map(({ name }) => name)).toEqual(["call.started", "call.started"])
+    })
+
+    test("bytes never enter a trace, whatever kind of array holds them", async () => {
+      const { instrumentation } = await create()
       const bytes = new Uint8Array([115, 101, 99])
       const value = { ref: { source_id: "S-1" }, bytes, nested: { buffer: Buffer.from(bytes) }, text: "kept" }
       expect(instrumentation.toJson(value)).toEqual({ ref: { source_id: "S-1" }, nested: {}, text: "kept" })
@@ -217,7 +301,7 @@ export function describeInstrumentation(name: string, instrumentation: Instrumen
       const harness = await create()
       const world = await createWorld(harness)
       const recorder = harness.recorder("reading", { taskId: "reading", ...INVESTIGATOR })
-      const reads = instrumentation.traceReads(new SimulatedRead(world.core), recorder)
+      const reads = harness.instrumentation.traceReads(new SimulatedRead(world.core), recorder)
       const { result, trace } = await reads.readSource({ source_id: "S-1", locator: "L1" })
       expect(result).toMatchObject({ value: { bytes: expect.any(Uint8Array) } })
       await expect(reads.invoke("cluster", null)).rejects.toMatchObject({ code: OperationErrorCode.UnsupportedCapability })
@@ -233,7 +317,7 @@ export function describeInstrumentation(name: string, instrumentation: Instrumen
     test("a call that a bug ends stays unfinished, and the trace does not repeat the message", async () => {
       const harness = await create()
       const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
-      const failing = instrumentation.tracedCall(recorder, "test", null, () => Promise.reject(new Error("hunter2")))
+      const failing = harness.instrumentation.tracedCall(recorder, "test", null, () => Promise.reject(new Error("hunter2")))
       await expect(failing).rejects.toThrow("hunter2")
       const events = await harness.eventsOf("run-1")
       expect(events.map(({ name }) => name)).toEqual([TraceEventName.CallStarted])
@@ -262,7 +346,7 @@ export async function createWorld(harness: RecorderHarness) {
     const context = simulatedExecution({ ...invocation, causes, attempt, trace: harness })
     const { taskId, actor, budget, trace } = context
     await trace.record({ name: TraceEventName.RunStarted, data: { invocation: { taskId, causes, actor, budget } } })
-    const result = await work({ context, reads: traceReads(index, trace) })
+    const result = await work({ context, reads: harness.instrumentation.traceReads(index, trace) })
     await trace.record({ name: TraceEventName.RunEnded, data: { status: "completed", failure: null } })
     return result
   }
@@ -344,6 +428,27 @@ export async function createHistory(harness: RecorderHarness) {
     return decide(context, judging(third, inferring([third, answer], [seed.trace, stated.trace], "follows the answer")))
   })
   return { ...world, first, second, third, asked, review, inferences, answer, conclusion: later.commit!.changes[0]!.after }
+}
+
+// Two attempts of one maintenance task record changes to the same two inferences, and only attempt `written` commits. Each
+// reads a Source of its own incompletely, which shows later whose calls were attributed.
+export async function maintainTwice(history: Awaited<ReturnType<typeof createHistory>>, written: 1 | 2, wording: (attempt: number) => string) {
+  const { run, commit, first, inferences } = history
+  const sourceOf = { 1: "S-1", 2: "S-2" } as const
+  let changed: BeliefRef[] = []
+  for (const attempt of [1, 2] as const) {
+    await run({ taskId: "maintain-1", attempt, ...DREAM }, async ({ context, reads }) => {
+      const { trace } = await reads.readSource({ source_id: sourceOf[attempt] }, { maxBytes: 3 })
+      const basis = { source_refs: [{ source_id: "S-1", locator: "L1" }], premise_refs: [first], reason: "Same basis" }
+      const revised = draft({ kind: "inferred", state: "open", claim: wording(attempt), basis })
+      const revise = { type: "revise" as const, target: inferences[0], draft: revised }
+      const retire = { type: "retire" as const, target: inferences[1], reason: wording(attempt) }
+      const changes = [revise, retire].map(mutation => ({ mutation, reads: [trace] }))
+      await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
+      if (attempt === written) changed = (await commit(context, { mutations: [revise, retire] })).changes.map(({ after }) => after)
+    })
+  }
+  return { changed, cut: [{ source_id: sourceOf[written] }] }
 }
 
 const keysOf = ({ beliefs }: TraceResolution) => beliefs.map(({ id, revision }) => `${id}@${revision}`).sort()
@@ -544,6 +649,123 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       const resolved = await reader.resolve({ runId: "simulated-run-maintain-1-1" })
       expect(keysOf(resolved)).toEqual(keys(first, second))
       expect(operationsIn(resolved)).toEqual(["admit-S-1", "admit-S-2"])
+    })
+
+    test("lists every event that the storage lost, whichever it was", async () => {
+      const { reader, harness, desk, run, inferences, first, second, third, asked, review } = await arrange()
+      const decided = await run({ taskId: "investigate-3", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const [quiet, about] = [(await reads.get(first)).trace, (await reads.get(third)).trace]
+        const premise = { source_refs: [], premise_refs: [first], reason: "It explains the difference" }
+        const question: JudgmentOutput = {
+          type: "review",
+          intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
+          basis: { ...premise, premise_refs: [third] },
+          reads: [about],
+        }
+        const results = [
+          { seed: first, status: SeedStatus.Covered, outputs: [], basis: premise, reads: [quiet] },
+          { seed: second, status: SeedStatus.Covered, outputs: [question] },
+        ]
+        const { trace, record } = await context.trace.recordJudgment(unit(first, second), { results })
+        return { quiet, about, trace, reviews: await desk.publish({ judgment: trace, record, commit: null }) }
+      })
+      await harness.lose(decided.quiet)
+      await harness.lose(decided.about)
+      expect((await reader.resolve({ runId: decided.trace.runId })).unavailable).toEqual([decided.quiet, decided.about])
+      expect((await reader.resolve({ reviewId: decided.reviews[0]!.id })).unavailable).toContainEqual(decided.about)
+
+      const beginning = { runId: asked.trace.runId, sequence: 0 }
+      await harness.lose(beginning)
+      for (const target of [{ belief: inferences[0] }, { reviewId: review.id }, { runId: beginning.runId }]) {
+        const resolved = await reader.resolve(target)
+        expect(resolved.unavailable).toEqual([beginning])
+        expect(runsIn(resolved)).toContain(beginning.runId)
+      }
+    })
+
+    test("a run that lost all its events is known to have existed", async () => {
+      const { reader, harness } = await arrange()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const lost = [await recorder.record(started("a")), await recorder.record(started("b"))]
+      for (const event of lost) await harness.lose(event)
+      expect(await reader.resolve({ runId: "run-1" })).toMatchObject({ events: [], unavailable: lost })
+      expect(await recorder.record(started("c"))).toEqual({ runId: "run-1", sequence: 2 })
+    })
+
+    test("a lost read of maintenance that was never written is listed", async () => {
+      const { reader, harness, run, first } = await arrange()
+      const read = await run({ taskId: "maintain-1", ...DREAM }, async ({ context, reads }) => {
+        const { trace } = await reads.get(first)
+        const changes = [{ mutation: { type: "retire" as const, target: first, reason: "Superseded" }, reads: [trace] }]
+        await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
+        return trace
+      })
+      await harness.lose(read)
+      expect((await reader.resolve({ runId: read.runId })).unavailable).toEqual([read])
+    })
+
+    test("attempts are listed in the order in which they began", async () => {
+      const { reader, harness } = await arrange()
+      for (const runId of ["z-first", "m-second", "a-third"]) {
+        await harness.recorder(runId, { taskId: "task-1", ...INVESTIGATOR }).record(started("a"))
+        await Bun.sleep(3)
+      }
+      const { events } = await reader.resolve({ runId: "z-first" })
+      expect(events.map(({ runId }) => runId)).toEqual(["z-first", "m-second", "a-third"])
+      const fromLast = await reader.resolve({ runId: "a-third" })
+      expect(fromLast.events.map(({ runId }) => runId)).toEqual(["a-third", "z-first", "m-second"])
+    })
+
+    test("an event carries the time at which it was recorded", async () => {
+      const { harness } = await arrange()
+      const before = Date.now()
+      await harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR }).record(started("a"))
+      const after = Date.now()
+      const recorded = Date.parse((await harness.eventsOf("run-1"))[0]!.timestamp)
+      expect(recorded).toBeGreaterThanOrEqual(before)
+      expect(recorded).toBeLessThanOrEqual(after)
+    })
+
+    test("a Review never gets the evidence of a judgment that did not ask it", async () => {
+      const { harness, facts, desk, run, decide, judging, inferring, asking, first, second, third, review } = await arrange()
+      const other = await run({ taskId: "other", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const { trace } = await reads.get(third)
+        return decide(context, judging(third, inferring([third], [trace]), asking(0)))
+      })
+      const inference = { resultIndex: 1, outputIndex: 0 }
+      const wrong: [string, object][] = [
+        ["another operation", { judgment: other.trace }],
+        ["an event that is no judgment", { judgment: { ...review.judgment, sequence: 0 } }],
+        ["an output that is no question", { output: inference }],
+        ["another question", { question: "Something else?" }],
+      ]
+      for (const [, change] of wrong) {
+        const changed = { ...review, ...change }
+        const reviews = {
+          findByOperation: (id: Id) => desk.findByOperation(id),
+          get: async () => ({ status: ReadStatus.Ok, value: changed }),
+        }
+        const resolved = await harness.reader(facts, reviews).resolve({ reviewId: review.id })
+        expect(resolved.unavailable).toEqual([changed.judgment])
+        expect(keysOf(resolved)).not.toContain(beliefKey(third))
+        expect(keysOf(resolved)).not.toContain(beliefKey(second))
+        expect(keysOf(resolved)).toContain(beliefKey(first))
+      }
+    })
+
+    test("a Review leads to its operation and to the sources of its reply even if the records between them are gone", async () => {
+      const { harness, reader, facts, desk, review, answer, third } = await arrange()
+      facts.lost.add(beliefKey(answer))
+      const unread = await reader.resolve({ reviewId: review.id })
+      expect(unread.unavailable).toEqual([{ belief: answer }])
+      expect(unread.sources.map(({ id }) => id)).toContain("S-reply")
+
+      const orphan = { ...review, judgment: { runId: "run-404", sequence: 0 }, target: third, replies: [] }
+      const reviews = {
+        findByOperation: (id: Id) => desk.findByOperation(id),
+        get: async () => ({ status: ReadStatus.Ok, value: orphan }),
+      }
+      expect(operationsIn(await harness.reader(facts, reviews).resolve({ reviewId: review.id }))).toContain("investigate-1")
     })
 
     test("ends on premises that form a cycle", async () => {

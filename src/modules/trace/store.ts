@@ -17,8 +17,9 @@ export type TraceRun = { runId: Id; taskId: Id }
 export const NewTraceEvent = TraceEvent.omit({ runId: true, sequence: true })
 export type NewTraceEvent = z.infer<typeof NewTraceEvent>
 
-// `events` are in sequence order.
-export type StoredRun = TraceRun & { events: TraceEvent[] }
+// `events` are in sequence order. The run recorded `recorded` events with the sequences from zero, so any other number of
+// events proves that the storage lost some.
+export type StoredRun = TraceRun & { events: TraceEvent[]; recorded: number }
 
 export interface TraceStore {
   // Both assign the next sequence of the run and resolve once the event is durable. They reject with `invalid_input` if
@@ -28,7 +29,7 @@ export interface TraceStore {
   appendJudgment(run: TraceRun, event: NewTraceEvent): Promise<TraceRef | null>
   // Null for a run that recorded nothing.
   findRun(runId: Id): Promise<StoredRun | null>
-  // Every attempt of one operation, in a stable order.
+  // Every attempt of one operation, in the order in which they began. A lost event never hides its run.
   runsOf(operationId: Id): Promise<Id[]>
   findJudgment(operationId: Id): Promise<TraceEvent | null>
 }

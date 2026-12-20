@@ -7,6 +7,7 @@ import {
   evidenceOf,
   type Id,
   type Judgment,
+  type JudgmentRecord,
   MutationType,
   type OutputPosition,
   OutputType,
@@ -29,6 +30,17 @@ export type TraceReaderPorts = {
   store: TraceStore
   facts: CanonicalFacts
   reviews: Pick<ReviewDesk, "get" | "findByOperation">
+}
+
+// Whether this judgment is the one that asked the question of the Review, at the position that the Review names.
+function asks({ operationId, results }: JudgmentRecord, { output: position, question, reason, ...review }: Review): boolean {
+  const output = results[position.resultIndex]?.outputs[position.outputIndex]
+  return (
+    operationId === review.operationId &&
+    output?.type === OutputType.Review &&
+    output.intent.question === question &&
+    output.intent.reason === reason
+  )
 }
 
 const eventKey = ({ runId, sequence }: TraceRef) => `${runId} ${sequence}`
@@ -99,6 +111,8 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     once("run", runId, async () => {
       const run = await load(runId)
       if (!run) return missing({ runId })
+      const kept = new Set(run.events.map(({ sequence }) => sequence))
+      for (let sequence = 0; sequence < run.recorded; sequence++) if (!kept.has(sequence)) missing({ runId, sequence })
       for (const event of run.events) {
         events.set(eventKey(event), event)
         event.links.forEach(visitEvent)
@@ -139,7 +153,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       const index = commit.changes.findIndex(({ after }) => beliefKey(after) === beliefKey(ref))
       const before = commit.changes[index]?.before
       if (before) visitBelief(before)
-      const production = productionOf(commit, index, await eventsOf(commit.operation_id))
+      const production = productionOf(commit, index, found.value.belief, await eventsOf(commit.operation_id))
       production?.reads.forEach(visitEvent)
       if (production?.seed) visitBelief(production.seed)
 
@@ -161,12 +175,14 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       questions.set(review.id, review)
       visitBelief(review.target)
       visitOperation(review.operationId)
-      visitEvent(review.judgment)
-      const asking = (await load(review.judgment.runId))?.events.filter(
+      const named = (await load(review.judgment.runId))?.events.filter(
         ({ sequence }) => sequence === review.judgment.sequence,
       )
-      const [judgment] = dataOf(asking ?? [], TraceEventName.JudgmentRecorded)
-      if (judgment) visitOutput(judgment, review.output)
+      const asking = dataOf(named ?? [], TraceEventName.JudgmentRecorded).find(judgment => asks(judgment, review))
+      if (asking) {
+        visitEvent(review.judgment)
+        visitOutput(asking, review.output)
+      } else missing(review.judgment)
       for (const { admitted } of review.replies) {
         admitted?.sources.forEach(visitSource)
         admitted?.beliefs.forEach(visitBelief)
@@ -192,11 +208,13 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       for (const [resultIndex, result] of judgment.results.entries()) {
         visitBelief(result.seed)
         if (result.status === SeedStatus.Covered && result.basis) visitBasis(result.basis)
+        if (result.status === SeedStatus.Covered) result.reads?.forEach(visitEvent)
         for (const outputIndex of result.outputs.keys()) visitOutput(judgment, { resultIndex, outputIndex })
       }
     }
     for (const { changes } of dataOf(recorded, TraceEventName.MaintenanceRecorded)) {
-      for (const { mutation } of changes) {
+      for (const { mutation, reads } of changes) {
+        reads.forEach(visitEvent)
         if (mutation.type !== MutationType.Create) visitBelief(mutation.target)
         if (mutation.type !== MutationType.Retire) visitBasis(mutation.draft.basis)
       }

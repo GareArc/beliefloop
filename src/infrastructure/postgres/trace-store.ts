@@ -1,11 +1,9 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { asc, eq, min, sql } from "drizzle-orm"
 import { type Id, OperationError, OperationErrorCode, type TraceEvent, type TraceRef } from "../../../contracts"
 import type { NewTraceEvent, TraceRun, TraceStore } from "../../modules/trace"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
 import { ONE_DECISION_PER_OPERATION, traceEvents, traceRuns } from "./schema/trace"
-
-const FIRST_SEQUENCE = 0
 
 const EVENT = {
   runId: traceEvents.runId,
@@ -24,7 +22,7 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
       db.execute<{ sequence: number }>(sql`
         with slot as (
           insert into ${traceRuns} (run_id, task_id, next_sequence)
-          values (${sql.param(runId, traceRuns.runId)}, ${sql.param(taskId, traceRuns.taskId)}, ${FIRST_SEQUENCE + 1})
+          values (${sql.param(runId, traceRuns.runId)}, ${sql.param(taskId, traceRuns.taskId)}, 1)
           on conflict (run_id) do update set next_sequence = ${traceRuns.nextSequence} + 1
           where ${traceRuns.taskId} = excluded.task_id
           returning run_id, next_sequence - 1 as sequence
@@ -61,14 +59,15 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
     async findRun(runId) {
       const rows = await translated(() =>
         db
-          .select({ taskId: traceRuns.taskId, event: EVENT })
+          .select({ taskId: traceRuns.taskId, recorded: traceRuns.nextSequence, event: EVENT })
           .from(traceRuns)
-          .innerJoin(traceEvents, eq(traceEvents.runId, traceRuns.runId))
+          .leftJoin(traceEvents, eq(traceEvents.runId, traceRuns.runId))
           .where(eq(traceRuns.runId, runId))
           .orderBy(asc(traceEvents.sequence)),
       )
-      const [first] = rows
-      return first ? { runId, taskId: first.taskId, events: rows.map(({ event }) => event) } : null
+      const [run] = rows
+      const events = rows.flatMap(({ event }) => event ?? [])
+      return run ? { runId, taskId: run.taskId, recorded: run.recorded, events } : null
     },
 
     async runsOf(operationId) {
@@ -76,12 +75,10 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
         db
           .select({ runId: traceRuns.runId })
           .from(traceRuns)
-          .innerJoin(
-            traceEvents,
-            and(eq(traceEvents.runId, traceRuns.runId), eq(traceEvents.sequence, FIRST_SEQUENCE)),
-          )
+          .leftJoin(traceEvents, eq(traceEvents.runId, traceRuns.runId))
           .where(eq(traceRuns.taskId, operationId))
-          .orderBy(asc(traceEvents.timestamp), asc(traceRuns.runId)),
+          .groupBy(traceRuns.runId)
+          .orderBy(min(traceEvents.timestamp), asc(traceRuns.runId)),
       )
       return rows.map(({ runId }) => runId)
     },

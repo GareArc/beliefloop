@@ -4,6 +4,7 @@ import {
   beliefKey,
   type BeliefRef,
   createsOf,
+  MutationStatus,
   SeedStatus,
   TraceEventName,
   TraceResolution,
@@ -14,9 +15,6 @@ import {
   findMissingLinks,
   findUnfinishedCalls,
   toJson,
-  tracedCall,
-  traceReads,
-  type TraceStore,
 } from "../../src/modules/trace"
 import {
   createHistory,
@@ -24,11 +22,13 @@ import {
   describeInstrumentation,
   describeTraceReader,
   describeTraceRecorder,
+  maintainTwice,
+  type ReaderHarness,
   type RecorderHarness,
 } from "../conformance/trace"
 import * as double from "../doubles/execution"
 import { traceHarness } from "../trace-harness"
-import { as } from "./examples"
+import { as, draft } from "./examples"
 import { createMemoryTraceStore } from "./memory-trace-store"
 
 const INVESTIGATOR = as(ActorKind.Investigator)
@@ -37,18 +37,22 @@ const DREAM = as(ActorKind.Dream)
 async function simulated(): Promise<RecorderHarness> {
   const trace = new double.SimulatedTrace()
   return {
+    instrumentation: double,
     recorder: (runId, run) => trace.recorder(runId, run),
     eventsOf: async runId => trace.eventsOf(runId),
     findJudgment: operationId => trace.findJudgment(operationId),
   }
 }
 
-const inMemory = async () => traceHarness(createMemoryTraceStore())
+async function inMemory(): Promise<ReaderHarness> {
+  const store = createMemoryTraceStore()
+  return traceHarness(store, store.lose)
+}
 
 describeTraceRecorder("SimulatedTrace", simulated)
 describeTraceRecorder("in memory", inMemory)
-describeInstrumentation("double", double, simulated)
-describeInstrumentation("module", { toJson, tracedCall, traceReads }, inMemory)
+describeInstrumentation("double", simulated)
+describeInstrumentation("module", inMemory)
 describeTraceReader("in memory", inMemory)
 
 async function history() {
@@ -142,7 +146,12 @@ test("a commit without a recorded decision that fits it is reported, and nothing
   const resolved = await lost.resolve({ belief: unrecorded.changes[0]!.after })
   expect(resolved.events).toEqual([])
   expect(resolved.commits.map(({ operation_id }) => operation_id)).toContain("admit-S-2")
-  expect(findMissingLinks(resolved)).toEqual([{ operationId: "maintain-1", missing: "decision" }])
+  expect(findMissingLinks(resolved)).toContainEqual({ operationId: "maintain-1", missing: "decision" })
+  expect(findMissingLinks(resolved).filter(({ missing }) => missing === "run")).toEqual([
+    { operationId: "maintain-1", missing: "run" },
+    { operationId: "admit-S-2", missing: "run" },
+    { operationId: "admit-S-1", missing: "run" },
+  ])
 
   const other = await run({ taskId: "maintain-2", ...DREAM }, async ({ context, reads }) => {
     const { trace } = await reads.get(third)
@@ -162,21 +171,71 @@ test("a commit without a recorded decision that fits it is reported, and nothing
   }
 })
 
-test("a recorded read that is gone is listed as unavailable", async () => {
+test.each([1, 2] as const)("of two attempts that recorded other changes, the written one explains the result: attempt %i", async written => {
+  const world = await history()
+  const { changed, cut } = await maintainTwice(world, written, attempt => `Attempt ${attempt}`)
+  expect(changed).toHaveLength(2)
+  for (const belief of changed) {
+    const { unknowns } = explain(belief, await world.reader.resolve({ belief }))!
+    expect(unknowns).toMatchObject({ cut, missing: [] })
+  }
+})
+
+test("two attempts that recorded the same changes leave open which one was written", async () => {
+  const world = await history()
+  const { changed } = await maintainTwice(world, 2, () => "The same words")
+  for (const belief of changed) {
+    const { unknowns } = explain(belief, await world.reader.resolve({ belief }))!
+    expect(unknowns).toMatchObject({ cut: [], missing: [{ operationId: "maintain-1", missing: "decision" }] })
+  }
+})
+
+test("does not claim that an operation has no run while a run lacks the event that names its operation", async () => {
+  const { harness, reader, first } = await history()
+  await harness.lose({ runId: "simulated-run-admit-S-1-1", sequence: 0 })
+  const resolved = await reader.resolve({ belief: first })
+  expect(resolved.unavailable).toEqual([{ runId: "simulated-run-admit-S-1-1", sequence: 0 }])
+  expect(findMissingLinks(resolved)).toEqual([])
+})
+
+test("follows every read that a record names, even into a run that the store never had", async () => {
   const store = createMemoryTraceStore()
-  const history = await createHistory(traceHarness(store))
-  const { one } = history.asked.reads
-  const damaged: TraceStore = {
-    ...store,
-    async findRun(runId) {
-      const run = await store.findRun(runId)
-      return run && { ...run, events: run.events.filter(({ sequence }) => runId !== one.runId || sequence !== one.sequence) }
-    },
-  }
-  const reader = createTraceReader({ store: damaged, facts: history.facts, reviews: history.reviews })
-  for (const target of [{ belief: history.inferences[0] }, { reviewId: history.review.id }]) {
-    expect((await reader.resolve(target)).unavailable).toEqual([one])
-  }
+  const world = await createWorld(traceHarness(store, store.lose))
+  const [first, second] = world.premises as [BeliefRef, BeliefRef]
+  const gone = (sequence: number) => ({ runId: "run-404", sequence })
+  const basis = { source_refs: [], premise_refs: [second], reason: "Simulated" }
+  const question = { target: { ref: second }, question: "Still true?", reason: "It is old", delivery: "board" }
+  const outputs = [world.inferring([second], [gone(1)]), { type: "review", intent: question, basis, reads: [gone(2)] }]
+  const results = [
+    { seed: first, status: SeedStatus.Covered, outputs: [], basis, reads: [gone(0)] },
+    { seed: second, status: SeedStatus.Covered, outputs },
+  ]
+  const event = (name: string, data: unknown) => ({ name, data: toJson(data), links: [], timestamp: "2026-01-01T00:00:00.000Z" })
+  // The recorder would refuse these, so they go to the store directly.
+  await store.appendJudgment({ runId: "run-1", taskId: "op-1" }, event("judgment.recorded", { operationId: "op-1", results }))
+  const changes = [{ mutation: { type: "retire", target: first, reason: "Superseded" }, reads: [gone(3)] }]
+  await store.append({ runId: "run-2", taskId: "op-2" }, event("maintenance.recorded", { operationId: "op-2", changes }))
+
+  const reader = createTraceReader({ store, facts: world.facts, reviews: world.reviews })
+  expect((await reader.resolve({ runId: "run-1" })).unavailable).toEqual([gone(0), gone(1), gone(2)])
+  expect((await reader.resolve({ runId: "run-2" })).unavailable).toEqual([gone(3)])
+
+  const investigator = as(ActorKind.Investigator)
+  const written = await world.core.commit(
+    { operation_id: "op-1", ...investigator, causes: [], mutations: [{ type: "create", draft: draft({ kind: "inferred", state: "open", claim: "They differ", basis: { ...basis, reason: "Compared: They differ" } }) }] },
+    investigator,
+  )
+  if (written.status !== MutationStatus.Committed) throw new Error(written.status)
+  expect((await reader.resolve({ belief: written.commit.changes[0]!.after })).unavailable).toEqual([gone(1)])
+})
+
+test("a commit that is only a cause is also checked for its decision", async () => {
+  const { reader, run, commit, admit, third } = await history()
+  await run({ taskId: "maintain-1", ...DREAM }, ({ context }) =>
+    commit(context, { mutations: [{ type: "retire", target: third, reason: "Superseded" }] }),
+  )
+  const belief = await admit({ taskId: "admit-late", causes: ["maintain-1"] }, "S-late")
+  expect(findMissingLinks(await reader.resolve({ belief }))).toEqual([{ operationId: "maintain-1", missing: "decision" }])
 })
 
 test("a call that never ended stays visible although usage cannot count it", async () => {

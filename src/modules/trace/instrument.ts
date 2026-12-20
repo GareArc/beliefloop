@@ -2,6 +2,7 @@ import {
   type CognitiveRead,
   JsonValue,
   OperationError,
+  OperationErrorCode,
   type OperationFailure,
   type Traced,
   type TracedCognitiveRead,
@@ -9,17 +10,22 @@ import {
   type TraceRecorder,
 } from "../../../contracts"
 
-// Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again.
+// Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again. JSON has no NaN or infinity
+// and would hold null instead, so those are refused.
 export function toJson(value: unknown): JsonValue {
   // A Buffer reaches a replacer already converted by its own `toJSON`, so this looks at the original.
   function withoutBytes(this: Record<string, unknown>, key: string, item: unknown) {
+    if (typeof item === "number" && !Number.isFinite(item)) {
+      throw new OperationError(OperationErrorCode.InvalidInput, "A trace cannot hold a number that is not finite")
+    }
     return this[key] instanceof Uint8Array ? undefined : item
   }
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
 // Records one call with its start and with its result or failure. A call that ends in any other error, such as a bug,
-// stays without an end: there is no failure code for it, and its message may hold a secret.
+// stays without an end: there is no failure code for it, and its message may hold a secret. So does a failed call whose
+// end cannot be recorded, because the caller has to see why the call failed.
 export async function tracedCall<T>(
   recorder: TraceRecorder,
   operation: string,
@@ -34,7 +40,7 @@ export async function tracedCall<T>(
   try {
     result = await call()
   } catch (error) {
-    if (error instanceof OperationError) await end(null, error.toFailure())
+    if (error instanceof OperationError) await end(null, error.toFailure()).catch(() => {})
     throw error
   }
   return { result, trace: await end(toJson(result), null) }

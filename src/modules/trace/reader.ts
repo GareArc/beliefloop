@@ -14,7 +14,9 @@ export function createTraceReader(ports: TraceReaderPorts): TraceReader {
       return { status: ReadStatus.Ok, value: { trace: { runId, sequence }, record: JudgmentRecord.parse(data) } }
     },
 
-    // An empty list means that no model call ended in the run. A run that does not exist is an error instead.
+    // Counts the model calls whose end was recorded. A call that started and never ended may have been charged, but no
+    // charge is known, so it is left out: `findUnfinishedCalls` lists it. An empty list means that no model call ended.
+    // A run that does not exist is an error instead.
     async usage(runId) {
       const run = await store.findRun(runId)
       if (!run) throw new OperationError(OperationErrorCode.InvalidInput, `There is no run ${runId}`)

@@ -2,6 +2,7 @@ import { z } from "zod"
 import {
   type ExecutionContext,
   findJudgmentProblem,
+  type Id,
   JUDGING_ROLES,
   JudgmentRecord,
   OperationError,
@@ -45,8 +46,12 @@ export function createTraceRecorder(ports: TraceRecorderPorts, { runId, taskId, 
     }
   }
 
-  async function checkMaintenance({ operationId, changes }: RecordedMaintenance): Promise<void> {
+  const checkOperation = (operationId: Id) => {
     if (operationId !== taskId) throw invalid("names another operation than this run's task")
+  }
+
+  async function checkMaintenance({ operationId, changes }: RecordedMaintenance): Promise<void> {
+    checkOperation(operationId)
     const returned = await readsOfRun()
     if (changes.some(({ reads }) => reads.some(read => returned(read) === null))) {
       throw invalid("names a read that this run did not make")
@@ -61,6 +66,9 @@ export function createTraceRecorder(ports: TraceRecorderPorts, { runId, taskId, 
       // The type already excludes a judgment, which would be stored here without deciding its operation.
       if (!schema || name === TraceEventName.JudgmentRecorded) throw invalid(`cannot record ${name}`)
       const event = compose(name, parse(schema, data), links)
+      if (name === TraceEventName.RunStarted) {
+        checkOperation(TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(event.data).invocation.taskId)
+      }
       if (name === TraceEventName.MaintenanceRecorded) await checkMaintenance(RecordedMaintenance.parse(event.data))
       return store.append(run, event)
     },

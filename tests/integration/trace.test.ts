@@ -4,13 +4,14 @@ import { ActorKind, MutationStatus, OperationErrorCode, ReadStatus, SeedStatus, 
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
-import { createTraceReader, toJson, tracedCall, traceReads } from "../../src/modules/trace"
+import { createTraceReader, explain } from "../../src/modules/trace"
 import type { CognitiveCore } from "../conformance/cognitive-core"
 import {
   createHistory,
   describeInstrumentation,
   describeTraceReader,
   describeTraceRecorder,
+  maintainTwice,
   type ReaderHarness,
 } from "../conformance/trace"
 import { as } from "../contract/examples"
@@ -63,7 +64,10 @@ function storedCore(stores: ReturnType<typeof createCanonicalStores>): Cognitive
 
 function harnessOf(database: Database): ReaderHarness {
   const stores = createCanonicalStores(database)
-  return { ...traceHarness(createPostgresTraceStore(database)), canonical: { core: storedCore(stores), facts: stores } }
+  const lose: ReaderHarness["lose"] = async ({ runId, sequence }) => {
+    await database.db.execute(sql`delete from trace_events where run_id = ${runId} and sequence = ${sequence}`)
+  }
+  return { ...traceHarness(createPostgresTraceStore(database), lose), canonical: { core: storedCore(stores), facts: stores } }
 }
 
 async function emptied(): Promise<ReaderHarness> {
@@ -74,7 +78,7 @@ async function emptied(): Promise<ReaderHarness> {
 }
 
 describeTraceRecorder("PostgreSQL", emptied)
-describeInstrumentation("module with PostgreSQL", { toJson, tracedCall, traceReads }, emptied)
+describeInstrumentation("module with PostgreSQL", emptied)
 describeTraceReader("PostgreSQL", emptied)
 
 describe("trace storage", () => {
@@ -161,13 +165,15 @@ describe("trace storage", () => {
     }
   })
 
-  test("an event that is gone from the database is listed as unavailable", async () => {
+  test.each([1, 2] as const)("finds the written one of two recorded attempts by its stored content: attempt %i", async written => {
     const harness = await emptied()
-    const { facts, reviews, inferences, asked } = await createHistory(harness)
-    const { runId, sequence } = asked.reads.one
-    await migrated.database.db.execute(sql`delete from trace_events where run_id = ${runId} and sequence = ${sequence}`)
-    const resolved = await harness.reader(facts, reviews).resolve({ belief: inferences[0] })
-    expect(resolved.unavailable).toEqual([{ runId, sequence }])
+    const history = await createHistory(harness)
+    const { changed, cut } = await maintainTwice(history, written, attempt => `Attempt ${attempt}`)
+    const reader = harness.reader(history.facts, history.reviews)
+    for (const belief of changed) {
+      const { unknowns } = explain(belief, await reader.resolve({ belief }))!
+      expect(unknowns).toMatchObject({ cut, missing: [] })
+    }
   })
 })
 

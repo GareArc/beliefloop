@@ -65,7 +65,7 @@ export function explain(ref: BeliefRef, resolution: TraceResolution): Explanatio
       const source = sources.get(cited.source_id)
       return source ? [{ ref: cited, source }] : []
     }),
-    unknowns: { ...limitsOf(ref, resolution), unavailable: resolution.unavailable, missing: findMissingLinks(resolution) },
+    unknowns: { ...limitsOf(belief, resolution), unavailable: resolution.unavailable, missing: findMissingLinks(resolution) },
   }
 }
 
@@ -74,10 +74,11 @@ const CONTRIBUTIONS = [
   ProjectionReadResult.transform(result => [result]),
 ]
 
-function limitsOf(ref: BeliefRef, { commits, events }: TraceResolution): Pick<Explanation["unknowns"], "searched" | "cut"> {
+function limitsOf(belief: Belief, { commits, events }: TraceResolution): Pick<Explanation["unknowns"], "searched" | "cut"> {
+  const ref = { belief_id: belief.id, revision: belief.revision }
   const isChange = ({ after }: { after: BeliefRef }) => beliefKey(after) === beliefKey(ref)
   const commit = commits.find(({ changes }) => changes.some(isChange))
-  const named = (commit && productionOf(commit, commit.changes.findIndex(isChange), events)?.reads) ?? []
+  const named = (commit && productionOf(commit, commit.changes.findIndex(isChange), belief, events)?.reads) ?? []
   // `referencesIn` leaves out failed calls and model answers, which can look like a search result.
   const reads = events
     .filter(({ runId, sequence }) => named.some(read => read.runId === runId && read.sequence === sequence))

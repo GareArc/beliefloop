@@ -58,6 +58,10 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
         const parsed = known && TRACE_EVENT_DATA[name].safeParse(data)
         if (!parsed || !parsed.success) throw invalid(parsed ? parsed.error.message : `cannot record ${name}`)
         if (!links.every(link => TraceRef.safeParse(link).success)) throw invalid("has an invalid link")
+        if (name === TraceEventName.RunStarted) {
+          const { invocation } = TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(parsed.data)
+          if (invocation.taskId !== taskId) throw invalid("names another operation than this run's task")
+        }
         if (name === TraceEventName.MaintenanceRecorded) {
           const { operationId, changes } = RecordedMaintenance.parse(parsed.data)
           if (operationId !== taskId) throw invalid("names another operation than this run's task")
@@ -96,6 +100,7 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
 export function toJson(value: unknown): JsonValue {
   // A Buffer reaches a replacer already converted by its own `toJSON`, so this looks at the original.
   function withoutBytes(this: Record<string, unknown>, key: string, item: unknown) {
+    if (typeof item === "number" && !Number.isFinite(item)) throw invalid("A trace cannot hold a number that is not finite")
     return this[key] instanceof Uint8Array ? undefined : item
   }
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
@@ -116,7 +121,7 @@ export async function tracedCall<T>(
   try {
     result = await call()
   } catch (error) {
-    if (error instanceof OperationError) await end(null, error.toFailure())
+    if (error instanceof OperationError) await end(null, error.toFailure()).catch(() => {})
     throw error
   }
   return { result, trace: await end(toJson(result), null) }
