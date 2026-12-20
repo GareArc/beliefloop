@@ -18,6 +18,7 @@ import {
   referencesIn,
   type RunAllowance,
   type RunBudget,
+  type RunScope,
   TRACE_EVENT_DATA,
   type Traced,
   type TracedCognitiveRead,
@@ -127,15 +128,16 @@ export async function tracedCall<T>(
   return { result, trace: await end(toJson(result), null) }
 }
 
-export function traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead {
+export function traceReads(read: CognitiveRead, scope: RunScope): TracedCognitiveRead {
+  const recorder = scope.trace
   return {
-    search: (query, options) => tracedCall(recorder, "read.search", query, () => read.search(query, options)),
+    search: query => tracedCall(recorder, "read.search", query, () => read.search(query, scope)),
     get: ref => tracedCall(recorder, "read.get", ref, () => read.get(ref)),
     readSource: (ref, options) =>
       tracedCall(recorder, "read.source", { ref, ...options }, () => read.readSource(ref, options)),
     listCapabilities: () => tracedCall(recorder, "read.capabilities", null, () => read.listCapabilities()),
-    invoke: (capability, input, options) =>
-      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, options)),
+    invoke: (capability, input) =>
+      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, scope)),
   }
 }
 

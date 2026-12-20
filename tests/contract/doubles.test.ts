@@ -3,17 +3,22 @@ import { z } from "zod"
 import {
   ActorKind,
   AdmissionStatus,
+  type CallScope,
+  type EmbeddingModel,
+  type JsonValue,
+  ModelPurpose,
   MutationStatus,
   MutationType,
   OperationError,
   OperationErrorCode,
   ReadStatus,
+  type SearchQueryInput,
   SeedStatus,
   TraceEventName,
 } from "../../contracts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
-import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
+import { SimulatedTrace, simulatedExecution, traceReads } from "../doubles/execution"
 import { ScriptedIntake } from "../doubles/interaction"
 import { ScriptedModel, SimulatedEmbedding } from "../doubles/model"
 import { as, batch } from "./examples"
@@ -51,6 +56,49 @@ test("a call without reported usage stays unknown and still counts as a call", a
     name: TraceEventName.CallEnded,
     data: { model: { model: "simulated/scripted", usage: null } },
   })
+})
+
+test("a model call starts with the purpose that its caller stated, and only with that", async () => {
+  const trace = new SimulatedTrace()
+  const context = execution(trace)
+  const model = new ScriptedModel([{ output: "ok" }, { output: "ok" }])
+  await model.generate({ ...request, purpose: ModelPurpose.Planning }, context)
+  await model.generate(request, context)
+  const started = trace.events.filter(({ name }) => name === TraceEventName.CallStarted)
+  const call = { model: "simulated/scripted", profile: "scripted", attempt: 1 }
+  expect(started.map(({ data }) => data)).toMatchObject([
+    { model: { ...call, purpose: "planning" } },
+    { model: { ...call, purpose: null } },
+  ])
+})
+
+test("a role's reads always carry the budget and the recorder of its run", async () => {
+  const scopes: CallScope[] = []
+  class PaidRead extends SimulatedRead {
+    override async search(query: SearchQueryInput, scope?: CallScope) {
+      scopes.push(scope!)
+      return super.search(query)
+    }
+    override async invoke(_name: string, _input?: JsonValue, scope?: CallScope) {
+      scopes.push(scope!)
+      return { projection: "p", checkpoint: 0, status: "ready" as const, coverage: "all", limitations: [], hits: [] }
+    }
+  }
+  const context = execution(new SimulatedTrace())
+  const reads = traceReads(new PaidRead(new SimulatedCore()), context)
+  await reads.search({ text: "publishing" })
+  await reads.invoke("cluster", null)
+  expect(scopes).toEqual([context, context])
+
+  const embedding: EmbeddingModel = new SimulatedEmbedding()
+  const { signal, trace } = context
+  // @ts-expect-error A paid call needs a run or the statement that there is none.
+  await embedding.embed(["a"])
+  // @ts-expect-error A recorded call needs the budget too.
+  await embedding.embed(["a"], { signal, trace })
+  // @ts-expect-error A signal alone does not say whether a run pays.
+  await embedding.embed(["a"], { signal })
+  await embedding.embed(["a"], { outsideRun: true, signal })
 })
 
 test("two calls cannot both take the last one", () => {
