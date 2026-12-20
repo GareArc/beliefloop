@@ -354,7 +354,7 @@ export function describeInstrumentation(name: string, create: () => Promise<Reco
       expect((await harness.eventsOf("run-1")).map(({ name }) => name)).toEqual(["call.started", "call.started"])
     })
 
-    test("a failure is recorded even if its message holds text that cannot be stored", async () => {
+    test("a failure whose message cannot be stored exactly is recorded with its code", async () => {
       const harness = await create()
       const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
       const messages = [AWKWARD_TEXT, " ", "plain"]
@@ -364,7 +364,7 @@ export function describeInstrumentation(name: string, create: () => Promise<Reco
       }
       const ends = (await harness.eventsOf("run-1")).filter(({ name }) => name === TraceEventName.CallEnded)
       expect(ends.map(({ data }) => (data as { failure: { message: string } }).failure.message)).toEqual([
-        "nul \ufffd, lone \ufffd, 漢字",
+        OperationErrorCode.Refused,
         OperationErrorCode.Refused,
         "plain",
       ])

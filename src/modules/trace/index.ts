@@ -1,6 +1,6 @@
 export { findUnfinishedCalls } from "./calls"
 export { explain, type Explanation } from "./explain"
-export { recordableFailure, toJson, tracedCall, traceReads } from "./instrument"
+export { toJson, tracedCall, traceReads } from "./instrument"
 export { findMissingLinks, type MissingLink, MissingPart } from "./links"
 export { createTraceReader } from "./reader"
 export { createTraceRecorder, type RecordedRun, type TraceRecorderPorts } from "./recorder"

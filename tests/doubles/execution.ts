@@ -108,12 +108,11 @@ export function toJson(value: unknown): JsonValue {
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
-// A message can repeat what a vendor sent, and an event cannot hold NUL or an unpaired surrogate in its text. The failure
-// must be recorded anyway, so such characters become U+FFFD, and a blank message becomes the code.
+// A message can repeat what a vendor sent and break the rule for Text, and then the end could not be recorded. The code
+// replaces such a message as a whole, so no recorded message differs from the real one without showing it.
 function recordableFailure(error: OperationError): OperationFailure {
   const failure = error.toFailure()
-  const message = failure.message.replaceAll("\u0000", "\ufffd").toWellFormed()
-  return { ...failure, message: Text.safeParse(message).success ? message : failure.code }
+  return Text.safeParse(failure.message).success ? failure : { ...failure, message: failure.code }
 }
 
 // Records one call with its start and with its result or failure.
