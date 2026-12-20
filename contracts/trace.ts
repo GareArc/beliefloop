@@ -4,7 +4,7 @@ import { Source, SourceRef } from "./cognition/source"
 import { InvocationContext } from "./execution"
 import { OperationFailure } from "./failure"
 import { type CognitiveWorkUnit, type Judgment, JudgmentRecord, type ReturnedReferences } from "./judgment"
-import { ModelCharge, type RunUsage } from "./model"
+import { type CallScope, ModelAttempt, ModelCharge, type RunUsage } from "./model"
 import { Commit, Mutation } from "./mutation"
 import { Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import { BeliefRead, type CognitiveRead, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
@@ -41,11 +41,17 @@ export const RecordedMaintenance = z.strictObject({
 })
 export type RecordedMaintenance = z.infer<typeof RecordedMaintenance>
 
-// `callId` joins the start and end of one physical call and is unique in its run. Calls may interleave.
+// `callId` joins the start and end of one physical call and is unique in its run. Calls may interleave. Both events of a
+// model call have `model`, so a call without an end is still known as one.
 // Inputs and outputs hold Source references instead of bytes, and never secrets or private reasoning.
 export const TRACE_EVENT_DATA = {
   [TraceEventName.RunStarted]: z.strictObject({ invocation: InvocationContext }),
-  [TraceEventName.CallStarted]: z.strictObject({ callId: Id, operation: Text, input: JsonValue }),
+  [TraceEventName.CallStarted]: z.strictObject({
+    callId: Id,
+    operation: Text,
+    input: JsonValue,
+    model: ModelAttempt.optional(),
+  }),
   [TraceEventName.CallEnded]: z.strictObject({
     callId: Id,
     output: JsonValue.nullable(),
@@ -107,11 +113,13 @@ export interface TraceRecorder {
 
 export type RecordedJudgment = { trace: TraceRef; record: JudgmentRecord }
 
-// Instrumentation wraps a port so that a role gets the recorded snapshot's reference with each result.
+// Instrumentation wraps a port so that a role gets the recorded snapshot's reference with each result. The wrapper is
+// bound to the run and passes its scope on, so a role cannot leave the budget out.
 export type Traced<T> = { result: T; trace: TraceRef }
+type WithoutScope<Args extends unknown[]> = Args extends [...infer Rest, CallScope] ? Rest : Args
 export type TracedCognitiveRead = {
   [M in keyof CognitiveRead]: (
-    ...args: Parameters<CognitiveRead[M]>
+    ...args: WithoutScope<Parameters<CognitiveRead[M]>>
   ) => Promise<Traced<Awaited<ReturnType<CognitiveRead[M]>>>>
 }
 
