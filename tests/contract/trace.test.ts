@@ -229,6 +229,19 @@ test("follows every read that a record names, even into a run that the store nev
   expect((await reader.resolve({ belief: written.commit.changes[0]!.after })).unavailable).toEqual([gone(1)])
 })
 
+test("an operation that starts while it is looked up is not missing", async () => {
+  const { harness, facts, reviews, run } = await history()
+  await run({ taskId: "idle", causes: ["starting"], ...INVESTIGATOR }, async () => {})
+  const findCommit: typeof facts.log.findCommit = async operationId => {
+    const found = await facts.log.findCommit(operationId)
+    if (operationId === "starting") await run({ taskId: "starting", ...INVESTIGATOR }, async () => {})
+    return found
+  }
+  const racing = { beliefs: facts.beliefs, sources: facts.sources, log: { ...facts.log, findCommit } }
+  const { unavailable } = await harness.reader(racing, reviews).resolve({ runId: "simulated-run-idle-1" })
+  expect(unavailable).toEqual([])
+})
+
 test("a commit that is only a cause is also checked for its decision", async () => {
   const { reader, run, commit, admit, third } = await history()
   await run({ taskId: "maintain-1", ...DREAM }, ({ context }) =>

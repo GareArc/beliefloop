@@ -126,6 +126,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
   // run by itself, so a run that lost events still proves that its operation happened.
   function visitOperation(operationId: Id): void {
     once("operation", operationId, async () => {
+      // The commit first: a run exists before its commit, so an operation that starts in between is found by its run.
       const committed = await facts.log.findCommit(operationId)
       if (committed.status === ReadStatus.Ok) addCommit(committed.value)
       for (const review of await reviewsOf(operationId)) questions.set(review.id, review)

@@ -106,8 +106,8 @@ const positionKey = (operationId: Id, { resultIndex, outputIndex }: OutputPositi
   `${operationId} ${resultIndex}.${outputIndex}`
 
 // Links between found records that the resolution expects and does not hold. `unavailable` lists the records that were
-// not found at all. A run that decided to create and ask nothing
-// expects none. Work that was interrupted or rejected shows up here too, because its outcome does not exist.
+// not found at all. A run that decided to create and ask nothing expects none. Work that was interrupted or rejected
+// shows up here too, because its outcome does not exist.
 export function findMissingLinks({ events, beliefs, commits, reviews, unavailable }: TraceResolution): MissingLink[] {
   const invocations = dataOf(events, TraceEventName.RunStarted).map(({ invocation }) => invocation)
   const judgments = dataOf(events, TraceEventName.JudgmentRecorded)
