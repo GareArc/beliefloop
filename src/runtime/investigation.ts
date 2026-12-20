@@ -1,0 +1,146 @@
+import {
+  ActorKind,
+  type ActorRef,
+  beliefKey,
+  type CognitiveWorkUnit,
+  type ExecutionContext,
+  findSeedGaps,
+  type InvocationContext,
+  type Investigator,
+  OperationError,
+  OperationErrorCode,
+  type OperationFailure,
+  type ProjectionMonitor,
+  ReadStatus,
+  type RunBudget,
+  TRACE_EVENT_DATA,
+  type TraceEvent,
+  TraceEventName,
+  type TraceReader,
+} from "../../contracts"
+import { breakDownUsage, tracedCall, type TraceStore } from "../modules/trace"
+import type { InvestigationTask } from "./dispatch-store"
+import type { FinishJudgment } from "./finish-judgment"
+import type { StoppableRunner } from "./runner"
+
+const INVESTIGATOR: ActorRef = { kind: ActorKind.Investigator, id: "investigator" }
+
+export type InvestigationLimits = {
+  tokensForOneSeed: number
+  tokensForManySeeds: number
+  modelCalls: number
+  timeoutMs: number
+  projectionWaitMs: number
+}
+
+export type InvestigationPorts = {
+  runner: StoppableRunner
+  investigator: Investigator
+  finishJudgment: FinishJudgment
+  monitor: ProjectionMonitor
+  traces: Pick<TraceStore, "runsOf" | "findRun">
+  reader: Pick<TraceReader, "findJudgment">
+  // Says whether the calls of a model profile cost nothing, because this machine does the work.
+  isFree(profile: string): boolean
+  limits: InvestigationLimits
+}
+
+export type AttemptOptions = {
+  stop?: AbortSignal
+  // The last attempt of a task that used up its attempts. It can finish a recorded judgment, but not infer one.
+  closing?: { lastFailure: OperationFailure | null }
+}
+
+// Makes one attempt at a task and resolves once its decision is committed and published. Runtime and the CLI share it.
+export function createInvestigation(ports: InvestigationPorts) {
+  const { limits } = ports
+
+  // A later attempt must repeat the commit of the first one exactly and can only spend what is left. So both come from
+  // what the first attempt recorded, even if the configuration has changed since. Only the deadline is always new.
+  async function resume({ taskId, unit, causes }: InvestigationTask): Promise<InvocationContext> {
+    const runIds = await ports.traces.runsOf(taskId)
+    const runs = await Promise.all(runIds.map(runId => ports.traces.findRun(runId)))
+    const events = runs.flatMap(run => run?.events ?? [])
+    const maxTokens = unit.seeds.length === 1 ? limits.tokensForOneSeed : limits.tokensForManySeeds
+    const original = firstInvocation(events) ?? {
+      causes,
+      actor: INVESTIGATOR,
+      budget: { maxTokens, maxModelCalls: limits.modelCalls },
+    }
+    if (original.actor.kind !== ActorKind.Investigator) throw invalid("This task belongs to another role")
+    const { actor, budget } = original
+    const left = subtract(budget, spentBy(events, ports.isFree))
+    return { taskId, causes: original.causes, actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
+  }
+
+  async function perform(unit: CognitiveWorkUnit, context: ExecutionContext, { closing }: AttemptOptions) {
+    const earlier = await ports.reader.findJudgment(context.taskId)
+    if (earlier.status === ReadStatus.Ok) {
+      checkSeeds(unit, earlier.value.record.results.map(({ seed }) => seed))
+      await ports.finishJudgment(earlier.value, context).catch(error => {
+        throw closing && error instanceof OperationError ? stillDecided(error) : error
+      })
+      return
+    }
+    if (closing) throw exhausted(closing.lastFailure)
+    const { minWatermark } = unit
+    const waitMs = limits.projectionWaitMs
+    await tracedCall(context.trace, "projection.wait", { minWatermark, waitMs }, () =>
+      ports.monitor.waitFor(minWatermark, waitMs, context.signal),
+    )
+    await ports.investigator.investigate(unit, context)
+  }
+
+  return async (task: InvestigationTask, options: AttemptOptions = {}): Promise<void> => {
+    const invocation = await resume(task)
+    await ports.runner.run(invocation, context => perform(task.unit, context, options), options.stop)
+  }
+}
+export type Investigation = ReturnType<typeof createInvestigation>
+
+const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
+
+const describe = (failure: OperationFailure | null) =>
+  failure ? `The last failure was ${failure.code}: ${failure.message}` : "The last attempt stopped without a result."
+
+const exhausted = (lastFailure: OperationFailure | null) =>
+  new OperationError(OperationErrorCode.BudgetExhausted, `No attempt is left and nothing was decided. ${describe(lastFailure)}`)
+
+const stillDecided = (error: OperationError) =>
+  new OperationError(error.code, `No attempt is left, but a recorded decision is waiting. ${describe(error.toFailure())}`)
+
+// The task ID can come from a person, who may name other seeds than the first time.
+function checkSeeds(unit: CognitiveWorkUnit, answered: CognitiveWorkUnit["seeds"]): void {
+  const { missing, unexpected } = findSeedGaps(unit.seeds, answered)
+  const different = [...missing, ...unexpected].map(beliefKey)
+  if (different.length > 0) throw invalid(`The recorded decision is about other seeds: ${different.join(", ")}`)
+}
+
+const isNamed = (name: TraceEventName) => (event: TraceEvent) => event.name === name
+
+function firstInvocation(events: TraceEvent[]): InvocationContext | undefined {
+  const started = events.find(isNamed(TraceEventName.RunStarted))
+  return started && TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(started.data).invocation
+}
+
+// A call without an end used one call and an unknown number of tokens.
+function spentBy(events: TraceEvent[], isFree: InvestigationPorts["isFree"]) {
+  const starts = events
+    .filter(isNamed(TraceEventName.CallStarted))
+    .map(({ data }) => TRACE_EVENT_DATA[TraceEventName.CallStarted].parse(data))
+  const free = new Set(starts.filter(({ model }) => model && isFree(model.profile)).map(({ callId }) => callId))
+  const charged = events.filter(({ data }) => !free.has((data as { callId?: string } | null)?.callId ?? ""))
+  const lines = breakDownUsage(charged)
+  return {
+    modelCalls: lines.reduce((total, { calls }) => total + calls, 0),
+    tokens: lines.reduce((total, { tokens }) => total + tokens.totalTokens.known, 0),
+  }
+}
+
+const subtract = (
+  { maxTokens, maxModelCalls }: Pick<RunBudget, "maxTokens" | "maxModelCalls">,
+  spent: ReturnType<typeof spentBy>,
+) => ({
+  maxTokens: Math.max(0, maxTokens - spent.tokens),
+  maxModelCalls: Math.max(0, maxModelCalls - spent.modelCalls),
+})

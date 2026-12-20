@@ -1,0 +1,138 @@
+import { parseArgs } from "node:util"
+import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, type ValueOf } from "../contracts"
+import { type Application, compose, type CompositionOptions, type Investigations } from "./composition"
+import { createHttpApp } from "./infrastructure/http/app"
+import { probeDatabase } from "./infrastructure/postgres/database"
+import { framesOf, toOperationError } from "./runtime/failure"
+import { type Config, loadConfig } from "./shared/config"
+import { type Log, logToConsole } from "./shared/log"
+
+// `Unavailable` means that nothing was done, because a part of the application does not exist yet.
+const ExitCode = { Done: 0, Failed: 1, Unavailable: 2 } as const
+type ExitCode = ValueOf<typeof ExitCode>
+
+// `stop` aborts on SIGTERM and SIGINT.
+type Run = (call: { app: Application; config: Config; log: Log; stop: AbortSignal }) => Promise<ExitCode>
+type Command = (argv: string[]) => Run
+
+export class UsageError extends Error {
+  override name = "UsageError"
+}
+
+const aborted = (signal: AbortSignal) =>
+  new Promise<void>(resolve => {
+    if (signal.aborted) resolve()
+    else signal.addEventListener("abort", () => resolve(), { once: true })
+  })
+
+const DEFAULT_COMMAND = "serve"
+const COMMANDS: Readonly<Record<string, Command>> = {
+  // The application itself.
+  [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
+    const http = createHttpApp(() => probeDatabase(app.database.db))
+    const server = Bun.serve({ hostname: config.host, port: config.port, fetch: http.fetch })
+    if (app.investigations) app.investigations.runtime.start()
+    else reportUnbound(log)
+    // Last, because whoever waits for this line may stop the process right after it.
+    log("listening", { host: config.host, port: server.port })
+    await aborted(stop)
+    await app.investigations?.runtime.stop()
+    await server.stop()
+    return ExitCode.Done
+  },
+
+  // Dispatches what waits and works until no task is pending. Opens no port and starts no timer.
+  drain: () =>
+    withInvestigations(async ({ runtime }, { log, stop }) => {
+      const stopped = aborted(stop).then(() => runtime.stop())
+      const result = await runtime.drain()
+      if (stop.aborted) await stopped
+      log("drained", result)
+      return result.failed + result.pending > 0 ? ExitCode.Failed : ExitCode.Done
+    }),
+
+  // One attempt at explicit seeds: investigate --task <id> --seed <belief>@<revision> [--seed …]
+  investigate(argv) {
+    const { taskId, seeds } = parseInvestigation(argv)
+    return withInvestigations(async ({ investigate }, { log, stop }) => {
+      try {
+        await investigate(taskId, seeds, stop)
+        log("investigated", { taskId })
+        return ExitCode.Done
+      } catch (error) {
+        if (!(error instanceof OperationError)) throw error
+        log("investigation_failed", { taskId, code: error.code })
+        return ExitCode.Failed
+      }
+    })
+  },
+}
+
+function withInvestigations(
+  run: (investigations: Investigations, call: Parameters<Run>[0]) => Promise<ExitCode>,
+): Run {
+  return async call => {
+    if (call.app.investigations) return run(call.app.investigations, call)
+    reportUnbound(call.log)
+    return ExitCode.Unavailable
+  }
+}
+
+const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No Investigator is bound. New evidence waits." })
+
+function parseInvestigation(argv: string[]) {
+  const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const
+  const { values } = parseArgs({ args: argv, options })
+  const task = Id.safeParse(values.task)
+  const unit = CognitiveWorkUnit.safeParse({ seeds: (values.seed ?? []).map(toSeed), minWatermark: 0 })
+  if (!task.success || !unit.success) {
+    throw new UsageError("Usage: investigate --task <id> --seed <belief>@<revision> [--seed …], each seed once")
+  }
+  return { taskId: task.data, seeds: unit.data.seeds }
+}
+
+function toSeed(text: string): BeliefRef | null {
+  const at = text.lastIndexOf("@")
+  const { data } = BeliefRef.safeParse({ belief_id: text.slice(0, at), revision: Number(text.slice(at + 1)) })
+  return data && beliefKey(data) === text ? data : null
+}
+
+export type CliOptions = Partial<CompositionOptions>
+
+async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
+  const { log } = options
+  const [name = DEFAULT_COMMAND, ...rest] = argv
+  if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
+  const run = COMMANDS[name]!(rest)
+  const config = loadConfig(process.env)
+  const app = await compose(config, options)
+  const stop = new AbortController()
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.on(signal, () => {
+      if (!stop.signal.aborted) log("stopping", { signal })
+      stop.abort()
+    })
+  }
+  try {
+    return await run({ app, config, log, stop: stop.signal })
+  } catch (error) {
+    log("command_failed", { code: toOperationError(error).code, at: framesOf(error) })
+    return ExitCode.Failed
+  } finally {
+    await app.close()
+    log("stopped")
+  }
+}
+
+// Runs one command and ends the process. It exits explicitly, because Bun SQL keeps the process alive after a connection
+// attempt times out, and an abandoned operation may still run.
+export async function runCli(argv: string[], options: CliOptions = {}): Promise<never> {
+  const log = options.log ?? logToConsole
+  try {
+    process.exit(await execute(argv, { ...options, log }))
+  } catch (error) {
+    const { name, code, message } = error as Error & { code?: string }
+    log("startup_failed", { error: name, code, message })
+    process.exit(ExitCode.Failed)
+  }
+}

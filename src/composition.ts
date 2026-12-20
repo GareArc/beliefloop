@@ -1,0 +1,162 @@
+import { fileURLToPath } from "node:url"
+import {
+  type BeliefRef,
+  type CanonicalReader,
+  type CommitFeed,
+  type Id,
+  type Investigator,
+  type LifecycleManager,
+  OperationError,
+  OperationErrorCode,
+  type ProjectionMonitor,
+  ReadStatus,
+  type ReviewDesk,
+} from "../contracts"
+import { createModels, type Models, parseModelConfig } from "./infrastructure/models"
+import { Adapter } from "./infrastructure/models/config"
+import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
+import { type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
+import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
+import { createCognitiveCore } from "./modules/cognitive-core"
+import { createTraceReader, createTraceRecorder } from "./modules/trace"
+import type { BatchPolicy } from "./runtime/batches"
+import { createFinishJudgment, type FinishJudgment } from "./runtime/finish-judgment"
+import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createRunner, within } from "./runtime/runner"
+import { createRuntime, type Runtime } from "./runtime/runtime"
+import { type Clock, systemClock } from "./shared/clock"
+import type { Config } from "./shared/config"
+import type { Log } from "./shared/log"
+
+// Both resolve for src/ and for the bundled dist/, which sit one level below the root.
+const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url))
+const MODELS_FILE = new URL("../models.yaml", import.meta.url)
+
+export type Settings = {
+  batch: BatchPolicy
+  limits: InvestigationLimits
+  concurrentRuns: number
+  attempts: number
+  retryDelayMs: number
+  pollMs: number
+  graceMs: number
+}
+
+// Starting values. See "Provisional tuning" in docs/architecture.md.
+export const DEFAULT_SETTINGS: Settings = {
+  batch: { seeds: 100, maxAgeMs: 30_000, unitSize: 10 },
+  limits: {
+    tokensForOneSeed: 5_000,
+    tokensForManySeeds: 15_000,
+    modelCalls: 7,
+    timeoutMs: 180_000,
+    projectionWaitMs: 5_000,
+  },
+  concurrentRuns: 3,
+  attempts: 3,
+  retryDelayMs: 5_000,
+  pollMs: 1_000,
+  graceMs: 2_000,
+}
+
+// An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
+// settling its claim after it.
+const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
+const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
+
+export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
+export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
+
+// What the application still needs from M3, M4 and M6 before it can investigate.
+export type CognitiveServices = {
+  desk: ReviewDesk
+  monitor: ProjectionMonitor
+  // `finishJudgment` is the one step that commits and publishes a recorded judgment, also after a restart.
+  createInvestigator(tools: { finishJudgment: FinishJudgment }): Investigator
+}
+
+export type CompositionOptions = {
+  log: Log
+  clock?: Clock
+  settings?: Settings
+  // The text of another models.yaml.
+  modelConfig?: string
+  bindServices?: (platform: Platform) => CognitiveServices
+}
+
+export type Investigations = {
+  runtime: Runtime
+  // One attempt at explicit seeds, in this process. Repeating it with the same ID continues the same task.
+  investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
+}
+
+export type Application = Platform & {
+  database: Database
+  // Null while no Investigator is bound. Evidence then waits in the feed, and nothing is lost.
+  investigations: Investigations | null
+  // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
+  close(): Promise<void>
+}
+
+// The one place that builds the application. It migrates the database, creates every service once and starts nothing.
+export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
+  const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
+  const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
+  await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
+  const database = openDatabase(config.databaseUrl)
+  const stores = createCanonicalStores(database)
+  const traces = createPostgresTraceStore(database)
+  const now = () => clock.now()
+  const core = createCognitiveCore({ ...stores, now })
+  const models = createModels(modelConfig, process.env)
+  if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
+  const platform: Platform = { clock, core, models }
+
+  function connect({ desk, monitor, createInvestigator }: CognitiveServices): Investigations {
+    const finishJudgment = createFinishJudgment({ lifecycle: core, desk })
+    const { embedding } = modelConfig
+    const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+    const investigation = createInvestigation({
+      runner: createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: traces, now }, run) }),
+      investigator: createInvestigator({ finishJudgment }),
+      finishJudgment,
+      monitor,
+      traces,
+      reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
+      isFree: profile => embedding.adapter === Adapter.Transformers && embedding.name === profile,
+      limits,
+    })
+    const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
+    return {
+      runtime: createRuntime({
+        feed: core,
+        store: createDispatchStore(database),
+        investigation,
+        clock,
+        log,
+        policy: { batch, concurrentRuns, attempts, ...timing },
+      }),
+      async investigate(taskId, seeds, stop) {
+        const origins = await Promise.all(seeds.map(seed => stores.log.findCommitOf(seed)))
+        const watermarks = origins.map(origin => {
+          if (origin.status === ReadStatus.Ok) return origin.value.watermark
+          throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
+        })
+        const unit = { seeds, minWatermark: Math.max(...watermarks) }
+        await investigation({ taskId, unit, causes: [] }, { stop })
+      },
+    }
+  }
+
+  return {
+    ...platform,
+    database,
+    investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
+    async close() {
+      const late = new OperationError(OperationErrorCode.Timeout, "The models did not close in time")
+      await within(clock, stopTimeOf(settings), models.close(), late).catch(() => log("models_not_closed"))
+      await database.close()
+    },
+  }
+}
