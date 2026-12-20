@@ -36,11 +36,9 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
 
 export type Completed<T> = { value: T; charge: ModelCharge; trace?: TraceRef }
 
-// A vendor string that storage cannot hold exactly would cost the whole event, so check it before recording.
-export const isStorable = (text: string) => !text.includes("\0") && text.isWellFormed()
-
-// Padding is refused because it makes two different names look equal.
-export const ReportedName = Text.refine(name => name === name.trim() && isStorable(name), "must be a plain name")
+// A name that breaks the rule for Text would cost the whole event, so check it before recording. Padding is refused
+// because it makes two different names look equal.
+export const ReportedName = Text.refine(name => name === name.trim(), "must be a plain name")
 
 // The model that the provider says it ran, or the configured one if it gives no usable name.
 export function chargedModel({ provider, model }: { provider: string; model: string }, reported: unknown): string {

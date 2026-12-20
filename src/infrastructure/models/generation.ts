@@ -28,7 +28,6 @@ import {
   chargedModel,
   type Failure,
   fetchWithoutRedirects as fetch,
-  isStorable,
   type Reply,
   throwIfStopped,
 } from "./calls"
@@ -241,9 +240,7 @@ function readToolCalls(answer: SdkAnswer): { value: Answer<never> } | { failure:
   const toolCalls: ToolCall[] = []
   for (const { toolCallId, toolName, input, invalid } of answer.toolCalls) {
     const call = ToolCall.safeParse({ id: toolCallId, name: toolName, input })
-    if (invalid || !call.success || !isStorable(toolCallId)) {
-      return malformed("The answer calls an unknown tool or has unreadable arguments")
-    }
+    if (invalid || !call.success) return malformed("The answer calls an unknown tool or has unreadable arguments")
     toolCalls.push(call.data)
   }
   if (hasDuplicates(toolCalls, call => call.id)) return malformed("Two tool calls have the same ID")
