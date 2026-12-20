@@ -98,8 +98,8 @@ test("an explanation shows gaps instead of filling them", async () => {
   expect(explain(ref, await reader.resolve({ belief: ref }))!.unknowns).toEqual({
     searched: [],
     cut: [{ source_id: "S-1" }],
-    unavailable: [],
-    missing: [{ operationId: "elsewhere", missing: "operation" }],
+    unavailable: [{ operationId: "elsewhere" }],
+    missing: [],
   })
 
   facts.lost.add(beliefKey(answer))
@@ -108,7 +108,7 @@ test("an explanation shows gaps instead of filling them", async () => {
   expect(partial.unknowns.unavailable).toEqual([{ belief: answer }])
 })
 
-test("names an operation that is expected and missing, and not one that created nothing", async () => {
+test("names the part of an operation that is expected and missing, and not one that created nothing", async () => {
   const { reader, facts, reviews, review, inferences, asked, third, run, decide, admit } = await history()
   const missingIn = async (target: Parameters<typeof reader.resolve>[0]) => findMissingLinks(await reader.resolve(target))
   expect(await missingIn({ runId: asked.trace.runId })).toEqual([])
@@ -119,7 +119,7 @@ test("names an operation that is expected and missing, and not one that created 
   expect(await missingIn({ runId: "simulated-run-idle-1" })).toEqual([])
 
   const orphan = await admit({ taskId: "admit-late", causes: ["gone"] }, "S-late")
-  expect(await missingIn({ belief: orphan })).toEqual([{ operationId: "gone", missing: "operation" }])
+  expect(await missingIn({ belief: orphan })).toEqual([])
 
   reviews.lost.add(review.id)
   expect(await missingIn({ runId: asked.trace.runId })).toEqual([{ operationId: "investigate-1", missing: "reviews" }])

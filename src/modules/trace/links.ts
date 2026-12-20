@@ -79,7 +79,6 @@ export function productionOf(commit: Commit, index: number, belief: Belief, even
 }
 
 export const MissingPart = {
-  Operation: "operation",
   Run: "run",
   Decision: "decision",
   Commit: "commit",
@@ -87,7 +86,6 @@ export const MissingPart = {
 } as const
 export type MissingPart = ValueOf<typeof MissingPart>
 
-// - operation: something names it as its cause, and neither a run nor a commit of it was found.
 // - run: an operation committed, but no run of it was found.
 // - decision: a role that records its decisions committed, but no one record is proven to be the decision it wrote.
 // - commit: a recorded decision has changes to write, or a Belief exists, but no commit shows them.
@@ -107,7 +105,8 @@ const recordsDecisions = (kind: ActorKind) => JUDGING_ROLES.has(kind) || kind ==
 const positionKey = (operationId: Id, { resultIndex, outputIndex }: OutputPosition) =>
   `${operationId} ${resultIndex}.${outputIndex}`
 
-// Links that the records of a resolution expect and that it does not hold. A run that decided to create and ask nothing
+// Links between found records that the resolution expects and does not hold. `unavailable` lists the records that were
+// not found at all. A run that decided to create and ask nothing
 // expects none. Work that was interrupted or rejected shows up here too, because its outcome does not exist.
 export function findMissingLinks({ events, beliefs, commits, reviews, unavailable }: TraceResolution): MissingLink[] {
   const invocations = dataOf(events, TraceEventName.RunStarted).map(({ invocation }) => invocation)
@@ -119,13 +118,12 @@ export function findMissingLinks({ events, beliefs, commits, reviews, unavailabl
     ...invocations.map(({ taskId }) => taskId),
     ...[...judgments, ...maintenance].map(({ operationId }) => operationId),
   ])
-  // A run that lost the events naming its operation could belong to any, so nothing is then said to be untraced.
+  // A run that lost the events naming its operation could belong to any, so no commit is then said to have no run.
   const named = new Set(events.filter(({ name }) => NAMING_OPERATION.has(name)).map(({ runId }) => runId))
   const lost = unavailable.filter(reference => "sequence" in reference)
   const allNamed = [...events, ...lost].every(({ runId }) => named.has(runId))
-  const untraced = (operationIds: Id[]) => (allNamed ? operationIds.filter(id => !traced.has(id)) : [])
+  const untraced = allNamed ? [...committed].filter(id => !traced.has(id)) : []
 
-  const causes = [...commits, ...invocations].flatMap(({ causes }) => causes)
   const byKey = new Map(beliefs.map(belief => [beliefKey({ belief_id: belief.id, revision: belief.revision }), belief]))
   const undecided = commits.filter(commit => {
     if (!recordsDecisions(commit.actor.kind)) return false
@@ -147,8 +145,7 @@ export function findMissingLinks({ events, beliefs, commits, reviews, unavailabl
   const links = (missing: MissingPart, operationIds: Id[]) =>
     [...new Set(operationIds)].map((operationId): MissingLink => ({ operationId, missing }))
   return [
-    ...links(MissingPart.Operation, untraced(causes).filter(id => !committed.has(id))),
-    ...links(MissingPart.Run, untraced([...committed])),
+    ...links(MissingPart.Run, untraced),
     ...links(MissingPart.Decision, undecided.map(({ operation_id }) => operation_id)),
     ...links(MissingPart.Commit, writing.map(({ operationId }) => operationId).filter(id => !committed.has(id))),
     ...links(MissingPart.Reviews, unpublished.map(({ operationId }) => operationId)),
@@ -157,12 +154,4 @@ export function findMissingLinks({ events, beliefs, commits, reviews, unavailabl
       .filter(ref => !changed.has(beliefKey(ref)))
       .map((belief): MissingLink => ({ belief, missing: MissingPart.Commit })),
   ]
-}
-
-// The `call.started` events without an end, because the process stopped or an unexpected error ended the call. A model
-// call among them may have been charged, but no charge was recorded, so `usage` cannot count it.
-export function findUnfinishedCalls(events: TraceEvent[]): TraceEvent[] {
-  const callKey = ({ runId, data }: TraceEvent) => `${runId} ${(data as { callId: Id }).callId}`
-  const ended = new Set(events.filter(({ name }) => name === TraceEventName.CallEnded).map(callKey))
-  return events.filter(event => event.name === TraceEventName.CallStarted && !ended.has(callKey(event)))
 }

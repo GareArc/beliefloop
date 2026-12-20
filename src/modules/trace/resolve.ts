@@ -122,14 +122,16 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     })
   }
 
-  // The records of one operation, without the evidence of everything that it decided. `findMissingLinks` reports an
-  // operation that has none, because `unavailable` cannot name one.
+  // The records of one operation, without the evidence of everything that it decided. The store knows the operation of a
+  // run by itself, so a run that lost events still proves that its operation happened.
   function visitOperation(operationId: Id): void {
     once("operation", operationId, async () => {
       const committed = await facts.log.findCommit(operationId)
       if (committed.status === ReadStatus.Ok) addCommit(committed.value)
       for (const review of await reviewsOf(operationId)) questions.set(review.id, review)
-      for (const runId of await store.runsOf(operationId)) visitRun(runId)
+      const attempts = await store.runsOf(operationId)
+      attempts.forEach(visitRun)
+      if (attempts.length === 0 && committed.status !== ReadStatus.Ok) missing({ operationId })
     })
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   ActorKind,
   beliefKey,
+  type CallScope,
   type BeliefDraft,
   type BeliefRef,
   type CognitiveRead,
@@ -21,7 +22,9 @@ import {
   ReadStatus,
   type RecordedJudgment,
   referencesIn,
+  type RunScope,
   type ReviewDesk,
+  type SearchQueryInput,
   SeedStatus,
   type Traced,
   type TracedCognitiveRead,
@@ -43,7 +46,7 @@ import type { CognitiveCore } from "./cognitive-core"
 export type Instrumentation = {
   toJson(value: unknown): JsonValue
   tracedCall<T>(recorder: TraceRecorder, operation: string, input: unknown, call: () => Promise<T>): Promise<Traced<T>>
-  traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead
+  traceReads(read: CognitiveRead, scope: RunScope): TracedCognitiveRead
 }
 
 export type RecorderHarness = {
@@ -230,16 +233,26 @@ export function describeTraceRecorder(name: string, create: () => Promise<Record
   })
 }
 
+const scopeOf = (harness: RecorderHarness, runId: Id): RunScope => ({
+  ...simulatedExecution({ taskId: runId, ...INVESTIGATOR, trace: harness }),
+  trace: harness.recorder(runId, { taskId: runId, ...INVESTIGATOR }),
+})
+
 export function describeInstrumentation(name: string, create: () => Promise<RecorderHarness>): void {
   describe(`trace instrumentation: ${name}`, () => {
-    test("records what each read was asked, and returns the reference of its end", async () => {
+    test("records what each read was asked, returns the reference of its end and passes the scope of the run on", async () => {
       const harness = await create()
       const { core, premises } = await createWorld(harness)
-      const recorder = harness.recorder("reading", { taskId: "reading", ...INVESTIGATOR })
+      const scope = scopeOf(harness, "reading")
+      const scopes: unknown[] = []
       const answer = { projection: "cluster", checkpoint: 3, status: "ready" as const, coverage: "All", limitations: [], hits: [] }
       const index = new SimulatedRead(core)
-      index.invoke = async () => answer
-      const reads = harness.instrumentation.traceReads(index, recorder)
+      const search = index.search.bind(index)
+      const paid: CognitiveRead = Object.assign(index, {
+        search: (query: SearchQueryInput, given: CallScope) => (scopes.push(given), search(query)),
+        invoke: async (_name: string, _input: JsonValue, given: CallScope) => (scopes.push(given), answer),
+      })
+      const reads = harness.instrumentation.traceReads(paid, scope)
 
       const source = { source_id: "S-1", locator: "L1" }
       const query = { text: "publishing", limit: 2 }
@@ -250,6 +263,7 @@ export function describeInstrumentation(name: string, create: () => Promise<Reco
         ["read.capabilities", null, await reads.listCapabilities()],
         ["read.invoke", { capability: "cluster", input: { depth: 2 } }, await reads.invoke("cluster", { depth: 2 })],
       ]
+      expect(scopes).toEqual([scope, scope])
       const events = await harness.eventsOf("reading")
       expect(events).toHaveLength(2 * calls.length)
       for (const [index, [operation, input, { result, trace }]] of calls.entries()) {
@@ -300,8 +314,7 @@ export function describeInstrumentation(name: string, create: () => Promise<Reco
     test("records a read so that it can serve as evidence, and a failure beside it", async () => {
       const harness = await create()
       const world = await createWorld(harness)
-      const recorder = harness.recorder("reading", { taskId: "reading", ...INVESTIGATOR })
-      const reads = harness.instrumentation.traceReads(new SimulatedRead(world.core), recorder)
+      const reads = harness.instrumentation.traceReads(new SimulatedRead(world.core), scopeOf(harness, "reading"))
       const { result, trace } = await reads.readSource({ source_id: "S-1", locator: "L1" })
       expect(result).toMatchObject({ value: { bytes: expect.any(Uint8Array) } })
       await expect(reads.invoke("cluster", null)).rejects.toMatchObject({ code: OperationErrorCode.UnsupportedCapability })
@@ -346,7 +359,7 @@ export async function createWorld(harness: RecorderHarness) {
     const context = simulatedExecution({ ...invocation, causes, attempt, trace: harness })
     const { taskId, actor, budget, trace } = context
     await trace.record({ name: TraceEventName.RunStarted, data: { invocation: { taskId, causes, actor, budget } } })
-    const result = await work({ context, reads: harness.instrumentation.traceReads(index, trace) })
+    const result = await work({ context, reads: harness.instrumentation.traceReads(index, context) })
     await trace.record({ name: TraceEventName.RunEnded, data: { status: "completed", failure: null } })
     return result
   }
@@ -649,6 +662,42 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       const resolved = await reader.resolve({ runId: "simulated-run-maintain-1-1" })
       expect(keysOf(resolved)).toEqual(keys(first, second))
       expect(operationsIn(resolved)).toEqual(["admit-S-1", "admit-S-2"])
+    })
+
+    test("lists a cause without a run and without a commit once, and it stays listed after later work", async () => {
+      const { reader, harness, facts, reviews, run, commit, admit, first } = await arrange()
+      // Three runs and two commits name it.
+      const belief = await admit({ taskId: "admit-a", causes: ["gone"] }, "S-a")
+      await admit({ taskId: "admit-b", causes: ["gone", "admit-a"] }, "S-b")
+      await run({ taskId: "idle", causes: ["gone", "admit-b"], ...INVESTIGATOR }, async () => {})
+      const targets = [{ belief }, { runId: "simulated-run-idle-1" }]
+      const resolveAll = (from: TraceReader) => Promise.all(targets.map(target => from.resolve(target)))
+      const before = await resolveAll(reader)
+      for (const { unavailable } of before) expect(unavailable).toEqual([{ operationId: "gone" }])
+
+      await run({ taskId: "maintain-1", ...DREAM }, ({ context }) =>
+        commit(context, { mutations: [{ type: "retire", target: first, reason: "Superseded" }] }),
+      )
+      expect(await resolveAll(harness.reader(facts, reviews))).toEqual(before)
+    })
+
+    test("a cause with only a run or only a commit is not missing", async () => {
+      const { reader, harness, run, core, third } = await arrange()
+      await run({ taskId: "quiet", ...INVESTIGATOR }, async () => {})
+      const untraced = { operation_id: "untraced", ...DREAM, causes: [] }
+      await core.commit({ ...untraced, mutations: [{ type: "retire", target: third, reason: "Superseded" }] }, DREAM)
+      await run({ taskId: "idle", causes: ["quiet", "untraced"], ...INVESTIGATOR }, async () => {})
+      const resolved = await reader.resolve({ runId: "simulated-run-idle-1" })
+      expect(resolved.unavailable).toEqual([])
+      expect(runsIn(resolved)).toEqual(["simulated-run-idle-1", "simulated-run-quiet-1"])
+      expect(operationsIn(resolved)).toEqual(["untraced"])
+
+      // The store still knows whose attempt the run was, so only the event is missing and not the operation.
+      const start = { runId: "simulated-run-quiet-1", sequence: 0 }
+      await harness.lose(start)
+      expect((await reader.resolve({ runId: "simulated-run-idle-1" })).unavailable).toEqual([start])
+      await harness.lose({ ...start, sequence: 1 })
+      expect((await reader.resolve({ runId: "simulated-run-idle-1" })).unavailable).toEqual([start, { ...start, sequence: 1 }])
     })
 
     test("lists every event that the storage lost, whichever it was", async () => {

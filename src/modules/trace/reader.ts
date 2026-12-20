@@ -15,7 +15,7 @@ export function createTraceReader(ports: TraceReaderPorts): TraceReader {
     },
 
     // Counts the model calls whose end was recorded. A call that started and never ended may have been charged, but no
-    // charge is known, so it is left out: `findUnfinishedCalls` lists it. An empty list means that no model call ended.
+    // charge is known, so it is left out: `findUnfinishedCalls` lists it, and `breakDownUsage` counts it as unfinished. An empty list means that no model call ended.
     // A run that does not exist is an error instead.
     async usage(runId) {
       const run = await store.findRun(runId)
