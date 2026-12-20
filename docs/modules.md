@@ -23,7 +23,7 @@ Every module must run independently through the same public service entry used b
 
 **Own** Belief Space, Lifecycle Manager, SourceStore, canonical persistence, migrations and Unit of Work. Producers propose mutations. Only M1 writes canonical data. M1 does not decide product intent. **C1, C2, C5, C10, C13.**
 
-- Round-trip all three kinds and arbitrary captured bytes. Reject missing, unauthorized and cyclic evidence. Revise and retire, then fetch the original exact revision and its bytes.
+- Round-trip all three kinds and arbitrary captured bytes. Reject missing, invalid and cyclic evidence. Exercise the role matrix: Provider creates Observed/Asserted, Investigator creates Inferred only, Dream revises Inferred and retires supported superseded beliefs. Reject Observed/Asserted revise and Investigator edits; fetch original exact refs and bytes.
 - Inject failure after capture and after a revision. Verify no orphan, head advance, deduplication entry or log change. Successful batches return one ordered commit.
 - Race two edits against one head. One wins and one reports conflict. A changed historical premise alone cannot veto a write. Repeat an operation and recover the original result. Change its payload and observe rejection.
 - Run the consistency suite against a freshly migrated PostgreSQL database with independent connections. Fakes may isolate consumers but cannot verify locks or rollback.
@@ -39,23 +39,23 @@ Every module must run independently through the same public service entry used b
 
 ## M3 Memory and Read
 
-**Own** projection adapters, sync, aggregate retrieval and native tools. Delegate exact history and authorized Source reads to M1. Index hits cannot establish truth. **C3, C11, C14.**
+**Own** projection adapters, sync, aggregate retrieval and native tools. Delegate exact history and Source reads to M1. Index hits cannot establish truth. **C3, C11, C14.**
 
 - Use one real index plus a lagging adapter. From a community change retrieve related enterprise behavior and the shared contract, or expose the actual coverage gap.
 - Merge duplicate exact refs while retaining individual ranks, native results and readiness. Reject unresolvable hits. The caller uses one search entry.
-- Replay duplicate commits, interrupt sync and restart without advancing past a failed commit. A required lag defers or triggers explicit bounded fallback. Optional lag stays visible without blocking.
+- Replay duplicate commits, interrupt sync and restart without advancing past a failed commit. When the configured wait expires, use available projection state and record actual checkpoint/coverage. Unavailable remains unavailable; no fallback scan or repeated deferral.
 - Swap embedding profiles, including a same-dimension model change. Reject mixed spaces and verify coherent cutover without modifying canonical Beliefs.
 - Advance core and cluster independently during one investigation. Verify each recorded read retains its own progress and exact revisions on replay.
 - Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
 
 ## M4 Investigator
 
-**Own** bounded exploration, grounded judgments and selection of Review exposure. M6 owns delivery. M5 owns routine maintenance. **C3, C4, C6–C10, C16.**
+**Own** bounded exploration, grounded judgments and selection of Review exposure. M6 owns delivery. M5 owns all maintenance of existing cognition. **C3, C4, C6–C10, C16.**
 
 - Start fresh runs from one or many seeds. Discover a related premise outside the work unit and a single-product intent change using the same tools. Exercise the [Harness](architecture.md#investigator) with mixed scopes, noise and an indirect exception. Stop within the configured round, time and token budgets.
-- Pair solo and grouped runs on identical inputs. Inject an extra plan key, duplicate result and omitted seed. Verify selective repair, explicit unresolved coverage on exhaustion and no cross-seed citation without an authorized read. Score missing outputs as failures. See [pilot evidence](../evals/tracer-bullets.md#paired-batch-pilot).
+- Pair solo and grouped runs on identical inputs. Inject an extra plan key, duplicate result and omitted seed. Verify selective repair, explicit unresolved coverage on exhaustion and no cross-seed citation without an actual read for that Seed. Runtime rejects incomplete/extra/duplicate Result coverage before recording and accepts explicit unresolved or covered-with-no-finding. Output and evidence bindings are nested per Seed. See [pilot evidence](../evals/tracer-bullets.md#paired-batch-pilot).
 - Show no finding, a silent inference, a board question and an urgent notification. Missing coverage remains unknown. Do not label a policy difference a defect without support.
-- Produce two outputs with different adopted premises. Resolve their distinct read bindings and exact targets. Reject invalid intent indices before writing.
+- Produce two outputs with different adopted premises. Resolve their individual read bindings and exact targets, including two questions without a new mutation. Reject invalid target indices and evidence before recording. Reject all revise/retire attempts.
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
 - If [Skeptic](architecture.md#optional-skeptic-policy) is enabled, test a valid board question, an unsupported claim, an unpaired create and an attempted notification. Reject invalid outputs before writing. A tick must drain without scheduling itself.
 
@@ -64,15 +64,15 @@ Every module must run independently through the same public service entry used b
 **Own** Deduplicator, Curator and Synthesizer strategies. Reuse the shared work unit, retrieval and mutation ports. No hard deletion or full-space audit. **C5, C7, C15.**
 
 - Exercise each strategy manually and on its configured timer. Advance separate cursors through bounded increments. Skip overlaps and empty work without a model call.
-- Consolidate equivalent claims with source coverage intact. Preserve distinct scopes and concrete claims when synthesizing a higher-level inference.
-- Retire an explicitly superseded claim. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
+- Consolidate equivalent Inferred claims with source coverage intact; keep equivalent Observed/Asserted as independent historical claims. Preserve distinct scopes and concrete claims when synthesizing a higher-level inference.
+- Retire an explicitly superseded claim without modifying its original scope or basis. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
 - Simulate a concurrent revision. Skip the conflicting edit without overwriting it or recursively scheduling maintenance.
 
 ## M6 Interaction
 
 **Own** Review workflow, Board, notification, Ask and Teach entry points, Belief inspection and Trace presentation. Delegate interpretation to M2 and evidence traversal to M8. **C5–C7, C9, C10, C16.**
 
-- Search and filter a board-only question and a notified question. Both reach the exact judgment, version and authorized source. Retrying delivery creates no second ticket.
+- Search and filter a board-only question and a notified question. Both reach the exact judgment, version and source. Retrying delivery creates no second ticket. Separate investigations may repeat questions; defer semantic Review matching until demonstrated need.
 - Answer in natural language. Show the resulting scoped assertions and unchanged observations. Reject a mismatched target. Interrupt after admission, retry and restore links and Answered status once.
 - Keep an uncertain response on the Open Review. Dismiss another. Neither changes cognition. Ask returns cited answers without writing. Teach admits a new decision without a Review.
 - Demonstrate the Board, Belief detail, evidence and execution views, then ask about differences after feedback.
@@ -82,10 +82,10 @@ Every module must run independently through the same public service entry used b
 **Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
-- Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Bound concurrent runs independently of unit size.
+- Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Batch is execution-only: preserve each independent Seed result, no standalone Work Unit records. Bound concurrent runs independently of unit size.
 - Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Resume unfinished Review publication without repeating inference.
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
-- Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Race two calls for the last available tokens and verify isolated Run allowances and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
+- Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
 ## M8 Trace
 
@@ -94,7 +94,7 @@ Every module must run independently through the same public service entry used b
 - Record interleaved calls, actual bounded reads, sanitized model I/O, failures, decisions and commits. Distinguish retrieved candidates from the adopted basis of each output.
 - Reconcile a shared judgment, a rejected call, its repair and a compression call against a fake usage ledger. Check cache and reasoning subsets, missing counters and repeated Trace traversal without double counting.
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
-- Mark unavailable or restricted branches without leaking data. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
+- Mark unavailable branches without fabricating data. Resolve causal root operations from `causes`, not stored root/cause IDs. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
 
 ## Optional Distiller experiment
 
@@ -106,6 +106,6 @@ Use authorized sanitized inputs and fixed expectations. Test I/O deterministical
 
 1. **Discover.** Import independent observations of community and enterprise publication defaults and evidence of shared publishing capability. Ask whether the divergence is intended. A missing enterprise observation in a separate variant must remain unknown.
 2. **Learn.** Answer that community should default to public and enterprise to restricted. Trace both concrete assertions to the answer. Observed behavior stays unchanged.
-3. **Reuse.** Compare the same unseen publishing entry point against pre- and post-feedback memory in fresh runs. Hold input, tools, prompt, model and configuration fixed. Show the new revision actually retrieved and cited and the changed judgment. The original Review status alone cannot pass.
-4. **Challenge.** Make enterprise default public and verify the discrepancy resurfaces. Test an unrelated scope and a single-product intent change. No global suppression or special domain engine.
+3. **Reuse.** Run the same held-out enterprise publishing entry point in three isolated evaluation states from identical initial cognition. Control has no feedback; World A says enterprise must default to restricted; World B says enterprise must default to public. Admit each world's feedback through the same Provider. Hold input, tools, prompt, model and configuration fixed. Verify Formation, Retrieval, Adoption of exact revisions, and the corresponding Decision; expose unresolved results and actual failures. This is the one fixed Counterfactual Evaluation group (product §9.5); Review status alone cannot pass.
+4. **Challenge.** Use a scope-outside counterexample to ensure a learned exception does not suppress unrelated findings, and a single-product intent change. No global suppression or special domain engine.
 5. **Recover.** Repeat with a lagging index, a competing edit, duplicate delivery and interrupted publication. After Dream consolidation, show both historical evidence and current scoped answers.
