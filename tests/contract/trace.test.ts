@@ -10,7 +10,6 @@ import {
 } from "../../contracts"
 import {
   createTraceReader,
-  createTraceRecorder,
   explain,
   findMissingLinks,
   findUnfinishedCalls,
@@ -25,13 +24,10 @@ import {
   describeInstrumentation,
   describeTraceReader,
   describeTraceRecorder,
-  type ReaderHarness,
   type RecorderHarness,
 } from "../conformance/trace"
-import { SimulatedFacts } from "../doubles/canonical-facts"
-import { SimulatedCore } from "../doubles/cognitive-core"
 import * as double from "../doubles/execution"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { traceHarness } from "../trace-harness"
 import { as } from "./examples"
 import { createMemoryTraceStore } from "./memory-trace-store"
 
@@ -47,18 +43,7 @@ async function simulated(): Promise<RecorderHarness> {
   }
 }
 
-function harnessOf(store: TraceStore): ReaderHarness {
-  const reader: ReaderHarness["reader"] = (facts, reviews) => createTraceReader({ store, facts, reviews })
-  const unused = new SimulatedFacts(new SimulatedCore())
-  return {
-    recorder: (runId, run) => createTraceRecorder({ store }, { runId, ...run }),
-    eventsOf: async runId => (await store.findRun(runId))?.events ?? [],
-    findJudgment: operationId => reader(unused, new RecordingReviewDesk()).findJudgment(operationId),
-    reader,
-  }
-}
-
-const inMemory = async () => harnessOf(createMemoryTraceStore())
+const inMemory = async () => traceHarness(createMemoryTraceStore())
 
 describeTraceRecorder("SimulatedTrace", simulated)
 describeTraceRecorder("in memory", inMemory)
@@ -179,7 +164,7 @@ test("a commit without a recorded decision that fits it is reported, and nothing
 
 test("a recorded read that is gone is listed as unavailable", async () => {
   const store = createMemoryTraceStore()
-  const history = await createHistory(harnessOf(store))
+  const history = await createHistory(traceHarness(store))
   const { one } = history.asked.reads
   const damaged: TraceStore = {
     ...store,
