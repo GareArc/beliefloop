@@ -2,7 +2,6 @@ import { and, eq, getTableColumns, gt, lte, type SQL, sql } from "drizzle-orm"
 import {
   type Belief,
   type BeliefChange,
-  beliefKey,
   type BeliefRef,
   type Commit,
   CommitFeedEntry,
@@ -185,10 +184,14 @@ function checkEntry(entry: CommitFeedEntry, nextWatermark: Watermark): void {
   if (!CommitFeedEntry.safeParse(entry).success) throw invalid("The commit does not satisfy its contract")
   const { commit, revisions } = entry
   if (commit.watermark !== nextWatermark) throw invalid("The commit does not have the next watermark")
-  const written = revisions.map(({ id, revision }) => beliefKey({ belief_id: id, revision }))
-  if (written.join() !== commit.changes.map(({ after }) => beliefKey(after)).join()) {
-    throw invalid("The revisions do not match the changes of the commit")
-  }
+  const { changes } = commit
+  const matches =
+    revisions.length === changes.length &&
+    revisions.every(({ id, revision }, index) => {
+      const { after } = changes[index]!
+      return id === after.belief_id && revision === after.revision
+    })
+  if (!matches) throw invalid("The revisions do not match the changes of the commit")
 }
 
 async function moveHead(queries: Queries, { before, after }: BeliefChange): Promise<void> {
