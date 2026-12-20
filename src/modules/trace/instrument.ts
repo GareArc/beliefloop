@@ -1,0 +1,53 @@
+import {
+  type CognitiveRead,
+  JsonValue,
+  OperationError,
+  type OperationFailure,
+  type Traced,
+  type TracedCognitiveRead,
+  TraceEventName,
+  type TraceRecorder,
+} from "../../../contracts"
+
+// Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again.
+export function toJson(value: unknown): JsonValue {
+  // A Buffer reaches a replacer already converted by its own `toJSON`, so this looks at the original.
+  function withoutBytes(this: Record<string, unknown>, key: string, item: unknown) {
+    return this[key] instanceof Uint8Array ? undefined : item
+  }
+  return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
+}
+
+// Records one call with its start and with its result or failure. A call that ends in any other error, such as a bug,
+// stays without an end: there is no failure code for it, and its message may hold a secret.
+export async function tracedCall<T>(
+  recorder: TraceRecorder,
+  operation: string,
+  input: unknown,
+  call: () => Promise<T>,
+): Promise<Traced<T>> {
+  const callId = crypto.randomUUID()
+  await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: toJson(input) } })
+  const end = (output: JsonValue, failure: OperationFailure | null) =>
+    recorder.record({ name: TraceEventName.CallEnded, data: { callId, output, failure } })
+  let result: T
+  try {
+    result = await call()
+  } catch (error) {
+    if (error instanceof OperationError) await end(null, error.toFailure())
+    throw error
+  }
+  return { result, trace: await end(toJson(result), null) }
+}
+
+export function traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead {
+  return {
+    search: (query, options) => tracedCall(recorder, "read.search", query, () => read.search(query, options)),
+    get: ref => tracedCall(recorder, "read.get", ref, () => read.get(ref)),
+    readSource: (ref, options) =>
+      tracedCall(recorder, "read.source", { ref, ...options }, () => read.readSource(ref, options)),
+    listCapabilities: () => tracedCall(recorder, "read.capabilities", null, () => read.listCapabilities()),
+    invoke: (capability, input, options) =>
+      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, options)),
+  }
+}
