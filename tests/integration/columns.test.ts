@@ -31,7 +31,7 @@ async function store(values: Omit<typeof samples.$inferInsert, "id">) {
   return { id, row: row! }
 }
 
-test.each<[string, Uint8Array]>([
+test.each<[string, Uint8Array<ArrayBuffer>]>([
   ["empty", new Uint8Array()],
   ["NUL", new Uint8Array([0])],
   ["not UTF-8", new Uint8Array([0xff, 0xfe, 0, 0xe9])],

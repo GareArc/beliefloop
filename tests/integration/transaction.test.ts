@@ -78,6 +78,80 @@ describe("transaction", () => {
   })
 })
 
+describe("work that outlives its transaction", () => {
+  const ENDED = "The transaction has already ended"
+
+  test("cannot write after a failure rolled the transaction back", async () => {
+    const rolledBack = Promise.withResolvers<void>()
+    let late: Promise<unknown> | undefined
+    const failed = database.transaction(async queries => {
+      await write("early")(queries)
+      late = rolledBack.promise.then(() => translated(() => write("late")(queries)))
+      throw new RangeError("domain")
+    })
+    await expect(failed).rejects.toBeInstanceOf(RangeError)
+    rolledBack.resolve()
+    await expect(late).rejects.toThrow(ENDED)
+    expect(await notes()).toEqual([])
+  })
+
+  test("cannot write after the commit, through any kind of statement", async () => {
+    const escaped = await database.transaction(async queries => {
+      await write("a")(queries)
+      return { queries }
+    })
+    await expect(translated(() => write("late")(escaped.queries))).rejects.toBeInstanceOf(OperationError)
+    const returning = escaped.queries.select({ one: sql`1` }).from(sql`notes`)
+    await expect(translated(() => returning)).rejects.toThrow(ENDED)
+    expect(await notes()).toEqual(["a"])
+  })
+
+  test("includes a statement that was sent but not awaited", async () => {
+    await database.transaction(async queries => {
+      void write("sent")(queries).then()
+    })
+    expect(await notes()).toEqual(["sent"])
+  })
+
+  test.each([1, 5])("takes %i statements with it that were sent in the moment it failed", async count => {
+    let sent: Promise<unknown> | undefined
+    const failed = database.transaction(async queries => {
+      const texts = Array.from({ length: count }, (_, index) => `sent ${index}`)
+      sent = Promise.allSettled(texts.map(text => write(text)(queries)))
+      throw new RangeError("domain")
+    })
+    await expect(failed).rejects.toBeInstanceOf(RangeError)
+    await sent
+    expect(await notes()).toEqual([])
+  })
+
+  test("is not reported as a success when a statement that was not awaited failed", async () => {
+    await database.transaction(write("taken"))
+    let ignored: Promise<unknown> | undefined
+    const failed = database.transaction(async queries => {
+      await write("lost")(queries)
+      ignored = write("taken")(queries).then().catch(() => {})
+    })
+    await failureOf(failed)
+    await ignored
+    expect(await notes()).toEqual(["taken"])
+  })
+
+  test("leaves nothing when one of two parallel branches rejects first", async () => {
+    await database.transaction(write("taken"))
+    const ended = Promise.withResolvers<void>()
+    let second: Promise<unknown> | undefined
+    const failed = database.transaction(queries => {
+      second = ended.promise.then(() => translated(() => write("second")(queries)))
+      return Promise.all([write("taken")(queries), second])
+    })
+    await failureOf(failed)
+    ended.resolve()
+    await expect(second).rejects.toThrow(ENDED)
+    expect(await notes()).toEqual(["taken"])
+  })
+})
+
 describe("error translation", () => {
   test("names the violated constraint without the value", async () => {
     await database.transaction(write(SECRET))

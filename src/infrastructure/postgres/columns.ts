@@ -16,7 +16,7 @@ export const exactText = customType<{ data: string }>({
   },
 })
 
-export const bytes = customType<{ data: Uint8Array }>({
+export const bytes = customType<{ data: Uint8Array<ArrayBuffer> }>({
   dataType: () => "bytea",
   fromDriver: value => new Uint8Array(value as Uint8Array),
 })
