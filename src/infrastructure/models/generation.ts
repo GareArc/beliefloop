@@ -1,0 +1,259 @@
+import { createDeepSeek } from "@ai-sdk/deepseek"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import {
+  type FinishReason,
+  generateText,
+  jsonSchema,
+  type LanguageModel,
+  type ModelMessage as SdkMessage,
+  Output,
+  type ToolSet,
+} from "ai"
+import { z } from "zod"
+import {
+  type ExecutionContext,
+  type GenerationRequest,
+  type GenerationResult,
+  hasDuplicates,
+  JsonValue,
+  type ModelGateway,
+  type ModelMessage,
+  ModelUsage,
+  OperationError,
+  OperationErrorCode,
+  ToolCall,
+} from "../../../contracts"
+import { type CallSlots, callWithRetries, type Failure, type ModelCall, type Reply, throwIfStopped } from "./calls"
+import { Adapter, type GenerationProfile } from "./config"
+
+type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
+type Answer<T> = { type: "output"; output: T } | { type: "tool_calls"; message: AssistantMessage }
+type SdkModel = Exclude<LanguageModel, string>
+type SdkAnswer = Awaited<ReturnType<typeof generateText>>
+type SdkAssistantPart = Exclude<Extract<SdkMessage, { role: "assistant" }>["content"], string>[number]
+type SdkOptions = NonNullable<SdkMessage["providerOptions"]>
+
+const ProviderOptions = z.record(z.string(), z.record(z.string(), JsonValue))
+const ProviderState = z.strictObject({
+  reasoning: z.array(
+    z.strictObject({ type: z.literal("reasoning"), text: z.string(), providerOptions: ProviderOptions.optional() }),
+  ),
+  toolOptions: z.record(z.string(), ProviderOptions),
+})
+
+const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
+
+export function createGenerationGateway(profile: GenerationProfile, apiKey: string, slots: CallSlots): ModelGateway {
+  const model = createModel(profile, apiKey)
+  return {
+    async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
+      throwIfStopped(context.signal)
+      const prepared = prepare(request, profile)
+      const send = () => ask(model, profile, request, prepared, context.signal)
+      const { trace, signal, allowance } = context
+      const call = { operation: "model.generate", model: `${profile.provider}/${profile.model}`, input: prepared.input }
+      const completed = await callWithRetries<Answer<T>>(slots, { ...call, send, trace, signal, allowance })
+      return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }
+    },
+  }
+}
+
+function createModel(profile: GenerationProfile, apiKey: string): SdkModel {
+  if (profile.adapter === Adapter.DeepSeek) return createDeepSeek({ apiKey, baseURL: profile.baseUrl })(profile.model)
+  const { provider: name, baseUrl: baseURL, model } = profile
+  return createOpenAICompatible({ name, apiKey, baseURL, supportsStructuredOutputs: true })(model)
+}
+
+type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: ModelCall<never>["input"] }
+
+// Everything that can be wrong with a request is found here, before it takes a call or leaves a trace.
+function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): Prepared {
+  const { instructions, messages, tools, maxOutputTokens } = request
+  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) throw invalid("maxOutputTokens must be positive")
+  if (hasDuplicates(tools, tool => tool.name)) throw invalid("Two tools have the same name")
+  if (tools.length > 0 && !profile.tools) {
+    throw new OperationError(OperationErrorCode.UnsupportedCapability, `Profile "${profile.name}" has no tool calling`)
+  }
+  const sdkMessages = toSdkMessages(messages)
+  const outputSchema = toJsonSchema(request.output)
+  const size = Buffer.byteLength(JSON.stringify({ instructions, messages, tools, outputSchema }))
+  if (size > profile.maxRequestBytes) {
+    throw invalid(`The request has ${size} bytes and the profile allows ${profile.maxRequestBytes}`)
+  }
+  const traced = messages.map(message => ({ ...message, providerState: undefined }))
+  const input = { profile: profile.name, instructions, messages: traced, tools, outputSchema, maxOutputTokens }
+  return { messages: sdkMessages, outputSchema, input: JSON.parse(JSON.stringify(input)) }
+}
+
+function toJsonSchema(output: z.ZodType): z.core.JSONSchema.JSONSchema {
+  try {
+    return z.toJSONSchema(output, { io: "input", target: "draft-7" })
+  } catch {
+    throw invalid("The output schema cannot be written as JSON Schema")
+  }
+}
+
+// Vendors require that each tool result answers an earlier call and that no call stays unanswered.
+function toSdkMessages(messages: ModelMessage[]): SdkMessage[] {
+  if (messages.length === 0) throw invalid("A request needs at least one message")
+  const unanswered = new Map<string, string>()
+  const converted = messages.map((message): SdkMessage => {
+    if (message.role !== "tool") {
+      if (unanswered.size > 0) throw invalid("A tool call has no result")
+      if (message.role === "user") return message
+      for (const { id, name } of message.toolCalls) unanswered.set(id, name)
+      return toSdkAssistant(message)
+    }
+    const toolName = unanswered.get(message.toolCallId)
+    if (toolName === undefined) throw invalid("A tool result answers no open tool call")
+    unanswered.delete(message.toolCallId)
+    const output = { type: "json" as const, value: message.content }
+    return { role: "tool", content: [{ type: "tool-result", toolCallId: message.toolCallId, toolName, output }] }
+  })
+  if (unanswered.size > 0) throw invalid("A tool call has no result")
+  return converted
+}
+
+function toSdkAssistant({ content, toolCalls, providerState }: AssistantMessage): SdkMessage {
+  const state = ProviderState.safeParse(providerState ?? { reasoning: [], toolOptions: {} })
+  if (!state.success) throw invalid("providerState was changed or comes from elsewhere")
+  const parts: SdkAssistantPart[] = [...state.data.reasoning]
+  if (content) parts.push({ type: "text", text: content })
+  for (const { id, name, input } of toolCalls) {
+    const providerOptions = state.data.toolOptions[id]
+    parts.push({ type: "tool-call", toolCallId: id, toolName: name, input, ...(providerOptions && { providerOptions }) })
+  }
+  return { role: "assistant", content: parts }
+}
+
+async function ask<T>(
+  model: SdkModel,
+  profile: GenerationProfile,
+  { instructions, tools, output, maxOutputTokens }: GenerationRequest<T>,
+  { messages, outputSchema }: Prepared,
+  abortSignal: AbortSignal,
+): Promise<Reply<Answer<T>>> {
+  type SdkSchema = Parameters<typeof jsonSchema>[0]
+  // Without `execute` the SDK returns the calls instead of running them.
+  const sdkTools: ToolSet = Object.fromEntries(
+    tools.map(({ name, description, input_schema }) => [
+      name,
+      { description, inputSchema: jsonSchema(input_schema as SdkSchema) },
+    ]),
+  )
+  const answer = await generateText({
+    model,
+    instructions,
+    messages,
+    maxOutputTokens,
+    abortSignal,
+    maxRetries: 0,
+    // Asks for JSON but leaves the parsing to `read`, which keeps the usage and the text of a bad answer.
+    output: {
+      ...Output.text(),
+      responseFormat: Promise.resolve({ type: "json", schema: outputSchema as Awaited<SdkSchema> & object }),
+    },
+    tools: sdkTools,
+    // Strict schemas would forbid the optional fields of our contracts.
+    providerOptions: { openaiCompatible: { strictJsonSchema: false } },
+    telemetry: { isEnabled: false },
+    // DeepSeek warns on every call that it receives the schema as a system message.
+    onWarning: () => {},
+  })
+  const toolCalls = answer.toolCalls.map(({ toolCallId, toolName, input }) => ({ id: toolCallId, name: toolName, input }))
+  return {
+    output: JsonValue.parse({ finishReason: answer.rawFinishReason ?? null, content: answer.text, toolCalls }),
+    charge: {
+      model: `${profile.provider}/${answer.response.modelId.trim() || profile.model}`,
+      usage: normalizeUsage(answer.usage.raw),
+    },
+    ...read(answer, output),
+  }
+}
+
+const REJECTED: Partial<Record<FinishReason, [OperationErrorCode, string]>> = {
+  length: [OperationErrorCode.TruncatedOutput, "The answer was cut off"],
+  "content-filter": [OperationErrorCode.Refused, "The model or its provider refused to answer"],
+  error: [OperationErrorCode.Unavailable, "The provider stopped the answer with an error"],
+}
+const ANSWERED: ReadonlySet<FinishReason> = new Set(["stop", "tool-calls"])
+
+const reject = (code: OperationErrorCode, message: string, transient = false): { failure: Failure } => ({
+  failure: { error: new OperationError(code, message), transient },
+})
+const malformed = (message: string) => reject(OperationErrorCode.MalformedOutput, message)
+
+function read<T>(answer: SdkAnswer, schema: z.ZodType<T>): { value: Answer<T> } | { failure: Failure } {
+  const { finishReason } = answer
+  const rejected = REJECTED[finishReason]
+  if (rejected) return reject(...rejected, finishReason === "error")
+  if (!ANSWERED.has(finishReason)) return malformed("The answer ended for an unknown reason")
+  if (answer.toolCalls.length > 0) return readToolCalls(answer)
+  if (finishReason === "tool-calls") return malformed("The answer announced tool calls but has none")
+
+  let json: unknown
+  try {
+    json = JSON.parse(answer.text)
+  } catch {
+    return malformed("The answer is not JSON")
+  }
+  try {
+    const parsed = schema.safeParse(json)
+    if (!parsed.success) return malformed("The answer does not match the output schema")
+    return { value: { type: "output", output: parsed.data } }
+  } catch {
+    return reject(OperationErrorCode.InvalidInput, "The output schema failed while checking the answer")
+  }
+}
+
+function readToolCalls(answer: SdkAnswer): { value: Answer<never> } | { failure: Failure } {
+  const toolCalls: ToolCall[] = []
+  for (const { toolCallId, toolName, input, invalid } of answer.toolCalls) {
+    const call = ToolCall.safeParse({ id: toolCallId, name: toolName, input })
+    if (invalid || !call.success) return malformed("The answer calls an unknown tool or has unreadable arguments")
+    toolCalls.push(call.data)
+  }
+  if (hasDuplicates(toolCalls, call => call.id)) return malformed("Two tool calls have the same ID")
+  const providerState = keepProviderState(answer)
+  const message = { role: "assistant" as const, content: answer.text, toolCalls, ...(providerState && { providerState }) }
+  return { value: { type: "tool_calls", message } }
+}
+
+function keepProviderState({ response }: SdkAnswer): JsonValue | undefined {
+  const parts = response.messages.flatMap(({ role, content }) =>
+    role === "assistant" && typeof content !== "string" ? content : [],
+  )
+  const reasoning = parts.filter(part => part.type === "reasoning")
+  const toolOptions: Record<string, SdkOptions> = {}
+  for (const part of parts) {
+    if (part.type === "tool-call" && part.providerOptions) toolOptions[part.toolCallId] = part.providerOptions
+  }
+  if (reasoning.length === 0 && Object.keys(toolOptions).length === 0) return undefined
+  return JSON.parse(JSON.stringify({ reasoning, toolOptions }))
+}
+
+const Count = z.int().nonnegative()
+const VendorUsage = z.object({
+  prompt_tokens: Count,
+  completion_tokens: Count,
+  total_tokens: Count.nullish(),
+  prompt_cache_hit_tokens: Count.nullish(),
+  prompt_tokens_details: z.object({ cached_tokens: Count.nullish() }).nullish(),
+  completion_tokens_details: z.object({ reasoning_tokens: Count.nullish() }).nullish(),
+})
+
+// Reads the vendor's own counters, because the SDK turns a missing one into zero. Counters that do not add up are
+// unknown usage.
+export function normalizeUsage(raw: unknown): ModelUsage | null {
+  const vendor = VendorUsage.safeParse(raw)
+  if (!vendor.success) return null
+  const { prompt_tokens, completion_tokens, total_tokens, ...details } = vendor.data
+  const usage = ModelUsage.safeParse({
+    inputTokens: prompt_tokens,
+    cachedInputTokens: details.prompt_cache_hit_tokens ?? details.prompt_tokens_details?.cached_tokens ?? null,
+    outputTokens: completion_tokens,
+    reasoningTokens: details.completion_tokens_details?.reasoning_tokens ?? null,
+    totalTokens: total_tokens ?? prompt_tokens + completion_tokens,
+  })
+  return usage.success ? usage.data : null
+}
