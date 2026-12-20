@@ -79,7 +79,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
         return ExitCode.Done
       } catch (error) {
         if (!(error instanceof OperationError)) throw error
-        log("investigation_failed", { taskId, code: error.code })
+        log("investigation_failed", { taskId, code: error.code, message: error.message })
         return ExitCode.Failed
       }
     })

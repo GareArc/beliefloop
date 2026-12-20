@@ -12,7 +12,7 @@ import {
   type TraceRecorder,
 } from "../../contracts"
 import type { RecordedRun } from "../modules/trace"
-import type { Clock } from "../shared/clock"
+import { type Clock, within } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { framesOf, toFailure, toOperationError } from "./failure"
 
@@ -136,14 +136,6 @@ function createAllowance({ maxTokens, maxModelCalls }: RunBudget, run: RunState)
       if (usage) tokens = Math.max(0, tokens - usage.totalTokens)
     },
   }
-}
-
-// Settles like `work`, or rejects with `late` if that takes longer than `ms`.
-export function within<T>(clock: Clock, ms: number, work: Promise<T>, late: OperationError): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const callOff = clock.after(ms, () => reject(late))
-    work.then(resolve, reject).finally(callOff)
-  })
 }
 
 // Settles like `work`, or rejects with the reason of the abort once the grace period after it has passed.

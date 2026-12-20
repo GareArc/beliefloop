@@ -1,12 +1,11 @@
 import { type CommitFeed, type CommitFeedEntry, OperationError, OperationErrorCode } from "../../contracts"
-import { type Clock, pause } from "../shared/clock"
+import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { type BatchPolicy, holdsSeeds, isFull, planMove } from "./batches"
 import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement } from "./dispatch-store"
 import { toFailure, toOperationError } from "./failure"
 import type { Investigation } from "./investigation"
 import { createPeriodicTrigger } from "./periodic"
-import { within } from "./runner"
 
 const FEED_PAGE = 100
 

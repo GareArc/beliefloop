@@ -1,3 +1,5 @@
+import type { OperationError } from "../../contracts"
+
 // The one source of time and of waiting for Runtime, Runner and the recorder, so that a test can control both.
 export interface Clock {
   now(): Date
@@ -27,5 +29,13 @@ export function pause(clock: Clock, ms: number, signal: AbortSignal): Promise<vo
     const callOff = clock.after(ms, end)
     signal.addEventListener("abort", end)
     if (signal.aborted) end()
+  })
+}
+
+// Settles like `work`, or rejects with `late` if that takes longer than `ms`.
+export function within<T>(clock: Clock, ms: number, work: Promise<T>, late: OperationError): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const callOff = clock.after(ms, () => reject(late))
+    work.then(resolve, reject).finally(callOff)
   })
 }

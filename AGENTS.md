@@ -53,6 +53,9 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 |---|---|
 | `docker compose up --build --wait` | Starts PostgreSQL and the app. Returns once `http://127.0.0.1:3000/readyz` is ready. |
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
+| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Investigator is bound. |
+| `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
+| `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
 | `bun run db:generate --name <name>` | Writes the next migration to `drizzle/` from the schema files. Needs no database. |
