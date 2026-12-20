@@ -55,13 +55,15 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   concurrentRuns: 3,
   attempts: 3,
-  retryDelayMs: 5_000,
+  // Doubles with each attempt, so that the attempts outlast a short outage of the model vendor.
+  retryDelayMs: 60_000,
   pollMs: 1_000,
   graceMs: 2_000,
 }
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
-// settling its claim after it.
+// settling its claim after it. A slow database can take longer. Then a second attempt may overlap with the first, which
+// costs work but changes nothing: the claim fences the task, and the operation ID its decision and its commit.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // A stop takes at most the time above, one grace period for the models and five seconds for the pool. Keep

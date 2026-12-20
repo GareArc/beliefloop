@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { sql } from "drizzle-orm"
 import { createsOf, type Investigator, MutationStatus, ReadStatus, type ReviewPublication } from "../../contracts"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { DispatchState, type Settlement } from "../../src/runtime/dispatch-store"
@@ -176,6 +177,26 @@ describe("an outage", () => {
     expect(events("dispatch_interrupted").length).toBeLessThanOrEqual(1)
     proxy.stop()
   })
+})
+
+test("an outage of one step is logged once, although the other step works", async () => {
+  const { runtime, database, clock, settings, events, until, core, tasks } = await start()
+  const rename = (from: string, to: string) => database.db.execute(sql.raw(`alter table ${from} rename to ${to}`))
+  await rename("dispatches", "hidden")
+  runtime.start()
+  await until("dispatch_interrupted")
+  for (let poll = 0; poll < 5; poll++) {
+    clock.advance(settings.pollMs)
+    await core.snapshot()
+  }
+  await rename("hidden", "dispatches")
+  clock.advance(settings.pollMs)
+  while (events("dispatch_resumed").length === 0) {
+    await tasks()
+    clock.advance(settings.pollMs)
+  }
+  expect(events("dispatch_interrupted")).toEqual([{ step: "work", code: "misconfigured" }])
+  expect(events("dispatch_resumed")).toHaveLength(1)
 })
 
 describe("a process", () => {

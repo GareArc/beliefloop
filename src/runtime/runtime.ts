@@ -43,12 +43,14 @@ export type Runtime = {
   stop(): Promise<void>
 }
 
+type Step = "flush" | "work"
+
 export function createRuntime({ feed, store, investigation, clock, log, policy }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
   let halted = false
-  let storageFails = false
+  const failing = new Set<Step>()
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
@@ -75,21 +77,20 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
     }
   }
 
-  // One line when the storage starts to fail and one when it answers again, instead of one per poll.
-  async function watchStorage(step: () => Promise<void>): Promise<void> {
+  // One line when the storage starts to fail and one when every step works again, instead of one per poll.
+  async function watchStorage(step: Step, run: () => Promise<void>): Promise<void> {
     try {
-      await step()
-      if (storageFails) log("dispatch_resumed")
-      storageFails = false
+      await run()
+      if (failing.delete(step) && failing.size === 0) log("dispatch_resumed")
     } catch (error) {
-      if (!storageFails) log("dispatch_interrupted", { code: toOperationError(error).code })
-      storageFails = true
+      if (failing.size === 0) log("dispatch_interrupted", { step, code: toOperationError(error).code })
+      failing.add(step)
     }
   }
 
   function hire(): void {
     if (halted || stopping.signal.aborted || workers.size >= policy.concurrentRuns) return
-    const worker = watchStorage(work).finally(() => workers.delete(worker))
+    const worker = watchStorage("work", work).finally(() => workers.delete(worker))
     workers.add(worker)
   }
 
@@ -147,7 +148,7 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
   }
 
   async function poll(): Promise<void> {
-    await watchStorage(() => flush(false))
+    await watchStorage("flush", () => flush(false))
     hire()
   }
   const timer = createPeriodicTrigger(clock, policy.pollMs, poll)
