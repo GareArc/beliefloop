@@ -63,17 +63,17 @@ export const TRACE_EVENT_DATA = {
 } as const satisfies Record<TraceEventName, z.ZodType>
 export type TraceEventData<N extends TraceEventName> = z.infer<(typeof TRACE_EVENT_DATA)[N]>
 
-const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sourceIds: [] }
+const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const RECORDED_READS: z.ZodType<ReturnedReferences>[] = [
   SearchResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
   ProjectionReadResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
   z.object({ value: BeliefRead }).transform(({ value: { belief } }) => ({
     ...NOTHING,
-    beliefs: [{ belief_id: belief.id, revision: belief.revision }],
+    beliefs: [{ ref: { belief_id: belief.id, revision: belief.revision }, kind: belief.kind }],
   })),
-  z.object({ value: SourceRead.omit({ bytes: true }) }).transform(({ value }) => ({
+  z.object({ value: SourceRead.omit({ bytes: true }) }).transform(({ value: { ref, complete } }) => ({
     ...NOTHING,
-    sourceIds: [value.source.id],
+    sources: [{ ref, complete }],
   })),
 ]
 
@@ -98,8 +98,8 @@ export interface TraceRecorder {
     links?: TraceRef[]
   }): Promise<TraceRef>
   // The only way to record a judgment, always under the operation ID of the run's task. It rejects with `forbidden`
-  // unless the run's actor is one of `JUDGING_ROLES`, and with `invalid_input` if `findJudgmentProblem` finds one.
-  // The unit itself is not stored.
+  // unless the run's actor is one of `JUDGING_ROLES`, and with `invalid_input` if `findJudgmentProblem` finds one for
+  // that actor. The unit itself is not stored.
   // The first judgment of an operation wins. Recording another rejects with `already_decided`, and the caller
   // continues from `findJudgment`.
   recordJudgment(unit: CognitiveWorkUnit, judgment: Judgment): Promise<RecordedJudgment>

@@ -158,12 +158,12 @@ export function createInvestigator(ports: InvestigatorPorts): Investigator {
     return generated.output.results
   }
 
-  // A model cannot know trace references, so the role adds them.
+  // A model cannot know trace references, so the role adds them to whatever rests on evidence.
   function bind(result: SeedResult, evidence: { seed: BeliefRef; reads: TraceRef[] }[]): SeedResult {
     const reads = evidence.find(({ seed }) => Bun.deepEquals(seed, result.seed))?.reads ?? []
-    return result.status === SeedStatus.Covered
-      ? { ...result, outputs: result.outputs.map(output => ({ ...output, reads })) }
-      : result
+    if (result.status === SeedStatus.Unresolved) return result
+    const outputs = result.outputs.map(output => ({ ...output, reads }))
+    return { ...result, outputs, ...(result.basis && { reads }) }
   }
 }
 

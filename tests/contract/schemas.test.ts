@@ -14,6 +14,7 @@ const intent = { target: { outputIndex: 0 }, question: "Is this intended?", reas
 const question = { type: "review", intent, reads: [] }
 const aboutRef = { type: "review", intent: { ...intent, target: { ref } }, basis, reads: [trace] }
 const covered = (...outputs: object[]) => ({ seed: ref, status: "covered", outputs })
+const decided = { ...covered(), basis, reads: [trace] }
 const unresolved = { seed: ref, status: "unresolved", reason: "Out of budget", outputs: [] }
 const record = { operationId: "op-1", results: [covered(inferred, question)] }
 const asksOnly = { operationId: "op-1", results: [covered(aboutRef)] }
@@ -272,10 +273,17 @@ const cases: Record<string, Case> = {
       "a question before its inference": covered({ ...question, intent: { ...intent, target: { outputIndex: 1 } } }, inferred),
       "a question about an existing Belief": covered(aboutRef),
       "a question that adds its own basis": covered(inferred, { ...question, basis }),
+      "no finding, with the evidence for it": decided,
       unresolved,
     },
     malformed: {
       "an unresolved seed with an output": [{ ...unresolved, outputs: [inferred] }, "an unresolved seed cannot have outputs"],
+      "an unresolved seed with a basis": [{ ...unresolved, basis, reads: [trace] }, "basis"],
+      "a decision without its reads": [{ ...decided, reads: undefined }, "together"],
+      "a decision without its basis": [{ ...decided, basis: undefined }, "together"],
+      "a decision that cites nothing": [{ ...decided, basis: { ...basis, source_refs: [] } }, "must cite a source or a premise"],
+      "a decision without a rationale": [{ ...decided, basis: { ...basis, reason: "" } }, "reason"],
+      "an output beside evidence for the whole result": [{ ...decided, outputs: [inferred] }, "outputs carry their own evidence"],
       "an unresolved seed without a reason": [{ ...unresolved, reason: undefined }, "reason"],
       "an observation as an output": [covered({ ...inferred, draft: draft() }), "must be an inferred Belief"],
       "an index out of range": [covered(inferred, { ...question, intent: { ...intent, target: { outputIndex: 2 } } }), BOUND],

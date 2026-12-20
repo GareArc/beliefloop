@@ -52,7 +52,7 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
           throw new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
         }
         const parsed = JudgmentRecord.safeParse({ ...judgment, operationId: taskId })
-        const problem = parsed.success ? findJudgmentProblem(unit, parsed.data, returned) : parsed.error.message
+        const problem = parsed.success ? findJudgmentProblem(unit, parsed.data, { actor: actor.kind, returned }) : parsed.error.message
         if (!parsed.success || problem) throw new OperationError(OperationErrorCode.InvalidInput, problem!)
         if (this.judgments.has(taskId)) {
           throw new OperationError(OperationErrorCode.AlreadyDecided, "This operation already has a judgment")

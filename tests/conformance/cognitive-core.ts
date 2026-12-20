@@ -334,6 +334,10 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
         if (found.status !== ReadStatus.Ok) return found.status
         return [new TextDecoder().decode(found.value.bytes), found.value.complete]
       }
+      for (const ref of [{ source_id: "S-1" }, { source_id: "S-1", locator: "L2" }]) {
+        expect(await core.readSource(ref)).toMatchObject({ value: { ref, complete: true } })
+        expect(await core.readSource(ref, { maxBytes: 1 })).toMatchObject({ value: { ref, complete: false } })
+      }
       expect(await text("L2-L3")).toEqual(["two\nthree", true])
       expect(await text("L2-L3", 5)).toEqual(["two\nt", false])
       expect(await text("L4")).toBe(ReadStatus.NotFound)

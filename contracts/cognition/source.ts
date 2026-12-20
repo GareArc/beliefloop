@@ -20,6 +20,16 @@ export const SourceLocator = z
 export const SourceRef = z.strictObject({ source_id: Id, locator: SourceLocator.optional() })
 export type SourceRef = z.infer<typeof SourceRef>
 
+// Whether a complete read of `read` shows everything that `cited` names. A whole capture contains each of its lines, but
+// this cannot tell whether a cited line exists. Reading the cited range does: the reader answers `not_found`.
+export function covers(read: SourceRef, cited: SourceRef): boolean {
+  if (read.source_id !== cited.source_id) return false
+  if (read.locator === undefined) return true
+  const shown = parseLocator(read.locator)
+  const named = cited.locator === undefined ? null : parseLocator(cited.locator)
+  return shown !== null && named !== null && shown.start <= named.start && named.end <= shown.end
+}
+
 // The ID names this capture, not the upstream URL or its bytes. A changed upstream gets a new ID.
 export const Source = z.strictObject({
   id: Id,

@@ -1,9 +1,11 @@
 import { z } from "zod"
 import { ActorKind } from "./actor"
 import { Basis, BeliefDraft, beliefKey, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
+import { covers } from "./cognition/source"
 import type { ExecutionContext } from "./execution"
 import { type Commit, type Mutation, MutationType } from "./mutation"
 import { hasDuplicates, Id, Text, TraceRef, type ValueOf, Watermark } from "./primitives"
+import type { SourceRead } from "./read"
 
 // The input of one cognitive call. Seeds share a unit only to save work; each is its own investigation.
 // A unit is never stored as a record of its own, and `minWatermark` is only what Runtime waits for before the run.
@@ -56,10 +58,17 @@ export type JudgmentOutput = z.infer<typeof JudgmentOutput>
 export const SeedStatus = { Covered: "covered", Unresolved: "unresolved" } as const
 export type SeedStatus = ValueOf<typeof SeedStatus>
 
-// Covered without outputs means "no finding". Unresolved means the run never reached an answer.
+// Covered without outputs means "no finding". If that decision rests on evidence, the result carries its Basis and reads
+// itself. Outputs always carry their own. Unresolved means the run never reached an answer.
 export const SeedResult = z.discriminatedUnion("status", [
   z
-    .strictObject({ seed: BeliefRef, status: z.literal(SeedStatus.Covered), outputs: z.array(JudgmentOutput) })
+    .strictObject({
+      seed: BeliefRef,
+      status: z.literal(SeedStatus.Covered),
+      outputs: z.array(JudgmentOutput),
+      basis: Basis.optional(),
+      reads: z.array(TraceRef).optional(),
+    })
     .refine(
       ({ outputs }) =>
         outputs.every(output => {
@@ -70,7 +79,15 @@ export const SeedResult = z.discriminatedUnion("status", [
             : outputs[target.outputIndex]?.type === OutputType.Inferred
         }),
       { path: ["outputs"], error: "a question must cite its own basis or target an inference of the same seed" },
-    ),
+    )
+    .refine(({ basis, reads }) => (basis === undefined) === (reads === undefined), {
+      path: ["basis"],
+      error: "a decision needs its basis and its reads together",
+    })
+    .refine(({ basis, outputs }) => basis === undefined || outputs.length === 0, {
+      path: ["basis"],
+      error: "outputs carry their own evidence",
+    }),
   z.strictObject({
     seed: BeliefRef,
     status: z.literal(SeedStatus.Unresolved),
@@ -159,41 +176,65 @@ export function findSeedGaps(requested: BeliefRef[], answered: BeliefRef[]) {
 export const JUDGING_ROLES: ReadonlySet<ActorKind> = new Set([ActorKind.Investigator, ActorKind.Skeptic])
 
 // What one recorded read returned. `candidates` came from a search, which gives references without their content.
-// `beliefs` and `sourceIds` were opened.
-export type ReturnedReferences = { candidates: BeliefRef[]; beliefs: BeliefRef[]; sourceIds: Id[] }
+// `beliefs` and `sources` were opened.
+export type ReturnedReferences = {
+  candidates: BeliefRef[]
+  beliefs: { ref: BeliefRef; kind: BeliefKind }[]
+  sources: Pick<SourceRead, "ref" | "complete">[]
+}
+
+// The trusted side of the check. `returned` looks a read up in this run and gives null if the run has none there.
+export type JudgingRun = { actor: ActorKind; returned: (read: TraceRef) => ReturnedReferences | null }
+
+// Everything in one result that rests on evidence. `about` is an existing Belief that a question is about.
+type Binding = { basis?: Basis; about?: BeliefRef; reads: TraceRef[] }
+
+function bindingsOf(result: SeedResult): Binding[] {
+  if (result.status === SeedStatus.Unresolved) return []
+  const { basis, reads = [], outputs } = result
+  const ofOutputs = outputs.map((output): Binding => {
+    if (output.type === OutputType.Inferred) return { basis: output.draft.basis, reads: output.reads }
+    const { target } = output.intent
+    return { basis: output.basis, about: "ref" in target ? target.ref : undefined, reads: output.reads }
+  })
+  return [{ basis, reads }, ...ofOutputs]
+}
 
 // Says why a judgment may not be recorded for this unit. It checks what the judgment alone cannot show: that it
-// answers exactly the seeds of the unit, and that the reads of each output opened everything the output names. A
-// search hit alone is not evidence. `returned` looks a read up in this run and gives null if the run has none there.
-// Reads carry no seed. An output that uses what was read for another seed has to list that read as its own.
+// answers exactly the seeds of the unit, that the reads of each output or decision opened everything it names, and that
+// a Skeptic kept to its own rules.
+// - A search hit alone is not evidence.
+// - One complete read must show a cited range. A read that was cut supports no citation, because the record does not
+//   say where it was cut.
+// - Reads carry no seed. An output that uses what was read for another seed has to list that read as its own.
 export function findJudgmentProblem(
   unit: CognitiveWorkUnit,
   judgment: Judgment,
-  returned: (read: TraceRef) => ReturnedReferences | null,
+  { actor, returned }: JudgingRun,
 ): string | null {
   const gaps = findSeedGaps(unit.seeds, judgment.results.map(({ seed }) => seed))
   for (const [gap, seeds] of Object.entries(gaps)) {
     if (seeds.length > 0) return `${gap} seeds: ${seeds.map(beliefKey).join(", ")}`
   }
-  for (const output of judgment.results.flatMap(({ outputs }) => outputs)) {
-    const found = output.reads.map(returned)
-    if (found.includes(null)) return "an output names a read that this run did not make"
-    const beliefs = new Set(found.flatMap(read => read?.beliefs.map(beliefKey) ?? []))
-    const sourceIds = new Set(found.flatMap(read => read?.sourceIds ?? []))
-    const basis = output.type === OutputType.Inferred ? output.draft.basis : output.basis
-    const target = output.type === OutputType.Review && "ref" in output.intent.target ? [output.intent.target.ref] : []
-    const unread = [...(basis?.premise_refs ?? []), ...target].find(ref => !beliefs.has(beliefKey(ref)))
-    if (unread) return `an output names ${beliefKey(unread)}, which none of its reads opened`
-    const unseen = basis?.source_refs.find(ref => !sourceIds.has(ref.source_id))
-    if (unseen) return `an output cites ${unseen.source_id}, which none of its reads opened`
+  const kinds = new Map<string, BeliefKind>()
+  for (const { basis, about, reads } of judgment.results.flatMap(bindingsOf)) {
+    const found = reads.map(returned).filter(read => read !== null)
+    if (found.length < reads.length) return "names a read that this run did not make"
+    const opened = new Map(found.flatMap(({ beliefs }) => beliefs.map(({ ref, kind }) => [beliefKey(ref), kind])))
+    const unread = [...(basis?.premise_refs ?? []), ...(about ? [about] : [])].find(ref => !opened.has(beliefKey(ref)))
+    if (unread) return `names ${beliefKey(unread)}, which none of its reads opened`
+    const shown = found.flatMap(({ sources }) => sources.filter(({ complete }) => complete))
+    const unseen = basis?.source_refs.find(cited => !shown.some(({ ref }) => covers(ref, cited)))
+    if (unseen) return `cites ${unseen.source_id} ${unseen.locator ?? "as a whole"}, which none of its reads fully showed`
+    for (const [key, kind] of opened) kinds.set(key, kind)
   }
-  return null
+  return actor === ActorKind.Skeptic ? findSkepticProblem(judgment, kinds) : null
 }
 
 const SKEPTIC_PREMISES = 2
 
-// Says why a Skeptic's judgment must be rejected. M4 calls it before recording. `read` holds the kind of every
-// revision that the run really read, taken from its calls and never from the model.
+// Says why a Skeptic may not record a judgment: it can only ask on the board, and only about a tension between two
+// facts. `read` holds the kind of every revision that the run opened, taken from its calls and never from the model.
 export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string, BeliefKind>): string | null {
   for (const { outputs } of judgment.results) {
     const targets = outputs.map(output => (output.type === OutputType.Review ? output.intent.target : null))
@@ -204,14 +245,15 @@ export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string,
       if (!asked) return "must ask a question about every Belief it creates"
     }
   }
-  for (const { position, output } of outputsOf(judgment, OutputType.Review)) {
-    if (output.intent.delivery !== ReviewDelivery.Board) return "can ask only on the board"
+  const questions = outputsOf(judgment, OutputType.Review)
+  if (questions.some(({ output }) => output.intent.delivery !== ReviewDelivery.Board)) return "can ask only on the board"
+  for (const { position } of [...outputsOf(judgment, OutputType.Inferred), ...questions]) {
     const factual = evidenceOf(judgment, position).basis.premise_refs.filter(ref => {
       const kind = read.get(beliefKey(ref))
       return kind === BeliefKind.Observed || kind === BeliefKind.Asserted
     })
     if (new Set(factual.map(ref => ref.belief_id)).size < SKEPTIC_PREMISES) {
-      return "must rest each question on two distinct Observed or Asserted Beliefs that it read"
+      return "must rest every output on two distinct Observed or Asserted Beliefs that it read"
     }
   }
   return null

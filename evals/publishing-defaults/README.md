@@ -16,7 +16,9 @@ One group with three isolated worlds. The control gets no reply, A gets `enterpr
 
 `incoming` is an Enterprise entry point that publishes as restricted. B must ask about it, because the reply says public. A must not. Both must rest on the reply and on the incoming change. Nobody has stated the intent in the control, so its decision is only recorded. If it asks, the question must rest on the incoming change.
 
-`checkWorld` sees only which exact revisions were read and adopted. Read the adopted claims that it returns, and judge whether they were applied in the right scope. A run that says nothing shows no adoption, so A passes only if the run records an inference that rests on the reply.
+A does not need a new Belief. The run can find nothing and give the evidence for that decision, or it can record an inference. Both count if they rest on the reply and on the incoming change. A run that finds nothing and gives no evidence shows no adoption, so it fails.
+
+`checkWorld` sees only which exact revisions were read and adopted. Compare the adopted claims and the written reasons that it returns, and judge whether the reply was applied in the right scope.
 
 ## Other cases
 

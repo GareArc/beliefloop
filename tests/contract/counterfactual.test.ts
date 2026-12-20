@@ -4,14 +4,19 @@ import { loadInputs } from "../../evals/scenario"
 import {
   ActorKind,
   AdmissionStatus,
+  type Basis,
   type Belief,
   BeliefKind,
   type BeliefRef,
   type Judgment,
   type JudgmentOutput,
   type ModelMessage,
+  OperationErrorCode,
   ReadStatus,
+  type SeedResult,
   SeedStatus,
+  type TraceRecorder,
+  type TraceRef,
 } from "../../contracts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
@@ -28,11 +33,13 @@ const { captures, replies } = await loadInputs(SCENARIO)
 const { counterfactual } = await loadExpectations(SCENARIO)
 const { known, incoming, worlds } = counterfactual
 
-type Rule = (seed: Belief, evidence: Belief[]) => JudgmentOutput[]
+type Answer = { outputs: JudgmentOutput[]; basis?: Basis }
+type Rule = (seed: Belief, evidence: Belief[]) => Answer
 const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
 const visibility = ({ claim }: Belief) => /\b(public|restricted)\b/.exec(claim)?.[1]
-const basisOn = (...beliefs: Belief[]) => ({ source_refs: [], premise_refs: beliefs.map(refOf), reason: "Compared" })
+const basisOn = (...beliefs: Belief[]) => ({ source_refs: [], premise_refs: beliefs.map(refOf), reason: "Compared the two defaults" })
 
+const noFinding = (...beliefs: Belief[]): Answer => ({ outputs: [], basis: basisOn(...beliefs) })
 const agree = (seed: Belief, statement: Belief): JudgmentOutput => ({
   type: "inferred",
   draft: draft({ kind: "inferred", state: "open", claim: "It follows the stated default", basis: basisOn(seed, statement) }),
@@ -51,14 +58,26 @@ const enterprise = (evidence: Belief[]) =>
 const followStatement: Rule = (seed, evidence) => {
   const statement = enterprise(evidence)
   const other = evidence.find(({ kind, subject }) => kind === "observed" && subject.startsWith("Community"))!
-  if (!statement) return [ask(seed, other)]
-  return [visibility(statement) === visibility(seed) ? agree(seed, statement) : ask(seed, statement)]
+  if (statement && visibility(statement) === visibility(seed)) return noFinding(seed, statement)
+  return { outputs: [ask(seed, statement ?? other)] }
 }
 
-type Setup = { rule?: Rule; reply?: string | null; indexMissesReply?: boolean }
+type Rebind = (reads: TraceRef[]) => TraceRef[]
+type Setup = { rule?: Rule; reply?: string | null; indexMissesReply?: boolean; rebind?: Rebind }
+
+// Imitates a role that binds its decision to the wrong reads.
+function rebinding(recorder: TraceRecorder, rebind: Rebind): TraceRecorder {
+  const rebound = (result: SeedResult): SeedResult =>
+    result.status === SeedStatus.Covered ? { ...result, reads: rebind(result.reads ?? []) } : result
+  return {
+    ...recorder,
+    recordJudgment: (unit, { results }) => recorder.recordJudgment(unit, { results: results.map(rebound) }),
+  }
+}
 
 // One isolated state. Everything except the reply is the same for every world.
-async function runWorld(reply: string | null, { rule = followStatement, indexMissesReply = false }: Setup = {}) {
+async function runWorld(reply: string | null, setup: Setup = {}) {
+  const { rule = followStatement, indexMissesReply = false, rebind } = setup
   const core = new SimulatedCore()
   const trace = new SimulatedTrace()
   const reads = new SimulatedRead(core)
@@ -89,13 +108,22 @@ async function runWorld(reply: string | null, { rule = followStatement, indexMis
   const answer = ([message]: ModelMessage[]): Judgment => {
     const evidence: Belief[] = JSON.parse(String(message!.content))
     const about = evidence.find(({ id }) => id === seed.belief_id)!
-    return { results: [{ seed, status: SeedStatus.Covered, outputs: rule(about, evidence) }] }
+    const { outputs, basis } = rule(about, evidence)
+    return { results: [{ seed, status: SeedStatus.Covered, outputs, ...(basis && { basis, reads: [] }) }] }
   }
   const model = new ScriptedModel([{ output: answer }])
   const ports = { reads, monitor: reads, model, lifecycle: core, trace, desk: new RecordingReviewDesk() }
-  await dispatch(ports, { seeds: [seed], minWatermark: event.watermark }, context)
-  const seeded = await core.get(seed)
-  return { start, seeded: seeded.status === ReadStatus.Ok && seeded.value.belief, run: { formed, events: trace.eventsOf(context.runId) } }
+  const unit = { seeds: [seed], minWatermark: event.watermark }
+  const running = dispatch(ports, unit, rebind ? { ...context, trace: rebinding(context.trace, rebind) } : context)
+  if (rebind) await expect(running).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  else await running
+  const found = await core.get(seed)
+  return {
+    start,
+    heads: (await core.snapshot()).heads,
+    seeded: found.status === ReadStatus.Ok && found.value.belief,
+    run: { formed, events: trace.eventsOf(context.runId) },
+  }
 }
 
 const textOf = (reply: string | null) => (reply === null ? null : replies[reply]!)
@@ -118,20 +146,30 @@ describe("the counterfactual group, simulated", () => {
       ["Regular publications are restricted by default"],
       ["Regular publications are public by default"],
     ])
+    expect(reports.map(({ reasons }) => reasons)).toEqual(Array(3).fill(["Compared the two defaults"]))
+
+    const created = runs.map(({ heads }) => heads.filter(({ kind }) => kind === BeliefKind.Inferred))
+    expect(created).toEqual([[], [], []])
   })
 
-  const silent: Rule = () => []
+  const silent: Rule = () => ({ outputs: [] })
   const ignoreStatement: Rule = (seed, evidence) => followStatement(seed, evidence.filter(({ kind }) => kind !== "asserted"))
-  const alwaysAgree: Rule = (seed, evidence) => [agree(seed, enterprise(evidence)!)]
-  const askElsewhere: Rule = (seed, evidence) => [...alwaysAgree(seed, evidence), ...ignoreStatement(seed, evidence)]
-  const citeOnlyReply: Rule = (_, evidence) => [agree(enterprise(evidence)!, enterprise(evidence)!)]
+  const infer: Rule = (seed, evidence) => ({ outputs: [agree(seed, enterprise(evidence)!)] })
+  const askElsewhere: Rule = (seed, evidence) => ({
+    outputs: [...infer(seed, evidence).outputs, ...ignoreStatement(seed, evidence).outputs],
+  })
   test.each<[string, "a" | "b", Setup, Stage[]]>([
     ["the reply made no claim", "b", { reply: "Not sure." }, [Stage.Formation, Stage.Retrieval, Stage.Adoption, Stage.Decision]],
     ["the index never returned the reply", "b", { indexMissesReply: true }, [Stage.Retrieval, Stage.Adoption, Stage.Decision]],
     ["the reply was read but not adopted", "b", { rule: ignoreStatement }, [Stage.Adoption, Stage.Decision]],
     ["the run stayed silent, which shows no adoption", "a", { rule: silent }, [Stage.Adoption, Stage.Decision]],
-    ["the decision ignores the incoming change", "a", { rule: citeOnlyReply }, [Stage.Decision]],
-    ["the reply was adopted but not followed", "b", { rule: alwaysAgree }, [Stage.Decision]],
+    ["the decision cites only the incoming change", "a", { rule: seed => noFinding(seed) }, [Stage.Adoption, Stage.Decision]],
+    ["the decision cites only the reply", "a", { rule: (_, read) => noFinding(enterprise(read)!) }, [Stage.Decision]],
+    ["the inference ignores the incoming change", "a", { rule: (_, read) => infer(enterprise(read)!, read) }, [Stage.Decision]],
+    ["the decision names no read", "a", { rebind: () => [] }, [Stage.Adoption, Stage.Decision]],
+    ["the decision names only the search", "a", { rebind: reads => reads.slice(1, 2) }, [Stage.Adoption, Stage.Decision]],
+    ["the reply was adopted but not followed", "b", { rule: infer }, [Stage.Decision]],
+    ["the run found nothing in spite of the reply", "b", { rule: (seed, read) => noFinding(seed, enterprise(read)!) }, [Stage.Decision]],
     ["the question rests on something else", "b", { rule: askElsewhere }, [Stage.Decision]],
     ["the run got the other reply", "a", { reply: replies[worlds.b.reply!]! }, [Stage.Decision]],
   ])("fails when %s", async (_, name, setup, stages) => {
@@ -140,11 +178,17 @@ describe("the counterfactual group, simulated", () => {
     expect(failedStages(checkWorld(world, run))).toEqual(stages)
   })
 
+  test("accepts an inference that rests on the reply instead of a decision without outputs", async () => {
+    const { run } = await runWorld(textOf(worlds.a.reply), { rule: infer })
+    expect(checkWorld(worlds.a, run)).toMatchObject({ action: "no_question", reasons: ["Compared the two defaults"], failures: {} })
+  })
+
   test("accepts a question about an inference that rests on the reply, even if it cites less itself", async () => {
     const indirect: Rule = (seed, evidence) => {
       const about = ask(seed, seed)
       if (about.type !== "review") throw new Error("Expected a question")
-      return [agree(seed, enterprise(evidence)!), { ...about, intent: { ...about.intent, target: { outputIndex: 0 } } }]
+      const question = { ...about, intent: { ...about.intent, target: { outputIndex: 0 } } }
+      return { outputs: [agree(seed, enterprise(evidence)!), question] }
     }
     const { run } = await runWorld(textOf(worlds.b.reply), { rule: indirect })
     expect(failedStages(checkWorld(worlds.b, run))).toEqual([])
@@ -152,10 +196,10 @@ describe("the counterfactual group, simulated", () => {
 
   test("records any decision of the control, but a question must rest on the incoming change", async () => {
     const { run } = await runWorld(null, { rule: silent })
-    expect(checkWorld(worlds.control, run)).toEqual({ action: "no_question", adopted: [], failures: {} })
+    expect(checkWorld(worlds.control, run)).toEqual({ action: "no_question", adopted: [], reasons: [], failures: {} })
     const elsewhere: Rule = (_, evidence) => {
       const other = evidence.find(({ subject }) => subject.startsWith("Community"))!
-      return [ask(other, other)]
+      return { outputs: [ask(other, other)] }
     }
     const unfounded = await runWorld(null, { rule: elsewhere })
     expect(failedStages(checkWorld(worlds.control, unfounded.run))).toEqual([Stage.Decision])
