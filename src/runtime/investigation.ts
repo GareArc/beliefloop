@@ -88,6 +88,8 @@ export function createInvestigation(ports: InvestigationPorts) {
     await tracedCall(context.trace, "projection.wait", { minWatermark, waitMs }, () =>
       ports.monitor.waitFor(minWatermark, waitMs, context.signal),
     )
+    // An Investigator that only listens for the abort would not notice one that came before it began.
+    context.signal.throwIfAborted()
     await ports.investigator.investigate(unit, context)
     const decision = await findDecision(context)
     if (decision) return decision

@@ -54,8 +54,9 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
     await app.investigations?.runtime.stop()
-    // Without waiting for open requests, which could last forever.
-    await server.stop(true)
+    // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
+    // forever, so nothing waits for it.
+    server.stop(true).catch(() => {})
     return ExitCode.Done
   },
 

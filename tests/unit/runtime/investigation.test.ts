@@ -43,11 +43,12 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   const waits: unknown[][] = []
   const commit: LifecycleManager["commit"] = async (...input) => (commits.push(input), written)
   let investigate: Investigate = async () => {}
+  const during = { wait: () => {} }
   const investigation = createInvestigation({
     runner: createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
     investigator: { investigate: async (_, context) => (await investigate(context)) as never },
     finishJudgment: createFinishJudgment({ lifecycle: { commit }, desk }),
-    monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), PROGRESS) },
+    monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), during.wait(), PROGRESS) },
     traces: store,
     reader: {
       async findJudgment(operationId) {
@@ -65,7 +66,7 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   }
   const eventsOf = async () =>
     (await Promise.all((await store.runsOf("task-1")).map(runId => store.findRun(runId)))).flatMap(run => run!.events)
-  return { attempt, commits, waits, desk, store, eventsOf }
+  return { attempt, during, commits, waits, desk, store, eventsOf }
 }
 
 // Records that the Belief was read, and then one inference about it.
@@ -97,6 +98,19 @@ test("the wait for the projections happens once, and its answer is in Trace even
   expect(waits).toEqual([[7, 50]])
   const ended = (await eventsOf()).find(({ name }) => name === TraceEventName.CallEnded)
   expect(ended!.data).toMatchObject({ output: PROGRESS, failure: null })
+})
+
+test("a stop during the wait for the projections starts no Investigator", async () => {
+  const { attempt, during, waits } = setUp()
+  const stop = new AbortController()
+  during.wait = () => stop.abort()
+  let started = false
+  const stopped = attempt(async context => {
+    started = true
+    return decide(context)
+  }, { stop: stop.signal })
+  await expect(stopped).rejects.toMatchObject({ code: OperationErrorCode.Cancelled })
+  expect({ waits: waits.length, started }).toEqual({ waits: 1, started: false })
 })
 
 test("calls without an end or a usage take one call each, and a local model takes nothing", async () => {
