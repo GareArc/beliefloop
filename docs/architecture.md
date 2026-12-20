@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.5; approved contract-first architecture baseline. Startup, migrations, readiness, the [shared contracts](../contracts/index.ts) and the PostgreSQL stores of M1 are implemented. Lifecycle and the other domain modules are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
+**Status: POC product baseline v0.5; approved contract-first architecture baseline. Startup, migrations, readiness, the [shared contracts](../contracts/index.ts), the PostgreSQL stores of M1 and the [trace module](../src/modules/trace/index.ts) (M8) are implemented. Lifecycle and the other domain modules are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
 
 ![Architecture](../assets/brand/architecture.svg)
 
