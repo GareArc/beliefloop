@@ -74,6 +74,7 @@ export const SeedOutcome = z
   )
 export type SeedOutcome = z.infer<typeof SeedOutcome>
 
+// Both roles reject with OperationError when they cannot finish, including `conflict` and `behind`.
 export interface Investigator {
   investigate(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<SeedOutcome[]>
 }

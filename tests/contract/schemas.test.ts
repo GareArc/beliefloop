@@ -51,7 +51,7 @@ const cases: Record<string, Case> = {
     malformed: {
       "unprefixed hash": [{ ...prepared("S-1", "a").source, content_hash: "ab12" }, "content_hash"],
       "missing coverage": [{ ...prepared("S-1", "a").source, coverage: " " }, "coverage"],
-      "missing access label": [{ ...prepared("S-1", "a").source, access_label: undefined }, "access_label"],
+      "no access label": [{ ...prepared("S-1", "a").source, access_labels: [] }, "must name an audience"],
       "storage path": [{ ...prepared("S-1", "a").source, bucket: "raw" }, "bucket"],
     },
   },
@@ -207,9 +207,13 @@ const cases: Record<string, Case> = {
   },
   InvocationContext: {
     schema: contracts.InvocationContext,
-    valid: { complete: invocation },
+    valid: {
+      complete: invocation,
+      "nothing left to spend": { ...invocation, budget: { maxTokens: 0, maxModelCalls: 0, timeoutMs: 1000 } },
+    },
     malformed: {
-      "unlimited budget": [{ ...invocation, budget: { ...invocation.budget, maxTokens: 0 } }, "maxTokens"],
+      "negative budget": [{ ...invocation, budget: { ...invocation.budget, maxTokens: -1 } }, "maxTokens"],
+      "no deadline": [{ ...invocation, budget: { ...invocation.budget, timeoutMs: undefined } }, "timeoutMs"],
       "unknown actor": [
         { ...invocation, authorization: { ...authorization("dream"), actor: { kind: "admin", id: "a" } } },
         "kind",
@@ -241,6 +245,26 @@ const cases: Record<string, Case> = {
         { runId: "run-1", model: "vendor/model", calls: 2, usage: null, estimatedCost: 0.1 },
         "must be omitted when usage is unknown",
       ],
+    },
+  },
+  ModelCharge: {
+    schema: contracts.ModelCharge,
+    valid: { priced: { model: "vendor/model", usage, estimatedCost: 0.001 } },
+    malformed: {
+      "cost of unknown usage": [
+        { model: "vendor/model", usage: null, estimatedCost: 0.1 },
+        "must be omitted when usage is unknown",
+      ],
+    },
+  },
+  "run.ended": {
+    schema: contracts.TRACE_EVENT_DATA["run.ended"],
+    valid: {
+      completed: { status: "completed", failure: null },
+      deferred: { status: "failed", failure: { code: "behind", message: "Index is at 99 of 100", retryable: true } },
+    },
+    malformed: {
+      "failure without a cause": [{ status: "failed", failure: null }, "exactly when the run did not complete"],
     },
   },
   Judgment: {

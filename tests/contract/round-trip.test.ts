@@ -19,6 +19,7 @@ import {
   type ModelGateway,
   MutationStatus,
   MutationType,
+  OperationError,
   OperationErrorCode,
   type PreparedIngestion,
   type PreparedSource,
@@ -124,6 +125,9 @@ function createInvestigator(ports: {
         mutations,
       }
       const written = mutations.length ? await ports.lifecycle.commit(batch, context.authorization) : null
+      if (written?.status === MutationStatus.Conflict) {
+        throw new OperationError(OperationErrorCode.Conflict, "A target moved")
+      }
       if (written && written.status !== MutationStatus.Committed) throw new Error(written.status)
       const publication = { operationId: context.taskId, judgment: trace, reviews, commit: written?.commit ?? null }
       if (reviews.length) await ports.desk.publish(publication, context.authorization)
@@ -135,6 +139,9 @@ function createInvestigator(ports: {
     const reads = traceReads(ports.reads, context.trace)
     const bound = { ...context, minWatermark: unit.minWatermark }
     const found = await reads.search({ text: "default visibility publication" }, bound)
+    if (found.result.status === ReadStatus.Behind) {
+      throw new OperationError(OperationErrorCode.Behind, "The index has not caught up")
+    }
     if (found.result.status !== ReadStatus.Ok) throw new Error(found.result.status)
     roundTrip(SearchResult, found.result.value)
     const generated = await ports.model.generate(
@@ -196,6 +203,7 @@ async function arrange() {
   const attempt = (number: number, budget = {}) =>
     simulatedExecution({
       taskId: "investigate-1",
+      causes: ["admit-S-02"],
       authorization: authorization(ActorKind.Investigator),
       trace,
       attempt: number,
@@ -213,22 +221,22 @@ test("a synthetic source, draft, commit, read, judgment, review and reply pass t
   const seeds = await createInvestigator({ reads, model, lifecycle: core, trace, desk }).investigate(unit, context)
 
   expect(seeds).toMatchObject([{ seed: premises[1], status: SeedStatus.Covered }])
-  expect(context.allowance.remaining()).toEqual({ tokens: 14_900, modelCalls: 6 })
+  expect(context.allowance.remaining()).toEqual({ tokens: 15_000 - usage.totalTokens, modelCalls: 6 })
   const commit = (await core.findCommit("investigate-1", context.authorization))!
   const inference = commit.changes[0]!.after
-  const review = await desk.get("simulated-review-investigate-1-0", context.authorization)
-  if (review.status !== ReadStatus.Ok) throw new Error(review.status)
-  expect(review.value).toMatchObject({ target: inference, state: "open", delivery: "notify" })
-  roundTrip(Review, review.value)
+  const [review] = await desk.findByOperation("investigate-1", context.authorization)
+  if (!review) throw new Error("No Review was published")
+  expect(review).toMatchObject({ target: inference, state: "open", delivery: "notify" })
+  roundTrip(Review, review)
 
   const signal = {
     submissionId: "reply-1",
     author: { kind: ActorKind.Human, id: "ana" },
     content: reply,
-    reviewId: review.value.id,
-    target: review.value.target,
+    reviewId: review.id,
+    target: review.target,
   }
-  const intake = new ScriptedIntake(core, "demo-team", (_, source) =>
+  const intake = new ScriptedIntake(core, ["demo-team"], (_, source) =>
     ["Community", "Enterprise"].map(edition =>
       draft({
         subject: `${edition} publishing`,
@@ -256,6 +264,7 @@ test("a restart after the commit publishes the recorded judgment without another
   const model = new ScriptedModel([{ output: simulatedJudgment(premises) }])
   const interrupted: ReviewDesk = {
     get: desk.get.bind(desk),
+    findByOperation: desk.findByOperation.bind(desk),
     publish: () => Promise.reject(new Error("process stopped")),
   }
   const first = createInvestigator({ reads, model, lifecycle: core, trace, desk: interrupted })
@@ -263,20 +272,40 @@ test("a restart after the commit publishes the recorded judgment without another
 
   const noModel = new ScriptedModel([])
   const second = createInvestigator({ reads, model: noModel, lifecycle: core, trace, desk })
-  for (const number of [2, 3]) await second.investigate(unit, attempt(number))
+  const spent = { maxTokens: 0, maxModelCalls: 0 }
+  for (const number of [2, 3]) await second.investigate(unit, attempt(number, spent))
 
   expect((await core.snapshot("demo")).watermark).toBe(3)
-  expect(await desk.get("simulated-review-investigate-1-0", attempt(4).authorization)).toMatchObject({
-    value: { judgment: { runId: "simulated-run-investigate-1-1" } },
-  })
+  expect(await desk.findByOperation("investigate-1", attempt(4).authorization)).toMatchObject([
+    { judgment: { runId: "simulated-run-investigate-1-1" } },
+  ])
 })
 
 test("a lagging index defers the work instead of hiding the change", async () => {
   const { core, trace, reads, desk, unit, attempt } = await arrange()
   reads.holdAt(1)
   const investigator = createInvestigator({ reads, model: new ScriptedModel([]), lifecycle: core, trace, desk })
-  await expect(investigator.investigate(unit, attempt(1))).rejects.toThrow(ReadStatus.Behind)
+  await expect(investigator.investigate(unit, attempt(1))).rejects.toMatchObject({ code: OperationErrorCode.Behind })
   expect((await core.snapshot("demo")).watermark).toBe(2)
+})
+
+test("a moved target reports a conflict and publishes nothing", async () => {
+  const { core, trace, reads, desk, premises, unit, attempt } = await arrange()
+  const target = premises[0]!
+  const revise = (claim: string) => ({
+    type: MutationType.Revise,
+    target,
+    draft: { ...SIMULATED_DRAFTS["S-01"]!, claim },
+  })
+  const dream = authorization(ActorKind.Dream)
+  const edit = { operation_id: "dream-1", actor: dream.actor, root_id: "dream-1", cause_id: "dream-1" }
+  expect((await core.commit({ ...edit, mutations: [revise("Edited first")] }, dream)).status).toBe("committed")
+
+  const stale = { mutations: [revise("Edited late")], reviews: simulatedJudgment([]).reviews }
+  const investigator = createInvestigator({ reads, model: new ScriptedModel([{ output: stale }]), lifecycle: core, trace, desk })
+  await expect(investigator.investigate(unit, attempt(1))).rejects.toMatchObject({ code: OperationErrorCode.Conflict })
+  expect((await core.snapshot("demo")).watermark).toBe(3)
+  expect(await desk.findByOperation("investigate-1", attempt(1).authorization)).toEqual([])
 })
 
 test.each([

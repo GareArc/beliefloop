@@ -7,6 +7,7 @@ import {
   JsonValue,
   OperationError,
   OperationErrorCode,
+  type ReadContext,
   type RunAllowance,
   type RunBudget,
   TRACE_EVENT_DATA,
@@ -28,6 +29,12 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
     this.workspaces.set(runId, workspaceId)
     return {
       record: async ({ name, data, links = [] }) => {
+        if (name === TraceEventName.JudgmentRecorded) {
+          const { operationId } = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data).judgment
+          if (this.judgmentOf(operationId, workspaceId)) {
+            throw new OperationError(OperationErrorCode.AlreadyDecided, `${operationId} already has a judgment`)
+          }
+        }
         const sequence = this.events.filter(event => event.runId === runId).length
         const timestamp = new Date(Date.UTC(2026, 0, 1) + this.events.length * 1000).toISOString()
         this.events.push({ runId, sequence, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
@@ -37,8 +44,12 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
   }
 
   async findJudgment(operationId: Id, authorization: AuthorizationContext) {
+    return this.judgmentOf(operationId, authorization.workspaceId)
+  }
+
+  private judgmentOf(operationId: Id, workspaceId: Id) {
     for (const { runId, sequence, name, data } of this.events) {
-      if (name !== TraceEventName.JudgmentRecorded || this.workspaces.get(runId) !== authorization.workspaceId) continue
+      if (name !== TraceEventName.JudgmentRecorded || this.workspaces.get(runId) !== workspaceId) continue
       const recorded = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
       if (recorded.judgment.operationId === operationId) return { trace: { runId, sequence }, recorded }
     }
@@ -52,13 +63,19 @@ export function toJson(value: unknown): JsonValue {
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
+// Of the read context only the required watermark belongs in a trace.
+function recordable(argument: unknown): unknown {
+  const isContext = typeof argument === "object" && argument !== null && "authorization" in argument
+  return isContext ? { minWatermark: (argument as ReadContext).minWatermark } : argument
+}
+
 export function traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead {
-  let calls = 0
   const traced =
     <A extends unknown[], R>(operation: string, call: (...args: A) => Promise<R>) =>
     async (...args: A) => {
-      const callId = `read-${++calls}`
-      await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: toJson(args[0]) } })
+      const callId = crypto.randomUUID()
+      const input = toJson(args.map(recordable))
+      await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input } })
       const result = await call(...args)
       const data = { callId, output: toJson(result), failure: null }
       return { result, trace: await recorder.record({ name: TraceEventName.CallEnded, data }) }
@@ -77,13 +94,14 @@ export function simulatedExecution(options: {
   authorization: AuthorizationContext
   trace: SimulatedTrace
   attempt?: number
+  causes?: Id[]
   budget?: Partial<RunBudget>
   signal?: AbortSignal
 }): ExecutionContext {
-  const { taskId, authorization, trace, attempt = 1 } = options
+  const { taskId, authorization, trace, attempt = 1, causes = [] } = options
   const budget = { ...DEFAULT_BUDGET, ...options.budget }
   const runId = `simulated-run-${taskId}-${attempt}`
-  const invocation: InvocationContext = { taskId, rootId: taskId, causeId: taskId, causes: [], authorization, budget }
+  const invocation: InvocationContext = { taskId, rootId: taskId, causeId: taskId, causes, authorization, budget }
   return {
     ...invocation,
     runId,

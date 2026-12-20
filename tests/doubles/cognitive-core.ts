@@ -52,6 +52,7 @@ const forbidden = (reason: string) => new Rejection({ status: MutationStatus.For
 export const contentHash = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`
 
 const FIRST_INSTANT = Date.UTC(2026, 0, 1)
+const LINE_FEED = 10
 
 // SIMULATED. Keeps M1's stateful rules in memory so that consumers can start without PostgreSQL.
 // It proves nothing about locks, rollback or durability.
@@ -97,7 +98,7 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     const stored = this.workspace(authorization.workspaceId).sources.get(ref.source_id)
     const located = stored && locate(stored, ref)
     if (!located) return { status: ReadStatus.NotFound }
-    if (!canAccess(authorization, [stored.source.access_label])) return { status: ReadStatus.Forbidden }
+    if (!canAccess(authorization, stored.source.access_labels)) return { status: ReadStatus.Forbidden }
     const bytes = located.slice(0, options.maxBytes ?? located.length)
     return {
       status: ReadStatus.Ok,
@@ -132,7 +133,7 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
       const { source, bytes } = prepared
       if (sources.has(source.id)) throw invalid("snapshot ID already exists", "sources", index)
       if (contentHash(bytes) !== source.content_hash) throw invalid("hash does not match the bytes", "sources", index)
-      if (!canAccess(authorization, [source.access_label])) throw forbidden("access label is not granted")
+      if (!canAccess(authorization, source.access_labels)) throw forbidden("access label is not granted")
       sources.set(source.id, { source, bytes: bytes.slice() })
     }
 
@@ -235,12 +236,12 @@ function resolveBasis(
   scope: { sources: Map<Id, PreparedSource>; workspace: Workspace; authorization: AuthorizationContext },
 ): AccessLabel[] {
   const path = ["mutations", index, "draft", "basis"]
-  const fromSources = draft.basis.source_refs.map(ref => {
+  const fromSources = draft.basis.source_refs.flatMap(ref => {
     const stored = scope.sources.get(ref.source_id)
     if (!stored) throw invalid(`source ${ref.source_id} does not exist`, ...path, "source_refs")
-    if (!canAccess(scope.authorization, [stored.source.access_label])) throw forbidden("source is restricted")
+    if (!canAccess(scope.authorization, stored.source.access_labels)) throw forbidden("source is restricted")
     if (!locate(stored, ref)) throw invalid("locator is outside the capture", ...path, "source_refs")
-    return stored.source.access_label
+    return stored.source.access_labels
   })
   const fromPremises = draft.basis.premise_refs.flatMap(ref => {
     const premise = scope.workspace.revisions.get(beliefKey(ref))
@@ -255,7 +256,9 @@ function locate({ source, bytes }: PreparedSource, ref: SourceRef): Uint8Array |
   if (ref.locator === undefined) return bytes
   const range = parseLocator(ref.locator)
   if (!range || !source.media_type.startsWith("text/")) return null
-  const lines = new TextDecoder().decode(bytes).replace(/\n$/, "").split("\n")
-  if (range.end > lines.length) return null
-  return new TextEncoder().encode(lines.slice(range.start - 1, range.end).join("\n"))
+  const ends = [...bytes.entries()].filter(([, byte]) => byte === LINE_FEED).map(([index]) => index)
+  if (ends.at(-1) !== bytes.length - 1) ends.push(bytes.length)
+  if (range.end > ends.length) return null
+  const start = range.start === 1 ? 0 : ends[range.start - 2]! + 1
+  return bytes.slice(start, ends[range.end - 1])
 }

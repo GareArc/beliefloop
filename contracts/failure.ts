@@ -1,7 +1,13 @@
 import { z } from "zod"
 import { Text, type ValueOf } from "./primitives"
 
+// Two codes tell Runtime what to do next:
+// - conflict: a target moved, so this decision is stale. Reconsider it under a new task ID, never this one.
+// - behind: a required projection has not caught up. Defer the task without counting an attempt.
 export const OperationErrorCode = {
+  Conflict: "conflict",
+  Behind: "behind",
+  AlreadyDecided: "already_decided",
   Unavailable: "unavailable",
   Timeout: "timeout",
   MalformedOutput: "malformed_output",
@@ -16,6 +22,8 @@ export const OperationErrorCode = {
 export type OperationErrorCode = ValueOf<typeof OperationErrorCode>
 
 const TRANSIENT: ReadonlySet<OperationErrorCode> = new Set([
+  OperationErrorCode.Behind,
+  OperationErrorCode.AlreadyDecided,
   OperationErrorCode.Unavailable,
   OperationErrorCode.Timeout,
   OperationErrorCode.MalformedOutput,

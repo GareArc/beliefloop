@@ -4,6 +4,7 @@ import {
   type GenerationRequest,
   type GenerationResult,
   type ModelGateway,
+  type ModelMessage,
   type ModelUsage,
   OperationError,
   OperationErrorCode,
@@ -14,6 +15,7 @@ import {
 import { toJson } from "./execution"
 
 const MODEL = "simulated/scripted"
+const CHARACTERS_PER_TOKEN = 4
 
 export type ScriptedStep = { usage?: ModelUsage } & (
   | { output: unknown }
@@ -23,21 +25,20 @@ export type ScriptedStep = { usage?: ModelUsage } & (
 
 // SIMULATED. Plays back the steps a test wrote. It never reasons, so its output is not cognitive evidence.
 export class ScriptedModel implements ModelGateway {
-  private calls = 0
-
   constructor(private readonly steps: ScriptedStep[]) {}
 
   async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
-    if (context.signal.aborted) throw new OperationError(OperationErrorCode.Cancelled, "Run was cancelled")
-    const reservation = context.allowance.reserve(request.maxOutputTokens)
+    context.signal.throwIfAborted()
+    const { instructions, messages } = request
+    const input = toJson({ instructions, messages: messages.map(withoutProviderState) })
+    const estimate = Math.ceil(JSON.stringify(input).length / CHARACTERS_PER_TOKEN)
+    const reservation = context.allowance.reserve(estimate + request.maxOutputTokens)
     if (!reservation) throw new OperationError(OperationErrorCode.BudgetExhausted, "Call does not fit the allowance")
 
     const step = this.steps.shift()
     if (!step) throw new Error("ScriptedModel has no step left")
-    const callId = `model-${++this.calls}`
+    const callId = crypto.randomUUID()
     const usage = step.usage ?? null
-    const { instructions, messages } = request
-    const input = toJson({ instructions, messages })
     await context.trace.record({ name: TraceEventName.CallStarted, data: { callId, operation: "model.generate", input } })
     reservation.settle(usage)
 
@@ -63,6 +64,10 @@ export class ScriptedModel implements ModelGateway {
     if (!parsed.success) return fail(OperationErrorCode.MalformedOutput)
     return { type: "output", output: parsed.data, usage, trace: await succeed(step.output) }
   }
+}
+
+function withoutProviderState(message: ModelMessage): ModelMessage {
+  return message.role === "assistant" ? { ...message, providerState: undefined } : message
 }
 
 // SIMULATED. Hashes words into buckets. Equal words give equal vectors; meaning is not represented.

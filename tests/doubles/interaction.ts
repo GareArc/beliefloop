@@ -58,13 +58,19 @@ export class RecordingReviewDesk implements ReviewDesk {
     const target = await this.core.get(review.target, authorization)
     return target.status === ReadStatus.Ok ? { status: ReadStatus.Ok, value: review } : target
   }
+
+  async findByOperation(operationId: Id, authorization: AuthorizationContext): Promise<Review[]> {
+    const ids = [...this.reviews.values()].filter(review => review.operationId === operationId).map(({ id }) => id)
+    const outcomes = await Promise.all([...new Set(ids)].map(id => this.get(id, authorization)))
+    return outcomes.flatMap(outcome => (outcome.status === ReadStatus.Ok ? [outcome.value] : []))
+  }
 }
 
 // SIMULATED. The test supplies the drafts that a real Human Provider would extract from the reply.
 export class ScriptedIntake implements HumanSignalIntake {
   constructor(
     private readonly core: LifecycleManager,
-    private readonly accessLabel: Id,
+    private readonly accessLabels: Id[],
     private readonly extract: (signal: HumanSignal, source: SourceRef) => BeliefDraft[],
   ) {}
 
@@ -82,7 +88,7 @@ export class ScriptedIntake implements HumanSignalIntake {
       captured_at: "2026-01-01T00:00:00.000Z",
       origin: { location: `human-signal/${signal.submissionId}` },
       coverage: "The complete reply as submitted",
-      access_label: this.accessLabel,
+      access_labels: this.accessLabels,
     }
     const result = await this.core.commit(
       {

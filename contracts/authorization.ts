@@ -13,9 +13,12 @@ export type ActorKind = ValueOf<typeof ActorKind>
 export const ActorRef = z.strictObject({ kind: z.enum(ActorKind), id: Id })
 export type ActorRef = z.infer<typeof ActorRef>
 
-// Names one audience. A Source carries the label it was captured under.
+// Names one audience. A reader needs every label that a Source, Belief or run carries.
 export const AccessLabel = Id
 export type AccessLabel = z.infer<typeof AccessLabel>
+
+// Never empty: unlabelled material would be readable by everyone.
+export const AccessLabels = z.array(AccessLabel).min(1, "must name an audience")
 
 // Built only by trusted server wiring from a configured identity. Never accept one from a request or a model.
 export const AuthorizationContext = z.strictObject({

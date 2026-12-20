@@ -30,7 +30,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot rather than a Source revision; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
 
-**Access label.** Names one audience. A Source carries the label it was captured under, and a Belief needs the labels of every Source it rests on. Not the same as `scope`, which limits a claim. (§2.5, §10.2)
+**Access label.** Names one audience. A Source carries the labels it was captured under, and a Belief needs the labels of every Source it rests on. Not the same as `scope`, which limits a claim. (§2.5, §10.2)
 
 **Belief Space.** The logical store of all Beliefs, their revisions and their source references. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 

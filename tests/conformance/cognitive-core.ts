@@ -114,6 +114,16 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       await expectUntouched(core, 1)
     })
 
+    test("still returns the original commit after its target has moved on", async () => {
+      const { core, ref } = await admitted()
+      const revise = (revision: number) => ({ type: "revise" as const, target: { ...ref, revision }, draft: draft() })
+      const first = batch({ ...DREAM_WRITE, operation_id: "op-2", mutations: [revise(1)] })
+      const original = await core.commit(first, DREAM)
+      committed(await core.commit(batch({ ...DREAM_WRITE, operation_id: "op-3", mutations: [revise(2)] }), DREAM))
+      expect(await core.commit(first, DREAM)).toEqual(original)
+      await expectUntouched(core, 3)
+    })
+
     test.each<[string, Partial<MutationBatch>]>([
       ["a different draft", { mutations: [{ type: "create", draft: draft({ claim: "Something else" }) }] }],
       ["different bytes", { sources: [prepared("S-1", "visibility: restricted\n")] }],
@@ -128,6 +138,23 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
   })
 
   describe(`${name}: revisions`, () => {
+    test("returns changes in the order of the mutations, and publishes them in that order", async () => {
+      const { core, ref } = await admitted()
+      const infer = (claim: string) => {
+        const basis = { source_refs: [], premise_refs: [ref], reason: "Read first" }
+        return { type: "create" as const, draft: draft({ kind: "inferred", claim, basis }) }
+      }
+      const revise = { type: "revise" as const, target: ref, draft: draft({ claim: "second" }) }
+      const mutations = [infer("first"), revise, infer("third")]
+      const commit = committed(await core.commit(batch({ ...DREAM_WRITE, operation_id: "op-2", mutations }), DREAM))
+
+      expect(commit.changes.map(change => change.before)).toEqual([null, ref, null])
+      const claims = await Promise.all(commit.changes.map(change => core.get(change.after, DREAM)))
+      expect(claims).toMatchObject(["first", "second", "third"].map(claim => ({ value: { belief: { claim } } })))
+      const [entry] = await core.read({ workspaceId: "demo", after: 1, limit: 1 })
+      expect(entry?.revisions.map(({ belief }) => belief.claim)).toEqual(["first", "second", "third"])
+    })
+
     test("revises, then still returns the original revision and reports the head", async () => {
       const { core, ref } = await admitted()
       const claim = "Publications are restricted unless the caller chooses otherwise"
@@ -194,13 +221,40 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     test.each<[string, Partial<MutationBatch>, typeof PROVIDER]>([
       ["a batch that names another actor", { actor: DREAM.actor }, PROVIDER],
       ["captures attached by a role other than a Provider", { actor: DREAM.actor }, DREAM],
-      ["an observation created by the Investigator", { actor: INVESTIGATOR.actor, sources: undefined }, INVESTIGATOR],
-      ["a direct write by a person", { actor: authorization("human").actor, sources: undefined }, authorization("human")],
       ["a capture under a label that was not granted", {}, authorization("provider", { accessLabels: ["other-team"] })],
     ])("forbids %s", async (_, overrides, caller) => {
       const core = await createCore()
       expect((await core.commit(batch(overrides), caller)).status).toBe(MutationStatus.Forbidden)
       await expectUntouched(core, 0)
+    })
+
+    test.each([
+      ["an observation created by the Investigator", INVESTIGATOR],
+      ["a direct write by a person", authorization(ActorKind.Human)],
+      ["a Belief drawn from a stored source the caller cannot read", { ...PROVIDER, accessLabels: ["other-team"] }],
+    ])("forbids %s", async (_, caller) => {
+      const { core } = await admitted()
+      const write = batch({ operation_id: "op-2", actor: caller.actor, sources: undefined })
+      expect((await core.commit(write, caller)).status).toBe(MutationStatus.Forbidden)
+      await expectUntouched(core, 1)
+    })
+
+    test.each<["revise" | "retire"]>([["revise"], ["retire"]])("forbids a %s of a Belief the caller cannot read", async type => {
+      const { core, ref } = await admitted()
+      const caller = { ...DREAM, accessLabels: ["other-team"] }
+      const basis = { source_refs: [{ source_id: "S-2" }], premise_refs: [], reason: "Read elsewhere" }
+      const other = batch({
+        operation_id: "op-2",
+        sources: [prepared("S-2", "theirs", { access_labels: ["other-team"] })],
+        mutations: [{ type: "create", draft: draft({ basis }) }],
+      })
+      committed(await core.commit(other, { ...PROVIDER, accessLabels: ["other-team"] }))
+
+      const mutation =
+        type === "retire" ? { type, target: ref, reason: "Outdated" } : { type, target: ref, draft: draft({ basis }) }
+      const edit = batch({ ...DREAM_WRITE, operation_id: "op-3", mutations: [mutation] })
+      expect((await core.commit(edit, caller)).status).toBe(MutationStatus.Forbidden)
+      await expectUntouched(core, 2)
     })
 
     test("forbids a Provider edit", async () => {
@@ -217,7 +271,7 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       const open = committed(await core.commit(batch(), PROVIDER)).changes[0]!.after
       const secret = batch({
         operation_id: "op-2",
-        sources: [prepared("S-2", "secret", { access_label: "other-team" })],
+        sources: [prepared("S-2", "secret", { access_labels: ["other-team"] })],
         mutations: [
           { type: "create", draft: draft({ basis: { source_refs: [{ source_id: "S-2" }], premise_refs: [], reason: "Read" } }) },
         ],
@@ -236,6 +290,11 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       expect(await core.get(inferred, both)).toMatchObject({ value: { access_labels: [LABEL, "other-team"] } })
       expect((await core.get(inferred, INVESTIGATOR)).status).toBe(ReadStatus.Forbidden)
       expect((await core.readSource({ source_id: "S-2" }, INVESTIGATOR)).status).toBe(ReadStatus.Forbidden)
+
+      const retire = { type: "retire" as const, target: inferred, reason: "Explained" }
+      const cleanup = { ...DREAM_WRITE, operation_id: "op-4", mutations: [retire] }
+      committed(await core.commit(batch(cleanup), { ...DREAM, accessLabels: both.accessLabels }))
+      expect((await core.get({ ...inferred, revision: 2 }, INVESTIGATOR)).status).toBe(ReadStatus.Forbidden)
     })
 
     test("keeps workspaces apart", async () => {
@@ -259,6 +318,16 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       expect(await text("L2-L3")).toEqual(["two\nthree", true])
       expect(await text("L2-L3", 5)).toEqual(["two\nt", false])
       expect(await text("L4")).toBe(ReadStatus.NotFound)
+    })
+
+    test("returns located bytes unchanged when they are not UTF-8", async () => {
+      const core = await createCore()
+      const bytes = new Uint8Array([97, 10, 0xe9, 13, 10, 98])
+      const { source } = prepared("S-1", "")
+      const latin = { ...source, media_type: "text/plain;charset=latin1", content_hash: `sha256:${await digest(bytes)}` }
+      committed(await core.commit(batch({ sources: [{ source: latin, bytes }] }), PROVIDER))
+      const read = await core.readSource({ source_id: "S-1", locator: "L2" }, PROVIDER)
+      expect(read.status === ReadStatus.Ok && [...read.value.bytes]).toEqual([0xe9, 13])
     })
 
     test("replays commits in order with their content, and snapshots every head", async () => {

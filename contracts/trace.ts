@@ -5,7 +5,7 @@ import { Source, SourceRef } from "./cognition/source"
 import { InvocationContext } from "./execution"
 import { OperationFailure } from "./failure"
 import { JudgmentRecord, SeedOutcome } from "./judgment"
-import { ModelCharge } from "./model"
+import { ModelCharge, type RunUsage } from "./model"
 import { Commit } from "./mutation"
 import { hasDuplicates, Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import type { CognitiveRead } from "./read"
@@ -57,7 +57,7 @@ export const RecordedJudgment = z
   )
 export type RecordedJudgment = z.infer<typeof RecordedJudgment>
 
-// `callId` joins the start and end of one physical call. Calls of one run may interleave.
+// `callId` joins the start and end of one physical call and is unique in its run. Calls may interleave.
 // Inputs and outputs hold Source references instead of bytes, and never secrets or private reasoning.
 export const TRACE_EVENT_DATA = {
   [TraceEventName.RunStarted]: z.strictObject({ invocation: InvocationContext }),
@@ -69,14 +69,18 @@ export const TRACE_EVENT_DATA = {
     model: ModelCharge.optional(),
   }),
   [TraceEventName.JudgmentRecorded]: RecordedJudgment,
-  [TraceEventName.RunEnded]: z.strictObject({
-    status: z.enum(RunStatus),
-    failure: OperationFailure.nullable(),
-  }),
+  [TraceEventName.RunEnded]: z
+    .strictObject({ status: z.enum(RunStatus), failure: OperationFailure.nullable() })
+    .refine(({ status, failure }) => (status === RunStatus.Completed) === (failure === null), {
+      path: ["failure"],
+      error: "must be present exactly when the run did not complete",
+    }),
 } as const satisfies Record<TraceEventName, z.ZodType>
 export type TraceEventData<N extends TraceEventName> = z.infer<(typeof TRACE_EVENT_DATA)[N]>
 
 // Bound to one run. It assigns the sequence and the timestamp, and resolves once the event is durable.
+// The first judgment recorded for an operation wins. Recording another rejects with `already_decided`,
+// and the caller continues from `findJudgment`.
 export interface TraceRecorder {
   record<N extends TraceEventName>(event: {
     name: N
@@ -121,10 +125,13 @@ export type TraceResolution = z.infer<typeof TraceResolution>
 
 // An event needs the access labels of the run that recorded it. Beliefs and Sources keep their own rule.
 export interface TraceReader {
+  // Explaining a Belief is a deterministic view of this result, so it needs no port of its own.
   resolve(target: TraceTarget, authorization: AuthorizationContext): Promise<TraceResolution>
   // Recovers the decision of an interrupted attempt without another model call.
   findJudgment(
     operationId: Id,
     authorization: AuthorizationContext,
   ): Promise<{ trace: TraceRef; recorded: RecordedJudgment } | null>
+  // The only place that adds usage up. One entry per model that the run called.
+  usage(runId: Id, authorization: AuthorizationContext): Promise<RunUsage[]>
 }

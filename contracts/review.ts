@@ -90,4 +90,6 @@ export interface ReviewDesk {
   // Returns one Review per intent, in order. Publishing the same operation again returns the same Reviews.
   publish(publication: ReviewPublication, authorization: AuthorizationContext): Promise<Review[]>
   get(reviewId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Review>>
+  // In review index order, without the ones the caller may not read.
+  findByOperation(operationId: Id, authorization: AuthorizationContext): Promise<Review[]>
 }

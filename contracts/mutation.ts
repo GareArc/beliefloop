@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { AccessLabel, ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
+import { AccessLabels, ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
 import { Belief, BeliefDraft, BeliefKind, BeliefRef } from "./cognition/belief"
 import { PreparedSource } from "./cognition/source"
 import { hasDuplicates, Id, Text, type ValueOf, Watermark } from "./primitives"
@@ -126,12 +126,13 @@ export type MutationResult = z.infer<typeof MutationResult>
 
 export interface LifecycleManager {
   // `batch.actor` must equal `authorization.actor`. The batch states who acted; only wiring can prove it.
+  // Look the operation ID up before any check against stored state, so that a late retry still succeeds.
   commit(batch: MutationBatch, authorization: AuthorizationContext): Promise<MutationResult>
   // Settles an uncertain write without resubmitting it.
   findCommit(operationId: Id, authorization: AuthorizationContext): Promise<Commit | null>
 }
 
-export const CommittedRevision = z.strictObject({ belief: Belief, access_labels: z.array(AccessLabel) })
+export const CommittedRevision = z.strictObject({ belief: Belief, access_labels: AccessLabels })
 export type CommittedRevision = z.infer<typeof CommittedRevision>
 
 // `revisions[i]` is the content of `commit.changes[i].after`.

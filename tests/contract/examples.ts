@@ -36,7 +36,7 @@ export function prepared(id: string, text: string, overrides: Partial<Source> = 
     captured_at: NOW,
     origin: { location: `example/${id}` },
     coverage: "The complete file",
-    access_label: LABEL,
+    access_labels: [LABEL],
     ...overrides,
   }
   return { source, bytes }
@@ -85,7 +85,7 @@ export const invocation: InvocationContext = {
   taskId: "task-1",
   rootId: "signal-1",
   causeId: "op-1",
-  causes: [{ runId: "run-0", sequence: 3 }],
+  causes: ["op-1"],
   authorization: authorization(ActorKind.Investigator),
   budget: { maxTokens: 5000, maxModelCalls: 7, timeoutMs: 60_000 },
 }

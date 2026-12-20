@@ -4,6 +4,7 @@ import { beliefKey, BeliefRef } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
 import { CommittedRevision } from "./mutation"
 import { hasDuplicates, JsonSchema, JsonValue, Text, type ValueOf, Watermark } from "./primitives"
+import type { TraceRecorder } from "./trace"
 
 export const ReadStatus = {
   Ok: "ok",
@@ -17,7 +18,7 @@ export type ReadStatus = ValueOf<typeof ReadStatus>
 export const ReadFailure = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal(ReadStatus.NotFound) }),
   z.strictObject({ status: z.literal(ReadStatus.Forbidden) }),
-  // A required projection has not reached the required watermark. Defer the task.
+  // A required projection has not reached the required watermark, and the configured policy allows no fallback.
   z.strictObject({ status: z.literal(ReadStatus.Behind), required: Watermark, checkpoint: Watermark }),
   z.strictObject({ status: z.literal(ReadStatus.Unavailable), reason: Text }),
 ])
@@ -71,7 +72,8 @@ export const ProjectionReadResult = z.strictObject({
 })
 export type ProjectionReadResult = z.infer<typeof ProjectionReadResult>
 
-// Hits are candidates in rank order. A bounded canonical fallback appears as its own contribution.
+// Hits are candidates in rank order. Wiring decides whether M3 may fall back to a bounded canonical scan.
+// If it does, the scan appears as its own contribution with its own coverage.
 export const SearchResult = z
   .strictObject({ hits: z.array(BeliefRef), contributions: z.array(ProjectionReadResult) })
   .refine(result => !hasDuplicates(result.hits, beliefKey), { path: ["hits"], error: "must not repeat a reference" })
@@ -88,10 +90,12 @@ export const CapabilityDescriptor = z.strictObject({ name: Text, description: Te
 export type CapabilityDescriptor = z.infer<typeof CapabilityDescriptor>
 
 // `minWatermark` is required so that no caller forgets it. A work unit supplies its own; pass 0 when none applies.
+// `trace` lets M3 record paid work inside a read, such as a remote query embedding.
 export type ReadContext = {
   authorization: AuthorizationContext
   minWatermark: Watermark
   signal?: AbortSignal
+  trace?: TraceRecorder
 }
 
 export interface CognitiveRead {
