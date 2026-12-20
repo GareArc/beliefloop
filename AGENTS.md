@@ -2,9 +2,9 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.4; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Executable contracts and domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
+**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Executable contracts and domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
 
-Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce permissions, budgets and reference checks in code, even when a Harness also describes them.
+Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
 ## Governing documents
 
@@ -12,7 +12,7 @@ Read only what the task needs, in this order.
 
 | Document | What it holds | Who may change it |
 |---|---|---|
-| [docs/product.md](docs/product.md) | Product Vision & Design Rationale v0.4 (Chinese). Design journey, current intent and POC acceptance C1–C16; not an executable tech spec. | Human approval |
+| [docs/product.md](docs/product.md) | Product Vision & Design Rationale v0.5 (Chinese). Design journey, current intent and POC acceptance C1–C16; not an executable tech spec. | Human approval |
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
