@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.4; approved contract-first architecture baseline. No implementation or executable contracts yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
+**Status: POC product baseline v0.4; approved contract-first architecture baseline. Startup, migrations and readiness are implemented. Domain modules and executable contracts are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -61,7 +61,7 @@ Define stores around domain needs (e.g. BeliefStore, DispatchStore, TraceStore, 
 
 Use PostgreSQL only, including integration tests. Store immutable Source bytes as BYTEA in the admission transaction. Serialize short writes per workspace with a workspace row lock before checking operation identity and heads. This trades peak throughput for simple commit ordering. Keep external object storage deferred until it can meet the same rollback guarantee.
 
-Each bounded context owns its repository ports. Share transaction binding, conditional writes, pagination and error translation in infrastructure. Bind repositories to the same transaction through the Unit of Work. No global mutable session. Only Lifecycle exposes Belief writes, even to another module using the same database. Drizzle definitions own physical schema only. Generate and review migrations from rebased main, serialize conflicting migrations and test an empty database in CI. Never push ad hoc schema changes to a shared database.
+Each bounded context owns its repository ports. Share transaction binding, conditional writes, pagination and error translation in infrastructure. Bind repositories to the same transaction through the Unit of Work. No global mutable session. Only Lifecycle exposes Belief writes, even to another module using the same database. Drizzle definitions own physical schema only. Generate and review migrations from rebased main, serialize conflicting migrations and test an empty database in CI. Every process applies `drizzle/` under one advisory lock before it listens, because Drizzle itself does not serialize concurrent migrators. Never push ad hoc schema changes to a shared database.
 
 ## Cognitive Data Contract (agreed design, executable schema pending)
 
@@ -498,4 +498,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-Before locking versions, smoke-test Bun with Drizzle transactions and extensions, CPU model loading and memory, DeepSeek tools and structured responses, usage reporting and the one-command build. Verify migration order, lease recovery and checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.
+Bun with Drizzle transactions, both PostgreSQL extensions, the one-command build and CPU embedding loading work at the versions pinned in `package.json` and `compose.yaml`. The embedding process used 0.6–0.9 GB of memory, so size its host accordingly. Still smoke-test DeepSeek tools, structured responses and usage reporting. Verify migration order, lease recovery and checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.

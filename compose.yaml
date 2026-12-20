@@ -1,0 +1,38 @@
+name: beliefloop
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.3-pg18
+    environment:
+      POSTGRES_USER: beliefloop
+      POSTGRES_PASSWORD: beliefloop
+      POSTGRES_DB: beliefloop
+    ports:
+      - "127.0.0.1:${DB_PORT:-54320}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "beliefloop"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "process.exit((await fetch('http://127.0.0.1:3000/readyz')).ok ? 0 : 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

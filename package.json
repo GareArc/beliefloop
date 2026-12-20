@@ -1,0 +1,27 @@
+{
+  "name": "beliefloop",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.11",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "build": "bun build src/main.ts --target=bun --packages=external --outdir=dist",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/unit",
+    "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
+    "docs:check": "python3 scripts/check_docs.py",
+    "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
+    "smoke:compose": "scripts/smoke-compose.sh",
+    "smoke:embedding": "bun scripts/smoke-embedding.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@types/bun": "1.3.11",
+    "typescript": "7.1.2"
+  }
+}
