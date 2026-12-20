@@ -36,9 +36,9 @@ export type InvestigationLimits = {
 
 export type InvestigationPorts = {
   runner: StoppableRunner
-  // Has to record its judgment through `context.trace.recordJudgment` before it resolves, or the attempt fails. It need
-  // not write or publish: every attempt ends by finishing what was recorded, so a fresh decision and a recovered one
-  // take the same path. One that finishes its judgment itself does no harm, because the operation ID is the same.
+  // An attempt without a recorded judgment fails. Every other attempt ends by finishing what is recorded, so a missing
+  // commit or publication is made up for. That changes nothing if the Investigator already did both, because the
+  // operation ID is the same.
   investigator: Investigator
   finishJudgment: FinishJudgment
   monitor: ProjectionMonitor

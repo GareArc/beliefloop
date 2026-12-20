@@ -62,8 +62,9 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
-// settling its claim after it. A slow database can take longer. Then a second attempt may overlap with the first, which
-// costs work but changes nothing: the claim fences the task, and the operation ID its decision and its commit.
+// settling its claim after it. If that takes longer, a second attempt can overlap with the first. It changes no result:
+// the claim fences the task, and the operation ID its decision and its commit. But each attempt counts its own calls, so
+// together they can use more model calls than the allowance.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // A stop takes at most the time above, one grace period for the models and five seconds for the pool. Keep
@@ -76,7 +77,7 @@ export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
 export type CognitiveServices = {
   desk: ReviewDesk
   monitor: ProjectionMonitor
-  // Only records its judgment. See `InvestigationPorts`.
+  // What it owes is said in `InvestigationPorts`.
   investigator: Investigator
 }
 

@@ -1,5 +1,15 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { type ExecutionContext, type Investigator, OperationError, OperationErrorCode, type ReviewDesk } from "../../contracts"
+import {
+  createsOf,
+  type ExecutionContext,
+  type Investigator,
+  MutationStatus,
+  OperationError,
+  OperationErrorCode,
+  ReadStatus,
+  type Review,
+  type ReviewDesk,
+} from "../../contracts"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
@@ -116,6 +126,31 @@ test("a recorded decision is finished without another model call, also by the cl
   expect(task).toMatchObject({ state: "completed", attempts: 4 })
   expect(await arranged.commits()).toHaveLength(2)
   expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: [{ operationId: task!.taskId }] })
+})
+
+test("an Investigator that commits and publishes by itself leaves one commit and one question", async () => {
+  const around = ({ investigate }: Investigator): Investigator => ({
+    async investigate(unit, context) {
+      const record = await investigate(unit, context)
+      const { taskId: operation_id, actor, causes } = context
+      const written = await arranged.core.commit({ operation_id, actor, causes, mutations: createsOf(record) }, context)
+      if (written.status !== MutationStatus.Committed) throw new Error(written.status)
+      const judgment = (await arranged.runsOf(operation_id)).flat().find(({ name }) => name === "judgment.recorded")!
+      const { runId, sequence } = judgment
+      published.push(...(await arranged.desk.publish({ judgment: { runId, sequence }, record, commit: written.commit })))
+      return record
+    },
+  })
+  const published: Review[] = []
+  const arranged: Arranged = await start({ around })
+  await admitEvidence(arranged.core, "evidence")
+  replies(1)
+  expect(await arranged.runtime.drain()).toMatchObject({ completed: 1, failed: 0 })
+  const [task] = await arranged.tasks()
+  expect(published).toHaveLength(1)
+  expect(await arranged.desk.findByOperation(task!.taskId)).toEqual({ status: ReadStatus.Ok, value: published })
+  expect(await arranged.commits()).toHaveLength(2)
+  expect(task).toMatchObject({ state: "completed", attempts: 1 })
 })
 
 test("a decision that even the closing attempt cannot finish fails visibly, and a person can finish it later", async () => {
