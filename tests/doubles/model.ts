@@ -15,6 +15,7 @@ import {
 import { toJson } from "./execution"
 
 const MODEL = "simulated/scripted"
+const PROFILE = "scripted"
 
 export type ScriptedStep = { usage?: ModelUsage } & (
   // A function may answer from the messages, so that a script can refer to what the run really read.
@@ -29,7 +30,7 @@ export class ScriptedModel implements ModelGateway {
 
   async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
     context.signal.throwIfAborted()
-    const { instructions, messages } = request
+    const { instructions, messages, purpose = null } = request
     const input = toJson({ instructions, messages: messages.map(withoutProviderState) })
     if (!context.allowance.startCall()) {
       throw new OperationError(OperationErrorCode.BudgetExhausted, "The allowance is used up")
@@ -39,7 +40,11 @@ export class ScriptedModel implements ModelGateway {
     if (!step) throw new Error("ScriptedModel has no step left")
     const callId = crypto.randomUUID()
     const usage = step.usage ?? null
-    await context.trace.record({ name: TraceEventName.CallStarted, data: { callId, operation: "model.generate", input } })
+    const model = { model: MODEL, profile: PROFILE, attempt: 1, purpose }
+    await context.trace.record({
+      name: TraceEventName.CallStarted,
+      data: { callId, operation: "model.generate", input, model },
+    })
     context.allowance.recordUsage(usage)
 
     const charge = { model: MODEL, usage }

@@ -245,6 +245,18 @@ const cases: Record<string, Case> = {
       ],
     },
   },
+  ModelAttempt: {
+    schema: contracts.ModelAttempt,
+    valid: {
+      "a stated purpose": { model: "vendor/model", profile: "standard", attempt: 2, purpose: "planning" },
+      "no stated purpose": { model: "vendor/model", profile: "standard", attempt: 1, purpose: null },
+    },
+    malformed: {
+      "attempt zero": [{ model: "vendor/model", profile: "standard", attempt: 0, purpose: null }, "attempt"],
+      "a purpose left out": [{ model: "vendor/model", profile: "standard", attempt: 1 }, "purpose"],
+      "an unknown purpose": [{ model: "vendor/model", profile: "standard", attempt: 1, purpose: "thinking" }, "purpose"],
+    },
+  },
   ModelCharge: {
     schema: contracts.ModelCharge,
     valid: { priced: { model: "vendor/model", usage, estimatedCost: 0.001 } },

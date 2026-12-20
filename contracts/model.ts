@@ -1,8 +1,7 @@
 import { z } from "zod"
 import type { ExecutionContext } from "./execution"
-import { Id, JsonValue, Text, TraceRef } from "./primitives"
+import { Id, JsonValue, Text, TraceRef, type ValueOf } from "./primitives"
 import type { CapabilityDescriptor } from "./read"
-import type { TraceRecorder } from "./trace"
 
 const TokenCount = z.int().nonnegative()
 
@@ -56,6 +55,20 @@ export const ModelCharge = z
   .refine(pricedUsage.check, pricedUsage.params)
 export type ModelCharge = z.infer<typeof ModelCharge>
 
+// The phase of a role's work that a call serves, as the role states it. Nobody derives it from a prompt.
+export const ModelPurpose = { Planning: "planning", Judgment: "judgment", Repair: "repair" } as const
+export type ModelPurpose = ValueOf<typeof ModelPurpose>
+
+// What is known when one physical model call starts. `model` is the provider-qualified name that was asked for, and
+// ModelCharge has the one that ran. An `attempt` above one is a transport retry. A null purpose was not stated.
+export const ModelAttempt = z.strictObject({
+  model: Text,
+  profile: Text,
+  attempt: z.int().positive(),
+  purpose: z.enum(ModelPurpose).nullable(),
+})
+export type ModelAttempt = z.infer<typeof ModelAttempt>
+
 export const ToolCall = z.strictObject({ id: Id, name: Text, input: JsonValue })
 export type ToolCall = z.infer<typeof ToolCall>
 
@@ -79,6 +92,7 @@ export type GenerationRequest<T> = {
   tools: CapabilityDescriptor[]
   output: z.ZodType<T>
   maxOutputTokens: number
+  purpose?: ModelPurpose
 }
 
 export type GenerationResult<T> = { trace: TraceRef; usage: ModelUsage | null } & (
@@ -106,12 +120,16 @@ export const VectorSpace = z.strictObject({
 })
 export type VectorSpace = z.infer<typeof VectorSpace>
 
+// What a run lends to the calls made for it. The parts stay together, so a recorded call cannot miss the budget.
+export type RunScope = Pick<ExecutionContext, "signal" | "trace" | "allowance">
+
+// Work outside a run, such as index maintenance, has no budget and has to say so.
+export type CallScope = RunScope | { outsideRun: true; signal?: AbortSignal }
+
 export interface EmbeddingModel {
   readonly space: VectorSpace
   // `vectors[i]` embeds `texts[i]`, finite and of `space.dimensions` length.
-  // Records its call when given a run's recorder. Index maintenance runs outside a run and has none.
-  embed(
-    texts: string[],
-    options?: { signal?: AbortSignal; trace?: TraceRecorder },
-  ): Promise<{ vectors: number[][]; usage: ModelUsage | null }>
+  // In a run, every physical call to a vendor is recorded and takes from the allowance. A model on this machine is
+  // recorded but takes nothing.
+  embed(texts: string[], scope: CallScope): Promise<{ vectors: number[][]; usage: ModelUsage | null }>
 }

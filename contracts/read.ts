@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { Belief, beliefKey, BeliefRef } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
+import type { CallScope } from "./model"
 import { hasDuplicates, JsonSchema, JsonValue, Text, type ValueOf, Watermark } from "./primitives"
-import type { TraceRecorder } from "./trace"
 
 export const ReadStatus = { Ok: "ok", NotFound: "not_found" } as const
 export type ReadStatus = ValueOf<typeof ReadStatus>
@@ -80,13 +80,11 @@ export type SearchResult = z.infer<typeof SearchResult>
 export const CapabilityDescriptor = z.strictObject({ name: Text, description: Text, input_schema: JsonSchema })
 export type CapabilityDescriptor = z.infer<typeof CapabilityDescriptor>
 
-// `trace` lets M3 record paid work inside a read, such as a remote query embedding.
-export type ReadOptions = { signal?: AbortSignal; trace?: TraceRecorder }
-
-// Reads use whatever state the projections have. They never wait and never refuse because of lag.
+// Reads use whatever state the projections have. They never wait and never refuse because of lag. `scope` carries the
+// budget and the recorder to paid work inside a read, such as a remote query embedding.
 export interface CognitiveRead extends CanonicalReader {
-  search(query: SearchQueryInput, options?: ReadOptions): Promise<SearchResult>
+  search(query: SearchQueryInput, scope: CallScope): Promise<SearchResult>
   listCapabilities(): Promise<CapabilityDescriptor[]>
   // Rejects with `unsupported_capability` for a name that `listCapabilities` does not return.
-  invoke(capability: string, input: JsonValue, options?: ReadOptions): Promise<ProjectionReadResult>
+  invoke(capability: string, input: JsonValue, scope: CallScope): Promise<ProjectionReadResult>
 }
