@@ -1,0 +1,12 @@
+diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts
+new file mode 100644
+--- /dev/null
++++ b/src/schedule/publish-job.ts
+@@ -0,0 +1,7 @@
++export async function runScheduledPublication(job: PublicationJob) {
++  await publishing.publish({
++    documentId: job.documentId,
++    publishedBy: job.requestedBy,
++    visibility: job.visibility ?? "public",
++  })
++}

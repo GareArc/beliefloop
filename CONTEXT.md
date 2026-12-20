@@ -20,7 +20,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Revision.** One immutable version of a Belief. A reference to an exact revision is written `B-014@2`. Records of past analysis keep the revision they used. (§2.4)
 
-**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. Not a second cognitive model; only Lifecycle commits it.
+**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. It is Open or Held, never Retired. Not a second cognitive model; only Lifecycle commits it.
 
 **Reference.** Embedded value object, not a persistent entity: BeliefRef identifies an exact Belief revision; SourceRef identifies an immutable source snapshot with optional internal locator. A shorthand like `B-014@2` is a display representation, not a moving head. No generic relation model is required.
 
@@ -80,13 +80,13 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 
-**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner-approved-executable-contracts-pending).
+**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner).
 
 **Cluster.** A temporary grouping of related Beliefs. Means "worth checking together", not conflict, entailment or cause. (§3.2)
 
 ## Judgment and feedback
 
-**Judgment.** What one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
+**Judgment.** What one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
 
 **Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 

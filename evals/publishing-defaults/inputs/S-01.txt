@@ -1,0 +1,7 @@
+export async function createPublication(input: PublicationInput, member: Member) {
+  return publishing.publish({
+    documentId: input.documentId,
+    publishedBy: member.id,
+    visibility: input.visibility ?? "public",
+  })
+}
