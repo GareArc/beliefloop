@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { SQL } from "bun"
+import { readMigrations } from "../migrations"
 import { createEmptyDatabase, spawnApp } from "./support"
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
@@ -17,6 +18,15 @@ async function query<T>(statement: string): Promise<T[]> {
   return [...rows]
 }
 
+async function publicTables(): Promise<string[]> {
+  const rows = await query<{ name: string }>(
+    "select table_name as name from information_schema.tables where table_schema = 'public'",
+  )
+  return rows.map(row => row.name).sort()
+}
+
+const appliedMigrations = async () => (await query("select 1 from drizzle.__drizzle_migrations")).length
+
 describe("startup", () => {
   test("migrates an empty database, becomes ready and stops cleanly", async () => {
     const app = spawnApp({ DATABASE_URL: database.url })
@@ -28,7 +38,7 @@ describe("startup", () => {
       database: "reachable",
       extensions: { vector: expect.stringMatching(/^\d/), pg_trgm: expect.stringMatching(/^\d/) },
     })
-    expect(await query("select table_name from information_schema.tables where table_schema = 'public'")).toEqual([])
+    expect(await publicTables()).toEqual((await readMigrations()).tables)
     expect((await app.exit("SIGTERM")).code).toBe(0)
   })
 
@@ -38,7 +48,7 @@ describe("startup", () => {
       await app.waitUntilListening()
       expect((await app.exit(signal)).code).toBe(0)
     }
-    expect(await query("select 1 from drizzle.__drizzle_migrations")).toHaveLength(1)
+    expect(await appliedMigrations()).toBe((await readMigrations()).entries.length)
   })
 
   test("serializes migrations when processes start together", async () => {
@@ -46,6 +56,9 @@ describe("startup", () => {
     await Promise.all(apps.map(app => app.waitUntilListening()))
     const exits = await Promise.all(apps.map(app => app.exit("SIGTERM")))
     expect(exits.map(exit => exit.code)).toEqual([0, 0, 0, 0])
+    const { entries, tables } = await readMigrations()
+    expect(await appliedMigrations()).toBe(entries.length)
+    expect(await publicTables()).toEqual(tables)
   })
 })
 
