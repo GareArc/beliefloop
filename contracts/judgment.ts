@@ -204,8 +204,8 @@ function bindingsOf(result: SeedResult): Binding[] {
 // answers exactly the seeds of the unit, that the reads of each output or decision opened everything it names, and that
 // a Skeptic kept to its own rules.
 // - A search hit alone is not evidence.
-// - One complete read must show a cited range. A read that was cut supports no citation, because the record does not
-//   say where it was cut.
+// - One complete range read must cover a line citation; a whole-source read supports only a whole-source citation.
+//   A read that was cut supports no citation, because the record does not say where it was cut.
 // - Reads carry no seed. An output that uses what was read for another seed has to list that read as its own.
 export function findJudgmentProblem(
   unit: CognitiveWorkUnit,

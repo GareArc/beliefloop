@@ -236,7 +236,10 @@ test("only a judgment that the run's own reads support is recorded, and the unit
 test.each<[string, SourceRef["locator"], { locator?: string; maxBytes?: number }[], boolean]>([
   ["the same range", "L2-L3", [{ locator: "L2-L3" }], true],
   ["a range inside the one it read", "L2", [{ locator: "L1-L3" }], true],
-  ["a range of a source it read as a whole", "L2-L3", [{}], true],
+  ["a range of a source it read only as a whole", "L2-L3", [{}], false],
+  ["a nonexistent range after a whole-source read", "L5-L6", [{}], false],
+  ["a nonexistent range after a failed range read", "L5-L6", [{}, { locator: "L5-L6" }], false],
+  ["a range read after a whole-source read", "L2-L3", [{}, { locator: "L2-L3" }], true],
   ["the whole source that it read", undefined, [{}], true],
   ["a disjoint range", "L4", [{ locator: "L1-L2" }], false],
   ["a range that ends after the one it read", "L2-L4", [{ locator: "L1-L3" }], false],
@@ -248,7 +251,7 @@ test.each<[string, SourceRef["locator"], { locator?: string; maxBytes?: number }
   ["a range after a cut read of the whole source", "L1", [{ maxBytes: 5 }], false],
   ["a range that was cut and then read in full", "L2-L3", [{ maxBytes: 5 }, { locator: "L2-L3" }], true],
 ])("citing %s", async (_, locator, calls, supported) => {
-  const { run, seed } = await admitting(draft())
+  const { run, seed, trace } = await admitting(draft())
   const basis = { source_refs: [{ source_id: "S-1", ...(locator && { locator }) }], premise_refs: [], reason: "Read" }
   const bindings: Record<string, (reads: TraceRef[]) => SeedResult> = {
     inference: reads => covered(seed, { ...infer([], "They differ", { basis }), reads }),
@@ -263,7 +266,10 @@ test.each<[string, SourceRef["locator"], { locator?: string; maxBytes?: number }
     }
     const recorded = context.trace.recordJudgment({ seeds: [seed], minWatermark: 1 }, { results: [resting(by)] })
     if (supported) expect((await recorded).record.operationId).toBe(`cite-${name}`)
-    else await expect(recorded).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("cites S-1") })
+    else {
+      await expect(recorded).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("cites S-1") })
+      expect(await trace.findJudgment(`cite-${name}`)).toEqual({ status: "not_found" })
+    }
   }
 })
 

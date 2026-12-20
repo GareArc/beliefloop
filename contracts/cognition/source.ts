@@ -20,13 +20,14 @@ export const SourceLocator = z
 export const SourceRef = z.strictObject({ source_id: Id, locator: SourceLocator.optional() })
 export type SourceRef = z.infer<typeof SourceRef>
 
-// Whether a complete read of `read` shows everything that `cited` names. A whole capture contains each of its lines, but
-// this cannot tell whether a cited line exists. Reading the cited range does: the reader answers `not_found`.
+// Whether a complete read of `read` establishes everything that `cited` names. Whole-source reads support whole-source
+// citations only. A line citation requires a successful range read to establish that the cited lines exist.
 export function covers(read: SourceRef, cited: SourceRef): boolean {
   if (read.source_id !== cited.source_id) return false
-  if (read.locator === undefined) return true
+  if (cited.locator === undefined) return read.locator === undefined
+  if (read.locator === undefined) return false
   const shown = parseLocator(read.locator)
-  const named = cited.locator === undefined ? null : parseLocator(cited.locator)
+  const named = parseLocator(cited.locator)
   return shown !== null && named !== null && shown.start <= named.start && named.end <= shown.end
 }
 
