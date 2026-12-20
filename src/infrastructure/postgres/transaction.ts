@@ -1,7 +1,7 @@
 import type { SQL } from "bun"
 import { type BunSQLDatabase, drizzle } from "drizzle-orm/bun-sql"
 import { OperationError, OperationErrorCode } from "../../../contracts"
-import { DatabaseError, translateDatabaseError, translated } from "./errors"
+import { DatabaseError, driverCall, translateDatabaseError } from "./errors"
 
 const COMMITTED = "COMMIT"
 
@@ -10,15 +10,15 @@ const COMMITTED = "COMMIT"
 export type Queries = Omit<BunSQLDatabase, "transaction">
 
 export async function runTransaction<T>(client: SQL, work: (queries: Queries) => Promise<T>): Promise<T> {
-  const connection = await translated(() => client.reserve())
+  const connection = await driverCall(() => client.reserve())
   try {
-    await translated(() => connection.unsafe("begin"))
+    await driverCall(() => connection.unsafe("begin"))
     const result = await runOrRollBack(connection, work)
     await commit(connection)
     return result
   } finally {
     // Releasing a lost connection rejects, although the pool replaces it.
-    await Promise.resolve(connection.release()).catch(() => {})
+    await driverCall(async () => connection.release()).catch(() => {})
   }
 }
 
@@ -30,7 +30,7 @@ async function runOrRollBack<T>(connection: SQL, work: (queries: Queries) => Pro
     return result
   } catch (error) {
     await statements.end()
-    await connection.unsafe("rollback").catch(() => {})
+    await driverCall(() => connection.unsafe("rollback")).catch(() => {})
     throw translateDatabaseError(error)
   }
 }
@@ -70,12 +70,9 @@ function openStatements(connection: SQL) {
 }
 
 async function commit(connection: SQL): Promise<void> {
-  const { command } = await connection.unsafe("commit").catch((error: unknown) => {
-    const failure = translateDatabaseError(error)
-    if (failure instanceof DatabaseError && failure.code === OperationErrorCode.Unavailable) {
-      throw new DatabaseError(failure.code, "The commit answer was lost. The write may have happened.")
-    }
-    throw failure
+  const { command } = await driverCall(() => connection.unsafe("commit")).catch((failure: DatabaseError) => {
+    if (failure.code !== OperationErrorCode.Unavailable) throw failure
+    throw new DatabaseError(failure.code, "The commit answer was lost. The write may have happened.")
   })
   if (command !== COMMITTED) {
     throw new DatabaseError(OperationErrorCode.Unavailable, "Nothing was written, because an earlier statement failed")

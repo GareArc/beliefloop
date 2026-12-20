@@ -7,12 +7,13 @@ import {
   OperationError,
   OperationErrorCode,
   ReadStatus,
+  type Source,
 } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import * as canonicalTables from "../../src/infrastructure/postgres/schema/cognition"
 import type { WriteTransaction } from "../../src/modules/cognitive-core"
-import { belief, commit, prepared } from "../contract/examples"
+import { commit, belief as exampleBelief, prepared as examplePrepared } from "../contract/examples"
 import { contentHash } from "../doubles/cognitive-core"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase, spawnApp } from "./support"
@@ -20,6 +21,14 @@ import { createMigratedDatabase, spawnApp } from "./support"
 const TABLES = Object.values(canonicalTables).map(getTableName)
 const NOT_FOUND = { status: ReadStatus.NotFound }
 const FINGERPRINT = "request-1"
+// With milliseconds, so that a column that drops them cannot pass.
+const INSTANT = "2026-01-05T09:00:00.123Z"
+// Too long for an index entry, and random, because PostgreSQL compresses.
+const LONG_ID = Array.from({ length: 500 }, () => crypto.randomUUID()).join("")
+
+const belief = (overrides: Partial<Belief> = {}) => exampleBelief({ recorded_at: INSTANT, ...overrides })
+const prepared = (id: string, text: string, overrides: Partial<Source> = {}) =>
+  examplePrepared(id, text, { captured_at: INSTANT, ...overrides })
 
 type Stores = ReturnType<typeof createCanonicalStores>
 type Recorded = CommitFeedEntry & { requestFingerprint: string }
@@ -218,6 +227,7 @@ describe("a write that fails", () => {
     ["fewer revisions than changes", { ...entry(2, [belief({ id: "B-2" }), belief({ id: "B-3" })]), revisions: [belief({ id: "B-2" })] }],
     ["a revision that is not the one in the change", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-3" })] }],
     ["no change at all", entry(2, [])],
+    ["an ID that is too long for the index", revision({ id: LONG_ID })],
     ["text that cannot be stored exactly", revision({ id: "B-2", claim: "secret\ud800" })],
     ["a reason that cannot be stored exactly", revision({ id: "B-2", basis: { ...belief().basis, reason: "secret\u0000" } })],
   ]

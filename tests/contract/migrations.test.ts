@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { generateDrizzleJson } from "drizzle-kit/api"
+import { generateDrizzleJson, generateMigration } from "drizzle-kit/api"
 import { readMigrations } from "../migrations"
 
 const ROOT = new URL("../..", import.meta.url).pathname
@@ -19,6 +19,18 @@ test("the migrations form one chain without gaps", async () => {
   const { entries, snapshots, files } = await readMigrations()
   expect(files).toEqual(entries.map(entry => `${entry.tag}.sql`))
   expect(snapshots.map(snapshot => snapshot.prevId)).toEqual([FIRST_PARENT, ...snapshots.slice(0, -1).map(({ id }) => id)])
+})
+
+// The snapshots are not what runs. A migration may add hand-written statements, such as an extension or a first row.
+test("every migration file holds the statements between its two snapshots", async () => {
+  const { snapshots, statements } = await readMigrations()
+  for (const [index, next] of snapshots.entries()) {
+    const previous = snapshots[index - 1]
+    if (!previous) continue
+    const expected = await generateMigration(previous, next)
+    expect(expected).not.toEqual([])
+    expect(statements[index]).toEqual(expect.arrayContaining(expected.map(statement => statement.trim())))
+  }
 })
 
 // Drizzle applies only migrations that are newer than the last one applied, and skips an older one silently.
