@@ -202,7 +202,7 @@ Search-capable projections implement an internal search port; the composition ro
 
 ### Hybrid Memory Projection
 
-One M3 adapter behind standard Search. Fuse lexical candidates (pg_trgm), exact cosine neighbors (pgvector) and reference neighbors (Graphology). Start with local CPU embeddings via Transformers.js, Xenova/multilingual-e5-small, quantized weights, 384 dimensions, mean pooling, normalization and the same `query: ` prefix for symmetric comparison. Record model and preprocessing identity. Rebuild on changes. The pilot does not validate this Bun port or ranking parity.
+One M3 adapter behind standard Search. Fuse lexical candidates (pg_trgm), exact cosine neighbors (pgvector) and reference neighbors (Graphology). Resolve embeddings through the [configured model profile](#model-profiles). Default to local CPU embeddings via Transformers.js, Xenova/multilingual-e5-small, quantized weights, 384 dimensions, mean pooling, normalization and the same `query: ` prefix for symmetric comparison. Persist a vector-space fingerprint covering backend, model revision, dimensions, pooling, normalization and preprocessing. Pin one profile for both indexing and query encoding. Reject incompatible vectors. On a fingerprint change, build a separate index, replay changes through the required watermark and switch query encoder and index together. Until ready use the prior compatible pair if permitted, otherwise report partial coverage or defer. A key rotation alone requires no rebuild. The pilot does not validate this Bun port or ranking parity.
 
 - **Core.** Stage embeddings outside transactions. Persist index updates and progress, then publish readiness only once the graph has applied the same contiguous prefix. During partial application expose the last complete view or mark unavailable. Rebuild the in-memory graph before advertising readiness after restart.
 - **Cluster.** Run Louvain periodically on a captured graph at W. Publish memberships and W together. Treat this as an optional capability with its own checkpoint in the existing result envelope. When included in a combined result, expose its W in `native_context` and disclose stale or missing coverage. Never report the core cursor as cluster progress.
@@ -301,6 +301,30 @@ interface Provider<TSignal> {
 ## Model Gateway and Usage Contract
 
 M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allowed tools and the next-step decision. Validate model outputs before executing tools or submitting writes. Disable hidden SDK retries (`maxRetries: 0`). Count retries and repairs as physical calls. Before each call check deadline, rounds and remaining budget, estimate input and cap output with room for finalization. Stop if it cannot fit. Estimates cannot guarantee a hard billed-token ceiling. Preserve unknown usage when metering is missing.
+
+### Model profiles
+
+Model names in examples are defaults. Resolve named profiles once in the composition root and inject narrow generation or embedding capabilities. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No new registry, routing service or model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
+
+Example server configuration (illustrative, no credentials):
+
+```yaml
+profiles:
+  standard: { adapter: deepseek, model: "<model-id>", keyEnv: DEEPSEEK_API_KEY }
+  expert: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<model-id>", keyEnv: EXPERT_API_KEY }
+  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
+  remote: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<embedding-id>", keyEnv: EMBEDDING_API_KEY }
+generation: standard
+embedding: local
+roles:
+  investigator: expert
+```
+
+- Activate only selected profiles. Omit the override to use the default. Switch embedding independently to a compatible local or authorized API backend. A new wire protocol needs an adapter. A model name alone does not imply API access.
+- Validate active profiles before use. Check tool calling and structured outputs for Investigator, vector dimensions and finite values for embeddings. Fail the affected capability explicitly on unsupported settings. Never silently downgrade or send local content to a remote fallback.
+- Bind the selected profile for the run. Resolve secrets only on the server. Never include keys in prompts, client config, logs or Trace. Use the provider-qualified model identity for accounting. Capture actual model revision when available. Record embedding usage as reported, without inventing missing counts.
+
+### Metering
 
 Proposed shared boundary for owner review (M7 invocation, M8 recording, C9/C12). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation and timeouts. Each role owns its Harness. Transport retries draw from the caller's bounded allowance. A semantic repair is a new call within that same allowance.
 
