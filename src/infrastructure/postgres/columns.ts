@@ -1,15 +1,13 @@
 import { sql } from "drizzle-orm"
 import { customType } from "drizzle-orm/pg-core"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { isExactText, OperationError, OperationErrorCode } from "../../../contracts"
 
-const NUL = "\u0000"
-
-// PostgreSQL rejects NUL, and the driver silently replaces a lone surrogate. Use this for every text column, so that
-// stored text is either exactly what was written or refused.
+// PostgreSQL rejects NUL, and the driver silently replaces a lone surrogate. Use this for every text column. Not every
+// stored string has passed a schema that refuses such text.
 export const exactText = customType<{ data: string }>({
   dataType: () => "text",
   toDriver(value) {
-    if (value.includes(NUL) || !value.isWellFormed()) {
+    if (!isExactText(value)) {
       throw new OperationError(OperationErrorCode.InvalidInput, "Text contains a character that cannot be stored exactly")
     }
     return value
