@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. Domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
+**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The PostgreSQL stores of M1 exist. Lifecycle and the other domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
@@ -55,6 +55,7 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
+| `bun run db:generate --name <name>` | Writes the next migration to `drizzle/` from the schema files. Needs no database. |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
 
