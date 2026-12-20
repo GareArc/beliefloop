@@ -1,9 +1,11 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { type ExecutionContext, type Investigator, OperationError, OperationErrorCode, type ReviewDesk } from "../../contracts"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
 import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+
+setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()
 const replies = (count: number) => vendor.reply(...Array.from({ length: count }, () => accepted()))

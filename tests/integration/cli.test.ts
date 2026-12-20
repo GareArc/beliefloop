@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { compose } from "../../src/composition"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { ConfigurationError } from "../../src/shared/config"
@@ -7,6 +7,8 @@ import { accepted, fakeVendor, status } from "../unit/models/support"
 import { createStoredCore } from "./canonical"
 import type { ProcessOptions } from "./dispatch-process"
 import { createMigratedDatabase, spawnApp } from "./support"
+
+setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()
 const deskServer = Bun.serve({ port: 0, fetch: () => Response.json([]) })

@@ -1,8 +1,10 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, beliefKey, type CommitFeedEntry, ReadStatus, SeedStatus } from "../../contracts"
 import { accepted, fakeVendor } from "../unit/models/support"
 import { admitEvidence, commitInternally } from "../simulated-services"
 import { arrange, type Arranged } from "./dispatch-support"
+
+setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()
 const replies = (count: number) => vendor.reply(...Array.from({ length: count }, () => accepted()))

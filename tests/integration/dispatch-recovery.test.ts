@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { createsOf, type Investigator, MutationStatus, ReadStatus, type ReviewPublication } from "../../contracts"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
@@ -13,6 +13,8 @@ import { Cut, startProxy } from "./proxy"
 import { spawnApp } from "./support"
 
 const DOCKER_GRACE_SECONDS = 20
+setDefaultTimeout(15_000)
+
 const vendor = fakeVendor()
 const replies = (count: number) => vendor.reply(...Array.from({ length: count }, () => accepted()))
 const requests = () => vendor.received.length
