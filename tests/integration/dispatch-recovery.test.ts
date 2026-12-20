@@ -107,6 +107,9 @@ test("an owner that wakes up after its lease can neither settle the task nor cha
   const before = requests()
   const drained = first.runtime.drain()
   await asleep.promise
+  const [held] = await first.tasks()
+  const { limits, graceMs } = settings
+  expect(Date.parse(held!.claimableAt) - first.clock.now().getTime()).toBeGreaterThan(limits.timeoutMs + 2 * graceMs)
 
   const clock = new ControlledClock()
   clock.advance(settings.limits.timeoutMs * 2)
@@ -128,6 +131,7 @@ describe("an outage", () => {
     ["reading the cursor", /from "dispatch_cursor"/],
     ["reading the feed", /from "commits"/],
     ["flushing", /update "dispatch_cursor"/],
+    ["committing a flush", /\bcommit\b/],
     ["claiming", /update "dispatches" set "claim|for update skip locked/],
     ["reading earlier runs", /from "trace_runs"/],
     ["recording the start of the run", /run\.started/],
