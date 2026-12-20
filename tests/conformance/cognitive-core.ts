@@ -12,6 +12,7 @@ import {
   type MutationBatch,
   type MutationResult,
   MutationStatus,
+  type PreparedSource,
   ReadStatus,
 } from "../../contracts"
 import { as, batch, draft, prepared } from "../contract/examples"
@@ -50,6 +51,7 @@ export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 const PROVIDER = as(ActorKind.Provider)
 const INVESTIGATOR = as(ActorKind.Investigator)
 const DREAM = as(ActorKind.Dream)
+const UNKNOWN = { belief_id: "B-404", revision: 1 }
 
 const create = (overrides: Partial<BeliefDraft> = {}): Mutation => ({ type: "create", draft: draft(overrides) })
 const citing = (...source_ids: string[]) => ({
@@ -165,6 +167,16 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       await expectUntouched(core, 1)
     })
 
+    test("recognises the same request with its keys in another order and absent values spelled out", async () => {
+      const core = await createCore()
+      const request = batch()
+      const first = await core.commit(request, PROVIDER)
+      const respelled = reversedKeys({ ...request, sources: request.sources!.map(withoutVersion) }) as MutationBatch
+      expect(Object.keys(respelled)[0]).toBe("mutations")
+      expect(await core.commit(respelled, PROVIDER)).toEqual(first)
+      await expectUntouched(core, 1)
+    })
+
     test("still returns the original commit after its target has moved on", async () => {
       const { core, inferred } = await everyKind()
       const draft = await draftOf(core, inferred)
@@ -178,7 +190,13 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     test.each<[string, Partial<MutationBatch>]>([
       ["a different draft", { mutations: [create({ claim: "Something else" })] }],
       ["different bytes", { sources: [prepared("S-1", "visibility: restricted\n")] }],
+      ["other metadata for the same bytes", { sources: [prepared("S-1", "visibility: public\n", { coverage: "An excerpt" })] }],
       ["different causes", { causes: ["signal-9"] }],
+      // Each of these would also be refused for a reason of its own.
+      ["a write that the role may not make", { mutations: [create({ kind: "inferred" })] }],
+      ["bytes that do not match the hash", { sources: [{ ...batch().sources![0]!, bytes: new Uint8Array([1]) }] }],
+      ["a source that does not exist", { mutations: [create(), create({ basis: citing("S-404") })] }],
+      ["a premise that does not exist", { mutations: [create({ basis: { ...draft().basis, premise_refs: [UNKNOWN] } })] }],
     ])("rejects %s under a used operation ID", async (_, overrides) => {
       const { core } = await admitted()
       expect(await core.commit(batch(overrides), PROVIDER)).toEqual({
@@ -186,6 +204,38 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
         operation_id: "op-1",
       })
       await expectUntouched(core, 1)
+    })
+  })
+
+  describe(`${name}: independence from the caller`, () => {
+    // A Buffer is a Uint8Array whose slice() does not copy.
+    test.each([
+      ["a Uint8Array", (bytes: Uint8Array<ArrayBuffer>) => bytes],
+      ["a Buffer", (bytes: Uint8Array<ArrayBuffer>) => Buffer.from(bytes)],
+    ])("keeps what was submitted when the caller reuses the batch and %s", async (_, as) => {
+      const core = await createCore()
+      const { source, bytes } = prepared("S-1", "visibility: public\n")
+      const submitted = { source, bytes: as(bytes) }
+      const request = batch({ causes: ["signal-1"], sources: [submitted] })
+      const spoil = () => {
+        submitted.bytes.fill(0)
+        source.coverage = "Changed"
+        request.causes.push("signal-2")
+        request.mutations.push(create())
+        Object.assign(request.mutations[0]!, create({ claim: "Changed" }))
+      }
+      const pending = core.commit(request, PROVIDER)
+      spoil()
+      const commit = committed(await pending)
+      spoil()
+
+      expect(commit).toMatchObject({ causes: ["signal-1"], changes: [{ before: null }] })
+      expect(await core.findCommit("op-1")).toMatchObject({ value: { causes: ["signal-1"] } })
+      expect((await read(core, commit.changes[0]!.after)).belief.claim).toBe(draft().claim)
+      const expected = prepared("S-1", "visibility: public\n")
+      const stored = await core.readSource({ source_id: "S-1" })
+      expect(stored).toMatchObject({ value: { source: expected.source, complete: true } })
+      expect(stored.status === ReadStatus.Ok && [...stored.value.bytes]).toEqual([...expected.bytes])
     })
   })
 
@@ -325,7 +375,92 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     })
   })
 
+  describe(`${name}: ancestry`, () => {
+    // Follows every premise down to the captures, as an explanation does.
+    async function evidenceOf(core: CognitiveCore, ref: BeliefRef): Promise<string[]> {
+      const { source_refs, premise_refs } = (await read(core, ref)).belief.basis
+      const captures = source_refs.map(async source => {
+        const found = await core.readSource(source)
+        if (found.status !== ReadStatus.Ok) throw new Error(found.status)
+        return [new TextDecoder().decode(found.value.bytes)]
+      })
+      return (await Promise.all([...captures, ...premise_refs.map(premise => evidenceOf(core, premise))])).flat()
+    }
+
+    test("leads from a retired inference to the captured bytes after every premise was retired", async () => {
+      const { core, observed, asserted, inferred, duplicate } = await everyKind()
+      const basis = { source_refs: [], premise_refs: [inferred, asserted], reason: "Both hold" }
+      const top = committed(await submit(core, DREAM, "op-3", create({ kind: "inferred", basis }))).changes[0]!.after
+      const before = await Promise.all([top, inferred, observed].map(ref => read(core, ref)))
+      const retirements = [top, inferred, duplicate, asserted, observed].map(
+        (target): Mutation => ({ type: "retire", target, reason: "Superseded" }),
+      )
+      committed(await submit(core, DREAM, "op-4", ...retirements))
+
+      const bytes = "visibility: public\n"
+      for (const ref of [top, { ...top, revision: 2 }]) expect(await evidenceOf(core, ref)).toEqual([bytes, bytes])
+      const after = await Promise.all([top, inferred, observed].map(ref => read(core, ref)))
+      expect(after.map(({ belief }) => belief)).toEqual(before.map(({ belief }) => belief))
+      expect(after.map(({ head }) => head.revision)).toEqual([2, 2, 2])
+    })
+  })
+
   describe(`${name}: reads and feed`, () => {
+    test.each<[string, BeliefRef]>([
+      ["an unknown Belief", UNKNOWN],
+      ["an ID that cannot be stored", { belief_id: "B-\u0000", revision: 1 }],
+      ["an unpaired surrogate", { belief_id: "B-\ud800", revision: 1 }],
+      ["revision zero", { belief_id: "B-1", revision: 0 }],
+      ["a fractional revision", { belief_id: "B-1", revision: 1.5 }],
+      ["a revision beyond any integer", { belief_id: "B-1", revision: Number.POSITIVE_INFINITY }],
+    ])("finds nothing under %s", async (_, ref) => {
+      const { core } = await admitted()
+      expect(await core.get(ref)).toEqual({ status: ReadStatus.NotFound })
+      expect(await core.readSource({ source_id: ref.belief_id })).toEqual({ status: ReadStatus.NotFound })
+      expect(await core.findCommit(ref.belief_id)).toEqual({ status: ReadStatus.NotFound })
+    })
+
+    const TEXT = "text/plain"
+    const OK = (bytes: string, complete = true) => ({ bytes, complete })
+    test.each<[string, string, string, string | undefined, number | undefined, ReturnType<typeof OK> | null]>([
+      ["a whole empty capture", TEXT, "", undefined, undefined, OK("")],
+      ["no byte of an empty capture", TEXT, "", undefined, 0, OK("")],
+      ["no byte of a capture", TEXT, "a", undefined, 0, OK("", false)],
+      ["a line of an empty capture", TEXT, "", "L1", undefined, null],
+      ["an empty line", TEXT, "a\n\nb", "L2", undefined, OK("")],
+      ["an empty first line", TEXT, "\n", "L1", undefined, OK("")],
+      ["a line after the last line feed", TEXT, "\n", "L2", undefined, null],
+      ["a last line without a line feed", TEXT, "a\nbc", "L2", undefined, OK("bc")],
+      ["a range that ends after the last line", TEXT, "a\nbc", "L2-L3", undefined, null],
+      ["a range that ends after the last line feed", TEXT, "a\n", "L1-L2", undefined, null],
+      ["every line", TEXT, "a\nbc\n", "L1-L2", undefined, OK("a\nbc")],
+      ["a line that ends with CRLF", TEXT, "a\r\nb\r\n", "L1", undefined, OK("a\r")],
+      ["a range with CRLF inside", TEXT, "a\r\nb\r\n", "L1-L2", undefined, OK("a\r\nb\r")],
+      ["a capture with carriage returns only", TEXT, "a\rb", "L2", undefined, null],
+      ["exactly as many bytes as a line has", TEXT, "a\nbcd\ne", "L2", 3, OK("bcd")],
+      ["one byte less than a line has", TEXT, "a\nbcd\ne", "L2", 2, OK("bc", false)],
+      ["more bytes than there are", TEXT, "a\nbcd", undefined, 100, OK("a\nbcd")],
+      ["half of a character", TEXT, "\u00e9", undefined, 1, OK("\u00c3", false)],
+      ["a line of markdown", "text/markdown; charset=utf-8", "a\nb", "L2", undefined, OK("b")],
+      ["a line of a capture that is not text", "application/json", "a\nb", "L2", undefined, null],
+      ["a capture that is not text", "application/json", "a\nb", undefined, 2, OK("a\n", false)],
+      ["a locator that names no lines", TEXT, "a", "near the top", undefined, null],
+      ["a reversed range", TEXT, "a\nb", "L2-L1", undefined, null],
+    ])("reads %s truthfully, and admits only a citation that exists", async (_, media_type, text, locator, maxBytes, expected) => {
+      const core = await createCore()
+      const captures = [prepared("S-1", text, { media_type })]
+      committed(await core.commit(batch({ sources: captures }), PROVIDER))
+      const ref = { source_id: "S-1", ...(locator !== undefined && { locator }) }
+      const found = await core.readSource(ref, { maxBytes })
+      const seen = found.status === ReadStatus.Ok ? OK(latin1(found.value.bytes), found.value.complete) : null
+      expect(seen).toEqual(expected)
+
+      const admitted = expected ? MutationStatus.Committed : MutationStatus.Invalid
+      const citation = create({ basis: { ...draft().basis, source_refs: [ref] } })
+      const stored = batch({ operation_id: "op-2", sources: undefined, mutations: [citation] })
+      expect((await core.commit(stored, PROVIDER)).status).toBe(admitted)
+    })
+
     test("returns the located lines, and says when it cut them", async () => {
       const core = await createCore()
       committed(await core.commit(batch({ sources: [prepared("S-1", "one\ntwo\nthree\n")] }), PROVIDER))
@@ -371,6 +506,19 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       expect(snapshot.heads.map(({ revision, state }) => [revision, state])).toEqual([[2, "retired"]])
     })
   })
+}
+
+const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1")
+
+const withoutVersion = ({ source, bytes }: PreparedSource) => ({
+  source: { ...source, origin: { ...source.origin, version: undefined } },
+  bytes,
+})
+
+function reversedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(reversedKeys)
+  if (value === null || typeof value !== "object" || value instanceof Uint8Array) return value
+  return Object.fromEntries(Object.entries(value).reverse().map(([key, part]) => [key, reversedKeys(part)]))
 }
 
 async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {

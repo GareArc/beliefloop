@@ -7,7 +7,7 @@ export const Cut = {
   Request: "request",
   // The server acts on the matching message, but its answer is lost.
   Answer: "answer",
-  // From the matching message on, that connection stays open and passes nothing more.
+  // From the matching message on, nothing passes in either direction, and nobody learns that a connection closed.
   Silence: "silence",
 } as const
 export type Cut = (typeof Cut)[keyof typeof Cut]
@@ -31,10 +31,12 @@ export async function startProxy(databaseUrl: string) {
       upstream.write(data)
     })
     upstream.on("data", data => {
+      if (silent) return
       if (answerLost) breakConnection()
       else client.write(data)
     })
-    for (const socket of [client, upstream]) socket.on("error", breakConnection).on("close", breakConnection)
+    const onClose = () => silent || breakConnection()
+    for (const socket of [client, upstream]) socket.on("error", onClose).on("close", onClose)
   })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")

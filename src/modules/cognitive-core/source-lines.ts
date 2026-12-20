@@ -10,7 +10,7 @@ export function locate({ source, bytes }: PreparedSource, { locator }: SourceRef
   const range = parseLocator(locator)
   if (!range || !source.media_type.startsWith(TEXT)) return null
   const start = skipLines(bytes, 0, range.start - 1)
-  if (start === null || start === bytes.length) return null
+  if (start === null) return null
   const lastLine = skipLines(bytes, start, range.end - range.start)
   if (lastLine === null || lastLine === bytes.length) return null
   const end = bytes.indexOf(LINE_FEED, lastLine)
