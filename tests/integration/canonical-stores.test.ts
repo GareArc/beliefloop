@@ -224,8 +224,6 @@ describe("a write that fails", () => {
     ["a revision that already exists", revision({ claim: "Rewritten" })],
     ["a revision that skips one", revision({ revision: 3 })],
     ["a later revision of an unknown Belief", revision({ id: "B-404", revision: 2 })],
-    ["fewer revisions than changes", { ...entry(2, [belief({ id: "B-2" }), belief({ id: "B-3" })]), revisions: [belief({ id: "B-2" })] }],
-    ["a revision that is not the one in the change", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-3" })] }],
     ["no change at all", entry(2, [])],
     ["an ID that is too long for the index", revision({ id: LONG_ID })],
     ["text that cannot be stored exactly", revision({ id: "B-2", claim: "secret\ud800" })],
@@ -238,6 +236,27 @@ describe("a write that fails", () => {
     })
     expect(error.code).toBe(OperationErrorCode.InvalidInput)
     expect(Bun.inspect(error)).not.toContain("secret")
+  })
+
+  const NEW_PAIR = [belief({ id: "B-2" }), belief({ id: "B-3" })]
+  const MISMATCHES: [string, Recorded][] = [
+    ["fewer revisions than changes", { ...entry(2, [belief({ id: "B-2" }), belief({ id: "B-3" })]), revisions: [belief({ id: "B-2" })] }],
+    ["more revisions than changes", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-2" }), belief({ id: "B-3" })] }],
+    ["a revision of another Belief than in the change", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-3" })] }],
+    ["another revision number than in the change", { ...revision({ id: "B-1", revision: 2 }), revisions: [belief({ id: "B-1", revision: 3 })] }],
+    ["revisions in another order than the changes", { ...entry(2, NEW_PAIR), revisions: NEW_PAIR.toReversed() }],
+    // Joined with commas, both sides read `A@1,B@1`.
+    ["one ID that looks like two references", { ...entry(2, [belief({ id: "A" }), belief({ id: "B" })]), revisions: [belief({ id: "A@1,B" })] }],
+    ["two references that look like one ID", { ...entry(2, [belief({ id: "A@1,B" })]), revisions: [belief({ id: "A" }), belief({ id: "B" })] }],
+  ]
+  // The message shows that the comparison refused it, and not only a foreign key later on.
+  test.each(MISMATCHES)("refuses %s", async (_, bad) => {
+    const error = await expectRejectedWithoutResidue(async ({ sources, log }) => {
+      await sources.add([prepared("S-2", "two")])
+      await log.append(bad)
+    })
+    expect(error.code).toBe(OperationErrorCode.InvalidInput)
+    expect(error.message).toBe("The revisions do not match the changes of the commit")
   })
 
   // Neither value passes through a schema that refuses such text, so these reach the check in the column itself.
