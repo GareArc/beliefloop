@@ -1,9 +1,12 @@
 import { SQL } from "bun"
+import { type Database, migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 
 const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}/beliefloop`
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
 const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
 const START_TIMEOUT_MS = 15_000
+
+export const MIGRATIONS_FOLDER = new URL("../../drizzle", import.meta.url).pathname
 
 export async function administer(statement: string): Promise<void> {
   const client = new SQL(ADMIN_URL, { max: 1 })
@@ -17,6 +20,20 @@ export async function createEmptyDatabase(): Promise<{ url: string; drop(): Prom
   const url = new URL(ADMIN_URL)
   url.pathname = `/${name}`
   return { url: url.href, drop: () => administer(`drop database if exists ${name} with (force)`) }
+}
+
+export async function createMigratedDatabase(): Promise<{ url: string; database: Database; drop(): Promise<void> }> {
+  const empty = await createEmptyDatabase()
+  await migrateDatabase(empty.url, MIGRATIONS_FOLDER)
+  const database = openDatabase(empty.url)
+  return {
+    url: empty.url,
+    database,
+    async drop() {
+      await database.close()
+      await empty.drop()
+    },
+  }
 }
 
 export function spawnApp(environment: Record<string, string>) {

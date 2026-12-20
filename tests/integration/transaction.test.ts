@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { sql } from "drizzle-orm"
+import { OperationError, OperationErrorCode } from "../../contracts"
+import { type Database, openDatabase, POOL_SIZE } from "../../src/infrastructure/postgres/database"
+import { DatabaseError, translated } from "../../src/infrastructure/postgres/errors"
+import type { Queries } from "../../src/infrastructure/postgres/transaction"
+import { Cut, startProxy } from "./proxy"
+import { createMigratedDatabase } from "./support"
+
+const SECRET = "hunter2"
+
+let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
+let database: Database
+
+beforeEach(async () => {
+  migrated = await createMigratedDatabase()
+  database = migrated.database
+  await database.db.execute(sql`create table notes (text text constraint notes_text_unique unique)`)
+})
+
+afterEach(() => migrated.drop())
+
+const write = (text: string) => (queries: Queries) => queries.execute(sql`insert into notes values (${text})`)
+const notes = async () => (await database.db.execute<{ text: string }>(sql`select text from notes order by text`)).map(row => row.text)
+
+async function failureOf(work: Promise<unknown>): Promise<DatabaseError> {
+  const error = await work.then(
+    () => new Error("It did not fail"),
+    error => error,
+  )
+  if (!(error instanceof DatabaseError)) throw error
+  for (const text of [Bun.inspect(error), JSON.stringify(error.toFailure())]) {
+    for (const leaked of [SECRET, "beliefloop:", "127.0.0.1", "insert into"]) expect(text).not.toContain(leaked)
+  }
+  return error
+}
+
+describe("transaction", () => {
+  test("commits everything and returns the result", async () => {
+    const result = await database.transaction(async queries => {
+      await write("a")(queries)
+      await write("b")(queries)
+      return "done"
+    })
+    expect(result).toBe("done")
+    expect(await notes()).toEqual(["a", "b"])
+  })
+
+  test.each([
+    ["rejects", () => Promise.reject(new RangeError("domain"))],
+    [
+      "throws before it returns a promise",
+      () => {
+        throw new RangeError("domain")
+      },
+    ],
+  ])("rolls back and passes an unrelated error on unchanged when the work %s", async (_, fail) => {
+    const failed = database.transaction(async queries => {
+      await write("a")(queries)
+      return fail()
+    })
+    await expect(failed).rejects.toBeInstanceOf(RangeError)
+    await expect(database.transaction(fail)).rejects.toBeInstanceOf(RangeError)
+    expect(await notes()).toEqual([])
+    await database.transaction(write("after"))
+    expect(await notes()).toEqual(["after"])
+  })
+
+  test("never reports success when a failed statement was swallowed", async () => {
+    await database.transaction(write("taken"))
+    const swallowed = database.transaction(async queries => {
+      await write("lost")(queries)
+      await write("taken")(queries).catch(() => {})
+      return "done"
+    })
+    expect(await failureOf(swallowed)).toMatchObject({ code: OperationErrorCode.Unavailable })
+    expect(await notes()).toEqual(["taken"])
+  })
+})
+
+describe("error translation", () => {
+  test("names the violated constraint without the value", async () => {
+    await database.transaction(write(SECRET))
+    const error = await failureOf(database.transaction(write(SECRET)))
+    expect(error).toMatchObject({ code: OperationErrorCode.InvalidInput, constraint: "notes_text_unique" })
+  })
+
+  test.each<[string, string, OperationErrorCode]>([
+    ["a value of the wrong type", `select '${SECRET}'::int`, OperationErrorCode.InvalidInput],
+    ["a table that does not exist", `select '${SECRET}' from missing`, OperationErrorCode.Misconfigured],
+    ["a cancelled statement", "set local statement_timeout = 10; select pg_sleep(5)", OperationErrorCode.Timeout],
+    ["a state that this code does not know", `do $$ begin raise exception '${SECRET}'; end $$`, OperationErrorCode.Unavailable],
+  ])("translates %s", async (_, statement, code) => {
+    const failed = database.transaction(async queries => {
+      for (const part of statement.startsWith("set") ? statement.split("; ") : [statement]) await queries.execute(sql.raw(part))
+    })
+    expect((await failureOf(failed)).code).toBe(code)
+  })
+
+  test("hides the cause of a driver failure that is not a database error", async () => {
+    const unsendable = { toString: () => SECRET, value: 1n }
+    const failed = translated(() => database.db.execute(sql`select ${sql.param(unsendable)}::jsonb`))
+    expect((await failureOf(failed)).code).toBe(OperationErrorCode.Unavailable)
+  })
+
+  test("keeps an OperationError and an unrelated error as they are", async () => {
+    for (const error of [new OperationError(OperationErrorCode.Refused, "no"), new RangeError("bug")]) {
+      await expect(translated(() => Promise.reject(error))).rejects.toBe(error)
+    }
+  })
+
+  test.each<[string, (url: URL) => void, OperationErrorCode]>([
+    ["a refused connection", url => (url.port = "1"), OperationErrorCode.Unavailable],
+    ["a refused connection to a name with several addresses", url => ((url.hostname = "localhost"), (url.port = "1")), OperationErrorCode.Unavailable],
+    ["a wrong password", url => (url.password = SECRET), OperationErrorCode.Misconfigured],
+    ["a user that does not exist", url => (url.username = SECRET), OperationErrorCode.Misconfigured],
+    ["a database that does not exist", url => (url.pathname = `/${SECRET}`), OperationErrorCode.Misconfigured],
+  ])("translates %s for a query and for a transaction", async (_, change, code) => {
+    const url = new URL(migrated.url)
+    change(url)
+    const broken = openDatabase(url.href)
+    try {
+      expect((await failureOf(translated(() => broken.db.execute(sql`select ${SECRET}`)))).code).toBe(code)
+      expect((await failureOf(broken.transaction(write(SECRET)))).code).toBe(code)
+    } finally {
+      await broken.close()
+    }
+  })
+})
+
+describe("lost connection", () => {
+  const LOST = { code: OperationErrorCode.Unavailable }
+  const UNCERTAIN = { ...LOST, message: "The commit answer was lost. The write may have happened." }
+
+  // Every connection of the pool breaks at once. Later transactions, more than the pool holds, must still run.
+  test.each<[string, Cut, RegExp, object, boolean]>([
+    ["during the work", Cut.Request, /insert into/i, LOST, false],
+    ["before the commit arrives", Cut.Request, /commit/i, UNCERTAIN, false],
+    ["after the commit happened", Cut.Answer, /commit/i, UNCERTAIN, true],
+  ])("is reported and survived %s", async (_, cut, message, expected, stored) => {
+    const proxy = await startProxy(migrated.url)
+    const remote = openDatabase(proxy.url)
+    try {
+      proxy.break(cut, message)
+      const lost = Array.from({ length: POOL_SIZE }, (_, index) => `lost ${index}`)
+      for (const error of await Promise.all(lost.map(text => failureOf(remote.transaction(write(text)))))) {
+        expect(error).toMatchObject(expected)
+      }
+      expect(await notes()).toEqual(stored ? lost.sort() : [])
+
+      proxy.repair()
+      const later = Array.from({ length: 2 * POOL_SIZE }, (_, index) => `later ${index}`)
+      await Promise.all(later.map(text => remote.transaction(write(text))))
+      expect(await notes()).toEqual([...later, ...(stored ? lost : [])].sort())
+    } finally {
+      await remote.close()
+      proxy.stop()
+    }
+  }, 20_000)
+})
