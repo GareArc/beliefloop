@@ -1,7 +1,7 @@
 import { z } from "zod"
-import { AccessLabels, ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
-import { Belief, BeliefDraft, beliefKey, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
-import { PreparedSource, type SourceRef } from "./cognition/source"
+import { type ActorContext, ActorKind, ActorRef } from "./actor"
+import { Belief, BeliefDraft, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
+import { PreparedSource } from "./cognition/source"
 import { hasDuplicates, Id, Text, type ValueOf, Watermark } from "./primitives"
 import type { ReadOutcome } from "./read"
 
@@ -30,13 +30,13 @@ export const PreparedSources = z
   .array(PreparedSource)
   .refine(sources => !hasDuplicates(sources, ({ source }) => source.id), "must not repeat a snapshot ID")
 
-// `operation_id` is unique in a workspace. A retry reuses it with an identical payload.
+// A retry reuses `operation_id` with an identical payload. `causes` holds the IDs of the operations that triggered this
+// one. Trace follows them to find the root, so no root is stored. They are not evidence.
 export const MutationBatch = z
   .strictObject({
     operation_id: Id,
     actor: ActorRef,
-    root_id: Id,
-    cause_id: Id,
+    causes: z.array(Id),
     sources: PreparedSources.optional(),
     mutations: Mutations.min(1, "must contain a mutation"),
   })
@@ -51,68 +51,43 @@ export const MutationBatch = z
 export type MutationBatch = z.infer<typeof MutationBatch>
 
 type WritePermission = {
-  create: Partial<Record<BeliefKind, readonly BeliefDraft["state"][]>>
-  maintain: boolean
   attachSources: boolean
+  create: readonly BeliefKind[]
+  createHeld: boolean
+  revise: readonly BeliefKind[]
+  retire: boolean
 }
 
-const ANY_STATE = [BeliefState.Open, BeliefState.Held] as const
-const READ_ONLY: WritePermission = { create: {}, maintain: false, attachSources: false }
+const READ_ONLY: WritePermission = { attachSources: false, create: [], createHeld: true, revise: [], retire: false }
 
-// `maintain` covers revise and retire. People and agents write through a Provider.
+// Nobody may revise an Observed or Asserted Belief. New evidence or a new statement is a new Belief, and Dream can
+// retire the one it replaces. People and agents write through a Provider.
 const WRITE_PERMISSIONS: Readonly<Record<ActorKind, WritePermission>> = {
-  [ActorKind.Provider]: {
-    create: { [BeliefKind.Observed]: ANY_STATE, [BeliefKind.Asserted]: ANY_STATE },
-    maintain: false,
-    attachSources: true,
-  },
-  [ActorKind.Investigator]: { create: { [BeliefKind.Inferred]: ANY_STATE }, maintain: true, attachSources: false },
-  [ActorKind.Skeptic]: { create: { [BeliefKind.Inferred]: [BeliefState.Open] }, maintain: false, attachSources: false },
-  [ActorKind.Dream]: { create: { [BeliefKind.Inferred]: ANY_STATE }, maintain: true, attachSources: false },
+  [ActorKind.Provider]: { ...READ_ONLY, attachSources: true, create: [BeliefKind.Observed, BeliefKind.Asserted] },
+  [ActorKind.Investigator]: { ...READ_ONLY, create: [BeliefKind.Inferred] },
+  [ActorKind.Skeptic]: { ...READ_ONLY, create: [BeliefKind.Inferred], createHeld: false },
+  [ActorKind.Dream]: { ...READ_ONLY, create: [BeliefKind.Inferred], revise: [BeliefKind.Inferred], retire: true },
   [ActorKind.Distiller]: READ_ONLY,
   [ActorKind.Human]: READ_ONLY,
   [ActorKind.Agent]: READ_ONLY,
 }
 
-// Says why a role may not submit this batch. Lifecycle answers `forbidden`.
+// Says why a role may not submit this batch. Lifecycle answers `forbidden`. A revise is judged by the kind of its
+// draft. That is enough, because Lifecycle also rejects a draft whose kind differs from its target.
 export function findForbiddenWrite({ actor, sources = [], mutations }: MutationBatch): string | null {
   const permission = WRITE_PERMISSIONS[actor.kind]
   if (sources.length > 0 && !permission.attachSources) return `${actor.kind} cannot attach captures`
   for (const mutation of mutations) {
-    if (mutation.type !== MutationType.Create) {
-      if (!permission.maintain) return `${actor.kind} cannot ${mutation.type} Beliefs`
-    } else if (!permission.create[mutation.draft.kind]?.includes(mutation.draft.state)) {
-      return `${actor.kind} cannot create ${mutation.draft.state} ${mutation.draft.kind} Beliefs`
+    if (mutation.type === MutationType.Retire) {
+      if (!permission.retire) return `${actor.kind} cannot retire Beliefs`
+      continue
     }
+    const { kind, state } = mutation.draft
+    if (!permission[mutation.type].includes(kind)) return `${actor.kind} cannot ${mutation.type} ${kind} Beliefs`
+    if (state === BeliefState.Held && !permission.createHeld) return `${actor.kind} can create only open Beliefs`
   }
   return null
 }
-
-const DIMENSIONS = ["subject", "aspect", "claim", "scope"] as const
-
-// Says why a draft may not replace `prior`. Lifecycle answers `invalid`. It cannot judge whether a Source really
-// supports a claim, only that a changed factual claim cites a capture which the prior revision did not.
-export function findRevisionProblem(actor: ActorKind, prior: Belief, draft: BeliefDraft): string | null {
-  if (draft.kind !== prior.kind) return "kind is fixed for a Belief"
-  const factual = prior.kind !== BeliefKind.Inferred
-  const changed = DIMENSIONS.filter(dimension => draft[dimension] !== prior[dimension])
-  const cited = new Set(prior.basis.source_refs.map(ref => ref.source_id))
-  const addsSource = draft.basis.source_refs.some(ref => !cited.has(ref.source_id))
-  if (factual && changed.length > 0 && !addsSource) return "a changed factual claim must cite a new Source"
-  if (actor !== ActorKind.Dream) return null
-
-  // Merging duplicates brings in new Sources, so for Dream they cannot justify different wording.
-  if (factual && changed.length > 0) return `Dream cannot change the ${changed[0]} of a factual Belief`
-  if (changed.includes("scope")) return "Dream cannot change a scope"
-  const sources = new Set(draft.basis.source_refs.map(sourceKey))
-  const premises = new Set(draft.basis.premise_refs.map(beliefKey))
-  const keepsEvidence =
-    prior.basis.source_refs.every(ref => sources.has(sourceKey(ref))) &&
-    prior.basis.premise_refs.every(ref => premises.has(beliefKey(ref)))
-  return keepsEvidence ? null : "Dream cannot drop earlier evidence"
-}
-
-const sourceKey = ({ source_id, locator = "" }: SourceRef) => `${source_id} ${locator}`
 
 export const BeliefChange = z
   .strictObject({ before: BeliefRef.nullable(), after: BeliefRef })
@@ -130,8 +105,7 @@ export const Commit = z.strictObject({
   operation_id: Id,
   watermark: z.int().positive(),
   actor: ActorRef,
-  root_id: Id,
-  cause_id: Id,
+  causes: z.array(Id),
   changes: z.array(BeliefChange).min(1),
 })
 export type Commit = z.infer<typeof Commit>
@@ -171,25 +145,19 @@ export const MutationResult = z.discriminatedUnion("status", [
 export type MutationResult = z.infer<typeof MutationResult>
 
 export interface LifecycleManager {
-  // `batch.actor` must equal `authorization.actor`. The batch states who acted; only wiring can prove it.
+  // `batch.actor` must equal `context.actor`. The batch states who acted; only wiring can prove it.
   // Look the operation ID up before any check against stored state, so that a late retry still succeeds.
-  // Returning an earlier commit needs the labels of every revision it wrote. Sharing a workspace is not enough.
-  commit(batch: MutationBatch, authorization: AuthorizationContext): Promise<MutationResult>
-  // Settles an uncertain write without resubmitting it, under the same rule.
-  findCommit(operationId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Commit>>
+  commit(batch: MutationBatch, context: ActorContext): Promise<MutationResult>
+  // Settles an uncertain write without resubmitting it.
+  findCommit(operationId: Id): Promise<ReadOutcome<Commit>>
 }
 
-export const CommittedRevision = z.strictObject({ belief: Belief, access_labels: AccessLabels })
-export type CommittedRevision = z.infer<typeof CommittedRevision>
-
 // `revisions[i]` is the content of `commit.changes[i].after`.
-export const CommitFeedEntry = z.strictObject({ commit: Commit, revisions: z.array(CommittedRevision).min(1) })
+export const CommitFeedEntry = z.strictObject({ commit: Commit, revisions: z.array(Belief).min(1) })
 export type CommitFeedEntry = z.infer<typeof CommitFeedEntry>
 
-// Unfiltered and trusted: wire it only into projection sync, Runtime and the server side of event streams.
-// Those consumers filter by `access_labels` before anything reaches a role or a person.
 export interface CommitFeed {
-  read(input: { workspaceId: Id; after: Watermark; limit: number }): Promise<CommitFeedEntry[]>
+  read(input: { after: Watermark; limit: number }): Promise<CommitFeedEntry[]>
   // Every current head, retired ones included, as of one watermark. Replay from there to rebuild.
-  snapshot(workspaceId: Id): Promise<{ watermark: Watermark; heads: CommittedRevision[] }>
+  snapshot(): Promise<{ watermark: Watermark; heads: Belief[] }>
 }

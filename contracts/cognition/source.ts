@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { AccessLabels } from "../authorization"
 import { ContentHash, Id, Text, Timestamp } from "../primitives"
 
 const LINE_RANGE = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/
@@ -29,7 +28,6 @@ export const Source = z.strictObject({
   captured_at: Timestamp,
   origin: z.strictObject({ location: Text, version: Text.optional() }),
   coverage: Text,
-  access_labels: AccessLabels,
 })
 export type Source = z.infer<typeof Source>
 

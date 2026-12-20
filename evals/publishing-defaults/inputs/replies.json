@@ -1,0 +1,5 @@
+{
+  "both-editions": "Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default.",
+  "enterprise-restricted": "In the Enterprise edition, regular publishing must be restricted by default.",
+  "enterprise-public": "In the Enterprise edition, regular publishing must be public by default."
+}

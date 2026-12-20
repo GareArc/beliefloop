@@ -1,11 +1,13 @@
 import { z } from "zod"
-import { AuthorizationContext } from "./authorization"
+import { ActorRef } from "./actor"
 import type { ModelUsage } from "./model"
 import { Id } from "./primitives"
 import type { TraceRecorder } from "./trace"
 
-// What is left for this attempt, after earlier attempts. Zero still allows recorded work to be finished.
-// `maxModelCalls` counts physical calls, so retries and repairs use it up too.
+// Tokens and calls are what earlier attempts left over. Zero still allows recorded work to be finished.
+// - maxTokens is a soft limit. No call starts at zero, but the last call may pass it.
+// - maxModelCalls is a hard limit on physical calls, so transport retries and repairs use it up too.
+// - timeoutMs is the hard deadline of this one attempt.
 export const RunBudget = z.strictObject({
   maxTokens: z.int().nonnegative(),
   maxModelCalls: z.int().nonnegative(),
@@ -16,29 +18,22 @@ export type RunBudget = z.infer<typeof RunBudget>
 // Serializable, so Runtime can persist a dispatch and rebuild the call after a restart.
 // - taskId: the same for every attempt. A task makes at most one commit and one judgment, and this is the
 //   operation ID of both. Only a genuinely new decision is a new task.
-// - causes: the operation IDs of the commits behind it. Trace joins them to their runs through `taskId`.
-// - rootId: the signal or manual trigger that started the chain, or `taskId` if the causes have different roots.
-// - causeId: the one thing that led directly to this task, or `taskId` if there are several causes.
+// - causes: the IDs of the operations that triggered it. Trace follows them to the root.
 export const InvocationContext = z.strictObject({
   taskId: Id,
-  rootId: Id,
-  causeId: Id,
   causes: z.array(Id),
-  authorization: AuthorizationContext,
+  actor: ActorRef,
   budget: RunBudget,
 })
 export type InvocationContext = z.infer<typeof InvocationContext>
 
-export interface AllowanceReservation {
-  // Null means the vendor reported no total. The reservation then stays charged in full.
-  settle(usage: ModelUsage | null): void
-}
-
-// Shared only by the calls of one run. The model gateway reserves and settles; roles only read what remains.
+// Shared by the calls of one run. Only the model gateway changes it; roles read what remains.
 export interface RunAllowance {
   remaining(): { tokens: number; modelCalls: number }
-  // Null when the call does not fit. The caller must then stop or finish without it.
-  reserve(tokens: number): AllowanceReservation | null
+  // Takes one physical call. False when no call or no token is left, and then the call must not start.
+  startCall(): boolean
+  // Subtracts what the call reported, down to zero. Trace keeps the actual number, and unknown usage as unknown.
+  recordUsage(usage: ModelUsage | null): void
 }
 
 // What one attempt adds to its invocation. Module-specific resources do not belong here.

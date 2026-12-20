@@ -86,9 +86,10 @@ export type GenerationResult<T> = { trace: TraceRef; usage: ModelUsage | null } 
   | { type: "tool_calls"; message: Extract<ModelMessage, { role: "assistant" }> }
 )
 
-// One physical call on the profile bound at wiring. The role decides the next step, including any repair.
-// The gateway reserves the estimated input plus `maxOutputTokens` from the run's allowance, and records the call.
-// `output` is already validated. Refusal, truncation and malformed output reject with OperationError.
+// One answer from the profile bound at wiring. The gateway retries transport failures a finite number of times. It takes
+// every physical call from the run's allowance and records it. A request above the profile's size limit rejects with
+// `invalid_input` and makes no call. `output` is already validated. Refusal, truncation and malformed output reject
+// with OperationError, and the role decides whether to repair.
 export interface ModelGateway {
   generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>>
 }

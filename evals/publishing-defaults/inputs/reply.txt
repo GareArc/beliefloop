@@ -1,1 +1,0 @@
-Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default.

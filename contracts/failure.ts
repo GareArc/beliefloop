@@ -1,13 +1,9 @@
 import { z } from "zod"
 import { Text, type ValueOf } from "./primitives"
 
-// - conflict: a target moved, so this decision is stale and nothing was written. Runtime reports it and applies
-//   the role's policy. It never retries the decision, rebases it or asks for a new one on its own.
-// - behind: a required projection has not caught up. Defer the task without counting an attempt.
 // - unavailable: if this was a write, it may have happened. Recover it under its original operation ID.
+// - forbidden: a role tried something that its role does not allow. It never means that a reader lacks access.
 export const OperationErrorCode = {
-  Conflict: "conflict",
-  Behind: "behind",
   AlreadyDecided: "already_decided",
   Unavailable: "unavailable",
   Timeout: "timeout",
@@ -23,12 +19,13 @@ export const OperationErrorCode = {
 } as const
 export type OperationErrorCode = ValueOf<typeof OperationErrorCode>
 
-const TRANSIENT: ReadonlySet<OperationErrorCode> = new Set([
-  OperationErrorCode.Behind,
+// Trying again can help. A Harness may repair malformed or truncated output once. It never retries a refusal.
+const RETRYABLE: ReadonlySet<OperationErrorCode> = new Set([
   OperationErrorCode.AlreadyDecided,
   OperationErrorCode.Unavailable,
   OperationErrorCode.Timeout,
   OperationErrorCode.MalformedOutput,
+  OperationErrorCode.TruncatedOutput,
 ])
 
 export const OperationFailure = z.strictObject({
@@ -52,6 +49,6 @@ export class OperationError extends Error {
   }
 
   toFailure(): OperationFailure {
-    return { code: this.code, message: this.message, retryable: TRANSIENT.has(this.code) }
+    return { code: this.code, message: this.message, retryable: RETRYABLE.has(this.code) }
   }
 }

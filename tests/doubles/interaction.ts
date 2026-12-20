@@ -1,12 +1,7 @@
 import {
   AdmissionStatus,
   type AdmissionResult,
-  type AuthorizationContext,
   type BeliefDraft,
-  type BeliefRef,
-  canAccess,
-  type CanonicalReader,
-  evidenceOf,
   type ExecutionContext,
   HumanSignal,
   type HumanSignalIntake,
@@ -14,87 +9,54 @@ import {
   type LifecycleManager,
   MutationStatus,
   MutationType,
-  OperationError,
-  OperationErrorCode,
+  outputsOf,
+  OutputType,
   type ReadOutcome,
   ReadStatus,
   type Review,
   type ReviewDesk,
   ReviewPublication,
   ReviewState,
+  reviewTarget,
   type SourceRef,
 } from "../../contracts"
 import { contentHash } from "./cognitive-core"
 
 // SIMULATED. Opens Reviews in memory. Nobody is notified.
 export class RecordingReviewDesk implements ReviewDesk {
-  private readonly workspaces = new Map<Id, Map<Id, Review>>()
+  private readonly published = new Map<Id, Review[]>()
 
-  constructor(private readonly core: CanonicalReader) {}
-
-  async publish(input: ReviewPublication, authorization: AuthorizationContext): Promise<Review[]> {
+  async publish(input: ReviewPublication): Promise<Review[]> {
     const { judgment, record, commit } = ReviewPublication.parse(input)
     const { operationId } = record
-    const earlier = await this.findByOperation(operationId, authorization)
-    if (earlier.length > 0) return earlier.map(readable)
-    const reviews = await Promise.all(
-      record.reviews.map(async (intent, reviewIndex): Promise<Review> => {
-        const target = "ref" in intent.target ? intent.target.ref : commit!.changes[intent.target.mutationIndex]!.after
-        const { question, reason, delivery } = intent
-        const { source_refs, premise_refs } = evidenceOf(record, reviewIndex)
-        return {
-          id: `simulated-review-${operationId}-${reviewIndex}`,
-          operationId,
-          reviewIndex,
-          judgment,
-          target,
-          accessLabels: await this.labelsOf([target, ...premise_refs], source_refs, authorization),
-          question,
-          reason,
-          delivery,
-          state: ReviewState.Open,
-          replies: [],
-          createdAt: "2026-01-01T00:00:00.000Z",
-        }
-      }),
-    )
-    for (const review of reviews) this.stored(authorization).set(review.id, review)
+    const earlier = this.published.get(operationId)
+    if (earlier) return earlier
+    const reviews = outputsOf(record, OutputType.Review).map(({ position, output: { intent } }): Review => ({
+      id: `simulated-review-${operationId}-${position.resultIndex}-${position.outputIndex}`,
+      operationId,
+      output: position,
+      judgment,
+      target: reviewTarget(record, position, commit),
+      question: intent.question,
+      reason: intent.reason,
+      delivery: intent.delivery,
+      state: ReviewState.Open,
+      replies: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }))
+    this.published.set(operationId, reviews)
     return reviews
   }
 
-  async get(reviewId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Review>> {
-    const review = this.stored(authorization).get(reviewId)
-    if (!review) return { status: ReadStatus.NotFound }
-    if (!canAccess(authorization, review.accessLabels)) return { status: ReadStatus.Forbidden }
-    return { status: ReadStatus.Ok, value: review }
+  async get(reviewId: Id): Promise<ReadOutcome<Review>> {
+    const review = [...this.published.values()].flat().find(({ id }) => id === reviewId)
+    return review ? { status: ReadStatus.Ok, value: review } : { status: ReadStatus.NotFound }
   }
 
-  async findByOperation(operationId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Review>[]> {
-    const reviews = [...this.stored(authorization).values()].filter(review => review.operationId === operationId)
-    return Promise.all(reviews.map(({ id }) => this.get(id, authorization)))
+  async findByOperation(operationId: Id): Promise<ReadOutcome<Review[]>> {
+    const reviews = this.published.get(operationId)
+    return reviews ? { status: ReadStatus.Ok, value: reviews } : { status: ReadStatus.NotFound }
   }
-
-  private stored({ workspaceId }: AuthorizationContext): Map<Id, Review> {
-    const reviews = this.workspaces.get(workspaceId) ?? new Map<Id, Review>()
-    this.workspaces.set(workspaceId, reviews)
-    return reviews
-  }
-
-  private async labelsOf(beliefs: BeliefRef[], sources: SourceRef[], authorization: AuthorizationContext) {
-    const labels = await Promise.all([
-      ...beliefs.map(async ref => readable(await this.core.get(ref, authorization)).access_labels),
-      ...sources.map(async ref => readable(await this.core.readSource(ref, authorization)).source.access_labels),
-    ])
-    return [...new Set(labels.flat())].sort()
-  }
-}
-
-const restricted = () => new OperationError(OperationErrorCode.Forbidden, "The question rests on restricted evidence")
-
-function readable<T>(outcome: ReadOutcome<T>): T {
-  if (outcome.status === ReadStatus.Ok) return outcome.value
-  if (outcome.status === ReadStatus.Forbidden) throw restricted()
-  throw new OperationError(OperationErrorCode.InvalidInput, `The evidence is ${outcome.status}`)
 }
 
 // SIMULATED. The test supplies the drafts that a real Human Provider would extract from the reply.
@@ -118,18 +80,16 @@ export class ScriptedIntake implements HumanSignalIntake {
       captured_at: "2026-01-01T00:00:00.000Z",
       origin: { location: `human-signal/${signal.submissionId}` },
       coverage: "The complete reply as submitted",
-      access_labels: context.authorization.accessLabels,
     }
     const result = await this.core.commit(
       {
         operation_id: context.taskId,
-        actor: context.authorization.actor,
-        root_id: context.rootId,
-        cause_id: context.causeId,
+        actor: context.actor,
+        causes: context.causes,
         sources: [{ source, bytes }],
         mutations: drafts.map(draft => ({ type: MutationType.Create, draft })),
       },
-      context.authorization,
+      context,
     )
     return result.status === MutationStatus.Committed
       ? { status: AdmissionStatus.Admitted, commit: result.commit, sources: [sourceRef] }

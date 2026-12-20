@@ -42,8 +42,6 @@ export const AdmissionResult = z.discriminatedUnion("status", [
 ])
 export type AdmissionResult = z.infer<typeof AdmissionResult>
 
-// The reply is captured under exactly the labels of `context.authorization`. Trusted wiring narrows them first:
-// to the Review's labels for an Answer, or to the target's for a Teach that names one.
 export interface HumanSignalIntake {
   submit(signal: HumanSignal, context: ExecutionContext): Promise<AdmissionResult>
 }

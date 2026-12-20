@@ -1,31 +1,16 @@
 import { z } from "zod"
-import type { AuthorizationContext } from "./authorization"
-import { beliefKey, BeliefRef } from "./cognition/belief"
+import { Belief, beliefKey, BeliefRef } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
-import { CommittedRevision } from "./mutation"
 import { hasDuplicates, JsonSchema, JsonValue, Text, type ValueOf, Watermark } from "./primitives"
 import type { TraceRecorder } from "./trace"
 
-export const ReadStatus = {
-  Ok: "ok",
-  NotFound: "not_found",
-  Forbidden: "forbidden",
-  Behind: "behind",
-  Unavailable: "unavailable",
-} as const
+export const ReadStatus = { Ok: "ok", NotFound: "not_found" } as const
 export type ReadStatus = ValueOf<typeof ReadStatus>
 
-export const ReadFailure = z.discriminatedUnion("status", [
-  z.strictObject({ status: z.literal(ReadStatus.NotFound) }),
-  z.strictObject({ status: z.literal(ReadStatus.Forbidden) }),
-  // A required projection has not reached the required watermark, and the configured policy allows no fallback.
-  z.strictObject({ status: z.literal(ReadStatus.Behind), required: Watermark, checkpoint: Watermark }),
-  z.strictObject({ status: z.literal(ReadStatus.Unavailable), reason: Text }),
-])
-export type ReadFailure = z.infer<typeof ReadFailure>
-export type ReadOutcome<T> = { status: typeof ReadStatus.Ok; value: T } | ReadFailure
+// An exact lookup either finds its record or does not. An outage rejects with OperationError.
+export type ReadOutcome<T> = { status: typeof ReadStatus.Ok; value: T } | { status: typeof ReadStatus.NotFound }
 
-export const BeliefRead = CommittedRevision.extend({ head: BeliefRef })
+export const BeliefRead = z.strictObject({ belief: Belief, head: BeliefRef })
 export type BeliefRead = z.infer<typeof BeliefRead>
 
 // `bytes` is what `ref` names, cut to the caller's limit. `complete` is false if anything was cut.
@@ -39,12 +24,8 @@ export type SourceRead = z.infer<typeof SourceRead>
 
 export interface CanonicalReader {
   // Returns the requested revision, and reports the current head without substituting it.
-  get(ref: BeliefRef, authorization: AuthorizationContext): Promise<ReadOutcome<BeliefRead>>
-  readSource(
-    ref: SourceRef,
-    authorization: AuthorizationContext,
-    options?: { maxBytes?: number },
-  ): Promise<ReadOutcome<SourceRead>>
+  get(ref: BeliefRef): Promise<ReadOutcome<BeliefRead>>
+  readSource(ref: SourceRef, options?: { maxBytes?: number }): Promise<ReadOutcome<SourceRead>>
 }
 
 export const SEARCH_LIMIT = { default: 10, max: 50 } as const
@@ -61,10 +42,20 @@ export type SearchQueryInput = z.input<typeof SearchQuery>
 export const ProjectionStatus = { Ready: "ready", Partial: "partial", NotReady: "not_ready" } as const
 export type ProjectionStatus = ValueOf<typeof ProjectionStatus>
 
-export const ProjectionReadResult = z.strictObject({
+export const ProjectionProgress = z.strictObject({
   projection: Text,
   checkpoint: Watermark,
   status: z.enum(ProjectionStatus),
+})
+export type ProjectionProgress = z.infer<typeof ProjectionProgress>
+
+export interface ProjectionMonitor {
+  // Resolves when every projection that search uses has reached `watermark`, or after `timeoutMs`. Either way it
+  // returns the progress it saw. Runtime waits once before a run, records the answer in Trace and then starts.
+  waitFor(watermark: Watermark, timeoutMs: number, signal?: AbortSignal): Promise<ProjectionProgress[]>
+}
+
+export const ProjectionReadResult = ProjectionProgress.extend({
   coverage: Text,
   limitations: z.array(Text),
   hits: z.array(BeliefRef),
@@ -72,8 +63,8 @@ export const ProjectionReadResult = z.strictObject({
 })
 export type ProjectionReadResult = z.infer<typeof ProjectionReadResult>
 
-// Hits are candidates in rank order. Wiring decides whether M3 may fall back to a bounded canonical scan.
-// If it does, the scan appears as its own contribution with its own coverage.
+// Hits are candidates in rank order. An empty list proves nothing: check the contributions, because a projection that
+// is `not_ready` says so there.
 export const SearchResult = z
   .strictObject({ hits: z.array(BeliefRef), contributions: z.array(ProjectionReadResult) })
   .refine(result => !hasDuplicates(result.hits, beliefKey), { path: ["hits"], error: "must not repeat a reference" })
@@ -89,19 +80,13 @@ export type SearchResult = z.infer<typeof SearchResult>
 export const CapabilityDescriptor = z.strictObject({ name: Text, description: Text, input_schema: JsonSchema })
 export type CapabilityDescriptor = z.infer<typeof CapabilityDescriptor>
 
-// `minWatermark` is required so that no caller forgets it. A work unit supplies its own; pass 0 when none applies.
 // `trace` lets M3 record paid work inside a read, such as a remote query embedding.
-export type ReadContext = {
-  authorization: AuthorizationContext
-  minWatermark: Watermark
-  signal?: AbortSignal
-  trace?: TraceRecorder
-}
+export type ReadOptions = { signal?: AbortSignal; trace?: TraceRecorder }
 
-export interface CognitiveRead {
-  search(query: SearchQueryInput, context: ReadContext): Promise<ReadOutcome<SearchResult>>
-  get(ref: BeliefRef, context: ReadContext): Promise<ReadOutcome<BeliefRead>>
-  readSource(ref: SourceRef, context: ReadContext, options?: { maxBytes?: number }): Promise<ReadOutcome<SourceRead>>
-  listCapabilities(context: ReadContext): Promise<CapabilityDescriptor[]>
-  invoke(capability: string, input: JsonValue, context: ReadContext): Promise<ReadOutcome<ProjectionReadResult>>
+// Reads use whatever state the projections have. They never wait and never refuse because of lag.
+export interface CognitiveRead extends CanonicalReader {
+  search(query: SearchQueryInput, options?: ReadOptions): Promise<SearchResult>
+  listCapabilities(): Promise<CapabilityDescriptor[]>
+  // Rejects with `unsupported_capability` for a name that `listCapabilities` does not return.
+  invoke(capability: string, input: JsonValue, options?: ReadOptions): Promise<ProjectionReadResult>
 }

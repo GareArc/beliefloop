@@ -15,7 +15,7 @@ export type Timestamp = z.infer<typeof Timestamp>
 export const ContentHash = z.string().regex(/^sha256:[0-9a-f]{64}$/, "must be sha256:<64 lowercase hex digits>")
 export type ContentHash = z.infer<typeof ContentHash>
 
-// Workspace commit sequence. Zero means nothing has been committed yet.
+// Commit sequence of the one shared Belief Space. Zero means nothing has been committed yet.
 export const Watermark = z.int().nonnegative()
 export type Watermark = z.infer<typeof Watermark>
 

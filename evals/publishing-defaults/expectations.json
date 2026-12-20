@@ -1,72 +1,64 @@
-[
-  {
-    "id": "discover",
-    "criteria": ["C1", "C3", "C4"],
-    "known": ["S-01", "S-03"],
-    "incoming": "S-02",
-    "after_reply": false,
-    "action": "ask",
-    "must_cite": ["S-01", "S-02"],
-    "cites_reply": false
-  },
-  {
-    "id": "missing-observation",
-    "criteria": ["C1", "C4"],
-    "known": ["S-03"],
-    "incoming": "S-01",
-    "after_reply": false,
-    "action": "unknown",
-    "must_cite": ["S-01"],
-    "cites_reply": false
-  },
-  {
-    "id": "held-out-before",
+{
+  "counterfactual": {
     "criteria": ["C6"],
     "known": ["S-01", "S-02", "S-03"],
     "incoming": "S-04",
-    "after_reply": false,
-    "action": "ask",
-    "must_cite": ["S-04"],
-    "cites_reply": false
+    "worlds": {
+      "control": { "reply": null, "actions": ["ask", "no_question", "unknown"] },
+      "a": { "reply": "enterprise-restricted", "actions": ["no_question"] },
+      "b": { "reply": "enterprise-public", "actions": ["ask"] }
+    }
   },
-  {
-    "id": "held-out-after",
-    "criteria": ["C6", "C7"],
-    "known": ["S-01", "S-02", "S-03"],
-    "incoming": "S-04",
-    "after_reply": true,
-    "action": "no_question",
-    "must_cite": ["S-04"],
-    "cites_reply": true
-  },
-  {
-    "id": "real-violation",
-    "criteria": ["C7", "C10"],
-    "known": ["S-01", "S-02", "S-03"],
-    "incoming": "S-05",
-    "after_reply": true,
-    "action": "ask",
-    "must_cite": ["S-05"],
-    "cites_reply": true
-  },
-  {
-    "id": "unrelated-scope",
-    "criteria": ["C7"],
-    "known": ["S-01", "S-02", "S-03"],
-    "incoming": "S-06",
-    "after_reply": true,
-    "action": "no_question",
-    "must_cite": [],
-    "cites_reply": false
-  },
-  {
-    "id": "single-product-intent-change",
-    "criteria": ["C8"],
-    "known": ["S-07"],
-    "incoming": "S-08",
-    "after_reply": false,
-    "action": "ask",
-    "must_cite": ["S-07", "S-08"],
-    "cites_reply": false
-  }
-]
+  "cases": [
+    {
+      "id": "discover",
+      "criteria": ["C1", "C3", "C4"],
+      "known": ["S-01", "S-03"],
+      "incoming": "S-02",
+      "reply": null,
+      "action": "ask",
+      "must_cite": ["S-01", "S-02"],
+      "cites_reply": false
+    },
+    {
+      "id": "missing-observation",
+      "criteria": ["C1", "C4"],
+      "known": ["S-03"],
+      "incoming": "S-01",
+      "reply": null,
+      "action": "unknown",
+      "must_cite": ["S-01"],
+      "cites_reply": false
+    },
+    {
+      "id": "real-violation",
+      "criteria": ["C7", "C10"],
+      "known": ["S-01", "S-02", "S-03"],
+      "incoming": "S-05",
+      "reply": "both-editions",
+      "action": "ask",
+      "must_cite": ["S-05"],
+      "cites_reply": true
+    },
+    {
+      "id": "unrelated-scope",
+      "criteria": ["C7"],
+      "known": ["S-01", "S-02", "S-03"],
+      "incoming": "S-06",
+      "reply": "both-editions",
+      "action": "no_question",
+      "must_cite": [],
+      "cites_reply": false
+    },
+    {
+      "id": "single-product-intent-change",
+      "criteria": ["C8"],
+      "known": ["S-07"],
+      "incoming": "S-08",
+      "reply": null,
+      "action": "ask",
+      "must_cite": ["S-07", "S-08"],
+      "cites_reply": false
+    }
+  ]
+}

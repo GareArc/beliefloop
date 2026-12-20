@@ -1,44 +1,24 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import * as contracts from "../../contracts"
-import { authorization, batch, belief, commit, draft, invocation, prepared, review } from "./examples"
+import { batch, belief, commit, draft, invocation, prepared, review } from "./examples"
 
 const { MutationType } = contracts
 const ref = { belief_id: "B-1", revision: 1 }
 const trace = { runId: "run-1", sequence: 0 }
 const usage = { inputTokens: 10, cachedInputTokens: 4, outputTokens: 5, reasoningTokens: null, totalTokens: 15 }
-const create = { type: MutationType.Create, draft: draft() }
 const retire = { type: MutationType.Retire, target: ref, reason: "Superseded by B-2" }
-const intent = { target: { mutationIndex: 0 }, question: "Is this intended?", reason: "Defaults differ", delivery: "board" }
-const record = {
-  operationId: "op-1",
-  mutations: [create],
-  reviews: [intent],
-  outputs: [{ mutationIndex: 0, reads: [trace], reason: "Both defaults were read" }],
-}
-const covered = { seed: ref, status: "covered", mutationIndexes: [0], reviewIndexes: [0], reason: "Defaults differ" }
-const quiet = { ...covered, mutationIndexes: [], reviewIndexes: [] }
-const unresolved = { ...quiet, status: "unresolved", reason: "Out of budget" }
-const recorded = { unit: { seeds: [ref], minWatermark: 1 }, judgment: record, seeds: [covered], unknowns: [] }
-const adopted = { source_refs: [], premise_refs: [ref] }
-const aboutRef = { ...intent, target: { ref } }
-const binding = { reads: [trace], reason: "Read together" }
-const questions = {
-  operationId: "op-1",
-  mutations: [],
-  reviews: [aboutRef, aboutRef],
-  outputs: [0, 1].map(reviewIndex => ({ reviewIndex, ...binding, adopted })),
-}
-const tenSeeds = Array.from({ length: 10 }, (_, index) => ({ belief_id: `B-${index}`, revision: 1 }))
-const answers = (seeds: object[]) => ({
-  unit: { seeds: tenSeeds, minWatermark: 1 },
-  judgment: { operationId: "op-1", mutations: [], reviews: [], outputs: [] },
-  seeds,
-  unknowns: [],
-})
-const answered = tenSeeds.map(seed => ({ ...quiet, seed }))
-const ONCE = "must answer every requested seed revision exactly once"
-const BOUND = "must bind each mutation and each question about an existing Belief exactly once"
+const basis = draft().basis
+const inferred = { type: "inferred", draft: draft({ kind: "inferred" }), reads: [trace] }
+const intent = { target: { outputIndex: 0 }, question: "Is this intended?", reason: "Defaults differ", delivery: "board" }
+const question = { type: "review", intent, reads: [] }
+const aboutRef = { type: "review", intent: { ...intent, target: { ref } }, basis, reads: [trace] }
+const covered = (...outputs: object[]) => ({ seed: ref, status: "covered", outputs })
+const unresolved = { seed: ref, status: "unresolved", reason: "Out of budget", outputs: [] }
+const record = { operationId: "op-1", results: [covered(inferred, question)] }
+const asksOnly = { operationId: "op-1", results: [covered(aboutRef)] }
+const BOUND = "a question must cite its own basis or target an inference of the same seed"
+const OWN_COMMIT = "must be the commit of this judgment"
 const contribution = {
   projection: "terms",
   checkpoint: 3,
@@ -48,7 +28,6 @@ const contribution = {
   hits: [ref],
 }
 const signal = { submissionId: "reply-1", author: { kind: "human", id: "ana" }, content: "It is intended." }
-const basis = draft().basis
 
 type Case = {
   schema: z.ZodType
@@ -72,7 +51,6 @@ const cases: Record<string, Case> = {
     malformed: {
       "unprefixed hash": [{ ...prepared("S-1", "a").source, content_hash: "ab12" }, "content_hash"],
       "missing coverage": [{ ...prepared("S-1", "a").source, coverage: " " }, "coverage"],
-      "no access label": [{ ...prepared("S-1", "a").source, access_labels: [] }, "must name an audience"],
       "storage path": [{ ...prepared("S-1", "a").source, bucket: "raw" }, "bucket"],
     },
   },
@@ -198,7 +176,7 @@ const cases: Record<string, Case> = {
     valid: {
       admitted: { status: "admitted", commit, sources: [{ source_id: "S-1" }] },
       empty: { status: "empty" },
-      rejected: { status: "rejected", rejection: { status: "forbidden", reason: "Label is not granted" } },
+      rejected: { status: "rejected", rejection: { status: "forbidden", reason: "provider cannot create inferred Beliefs" } },
       failed: { status: "failed", failure: { code: "refused", message: "Model refused", retryable: false } },
     },
     malformed: {
@@ -211,7 +189,7 @@ const cases: Record<string, Case> = {
     valid: { minimal: { text: "default visibility" } },
     malformed: {
       "unbounded limit": [{ text: "a", limit: 10_000 }, "limit"],
-      "lowered watermark": [{ text: "a", minWatermark: 0 }, "minWatermark"],
+      "limit above fifty": [{ text: "a", limit: 51 }, "limit"],
     },
   },
   SearchResult: {
@@ -235,10 +213,8 @@ const cases: Record<string, Case> = {
     malformed: {
       "negative budget": [{ ...invocation, budget: { ...invocation.budget, maxTokens: -1 } }, "maxTokens"],
       "no deadline": [{ ...invocation, budget: { ...invocation.budget, timeoutMs: undefined } }, "timeoutMs"],
-      "unknown actor": [
-        { ...invocation, authorization: { ...authorization("dream"), actor: { kind: "admin", id: "a" } } },
-        "kind",
-      ],
+      "unknown actor": [{ ...invocation, actor: { kind: "admin", id: "a" } }, "kind"],
+      "stored root": [{ ...invocation, rootId: "signal-1" }, "rootId"],
     },
   },
   CognitiveWorkUnit: {
@@ -282,121 +258,54 @@ const cases: Record<string, Case> = {
     schema: contracts.TRACE_EVENT_DATA["run.ended"],
     valid: {
       completed: { status: "completed", failure: null },
-      deferred: { status: "failed", failure: { code: "behind", message: "Index is at 99 of 100", retryable: true } },
+      failed: { status: "failed", failure: { code: "unavailable", message: "Connection lost", retryable: true } },
     },
     malformed: {
       "failure without a cause": [{ status: "failed", failure: null }, "exactly when the run did not complete"],
     },
   },
-  Judgment: {
-    schema: contracts.Judgment,
+  SeedResult: {
+    schema: contracts.SeedResult,
     valid: {
-      "nothing to do": { mutations: [], reviews: [] },
-      "new inference with a question": { mutations: [create], reviews: [intent] },
-      "question about an existing Belief": { mutations: [], reviews: [{ ...intent, target: { ref } }] },
+      "no finding": covered(),
+      "an inference with a question about it": covered(inferred, question),
+      "a question before its inference": covered({ ...question, intent: { ...intent, target: { outputIndex: 1 } } }, inferred),
+      "a question about an existing Belief": covered(aboutRef),
+      "a question that adds its own basis": covered(inferred, { ...question, basis }),
+      unresolved,
     },
     malformed: {
-      "index out of range": [{ mutations: [create], reviews: [{ ...intent, target: { mutationIndex: 1 } }] }, "reviews"],
-      "negative index": [{ mutations: [create], reviews: [{ ...intent, target: { mutationIndex: -1 } }] }, "target"],
-      "both targets": [{ mutations: [create], reviews: [{ ...intent, target: { mutationIndex: 0, ref } }] }, "target"],
-      "no target": [{ mutations: [create], reviews: [{ ...intent, target: {} }] }, "target"],
-      "blank question": [{ mutations: [create], reviews: [{ ...intent, question: "" }] }, "question"],
-      "unknown delivery": [{ mutations: [create], reviews: [{ ...intent, delivery: "email" }] }, "delivery"],
+      "an unresolved seed with an output": [{ ...unresolved, outputs: [inferred] }, "an unresolved seed cannot have outputs"],
+      "an unresolved seed without a reason": [{ ...unresolved, reason: undefined }, "reason"],
+      "an observation as an output": [covered({ ...inferred, draft: draft() }), "must be an inferred Belief"],
+      "an index out of range": [covered(inferred, { ...question, intent: { ...intent, target: { outputIndex: 2 } } }), BOUND],
+      "a question about a question": [covered(aboutRef, question), BOUND],
+      "a question about an existing Belief without a basis": [covered({ ...aboutRef, basis: undefined }), BOUND],
+      "a question with an empty basis": [
+        covered({ ...aboutRef, basis: { ...basis, source_refs: [] } }),
+        "must cite a source or a premise",
+      ],
+      "a negative index": [covered(inferred, { ...question, intent: { ...intent, target: { outputIndex: -1 } } }), "target"],
+      "both targets": [covered(inferred, { ...question, intent: { ...intent, target: { outputIndex: 0, ref } } }), "target"],
+      "no target": [covered({ ...question, intent: { ...intent, target: {} } }), "target"],
+      "a blank question": [covered(inferred, { ...question, intent: { ...intent, question: "" } }), "question"],
+      "an unknown delivery": [covered(inferred, { ...question, intent: { ...intent, delivery: "email" } }), "delivery"],
     },
   },
   JudgmentRecord: {
     schema: contracts.JudgmentRecord,
-    valid: {
-      "a question that reuses its mutation's binding": record,
-      "no read": { ...record, outputs: [{ ...record.outputs[0], reads: [] }] },
-      "two questions about existing Beliefs": questions,
-      "a question about a retirement": { ...record, mutations: [retire], outputs: [{ ...record.outputs[0], adopted }] },
-      "a retirement on its reason alone": { ...record, mutations: [retire], reviews: [] },
-    },
+    valid: { complete: record, "nothing found and nothing settled": { operationId: "op-1", results: [covered(), { ...unresolved, seed: { ...ref, revision: 2 } }] } },
     malformed: {
-      "unbound mutation": [{ ...record, outputs: [] }, BOUND],
-      "mutation bound twice": [{ ...record, outputs: [record.outputs[0], record.outputs[0]] }, BOUND],
-      "unbound question": [{ ...questions, outputs: questions.outputs.slice(1) }, BOUND],
-      "question bound twice": [{ ...questions, outputs: [questions.outputs[0], questions.outputs[0]] }, BOUND],
-      "question that does not exist": [
-        { ...questions, outputs: [questions.outputs[0], { ...questions.outputs[1], reviewIndex: 2 }] },
-        BOUND,
-      ],
-      "evidence repeated for a question about a mutation": [
-        { ...record, outputs: [...record.outputs, { ...questions.outputs[0] }] },
-        BOUND,
-      ],
-      "binding to a mutation and a question": [
-        { ...questions, outputs: [{ ...questions.outputs[0], mutationIndex: 0 }, questions.outputs[1]] },
-        "outputs",
-      ],
-      "question without adopted evidence": [
-        { ...questions, outputs: [{ reviewIndex: 0, ...binding }, questions.outputs[1]] },
-        "outputs",
-      ],
-      "question with empty evidence": [
-        {
-          ...questions,
-          outputs: [{ ...questions.outputs[0], adopted: { source_refs: [], premise_refs: [] } }, questions.outputs[1]],
-        },
-        "outputs",
-      ],
-      "question about a retirement that hides its evidence": [
-        { ...record, mutations: [retire] },
-        "must list the evidence of a retirement that a question is about",
-      ],
-      "draft evidence outside its basis": [
-        { ...record, outputs: [{ ...record.outputs[0], adopted }] },
-        "must leave the evidence of a draft in its basis",
-      ],
+      "no results": [{ ...record, results: [] }, "must answer a seed"],
+      "a seed answered twice": [{ ...record, results: [covered(), unresolved] }, "must not answer a seed twice"],
+      "outputs outside a result": [{ ...record, outputs: [] }, "outputs"],
+      "a stored work unit": [{ ...record, unit: { seeds: [ref], minWatermark: 1 } }, "unit"],
     },
   },
-  SeedOutcome: {
-    schema: contracts.SeedOutcome,
-    valid: {
-      finding: covered,
-      "no finding": quiet,
-      unresolved,
-    },
-    malformed: { "unresolved with outputs": [{ ...covered, status: "unresolved" }, "cannot have outputs"] },
-  },
-  RecordedJudgment: {
-    schema: contracts.RecordedJudgment,
-    valid: {
-      complete: recorded,
-      "ten seeds without a finding": answers(answered),
-      "two of ten seeds left unresolved": answers([
-        ...answered.slice(0, 8),
-        ...tenSeeds.slice(8).map(seed => ({ ...unresolved, seed })),
-      ]),
-    },
-    malformed: {
-      "eight answers for ten seeds": [answers(answered.slice(0, 8)), ONCE],
-      "repeated seed": [answers([...answered, answered[0]!]), ONCE],
-      "repeated seed in place of another": [answers([...answered.slice(0, 9), answered[0]!]), ONCE],
-      "seed that was not requested": [answers([...answered, { ...quiet, seed: { belief_id: "B-99", revision: 1 } }]), ONCE],
-      "another revision of a seed": [
-        answers([...answered.slice(0, 9), { ...quiet, seed: { ...tenSeeds[9], revision: 2 } }]),
-        ONCE,
-      ],
-      "unresolved seed with an output": [
-        { ...recorded, seeds: [{ ...covered, status: "unresolved" }] },
-        "an unresolved seed cannot have outputs",
-      ],
-      "outputs of an unresolved seed, left unlinked": [
-        { ...recorded, seeds: [unresolved] },
-        "must trace every output to a seed",
-      ],
-      "mutation without a seed": [
-        { ...recorded, seeds: [{ ...covered, mutationIndexes: [] }] },
-        "must trace every output to a seed",
-      ],
-      "question without a seed": [
-        { ...recorded, seeds: [{ ...covered, reviewIndexes: [] }] },
-        "must trace every output to a seed",
-      ],
-      "unknown output": [{ ...recorded, seeds: [{ ...covered, reviewIndexes: [0, 1] }] }, "outputs of this judgment"],
-    },
+  RecordedMaintenance: {
+    schema: contracts.RecordedMaintenance,
+    valid: { retirement: { operationId: "op-1", changes: [{ mutation: retire, reads: [trace] }] } },
+    malformed: { "no changes": [{ operationId: "op-1", changes: [] }, "changes"] },
   },
   Review: {
     schema: contracts.Review,
@@ -410,30 +319,21 @@ const cases: Record<string, Case> = {
     malformed: {
       "answered without a claim": [{ ...review, state: "answered" }, "needs a reply that was admitted"],
       "unknown state": [{ ...review, state: "closed" }, "state"],
-      "empty audience": [{ ...review, accessLabels: [] }, "must name an audience"],
-      "no audience": [{ ...review, accessLabels: undefined }, "accessLabels"],
     },
   },
   ReviewPublication: {
     schema: contracts.ReviewPublication,
     valid: {
       committed: { judgment: trace, record, commit },
-      "existing Beliefs": { judgment: trace, record: questions, commit: null },
+      "existing Beliefs": { judgment: trace, record: asksOnly, commit: null },
     },
     malformed: {
-      "mutations without their commit": [{ judgment: trace, record, commit: null }, "must be the commit of this judgment"],
-      "commit without mutations": [{ judgment: trace, record: questions, commit }, "must be the commit of this judgment"],
-      "commit of another operation": [
-        { judgment: trace, record: { ...record, operationId: "op-2" }, commit },
-        "must be the commit of this judgment",
-      ],
-      "commit of fewer mutations": [
-        {
-          judgment: trace,
-          record: { ...record, mutations: [create, create], outputs: [0, 1].map(mutationIndex => ({ mutationIndex, ...binding })) },
-          commit,
-        },
-        "must be the commit of this judgment",
+      "inferences without their commit": [{ judgment: trace, record, commit: null }, OWN_COMMIT],
+      "commit without inferences": [{ judgment: trace, record: asksOnly, commit }, OWN_COMMIT],
+      "commit of another operation": [{ judgment: trace, record: { ...record, operationId: "op-2" }, commit }, OWN_COMMIT],
+      "commit of fewer inferences": [
+        { judgment: trace, record: { ...record, results: [covered(inferred, inferred)] }, commit },
+        OWN_COMMIT,
       ],
     },
   },
@@ -461,13 +361,13 @@ const cases: Record<string, Case> = {
   TraceResolution: {
     schema: contracts.TraceResolution,
     valid: {
-      "restricted branch": {
+      "missing branch": {
         events: [],
         beliefs: [belief()],
         sources: [],
         commits: [commit],
         reviews: [review],
-        unavailable: [{ reference: { source_id: "S-1" }, reason: "restricted" }],
+        unavailable: [{ source_id: "S-1" }],
       },
     },
     malformed: {
@@ -494,3 +394,14 @@ test.each(["BeliefDraft", "Judgment", "ReviewIntent", "SearchQuery", "BeliefRef"
     expect(contracts.JsonSchema.safeParse(derived).error).toBeUndefined()
   },
 )
+
+test("a search returns ten current Beliefs unless the caller asks for more", () => {
+  expect(contracts.SearchQuery.parse({ text: "default" })).toEqual({ text: "default", limit: 10, include_retired: false })
+  expect(contracts.SearchQuery.safeParse({ text: "default", limit: 50 }).success).toBe(true)
+})
+
+test("another try can help after these failures only", () => {
+  const codes = Object.values(contracts.OperationErrorCode)
+  const retryable = codes.filter(code => new contracts.OperationError(code, "Failed").toFailure().retryable)
+  expect(retryable).toEqual(["already_decided", "unavailable", "timeout", "malformed_output", "truncated_output"])
+})

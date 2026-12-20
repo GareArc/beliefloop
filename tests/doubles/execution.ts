@@ -1,19 +1,24 @@
 import {
-  type AuthorizationContext,
-  canAccess,
+  type ActorRef,
   type CognitiveRead,
   type ExecutionContext,
+  findJudgmentProblem,
   type Id,
   type InvocationContext,
   JsonValue,
+  JUDGING_ROLES,
+  JudgmentRecord,
   OperationError,
   OperationErrorCode,
-  type ReadContext,
+  type OperationFailure,
+  type ReadOutcome,
   ReadStatus,
-  RecordedJudgment,
+  type RecordedJudgment,
+  referencesIn,
   type RunAllowance,
   type RunBudget,
   TRACE_EVENT_DATA,
+  type Traced,
   type TracedCognitiveRead,
   type TraceEvent,
   TraceEventName,
@@ -27,38 +32,47 @@ const DEFAULT_BUDGET: RunBudget = { maxTokens: 15_000, maxModelCalls: 7, timeout
 // SIMULATED. Records events in memory, in order, with a fixed clock.
 export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
   readonly events: TraceEvent[] = []
-  private readonly judgments = new Map<string, { accessLabels: Id[]; trace: TraceRef; recorded: RecordedJudgment }>()
+  private readonly judgments = new Map<Id, RecordedJudgment>()
 
-  recorder(runId: Id, { workspaceId, accessLabels }: AuthorizationContext): TraceRecorder {
+  recorder(runId: Id, { taskId, actor }: Pick<InvocationContext, "taskId" | "actor">): TraceRecorder {
+    const append = (name: TraceEventName, data: unknown, links: TraceRef[] = []): TraceRef => {
+      const trace = { runId, sequence: this.eventsOf(runId).length }
+      const timestamp = new Date(Date.UTC(2026, 0, 1) + this.events.length * 1000).toISOString()
+      this.events.push({ ...trace, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
+      return trace
+    }
+    const returned = (read: TraceRef) => {
+      const event = this.eventsOf(read.runId)[read.sequence]
+      return read.runId === runId && event ? referencesIn(event) : null
+    }
     return {
-      record: async ({ name, data, links = [] }) => {
-        const sequence = this.events.filter(event => event.runId === runId).length
-        const trace = { runId, sequence }
-        if (name === TraceEventName.JudgmentRecorded) {
-          const recorded = RecordedJudgment.parse(data)
-          const key = judgmentKey(workspaceId, recorded.judgment.operationId)
-          if (this.judgments.has(key)) {
-            throw new OperationError(OperationErrorCode.AlreadyDecided, "This operation already has a judgment")
-          }
-          this.judgments.set(key, { accessLabels, trace, recorded })
+      record: async ({ name, data, links }) => append(name, data, links),
+      recordJudgment: async (unit, judgment) => {
+        if (!JUDGING_ROLES.has(actor.kind)) {
+          throw new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
         }
-        const timestamp = new Date(Date.UTC(2026, 0, 1) + this.events.length * 1000).toISOString()
-        this.events.push({ ...trace, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
-        return trace
+        const parsed = JudgmentRecord.safeParse({ ...judgment, operationId: taskId })
+        const problem = parsed.success ? findJudgmentProblem(unit, parsed.data, returned) : parsed.error.message
+        if (!parsed.success || problem) throw new OperationError(OperationErrorCode.InvalidInput, problem!)
+        if (this.judgments.has(taskId)) {
+          throw new OperationError(OperationErrorCode.AlreadyDecided, "This operation already has a judgment")
+        }
+        const recorded = { trace: append(TraceEventName.JudgmentRecorded, parsed.data), record: parsed.data }
+        this.judgments.set(taskId, recorded)
+        return recorded
       },
     }
   }
 
-  async findJudgment(operationId: Id, authorization: AuthorizationContext) {
-    const found = this.judgments.get(judgmentKey(authorization.workspaceId, operationId))
-    if (!found) return { status: ReadStatus.NotFound }
-    const { accessLabels, ...value } = found
-    if (!canAccess(authorization, accessLabels)) return { status: ReadStatus.Forbidden }
-    return { status: ReadStatus.Ok, value }
+  async findJudgment(operationId: Id): Promise<ReadOutcome<RecordedJudgment>> {
+    const value = this.judgments.get(operationId)
+    return value ? { status: ReadStatus.Ok, value } : { status: ReadStatus.NotFound }
+  }
+
+  eventsOf(runId: Id): TraceEvent[] {
+    return this.events.filter(event => event.runId === runId)
   }
 }
-
-const judgmentKey = (workspaceId: Id, operationId: Id) => JSON.stringify([workspaceId, operationId])
 
 // Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again.
 export function toJson(value: unknown): JsonValue {
@@ -66,50 +80,56 @@ export function toJson(value: unknown): JsonValue {
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
-// Of the read context only the required watermark belongs in a trace.
-function recordable(argument: unknown): unknown {
-  const isContext = typeof argument === "object" && argument !== null && "authorization" in argument
-  return isContext ? { minWatermark: (argument as ReadContext).minWatermark } : argument
+// Records one call with its start and with its result or failure.
+export async function tracedCall<T>(
+  recorder: TraceRecorder,
+  operation: string,
+  input: unknown,
+  call: () => Promise<T>,
+): Promise<Traced<T>> {
+  const callId = crypto.randomUUID()
+  await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: toJson(input) } })
+  const end = (output: JsonValue, failure: OperationFailure | null) =>
+    recorder.record({ name: TraceEventName.CallEnded, data: { callId, output, failure } })
+  try {
+    const result = await call()
+    return { result, trace: await end(toJson(result), null) }
+  } catch (error) {
+    if (error instanceof OperationError) await end(null, error.toFailure())
+    throw error
+  }
 }
 
 export function traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead {
-  const traced =
-    <A extends unknown[], R>(operation: string, call: (...args: A) => Promise<R>) =>
-    async (...args: A) => {
-      const callId = crypto.randomUUID()
-      const input = toJson(args.map(recordable))
-      await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input } })
-      const result = await call(...args)
-      const data = { callId, output: toJson(result), failure: null }
-      return { result, trace: await recorder.record({ name: TraceEventName.CallEnded, data }) }
-    }
   return {
-    search: traced("read.search", read.search.bind(read)),
-    get: traced("read.get", read.get.bind(read)),
-    readSource: traced("read.source", read.readSource.bind(read)),
-    listCapabilities: traced("read.capabilities", read.listCapabilities.bind(read)),
-    invoke: traced("read.invoke", read.invoke.bind(read)),
+    search: (query, options) => tracedCall(recorder, "read.search", query, () => read.search(query, options)),
+    get: ref => tracedCall(recorder, "read.get", ref, () => read.get(ref)),
+    readSource: (ref, options) =>
+      tracedCall(recorder, "read.source", { ref, ...options }, () => read.readSource(ref, options)),
+    listCapabilities: () => tracedCall(recorder, "read.capabilities", null, () => read.listCapabilities()),
+    invoke: (capability, input, options) =>
+      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, options)),
   }
 }
 
 export function simulatedExecution(options: {
   taskId: Id
-  authorization: AuthorizationContext
+  actor: ActorRef
   trace: SimulatedTrace
   attempt?: number
   causes?: Id[]
   budget?: Partial<RunBudget>
   signal?: AbortSignal
 }): ExecutionContext {
-  const { taskId, authorization, trace, attempt = 1, causes = [] } = options
+  const { taskId, actor, trace, attempt = 1, causes = [] } = options
   const budget = { ...DEFAULT_BUDGET, ...options.budget }
   const runId = `simulated-run-${taskId}-${attempt}`
-  const invocation: InvocationContext = { taskId, rootId: taskId, causeId: taskId, causes, authorization, budget }
+  const invocation: InvocationContext = { taskId, causes, actor, budget }
   return {
     ...invocation,
     runId,
     signal: options.signal ?? new AbortController().signal,
-    trace: trace.recorder(runId, authorization),
+    trace: trace.recorder(runId, invocation),
     allowance: simulatedAllowance(budget),
   }
 }
@@ -119,18 +139,13 @@ function simulatedAllowance({ maxTokens, maxModelCalls }: RunBudget): RunAllowan
   let modelCalls = maxModelCalls
   return {
     remaining: () => ({ tokens, modelCalls }),
-    reserve(requested) {
-      if (requested > tokens || modelCalls === 0) return null
-      tokens -= requested
+    startCall() {
+      if (tokens === 0 || modelCalls === 0) return false
       modelCalls -= 1
-      let settled = false
-      return {
-        settle(usage) {
-          if (settled) throw new OperationError(OperationErrorCode.InvalidInput, "Reservation was already settled")
-          settled = true
-          if (usage) tokens += requested - usage.totalTokens
-        },
-      }
+      return true
+    },
+    recordUsage(usage) {
+      if (usage) tokens = Math.max(0, tokens - usage.totalTokens)
     },
   }
 }

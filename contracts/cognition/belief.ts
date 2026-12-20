@@ -19,20 +19,10 @@ export function beliefKey(ref: BeliefRef): string {
   return `${ref.belief_id}@${ref.revision}`
 }
 
-const evidence = { source_refs: z.array(SourceRef), premise_refs: z.array(BeliefRef) }
-const citesSomething = {
-  check: (cited: { source_refs: SourceRef[]; premise_refs: BeliefRef[] }) =>
-    cited.source_refs.length + cited.premise_refs.length > 0,
-  error: "must cite a source or a premise",
-}
-
 // The exact references that were adopted, as opposed to candidates that were only retrieved.
-export const Evidence = z.strictObject(evidence).refine(citesSomething.check, citesSomething.error)
-export type Evidence = z.infer<typeof Evidence>
-
 export const Basis = z
-  .strictObject({ ...evidence, reason: Text })
-  .refine(citesSomething.check, citesSomething.error)
+  .strictObject({ source_refs: z.array(SourceRef), premise_refs: z.array(BeliefRef), reason: Text })
+  .refine(basis => basis.source_refs.length + basis.premise_refs.length > 0, "must cite a source or a premise")
 export type Basis = z.infer<typeof Basis>
 
 const BeliefRecord = z.strictObject({

@@ -5,8 +5,7 @@
     "media_type": "text/x-typescript",
     "captured_at": "2026-01-05T09:00:00.000Z",
     "origin": { "location": "community-edition/src/publishing/create-publication.ts", "version": "ce-4a1f" },
-    "coverage": "The createPublication function only. Other publishing entry points were not captured.",
-    "access_labels": ["demo-team"]
+    "coverage": "The createPublication function only. Other publishing entry points were not captured."
   },
   {
     "id": "S-02",
@@ -14,8 +13,7 @@
     "media_type": "text/x-typescript",
     "captured_at": "2026-01-05T09:05:00.000Z",
     "origin": { "location": "enterprise-edition/src/publishing/create-publication.ts", "version": "ee-90bc" },
-    "coverage": "The createPublication function only. Other publishing entry points were not captured.",
-    "access_labels": ["demo-team"]
+    "coverage": "The createPublication function only. Other publishing entry points were not captured."
   },
   {
     "id": "S-03",
@@ -23,8 +21,7 @@
     "media_type": "text/markdown",
     "captured_at": "2026-01-05T09:10:00.000Z",
     "origin": { "location": "platform-docs/shared-publishing-service.md", "version": "2025-11" },
-    "coverage": "The complete overview page.",
-    "access_labels": ["demo-team"]
+    "coverage": "The complete overview page."
   },
   {
     "id": "S-04",
@@ -32,8 +29,7 @@
     "media_type": "text/x-diff",
     "captured_at": "2026-01-12T14:00:00.000Z",
     "origin": { "location": "enterprise-edition/pull/218", "version": "ee-c07d" },
-    "coverage": "The complete diff of one changed file.",
-    "access_labels": ["demo-team"]
+    "coverage": "The complete diff of one changed file."
   },
   {
     "id": "S-05",
@@ -41,8 +37,7 @@
     "media_type": "text/x-diff",
     "captured_at": "2026-01-13T10:30:00.000Z",
     "origin": { "location": "enterprise-edition/pull/224", "version": "ee-d513" },
-    "coverage": "The complete diff of one changed file.",
-    "access_labels": ["demo-team"]
+    "coverage": "The complete diff of one changed file."
   },
   {
     "id": "S-06",
@@ -50,8 +45,7 @@
     "media_type": "text/x-diff",
     "captured_at": "2026-01-13T11:00:00.000Z",
     "origin": { "location": "community-edition/pull/611", "version": "ce-77e0" },
-    "coverage": "The complete diff of one changed file.",
-    "access_labels": ["demo-team"]
+    "coverage": "The complete diff of one changed file."
   },
   {
     "id": "S-07",
@@ -59,8 +53,7 @@
     "media_type": "text/markdown",
     "captured_at": "2026-01-05T09:20:00.000Z",
     "origin": { "location": "community-edition/docs/workspaces.md", "version": "ce-4a1f" },
-    "coverage": "The section about creating workspaces.",
-    "access_labels": ["demo-team"]
+    "coverage": "The section about creating workspaces."
   },
   {
     "id": "S-08",
@@ -68,7 +61,6 @@
     "media_type": "text/x-diff",
     "captured_at": "2026-01-14T08:15:00.000Z",
     "origin": { "location": "community-edition/pull/619", "version": "ce-81aa" },
-    "coverage": "The complete diff of one changed file.",
-    "access_labels": ["demo-team"]
+    "coverage": "The complete diff of one changed file."
   }
 ]

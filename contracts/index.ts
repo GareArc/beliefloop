@@ -1,6 +1,6 @@
 export * from "./primitives"
 export * from "./failure"
-export * from "./authorization"
+export * from "./actor"
 export * from "./cognition/source"
 export * from "./cognition/belief"
 export * from "./mutation"

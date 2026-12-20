@@ -3,6 +3,8 @@ import { z } from "zod"
 import {
   ActorKind,
   AdmissionStatus,
+  MutationStatus,
+  MutationType,
   OperationError,
   OperationErrorCode,
   ReadStatus,
@@ -10,42 +12,55 @@ import {
   TraceEventName,
 } from "../../contracts"
 import { SimulatedCore } from "../doubles/cognitive-core"
+import { SimulatedRead } from "../doubles/cognitive-read"
 import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
 import { ScriptedIntake } from "../doubles/interaction"
 import { ScriptedModel, SimulatedEmbedding } from "../doubles/model"
-import { authorization } from "./examples"
+import { as, batch } from "./examples"
 
-const READER = authorization(ActorKind.Investigator)
-const execution = (trace: SimulatedTrace, taskId = "task-1") =>
-  simulatedExecution({ taskId, authorization: READER, trace })
+const execution = (trace: SimulatedTrace, options: Partial<Parameters<typeof simulatedExecution>[0]> = {}) =>
+  simulatedExecution({ taskId: "task-1", ...as(ActorKind.Investigator), trace, ...options })
 const request = { instructions: "Simulated", messages: [], tools: [], output: z.string(), maxOutputTokens: 100 }
+const spending = (totalTokens: number) => ({
+  inputTokens: totalTokens,
+  cachedInputTokens: null,
+  outputTokens: 0,
+  reasoningTokens: null,
+  totalTokens,
+})
 
-test("an unmetered model call stays charged in full and records unknown usage", async () => {
+test("a call may pass the token limit, its real usage is recorded, and the next call does not start", async () => {
+  const trace = new SimulatedTrace()
+  const context = execution(trace, { budget: { maxTokens: 100 } })
+  const model = new ScriptedModel([60, 90].map(tokens => ({ output: "ok", usage: spending(tokens) })))
+  for (const left of [40, 0]) {
+    await model.generate(request, context)
+    expect(context.allowance.remaining().tokens).toBe(left)
+  }
+  await expect(model.generate(request, context)).rejects.toMatchObject({ code: OperationErrorCode.BudgetExhausted })
+  expect(context.allowance.remaining().modelCalls).toBe(5)
+  expect(trace.events.at(-1)).toMatchObject({ data: { model: { usage: { totalTokens: 90 } } } })
+})
+
+test("a call without reported usage stays unknown and still counts as a call", async () => {
   const trace = new SimulatedTrace()
   const context = execution(trace)
   await new ScriptedModel([{ output: "ok" }]).generate(request, context)
-  expect(context.allowance.remaining().modelCalls).toBe(6)
-  expect(context.allowance.remaining().tokens).toBeLessThan(15_000 - request.maxOutputTokens)
+  expect(context.allowance.remaining()).toEqual({ tokens: 15_000, modelCalls: 6 })
   expect(trace.events.at(-1)).toMatchObject({
     name: TraceEventName.CallEnded,
     data: { model: { model: "simulated/scripted", usage: null } },
   })
 })
 
-test("two calls cannot both take the last allowance", () => {
-  const { allowance } = simulatedExecution({
-    taskId: "task-1",
-    authorization: authorization(ActorKind.Investigator),
-    trace: new SimulatedTrace(),
-    budget: { maxTokens: 100 },
-  })
-  expect(allowance.reserve(60)).not.toBeNull()
-  expect(allowance.reserve(60)).toBeNull()
+test("two calls cannot both take the last one", () => {
+  const { allowance } = execution(new SimulatedTrace(), { budget: { maxModelCalls: 1 } })
+  expect([allowance.startCall(), allowance.startCall()]).toEqual([true, false])
 })
 
 test("interleaved runs keep their own sequences", async () => {
   const trace = new SimulatedTrace()
-  const [first, second] = [execution(trace, "task-1"), execution(trace, "task-2")]
+  const [first, second] = [execution(trace), execution(trace, { taskId: "task-2" })]
   const start = { callId: "c", operation: "test", input: null }
   for (const { trace: recorder } of [first, second, first]) {
     await recorder.record({ name: TraceEventName.CallStarted, data: start })
@@ -55,27 +70,21 @@ test("interleaved runs keep their own sequences", async () => {
 
 test("the first judgment of an operation wins", async () => {
   const trace = new SimulatedTrace()
-  const attempt = (number: number, unknown: string) => {
-    const context = simulatedExecution({ taskId: "task-1", authorization: READER, trace, attempt: number })
-    const judgment = { operationId: "task-1", mutations: [], reviews: [], outputs: [] }
-    const seed = { belief_id: "B-1", revision: 1 }
-    const outcome = { seed, status: SeedStatus.Unresolved, mutationIndexes: [], reviewIndexes: [], reason: unknown }
-    const data = { unit: { seeds: [seed], minWatermark: 0 }, judgment, seeds: [outcome], unknowns: [unknown] }
-    return context.trace.record({ name: TraceEventName.JudgmentRecorded, data })
-  }
+  const seed = { belief_id: "B-1", revision: 1 }
+  const attempt = (number: number, reason: string) =>
+    execution(trace, { attempt: number }).trace.recordJudgment(
+      { seeds: [seed], minWatermark: 0 },
+      { results: [{ seed, status: SeedStatus.Unresolved, reason, outputs: [] }] },
+    )
   const first = await attempt(1, "from the first attempt")
   await expect(attempt(2, "from the second attempt")).rejects.toMatchObject({ code: OperationErrorCode.AlreadyDecided })
-  expect(await trace.findJudgment("task-1", READER)).toMatchObject({
-    status: ReadStatus.Ok,
-    value: { trace: first, recorded: { unknowns: ["from the first attempt"] } },
-  })
+  expect(await trace.findJudgment("task-1")).toEqual({ status: ReadStatus.Ok, value: first })
 })
 
 test.each([OperationErrorCode.Timeout, OperationErrorCode.Cancelled])("a model call reports why it stopped: %s", async code => {
   const signal = AbortSignal.abort(new OperationError(code, "Stopped"))
   const trace = new SimulatedTrace()
-  const context = simulatedExecution({ taskId: "task-1", authorization: READER, trace, signal })
-  await expect(new ScriptedModel([]).generate(request, context)).rejects.toMatchObject({ code })
+  await expect(new ScriptedModel([]).generate(request, execution(trace, { signal }))).rejects.toMatchObject({ code })
 })
 
 test("vendor reasoning state stays out of the trace", async () => {
@@ -102,5 +111,20 @@ test("a reply without a claim admits nothing", async () => {
   const intake = new ScriptedIntake(core, () => [])
   const signal = { submissionId: "reply-1", author: { kind: ActorKind.Human, id: "ana" }, content: "Not sure." }
   expect(await intake.submit(signal, execution(new SimulatedTrace()))).toEqual({ status: AdmissionStatus.Empty })
-  expect((await core.snapshot("demo")).watermark).toBe(0)
+  expect((await core.snapshot()).watermark).toBe(0)
+})
+
+test("a search hides retired Beliefs unless it asks for them", async () => {
+  const core = new SimulatedCore()
+  const reads = new SimulatedRead(core)
+  const admitted = await core.commit(batch(), as(ActorKind.Provider))
+  if (admitted.status !== MutationStatus.Committed) throw new Error(admitted.status)
+  const target = admitted.commit.changes[0]!.after
+  expect((await reads.search({ text: "publishing" })).hits).toEqual([target])
+
+  const retire = { type: MutationType.Retire, target, reason: "Superseded" }
+  const dream = as(ActorKind.Dream)
+  await core.commit(batch({ ...dream, operation_id: "op-2", sources: undefined, mutations: [retire] }), dream)
+  expect((await reads.search({ text: "publishing" })).hits).toEqual([])
+  expect((await reads.search({ text: "publishing", include_retired: true })).hits).toEqual([{ ...target, revision: 2 }])
 })

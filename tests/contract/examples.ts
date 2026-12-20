@@ -1,6 +1,6 @@
 import {
+  type ActorContext,
   ActorKind,
-  type AuthorizationContext,
   type Belief,
   type BeliefDraft,
   BeliefKind,
@@ -19,13 +19,8 @@ import {
 import { contentHash } from "../doubles/cognitive-core"
 
 const NOW = "2026-01-05T09:00:00.000Z"
-export const LABEL = "demo-team"
 
-const actor = (kind: ActorKind) => ({ kind, id: `${kind}-1` })
-
-export function authorization(kind: ActorKind, overrides: Partial<AuthorizationContext> = {}): AuthorizationContext {
-  return { workspaceId: "demo", actor: actor(kind), accessLabels: [LABEL], ...overrides }
-}
+export const as = (kind: ActorKind): ActorContext => ({ actor: { kind, id: `${kind}-1` } })
 
 export function prepared(id: string, text: string, overrides: Partial<Source> = {}): PreparedSource {
   const bytes = new TextEncoder().encode(text)
@@ -36,7 +31,6 @@ export function prepared(id: string, text: string, overrides: Partial<Source> = 
     captured_at: NOW,
     origin: { location: `example/${id}` },
     coverage: "The complete file",
-    access_labels: [LABEL],
     ...overrides,
   }
   return { source, bytes }
@@ -63,9 +57,8 @@ export function belief(overrides: Partial<Belief> = {}): Belief {
 export function batch(overrides: Partial<MutationBatch> = {}): MutationBatch {
   return {
     operation_id: "op-1",
-    actor: actor(ActorKind.Provider),
-    root_id: "signal-1",
-    cause_id: "signal-1",
+    ...as(ActorKind.Provider),
+    causes: [],
     sources: [prepared("S-1", "visibility: public\n")],
     mutations: [{ type: MutationType.Create, draft: draft() }],
     ...overrides,
@@ -75,28 +68,24 @@ export function batch(overrides: Partial<MutationBatch> = {}): MutationBatch {
 export const commit: Commit = {
   operation_id: "op-1",
   watermark: 1,
-  actor: actor(ActorKind.Provider),
-  root_id: "signal-1",
-  cause_id: "signal-1",
+  ...as(ActorKind.Provider),
+  causes: [],
   changes: [{ before: null, after: { belief_id: "B-1", revision: 1 } }],
 }
 
 export const invocation: InvocationContext = {
   taskId: "task-1",
-  rootId: "signal-1",
-  causeId: "op-1",
   causes: ["op-1"],
-  authorization: authorization(ActorKind.Investigator),
+  ...as(ActorKind.Investigator),
   budget: { maxTokens: 5000, maxModelCalls: 7, timeoutMs: 60_000 },
 }
 
 export const review: Review = {
   id: "R-1",
   operationId: "op-1",
-  reviewIndex: 0,
+  output: { resultIndex: 0, outputIndex: 0 },
   judgment: { runId: "run-1", sequence: 4 },
   target: { belief_id: "B-1", revision: 1 },
-  accessLabels: [LABEL],
   question: "Is the difference intended?",
   reason: "The two editions choose different defaults",
   delivery: ReviewDelivery.Board,

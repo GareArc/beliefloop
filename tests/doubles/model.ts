@@ -15,10 +15,10 @@ import {
 import { toJson } from "./execution"
 
 const MODEL = "simulated/scripted"
-const CHARACTERS_PER_TOKEN = 4
 
 export type ScriptedStep = { usage?: ModelUsage } & (
-  | { output: unknown }
+  // A function may answer from the messages, so that a script can refer to what the run really read.
+  | { output: unknown | ((messages: ModelMessage[]) => unknown) }
   | { toolCalls: ToolCall[] }
   | { error: OperationErrorCode }
 )
@@ -31,16 +31,16 @@ export class ScriptedModel implements ModelGateway {
     context.signal.throwIfAborted()
     const { instructions, messages } = request
     const input = toJson({ instructions, messages: messages.map(withoutProviderState) })
-    const estimate = Math.ceil(JSON.stringify(input).length / CHARACTERS_PER_TOKEN)
-    const reservation = context.allowance.reserve(estimate + request.maxOutputTokens)
-    if (!reservation) throw new OperationError(OperationErrorCode.BudgetExhausted, "Call does not fit the allowance")
+    if (!context.allowance.startCall()) {
+      throw new OperationError(OperationErrorCode.BudgetExhausted, "The allowance is used up")
+    }
 
     const step = this.steps.shift()
     if (!step) throw new Error("ScriptedModel has no step left")
     const callId = crypto.randomUUID()
     const usage = step.usage ?? null
     await context.trace.record({ name: TraceEventName.CallStarted, data: { callId, operation: "model.generate", input } })
-    reservation.settle(usage)
+    context.allowance.recordUsage(usage)
 
     const charge = { model: MODEL, usage }
     const fail = async (code: OperationErrorCode): Promise<never> => {
@@ -60,9 +60,10 @@ export class ScriptedModel implements ModelGateway {
       const message = { role: "assistant" as const, content: "", toolCalls: step.toolCalls }
       return { type: "tool_calls", message, usage, trace: await succeed(message) }
     }
-    const parsed = request.output.safeParse(step.output)
+    const output = typeof step.output === "function" ? step.output(messages) : step.output
+    const parsed = request.output.safeParse(output)
     if (!parsed.success) return fail(OperationErrorCode.MalformedOutput)
-    return { type: "output", output: parsed.data, usage, trace: await succeed(step.output) }
+    return { type: "output", output: parsed.data, usage, trace: await succeed(output) }
   }
 }
 
