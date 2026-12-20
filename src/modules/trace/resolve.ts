@@ -81,7 +81,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
 
   function visitSource(ref: SourceRef): void {
     once("source", `${ref.source_id} ${ref.locator ?? ""}`, async () => {
-      const found = await facts.findSource(ref.source_id)
+      const found = await facts.sources.findSource(ref.source_id)
       if (found.status === ReadStatus.Ok) sources.set(found.value.id, found.value)
       else missing(ref)
     })
@@ -112,7 +112,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
   // operation that has none, because `unavailable` cannot name one.
   function visitOperation(operationId: Id): void {
     once("operation", operationId, async () => {
-      const committed = await facts.findCommit(operationId)
+      const committed = await facts.log.findCommit(operationId)
       if (committed.status === ReadStatus.Ok) addCommit(committed.value)
       for (const review of await reviewsOf(operationId)) questions.set(review.id, review)
       for (const runId of await store.runsOf(operationId)) visitRun(runId)
@@ -127,12 +127,12 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
 
   function visitBelief(ref: BeliefRef): void {
     once("belief", beliefKey(ref), async () => {
-      const found = await facts.get(ref)
+      const found = await facts.beliefs.get(ref)
       if (found.status !== ReadStatus.Ok) return missing({ belief: ref })
       beliefs.set(beliefKey(ref), found.value.belief)
       visitBasis(found.value.belief.basis)
 
-      const committed = await facts.findCommitOf(ref)
+      const committed = await facts.log.findCommitOf(ref)
       if (committed.status !== ReadStatus.Ok) return
       const commit = committed.value
       addCommit(commit)
@@ -201,7 +201,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
         if (mutation.type !== MutationType.Retire) visitBasis(mutation.draft.basis)
       }
     }
-    const committed = await facts.findCommit(operationId)
+    const committed = await facts.log.findCommit(operationId)
     if (committed.status === ReadStatus.Ok) committed.value.changes.forEach(({ after }) => visitBelief(after))
     for (const { id } of await reviewsOf(operationId)) visitReview(id)
   }

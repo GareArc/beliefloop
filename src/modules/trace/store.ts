@@ -34,7 +34,9 @@ export interface TraceStore {
 }
 
 // The canonical records that a trace refers to. Exact lookups only, so that history never depends on a head or an index.
-export interface CanonicalFacts extends Pick<CanonicalReader, "get">, Pick<LifecycleManager, "findCommit"> {
-  findSource(sourceId: Id): Promise<ReadOutcome<Source>>
-  findCommitOf(revision: BeliefRef): Promise<ReadOutcome<Commit>>
+// The stores of M1 fit this shape as they are.
+export type CanonicalFacts = {
+  beliefs: Pick<CanonicalReader, "get">
+  sources: { findSource(sourceId: Id): Promise<ReadOutcome<Source>> }
+  log: Pick<LifecycleManager, "findCommit"> & { findCommitOf(revision: BeliefRef): Promise<ReadOutcome<Commit>> }
 }

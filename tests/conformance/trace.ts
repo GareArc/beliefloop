@@ -33,20 +33,23 @@ import {
   type TraceResolution,
 } from "../../contracts"
 import { as, draft, prepared } from "../contract/examples"
-import { SimulatedFacts, SimulatedReplies } from "../doubles/canonical-facts"
+import { DamagedFacts, type Facts, simulatedFacts, SimulatedReplies } from "../doubles/canonical-facts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
 import { simulatedExecution, traceReads } from "../doubles/execution"
 import { RecordingReviewDesk } from "../doubles/interaction"
+import type { CognitiveCore } from "./cognitive-core"
 
 export type RecorderHarness = {
+  // Where the history is written and looked up. Simulated if it is left out.
+  canonical?: { core: CognitiveCore; facts: Facts }
   recorder(runId: Id, run: Pick<ExecutionContext, "taskId" | "actor">): TraceRecorder
   // Empty for a run that recorded nothing.
   eventsOf(runId: Id): Promise<TraceEvent[]>
   findJudgment(operationId: Id): Promise<ReadOutcome<RecordedJudgment>>
 }
 export type ReaderHarness = RecorderHarness & {
-  reader(facts: SimulatedFacts, reviews: Pick<ReviewDesk, "get" | "findByOperation">): TraceReader
+  reader(facts: Facts, reviews: Pick<ReviewDesk, "get" | "findByOperation">): TraceReader
 }
 
 const INVESTIGATOR = as(ActorKind.Investigator)
@@ -242,12 +245,17 @@ export function describeInstrumentation(name: string, instrumentation: Instrumen
 type Step = { context: ExecutionContext; reads: TracedCognitiveRead }
 type Invocation = Pick<ExecutionContext, "taskId" | "actor"> & { causes?: Id[]; attempt?: number }
 
+function simulatedCanonical() {
+  const core = new SimulatedCore()
+  return { core, facts: simulatedFacts(core) }
+}
+
 // SIMULATED. A person wrote every claim and decision below. Three captures are admitted, S-1 to S-3.
 export async function createWorld(harness: RecorderHarness) {
-  const core = new SimulatedCore()
+  const { core, facts: undamaged } = harness.canonical ?? simulatedCanonical()
   const index = new SimulatedRead(core)
   const desk = new RecordingReviewDesk()
-  const facts = new SimulatedFacts(core)
+  const facts = new DamagedFacts(undamaged)
   const reviews = new SimulatedReplies(desk)
 
   async function run<T>({ attempt = 1, causes = [], ...invocation }: Invocation, work: (step: Step) => Promise<T>): Promise<T> {
@@ -417,7 +425,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       )
       index.holdAt(0)
       index.unavailable = true
-      expect(await facts.get(first)).toMatchObject({ value: { head: { ...first, revision: 2 } } })
+      expect(await facts.beliefs.get(first)).toMatchObject({ value: { head: { ...first, revision: 2 } } })
       expect((await index.search({ text: "publishing" })).hits).toEqual([])
       // A new reader over the same store. No model exists in this suite.
       expect(await resolveAll(harness.reader(facts, reviews))).toEqual(before)
@@ -541,7 +549,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
     test("ends on premises that form a cycle", async () => {
       const { reader, facts, first, second } = await arrange()
       for (const [ref, premise] of [[first, second], [second, first]] as const) {
-        const read = await facts.get(ref)
+        const read = await facts.beliefs.get(ref)
         if (read.status !== ReadStatus.Ok) throw new Error(read.status)
         const basis = { ...read.value.belief.basis, premise_refs: [premise, ref] }
         facts.altered.set(beliefKey(ref), { ...read.value.belief, basis })
