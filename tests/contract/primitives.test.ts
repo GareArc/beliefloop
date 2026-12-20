@@ -71,6 +71,7 @@ describe.each(BROKEN)("a record with %s", (_, broken) => {
     ["a scope", BeliefDraft, draft({ scope: broken }), "scope"],
     ["the reason of a Basis", BeliefDraft, draft({ basis: { ...basis, reason: broken } }), "basis.reason"],
     ["a cited Source ID", BeliefDraft, draft({ basis: { ...basis, source_refs: [{ source_id: broken }] } }), "basis.source_refs.0.source_id"],
+    ["a parameter of a media type", Source, { ...source, media_type: `text/plain;name=${broken}` }, "media_type"],
     ["where a Source came from", Source, { ...source, origin: { location: broken } }, "origin.location"],
     ["an inference of a Judgment", Judgment, { results }, "results.0.outputs.0.draft.claim"],
     ["a recorded Judgment", JudgmentRecord, { operationId: "op-1", results }, "results.0.outputs.0.draft.claim"],
@@ -87,6 +88,22 @@ describe.each(BROKEN)("a record with %s", (_, broken) => {
     expect(JsonValue.parse(payload)).toEqual(payload)
   })
 })
+
+test.each([
+  "text/plain",
+  "image/svg+xml",
+  "text/plain;charset=utf-8",
+  "text/plain; charset=utf-8; name=\u{20BB7}\u91ce\u5bb6 \u{1F600}",
+])("accepts the media type %s unchanged", media_type => {
+  expect(Source.parse({ ...prepared("S-1", "a").source, media_type }).media_type).toBe(media_type)
+})
+
+test.each(["", "text", "text/", "text/plain;", "text plain", "text/plain charset=utf-8", "text/plain;a\nb"])(
+  "still refuses the media type %j",
+  media_type => {
+    expect(issuesOf(Source, { ...prepared("S-1", "a").source, media_type })).toEqual([["media_type", "must be a media type"]])
+  },
+)
 
 test("captured bytes may be anything", () => {
   const capture = { ...prepared("S-1", ""), bytes: new Uint8Array([0, 0xed, 0xa0, 0x80, 0xff]) }
