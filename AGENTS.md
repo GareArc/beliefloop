@@ -58,6 +58,7 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run db:generate --name <name>` | Writes the next migration to `drizzle/` from the schema files. Needs no database. |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
+| `bun run smoke:generation` | Makes two paid calls to the default profile in `models.yaml`. Needs its key and exits with 2 without it. |
 
 Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 

@@ -1,0 +1,7 @@
+# Model profiles. Secrets stay on the server: `keyEnv` names the environment variable that holds the key.
+# Only the profiles selected below are activated. See docs/architecture.md#model-profiles for the other adapters.
+profiles:
+  standard: { adapter: deepseek, model: deepseek-flash, keyEnv: DEEPSEEK_API_KEY }
+  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
+generation: standard
+embedding: local
