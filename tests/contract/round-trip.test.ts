@@ -12,6 +12,7 @@ import {
   CognitiveWorkUnit,
   Commit,
   CommitFeedEntry,
+  type Confidence,
   type ExecutionContext,
   type Investigator,
   Judgment,
@@ -115,7 +116,10 @@ function createInvestigator(ports: {
   return {
     async investigate(unit, context) {
       const earlier = await ports.trace.findJudgment(context.taskId, context.authorization)
-      const { trace, recorded } = earlier ?? (await decide(unit, context))
+      if (earlier.status === ReadStatus.Forbidden) {
+        throw new OperationError(OperationErrorCode.Forbidden, "The earlier judgment is restricted")
+      }
+      const { trace, recorded } = earlier.status === ReadStatus.Ok ? earlier.value : await decide(unit, context)
       const { mutations, reviews } = recorded.judgment
       const batch = {
         operation_id: context.taskId,
@@ -129,7 +133,7 @@ function createInvestigator(ports: {
         throw new OperationError(OperationErrorCode.Conflict, "A target moved")
       }
       if (written && written.status !== MutationStatus.Committed) throw new Error(written.status)
-      const publication = { operationId: context.taskId, judgment: trace, reviews, commit: written?.commit ?? null }
+      const publication = { judgment: trace, record: recorded.judgment, commit: written?.commit ?? null }
       if (reviews.length) await ports.desk.publish(publication, context.authorization)
       return recorded.seeds
     },
@@ -156,6 +160,7 @@ function createInvestigator(ports: {
     )
     if (generated.type !== "output") throw new Error("Expected a judgment")
     const recorded: RecordedJudgment = {
+      unit,
       judgment: {
         operationId: context.taskId,
         ...generated.output,
@@ -172,7 +177,6 @@ function createInvestigator(ports: {
         reviewIndexes: [0],
         reason: "The defaults differ",
       })),
-      reads: [found.trace],
       unknowns: ["Whether the difference is intended"],
     }
     const links = [found.trace, generated.trace]
@@ -222,10 +226,12 @@ test("a synthetic source, draft, commit, read, judgment, review and reply pass t
 
   expect(seeds).toMatchObject([{ seed: premises[1], status: SeedStatus.Covered }])
   expect(context.allowance.remaining()).toEqual({ tokens: 15_000 - usage.totalTokens, modelCalls: 6 })
-  const commit = (await core.findCommit("investigate-1", context.authorization))!
-  const inference = commit.changes[0]!.after
-  const [review] = await desk.findByOperation("investigate-1", context.authorization)
-  if (!review) throw new Error("No Review was published")
+  const committed = await core.findCommit("investigate-1", context.authorization)
+  if (committed.status !== ReadStatus.Ok) throw new Error(committed.status)
+  const inference = committed.value.changes[0]!.after
+  const [published] = await desk.findByOperation("investigate-1", context.authorization)
+  if (published?.status !== ReadStatus.Ok) throw new Error("No Review was published")
+  const review = published.value
   expect(review).toMatchObject({ target: inference, state: "open", delivery: "notify" })
   roundTrip(Review, review)
 
@@ -236,7 +242,7 @@ test("a synthetic source, draft, commit, read, judgment, review and reply pass t
     reviewId: review.id,
     target: review.target,
   }
-  const intake = new ScriptedIntake(core, ["demo-team"], (_, source) =>
+  const intake = new ScriptedIntake(core, (_, source) =>
     ["Community", "Enterprise"].map(edition =>
       draft({
         subject: `${edition} publishing`,
@@ -246,7 +252,8 @@ test("a synthetic source, draft, commit, read, judgment, review and reply pass t
       }),
     ),
   )
-  const answering = simulatedExecution({ taskId: "reply-1", authorization: authorization(ActorKind.Provider), trace })
+  const narrowed = authorization(ActorKind.Provider, { accessLabels: review.accessLabels })
+  const answering = simulatedExecution({ taskId: "reply-1", authorization: narrowed, trace })
   const admission = await intake.submit(signal, answering)
   roundTrip(AdmissionResult, admission)
   expect(admission).toMatchObject({ status: AdmissionStatus.Admitted, commit: { watermark: 4 } })
@@ -277,8 +284,20 @@ test("a restart after the commit publishes the recorded judgment without another
 
   expect((await core.snapshot("demo")).watermark).toBe(3)
   expect(await desk.findByOperation("investigate-1", attempt(4).authorization)).toMatchObject([
-    { judgment: { runId: "simulated-run-investigate-1-1" } },
+    { status: ReadStatus.Ok, value: { judgment: { runId: "simulated-run-investigate-1-1" } } },
   ])
+})
+
+test("a restart without the labels of the first attempt stops instead of deciding again", async () => {
+  const { core, trace, reads, desk, premises, unit, attempt } = await arrange()
+  const model = new ScriptedModel([{ output: simulatedJudgment(premises) }])
+  await createInvestigator({ reads, model, lifecycle: core, trace, desk }).investigate(unit, attempt(1))
+
+  const investigator = createInvestigator({ reads, model: new ScriptedModel([]), lifecycle: core, trace, desk })
+  const narrower = authorization(ActorKind.Investigator, { accessLabels: ["other-team"] })
+  const restart = simulatedExecution({ taskId: "investigate-1", authorization: narrower, trace, attempt: 2 })
+  await expect(investigator.investigate(unit, restart)).rejects.toMatchObject({ code: OperationErrorCode.Forbidden })
+  expect((await core.snapshot("demo")).watermark).toBe(3)
 })
 
 test("a lagging index defers the work instead of hiding the change", async () => {
@@ -292,16 +311,16 @@ test("a lagging index defers the work instead of hiding the change", async () =>
 test("a moved target reports a conflict and publishes nothing", async () => {
   const { core, trace, reads, desk, premises, unit, attempt } = await arrange()
   const target = premises[0]!
-  const revise = (claim: string) => ({
+  const revise = (confidence: Confidence) => ({
     type: MutationType.Revise,
     target,
-    draft: { ...SIMULATED_DRAFTS["S-01"]!, claim },
+    draft: { ...SIMULATED_DRAFTS["S-01"]!, confidence },
   })
   const dream = authorization(ActorKind.Dream)
   const edit = { operation_id: "dream-1", actor: dream.actor, root_id: "dream-1", cause_id: "dream-1" }
-  expect((await core.commit({ ...edit, mutations: [revise("Edited first")] }, dream)).status).toBe("committed")
+  expect((await core.commit({ ...edit, mutations: [revise("medium")] }, dream)).status).toBe("committed")
 
-  const stale = { mutations: [revise("Edited late")], reviews: simulatedJudgment([]).reviews }
+  const stale = { mutations: [revise("low")], reviews: simulatedJudgment([]).reviews }
   const investigator = createInvestigator({ reads, model: new ScriptedModel([{ output: stale }]), lifecycle: core, trace, desk })
   await expect(investigator.investigate(unit, attempt(1))).rejects.toMatchObject({ code: OperationErrorCode.Conflict })
   expect((await core.snapshot("demo")).watermark).toBe(3)
@@ -317,5 +336,7 @@ test.each([
   const investigator = createInvestigator({ reads, model: new ScriptedModel([step]), lifecycle: core, trace, desk })
   await expect(investigator.investigate(unit, attempt(1, budget))).rejects.toMatchObject({ code })
   expect((await core.snapshot("demo")).watermark).toBe(2)
-  expect(await trace.findJudgment("investigate-1", authorization(ActorKind.Investigator))).toBeNull()
+  expect(await trace.findJudgment("investigate-1", authorization(ActorKind.Investigator))).toEqual({
+    status: ReadStatus.NotFound,
+  })
 })

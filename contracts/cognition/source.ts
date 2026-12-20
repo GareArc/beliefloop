@@ -22,7 +22,6 @@ export const SourceRef = z.strictObject({ source_id: Id, locator: SourceLocator.
 export type SourceRef = z.infer<typeof SourceRef>
 
 // The ID names this capture, not the upstream URL or its bytes. A changed upstream gets a new ID.
-// A human reply about a Belief carries that Belief's labels.
 export const Source = z.strictObject({
   id: Id,
   media_type: z.string().regex(/^[\w.+-]+\/[\w.+-]+(;.+)?$/, "must be a media type"),

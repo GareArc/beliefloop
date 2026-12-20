@@ -1,9 +1,10 @@
 import { z } from "zod"
 import { Text, type ValueOf } from "./primitives"
 
-// Two codes tell Runtime what to do next:
-// - conflict: a target moved, so this decision is stale. Reconsider it under a new task ID, never this one.
+// - conflict: a target moved, so this decision is stale and nothing was written. Runtime reports it and applies
+//   the role's policy. It never retries the decision, rebases it or asks for a new one on its own.
 // - behind: a required projection has not caught up. Defer the task without counting an attempt.
+// - unavailable: if this was a write, it may have happened. Recover it under its original operation ID.
 export const OperationErrorCode = {
   Conflict: "conflict",
   Behind: "behind",
@@ -18,6 +19,7 @@ export const OperationErrorCode = {
   UnsupportedCapability: "unsupported_capability",
   Misconfigured: "misconfigured",
   InvalidInput: "invalid_input",
+  Forbidden: "forbidden",
 } as const
 export type OperationErrorCode = ValueOf<typeof OperationErrorCode>
 

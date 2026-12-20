@@ -1,14 +1,14 @@
 import { z } from "zod"
 import type { AuthorizationContext } from "./authorization"
-import { Belief, beliefKey, BeliefRef } from "./cognition/belief"
+import { Belief, BeliefRef } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
 import { InvocationContext } from "./execution"
 import { OperationFailure } from "./failure"
-import { JudgmentRecord, SeedOutcome } from "./judgment"
+import { CognitiveWorkUnit, findSeedGaps, JudgmentRecord, SeedOutcome } from "./judgment"
 import { ModelCharge, type RunUsage } from "./model"
 import { Commit } from "./mutation"
-import { hasDuplicates, Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
-import type { CognitiveRead } from "./read"
+import { Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
+import type { CognitiveRead, ReadOutcome } from "./read"
 import { Review } from "./review"
 
 // The stored envelope. `name` stays open so that readers keep working when a later version adds events.
@@ -33,19 +33,24 @@ export type TraceEventName = ValueOf<typeof TraceEventName>
 export const RunStatus = { Completed: "completed", Failed: "failed", Cancelled: "cancelled" } as const
 export type RunStatus = ValueOf<typeof RunStatus>
 
-// Recorded before the first write. Candidates that were read but not adopted stay out of every Basis.
-// `seeds` maps each seed to its outputs. `reads` and `unknowns` cover questions that have no mutation.
+// Recorded before the first write. Candidates that were read but not adopted stay out of every Basis and binding.
+// The event's `links` list every read, including those behind a seed with no finding.
+// `unit` is the request as the service received it, never the model's copy. `seeds` answers all of it: a seed
+// that no repair could settle is recorded as unresolved, not left out.
 export const RecordedJudgment = z
   .strictObject({
+    unit: CognitiveWorkUnit,
     judgment: JudgmentRecord,
     seeds: z.array(SeedOutcome),
-    reads: z.array(TraceRef),
     unknowns: z.array(Text),
   })
-  .refine(({ seeds }) => !hasDuplicates(seeds, ({ seed }) => beliefKey(seed)), {
-    path: ["seeds"],
-    error: "must not repeat a seed",
-  })
+  .refine(
+    ({ unit, seeds }) => {
+      const gaps = findSeedGaps(unit.seeds, seeds.map(({ seed }) => seed))
+      return Object.values(gaps).every(refs => refs.length === 0)
+    },
+    { path: ["seeds"], error: "must answer every requested seed revision exactly once" },
+  )
   .refine(
     ({ judgment, seeds }) =>
       seeds.every(
@@ -54,6 +59,12 @@ export const RecordedJudgment = z
           seed.reviewIndexes.every(index => index < judgment.reviews.length),
       ),
     { path: ["seeds"], error: "must point at outputs of this judgment" },
+  )
+  .refine(
+    ({ judgment, seeds }) =>
+      judgment.mutations.every((_, index) => seeds.some(seed => seed.mutationIndexes.includes(index))) &&
+      judgment.reviews.every((_, index) => seeds.some(seed => seed.reviewIndexes.includes(index))),
+    { path: ["seeds"], error: "must trace every output to a seed" },
   )
 export type RecordedJudgment = z.infer<typeof RecordedJudgment>
 
@@ -127,11 +138,12 @@ export type TraceResolution = z.infer<typeof TraceResolution>
 export interface TraceReader {
   // Explaining a Belief is a deterministic view of this result, so it needs no port of its own.
   resolve(target: TraceTarget, authorization: AuthorizationContext): Promise<TraceResolution>
-  // Recovers the decision of an interrupted attempt without another model call.
+  // Recovers the decision of an interrupted attempt without another model call. It needs the labels of the run
+  // that recorded it. `forbidden` is not `not_found`: the caller must stop, not decide again.
   findJudgment(
     operationId: Id,
     authorization: AuthorizationContext,
-  ): Promise<{ trace: TraceRef; recorded: RecordedJudgment } | null>
+  ): Promise<ReadOutcome<{ trace: TraceRef; recorded: RecordedJudgment }>>
   // The only place that adds usage up. One entry per model that the run called.
   usage(runId: Id, authorization: AuthorizationContext): Promise<RunUsage[]>
 }

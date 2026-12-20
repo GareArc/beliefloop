@@ -96,6 +96,7 @@ export const review: Review = {
   reviewIndex: 0,
   judgment: { runId: "run-1", sequence: 4 },
   target: { belief_id: "B-1", revision: 1 },
+  accessLabels: [LABEL],
   question: "Is the difference intended?",
   reason: "The two editions choose different defaults",
   delivery: ReviewDelivery.Board,

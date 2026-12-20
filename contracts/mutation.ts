@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { AccessLabels, ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
-import { Belief, BeliefDraft, BeliefKind, BeliefRef } from "./cognition/belief"
-import { PreparedSource } from "./cognition/source"
+import { Belief, BeliefDraft, beliefKey, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
+import { PreparedSource, type SourceRef } from "./cognition/source"
 import { hasDuplicates, Id, Text, type ValueOf, Watermark } from "./primitives"
+import type { ReadOutcome } from "./read"
 
 export const MutationType = { Create: "create", Revise: "revise", Retire: "retire" } as const
 export type MutationType = ValueOf<typeof MutationType>
@@ -49,24 +50,69 @@ export const MutationBatch = z
   )
 export type MutationBatch = z.infer<typeof MutationBatch>
 
-export type WritePermission = {
-  mutations: readonly MutationType[]
-  createKinds: readonly BeliefKind[]
+type WritePermission = {
+  create: Partial<Record<BeliefKind, readonly BeliefDraft["state"][]>>
+  maintain: boolean
   attachSources: boolean
 }
 
-const ALL_MUTATIONS = Object.values(MutationType)
-const ALL_KINDS = Object.values(BeliefKind)
-const READ_ONLY: WritePermission = { mutations: [], createKinds: [], attachSources: false }
+const ANY_STATE = [BeliefState.Open, BeliefState.Held] as const
+const READ_ONLY: WritePermission = { create: {}, maintain: false, attachSources: false }
 
-// Lifecycle enforces this and answers `forbidden`. People and agents write through a Provider.
-export const WRITE_PERMISSIONS: Readonly<Record<ActorKind, WritePermission>> = {
-  [ActorKind.Provider]: { mutations: [MutationType.Create], createKinds: ALL_KINDS, attachSources: true },
-  [ActorKind.Investigator]: { mutations: ALL_MUTATIONS, createKinds: [BeliefKind.Inferred], attachSources: false },
-  [ActorKind.Dream]: { mutations: ALL_MUTATIONS, createKinds: ALL_KINDS, attachSources: false },
+// `maintain` covers revise and retire. People and agents write through a Provider.
+const WRITE_PERMISSIONS: Readonly<Record<ActorKind, WritePermission>> = {
+  [ActorKind.Provider]: {
+    create: { [BeliefKind.Observed]: ANY_STATE, [BeliefKind.Asserted]: ANY_STATE },
+    maintain: false,
+    attachSources: true,
+  },
+  [ActorKind.Investigator]: { create: { [BeliefKind.Inferred]: ANY_STATE }, maintain: true, attachSources: false },
+  [ActorKind.Skeptic]: { create: { [BeliefKind.Inferred]: [BeliefState.Open] }, maintain: false, attachSources: false },
+  [ActorKind.Dream]: { create: { [BeliefKind.Inferred]: ANY_STATE }, maintain: true, attachSources: false },
+  [ActorKind.Distiller]: READ_ONLY,
   [ActorKind.Human]: READ_ONLY,
   [ActorKind.Agent]: READ_ONLY,
 }
+
+// Says why a role may not submit this batch. Lifecycle answers `forbidden`.
+export function findForbiddenWrite({ actor, sources = [], mutations }: MutationBatch): string | null {
+  const permission = WRITE_PERMISSIONS[actor.kind]
+  if (sources.length > 0 && !permission.attachSources) return `${actor.kind} cannot attach captures`
+  for (const mutation of mutations) {
+    if (mutation.type !== MutationType.Create) {
+      if (!permission.maintain) return `${actor.kind} cannot ${mutation.type} Beliefs`
+    } else if (!permission.create[mutation.draft.kind]?.includes(mutation.draft.state)) {
+      return `${actor.kind} cannot create ${mutation.draft.state} ${mutation.draft.kind} Beliefs`
+    }
+  }
+  return null
+}
+
+const DIMENSIONS = ["subject", "aspect", "claim", "scope"] as const
+
+// Says why a draft may not replace `prior`. Lifecycle answers `invalid`. It cannot judge whether a Source really
+// supports a claim, only that a changed factual claim cites a capture which the prior revision did not.
+export function findRevisionProblem(actor: ActorKind, prior: Belief, draft: BeliefDraft): string | null {
+  if (draft.kind !== prior.kind) return "kind is fixed for a Belief"
+  const factual = prior.kind !== BeliefKind.Inferred
+  const changed = DIMENSIONS.filter(dimension => draft[dimension] !== prior[dimension])
+  const cited = new Set(prior.basis.source_refs.map(ref => ref.source_id))
+  const addsSource = draft.basis.source_refs.some(ref => !cited.has(ref.source_id))
+  if (factual && changed.length > 0 && !addsSource) return "a changed factual claim must cite a new Source"
+  if (actor !== ActorKind.Dream) return null
+
+  // Merging duplicates brings in new Sources, so for Dream they cannot justify different wording.
+  if (factual && changed.length > 0) return `Dream cannot change the ${changed[0]} of a factual Belief`
+  if (changed.includes("scope")) return "Dream cannot change a scope"
+  const sources = new Set(draft.basis.source_refs.map(sourceKey))
+  const premises = new Set(draft.basis.premise_refs.map(beliefKey))
+  const keepsEvidence =
+    prior.basis.source_refs.every(ref => sources.has(sourceKey(ref))) &&
+    prior.basis.premise_refs.every(ref => premises.has(beliefKey(ref)))
+  return keepsEvidence ? null : "Dream cannot drop earlier evidence"
+}
+
+const sourceKey = ({ source_id, locator = "" }: SourceRef) => `${source_id} ${locator}`
 
 export const BeliefChange = z
   .strictObject({ before: BeliefRef.nullable(), after: BeliefRef })
@@ -127,9 +173,10 @@ export type MutationResult = z.infer<typeof MutationResult>
 export interface LifecycleManager {
   // `batch.actor` must equal `authorization.actor`. The batch states who acted; only wiring can prove it.
   // Look the operation ID up before any check against stored state, so that a late retry still succeeds.
+  // Returning an earlier commit needs the labels of every revision it wrote. Sharing a workspace is not enough.
   commit(batch: MutationBatch, authorization: AuthorizationContext): Promise<MutationResult>
-  // Settles an uncertain write without resubmitting it.
-  findCommit(operationId: Id, authorization: AuthorizationContext): Promise<Commit | null>
+  // Settles an uncertain write without resubmitting it, under the same rule.
+  findCommit(operationId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Commit>>
 }
 
 export const CommittedRevision = z.strictObject({ belief: Belief, access_labels: AccessLabels })

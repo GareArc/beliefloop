@@ -14,6 +14,8 @@ import {
   type CommitFeed,
   type CommitFeedEntry,
   type CommittedRevision,
+  findForbiddenWrite,
+  findRevisionProblem,
   type Id,
   type LifecycleManager,
   MutationBatch,
@@ -28,7 +30,6 @@ import {
   type SourceRead,
   type SourceRef,
   type Watermark,
-  WRITE_PERMISSIONS,
 } from "../../contracts"
 
 type Workspace = {
@@ -77,8 +78,12 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     }
   }
 
-  async findCommit(operationId: Id, authorization: AuthorizationContext): Promise<Commit | null> {
-    return this.workspace(authorization.workspaceId).operations.get(operationId)?.commit ?? null
+  async findCommit(operationId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Commit>> {
+    const workspace = this.workspace(authorization.workspaceId)
+    const commit = workspace.operations.get(operationId)?.commit
+    if (!commit) return { status: ReadStatus.NotFound }
+    if (!canRecover(commit, workspace, authorization)) return { status: ReadStatus.Forbidden }
+    return { status: ReadStatus.Ok, value: commit }
   }
 
   async get(ref: BeliefRef, authorization: AuthorizationContext): Promise<ReadOutcome<BeliefRead>> {
@@ -123,11 +128,13 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     const request = canonicalRequest(batch)
     const earlier = workspace.operations.get(batch.operation_id)
     if (earlier) {
+      if (!canRecover(earlier.commit, workspace, authorization)) throw forbidden("the earlier commit is restricted")
       if (earlier.request === request) return earlier.commit
       throw new Rejection({ status: MutationStatus.IdempotencyMismatch, operation_id: batch.operation_id })
     }
 
-    checkPermission(batch)
+    const problem = findForbiddenWrite(batch)
+    if (problem) throw forbidden(problem)
     const sources = new Map(workspace.sources)
     for (const [index, prepared] of (batch.sources ?? []).entries()) {
       const { source, bytes } = prepared
@@ -149,12 +156,15 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
         }
       }
       const labels = resolveBasis(mutation.draft, index, { sources, workspace, authorization })
+      if (mutation.type === MutationType.Revise) {
+        labels.push(...workspace.revisions.get(beliefKey(mutation.target))!.access_labels)
+      }
       const identity =
         mutation.type === MutationType.Revise
           ? { id: mutation.target.belief_id, revision: mutation.target.revision + 1 }
           : { id: this.nextBeliefId(), revision: 1 }
       const belief: Belief = { ...identity, ...mutation.draft, recorded_at: this.now() }
-      return { belief, access_labels: labels }
+      return { belief, access_labels: [...new Set(labels)].sort() }
     })
 
     const changes = revisions.map(({ belief }, index) => {
@@ -200,15 +210,10 @@ function canonicalRequest(batch: MutationBatch): string {
   return JSON.stringify({ ...batch, sources: batch.sources?.map(({ source, bytes }) => [source, contentHash(bytes)]) })
 }
 
-function checkPermission(batch: MutationBatch): void {
-  const permission = WRITE_PERMISSIONS[batch.actor.kind]
-  if (batch.sources?.length && !permission.attachSources) throw forbidden("role cannot attach captures")
-  for (const mutation of batch.mutations) {
-    if (!permission.mutations.includes(mutation.type)) throw forbidden(`role cannot ${mutation.type}`)
-    if (mutation.type === MutationType.Create && !permission.createKinds.includes(mutation.draft.kind)) {
-      throw forbidden(`role cannot create ${mutation.draft.kind} Beliefs`)
-    }
-  }
+function canRecover(commit: Commit, workspace: Workspace, authorization: AuthorizationContext): boolean {
+  return commit.changes.every(({ after }) =>
+    canAccess(authorization, workspace.revisions.get(beliefKey(after))!.access_labels),
+  )
 }
 
 function checkTargets(batch: MutationBatch, workspace: Workspace, authorization: AuthorizationContext): void {
@@ -221,9 +226,10 @@ function checkTargets(batch: MutationBatch, workspace: Workspace, authorization:
     if (!current || !head) throw invalid("target does not exist", "mutations", index, "target")
     if (!canAccess(authorization, current.access_labels)) throw forbidden("target is restricted")
     if (head.revision !== target.revision) conflicts.push({ target, head })
-    else if (mutation.type === MutationType.Revise && mutation.draft.kind !== current.belief.kind) {
-      throw invalid("kind is fixed for a Belief", "mutations", index, "draft", "kind")
-    } else if (mutation.type === MutationType.Retire && current.belief.state === BeliefState.Retired) {
+    else if (mutation.type === MutationType.Revise) {
+      const problem = findRevisionProblem(batch.actor.kind, current.belief, mutation.draft)
+      if (problem) throw invalid(problem, "mutations", index, "draft")
+    } else if (current.belief.state === BeliefState.Retired) {
       throw invalid("target is already retired", "mutations", index, "target")
     }
   }
@@ -249,7 +255,7 @@ function resolveBasis(
     if (!canAccess(scope.authorization, premise.access_labels)) throw forbidden("premise is restricted")
     return premise.access_labels
   })
-  return [...new Set([...fromSources, ...fromPremises])].sort()
+  return [...fromSources, ...fromPremises]
 }
 
 function locate({ source, bytes }: PreparedSource, ref: SourceRef): Uint8Array | null {

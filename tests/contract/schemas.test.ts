@@ -17,7 +17,28 @@ const record = {
   outputs: [{ mutationIndex: 0, reads: [trace], reason: "Both defaults were read" }],
 }
 const covered = { seed: ref, status: "covered", mutationIndexes: [0], reviewIndexes: [0], reason: "Defaults differ" }
-const recorded = { judgment: record, seeds: [covered], reads: [trace], unknowns: [] }
+const quiet = { ...covered, mutationIndexes: [], reviewIndexes: [] }
+const unresolved = { ...quiet, status: "unresolved", reason: "Out of budget" }
+const recorded = { unit: { seeds: [ref], minWatermark: 1 }, judgment: record, seeds: [covered], unknowns: [] }
+const adopted = { source_refs: [], premise_refs: [ref] }
+const aboutRef = { ...intent, target: { ref } }
+const binding = { reads: [trace], reason: "Read together" }
+const questions = {
+  operationId: "op-1",
+  mutations: [],
+  reviews: [aboutRef, aboutRef],
+  outputs: [0, 1].map(reviewIndex => ({ reviewIndex, ...binding, adopted })),
+}
+const tenSeeds = Array.from({ length: 10 }, (_, index) => ({ belief_id: `B-${index}`, revision: 1 }))
+const answers = (seeds: object[]) => ({
+  unit: { seeds: tenSeeds, minWatermark: 1 },
+  judgment: { operationId: "op-1", mutations: [], reviews: [], outputs: [] },
+  seeds,
+  unknowns: [],
+})
+const answered = tenSeeds.map(seed => ({ ...quiet, seed }))
+const ONCE = "must answer every requested seed revision exactly once"
+const BOUND = "must bind each mutation and each question about an existing Belief exactly once"
 const contribution = {
   projection: "terms",
   checkpoint: 3,
@@ -285,12 +306,48 @@ const cases: Record<string, Case> = {
   },
   JudgmentRecord: {
     schema: contracts.JudgmentRecord,
-    valid: { bound: record, "no read": { ...record, outputs: [{ ...record.outputs[0], reads: [] }] } },
+    valid: {
+      "a question that reuses its mutation's binding": record,
+      "no read": { ...record, outputs: [{ ...record.outputs[0], reads: [] }] },
+      "two questions about existing Beliefs": questions,
+      "a question about a retirement": { ...record, mutations: [retire], outputs: [{ ...record.outputs[0], adopted }] },
+      "a retirement on its reason alone": { ...record, mutations: [retire], reviews: [] },
+    },
     malformed: {
-      "unbound mutation": [{ ...record, outputs: [] }, "must bind every mutation exactly once"],
-      "mutation bound twice": [
-        { ...record, outputs: [record.outputs[0], record.outputs[0]] },
-        "must bind every mutation exactly once",
+      "unbound mutation": [{ ...record, outputs: [] }, BOUND],
+      "mutation bound twice": [{ ...record, outputs: [record.outputs[0], record.outputs[0]] }, BOUND],
+      "unbound question": [{ ...questions, outputs: questions.outputs.slice(1) }, BOUND],
+      "question bound twice": [{ ...questions, outputs: [questions.outputs[0], questions.outputs[0]] }, BOUND],
+      "question that does not exist": [
+        { ...questions, outputs: [questions.outputs[0], { ...questions.outputs[1], reviewIndex: 2 }] },
+        BOUND,
+      ],
+      "evidence repeated for a question about a mutation": [
+        { ...record, outputs: [...record.outputs, { ...questions.outputs[0] }] },
+        BOUND,
+      ],
+      "binding to a mutation and a question": [
+        { ...questions, outputs: [{ ...questions.outputs[0], mutationIndex: 0 }, questions.outputs[1]] },
+        "outputs",
+      ],
+      "question without adopted evidence": [
+        { ...questions, outputs: [{ reviewIndex: 0, ...binding }, questions.outputs[1]] },
+        "outputs",
+      ],
+      "question with empty evidence": [
+        {
+          ...questions,
+          outputs: [{ ...questions.outputs[0], adopted: { source_refs: [], premise_refs: [] } }, questions.outputs[1]],
+        },
+        "outputs",
+      ],
+      "question about a retirement that hides its evidence": [
+        { ...record, mutations: [retire] },
+        "must list the evidence of a retirement that a question is about",
+      ],
+      "draft evidence outside its basis": [
+        { ...record, outputs: [{ ...record.outputs[0], adopted }] },
+        "must leave the evidence of a draft in its basis",
       ],
     },
   },
@@ -298,17 +355,47 @@ const cases: Record<string, Case> = {
     schema: contracts.SeedOutcome,
     valid: {
       finding: covered,
-      "no finding": { ...covered, mutationIndexes: [], reviewIndexes: [] },
-      unresolved: { ...covered, status: "unresolved", mutationIndexes: [], reviewIndexes: [], reason: "Out of budget" },
+      "no finding": quiet,
+      unresolved,
     },
     malformed: { "unresolved with outputs": [{ ...covered, status: "unresolved" }, "cannot have outputs"] },
   },
   RecordedJudgment: {
     schema: contracts.RecordedJudgment,
-    valid: { complete: recorded },
+    valid: {
+      complete: recorded,
+      "ten seeds without a finding": answers(answered),
+      "two of ten seeds left unresolved": answers([
+        ...answered.slice(0, 8),
+        ...tenSeeds.slice(8).map(seed => ({ ...unresolved, seed })),
+      ]),
+    },
     malformed: {
-      "repeated seed": [{ ...recorded, seeds: [covered, covered] }, "must not repeat a seed"],
-      "unknown output": [{ ...recorded, seeds: [{ ...covered, reviewIndexes: [1] }] }, "outputs of this judgment"],
+      "eight answers for ten seeds": [answers(answered.slice(0, 8)), ONCE],
+      "repeated seed": [answers([...answered, answered[0]!]), ONCE],
+      "repeated seed in place of another": [answers([...answered.slice(0, 9), answered[0]!]), ONCE],
+      "seed that was not requested": [answers([...answered, { ...quiet, seed: { belief_id: "B-99", revision: 1 } }]), ONCE],
+      "another revision of a seed": [
+        answers([...answered.slice(0, 9), { ...quiet, seed: { ...tenSeeds[9], revision: 2 } }]),
+        ONCE,
+      ],
+      "unresolved seed with an output": [
+        { ...recorded, seeds: [{ ...covered, status: "unresolved" }] },
+        "an unresolved seed cannot have outputs",
+      ],
+      "outputs of an unresolved seed, left unlinked": [
+        { ...recorded, seeds: [unresolved] },
+        "must trace every output to a seed",
+      ],
+      "mutation without a seed": [
+        { ...recorded, seeds: [{ ...covered, mutationIndexes: [] }] },
+        "must trace every output to a seed",
+      ],
+      "question without a seed": [
+        { ...recorded, seeds: [{ ...covered, reviewIndexes: [] }] },
+        "must trace every output to a seed",
+      ],
+      "unknown output": [{ ...recorded, seeds: [{ ...covered, reviewIndexes: [0, 1] }] }, "outputs of this judgment"],
     },
   },
   Review: {
@@ -323,22 +410,30 @@ const cases: Record<string, Case> = {
     malformed: {
       "answered without a claim": [{ ...review, state: "answered" }, "needs a reply that was admitted"],
       "unknown state": [{ ...review, state: "closed" }, "state"],
+      "empty audience": [{ ...review, accessLabels: [] }, "must name an audience"],
+      "no audience": [{ ...review, accessLabels: undefined }, "accessLabels"],
     },
   },
   ReviewPublication: {
     schema: contracts.ReviewPublication,
     valid: {
-      committed: { operationId: "op-1", judgment: trace, reviews: [intent], commit },
-      "existing Belief": { operationId: "op-1", judgment: trace, reviews: [{ ...intent, target: { ref } }], commit: null },
+      committed: { judgment: trace, record, commit },
+      "existing Beliefs": { judgment: trace, record: questions, commit: null },
     },
     malformed: {
-      "indexed target without a commit": [
-        { operationId: "op-1", judgment: trace, reviews: [intent], commit: null },
-        "must target a committed change",
-      ],
+      "mutations without their commit": [{ judgment: trace, record, commit: null }, "must be the commit of this judgment"],
+      "commit without mutations": [{ judgment: trace, record: questions, commit }, "must be the commit of this judgment"],
       "commit of another operation": [
-        { operationId: "op-2", judgment: trace, reviews: [intent], commit },
-        "must be the commit of this operation",
+        { judgment: trace, record: { ...record, operationId: "op-2" }, commit },
+        "must be the commit of this judgment",
+      ],
+      "commit of fewer mutations": [
+        {
+          judgment: trace,
+          record: { ...record, mutations: [create, create], outputs: [0, 1].map(mutationIndex => ({ mutationIndex, ...binding })) },
+          commit,
+        },
+        "must be the commit of this judgment",
       ],
     },
   },

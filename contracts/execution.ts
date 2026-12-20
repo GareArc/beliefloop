@@ -14,7 +14,8 @@ export const RunBudget = z.strictObject({
 export type RunBudget = z.infer<typeof RunBudget>
 
 // Serializable, so Runtime can persist a dispatch and rebuild the call after a restart.
-// - taskId: the same for every attempt. It is also the operation ID of the task's one commit and judgment.
+// - taskId: the same for every attempt. A task makes at most one commit and one judgment, and this is the
+//   operation ID of both. Only a genuinely new decision is a new task.
 // - causes: the operation IDs of the commits behind it. Trace joins them to their runs through `taskId`.
 // - rootId: the signal or manual trigger that started the chain, or `taskId` if the causes have different roots.
 // - causeId: the one thing that led directly to this task, or `taskId` if there are several causes.

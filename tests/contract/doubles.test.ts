@@ -3,17 +3,17 @@ import { z } from "zod"
 import {
   ActorKind,
   AdmissionStatus,
-  MutationStatus,
   OperationError,
   OperationErrorCode,
   ReadStatus,
+  SeedStatus,
   TraceEventName,
 } from "../../contracts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
-import { RecordingReviewDesk, ScriptedIntake } from "../doubles/interaction"
+import { ScriptedIntake } from "../doubles/interaction"
 import { ScriptedModel, SimulatedEmbedding } from "../doubles/model"
-import { authorization, batch } from "./examples"
+import { authorization } from "./examples"
 
 const READER = authorization(ActorKind.Investigator)
 const execution = (trace: SimulatedTrace, taskId = "task-1") =>
@@ -58,14 +58,16 @@ test("the first judgment of an operation wins", async () => {
   const attempt = (number: number, unknown: string) => {
     const context = simulatedExecution({ taskId: "task-1", authorization: READER, trace, attempt: number })
     const judgment = { operationId: "task-1", mutations: [], reviews: [], outputs: [] }
-    const data = { judgment, seeds: [], reads: [], unknowns: [unknown] }
+    const seed = { belief_id: "B-1", revision: 1 }
+    const outcome = { seed, status: SeedStatus.Unresolved, mutationIndexes: [], reviewIndexes: [], reason: unknown }
+    const data = { unit: { seeds: [seed], minWatermark: 0 }, judgment, seeds: [outcome], unknowns: [unknown] }
     return context.trace.record({ name: TraceEventName.JudgmentRecorded, data })
   }
   const first = await attempt(1, "from the first attempt")
   await expect(attempt(2, "from the second attempt")).rejects.toMatchObject({ code: OperationErrorCode.AlreadyDecided })
   expect(await trace.findJudgment("task-1", READER)).toMatchObject({
-    trace: first,
-    recorded: { unknowns: ["from the first attempt"] },
+    status: ReadStatus.Ok,
+    value: { trace: first, recorded: { unknowns: ["from the first attempt"] } },
   })
 })
 
@@ -97,24 +99,8 @@ test("embeddings are finite, match their declared space and change with it", asy
 
 test("a reply without a claim admits nothing", async () => {
   const core = new SimulatedCore()
-  const intake = new ScriptedIntake(core, ["demo-team"], () => [])
+  const intake = new ScriptedIntake(core, () => [])
   const signal = { submissionId: "reply-1", author: { kind: ActorKind.Human, id: "ana" }, content: "Not sure." }
   expect(await intake.submit(signal, execution(new SimulatedTrace()))).toEqual({ status: AdmissionStatus.Empty })
   expect((await core.snapshot("demo")).watermark).toBe(0)
-})
-
-test("a Review is hidden from readers who cannot read its target", async () => {
-  const core = new SimulatedCore()
-  const result = await core.commit(batch(), authorization(ActorKind.Provider))
-  if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-  const { commit } = result
-  const desk = new RecordingReviewDesk(core)
-  const intent = { target: { mutationIndex: 0 }, question: "Intended?", reason: "It differs", delivery: "board" as const }
-  const publication = { operationId: "op-1", judgment: { runId: "run-1", sequence: 0 }, reviews: [intent], commit }
-  const [review] = await desk.publish(publication, authorization(ActorKind.Investigator))
-
-  const outsider = authorization(ActorKind.Human, { accessLabels: [] })
-  expect((await desk.get(review!.id, outsider)).status).toBe(ReadStatus.Forbidden)
-  expect(await desk.findByOperation("op-1", outsider)).toEqual([])
-  expect(await desk.findByOperation("op-1", authorization(ActorKind.Human))).toEqual([review!])
 })

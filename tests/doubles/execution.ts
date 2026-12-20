@@ -1,5 +1,6 @@
 import {
   type AuthorizationContext,
+  canAccess,
   type CognitiveRead,
   type ExecutionContext,
   type Id,
@@ -8,6 +9,8 @@ import {
   OperationError,
   OperationErrorCode,
   type ReadContext,
+  ReadStatus,
+  RecordedJudgment,
   type RunAllowance,
   type RunBudget,
   TRACE_EVENT_DATA,
@@ -16,6 +19,7 @@ import {
   TraceEventName,
   type TraceReader,
   type TraceRecorder,
+  type TraceRef,
 } from "../../contracts"
 
 const DEFAULT_BUDGET: RunBudget = { maxTokens: 15_000, maxModelCalls: 7, timeoutMs: 60_000 }
@@ -23,39 +27,38 @@ const DEFAULT_BUDGET: RunBudget = { maxTokens: 15_000, maxModelCalls: 7, timeout
 // SIMULATED. Records events in memory, in order, with a fixed clock.
 export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
   readonly events: TraceEvent[] = []
-  private readonly workspaces = new Map<Id, Id>()
+  private readonly judgments = new Map<string, { accessLabels: Id[]; trace: TraceRef; recorded: RecordedJudgment }>()
 
-  recorder(runId: Id, workspaceId: Id): TraceRecorder {
-    this.workspaces.set(runId, workspaceId)
+  recorder(runId: Id, { workspaceId, accessLabels }: AuthorizationContext): TraceRecorder {
     return {
       record: async ({ name, data, links = [] }) => {
-        if (name === TraceEventName.JudgmentRecorded) {
-          const { operationId } = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data).judgment
-          if (this.judgmentOf(operationId, workspaceId)) {
-            throw new OperationError(OperationErrorCode.AlreadyDecided, `${operationId} already has a judgment`)
-          }
-        }
         const sequence = this.events.filter(event => event.runId === runId).length
+        const trace = { runId, sequence }
+        if (name === TraceEventName.JudgmentRecorded) {
+          const recorded = RecordedJudgment.parse(data)
+          const key = judgmentKey(workspaceId, recorded.judgment.operationId)
+          if (this.judgments.has(key)) {
+            throw new OperationError(OperationErrorCode.AlreadyDecided, "This operation already has a judgment")
+          }
+          this.judgments.set(key, { accessLabels, trace, recorded })
+        }
         const timestamp = new Date(Date.UTC(2026, 0, 1) + this.events.length * 1000).toISOString()
-        this.events.push({ runId, sequence, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
-        return { runId, sequence }
+        this.events.push({ ...trace, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
+        return trace
       },
     }
   }
 
   async findJudgment(operationId: Id, authorization: AuthorizationContext) {
-    return this.judgmentOf(operationId, authorization.workspaceId)
-  }
-
-  private judgmentOf(operationId: Id, workspaceId: Id) {
-    for (const { runId, sequence, name, data } of this.events) {
-      if (name !== TraceEventName.JudgmentRecorded || this.workspaces.get(runId) !== workspaceId) continue
-      const recorded = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
-      if (recorded.judgment.operationId === operationId) return { trace: { runId, sequence }, recorded }
-    }
-    return null
+    const found = this.judgments.get(judgmentKey(authorization.workspaceId, operationId))
+    if (!found) return { status: ReadStatus.NotFound }
+    const { accessLabels, ...value } = found
+    if (!canAccess(authorization, accessLabels)) return { status: ReadStatus.Forbidden }
+    return { status: ReadStatus.Ok, value }
   }
 }
+
+const judgmentKey = (workspaceId: Id, operationId: Id) => JSON.stringify([workspaceId, operationId])
 
 // Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again.
 export function toJson(value: unknown): JsonValue {
@@ -106,7 +109,7 @@ export function simulatedExecution(options: {
     ...invocation,
     runId,
     signal: options.signal ?? new AbortController().signal,
-    trace: trace.recorder(runId, authorization.workspaceId),
+    trace: trace.recorder(runId, authorization),
     allowance: simulatedAllowance(budget),
   }
 }

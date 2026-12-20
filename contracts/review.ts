@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
+import { AccessLabels, ActorKind, ActorRef, type AuthorizationContext } from "./authorization"
 import { BeliefRef } from "./cognition/belief"
 import { SourceRef } from "./cognition/source"
-import { ReviewDelivery, ReviewIntent } from "./judgment"
+import { JudgmentRecord, ReviewDelivery } from "./judgment"
 import { Commit } from "./mutation"
 import { Id, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import type { ReadOutcome } from "./read"
@@ -44,6 +44,8 @@ export const ReviewReply = z.strictObject({
 export type ReviewReply = z.infer<typeof ReviewReply>
 
 // Tracks the question, not the truth of its target. (operationId, reviewIndex) is unique in a workspace.
+// `accessLabels` joins the labels of the target and of all evidence behind the question, because the question
+// and its replies can reveal either. Reading any part of the Review needs all of them.
 export const Review = z
   .strictObject({
     id: Id,
@@ -51,6 +53,7 @@ export const Review = z
     reviewIndex: z.int().nonnegative(),
     judgment: TraceRef,
     target: BeliefRef,
+    accessLabels: AccessLabels,
     question: Text,
     reason: Text,
     delivery: z.enum(ReviewDelivery),
@@ -65,31 +68,23 @@ export const Review = z
   })
 export type Review = z.infer<typeof Review>
 
-// `commit` is null only when the judgment had no mutations.
+// The recorded decision and the commit it produced. `commit` is null only when there were no mutations.
 export const ReviewPublication = z
-  .strictObject({
-    operationId: Id,
-    judgment: TraceRef,
-    reviews: z.array(ReviewIntent).min(1),
-    commit: Commit.nullable(),
-  })
-  .refine(publication => publication.commit === null || publication.commit.operation_id === publication.operationId, {
-    path: ["commit"],
-    error: "must be the commit of this operation",
-  })
+  .strictObject({ judgment: TraceRef, record: JudgmentRecord, commit: Commit.nullable() })
   .refine(
-    ({ reviews, commit }) =>
-      reviews.every(
-        ({ target }) => !("mutationIndex" in target) || target.mutationIndex < (commit?.changes.length ?? 0),
-      ),
-    { path: ["reviews"], error: "must target a committed change" },
+    ({ record, commit }) =>
+      commit === null
+        ? record.mutations.length === 0
+        : commit.operation_id === record.operationId && commit.changes.length === record.mutations.length,
+    { path: ["commit"], error: "must be the commit of this judgment" },
   )
 export type ReviewPublication = z.infer<typeof ReviewPublication>
 
 export interface ReviewDesk {
-  // Returns one Review per intent, in order. Publishing the same operation again returns the same Reviews.
+  // Returns one Review per question, in order. Publishing the same operation again returns the same Reviews.
+  // Rejects with `forbidden` unless the caller may read the target and evidence of every question.
   publish(publication: ReviewPublication, authorization: AuthorizationContext): Promise<Review[]>
   get(reviewId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Review>>
-  // In review index order, without the ones the caller may not read.
-  findByOperation(operationId: Id, authorization: AuthorizationContext): Promise<Review[]>
+  // One outcome per Review, in review index order. A withheld Review shows only that it is `forbidden`.
+  findByOperation(operationId: Id, authorization: AuthorizationContext): Promise<ReadOutcome<Review>[]>
 }
