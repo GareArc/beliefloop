@@ -158,6 +158,20 @@ describe("competing writers", () => {
   })
 })
 
+test("a writer that waited records the time at which its turn came", async () => {
+  let clock = "2026-03-01T00:00:00.000Z"
+  const waiting = createStoredCore(migrated.database, { now: () => new Date(clock) })
+  await withDatabase(migrated.url, async elsewhere => {
+    const space = await holdSpace(elsewhere)
+    const pending = waiting.commit(batch(), PROVIDER)
+    await space.waitForWriters(1)
+    clock = "2026-03-01T00:00:05.000Z"
+    await space.release()
+    committed(await pending)
+  })
+  expect((await core.snapshot()).heads.map(({ recorded_at }) => recorded_at)).toEqual([clock])
+})
+
 describe("a commit whose answer is lost", () => {
   async function through<T>(work: (remote: CognitiveCore, proxy: Awaited<ReturnType<typeof startProxy>>) => Promise<T>) {
     const proxy = await startProxy(migrated.url)
