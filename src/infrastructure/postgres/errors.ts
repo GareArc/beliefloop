@@ -24,6 +24,7 @@ const CODE_BY_CLASS: Readonly<Record<string, OperationErrorCode>> = {
   "28": OperationErrorCode.Misconfigured,
   "3D": OperationErrorCode.Misconfigured,
   "42": OperationErrorCode.Misconfigured,
+  "54": OperationErrorCode.InvalidInput,
 }
 
 // The original error is dropped on purpose. Drizzle's message holds the bound values, and PostgreSQL's message and
@@ -32,17 +33,28 @@ export function translateDatabaseError(error: unknown): unknown {
   const reported = error instanceof DrizzleQueryError ? error.cause : error
   if (reported instanceof OperationError) return reported
   if (reported instanceof SQL.PostgresError) return fromPostgres(reported)
-  if (error instanceof DrizzleQueryError || error instanceof SQL.SQLError || error instanceof AggregateError) {
-    return new DatabaseError(OperationErrorCode.Unavailable, "The database call failed for an unrecognized reason")
-  }
+  if (error instanceof DrizzleQueryError || error instanceof SQL.SQLError) return unrecognized()
   return error
 }
+
+const unrecognized = () =>
+  new DatabaseError(OperationErrorCode.Unavailable, "The database call failed for an unrecognized reason")
 
 export async function translated<T>(work: () => PromiseLike<T>): Promise<T> {
   try {
     return await work()
   } catch (error) {
     throw translateDatabaseError(error)
+  }
+}
+
+// For a direct call to the driver. Nothing else can fail there, and Bun throws plain errors for a dead connection.
+export async function driverCall<T>(call: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    const failure = translateDatabaseError(error)
+    throw failure instanceof DatabaseError ? failure : unrecognized()
   }
 }
 

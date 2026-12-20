@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import type { SQL } from "bun"
 import { sql } from "drizzle-orm"
 import { OperationError, OperationErrorCode } from "../../contracts"
 import { type Database, openDatabase, POOL_SIZE } from "../../src/infrastructure/postgres/database"
 import { DatabaseError, translated } from "../../src/infrastructure/postgres/errors"
-import type { Queries } from "../../src/infrastructure/postgres/transaction"
+import { type Queries, runTransaction } from "../../src/infrastructure/postgres/transaction"
 import { Cut, startProxy } from "./proxy"
-import { createMigratedDatabase } from "./support"
+import { administer, createMigratedDatabase } from "./support"
 
 const SECRET = "hunter2"
+const LOST_CONNECTION_TIMEOUT_MS = 20_000
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 let database: Database
@@ -18,7 +20,8 @@ beforeEach(async () => {
   await database.db.execute(sql`create table notes (text text constraint notes_text_unique unique)`)
 })
 
-afterEach(() => migrated.drop())
+// Closing a pool that lost a connection takes its full timeout.
+afterEach(() => migrated.drop(), LOST_CONNECTION_TIMEOUT_MS)
 
 const write = (text: string) => (queries: Queries) => queries.execute(sql`insert into notes values (${text})`)
 const notes = async () => (await database.db.execute<{ text: string }>(sql`select text from notes order by text`)).map(row => row.text)
@@ -178,8 +181,10 @@ describe("error translation", () => {
   })
 
   test("keeps an OperationError and an unrelated error as they are", async () => {
-    for (const error of [new OperationError(OperationErrorCode.Refused, "no"), new RangeError("bug")]) {
+    const aggregate = new AggregateError([new RangeError("bug")], "several")
+    for (const error of [new OperationError(OperationErrorCode.Refused, "no"), new RangeError("bug"), aggregate]) {
       await expect(translated(() => Promise.reject(error))).rejects.toBe(error)
+      await expect(database.transaction(() => Promise.reject(error))).rejects.toBe(error)
     }
   })
 
@@ -206,6 +211,42 @@ describe("lost connection", () => {
   const LOST = { code: OperationErrorCode.Unavailable }
   const UNCERTAIN = { ...LOST, message: "The commit answer was lost. The write may have happened." }
 
+  const killWhileIdle = async (queries: Queries) => {
+    const [backend] = await queries.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+    await administer(`select pg_terminate_backend(${backend!.pid})`)
+    await Bun.sleep(30)
+  }
+
+  test("is uncertain when the connection died before the commit was sent", async () => {
+    const failed = database.transaction(async queries => {
+      await write("lost")(queries)
+      await killWhileIdle(queries)
+    })
+    expect(await failureOf(failed)).toMatchObject(UNCERTAIN)
+    expect(await notes()).toEqual([])
+  })
+
+  test("does not replace the error of the work when the rollback fails too", async () => {
+    const failed = database.transaction(async queries => {
+      await killWhileIdle(queries)
+      throw new RangeError("domain")
+    })
+    await expect(failed).rejects.toBeInstanceOf(RangeError)
+  })
+
+  // SIMULATED driver, because a connection cannot be killed on purpose between these calls.
+  test.each(["reserve", "begin", "commit", "release"])("hides a raw driver error from %s", async broken => {
+    const fail = (call: string) => {
+      if (call === broken) throw new Error(`raw ${SECRET}`)
+      return Promise.resolve({ command: call.toUpperCase() })
+    }
+    const connection = { unsafe: fail, release: () => fail("release") }
+    const client = { reserve: () => fail("reserve").then(() => connection) } as unknown as SQL
+    const result = runTransaction(client, async () => "done")
+    if (broken === "release") expect(await result).toBe("done")
+    else expect(await failureOf(result)).toMatchObject(broken === "commit" ? UNCERTAIN : LOST)
+  })
+
   // Every connection of the pool breaks at once. Later transactions, more than the pool holds, must still run.
   test.each<[string, Cut, RegExp, object, boolean]>([
     ["during the work", Cut.Request, /insert into/i, LOST, false],
@@ -230,5 +271,5 @@ describe("lost connection", () => {
       await remote.close()
       proxy.stop()
     }
-  }, 20_000)
+  }, LOST_CONNECTION_TIMEOUT_MS)
 })

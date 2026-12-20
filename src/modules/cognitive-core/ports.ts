@@ -42,6 +42,8 @@ export type WriteTransaction = {
 export interface UnitOfWork {
   // Runs `work` in one short transaction while no other writer can run. Everything it wrote is kept, or nothing is:
   // it rejects if `work` rejects, if any store call failed, even a caught one, or if one was not awaited.
+  // `work` uses only the stores it receives, and never starts another write. Each waiting writer holds a connection of
+  // the pool, so asking for a second one inside `work` can block the whole process forever.
   // An `unavailable` rejection may hide a write that happened. Look its operation ID up.
   write<T>(work: (transaction: WriteTransaction) => Promise<T>): Promise<T>
 }
