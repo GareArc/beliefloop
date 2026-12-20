@@ -252,11 +252,12 @@ describe("secrets", () => {
     ["an error body and header", () => Response.json({ error: { message: `bad key ${SECRET}` } }, { status: 401, headers: { "x-key": SECRET } })],
     ["an echoed Authorization header", () => new Response(`Authorization: Bearer ${SECRET}`, { status: 400 })],
     ["an error that names the URL", () => Response.json({ error: { message: `POST ${url}/chat/completions?key=${SECRET}` } }, { status: 404 })],
+    ["a retryable error", () => Response.json({ error: { message: `${url} rejected ${SECRET}` } }, { status: 503 })],
     ["an unreadable success", () => new Response(`<html>${SECRET} ${url}`, { headers: { "x-key": SECRET } })],
   ]
   test.each(leaks)("%s reaches neither the trace nor the error", async (_, reply) => {
     for (const [, model] of ADAPTERS) {
-      const { context, trace } = execution()
+      const { context, trace } = execution({ budget: { maxModelCalls: 1 } })
       vendor.reply(reply)
       const error = await model.generate(request, context).catch((failure: unknown) => failure)
       expect(error).toBeInstanceOf(OperationError)
