@@ -130,14 +130,15 @@ export const TraceTarget = z.union([
 ])
 export type TraceTarget = z.infer<typeof TraceTarget>
 
-// Recorded facts only. Anything that was referenced but not found is listed in `unavailable`.
+// Recorded facts only. Anything that was referenced but not found is listed once in `unavailable`. An operation is found
+// if it has a run or a commit.
 export const TraceResolution = z.strictObject({
   events: z.array(TraceEvent),
   beliefs: z.array(Belief),
   sources: z.array(Source),
   commits: z.array(Commit),
   reviews: z.array(Review),
-  unavailable: z.array(z.union([TraceTarget, TraceRef, SourceRef])),
+  unavailable: z.array(z.union([TraceTarget, TraceRef, SourceRef, z.strictObject({ operationId: Id })])),
 })
 export type TraceResolution = z.infer<typeof TraceResolution>
 

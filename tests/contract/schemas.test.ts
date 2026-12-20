@@ -389,9 +389,21 @@ const cases: Record<string, Case> = {
         reviews: [review],
         unavailable: [{ source_id: "S-1" }],
       },
+      "missing operation": {
+        events: [],
+        beliefs: [],
+        sources: [],
+        commits: [commit],
+        reviews: [],
+        unavailable: [{ operationId: "op-0" }],
+      },
     },
     malformed: {
       "silent gap": [{ events: [], beliefs: [], sources: [], commits: [], reviews: [] }, "unavailable"],
+      "missing operation with a guess": [
+        { events: [], beliefs: [], sources: [], commits: [], reviews: [], unavailable: [{ operationId: "op-0", reason: "lost" }] },
+        "unavailable",
+      ],
     },
   },
 }
