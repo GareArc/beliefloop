@@ -5,6 +5,7 @@ import {
   OperationErrorCode,
   type OperationFailure,
   type RunScope,
+  Text,
   type Traced,
   type TracedCognitiveRead,
   TraceEventName,
@@ -24,6 +25,14 @@ export function toJson(value: unknown): JsonValue {
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
+// A message can repeat what a vendor sent, and an event cannot hold NUL or an unpaired surrogate in its text. The failure
+// must be recorded anyway, so such characters become U+FFFD, and a blank message becomes the code.
+export function recordableFailure(error: OperationError): OperationFailure {
+  const failure = error.toFailure()
+  const message = failure.message.replaceAll("\u0000", "\ufffd").toWellFormed()
+  return { ...failure, message: Text.safeParse(message).success ? message : failure.code }
+}
+
 // Records one call with its start and with its result or failure. A call that ends in any other error, such as a bug,
 // stays without an end: there is no failure code for it, and its message may hold a secret. So does a failed call whose
 // end cannot be recorded, because the caller has to see why the call failed.
@@ -41,7 +50,7 @@ export async function tracedCall<T>(
   try {
     result = await call()
   } catch (error) {
-    if (error instanceof OperationError) await end(null, error.toFailure()).catch(() => {})
+    if (error instanceof OperationError) await end(null, recordableFailure(error)).catch(() => {})
     throw error
   }
   return { result, trace: await end(toJson(result), null) }

@@ -19,6 +19,7 @@ import {
   type RunAllowance,
   type RunBudget,
   type RunScope,
+  Text,
   TRACE_EVENT_DATA,
   type Traced,
   type TracedCognitiveRead,
@@ -107,6 +108,14 @@ export function toJson(value: unknown): JsonValue {
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
 }
 
+// A message can repeat what a vendor sent, and an event cannot hold NUL or an unpaired surrogate in its text. The failure
+// must be recorded anyway, so such characters become U+FFFD, and a blank message becomes the code.
+function recordableFailure(error: OperationError): OperationFailure {
+  const failure = error.toFailure()
+  const message = failure.message.replaceAll("\u0000", "\ufffd").toWellFormed()
+  return { ...failure, message: Text.safeParse(message).success ? message : failure.code }
+}
+
 // Records one call with its start and with its result or failure.
 export async function tracedCall<T>(
   recorder: TraceRecorder,
@@ -122,7 +131,7 @@ export async function tracedCall<T>(
   try {
     result = await call()
   } catch (error) {
-    if (error instanceof OperationError) await end(null, error.toFailure()).catch(() => {})
+    if (error instanceof OperationError) await end(null, recordableFailure(error)).catch(() => {})
     throw error
   }
   return { result, trace: await end(toJson(result), null) }

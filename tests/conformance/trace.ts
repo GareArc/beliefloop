@@ -13,7 +13,9 @@ import {
   type Judgment,
   type JudgmentOutput,
   type JsonValue,
+  type ModelAttempt,
   type ModelCharge,
+  type ModelUsage,
   type MutationBatch,
   MutationStatus,
   OperationError,
@@ -189,6 +191,55 @@ export function describeTraceRecorder(name: string, create: () => Promise<Record
       })
     })
 
+    test.each([
+      ["NUL in the claim", { claim: "They \u0000 differ" }],
+      ["an unpaired surrogate in the claim", { claim: "They \ud800 differ" }],
+      ["NUL in the reason of the Basis", { reason: "Line \u0000 1" }],
+      ["an unpaired surrogate in the reason of the Basis", { reason: "Line \udc00 1" }],
+    ])("a grounded judgment with %s is refused before it is recorded, and the corrected one is not", async (_, broken) => {
+      const harness = await create()
+      const { run, premises, judging } = await createWorld(harness)
+      const seed = premises[0]!
+      await run({ taskId: "decide", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const source = { source_id: "S-1", locator: "L1" }
+        const by = [(await reads.get(seed)).trace, (await reads.readSource(source)).trace]
+        const inferred = ({ claim, reason }: { claim: string; reason: string }): JudgmentOutput => ({
+          type: "inferred",
+          draft: draft({ kind: "inferred", state: "open", claim, basis: { source_refs: [source], premise_refs: [seed], reason } }),
+          reads: by,
+        })
+        const words = { claim: "They differ \u{1f600}", reason: "Line 1" }
+        const deciding = (changed: object) =>
+          context.trace.recordJudgment(unit(seed), judging(seed, inferred({ ...words, ...changed })))
+
+        await expect(deciding(broken)).rejects.toMatchObject(invalidInput)
+        expect(await harness.findJudgment("decide")).toEqual({ status: ReadStatus.NotFound })
+        const names = (await harness.eventsOf(context.runId)).map(({ name }) => name)
+        expect(names).toEqual(["run.started", "call.started", "call.ended", "call.started", "call.ended"])
+
+        const recorded = await deciding({})
+        expect(await harness.findJudgment("decide")).toEqual({ status: ReadStatus.Ok, value: recorded })
+        expect(recorded.record.results[0]!.outputs).toEqual([inferred(words)])
+      })
+    })
+
+    test("a citation still needs a read that shows it", async () => {
+      const { run, premises, judging } = await createWorld(await create())
+      const seed = premises[0]!
+      await run({ taskId: "decide", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const [whole, line] = [await reads.readSource({ source_id: "S-1" }), await reads.readSource({ source_id: "S-1", locator: "L1" })]
+        const citing = (locator: string | undefined, { trace }: { trace: TraceRef }) => {
+          const basis = { source_refs: [{ source_id: "S-1", ...(locator && { locator }) }], premise_refs: [], reason: "Read" }
+          const output: JudgmentOutput = { type: "inferred", draft: draft({ kind: "inferred", basis }), reads: [trace] }
+          return context.trace.recordJudgment(unit(seed), judging(seed, output))
+        }
+        await expect(citing("L1", whole)).rejects.toMatchObject(invalidInput)
+        await expect(citing("L2", line)).rejects.toMatchObject(invalidInput)
+        await expect(citing(undefined, line)).rejects.toMatchObject(invalidInput)
+        expect((await citing("L1", line)).record.operationId).toBe("decide")
+      })
+    })
+
     test("a Skeptic is held to its own rules", async () => {
       const world = await createWorld(await create())
       const [seed] = world.premises
@@ -301,6 +352,32 @@ export function describeInstrumentation(name: string, create: () => Promise<Reco
         code: OperationErrorCode.Unavailable,
       })
       expect((await harness.eventsOf("run-1")).map(({ name }) => name)).toEqual(["call.started", "call.started"])
+    })
+
+    test("a failure is recorded even if its message holds text that cannot be stored", async () => {
+      const harness = await create()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const messages = [AWKWARD_TEXT, " ", "plain"]
+      for (const message of messages) {
+        const error = new OperationError(OperationErrorCode.Refused, message)
+        await expect(harness.instrumentation.tracedCall(recorder, "test", null, () => Promise.reject(error))).rejects.toBe(error)
+      }
+      const ends = (await harness.eventsOf("run-1")).filter(({ name }) => name === TraceEventName.CallEnded)
+      expect(ends.map(({ data }) => (data as { failure: { message: string } }).failure.message)).toEqual([
+        "nul \ufffd, lone \ufffd, 漢字",
+        OperationErrorCode.Refused,
+        "plain",
+      ])
+    })
+
+    test("a result keeps such text exactly", async () => {
+      const harness = await create()
+      const recorder = harness.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const result = { [AWKWARD_TEXT]: [AWKWARD_TEXT] }
+      const { trace } = await harness.instrumentation.tracedCall(recorder, "test", result, async () => result)
+      const [start, end] = await harness.eventsOf("run-1")
+      expect(start!.data).toMatchObject({ input: result })
+      expect(end).toMatchObject({ ...trace, data: { output: result } })
     })
 
     test("bytes never enter a trace, whatever kind of array holds them", async () => {
@@ -469,13 +546,52 @@ const keys = (...refs: BeliefRef[]) => refs.map(beliefKey).sort()
 const runsIn = ({ events }: TraceResolution) => [...new Set(events.map(({ runId }) => runId))].sort()
 const operationsIn = ({ commits }: TraceResolution) => commits.map(({ operation_id }) => operation_id).sort()
 
-const tokens = (inputTokens: number, outputTokens: number, parts: { cached?: number; reasoning?: number } = {}) => ({
+export const tokens = (inputTokens: number, outputTokens: number, parts: { cached?: number; reasoning?: number } = {}) => ({
   inputTokens,
   cachedInputTokens: parts.cached ?? null,
   outputTokens,
   reasoningTokens: parts.reasoning ?? null,
   totalTokens: inputTokens + outputTokens,
 })
+
+type AttemptOptions = Partial<ModelAttempt> & { operation?: string }
+type EndOptions = { model?: string; failure?: OperationErrorCode; estimatedCost?: number }
+
+// SIMULATED. Records the two events of a model call as the gateway does. No model runs.
+export function modelCalls(recorder: TraceRecorder) {
+  return {
+    start: (callId: Id, { operation = "model.generate", ...attempt }: AttemptOptions = {}) => {
+      const model = { model: "simulated/one", profile: "simulated", attempt: 1, purpose: null, ...attempt }
+      return recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: null, model } })
+    },
+    end: (callId: Id, usage: ModelUsage | null, { model = "simulated/one", failure, ...cost }: EndOptions = {}) => {
+      const failed = failure ? new OperationError(failure, "Simulated").toFailure() : null
+      const data = { callId, output: null, failure: failed, model: { model, usage, ...cost } }
+      return recorder.record({ name: TraceEventName.CallEnded, data })
+    },
+  }
+}
+
+// SIMULATED. One run whose calls overlap: it plans, searches twice, judges with one retry, repairs, asks a second model
+// and makes one call without a purpose. Every count is reported.
+export async function recordPlannedRun({ start, end }: ReturnType<typeof modelCalls>): Promise<void> {
+  const embedding = { model: "simulated/embedding" }
+  const spent = (input: number, output: number, cached = 0, reasoning = 0) => tokens(input, output, { cached, reasoning })
+  await start("plan", { purpose: "planning" })
+  await Promise.all(["embed-1", "embed-2"].map(callId => start(callId, { ...embedding, operation: "model.embed" })))
+  await end("plan", spent(50, 10, 0, 4))
+  await start("judge-1", { purpose: "judgment" })
+  await Promise.all(["embed-2", "embed-1"].map(callId => end(callId, spent(3, 0), embedding)))
+  await end("judge-1", spent(60, 0), { failure: OperationErrorCode.Timeout })
+  await start("other", { model: "simulated/two", purpose: "judgment" })
+  await start("judge-2", { purpose: "judgment", attempt: 2 })
+  await start("plain")
+  await end("judge-2", spent(60, 20, 30, 8))
+  await start("repair", { purpose: "repair" })
+  await end("plain", spent(9, 1, 1))
+  await end("repair", spent(70, 5, 20))
+  await end("other", spent(7, 3), { model: "simulated/two" })
+}
 
 export function describeTraceReader(name: string, create: () => Promise<ReaderHarness>): void {
   const arrange = async () => {

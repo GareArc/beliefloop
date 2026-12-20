@@ -4,19 +4,22 @@ import { ActorKind, MutationStatus, OperationErrorCode, ReadStatus, SeedStatus, 
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
-import { createTraceReader, explain } from "../../src/modules/trace"
+import { breakDownUsage, createTraceReader, explain } from "../../src/modules/trace"
 import type { CognitiveCore } from "../conformance/cognitive-core"
 import {
   createHistory,
   describeInstrumentation,
   describeTraceReader,
   describeTraceRecorder,
+  createWorld,
   maintainTwice,
+  modelCalls,
   type ReaderHarness,
+  recordPlannedRun,
 } from "../conformance/trace"
-import { as } from "../contract/examples"
+import { as, draft, prepared } from "../contract/examples"
 import { simulatedFacts } from "../doubles/canonical-facts"
-import { SimulatedCore } from "../doubles/cognitive-core"
+import { contentHash, SimulatedCore } from "../doubles/cognitive-core"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { traceHarness } from "../trace-harness"
 import { Cut, startProxy } from "./proxy"
@@ -89,6 +92,19 @@ describe("trace storage", () => {
     expect([...rows]).toEqual([{ data: "object", links: "array" }])
   })
 
+  test("keeps the bytes of a Source exactly, also those that are not text", async () => {
+    const harness = await emptied()
+    const { run, commit } = await createWorld(harness)
+    const bytes = new Uint8Array([110, 0, 0xed, 0xa0, 0x80, 10, 0xff])
+    const source = { ...prepared("S-raw", "").source, content_hash: contentHash(bytes) }
+    const basis = { source_refs: [{ source_id: "S-raw" }], premise_refs: [], reason: "Captured" }
+    await run({ taskId: "admit-raw", ...as(ActorKind.Provider) }, ({ context }) =>
+      commit(context, { sources: [{ source, bytes }], mutations: [{ type: "create", draft: draft({ basis }) }] }),
+    )
+    const stores = createCanonicalStores(migrated.database)
+    expect(await stores.sources.findCapture("S-raw")).toEqual({ status: ReadStatus.Ok, value: { source, bytes } })
+  })
+
   test("refuses an ID that it cannot store exactly", async () => {
     const harness = await emptied()
     const recorder = harness.recorder("run-\u0000", { taskId: "task-1", ...INVESTIGATOR })
@@ -144,6 +160,21 @@ describe("trace storage", () => {
       const { facts, reviews, conclusion, first, run, commit } = await createHistory(before)
       const expected = await before.reader(facts, reviews).resolve({ belief: conclusion })
       expect(expected).toMatchObject({ unavailable: [], reviews: [{ replies: [{ submissionId: "submission-1" }] }] })
+      // "quiet" made no commit, and nothing recorded "gone".
+      await run({ taskId: "quiet", ...INVESTIGATOR }, async () => {})
+      const causes = ["quiet", "gone", "investigate-1"]
+      await run({ taskId: "idle", causes, ...INVESTIGATOR }, ({ context }) => recordPlannedRun(modelCalls(context.trace)))
+      const idle = await before.reader(facts, reviews).resolve({ runId: "simulated-run-idle-1" })
+      expect(idle.unavailable).toEqual([{ operationId: "gone" }])
+      const breakdown = breakDownUsage(idle.events)
+      expect(breakdown.map(({ operation, purpose, calls }) => [operation, purpose, calls])).toEqual([
+        ["model.embed", null, 2],
+        ["model.generate", "judgment", 2],
+        ["model.generate", "planning", 1],
+        ["model.generate", "repair", 1],
+        ["model.generate", null, 1],
+        ["model.generate", "judgment", 1],
+      ])
       await run({ taskId: "maintain-1", ...as(ActorKind.Dream) }, ({ context }) =>
         commit(context, { mutations: [{ type: "retire", target: first, reason: "Superseded" }] }),
       )
@@ -157,6 +188,9 @@ describe("trace storage", () => {
         // The stores of M1 serve as the canonical facts without an adapter. Only the Reviews outlive the restart in memory.
         const reader = createTraceReader({ store, facts: stores, reviews })
         expect(await reader.resolve({ belief: conclusion })).toEqual(expected)
+        const resumed = await reader.resolve({ runId: "simulated-run-idle-1" })
+        expect(resumed).toEqual(idle)
+        expect(breakDownUsage(resumed.events)).toEqual(breakdown)
       } finally {
         await reopened.close()
       }
@@ -217,6 +251,22 @@ describe("trace storage that loses its connection", () => {
       value: { trace: { runId: "run-1", sequence: 0 }, record: deciding("lost-answer") },
     })
     expect(await local.eventsOf("run-2")).toEqual([])
+  })
+
+  test.each(["commit", "runs"])("an outage while looking up the %s of a cause is not reported as a missing operation", async part => {
+    await through(async (remote, proxy) => {
+      const recorder = remote.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR })
+      const budget = { maxTokens: 1, maxModelCalls: 1, timeoutMs: 1 }
+      const invocation = { taskId: "task-1", causes: ["some-cause"], ...INVESTIGATOR, budget }
+      await recorder.record({ name: TraceEventName.RunStarted, data: { invocation } })
+      // With simulated facts, only the trace looks the cause up in the database.
+      const facts = part === "commit" ? remote.canonical!.facts : simulatedFacts(new SimulatedCore())
+      const reader = remote.reader(facts, new RecordingReviewDesk())
+      proxy.break(Cut.Request, /some-cause/)
+      await expect(reader.resolve({ runId: "run-1" })).rejects.toMatchObject(unavailable)
+      proxy.repair()
+      expect((await reader.resolve({ runId: "run-1" })).unavailable).toEqual([{ operationId: "some-cause" }])
+    })
   })
 
   test("a reader reports an outage instead of an empty history", async () => {
