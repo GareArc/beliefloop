@@ -18,13 +18,21 @@ import {
   JsonValue,
   type ModelGateway,
   type ModelMessage,
-  ModelUsage,
   OperationError,
   OperationErrorCode,
   ToolCall,
 } from "../../../contracts"
-import { type CallSlots, callWithRetries, type Failure, type ModelCall, type Reply, throwIfStopped } from "./calls"
+import {
+  type CallSlots,
+  callWithRetries,
+  type Failure,
+  fetchWithoutRedirects as fetch,
+  type ModelCall,
+  type Reply,
+  throwIfStopped,
+} from "./calls"
 import { Adapter, type GenerationProfile } from "./config"
+import { normalizeUsage } from "./usage"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
 type Answer<T> = { type: "output"; output: T } | { type: "tool_calls"; message: AssistantMessage }
@@ -52,16 +60,19 @@ export function createGenerationGateway(profile: GenerationProfile, apiKey: stri
       const send = () => ask(model, profile, request, prepared, context.signal)
       const { trace, signal, allowance } = context
       const call = { operation: "model.generate", model: `${profile.provider}/${profile.model}`, input: prepared.input }
-      const completed = await callWithRetries<Answer<T>>(slots, { ...call, send, trace, signal, allowance })
+      const options = { readUsage: normalizeUsage, trace, signal, allowance }
+      const completed = await callWithRetries<Answer<T>>(slots, { ...call, send, ...options })
       return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }
     },
   }
 }
 
 function createModel(profile: GenerationProfile, apiKey: string): SdkModel {
-  if (profile.adapter === Adapter.DeepSeek) return createDeepSeek({ apiKey, baseURL: profile.baseUrl })(profile.model)
+  if (profile.adapter === Adapter.DeepSeek) {
+    return createDeepSeek({ apiKey, baseURL: profile.baseUrl, fetch })(profile.model)
+  }
   const { provider: name, baseUrl: baseURL, model } = profile
-  return createOpenAICompatible({ name, apiKey, baseURL, supportsStructuredOutputs: true })(model)
+  return createOpenAICompatible({ name, apiKey, baseURL, fetch, supportsStructuredOutputs: true })(model)
 }
 
 type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: ModelCall<never>["input"] }
@@ -76,13 +87,24 @@ function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): 
   }
   const sdkMessages = toSdkMessages(messages)
   const outputSchema = toJsonSchema(request.output)
-  const size = Buffer.byteLength(JSON.stringify({ instructions, messages, tools, outputSchema }))
+  const size = sentSize(request, outputSchema)
   if (size > profile.maxRequestBytes) {
     throw invalid(`The request has ${size} bytes and the profile allows ${profile.maxRequestBytes}`)
   }
   const traced = messages.map(message => ({ ...message, providerState: undefined }))
   const input = { profile: profile.name, instructions, messages: traced, tools, outputSchema, maxOutputTokens }
   return { messages: sdkMessages, outputSchema, input: JSON.parse(JSON.stringify(input)) }
+}
+
+// Tool arguments, tool results and the schema are sent as JSON inside a string, so they are escaped a second time.
+function sentSize({ instructions, messages, tools }: GenerationRequest<unknown>, outputSchema: object): number {
+  const sent = messages.map(message => {
+    if (message.role === "tool") return { ...message, content: JSON.stringify(message.content) }
+    if (message.role === "user") return message
+    return { ...message, toolCalls: message.toolCalls.map(call => ({ ...call, input: JSON.stringify(call.input) })) }
+  })
+  const schema = JSON.stringify(outputSchema)
+  return Buffer.byteLength(JSON.stringify({ instructions, messages: sent, tools, outputSchema: schema }))
 }
 
 function toJsonSchema(output: z.ZodType): z.core.JSONSchema.JSONSchema {
@@ -162,13 +184,19 @@ async function ask<T>(
   })
   const toolCalls = answer.toolCalls.map(({ toolCallId, toolName, input }) => ({ id: toolCallId, name: toolName, input }))
   return {
-    output: JsonValue.parse({ finishReason: answer.rawFinishReason ?? null, content: answer.text, toolCalls }),
+    output: toTraceJson({ finishReason: answer.rawFinishReason ?? null, content: answer.text, toolCalls }),
     charge: {
       model: `${profile.provider}/${answer.response.modelId.trim() || profile.model}`,
       usage: normalizeUsage(answer.usage.raw),
     },
     ...read(answer, output),
   }
+}
+
+// A vendor can send 1e999, which JSON.parse reads as Infinity. Text keeps it visible where JSON has no such number.
+function toTraceJson(value: object): JsonValue {
+  const readable = (_: string, item: unknown) => (typeof item === "number" && !Number.isFinite(item) ? String(item) : item)
+  return JSON.parse(JSON.stringify(value, readable))
 }
 
 const REJECTED: Partial<Record<FinishReason, [OperationErrorCode, string]>> = {
@@ -230,30 +258,4 @@ function keepProviderState({ response }: SdkAnswer): JsonValue | undefined {
   }
   if (reasoning.length === 0 && Object.keys(toolOptions).length === 0) return undefined
   return JSON.parse(JSON.stringify({ reasoning, toolOptions }))
-}
-
-const Count = z.int().nonnegative()
-const VendorUsage = z.object({
-  prompt_tokens: Count,
-  completion_tokens: Count,
-  total_tokens: Count.nullish(),
-  prompt_cache_hit_tokens: Count.nullish(),
-  prompt_tokens_details: z.object({ cached_tokens: Count.nullish() }).nullish(),
-  completion_tokens_details: z.object({ reasoning_tokens: Count.nullish() }).nullish(),
-})
-
-// Reads the vendor's own counters, because the SDK turns a missing one into zero. Counters that do not add up are
-// unknown usage.
-export function normalizeUsage(raw: unknown): ModelUsage | null {
-  const vendor = VendorUsage.safeParse(raw)
-  if (!vendor.success) return null
-  const { prompt_tokens, completion_tokens, total_tokens, ...details } = vendor.data
-  const usage = ModelUsage.safeParse({
-    inputTokens: prompt_tokens,
-    cachedInputTokens: details.prompt_cache_hit_tokens ?? details.prompt_tokens_details?.cached_tokens ?? null,
-    outputTokens: completion_tokens,
-    reasoningTokens: details.completion_tokens_details?.reasoning_tokens ?? null,
-    totalTokens: total_tokens ?? prompt_tokens + completion_tokens,
-  })
-  return usage.success ? usage.data : null
 }

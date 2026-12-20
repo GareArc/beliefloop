@@ -1,18 +1,25 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import type { FeatureExtractionPipeline } from "@huggingface/transformers"
-import { embedMany } from "ai"
 import { z } from "zod"
 import {
   type EmbeddingModel,
-  ModelUsage,
   OperationError,
   OperationErrorCode,
   Text,
   type VectorSpace,
 } from "../../../contracts"
-import { callOnce, type CallSlots, callWithRetries, type Reply, throwIfStopped, untilStopped } from "./calls"
+import {
+  callOnce,
+  type CallSlots,
+  callWithRetries,
+  fetchWithoutRedirects as fetch,
+  type Reply,
+  throwIfStopped,
+  untilStopped,
+} from "./calls"
 import type { LocalEmbeddingProfile, RemoteEmbeddingProfile } from "./config"
 import { LOCAL_MODELS } from "./local-models"
+import { normalizeUsage } from "./usage"
 
 const OPERATION = "model.embed"
 
@@ -34,34 +41,24 @@ function checkSize(texts: string[], maxRequestBytes: number, maxTexts = Infinity
   }
 }
 
-const VendorBody = z.object({ model: Text.optional(), data: z.array(z.object({ index: z.int().optional() })) })
+const NamedModel = z.object({ model: Text })
+// An embedding has no output tokens, and vendors leave that counter out.
+const readUsage = (usage: unknown) => normalizeUsage({ completion_tokens: 0, ...(usage as object | undefined) })
 
 // One request per `embed`, so the caller chooses the batch size.
 export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, apiKey: string, slots: CallSlots): EmbeddingModel {
   const { provider: name, baseUrl: baseURL, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
-  const sdkModel = createOpenAICompatible({ name, apiKey, baseURL }).embeddingModel(model)
+  const sdkModel = createOpenAICompatible({ name, apiKey, baseURL, fetch }).embeddingModel(model)
 
   const send = async (texts: string[], abortSignal?: AbortSignal): Promise<Reply<number[][]>> => {
-    const answer = await embedMany({
-      model: sdkModel,
-      values: texts,
-      maxRetries: 0,
-      abortSignal,
-      telemetry: { isEnabled: false },
-    })
-    const body = VendorBody.safeParse(answer.responses?.[0]?.body).data
-    const tokens = answer.usage.tokens
-    const usage = ModelUsage.safeParse({
-      inputTokens: tokens,
-      cachedInputTokens: null,
-      outputTokens: 0,
-      reasoningTokens: null,
-      totalTokens: tokens,
-    })
-    const charge = { model: `${name}/${body?.model ?? model}`, usage: usage.success ? usage.data : null }
-    const inOrder = body?.data.every(({ index }, position) => index === undefined || index === position) ?? true
-    return { charge, ...checkVectors(inOrder ? answer.embeddings.map(normalize) : [], texts.length, space) }
+    // The SDK's `embedMany` throws the usage away when the vendor returns the wrong number of vectors.
+    const { embeddings, response } = await sdkModel.doEmbed({ values: texts, abortSignal })
+    const body = response?.body as { usage?: unknown; data: { index?: unknown }[] }
+    const named = NamedModel.safeParse(body).data
+    const charge = { model: `${name}/${named?.model ?? model}`, usage: readUsage(body.usage) }
+    const inOrder = body.data.every(({ index }, position) => (index ?? position) === position)
+    return { charge, ...checkVectors(inOrder ? embeddings.map(normalize) : [], texts.length, space) }
   }
 
   return {
@@ -71,7 +68,7 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, apiKey: s
       if (texts.length === 0) return { vectors: [], usage: null }
       checkSize(texts, maxRequestBytes, await sdkModel.maxEmbeddingsPerCall)
       const call = { operation: OPERATION, model: `${name}/${model}`, input: { profile: profile.name, texts } }
-      const { value, charge } = await callWithRetries(slots, { ...call, send: () => send(texts, signal), signal, trace })
+      const { value, charge } = await callWithRetries(slots, { ...call, send: () => send(texts, signal), readUsage, signal, trace })
       return { vectors: value, usage: charge.usage }
     },
   }
@@ -95,7 +92,11 @@ export function createLocalEmbedding({ name, model, maxRequestBytes }: LocalEmbe
   let loading: Promise<FeatureExtractionPipeline> | undefined
   const load = () => {
     loading ??= import("@huggingface/transformers")
-      .then(({ pipeline }) => pipeline("feature-extraction", model, { dtype: weights, device: "cpu", revision }))
+      .then(({ env, LogLevel, pipeline }) => {
+        // When a run fails, the library prints the input it was given.
+        env.logLevel = LogLevel.NONE
+        return pipeline("feature-extraction", model, { dtype: weights, device: "cpu", revision })
+      })
       .catch(() => {
         loading = undefined
         throw new OperationError(OperationErrorCode.Unavailable, "The local model could not be downloaded or loaded")
@@ -115,20 +116,33 @@ export function createLocalEmbedding({ name, model, maxRequestBytes }: LocalEmbe
     return { charge: { model: `transformers.js/${model}`, usage: null }, ...checkVectors(vectors, texts.length, space) }
   }
 
+  const running = new Set<Promise<unknown>>()
+  let closing: Promise<void> | undefined
+  const dispose = async () => {
+    await Promise.allSettled(running)
+    const extract = await loading?.catch(() => undefined)
+    await extract?.dispose()
+  }
+
   return {
     space,
     async embed(texts, { signal, trace } = {}) {
       throwIfStopped(signal)
+      if (closing) throw new OperationError(OperationErrorCode.Cancelled, "The local model is closed")
       if (texts.length === 0) return { vectors: [], usage: null }
       checkSize(texts, maxRequestBytes)
       const call = { operation: OPERATION, model: `transformers.js/${model}`, input: { profile: name, texts } }
-      const outcome = await callOnce({ ...call, send: () => send(texts, signal), signal, trace }, 1)
-      if ("failure" in outcome) throw outcome.failure.error
-      return { vectors: outcome.value, usage: null }
+      const run = callOnce({ ...call, send: () => send(texts, signal), readUsage: () => null, signal, trace }, 1)
+      running.add(run)
+      try {
+        const outcome = await run
+        if ("failure" in outcome) throw outcome.failure.error
+        return { vectors: outcome.value, usage: null }
+      } finally {
+        running.delete(run)
+      }
     },
-    async close() {
-      await (await loading)?.dispose()
-    },
+    close: () => (closing ??= dispose()),
   }
 }
 
@@ -137,15 +151,15 @@ function normalize(vector: number[]): number[] {
   return vector.map(value => value / length)
 }
 
-// A zero vector has no direction. Normalizing it gives NaN, so it is rejected here too.
+const UNIT_LENGTH_TOLERANCE = 1e-3
+
+// A vector that is zero, not finite or too large to normalize does not have length one.
 function checkVectors(vectors: number[][], count: number, { dimensions }: VectorSpace) {
   const output = { count: vectors.length, dimensions: vectors[0]?.length ?? 0 }
-  if (
-    vectors.length === count &&
-    vectors.every(vector => vector.length === dimensions && vector.every(Number.isFinite))
-  ) {
+  const isUnit = (vector: number[]) => Math.abs(Math.hypot(...vector) - 1) < UNIT_LENGTH_TOLERANCE
+  if (vectors.length === count && vectors.every(vector => vector.length === dimensions && isUnit(vector))) {
     return { output, value: vectors }
   }
-  const message = `The model did not return ${count} finite vectors of ${dimensions} dimensions in order`
+  const message = `The model did not return ${count} usable vectors of ${dimensions} dimensions in order`
   return { output, failure: { error: new OperationError(OperationErrorCode.MalformedOutput, message), transient: false } }
 }

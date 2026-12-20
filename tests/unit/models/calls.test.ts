@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { ActorKind, type ExecutionContext, OperationError, OperationErrorCode, TraceEventName } from "../../../contracts"
+import { CallSlots } from "../../../src/infrastructure/models/calls"
 import { accepted, completion, CHARGED, execution, fakeVendor, models, request, slow, status, USAGE } from "./support"
 
 const vendor = fakeVendor()
+const shared = fakeVendor()
 const gatewayWith = (concurrentCalls: number) => models(vendor.url, { concurrentCalls }).generation(ActorKind.Dream)
 const broken = new OperationError(OperationErrorCode.Unavailable, "The trace store is down")
 
@@ -44,6 +46,35 @@ describe("call slots", () => {
     expect(waiting.context.allowance.remaining().modelCalls).toBe(7)
     expect(await Promise.all([first, third])).toHaveLength(2)
     expect(vendor.received).toHaveLength(before + 2)
+  })
+
+  test("waiting calls start in the order they came", async () => {
+    const slots = new CallSlots(1)
+    const order: number[] = []
+    await Promise.all([0, 1, 2, 3].map(number => slots.use(undefined, async () => void order.push(number))))
+    expect(order).toEqual([0, 1, 2, 3])
+  })
+
+  test("a call that is stopped just after it got its slot does not start", async () => {
+    const slots = new CallSlots(1)
+    const controller = new AbortController()
+    let started = false
+    const call = slots.use(controller.signal, async () => void (started = true))
+    controller.abort()
+    await expect(call).rejects.toMatchObject({ code: OperationErrorCode.Cancelled })
+    expect(started).toBe(false)
+    expect(await slots.use(undefined, async () => "free")).toBe("free")
+  })
+
+  test("remote embeddings share the slots with generation", async () => {
+    const bound = models(shared.url, { concurrentCalls: 1 })
+    const either = slow(20, received =>
+      received.url.endsWith("/embeddings") ? Response.json({ data: [{ embedding: [1, 0] }] }) : accepted()(received),
+    )
+    shared.reply(either, either, either)
+    const generate = () => bound.generation(ActorKind.Dream).generate(request, execution().context)
+    await Promise.all([generate(), bound.embedding.embed(["a"]), generate()])
+    expect(shared.peak()).toBe(1)
   })
 
   const throwing = z.string().transform(() => {
@@ -93,4 +124,27 @@ test("a schema that throws keeps the usage of the call", async () => {
   vendor.reply(completion({ content: '"x"' }, "stop", USAGE))
   await expect(gatewayWith(1).generate({ ...request, output }, context)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
   expect(ended()).toEqual([expect.objectContaining({ model: expect.objectContaining({ usage: CHARGED }) })])
+})
+
+describe.each([302, 307, 308])("a provider that redirects with HTTP %i", code => {
+  const foreign = fakeVendor()
+  const clients: [string, (context: ExecutionContext) => Promise<unknown>][] = [
+    ["deepseek", context => bound.generation(ActorKind.Dream).generate(request, context)],
+    ["openai-compatible", context => bound.generation(ActorKind.Investigator).generate(request, context)],
+    ["remote embedding", context => bound.embedding.embed(["private text"], context)],
+  ]
+  const bound = models(vendor.url, { roles: "{ investigator: expert }" })
+
+  test.each(clients)("%s does not follow it", async (_, send) => {
+    const { context, trace, ended } = execution()
+    const before = vendor.received.length
+    vendor.reply(() => new Response(null, { status: code, headers: { location: foreign.url } }), accepted())
+    foreign.reply(accepted())
+    const error = await send(context).catch((failure: unknown) => failure)
+    expect(error).toMatchObject({ code: OperationErrorCode.Misconfigured })
+    expect(foreign.received).toEqual([])
+    expect(vendor.received).toHaveLength(before + 1)
+    expect(ended()).toHaveLength(1)
+    expect(Bun.inspect(error) + JSON.stringify(trace.events)).not.toContain(new URL(foreign.url).host)
+  })
 })

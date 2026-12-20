@@ -58,11 +58,11 @@ export const slow = (ms: number, reply: Reply): Reply => async request => {
   return reply(request)
 }
 
-export const models = (url: string, { roles = "{}", concurrentCalls = 4, environment = ENVIRONMENT as object, extra = "" } = {}) =>
+export const models = (url: string, { roles = "{}", concurrentCalls = 4, environment = ENVIRONMENT as object, extra = "", standardExtra = "" } = {}) =>
   createModels(
     parseModelConfig(`
 profiles:
-  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${url}", keyEnv: STANDARD_KEY }
+  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${url}", keyEnv: STANDARD_KEY ${standardExtra} }
   expert: { adapter: openai-compatible, provider: acme, baseUrl: "${url}", model: expert-1, keyEnv: EXPERT_KEY ${extra} }
   local: { adapter: transformers, model: Xenova/multilingual-e5-small }
   remote: { adapter: openai-compatible, provider: acme, baseUrl: "${url}", model: embed-1, dimensions: 2, keyEnv: EMBED_KEY }
@@ -87,7 +87,7 @@ export const LOOKUP = {
   input_schema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] },
 }
 
-type ExecutionOptions = Partial<Parameters<typeof simulatedExecution>[0]>
+type ExecutionOptions = Partial<Omit<Parameters<typeof simulatedExecution>[0], "trace">> & { trace?: SimulatedTrace }
 export function execution(options: ExecutionOptions = {}) {
   const trace = options.trace ?? new SimulatedTrace()
   const actor = { kind: ActorKind.Investigator, id: "investigator" }

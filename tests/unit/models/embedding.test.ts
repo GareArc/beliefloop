@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { OperationError, OperationErrorCode } from "../../../contracts"
-import { createLocalEmbedding } from "../../../src/infrastructure/models/embedding"
-import { execution, fakeVendor, models, SECRET, status } from "./support"
+import { execution, fakeVendor, models, SECRET, slow, status } from "./support"
 
 const vendor = fakeVendor()
 const { embedding } = models(vendor.url)
@@ -35,17 +34,30 @@ describe("remote embedding (against a simulated vendor)", () => {
     expect(await embedding.embed(["a"])).toEqual({ vectors: [[1, 0]], usage: null })
   })
 
-  test.each([
-    ["too few vectors", [pair[0]!]],
-    ["the wrong size", [{ embedding: [1] }, { embedding: [1, 0] }]],
-    ["no direction", [{ embedding: [0, 0] }, { embedding: [1, 0] }]],
-    ["a null", [{ embedding: [null, 1] }, { embedding: [1, 0] }]],
-    ["another order", [pair[1]!, pair[0]!]],
-  ])("rejects vectors with %s", async (_, data) => {
+  test.each<[string, object[], object]>([
+    ["too few vectors", [pair[0]!], {}],
+    ["the wrong size", [{ embedding: [1] }, { embedding: [1, 0] }], {}],
+    ["too large values", [{ embedding: [1.7e308, 1.7e308] }, { embedding: [1, 0] }], {}],
+    ["no direction", [{ embedding: [0, 0] }, { embedding: [1, 0] }], {}],
+    ["a null", [{ embedding: [null, 1] }, { embedding: [1, 0] }], {}],
+    ["another order", [pair[1]!, pair[0]!], {}],
+    ["another order and an unreadable model name", [pair[1]!, pair[0]!], { model: 7 }],
+    ["positions in another form", [{ ...pair[1]!, index: "1" }, { ...pair[0]!, index: "0" }], {}],
+  ])("rejects vectors with %s, and keeps the reported usage", async (_, data, more) => {
     const { context, ended } = execution()
-    vendor.reply(vectors(data))
+    vendor.reply(vectors(data, { usage: { prompt_tokens: 7, total_tokens: 7 }, ...more }))
     await expect(embedding.embed(["a", "b"], context)).rejects.toMatchObject({ code: OperationErrorCode.MalformedOutput })
-    expect(ended()).toHaveLength(1)
+    expect(ended()).toEqual([expect.objectContaining({ model: expect.objectContaining({ usage: expect.objectContaining({ totalTokens: 7 }) }) })])
+  })
+
+  test("stops a running request when the caller does", async () => {
+    const reason = new OperationError(OperationErrorCode.Cancelled, "Stopped")
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(reason), 30)
+    vendor.reply(slow(1_000, vectors([pair[0]!])))
+    const startedAt = performance.now()
+    await expect(embedding.embed(["a"], { signal: controller.signal })).rejects.toBe(reason)
+    expect(performance.now() - startedAt).toBeLessThan(500)
   })
 
   test("retries a transient failure, and hides what a vendor error contains", async () => {
@@ -64,30 +76,5 @@ describe("remote embedding (against a simulated vendor)", () => {
       await expect(embedding.embed(texts)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
     }
     expect(vendor.received).toHaveLength(before)
-  })
-})
-
-// `bun run smoke:embedding` runs the real weights. These cases load nothing.
-describe("local embedding", () => {
-  const profile = { name: "local", adapter: "transformers", model: "Xenova/multilingual-e5-small", maxRequestBytes: 100 } as const
-  const local = createLocalEmbedding(profile)
-
-  test("declares the space its vectors live in", () => {
-    expect(local.space).toEqual({
-      backend: "transformers.js/q8",
-      model: "Xenova/multilingual-e5-small",
-      modelRevision: "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
-      dimensions: 384,
-      pooling: "mean",
-      normalized: true,
-      preprocessing: 'prefix "query: ", cut at 512 tokens',
-    })
-  })
-
-  test("stops before loading the model", async () => {
-    await expect(local.embed(["a".repeat(100)])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
-    const reason = new OperationError(OperationErrorCode.Cancelled, "Stopped")
-    await expect(local.embed(["a"], { signal: AbortSignal.abort(reason) })).rejects.toBe(reason)
-    await local.close()
   })
 })

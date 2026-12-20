@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, OperationError, OperationErrorCode } from "../../../contracts"
-import { normalizeUsage } from "../../../src/infrastructure/models/generation"
+import { normalizeUsage } from "../../../src/infrastructure/models/usage"
 import { ScriptedModel } from "../../doubles/model"
 import { accepted, CHARGED, completion, execution, fakeVendor, LOOKUP, models, request, SECRET, slow, status, USAGE } from "./support"
 
@@ -87,6 +87,62 @@ describe.each(ADAPTERS)("%s", (_, model) => {
   })
 })
 
+describe("what is sent", () => {
+  const google = { google: { thought_signature: "signature-1" } }
+
+  test("the schema describes what the model writes, and is guidance where the vendor would restrict it", async () => {
+    const output = z.object({ answer: z.string(), limit: z.number().default(3) })
+    for (const [, model] of ADAPTERS) {
+      vendor.reply(accepted())
+      expect(await model.generate({ ...request, output }, execution().context)).toMatchObject({ output: { limit: 3 } })
+      expect(JSON.stringify(vendor.received.at(-1)!.body)).toMatch(/required\\?":\[\\?"answer\\?"\]/)
+    }
+    expect(vendor.received.at(-1)!.body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: false } })
+  })
+
+  test("state that belongs to one tool call goes back with that call", async () => {
+    const model = ADAPTERS[1][1]
+    const { context, trace } = execution()
+    const signed = { ...toolCall(), extra_content: google }
+    vendor.reply(completion({ content: "", tool_calls: [signed, toolCall("{}", "lookup", "c2")] }, "tool_calls"), accepted())
+    const first = await model.generate(withTools, context)
+    if (first.type !== "tool_calls") throw new Error(first.type)
+    const results = ["c1", "c2"].map((toolCallId): ModelMessage => ({ role: "tool", toolCallId, content: 1 }))
+    await model.generate({ ...withTools, messages: [...request.messages, first.message, ...results] }, context)
+    const [one, two] = vendor.received.at(-1)!.body.messages.at(-3).tool_calls
+    expect(one.extra_content).toEqual(google)
+    expect(two.extra_content).toBeUndefined()
+    expect(JSON.stringify(trace.events)).not.toContain("signature-1")
+  })
+})
+
+describe("a rejected answer keeps its reported usage", () => {
+  const overflow = completion({ tool_calls: [toolCall('{"q":1e999}')] }, "tool_calls", USAGE)
+  test("and shows a number that JSON cannot hold", async () => {
+    const { context, ended } = execution()
+    vendor.reply(overflow)
+    await expect(gateway.generate(withTools, context)).rejects.toMatchObject({ code: OperationErrorCode.MalformedOutput })
+    expect(ended()[0].output.toolCalls).toEqual([{ id: "c1", name: "lookup", input: { q: "Infinity" } }])
+  })
+
+  test.each([
+    ["an argument that is too large a number", overflow],
+    ["no choices", () => Response.json({ choices: [], usage: USAGE })],
+    ["an error body with HTTP 200", () => Response.json({ error: { message: `late ${SECRET}` }, usage: USAGE })],
+    ["content in an unexpected form", completion({ content: [{ kind: 1 }] }, "stop", USAGE)],
+  ])("%s", async (_, reply) => {
+    for (const [, model] of ADAPTERS) {
+      const { context, trace, ended } = execution()
+      vendor.reply(reply)
+      const error = await model.generate(withTools, context).catch((failure: unknown) => failure)
+      expect(error).toMatchObject({ code: OperationErrorCode.MalformedOutput })
+      expect(ended()).toEqual([expect.objectContaining({ model: expect.objectContaining({ usage: CHARGED }) })])
+      expect(context.allowance.remaining().tokens).toBe(15_000 - 15)
+      expect(Bun.inspect(error) + JSON.stringify(trace.events)).not.toContain(SECRET)
+    }
+  })
+})
+
 test("a caller sees the same result, events and allowance from the double and from the gateway", async () => {
   const observe = async (model: ModelGateway) => {
     const { context, trace } = execution()
@@ -112,6 +168,8 @@ describe("failed calls", () => {
     [400, { error: { message: "context too long" } }, OperationErrorCode.InvalidInput],
     [400, { error: { message: "m does not support tools" } }, OperationErrorCode.UnsupportedCapability],
     [400, { error: { message: "This response_format type is unavailable now" } }, OperationErrorCode.UnsupportedCapability],
+    [400, { error: { message: "Invalid schema for tools[0]" } }, OperationErrorCode.InvalidInput],
+    [429, { error: { message: "Out of credit", code: "insufficient_quota" } }, OperationErrorCode.Misconfigured],
     [413, {}, OperationErrorCode.InvalidInput],
     [418, {}, OperationErrorCode.Unavailable],
   ])("HTTP %i %p is not retried and becomes %s", async (code, body, expected) => {
@@ -143,6 +201,18 @@ describe("failed calls", () => {
       [null, CHARGED],
     ])
     expect(context.allowance.remaining()).toEqual({ tokens: 15_000 - 15, modelCalls: 5 })
+  })
+
+  test("waits as long as the provider asks, unless that is long", async () => {
+    vendor.reply(status(429, {}, { "retry-after": "1" }), accepted())
+    const startedAt = performance.now()
+    await gateway.generate(request, execution().context)
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(990)
+
+    const { context, ended } = execution()
+    vendor.reply(status(429, {}, { "retry-after": "60" }), accepted())
+    await expect(gateway.generate(request, context)).rejects.toMatchObject({ code: OperationErrorCode.Unavailable })
+    expect(ended()).toHaveLength(1)
   })
 
   test("gives up after three calls", async () => {
@@ -195,9 +265,17 @@ describe("limits", () => {
   const answered: ModelMessage = { role: "assistant", content: "", toolCalls: [{ id: "c1", name: "lookup", input: {} }] }
   test.each<[string, object, OperationErrorCode]>([
     ["is too large", { instructions: "é".repeat(140_000) }, OperationErrorCode.InvalidInput],
+    ["has large tools", { tools: [{ ...LOOKUP, description: "a".repeat(270_000) }] }, OperationErrorCode.InvalidInput],
+    ["has a large output schema", { output: z.string().describe("a".repeat(270_000)) }, OperationErrorCode.InvalidInput],
+    [
+      "grows past the limit when its tool result is escaped",
+      { messages: [answered, { role: "tool", toolCallId: "c1", content: { text: '"'.repeat(80_000) } }] },
+      OperationErrorCode.InvalidInput,
+    ],
     ["has no messages", { messages: [] }, OperationErrorCode.InvalidInput],
     ["allows no output", { maxOutputTokens: 0 }, OperationErrorCode.InvalidInput],
     ["repeats a tool name", { tools: [LOOKUP, LOOKUP] }, OperationErrorCode.InvalidInput],
+    ["goes on after an open tool call", { messages: [answered, request.messages[0], { role: "tool", toolCallId: "c1", content: 1 }] }, OperationErrorCode.InvalidInput],
     ["leaves a tool call open", { messages: [answered] }, OperationErrorCode.InvalidInput],
     ["answers an unknown call", { messages: [{ role: "tool", toolCallId: "c9", content: 1 }] }, OperationErrorCode.InvalidInput],
     ["has foreign provider state", { messages: [{ ...answered, toolCalls: [], providerState: "x" }] }, OperationErrorCode.InvalidInput],

@@ -2,6 +2,7 @@ import { APICallError, InvalidResponseDataError } from "ai"
 import {
   type JsonValue,
   type ModelCharge,
+  type ModelUsage,
   OperationError,
   OperationErrorCode,
   type RunAllowance,
@@ -12,9 +13,10 @@ import {
 
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
+const MAX_RETRY_DELAY_MS = 5_000
 
-// `transient` means that the same request may work a moment later.
-export type Failure = { error: OperationError; transient: boolean }
+// `transient` means that the same request may work a moment later, or after the wait that the provider asked for.
+export type Failure = { error: OperationError; transient: boolean; retryAfterMs?: number }
 
 // What one physical call brought back. A rejected answer keeps its output and its charge.
 export type Reply<T> = { output: JsonValue; charge: ModelCharge } & ({ value: T } | { failure: Failure })
@@ -24,12 +26,20 @@ export type ModelCall<T> = {
   model: string
   input: { [key: string]: JsonValue }
   send: () => Promise<Reply<T>>
+  // Reads the `usage` field of an answer that the SDK rejected.
+  readUsage: (vendorUsage: unknown) => ModelUsage | null
   signal?: AbortSignal
   trace?: TraceRecorder
   allowance?: RunAllowance
 }
 
 export type Completed<T> = { value: T; charge: ModelCharge; trace?: TraceRef }
+
+// A redirect could take the prompt to another host, and each hop would be a request that nobody counted.
+export const fetchWithoutRedirects: typeof fetch = Object.assign(
+  (input: Parameters<typeof fetch>[0], init?: RequestInit) => fetch(input, { ...init, redirect: "manual" }),
+  { preconnect: fetch.preconnect },
+)
 
 // The one limit on concurrent vendor calls in this process.
 export class CallSlots {
@@ -78,8 +88,9 @@ export async function callWithRetries<T>(slots: CallSlots, call: ModelCall<T>): 
   for (let attempt = 1; ; attempt += 1) {
     const outcome = await slots.use(call.signal, () => callOnce(call, attempt))
     if (!("failure" in outcome)) return outcome
-    if (!outcome.failure.transient || attempt === MAX_ATTEMPTS) throw outcome.failure.error
-    await untilStopped(Bun.sleep(RETRY_DELAY_MS * 2 ** (attempt - 1)), call.signal)
+    const { error, transient, retryAfterMs = 0 } = outcome.failure
+    if (!transient || attempt === MAX_ATTEMPTS) throw error
+    await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), call.signal)
   }
 }
 
@@ -100,7 +111,7 @@ export async function callOnce<T>(
   const reply = await call.send().catch(
     (error: unknown): Reply<T> => ({
       output: null,
-      charge: { model: call.model, usage: null },
+      charge: { model: call.model, usage: call.readUsage(reportedUsage(error)) },
       failure: classify(error, call.signal),
     }),
   )
@@ -149,7 +160,23 @@ const STATUS_FAILURES: ReadonlyMap<number, [OperationErrorCode, string]> = new M
   [413, [InvalidInput, "The request is too large for the provider"]],
   [422, [InvalidInput, "The provider rejected the request"]],
 ])
-const UNSUPPORTED_FEATURE = /\b(tools|tool_choice|tool calling|function calling|response_format|json_schema)\b/i
+const FEATURE = /\b(tools|tool_choice|tool calling|function calling|response_format|json_schema)\b/i
+const UNSUPPORTED = /not support|n't support|unsupported|unavailable|not available/i
+const OUT_OF_CREDIT = /"insufficient_quota"/
+
+// The body of a rejected answer can hold anything, so only its counters leave this function.
+function reportedUsage(error: unknown): unknown {
+  let body: unknown
+  if (InvalidResponseDataError.isInstance(error)) body = error.data
+  if (APICallError.isInstance(error)) {
+    try {
+      body = JSON.parse(error.responseBody ?? "")
+    } catch {
+      return undefined
+    }
+  }
+  return (body as { usage?: unknown } | null | undefined)?.usage
+}
 
 // Only fixed text leaves this function. A vendor error can hold headers, URLs and bodies, so it is not even a `cause`.
 function classify(error: unknown, signal: AbortSignal | undefined): Failure {
@@ -162,15 +189,18 @@ function classify(error: unknown, signal: AbortSignal | undefined): Failure {
   if (InvalidResponseDataError.isInstance(error)) return permanent(MalformedOutput, "The provider answer is incomplete")
   if (!APICallError.isInstance(error)) return permanent(Unavailable, "The model call failed unexpectedly")
 
-  const status = error.statusCode
+  const { statusCode: status, responseBody = "", responseHeaders } = error
+  if (OUT_OF_CREDIT.test(responseBody)) return permanent(Misconfigured, "The provider account is out of credit")
   if (error.isRetryable) {
     const message = status && status >= 400 ? `The provider is unavailable (HTTP ${status})` : "The connection failed"
-    return { error: new OperationError(Unavailable, message), transient: true }
+    const retryAfterMs = Number(responseHeaders?.["retry-after"] ?? 0) * 1000 || 0
+    return { error: new OperationError(Unavailable, message), transient: retryAfterMs <= MAX_RETRY_DELAY_MS, retryAfterMs }
   }
   if (status === undefined) return permanent(Unavailable, "The connection failed")
   if (status < 300) return permanent(MalformedOutput, "The provider answer is unreadable")
+  if (status < 400) return permanent(Misconfigured, `The endpoint has moved (HTTP ${status})`)
   const [code, message] = STATUS_FAILURES.get(status) ?? [Unavailable, "The provider gave an unexpected answer"]
-  if (code === InvalidInput && UNSUPPORTED_FEATURE.test(error.responseBody ?? "")) {
+  if (code === InvalidInput && FEATURE.test(responseBody) && UNSUPPORTED.test(responseBody)) {
     return permanent(UnsupportedCapability, `The model does not support tools or structured output as requested (HTTP ${status})`)
   }
   return permanent(code, `${message} (HTTP ${status})`)
