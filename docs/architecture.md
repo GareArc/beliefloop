@@ -244,34 +244,37 @@ Defined in [ingestion.ts](../contracts/ingestion.ts). `prepare` also takes the E
 
 ## Model Gateway and Usage Contract
 
-M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allowed tools and next-step decisions. Validate outputs before tools or writes. Disable hidden SDK retries (`maxRetries: 0`). Gateway handles finitely bounded network/transport retries; all physical calls count. The public contract defines errors (including malformed, refused and truncated output) and resource limits. Role Harnesses own semantic repair: a malformed or truncated result may get a single targeted repair if budget permits; refusal is not retried. Report exhaustion and unknown usage. Check max model calls, deadline, soft remaining tokens and per-request size before each call.
+M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allowed tools and next-step decisions. Validate outputs before tools or writes. Disable hidden SDK retries (`maxRetries: 0`). Gateway makes at most three physical calls for one request and retries only transient provider and network failures; all physical calls count. The public contract defines errors (including malformed, refused and truncated output) and resource limits. Role Harnesses own semantic repair: a malformed or truncated result may get a single targeted repair if budget permits; refusal is not retried. Report exhaustion and unknown usage. Check max model calls, deadline, soft remaining tokens and per-request size before each call.
 
 ### Model profiles
 
 Model names in examples are defaults. Resolve named profiles once in the composition root and inject narrow generation or embedding capabilities. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No new registry, routing service or model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
 
-Example server configuration (illustrative, no credentials):
+[models.yaml](../models.yaml) holds the server configuration. This example shows every adapter:
 
 ```yaml
 profiles:
-  standard: { adapter: deepseek, model: "<model-id>", keyEnv: DEEPSEEK_API_KEY }
-  expert: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<model-id>", keyEnv: EXPERT_API_KEY }
+  standard: { adapter: deepseek, model: deepseek-flash, keyEnv: DEEPSEEK_API_KEY }
+  expert: { adapter: openai-compatible, provider: "<short-name>", baseUrl: "<approved-endpoint>", model: "<model-id>", keyEnv: EXPERT_API_KEY }
   local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-  remote: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<embedding-id>", keyEnv: EMBEDDING_API_KEY }
+  remote: { adapter: openai-compatible, provider: "<short-name>", baseUrl: "<approved-endpoint>", model: "<embedding-id>", dimensions: 1024, keyEnv: EMBEDDING_API_KEY }
 generation: standard
 embedding: local
 roles:
   investigator: expert
 ```
 
+`provider` separates endpoints that serve a model under the same name, in usage and in vector spaces. Optional settings are `concurrentCalls` for the process, `maxRequestBytes` per profile, and `tools: false` for a generation model without tool calling. A local model needs an entry in [local-models.ts](../src/infrastructure/models/local-models.ts), which pins its revision, pooling and prefix.
+
 - Activate only selected profiles. Omit the override to use the default. Switch embedding independently to a compatible local or authorized API backend. A new wire protocol needs an adapter. A model name alone does not imply API access.
-- Validate active profiles before use. Check tool calling and structured outputs for Investigator, vector dimensions and finite values for embeddings. Fail the affected capability explicitly on unsupported settings. Never silently downgrade or send local content to a remote fallback.
+- Validate active profiles before use. An invalid configuration stops startup. A missing key does not: what needs it rejects every call with `misconfigured`, and the rest works. Check tool calling and structured outputs for Investigator, vector dimensions and finite values for embeddings. Fail the affected capability explicitly on unsupported settings. Never silently downgrade or send local content to a remote fallback.
 - Bind the selected profile for the run. Resolve secrets only on the server. Never include keys in prompts, client config, logs or Trace. Use the provider-qualified model identity for accounting. Capture actual model revision when available. Record embedding usage as reported, without inventing missing counts.
 
 ### Metering
 
 Defined in [model.ts](../contracts/model.ts). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation, timeouts and hard call/deadline checks. Each role owns its Harness. Transport retries and semantic repairs draw from the same remaining allowance across attempts. Trace aggregates actual physical usage.
 
+- `embed` receives a recorder but no allowance. A remote query embedding inside a run is traced and metered, but the model call limit does not cover it.
 - Attach the actual model and normalized usage to the existing [Trace](#recorded-output-bindings) call outcome, including rejected answers. Use null usage when totals are unavailable. Input includes cache hits and output includes reasoning. Total equals input plus output. Normalize provider counters once. Record counts only for reasoning, never private reasoning text.
 - Derive one RunUsage per (runId, model) from distinct physical calls. Count each call ID once, including failed attempts, retries and any model-based compression. Replaying a recorded result adds no call. Missing breakdowns stay null. If a total is unknown, return null aggregate usage and expose the known subtotal and gap through Trace. Omit cost without reliable usage and pricing. Sum per-call estimates using the recorded rate version, time band and applicable categories. A shared call costs once even when many seeds or Reviews link to it. Per-seed averages are estimates.
 - Use a soft token budget, shared by calls in the execution and carried across retries. Check remaining tokens before a call and decrement by reported actual usage afterward; per-request bounds, maximum model calls and deadline remain hard execution limits. No token reservation or billing ledger. Some token overrun is acceptable; preserve actual usage (and unknown counters) in Trace. No more model calls when allowance is exhausted, but deterministic recovery is still allowed.
@@ -387,4 +390,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-Bun with Drizzle transactions, both PostgreSQL extensions, the one-command build and CPU embedding loading work at the versions pinned in `package.json` and `compose.yaml`. The embedding process used 0.6–0.9 GB of memory, so size its host accordingly. Still smoke-test DeepSeek tools, structured responses and usage reporting. Verify migration order, lease recovery and checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.
+Bun with Drizzle transactions, both PostgreSQL extensions, the one-command build and CPU embedding loading work at the versions pinned in `package.json` and `compose.yaml`. The embedding process used 0.5–1.0 GB of memory, so size its host accordingly. Still run `bun run smoke:generation` against DeepSeek to confirm tools, structured responses and usage reporting. Verify migration order, lease recovery and checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.
