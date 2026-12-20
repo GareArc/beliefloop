@@ -44,6 +44,7 @@ Every module must run independently through the same public service entry used b
 - Use one real index plus a lagging adapter. From a community change retrieve related enterprise behavior and the shared contract, or expose the actual coverage gap.
 - Merge duplicate exact refs while retaining individual ranks, native results and readiness. Reject unresolvable hits. The caller uses one search entry.
 - Replay duplicate commits, interrupt sync and restart without advancing past a failed commit. A required lag defers or triggers explicit bounded fallback. Optional lag stays visible without blocking.
+- Swap embedding profiles, including a same-dimension model change. Reject mixed spaces and verify coherent cutover without modifying canonical Beliefs.
 - Advance core and cluster independently during one investigation. Verify each recorded read retains its own progress and exact revisions on replay.
 - Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
 
@@ -83,6 +84,7 @@ Every module must run independently through the same public service entry used b
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
 - Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Bound concurrent runs independently of unit size.
 - Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Resume unfinished Review publication without repeating inference.
+- Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Race two calls for the last available tokens and verify isolated Run allowances and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
 ## M8 Trace
