@@ -20,12 +20,15 @@ export class ControlledClock implements Clock {
     return () => void this.timers.delete(timer)
   }
 
+  isWaitingFor(ms: number): boolean {
+    return [...this.timers].some(timer => timer.ms === ms)
+  }
+
   // Resolves once somebody waits for exactly `ms`, so that a test knows when to move the time.
   async untilWaitingFor(ms: number): Promise<void> {
-    const isSet = () => [...this.timers].some(timer => timer.ms === ms)
-    if (isSet()) return
+    if (this.isWaitingFor(ms)) return
     const { promise, resolve } = Promise.withResolvers<void>()
-    const look = () => isSet() && resolve()
+    const look = () => this.isWaitingFor(ms) && resolve()
     this.watchers.add(look)
     await promise
     this.watchers.delete(look)

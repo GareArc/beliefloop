@@ -83,13 +83,14 @@ export async function arrange(options: ArrangeOptions) {
     },
   }
 }
-// Moves the time while `work` waits for its next poll.
-export async function whileTimePasses<T>({ clock, settings }: Pick<Arranged, "clock" | "settings">, work: Promise<T>): Promise<T> {
+// Moves the time while `work` waits for its next poll, but never while a run waits for its deadline.
+export async function whileTimePasses<T>({ clock, settings, core }: Arranged, work: Promise<T>): Promise<T> {
   let done = false
   const end = work.finally(() => (done = true))
   while (!done) {
     await Promise.race([end, clock.untilWaitingFor(settings.pollMs)])
-    clock.advance(settings.pollMs)
+    if (clock.isWaitingFor(settings.limits.timeoutMs)) await core.snapshot()
+    else clock.advance(settings.pollMs)
   }
   return end
 }

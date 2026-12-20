@@ -163,8 +163,11 @@ describe("an outage", () => {
     ])
     proxy.repair()
 
-    // The same process goes on. One poll after another, until the lease of a lost claim has run out too.
-    while ((await direct.tasks())[0]?.state !== "completed") clock.advance(settings.pollMs)
+    // The same process goes on. One poll after another, until the lease of a lost claim has run out too. A run takes
+    // real time, so the clock stands still while one waits for its deadline. Otherwise a busy machine would miss it.
+    while ((await direct.tasks())[0]?.state !== "completed") {
+      if (!clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
+    }
     const tasks = await direct.tasks()
     expect(tasks).toHaveLength(1)
     const { taskId, attempts } = tasks[0]!
