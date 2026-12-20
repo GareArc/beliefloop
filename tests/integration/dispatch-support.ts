@@ -32,7 +32,8 @@ export async function arrange(options: ArrangeOptions) {
     logged.push({ event, fields })
     for (const look of listeners) look()
   }
-  const settings = { ...DEFAULT_SETTINGS, ...options.settings }
+  // A pool that lost a connection often uses up the whole time.
+  const settings = { ...DEFAULT_SETTINGS, databaseCloseMs: 1_000, ...options.settings }
   const app = await compose(
     { databaseUrl, host: "127.0.0.1", port: 0 },
     {

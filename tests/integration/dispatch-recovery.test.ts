@@ -184,6 +184,34 @@ describe("an outage", () => {
   })
 })
 
+test("a database that goes silent during a poll stops nothing for good", async () => {
+  const direct = await start()
+  const proxy = await startProxy(direct.databaseUrl)
+  const { clock, desk } = direct
+  await admitEvidence(direct.core, "evidence", 100)
+  const settings = { databaseCallMs: 300 }
+  const { runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk, settings })
+  replies(10)
+  const before = requests()
+  // Every connection falls silent at its next message.
+  proxy.break(Cut.Silence, /./s)
+  runtime.start()
+  await until("dispatch_interrupted")
+  expect(await direct.tasks()).toEqual([])
+
+  proxy.repair()
+  while (events("batch_flushed").length === 0) {
+    await direct.core.snapshot()
+    clock.advance(direct.settings.pollMs)
+  }
+  await until("attempt_settled", 10)
+  expect((await direct.tasks()).map(({ state }) => state)).toEqual(Array(10).fill("completed"))
+  expect(requests() - before).toBe(10)
+  expect(events("dispatch_interrupted")).toEqual([{ step: "flush", code: "unavailable" }])
+  expect(events("dispatch_resumed")).toHaveLength(1)
+  proxy.stop()
+})
+
 test("an outage of one step is logged once, although the other step works", async () => {
   const { runtime, database, clock, settings, events, until, core, tasks } = await start()
   const rename = (from: string, to: string) => database.db.execute(sql.raw(`alter table ${from} rename to ${to}`))

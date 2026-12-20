@@ -15,7 +15,7 @@ import {
 import { createModels, type Models, parseModelConfig } from "./infrastructure/models"
 import { Adapter } from "./infrastructure/models/config"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
-import { type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
+import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
@@ -41,6 +41,8 @@ export type Settings = {
   retryDelayMs: number
   pollMs: number
   graceMs: number
+  databaseCallMs: number
+  databaseCloseMs: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -59,15 +61,18 @@ export const DEFAULT_SETTINGS: Settings = {
   retryDelayMs: 60_000,
   pollMs: 1_000,
   graceMs: 2_000,
+  databaseCallMs: CALL_LIMIT_MS,
+  databaseCloseMs: 6_000,
 }
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
 // settling its claim after it. If that takes longer, a second attempt can overlap with the first. It changes no result:
 // the claim fences the task, and the operation ID its decision and its commit. But each attempt counts its own calls, so
-// together they can use more model calls than the allowance.
+// together they can use more model calls than the allowance. A single database call may take `databaseCallMs`, which is
+// far less than the lease, and a claim that is settled too late is fenced.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
-// A stop takes at most the time above, one grace period for the models and five seconds for the pool. Keep
+// A stop takes at most the time above, one grace period for the models and `databaseCloseMs` for the pool. Keep
 // `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
@@ -109,7 +114,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
   const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
-  const database = openDatabase(config.databaseUrl)
+  const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
   const stores = createCanonicalStores(database)
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
@@ -158,9 +163,11 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     database,
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
-      const late = new OperationError(OperationErrorCode.Timeout, "The models did not close in time")
+      const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
-      await database.close()
+      // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
+      // whatever the clock says.
+      await within(systemClock, settings.databaseCloseMs, database.close(), late).catch(() => log("database_not_closed"))
     },
   }
 }
