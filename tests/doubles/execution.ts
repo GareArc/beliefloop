@@ -14,9 +14,12 @@ import {
   type ReadOutcome,
   ReadStatus,
   type RecordedJudgment,
+  RecordedMaintenance,
   referencesIn,
   type RunAllowance,
   type RunBudget,
+  type RunScope,
+  Text,
   TRACE_EVENT_DATA,
   type Traced,
   type TracedCognitiveRead,
@@ -24,8 +27,10 @@ import {
   TraceEventName,
   type TraceReader,
   type TraceRecorder,
-  type TraceRef,
+  TraceRef,
 } from "../../contracts"
+
+const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
 const DEFAULT_BUDGET: RunBudget = { maxTokens: 15_000, maxModelCalls: 7, timeoutMs: 60_000 }
 
@@ -33,12 +38,16 @@ const DEFAULT_BUDGET: RunBudget = { maxTokens: 15_000, maxModelCalls: 7, timeout
 export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
   readonly events: TraceEvent[] = []
   private readonly judgments = new Map<Id, RecordedJudgment>()
+  private readonly tasks = new Map<Id, Id>()
 
   recorder(runId: Id, { taskId, actor }: Pick<InvocationContext, "taskId" | "actor">): TraceRecorder {
+    const owner = this.tasks.get(runId) ?? taskId
+    this.tasks.set(runId, owner)
     const append = (name: TraceEventName, data: unknown, links: TraceRef[] = []): TraceRef => {
+      if (owner !== taskId) throw invalid("This run belongs to another task")
       const trace = { runId, sequence: this.eventsOf(runId).length }
       const timestamp = new Date(Date.UTC(2026, 0, 1) + this.events.length * 1000).toISOString()
-      this.events.push({ ...trace, timestamp, name, links, data: toJson(TRACE_EVENT_DATA[name].parse(data)) })
+      this.events.push({ ...trace, timestamp, name, links, data: toJson(data) })
       return trace
     }
     const returned = (read: TraceRef) => {
@@ -46,7 +55,22 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
       return read.runId === runId && event ? referencesIn(event) : null
     }
     return {
-      record: async ({ name, data, links }) => append(name, data, links),
+      record: async ({ name, data, links = [] }) => {
+        const known = Object.hasOwn(TRACE_EVENT_DATA, name) && (name as string) !== TraceEventName.JudgmentRecorded
+        const parsed = known && TRACE_EVENT_DATA[name].safeParse(data)
+        if (!parsed || !parsed.success) throw invalid(parsed ? parsed.error.message : `cannot record ${name}`)
+        if (!links.every(link => TraceRef.safeParse(link).success)) throw invalid("has an invalid link")
+        if (name === TraceEventName.RunStarted) {
+          const { invocation } = TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(parsed.data)
+          if (invocation.taskId !== taskId) throw invalid("names another operation than this run's task")
+        }
+        if (name === TraceEventName.MaintenanceRecorded) {
+          const { operationId, changes } = RecordedMaintenance.parse(parsed.data)
+          if (operationId !== taskId) throw invalid("names another operation than this run's task")
+          if (changes.some(({ reads }) => reads.some(read => !returned(read)))) throw invalid("names a read it did not make")
+        }
+        return append(name, parsed.data, links)
+      },
       recordJudgment: async (unit, judgment) => {
         if (!JUDGING_ROLES.has(actor.kind)) {
           throw new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
@@ -76,8 +100,19 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
 
 // Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again.
 export function toJson(value: unknown): JsonValue {
-  const withoutBytes = (_: string, item: unknown) => (item instanceof Uint8Array ? undefined : item)
+  // A Buffer reaches a replacer already converted by its own `toJSON`, so this looks at the original.
+  function withoutBytes(this: Record<string, unknown>, key: string, item: unknown) {
+    if (typeof item === "number" && !Number.isFinite(item)) throw invalid("A trace cannot hold a number that is not finite")
+    return this[key] instanceof Uint8Array ? undefined : item
+  }
   return JsonValue.parse(JSON.parse(JSON.stringify(value, withoutBytes) ?? "null"))
+}
+
+// A message can repeat what a vendor sent and break the rule for Text, and then the end could not be recorded. The code
+// replaces such a message as a whole, so no recorded message differs from the real one without showing it.
+function recordableFailure(error: OperationError): OperationFailure {
+  const failure = error.toFailure()
+  return Text.safeParse(failure.message).success ? failure : { ...failure, message: failure.code }
 }
 
 // Records one call with its start and with its result or failure.
@@ -91,31 +126,33 @@ export async function tracedCall<T>(
   await recorder.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: toJson(input) } })
   const end = (output: JsonValue, failure: OperationFailure | null) =>
     recorder.record({ name: TraceEventName.CallEnded, data: { callId, output, failure } })
+  let result: T
   try {
-    const result = await call()
-    return { result, trace: await end(toJson(result), null) }
+    result = await call()
   } catch (error) {
-    if (error instanceof OperationError) await end(null, error.toFailure())
+    if (error instanceof OperationError) await end(null, recordableFailure(error)).catch(() => {})
     throw error
   }
+  return { result, trace: await end(toJson(result), null) }
 }
 
-export function traceReads(read: CognitiveRead, recorder: TraceRecorder): TracedCognitiveRead {
+export function traceReads(read: CognitiveRead, scope: RunScope): TracedCognitiveRead {
+  const recorder = scope.trace
   return {
-    search: (query, options) => tracedCall(recorder, "read.search", query, () => read.search(query, options)),
+    search: query => tracedCall(recorder, "read.search", query, () => read.search(query, scope)),
     get: ref => tracedCall(recorder, "read.get", ref, () => read.get(ref)),
     readSource: (ref, options) =>
       tracedCall(recorder, "read.source", { ref, ...options }, () => read.readSource(ref, options)),
     listCapabilities: () => tracedCall(recorder, "read.capabilities", null, () => read.listCapabilities()),
-    invoke: (capability, input, options) =>
-      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, options)),
+    invoke: (capability, input) =>
+      tracedCall(recorder, "read.invoke", { capability, input }, () => read.invoke(capability, input, scope)),
   }
 }
 
 export function simulatedExecution(options: {
   taskId: Id
   actor: ActorRef
-  trace: SimulatedTrace
+  trace: Pick<SimulatedTrace, "recorder">
   attempt?: number
   causes?: Id[]
   budget?: Partial<RunBudget>

@@ -1,0 +1,93 @@
+import { asc, eq, min, sql } from "drizzle-orm"
+import { type Id, OperationError, OperationErrorCode, type TraceEvent, type TraceRef } from "../../../contracts"
+import type { NewTraceEvent, TraceRun, TraceStore } from "../../modules/trace"
+import type { Database } from "./database"
+import { DatabaseError, translated } from "./errors"
+import { ONE_DECISION_PER_OPERATION, traceEvents, traceRuns } from "./schema/trace"
+
+const EVENT = {
+  runId: traceEvents.runId,
+  sequence: traceEvents.sequence,
+  timestamp: traceEvents.timestamp,
+  name: traceEvents.name,
+  links: traceEvents.links,
+  data: traceEvents.data,
+}
+
+export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceStore {
+  // One statement takes the next sequence and stores the event, so a rejected event takes none.
+  async function insert({ runId, taskId }: TraceRun, event: NewTraceEvent, decides: Id | null): Promise<TraceRef> {
+    const { timestamp, name, links, data } = event
+    const [stored] = await translated(() =>
+      db.execute<{ sequence: number }>(sql`
+        with slot as (
+          insert into ${traceRuns} (run_id, task_id, next_sequence)
+          values (${sql.param(runId, traceRuns.runId)}, ${sql.param(taskId, traceRuns.taskId)}, 1)
+          on conflict (run_id) do update set next_sequence = ${traceRuns.nextSequence} + 1
+          where ${traceRuns.taskId} = excluded.task_id
+          returning run_id, next_sequence - 1 as sequence
+        )
+        insert into ${traceEvents} (run_id, sequence, timestamp, name, links, data, decides_operation)
+        select
+          slot.run_id,
+          slot.sequence,
+          ${sql.param(timestamp, traceEvents.timestamp)}::timestamptz,
+          ${sql.param(name, traceEvents.name)}::text,
+          ${sql.param(links, traceEvents.links)},
+          ${sql.param(data, traceEvents.data)},
+          ${sql.param(decides, traceEvents.decidesOperation)}::text
+        from slot
+        returning sequence
+      `),
+    )
+    if (!stored) throw new OperationError(OperationErrorCode.InvalidInput, "This run belongs to another task")
+    return { runId, sequence: stored.sequence }
+  }
+
+  return {
+    append: (run, event) => insert(run, event, null),
+
+    async appendJudgment(run, event) {
+      try {
+        return await insert(run, event, run.taskId)
+      } catch (error) {
+        if (error instanceof DatabaseError && error.constraint === ONE_DECISION_PER_OPERATION) return null
+        throw error
+      }
+    },
+
+    async findRun(runId) {
+      const rows = await translated(() =>
+        db
+          .select({ taskId: traceRuns.taskId, recorded: traceRuns.nextSequence, event: EVENT })
+          .from(traceRuns)
+          .leftJoin(traceEvents, eq(traceEvents.runId, traceRuns.runId))
+          .where(eq(traceRuns.runId, runId))
+          .orderBy(asc(traceEvents.sequence)),
+      )
+      const [run] = rows
+      const events = rows.flatMap(({ event }) => event ?? [])
+      return run ? { runId, taskId: run.taskId, recorded: run.recorded, events } : null
+    },
+
+    async runsOf(operationId) {
+      const rows = await translated(() =>
+        db
+          .select({ runId: traceRuns.runId })
+          .from(traceRuns)
+          .leftJoin(traceEvents, eq(traceEvents.runId, traceRuns.runId))
+          .where(eq(traceRuns.taskId, operationId))
+          .groupBy(traceRuns.runId)
+          .orderBy(min(traceEvents.timestamp), asc(traceRuns.runId)),
+      )
+      return rows.map(({ runId }) => runId)
+    },
+
+    async findJudgment(operationId): Promise<TraceEvent | null> {
+      const [event] = await translated(() =>
+        db.select(EVENT).from(traceEvents).where(eq(traceEvents.decidesOperation, operationId)),
+      )
+      return event ?? null
+    },
+  }
+}

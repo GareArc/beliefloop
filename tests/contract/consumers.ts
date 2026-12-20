@@ -136,7 +136,7 @@ export function createInvestigator(ports: InvestigatorPorts): Investigator {
 
   // Shared retrieval would save work here. Each seed keeps its own reads, so its outputs can only cite those.
   async function gather(seed: BeliefRef, context: ExecutionContext) {
-    const reads = traceReads(ports.reads, context.trace)
+    const reads = traceReads(ports.reads, context)
     const opened = await reads.get(seed)
     if (opened.result.status !== ReadStatus.Ok) throw new Error(opened.result.status)
     const { subject, aspect } = opened.result.value.belief

@@ -176,7 +176,7 @@ async function admitting(...drafts: BeliefDraft[]) {
   const trace = new SimulatedTrace()
   const run = (taskId: string, actor: ActorKind = ActorKind.Investigator) => {
     const context = simulatedExecution({ taskId, ...as(actor), trace })
-    return { context, reads: traceReads(new SimulatedRead(core), context.trace) }
+    return { context, reads: traceReads(new SimulatedRead(core), context) }
   }
   const [seed, ...others] = admitted.commit.changes.map(({ after }) => after)
   const judge = ({ trace: recorder }: ExecutionContext, outputs: JudgmentOutput[], ...by: { trace: TraceRef }[]) => {
