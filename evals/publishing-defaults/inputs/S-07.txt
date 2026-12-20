@@ -1,0 +1,3 @@
+## Creating a workspace
+
+Any signed-in member can create a workspace. No approval is needed.

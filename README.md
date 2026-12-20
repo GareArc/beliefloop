@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Right now it holds the product rationale, the agreed contract-first architecture and a runnable foundation. Executable contracts and the cognitive modules are pending.**
+This repository is an internal Hackfest proof of concept. **Right now it holds the product rationale, the agreed architecture, a runnable foundation and the executable contracts. The cognitive modules are pending.**
 
 ## How it works
 

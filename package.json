@@ -7,7 +7,7 @@
     "start": "bun src/main.ts",
     "build": "bun build src/main.ts --target=bun --packages=external --outdir=dist",
     "typecheck": "tsc --noEmit",
-    "test": "bun test tests/unit",
+    "test": "bun test tests/unit tests/contract",
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",

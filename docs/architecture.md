@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.4; approved contract-first architecture baseline. Startup, migrations and readiness are implemented. Domain modules and executable contracts are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. Approved contract sketches below are the current engineering authority; replace them with links to executable definitions when implemented. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
+**Status: POC product baseline v0.4; approved contract-first architecture baseline. Startup, migrations, readiness and the [shared contracts](../contracts/index.ts) are implemented. The domain modules are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -39,6 +39,32 @@ Only Lifecycle writes canonical cognition; role modules use public ports, not an
 
 **Delivery order.** Start with user-supplied material through Text, replayable PR and Feedback Providers. No autonomous bootstrap crawler. Prove capture → search → judgment → Review → Answer → a different decision on a held-out change first. Then exercise maintenance, lag, recovery and provenance against [module acceptance](modules.md). This sequence leaves C1–C16 intact. Optional sampling, Brief injection and 3D rendering are outside the critical path.
 
+### Executable contracts
+
+Import everything from `contracts/`. Types, validation and model-facing JSON Schema all derive from the same Zod definitions.
+
+| File | Defines |
+|---|---|
+| [primitives.ts](../contracts/primitives.ts), [failure.ts](../contracts/failure.ts) | IDs, text, time, hashes, watermarks, TraceRef, OperationError |
+| [authorization.ts](../contracts/authorization.ts) | ActorRef, access labels, AuthorizationContext |
+| [cognition/](../contracts/cognition/belief.ts) | Belief, BeliefDraft, Basis, [Source, SourceRef](../contracts/cognition/source.ts) |
+| [mutation.ts](../contracts/mutation.ts) | Mutation, batch, Commit, result, write permissions, Lifecycle and commit feed ports |
+| [read.ts](../contracts/read.ts) | Canonical and cognitive reads, projection results |
+| [ingestion.ts](../contracts/ingestion.ts) | PreparedIngestion, Provider, admission result |
+| [execution.ts](../contracts/execution.ts) | Invocation and execution context, budget, allowance, Runner |
+| [model.ts](../contracts/model.ts) | Usage, model gateway and embedding ports |
+| [judgment.ts](../contracts/judgment.ts) | Work unit, ReviewIntent, Judgment, seed outcomes, role ports |
+| [review.ts](../contracts/review.ts) | HumanSignal, Review, publication |
+| [trace.ts](../contracts/trace.ts) | Events, recorder, recorded judgment, resolution |
+
+**Two kinds of check.** A schema decides what one message alone can show: shape, enum values, a nonempty basis, duplicate targets, an index inside its own judgment. The owning module decides what depends on stored state: whether a reference exists, whether the actor may read it, whether a target is still the head, whether an operation ID was used. Parse at each boundary, then let the owner check state. A JSON Schema cannot carry the cross-field rules, so always parse model output with the Zod schema as well.
+
+**Outcomes.** A result that a caller must branch on is a return value with a `status`. Any other expected failure rejects with `OperationError`, whose code says whether a retry can help.
+
+**Authorization.** A Source carries the access label it was captured under. A Belief needs the labels of every Source it rests on, directly or through premises. An event needs the labels of the run that recorded it. Trusted wiring builds the AuthorizationContext from a configured identity, never from a request or a model. This serves C1, C9 and CD-10. The commit feed is unfiltered and reports labels, so Runtime can split work by audience and projections can filter results.
+
+**Doubles.** [tests/doubles/](../tests/doubles/cognitive-core.ts) holds simulated implementations of the ports that a module consumes: canonical core, cognitive read, model, embedding, execution context, trace recorder, review desk and reply intake. Their outputs are marked as simulated and are never product evidence. The [cognitive core suite](../tests/conformance/cognitive-core.ts) holds the stateful M1 checks. It runs against the double now, and must also pass against PostgreSQL. [publishing-defaults](../evals/publishing-defaults/README.md) holds the sanitized inputs for the shared proof.
+
 ### Module ownership and shared capabilities
 
 Apply the [engineering principles](constitution.md#engineering-principles), not a mandatory class hierarchy. Contract shapes live outside implementations. Domain/application logic belongs to its owning module; callers use its public entry point or injected port. Separate role-specific reasoning strategies from reusable functionality.
@@ -63,57 +89,21 @@ Use PostgreSQL only, including integration tests. Store immutable Source bytes a
 
 Each bounded context owns its repository ports. Share transaction binding, conditional writes, pagination and error translation in infrastructure. Bind repositories to the same transaction through the Unit of Work. No global mutable session. Only Lifecycle exposes Belief writes, even to another module using the same database. Drizzle definitions own physical schema only. Generate and review migrations from rebased main, serialize conflicting migrations and test an empty database in CI. Every process applies `drizzle/` under one advisory lock before it listens, because Drizzle itself does not serialize concurrent migrators. Never push ad hoc schema changes to a shared database.
 
-## Cognitive Data Contract (agreed design, executable schema pending)
+<a id="cognitive-data-contract-agreed-design-executable-schema-pending"></a>
 
-One canonical schema family in `contracts/cognition/`; shared boundary types and structured model outputs are derived from it. This sketch records the agreed fields and semantics, not an implemented API, storage schema or dependency lock. Product semantics: [product.md](product.md) §2–5. Use opaque stable IDs, a positive integral revision, and a serialized timestamp; exact timestamp/hash encoding and runtime schema library are settled during implementation spike.
+## Cognitive Data Contract
 
-```ts
-type BeliefKind = "observed" | "asserted" | "inferred"
-type BeliefState = "open" | "held" | "retired"
-type Confidence = "low" | "medium" | "high"
+Defined in [belief.ts](../contracts/cognition/belief.ts) and [source.ts](../contracts/cognition/source.ts). Product semantics: [product.md](product.md) §2–5. This is not a storage schema.
 
-type BeliefRef = { belief_id: string; revision: number }
-type SourceRef = { source_id: string; locator?: string }
-type Basis = {
-  source_refs: SourceRef[]
-  premise_refs: BeliefRef[]
-  reason: string
-}
-
-type Belief = {
-  id: string
-  revision: number
-  subject: string
-  aspect: string
-  claim: string
-  scope: string
-  kind: BeliefKind
-  state: BeliefState
-  confidence: Confidence
-  basis: Basis
-  recorded_at: Timestamp
-}
-type BeliefDraft = Omit<Belief, "id" | "revision" | "recorded_at">
-
-type Source = {
-  id: string
-  media_type: string
-  content_hash: string
-  captured_at: Timestamp
-  origin: { location: string; version?: string }
-  coverage: string
-}
-```
-
-- `Belief` is one complete immutable revision; identity and head are managed by Lifecycle. `BeliefDraft` is a derived input shape, not another domain entity. Role outputs request mutations; only Lifecycle assigns committed ID/revision/time. State-transition and batch rules are in the Mutation Contract below.
+- `Belief` is one complete immutable revision; identity and head are managed by Lifecycle. `BeliefDraft` is a derived input shape, not another domain entity. A draft cannot be retired: only a retire mutation can do that, and its reason is stored on the retired revision. Role outputs request mutations; only Lifecycle assigns committed ID/revision/time. State-transition and batch rules are in the Mutation Contract below.
 - Four nonempty natural-language dimensions; unknown scope stated explicitly. Kind is fixed across an identity's revisions. Human confirmation of an inference produces a separate concrete assertion, retaining the original inference; new checked evidence alone can change Observed cognition. Correct a misclassified kind with a new identity and a traceable retirement, not a rewritten history.
-- References are embedded value objects, not stored entities/relationships. `B-014@2` is the display shorthand for an exact BeliefRef; never resolve it to a moving head. SourceRef points to one immutable capture, optionally a verifiable position in those bytes (no fabricated precision). Source ID is the snapshot identity, not the upstream URL or content hash; new versions can yield new IDs; byte deduplication must preserve independent provenance. No bucket/path fields in the public Source shape. The raw captured bytes, including structured human feedback with identity, target, scope and response, are preserved separately.
+- References are embedded value objects, not stored entities/relationships. `B-014@2` is the display shorthand for an exact BeliefRef; never resolve it to a moving head. SourceRef points to one immutable capture, optionally a verifiable position in those bytes (no fabricated precision). A position is a line range of a text capture, such as `L12-L18`. Cite any other media type whole. Source ID is the snapshot identity, not the upstream URL or content hash; new versions can yield new IDs; byte deduplication must preserve independent provenance. No bucket/path fields in the public Source shape. The raw captured bytes, including structured human feedback with identity, target, scope and response, are preserved separately.
 - Basis must be nonempty in evidence (at least one real Source or exact premise), include a checkable reason, resolve authorized refs and ultimately trace to Sources without cycles. Observed and Asserted have direct Source evidence; Inferred may use Sources and/or Belief premises. Retrieval similarity and projection relations are not basis or stored cognitive relations. Syntax/shape is checked at boundaries from the same schema; semantic identity, exact-reference existence and lifecycle checks remain owner responsibilities, not an LLM validator.
-- Neither role nor UI duplicates canonical schema, revision validation or source resolution. Use one runtime schema and derived types/drafts/tool schemas when feasible; generated artifacts must not become second editable sources. Authorization context is preserved through reads/trace; concrete permission mechanism remains an implementation decision (no new tenancy model implied).
+- Neither role nor UI duplicates canonical schema, revision validation or source resolution. Generated artifacts must not become second editable sources.
 
 ### Initial cognitive contract tests
 
-These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weaken product acceptance. Implement before parallel role development.
+These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weaken product acceptance. The schema tests and the cognitive core suite cover CD-01 to CD-06 and CD-10 against the double. All of them still need a real implementation.
 
 | ID | Check |
 |---|---|
@@ -128,33 +118,11 @@ These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weak
 | CD-09 | Feedback forms a concrete assertion; does not change a prior Observed record or convert its kind |
 | CD-10 | Unauthorized source access is rejected even through an authorized-looking Belief/Trace reference |
 
-## Mutation Contract (approved; executable contract pending)
+<a id="mutation-contract-approved-executable-contract-pending"></a>
 
-The sole public write boundary is `commit(batch): Promise<MutationResult>`. A producer may compose proposals, but the Lifecycle Manager owns validation, state changes, IDs, transactional ordering and persistence.
+## Mutation Contract
 
-```ts
-type Mutation =
-  | { type: "create"; draft: BeliefDraft }
-  | { type: "revise"; target: BeliefRef; draft: BeliefDraft }
-  | { type: "retire"; target: BeliefRef; reason: string }
-type MutationBatch = {
-  operation_id: string
-  actor: ActorRef
-  root_id: string
-  cause_id: string
-  sources?: PreparedSource[]
-  mutations: Mutation[]
-}
-type BeliefChange = { before: BeliefRef | null; after: BeliefRef }
-type Commit = {
-  operation_id: string
-  watermark: number
-  actor: ActorRef
-  root_id: string
-  cause_id: string
-  changes: BeliefChange[]
-}
-```
+Defined in [mutation.ts](../contracts/mutation.ts). The sole public write boundary is `LifecycleManager.commit`. It takes the batch and the caller's AuthorizationContext, because a batch can only claim an actor and trusted wiring has to prove it. A producer may compose proposals, but the Lifecycle Manager owns validation, state changes, IDs, transactional ordering and persistence.
 
 **Why.** A retry after a lost response asks whether the same write succeeded. A revision conflict means another writer changed the claim under consideration. Automatically retrying against the new head could erase a scoped exception that the original author never saw. We accept a fresh judgment on conflict to preserve that distinction.
 
@@ -166,30 +134,13 @@ type Commit = {
 
 **Verification (C5,C13):** atomic rollback on any failed op, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind rejection, retire/revise semantics, PostgreSQL integration with competing connections.
 
-## Cognitive Read Contract (approved; executable contract pending)
+<a id="cognitive-read-contract-approved-executable-contract-pending"></a>
 
-One logical `search(query: SearchQuery)`, `get(ref: BeliefRef)` (exact canonical revision, formerly called inspect), and `readSource(ref: SourceRef)` for all consumers. Search supports natural language, optional scope/limit and explicit include_retired. Canonical get returns the requested revision and current head ref, never substitutes the head; source reads return authorized raw bytes or a bounded representation with coverage. Neither get nor source reads need a projection implementation.
+## Cognitive Read Contract
 
-```ts
-type ProjectionReadResult = {
-  projection: string
-  checkpoint: number
-  status: "ready" | "partial" | "not_ready"
-  coverage: string
-  limitations: string[]
-  hits: BeliefRef[]
-  native_context?: JsonValue
-}
-type SearchResult = {
-  hits: BeliefRef[]
-  contributions: ProjectionReadResult[]
-}
-type CapabilityDescriptor = {
-  name: string
-  description: string
-  input_schema: JsonSchema
-}
-```
+Defined in [read.ts](../contracts/read.ts). One logical `search`, `get` (exact canonical revision, formerly called inspect) and `readSource` for all consumers. Search supports natural language, optional scope/limit and explicit include_retired. Canonical get returns the requested revision and current head ref, never substitutes the head; source reads return authorized raw bytes or a bounded representation with coverage. Neither get nor source reads need a projection implementation.
+
+Every read states the watermark it requires. A required projection that has not reached it answers `behind`, so the caller defers or uses an explicit fallback.
 
 Search-capable projections implement an internal search port; the composition root configures the default set. The Cognitive Interface queries that set in parallel within budget, deduplicates exact refs, and uses simple fixed quotas or rank fusion (not arithmetic on incomparable raw scores). The Agent sees one search tool, not N copies; optional native-only projections need not implement search. Preserve per-projection contributions, readiness, coverage, partial failures and original native results in Trace. POC can use one useful projection.
 
@@ -198,7 +149,6 @@ Search-capable projections implement an internal search port; the composition ro
 ### Projection sync and freshness
 
 **Why.** Waiting for every index would let the slowest optional adapter stall unrelated investigations. Reading immediately could hide the very change that triggered the run. A required watermark protects that minimum while leaving callers responsible for disclosing incomplete coverage.
-
 
 ### Hybrid Memory Projection
 
@@ -211,7 +161,11 @@ Consume Commit Log in watermark order; apply idempotently, advance continuous ch
 
 **Verification (C3,C11,C14):** exact historical reads, source authorization, truthful readiness/coverage, native context and ref validation, ordered retry/checkpoint and rebuild, different lag rates, required versus optional freshness, bounded search. POC one real useful projection plus a minimal second capability/lag test adapter, not several full frameworks.
 
-## Runtime and Runner (approved; executable contracts pending)
+<a id="runtime-and-runner-approved-executable-contracts-pending"></a>
+
+## Runtime and Runner
+
+Defined in [execution.ts](../contracts/execution.ts).
 
 Runtime is a deterministic cognitive scheduler. Provider owns external trigger acquisition (PR webhook, doc listener, initialization, human feedback); the provider may request durable dispatch of its own work. Runtime never maps external event formats to providers. Providers can execute their own fast intake directly; reliable Runtime dispatch is optional, not a mandatory hop.
 
@@ -240,19 +194,13 @@ All commits synchronize projections. Maintenance chooses bounded dirty/sampled c
 ### Runner and service calls
 
 ```ts
-interface Runner {
-  run<T>(
-    invocation: InvocationContext,
-    operation: (context: ExecutionContext) => Promise<T>
-  ): Promise<T>
-}
 // Runtime / CLI / test calls the same application service:
-await runner.run(invocation, ctx => investigator.investigate(input, ctx))
+await runner.run(invocation, context => investigator.investigate(unit, context))
 ```
 
 **Why.** CLI, tests and scheduled work need the same cancellation and tracing behavior. Wrapping a typed call lets them share that behavior without maintaining a second payload schema for every service. The trade-off is that recovery must rebuild the call from durable inputs.
 
-Invocation state contains stable task/dispatch ID, root/cause and causal event references, actor, budget and required watermark where applicable. Runner adds unique run ID per attempt, run-bound tracing, cancellation/timeout signal; module-specific inputs remain on their own public service contracts. Root/cause links may cross tasks and batches; preserve multi-parent input links, not a fictitious single parent. Runner records start/outcome and cooperatively enforces budget/cancellation; Runtime owns retry/concurrency. It does not inspect service arguments, discover dependencies, route targets through a universal registry, or run the role's internal Agent loop. A callback is not durable data: Runtime reconstructs calls from its private dispatch records on recovery. Remote adapter calls can later use the same application port; network failures/cancellation require their own semantics.
+Invocation state contains stable task/dispatch ID, root/cause and causal event references, authorization and budget. The required watermark stays on the work unit, so the two cannot disagree. The task ID is also the operation ID of the task's one commit and judgment, so a retry finds both. Runner adds unique run ID per attempt, run-bound tracing, cancellation/timeout signal; module-specific inputs remain on their own public service contracts. Root/cause links may cross tasks and batches; preserve multi-parent input links, not a fictitious single parent. Runner records start/outcome and cooperatively enforces budget/cancellation; Runtime owns retry/concurrency. It does not inspect service arguments, discover dependencies, route targets through a universal registry, or run the role's internal Agent loop. A callback is not durable data: Runtime reconstructs calls from its private dispatch records on recovery. Remote adapter calls can later use the same application port; network failures/cancellation require their own semantics.
 
 ### Dependency injection and resource lifetime
 
@@ -275,21 +223,11 @@ Every cognitive module must be independently executable, testable and replaceabl
 
 **Verification (C13,C14; module acceptance):** quantity OR time, no lost dispatch after restart, no self-trigger, concurrent runs with isolated state, bounded retries/cancellation, required checkpoint, real mutation idempotency, same service entry via CLI/test/Runtime, one independently runnable fixture per module, end-to-end causal trace. Concrete external dispatch queue, worker and CLI implementation remains ARD work; no exactly-once Dream execution requirement.
 
-## Provider Contract (approved; executable contract pending)
+<a id="provider-contract-approved-executable-contract-pending"></a>
 
-Provider owns the trigger and the entire source-to-draft interpretation, including its prompt/Harness. Listener, collection and interpretation are logical steps, not mandatory separate interfaces or services.
+## Provider Contract
 
-```ts
-// Internal prepared inputs: reuse canonical Source metadata / BeliefDraft schemas.
-type PreparedIngestion = {
-  sources: PreparedSource[]
-  drafts: BeliefDraft[]
-}
-// PreparedSource = Source metadata (preallocated snapshot ID) + exact raw bytes.
-interface Provider<TSignal> {
-  prepare(signal: TSignal): Promise<PreparedIngestion>
-}
-```
+Defined in [ingestion.ts](../contracts/ingestion.ts). `prepare` also takes the ExecutionContext, because a model-based Provider needs its budget, trace and cancellation. Provider owns the trigger and the entire source-to-draft interpretation, including its prompt/Harness. Listener, collection and interpretation are logical steps, not mandatory separate interfaces or services.
 
 - Capture authorized source bytes/version/coverage and prepare zero-to-many atomic drafts in memory. Existing structured input can use deterministic code; unstructured input can use a single schema-constrained LLM call (POC default) or provider-local Agent Harness. Validate the whole output, including real references/coverage. Failed, refused or truncated extraction is not an empty success. A legitimate zero-draft result is a no-op with no orphan source.
 - Invoke the existing Lifecycle atomic admission boundary: one short database transaction persists new source bytes/metadata, draft creates, heads, idempotency, and ordered commit; any failure rolls back all. No durable staging/ingestion table, no object-store compensation or DB transaction spanning a model call. One signal is an independent atomic unit; other signals can prepare concurrently under bounded backpressure. Provider creates only, never mutates or semantically searches Belief Space; semantic duplicates and supersession are downstream work. Changed upstream evidence creates a new immutable snapshot.
@@ -326,41 +264,17 @@ roles:
 
 ### Metering
 
-Proposed shared boundary for owner review (M7 invocation, M8 recording, C9/C12). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation and timeouts. Each role owns its Harness. Transport retries draw from the caller's bounded allowance. A semantic repair is a new call within that same allowance.
-
-```ts
-type ModelUsage = {
-  inputTokens: number
-  cachedInputTokens: number | null
-  outputTokens: number
-  reasoningTokens: number | null
-  totalTokens: number
-}
-type RunUsage = {
-  runId: string
-  model: string
-  calls: number
-  usage: ModelUsage | null
-  estimatedCost?: number // USD
-}
-```
+Defined in [model.ts](../contracts/model.ts) (M7 invocation, M8 recording, C9/C12). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation and timeouts. Each role owns its Harness. Transport retries draw from the caller's bounded allowance. A semantic repair is a new call within that same allowance.
 
 - Attach the actual model and normalized usage to the existing [Trace](#recorded-output-bindings) call outcome, including rejected answers. Use null usage when totals are unavailable. Input includes cache hits and output includes reasoning. Total equals input plus output. Normalize provider counters once. Record counts only for reasoning, never private reasoning text.
 - Derive one RunUsage per (runId, model) from distinct physical calls. Count each call ID once, including failed attempts, retries and any model-based compression. Replaying a recorded result adds no call. Missing breakdowns stay null. If a total is unknown, return null aggregate usage and expose the known subtotal and gap through Trace. Omit cost without reliable usage and pricing. Sum per-call estimates using the recorded rate version, time band and applicable categories. A shared call costs once even when many seeds or Reviews link to it. Per-seed averages are estimates.
 - The Runner tracks one allowance per Run, shared only by calls within it. Reserve estimated input plus bounded output before concurrent calls, settle against reported totals and retain a conservative reservation for unknown usage. Include cached input. Stop if the next call cannot fit. A recovered dispatch accounts for prior attempts before granting remaining budget. This is cooperative admission control, not a billing guarantee.
 
-## Investigator and Dream contracts (approved; executable contracts pending)
+<a id="investigator-and-dream-contracts-approved-executable-contracts-pending"></a>
 
-Reuse a small cognitive input shape and the existing Runner/typed service entry, not a new generic executor contract:
+## Investigator and Dream contracts
 
-```ts
-type CognitiveWorkUnit = {
-  seeds: BeliefRef[]
-  minWatermark: number
-}
-// Service methods consume CognitiveWorkUnit and ExecutionContext;
-// call Cognitive Interface and Lifecycle directly; no result-routing layer.
-```
+Both roles take a CognitiveWorkUnit and an ExecutionContext, and return one SeedOutcome per seed. See [judgment.ts](../contracts/judgment.ts). They call Cognitive Interface and Lifecycle directly. There is no generic executor contract and no result-routing layer.
 
 ### Investigator
 
@@ -369,7 +283,7 @@ Runtime partitions eligible changes by count per [product §8.2](product.md), wi
 **Default Harness (M4).** A work unit shares planning and judgment. Each seed retains its exact revision, discovery path and outcome.
 
 1. **Plan.** After the [freshness check](#projection-sync-and-freshness), perform a bounded initial search per seed. Use one planning call to propose complementary queries about the concrete change, underlying intent and possible dependencies or exceptions. Query hypotheses cannot serve as evidence. Ignore and trace unrequested keys. Fall back to the seed query for a missing plan.
-2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract-approved-executable-contract-pending). Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and authorized Sources when needed. Keep conflicting evidence visible.
+2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract). Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and authorized Sources when needed. Keep conflicting evidence visible.
 3. **Compare.** Give the judge the observations and bounded evidence pool. For each seed request the applicable scope, comparison, exact references, uncertainties and short rationale. Other observations in the batch do not automatically become premises. Validate cited revisions against authorized reads for that seed. Explicitly inspect and bind any newly adopted cross-seed premise. Reject contradictions between comparison and proposed action. A difference may be intentional. Insufficient evidence cannot establish agreement.
 4. **Check coverage.** Key results by the requested seed refs. Reject unknown IDs and ambiguous duplicates. Keep valid results and retry only missing or invalid entries once if budget permits. Distinguish a reasoned no-finding from an unprocessed seed. Record the covered and unresolved seed refs on the Run outcome in Trace, with reasons for incomplete coverage. Never requeue indefinitely.
 5. **Publish.** Bind each accepted result to its contributing seeds and reads. Assemble one [Judgment](#judgment-and-review-handoff) for the unit, using the existing Lifecycle and Review handoff. Do not publish from incomplete results. Scoped evidence may justify revision or retirement. Preserve historical facts and leave routine cleanup to Dream.
@@ -409,17 +323,7 @@ Start with manual Distiller refresh. The only optional background for Provider i
 
 ## Judgment and Review handoff
 
-M4 decides whether a finding warrants a question. M6 owns the searchable Review and its delivery. M8 records the decision. These are application messages and trace payloads, never new cognitive atoms (C4, C9, C13, C16).
-
-```ts
-type ReviewIntent = {
-  target: { mutationIndex: number } | { ref: BeliefRef }
-  question: string
-  reason: string
-  delivery: "board" | "notify"
-}
-type Judgment = { mutations: Mutation[]; reviews: ReviewIntent[] }
-```
+Defined in [judgment.ts](../contracts/judgment.ts) and [review.ts](../contracts/review.ts). M4 decides whether a finding warrants a question. M6 owns the searchable Review and its delivery. M8 records the decision. These are application messages and trace payloads, never new cognitive atoms (C4, C9, C13, C16).
 
 No question means an empty reviews array. A bounded run can produce no mutations and no question. Use board for a useful unresolved issue and notify for a consequential decision needing a specific person's input. Notification points to the same record. Lack of coverage alone cannot establish a product defect.
 
@@ -431,15 +335,7 @@ No question means an empty reviews array. A bounded run can produce no mutations
 
 ## Human interaction
 
-```ts
-type HumanSignal = {
-  submissionId: string
-  author: ActorRef
-  content: string
-  reviewId?: string
-  target?: BeliefRef
-}
-```
+HumanSignal is defined in [review.ts](../contracts/review.ts).
 
 - **Ask** reads authorized cognition through M3 and may use the Gateway. No admission, mutation, Review creation or investigation. Proactive Ask is a notification from an existing Review.
 - **Teach** submits a claim to M2, optionally with an authorized target. **Answer** requires a Review ID and its exact target. M6 binds the authenticated author, checks access and target match and passes the original answer to the Human Provider. Keep the original scope and these anchors in the immutable structured Source. Use the submission ID scoped to workspace and Provider as the stable operation identity. Reject changed replay content.
@@ -462,20 +358,7 @@ Execution instrumentation is a horizontal shared capability, not a new cognitive
 
 ### Recorded output bindings
 
-```ts
-type TraceRef = { runId: string; sequence: number }
-type TraceEvent = TraceRef & {
-  timestamp: Timestamp
-  name: string
-  links: TraceRef[]
-  data: JsonValue
-}
-type JudgmentRecord = {
-  operationId: string
-  outputs: { mutationIndex: number; reads: TraceRef[]; reason: string }[]
-  reviews: ReviewIntent[]
-}
-```
+Defined in [trace.ts](../contracts/trace.ts). JudgmentRecord keeps the mutations as well as the intents and bindings. Without them, an attempt that stops between recording and committing could not finish the decision it made. The event name stays an open string, so older readers survive new events.
 
 Sequence is unique within an attempt. Correlate concurrent start/result events by call ID in data. Links can span runs and multiple causal inputs. Keep one binding per mutation, including an empty read list for direct inputs. For grouped investigations preserve the seed-to-output mapping, including seeds with no output, in the corresponding event data. Store relevant read links and unknowns on the judgment event even for an existing-ref question with no mutations. For each output, exact adopted premises and SourceRefs live in its Basis. A retrieved candidate alone does not count. For retirement retain the prior basis and the recorded retirement reason.
 
@@ -494,7 +377,7 @@ Use the [M1–M8 acceptance map](modules.md) to pair each boundary with its prod
 
 ## Planned repository layout
 
-Create directories only with meaningful files. `contracts/` owns executable schemas, types and public boundary contracts; link here rather than duplicate implemented shapes. `src/modules/` contains domain owners; public services and ports, no mandatory empty layers. `src/shared/` contains stable technical utilities/ports; `src/infrastructure/` adapters; `src/runtime/` scheduling plus thin Runner; `src/main.ts` composition root (split wiring by module if needed). `web/` consumes public contracts. `tests/` contract, integration and boundary tests; `evals/` fixed scenario fixtures. No duplicate editable domain schema, business behavior or scaffolding-only directory.
+Create directories only with meaningful files. `contracts/` owns executable schemas, types and public boundary contracts. [boundaries.test.ts](../tests/contract/boundaries.test.ts) enforces the import rules below. `src/modules/` contains domain owners; public services and ports, no mandatory empty layers. `src/shared/` contains stable technical utilities/ports; `src/infrastructure/` adapters; `src/runtime/` scheduling plus thin Runner; `src/main.ts` composition root (split wiring by module if needed). `web/` consumes public contracts. `tests/` contract, integration and boundary tests; `evals/` fixed scenario fixtures. No duplicate editable domain schema, business behavior or scaffolding-only directory.
 
 ## Open implementation decisions
 

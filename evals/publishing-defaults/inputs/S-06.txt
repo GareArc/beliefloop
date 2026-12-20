@@ -1,0 +1,12 @@
+diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts
+new file mode 100644
+--- /dev/null
++++ b/src/drafts/share-preview.ts
+@@ -0,0 +1,7 @@
++export async function createDraftPreview(draft: Draft, member: Member) {
++  return previews.create({
++    draftId: draft.id,
++    createdBy: member.id,
++    audience: "invited-reviewers",
++  })
++}

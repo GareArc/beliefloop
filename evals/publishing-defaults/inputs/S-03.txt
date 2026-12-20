@@ -1,0 +1,5 @@
+# Shared publishing service
+
+The Community and Enterprise editions both publish documents through this service.
+Callers pass a visibility of `public` or `restricted`.
+The service rejects a request that has no visibility. It does not choose one.

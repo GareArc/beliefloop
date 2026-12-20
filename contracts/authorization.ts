@@ -1,0 +1,31 @@
+import { z } from "zod"
+import { Id, type ValueOf } from "./primitives"
+
+export const ActorKind = {
+  Provider: "provider",
+  Investigator: "investigator",
+  Dream: "dream",
+  Human: "human",
+  Agent: "agent",
+} as const
+export type ActorKind = ValueOf<typeof ActorKind>
+
+export const ActorRef = z.strictObject({ kind: z.enum(ActorKind), id: Id })
+export type ActorRef = z.infer<typeof ActorRef>
+
+// Names one audience. A Source carries the label it was captured under.
+export const AccessLabel = Id
+export type AccessLabel = z.infer<typeof AccessLabel>
+
+// Built only by trusted server wiring from a configured identity. Never accept one from a request or a model.
+export const AuthorizationContext = z.strictObject({
+  workspaceId: Id,
+  actor: ActorRef,
+  accessLabels: z.array(AccessLabel),
+})
+export type AuthorizationContext = z.infer<typeof AuthorizationContext>
+
+// A Belief needs the labels of every Source it rests on, directly or through premises.
+export function canAccess(authorization: AuthorizationContext, required: readonly AccessLabel[]): boolean {
+  return required.every(label => authorization.accessLabels.includes(label))
+}

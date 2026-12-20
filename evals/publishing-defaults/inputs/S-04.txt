@@ -1,0 +1,14 @@
+diff --git a/src/import/bulk-publish.ts b/src/import/bulk-publish.ts
+new file mode 100644
+--- /dev/null
++++ b/src/import/bulk-publish.ts
+@@ -0,0 +1,9 @@
++export async function publishImportedDocuments(documents: ImportedDocument[], member: Member) {
++  for (const document of documents) {
++    await publishing.publish({
++      documentId: document.id,
++      publishedBy: member.id,
++      visibility: document.visibility ?? "restricted",
++    })
++  }
++}

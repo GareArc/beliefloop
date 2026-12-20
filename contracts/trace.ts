@@ -1,0 +1,130 @@
+import { z } from "zod"
+import type { AuthorizationContext } from "./authorization"
+import { Belief, beliefKey, BeliefRef } from "./cognition/belief"
+import { Source, SourceRef } from "./cognition/source"
+import { InvocationContext } from "./execution"
+import { OperationFailure } from "./failure"
+import { JudgmentRecord, SeedOutcome } from "./judgment"
+import { ModelCharge } from "./model"
+import { Commit } from "./mutation"
+import { hasDuplicates, Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
+import type { CognitiveRead } from "./read"
+import { Review } from "./review"
+
+// The stored envelope. `name` stays open so that readers keep working when a later version adds events.
+export const TraceEvent = z.strictObject({
+  ...TraceRef.shape,
+  timestamp: Timestamp,
+  name: Text,
+  links: z.array(TraceRef),
+  data: JsonValue,
+})
+export type TraceEvent = z.infer<typeof TraceEvent>
+
+export const TraceEventName = {
+  RunStarted: "run.started",
+  CallStarted: "call.started",
+  CallEnded: "call.ended",
+  JudgmentRecorded: "judgment.recorded",
+  RunEnded: "run.ended",
+} as const
+export type TraceEventName = ValueOf<typeof TraceEventName>
+
+export const RunStatus = { Completed: "completed", Failed: "failed", Cancelled: "cancelled" } as const
+export type RunStatus = ValueOf<typeof RunStatus>
+
+// Recorded before the first write. Candidates that were read but not adopted stay out of every Basis.
+// `seeds` maps each seed to its outputs. `reads` and `unknowns` cover questions that have no mutation.
+export const RecordedJudgment = z
+  .strictObject({
+    judgment: JudgmentRecord,
+    seeds: z.array(SeedOutcome),
+    reads: z.array(TraceRef),
+    unknowns: z.array(Text),
+  })
+  .refine(({ seeds }) => !hasDuplicates(seeds, ({ seed }) => beliefKey(seed)), {
+    path: ["seeds"],
+    error: "must not repeat a seed",
+  })
+  .refine(
+    ({ judgment, seeds }) =>
+      seeds.every(
+        seed =>
+          seed.mutationIndexes.every(index => index < judgment.mutations.length) &&
+          seed.reviewIndexes.every(index => index < judgment.reviews.length),
+      ),
+    { path: ["seeds"], error: "must point at outputs of this judgment" },
+  )
+export type RecordedJudgment = z.infer<typeof RecordedJudgment>
+
+// `callId` joins the start and end of one physical call. Calls of one run may interleave.
+// Inputs and outputs hold Source references instead of bytes, and never secrets or private reasoning.
+export const TRACE_EVENT_DATA = {
+  [TraceEventName.RunStarted]: z.strictObject({ invocation: InvocationContext }),
+  [TraceEventName.CallStarted]: z.strictObject({ callId: Id, operation: Text, input: JsonValue }),
+  [TraceEventName.CallEnded]: z.strictObject({
+    callId: Id,
+    output: JsonValue.nullable(),
+    failure: OperationFailure.nullable(),
+    model: ModelCharge.optional(),
+  }),
+  [TraceEventName.JudgmentRecorded]: RecordedJudgment,
+  [TraceEventName.RunEnded]: z.strictObject({
+    status: z.enum(RunStatus),
+    failure: OperationFailure.nullable(),
+  }),
+} as const satisfies Record<TraceEventName, z.ZodType>
+export type TraceEventData<N extends TraceEventName> = z.infer<(typeof TRACE_EVENT_DATA)[N]>
+
+// Bound to one run. It assigns the sequence and the timestamp, and resolves once the event is durable.
+export interface TraceRecorder {
+  record<N extends TraceEventName>(event: {
+    name: N
+    data: TraceEventData<N>
+    links?: TraceRef[]
+  }): Promise<TraceRef>
+}
+
+// Instrumentation wraps a port so that a role gets the recorded snapshot's reference with each result.
+export type Traced<T> = { result: T; trace: TraceRef }
+export type TracedCognitiveRead = {
+  [M in keyof CognitiveRead]: (
+    ...args: Parameters<CognitiveRead[M]>
+  ) => Promise<Traced<Awaited<ReturnType<CognitiveRead[M]>>>>
+}
+
+export const TraceTarget = z.union([
+  z.strictObject({ reviewId: Id }),
+  z.strictObject({ belief: BeliefRef }),
+  z.strictObject({ runId: Id }),
+])
+export type TraceTarget = z.infer<typeof TraceTarget>
+
+export const UnavailableReason = { Missing: "missing", Restricted: "restricted" } as const
+export type UnavailableReason = ValueOf<typeof UnavailableReason>
+
+// Recorded facts only. Anything that was referenced but not returned is listed in `unavailable`.
+export const TraceResolution = z.strictObject({
+  events: z.array(TraceEvent),
+  beliefs: z.array(Belief),
+  sources: z.array(Source),
+  commits: z.array(Commit),
+  reviews: z.array(Review),
+  unavailable: z.array(
+    z.strictObject({
+      reference: z.union([TraceTarget, TraceRef, SourceRef]),
+      reason: z.enum(UnavailableReason),
+    }),
+  ),
+})
+export type TraceResolution = z.infer<typeof TraceResolution>
+
+// An event needs the access labels of the run that recorded it. Beliefs and Sources keep their own rule.
+export interface TraceReader {
+  resolve(target: TraceTarget, authorization: AuthorizationContext): Promise<TraceResolution>
+  // Recovers the decision of an interrupted attempt without another model call.
+  findJudgment(
+    operationId: Id,
+    authorization: AuthorizationContext,
+  ): Promise<{ trace: TraceRef; recorded: RecordedJudgment } | null>
+}

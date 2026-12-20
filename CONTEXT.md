@@ -20,7 +20,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Revision.** One immutable version of a Belief. A reference to an exact revision is written `B-014@2`. Records of past analysis keep the revision they used. (§2.4)
 
-**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. Not a second cognitive model; only Lifecycle commits it.
+**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. It is Open or Held, never Retired. Not a second cognitive model; only Lifecycle commits it.
 
 **Reference.** Embedded value object, not a persistent entity: BeliefRef identifies an exact Belief revision; SourceRef identifies an immutable source snapshot with optional internal locator. A shorthand like `B-014@2` is a display representation, not a moving head. No generic relation model is required.
 
@@ -29,6 +29,8 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 **Confidence.** A coarse support level (Low / Medium / High). Not a calibrated probability, and not the same as importance. (§2.4)
 
 **Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot rather than a Source revision; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
+
+**Access label.** Names one audience. A Source carries the label it was captured under, and a Belief needs the labels of every Source it rests on. Not the same as `scope`, which limits a claim. (§2.5, §10.2)
 
 **Belief Space.** The logical store of all Beliefs, their revisions and their source references. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 
@@ -80,7 +82,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 
-**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner-approved-executable-contracts-pending).
+**Composition Root.** Explicit construction and injection of application-scoped dependencies; per-call resources use factories and are released by their owner. **Unit of Work.** Thin persistence transaction boundary, not a Run scope. See [Architecture](docs/architecture.md#runtime-and-runner).
 
 **Cluster.** A temporary grouping of related Beliefs. Means "worth checking together", not conflict, entailment or cause. (§3.2)
 
