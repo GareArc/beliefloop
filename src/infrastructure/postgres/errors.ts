@@ -29,8 +29,8 @@ const CODE_BY_CLASS: Readonly<Record<string, OperationErrorCode>> = {
 // The original error is dropped on purpose. Drizzle's message holds the bound values, and PostgreSQL's message and
 // detail can hold stored values, user names and hosts. Errors that did not come from the database pass unchanged.
 export function translateDatabaseError(error: unknown): unknown {
-  if (error instanceof OperationError) return error
   const reported = error instanceof DrizzleQueryError ? error.cause : error
+  if (reported instanceof OperationError) return reported
   if (reported instanceof SQL.PostgresError) return fromPostgres(reported)
   if (error instanceof DrizzleQueryError || error instanceof SQL.SQLError || error instanceof AggregateError) {
     return new DatabaseError(OperationErrorCode.Unavailable, "The database call failed for an unrecognized reason")
