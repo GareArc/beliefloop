@@ -69,8 +69,8 @@ const revising = (target: BeliefRef, claim: string): Mutation => ({
 })
 
 // Runs the work while its own pool has no other user, and closes the pool.
-async function withDatabase<T>(url: string, work: (database: Database) => Promise<T>): Promise<T> {
-  const database = openDatabase(url)
+async function withDatabase<T>(url: string, work: (database: Database) => Promise<T>, callLimitMs?: number): Promise<T> {
+  const database = openDatabase(url, callLimitMs)
   try {
     return await work(database)
   } finally {
@@ -173,10 +173,13 @@ test("a writer that waited records the time at which its turn came", async () =>
 })
 
 describe("a commit whose answer is lost", () => {
-  async function through<T>(work: (remote: CognitiveCore, proxy: Awaited<ReturnType<typeof startProxy>>) => Promise<T>) {
+  async function through<T>(
+    work: (remote: CognitiveCore, proxy: Awaited<ReturnType<typeof startProxy>>) => Promise<T>,
+    callLimitMs?: number,
+  ) {
     const proxy = await startProxy(migrated.url)
     try {
-      return await withDatabase(proxy.url, database => work(createStoredCore(database), proxy))
+      return await withDatabase(proxy.url, database => work(createStoredCore(database), proxy), callLimitMs)
     } finally {
       proxy.stop()
     }
@@ -202,6 +205,23 @@ describe("a commit whose answer is lost", () => {
     })
     expect(await core.findCommit("op-1")).toEqual(ok(retried))
     expect((await core.read({ after: 0, limit: 10 })).map(({ commit }) => commit)).toEqual([retried])
+  }, LOST_CONNECTION_TIMEOUT_MS)
+
+  // PostgreSQL never hears of the commit or of the closed connection, so the transaction holds the counter lock.
+  test("is unavailable when the network goes silent, and the lock does not outlive the limit", async () => {
+    const retried = await through(async (remote, proxy) => {
+      proxy.break(Cut.Silence, COMMIT)
+      expect(await remote.commit(batch(), PROVIDER)).toEqual({
+        status: MutationStatus.Unavailable,
+        reason: "The database did not answer in time. A write may have happened.",
+      })
+      const sources = [prepared("S-2", "visibility: public\n")]
+      const healthy = batch({ operation_id: "healthy", sources, mutations: [create({ basis: citing("S-2") })] })
+      expect(committed(await core.commit(healthy, PROVIDER)).watermark).toBe(1)
+      proxy.repair()
+      return committed(await remote.commit(batch(), PROVIDER))
+    }, 1_000)
+    expect((await core.read({ after: 1, limit: 10 })).map(({ commit }) => commit)).toEqual([retried])
   }, LOST_CONNECTION_TIMEOUT_MS)
 
   test("is recovered even after another writer moved its target", async () => {
