@@ -2,6 +2,7 @@ import { SQL } from "bun"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/bun-sql"
 import { migrate } from "drizzle-orm/bun-sql/migrator"
+import { createConnectionSlots } from "./connection-slots"
 import { type Queries, runTransaction } from "./transaction"
 
 export const POOL_SIZE = 10
@@ -25,9 +26,10 @@ export type DatabaseReadiness = {
 
 export function openDatabase(url: string): Database {
   const client = new SQL(url, { max: POOL_SIZE, connectionTimeout: CONNECT_TIMEOUT_SECONDS })
+  const slots = createConnectionSlots(client, POOL_SIZE)
   return {
-    db: drizzle({ client }),
-    transaction: work => runTransaction(client, work),
+    db: drizzle({ client: slots.client }),
+    transaction: work => slots.use(() => runTransaction(client, work)),
     close: () => client.close({ timeout: CLOSE_TIMEOUT_SECONDS }),
   }
 }
