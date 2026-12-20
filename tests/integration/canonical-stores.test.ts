@@ -240,6 +240,19 @@ describe("a write that fails", () => {
     expect(Bun.inspect(error)).not.toContain("secret")
   })
 
+  // Neither value passes through a schema that refuses such text, so these reach the check in the column itself.
+  test.each<[string, (transaction: WriteTransaction) => Promise<void>]>([
+    ["a media type", ({ sources }) => sources.add([prepared("S-3", "", { media_type: "text/plain;x=secret\u0000" })])],
+    ["a fingerprint", ({ log }) => log.append({ ...revision({ id: "B-2" }), requestFingerprint: "secret\ud800" })],
+  ])("refuses %s that cannot be stored exactly", async (_, write) => {
+    const error = await expectRejectedWithoutResidue(async transaction => {
+      await transaction.sources.add([prepared("S-2", "two")])
+      await write(transaction)
+    })
+    expect(error.toFailure()).toMatchObject({ code: OperationErrorCode.InvalidInput, retryable: false })
+    expect(error.message).toBe("Text contains a character that cannot be stored exactly")
+  })
+
   test("refuses a second commit in one transaction", async () => {
     await expectRejectedWithoutResidue(async ({ log }) => {
       await log.append(entry(2, [belief({ id: "B-2" })]))

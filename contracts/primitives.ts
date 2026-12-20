@@ -2,10 +2,20 @@ import { z } from "zod"
 
 export type ValueOf<T> = T[keyof T]
 
-export const Id = z.string().regex(/^\S+$/, "must be a non-empty ID without whitespace")
+const NUL = "\u0000"
+
+// Text that every store and encoding returns unchanged. NUL and unpaired surrogates would be refused or replaced.
+export const isExactText = (text: string): boolean => !text.includes(NUL) && text.isWellFormed()
+const EXACT_TEXT = "must not contain NUL or an unpaired surrogate"
+
+// A refinement stays out of JSON Schema, where a vendor may refuse a pattern for it.
+export const Id = z
+  .string()
+  .regex(/^\S+$/, "must be a non-empty ID without whitespace")
+  .refine(isExactText, EXACT_TEXT)
 export type Id = z.infer<typeof Id>
 
-export const Text = z.string().regex(/\S/, "must not be blank")
+export const Text = z.string().regex(/\S/, "must not be blank").refine(isExactText, EXACT_TEXT)
 export type Text = z.infer<typeof Text>
 
 // Exactly what Date.toISOString() produces, so one instant has one spelling in request equality.
