@@ -16,7 +16,6 @@ async function start(): Promise<void> {
   const database = openDatabase(config.databaseUrl)
   const app = createHttpApp(() => probeDatabase(database.db))
   const server = Bun.serve({ hostname: config.host, port: config.port, fetch: app.fetch })
-  log("listening", { host: config.host, port: server.port })
 
   let stopping = false
   const stop = async (signal: string) => {
@@ -30,6 +29,8 @@ async function start(): Promise<void> {
   }
   process.on("SIGTERM", stop)
   process.on("SIGINT", stop)
+  // Last, because whoever waits for this line may stop the process right after it.
+  log("listening", { host: config.host, port: server.port })
 }
 
 // Exit explicitly: Bun SQL keeps the process alive after a connection attempt times out.
