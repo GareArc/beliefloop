@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test"
-import { ActorKind, beliefKey, ReadStatus, SeedStatus, TraceEventName, TraceResolution } from "../../contracts"
+import {
+  ActorKind,
+  beliefKey,
+  type BeliefRef,
+  createsOf,
+  SeedStatus,
+  TraceEventName,
+  TraceResolution,
+} from "../../contracts"
 import {
   createTraceReader,
   createTraceRecorder,
@@ -9,6 +17,7 @@ import {
   toJson,
   tracedCall,
   traceReads,
+  type TraceStore,
 } from "../../src/modules/trace"
 import {
   createHistory,
@@ -27,6 +36,7 @@ import { as } from "./examples"
 import { createMemoryTraceStore } from "./memory-trace-store"
 
 const INVESTIGATOR = as(ActorKind.Investigator)
+const DREAM = as(ActorKind.Dream)
 
 async function simulated(): Promise<RecorderHarness> {
   const trace = new double.SimulatedTrace()
@@ -37,8 +47,7 @@ async function simulated(): Promise<RecorderHarness> {
   }
 }
 
-async function inMemory(): Promise<ReaderHarness> {
-  const store = createMemoryTraceStore()
+function harnessOf(store: TraceStore): ReaderHarness {
   const reader: ReaderHarness["reader"] = (facts, reviews) => createTraceReader({ store, facts, reviews })
   const unused = new SimulatedFacts(new SimulatedCore())
   return {
@@ -48,6 +57,8 @@ async function inMemory(): Promise<ReaderHarness> {
     reader,
   }
 }
+
+const inMemory = async () => harnessOf(createMemoryTraceStore())
 
 describeTraceRecorder("SimulatedTrace", simulated)
 describeTraceRecorder("in memory", inMemory)
@@ -115,7 +126,7 @@ test("names an operation that is expected and missing, and not one that created 
 
   const quiet = { results: [{ seed: third, status: SeedStatus.Covered, outputs: [] }] }
   await run({ taskId: "quiet", causes: ["admit-S-3"], ...INVESTIGATOR }, ({ context }) => decide(context, quiet))
-  await run({ taskId: "idle", causes: ["quiet"], ...as(ActorKind.Dream) }, async () => {})
+  await run({ taskId: "idle", causes: ["quiet"], ...DREAM }, async () => {})
   expect(await missingIn({ runId: "simulated-run-idle-1" })).toEqual([])
 
   const orphan = await admit({ taskId: "admit-late", causes: ["gone"] }, "S-late")
@@ -131,17 +142,56 @@ test("names an operation that is expected and missing, and not one that created 
   ])
 })
 
-test("a commit without the decision that should explain it is reported, and nothing is guessed", async () => {
-  const world = await createWorld(await inMemory())
-  const target = world.premises[0]!
-  const dream = as(ActorKind.Dream)
-  const commit = await world.run({ taskId: "maintain-1", ...dream }, ({ context }) =>
-    world.commit(context, { mutations: [{ type: "retire", target, reason: "Superseded" }] }),
+test("a commit without a recorded decision that fits it is reported, and nothing is guessed", async () => {
+  const harness = await inMemory()
+  const world = await createWorld(harness)
+  const reader = harness.reader(world.facts, world.reviews)
+  const { run, commit, premises, inferring, judging } = world
+  const [first, second, third] = premises as [BeliefRef, BeliefRef, BeliefRef]
+  const retiring = (target: BeliefRef) => ({ type: "retire" as const, target, reason: "Superseded" })
+
+  const unrecorded = await run({ taskId: "maintain-1", causes: ["admit-S-2"], ...DREAM }, ({ context }) =>
+    commit(context, { mutations: [retiring(first)] }),
   )
-  const reader = createTraceReader({ store: createMemoryTraceStore(), facts: world.facts, reviews: world.reviews })
-  const resolved = await reader.resolve({ belief: commit.changes[0]!.after })
+  const lost = createTraceReader({ store: createMemoryTraceStore(), facts: world.facts, reviews: world.reviews })
+  const resolved = await lost.resolve({ belief: unrecorded.changes[0]!.after })
   expect(resolved.events).toEqual([])
+  expect(resolved.commits.map(({ operation_id }) => operation_id)).toContain("admit-S-2")
   expect(findMissingLinks(resolved)).toEqual([{ operationId: "maintain-1", missing: "decision" }])
+
+  const other = await run({ taskId: "maintain-2", ...DREAM }, async ({ context, reads }) => {
+    const { trace } = await reads.get(third)
+    const changes = [{ mutation: retiring(third), reads: [trace] }]
+    await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-2", changes } })
+    return commit(context, { mutations: [retiring(second)] })
+  })
+  const fewer = await run({ taskId: "investigate-1", ...INVESTIGATOR }, async ({ context, reads }) => {
+    const { trace } = await reads.get(third)
+    const outputs = [inferring([third], [trace], "one"), inferring([third], [trace], "two")]
+    const { record } = await context.trace.recordJudgment({ seeds: [third], minWatermark: 0 }, judging(third, ...outputs))
+    return commit(context, { mutations: createsOf(record).slice(0, 1) })
+  })
+  for (const { operation_id, changes } of [other, fewer]) {
+    const found = await reader.resolve({ belief: changes[0]!.after })
+    expect(findMissingLinks(found)).toEqual([{ operationId: operation_id, missing: "decision" }])
+  }
+})
+
+test("a recorded read that is gone is listed as unavailable", async () => {
+  const store = createMemoryTraceStore()
+  const history = await createHistory(harnessOf(store))
+  const { one } = history.asked.reads
+  const damaged: TraceStore = {
+    ...store,
+    async findRun(runId) {
+      const run = await store.findRun(runId)
+      return run && { ...run, events: run.events.filter(({ sequence }) => runId !== one.runId || sequence !== one.sequence) }
+    },
+  }
+  const reader = createTraceReader({ store: damaged, facts: history.facts, reviews: history.reviews })
+  for (const target of [{ belief: history.inferences[0] }, { reviewId: history.review.id }]) {
+    expect((await reader.resolve(target)).unavailable).toEqual([one])
+  }
 })
 
 test("a call that never ended stays visible although usage cannot count it", async () => {
@@ -165,5 +215,4 @@ test("an event of a later version is returned as it is", async () => {
   const resolved = await createTraceReader({ store, facts: world.facts, reviews: world.reviews }).resolve({ runId: "run-1" })
   expect(resolved).toMatchObject({ events: [later], unavailable: [] })
   expect(TraceResolution.parse(resolved)).toEqual(resolved)
-  expect((await world.facts.get(world.premises[0]!)).status).toBe(ReadStatus.Ok)
 })

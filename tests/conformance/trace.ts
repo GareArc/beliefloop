@@ -479,6 +479,65 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       expect(keysOf(resolved)).toContain(beliefKey(review.target))
     })
 
+    test("a run shows the evidence of a decision without outputs, of a question about an old Belief and of a seed nobody cited", async () => {
+      const { reader, run, decide, judging, inferring, first, second, third, admit } = await arrange()
+      const seeds = [await admit({ taskId: "admit-4" }, "S-4"), await admit({ taskId: "admit-5" }, "S-5")] as const
+      const decided = await run({ taskId: "investigate-3", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const [one, two, three] = [await reads.get(first), await reads.get(second), await reads.get(third)]
+        const basisOn = (ref: BeliefRef) => ({ source_refs: [], premise_refs: [ref], reason: "It explains the difference" })
+        const question: JudgmentOutput = {
+          type: "review",
+          intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
+          basis: basisOn(second),
+          reads: [two.trace, three.trace],
+        }
+        return decide(context, {
+          results: [
+            { seed: seeds[0], status: SeedStatus.Covered, outputs: [], basis: basisOn(first), reads: [one.trace] },
+            { seed: seeds[1], status: SeedStatus.Covered, outputs: [question, ...judging(seeds[1], inferring([second], [two.trace])).results[0]!.outputs] },
+          ],
+        })
+      })
+      const created = decided.commit!.changes[0]!.after
+      const ofRun = await reader.resolve({ runId: decided.trace.runId })
+      expect(keysOf(ofRun)).toEqual(keys(...seeds, first, second, third, created))
+      expect(keysOf(await reader.resolve({ reviewId: decided.reviews[0]!.id }))).toEqual(keys(seeds[1], second, third))
+      expect(keysOf(await reader.resolve({ belief: created }))).toEqual(keys(seeds[1], second, created))
+    })
+
+    test("a question that was recorded but not published shows what it is about", async () => {
+      const { reader, run, first, second, third } = await arrange()
+      const { trace } = await run({ taskId: "investigate-3", ...INVESTIGATOR }, async ({ context, reads }) => {
+        const opened = [(await reads.get(second)).trace, (await reads.get(third)).trace]
+        const question: JudgmentOutput = {
+          type: "review",
+          intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
+          basis: { source_refs: [], premise_refs: [second], reason: "It says otherwise" },
+          reads: opened,
+        }
+        const results = [{ seed: first, status: SeedStatus.Covered, outputs: [question] }]
+        return context.trace.recordJudgment(unit(first), { results })
+      })
+      const resolved = await reader.resolve({ runId: trace.runId })
+      expect(keysOf(resolved)).toEqual(keys(first, second, third))
+      expect(resolved.reviews).toEqual([])
+    })
+
+    test("maintenance that was never written still shows what it wanted to change and why", async () => {
+      const { reader, run, first, second } = await arrange()
+      await run({ taskId: "maintain-1", ...DREAM }, async ({ context, reads }) => {
+        const { trace } = await reads.get(first)
+        const retire = { type: "retire" as const, target: first, reason: "Superseded" }
+        const basis = { source_refs: [], premise_refs: [second], reason: "It covers both" }
+        const create = { type: "create" as const, draft: draft({ kind: "inferred", basis }) }
+        const changes = [retire, create].map(mutation => ({ mutation, reads: [trace] }))
+        await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
+      })
+      const resolved = await reader.resolve({ runId: "simulated-run-maintain-1-1" })
+      expect(keysOf(resolved)).toEqual(keys(first, second))
+      expect(operationsIn(resolved)).toEqual(["admit-S-1", "admit-S-2"])
+    })
+
     test("ends on premises that form a cycle", async () => {
       const { reader, facts, first, second } = await arrange()
       for (const [ref, premise] of [[first, second], [second, first]] as const) {

@@ -25,7 +25,7 @@ function total(usages: (ModelUsage | null)[]): ModelUsage | null {
 export function usageOf(runId: Id, events: TraceEvent[]): RunUsage[] {
   const charges = new Map<Id, ModelCharge>()
   for (const { callId, model } of dataOf(events, TraceEventName.CallEnded)) {
-    if (model && !charges.has(callId)) charges.set(callId, model)
+    if (model) charges.set(callId, model)
   }
   return [...Map.groupBy(charges.values(), ({ model }) => model)].map(([model, calls]) => {
     const estimatedCost = sumKnown(calls.map(call => call.estimatedCost ?? null))
