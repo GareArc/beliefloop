@@ -73,7 +73,7 @@ describe("selection", () => {
       await overridden.generation(role).generate(request, context)
       const isInvestigator = role === ActorKind.Investigator
       expect(vendor.received.at(-1)!.body.model).toBe(isInvestigator ? "expert-1" : "deepseek-flash")
-      expect(started()[0].input.profile).toBe(isInvestigator ? "expert" : "standard")
+      expect(started()[0].model.profile).toBe(isInvestigator ? "expert" : "standard")
       expect(ended()[0].model.model).toBe(isInvestigator ? "acme/served" : "deepseek/served")
     }
   })

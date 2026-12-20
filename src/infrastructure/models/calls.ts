@@ -1,19 +1,22 @@
 import { APICallError, InvalidResponseDataError } from "ai"
+import { z } from "zod"
 import {
   type JsonValue,
+  type ModelAttempt,
   type ModelCharge,
   type ModelUsage,
   OperationError,
   OperationErrorCode,
-  type RunAllowance,
+  type RunScope,
+  Text,
   TraceEventName,
-  type TraceRecorder,
   type TraceRef,
 } from "../../../contracts"
 
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
 const MAX_RETRY_DELAY_MS = 5_000
+const HTTP_OK = 200
 
 // `transient` means that the same request may work a moment later, or after the wait that the provider asked for.
 export type Failure = { error: OperationError; transient: boolean; retryAfterMs?: number }
@@ -21,19 +24,28 @@ export type Failure = { error: OperationError; transient: boolean; retryAfterMs?
 // What one physical call brought back. A rejected answer keeps its output and its charge.
 export type Reply<T> = { output: JsonValue; charge: ModelCharge } & ({ value: T } | { failure: Failure })
 
-export type ModelCall<T> = {
+export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> & {
   operation: string
-  model: string
-  input: { [key: string]: JsonValue }
+  // Says whose `model` it is. Both together name the model in usage.
+  provider: string
+  input: JsonValue
   send: () => Promise<Reply<T>>
   // Reads the `usage` field of an answer that the SDK rejected.
   readUsage: (vendorUsage: unknown) => ModelUsage | null
-  signal?: AbortSignal
-  trace?: TraceRecorder
-  allowance?: RunAllowance
-}
+} & Partial<RunScope>
 
 export type Completed<T> = { value: T; charge: ModelCharge; trace?: TraceRef }
+
+// A vendor string that storage cannot hold exactly would cost the whole event, so check it before recording.
+export const isStorable = (text: string) => !text.includes("\0") && text.isWellFormed()
+
+// Padding is refused because it makes two different names look equal.
+export const ReportedName = Text.refine(name => name === name.trim() && isStorable(name), "must be a plain name")
+
+// The model that the provider says it ran, or the configured one if it gives no usable name.
+export function chargedModel({ provider, model }: { provider: string; model: string }, reported: unknown): string {
+  return `${provider}/${ReportedName.safeParse(reported).data ?? model}`
+}
 
 // A redirect could take the prompt to another host, and each hop would be a request that nobody counted.
 export const fetchWithoutRedirects: typeof fetch = Object.assign(
@@ -104,17 +116,17 @@ export async function callOnce<T>(
     throw new OperationError(OperationErrorCode.BudgetExhausted, "No model call or token is left in this run")
   }
   const callId = crypto.randomUUID()
-  await call.trace?.record({
-    name: TraceEventName.CallStarted,
-    data: { callId, operation: call.operation, input: { ...call.input, model: call.model, attempt } },
-  })
-  const reply = await call.send().catch(
-    (error: unknown): Reply<T> => ({
+  const { operation, input, profile, purpose } = call
+  const model = { model: `${call.provider}/${call.model}`, profile, attempt, purpose }
+  await call.trace?.record({ name: TraceEventName.CallStarted, data: { callId, operation, input, model } })
+  const reply = await call.send().catch((error: unknown): Reply<T> => {
+    const { usage, model: reported } = rejectedBody(error)
+    return {
       output: null,
-      charge: { model: call.model, usage: call.readUsage(reportedUsage(error)) },
+      charge: { model: chargedModel(call, reported), usage: call.readUsage(usage) },
       failure: classify(error, call.signal),
-    }),
-  )
+    }
+  })
   const { output, charge } = reply
   call.allowance?.recordUsage(charge.usage)
   const failure = "failure" in reply ? reply.failure : null
@@ -164,18 +176,19 @@ const FEATURE = /\b(tools|tool_choice|tool calling|function calling|response_for
 const UNSUPPORTED = /not support|n't support|unsupported|unavailable|not available/i
 const OUT_OF_CREDIT = /"insufficient_quota"/
 
-// The body of a rejected answer can hold anything, so only its counters leave this function.
-function reportedUsage(error: unknown): unknown {
-  let body: unknown
-  if (InvalidResponseDataError.isInstance(error)) body = error.data
-  if (APICallError.isInstance(error)) {
-    try {
-      body = JSON.parse(error.responseBody ?? "")
-    } catch {
-      return undefined
-    }
+// What an answer that the SDK rejected says about its cost. The rest of the body can hold anything and stays here.
+const RejectedBody = z.object({ usage: z.unknown(), model: z.unknown() }).partial().catch({})
+
+function rejectedBody(error: unknown): z.infer<typeof RejectedBody> {
+  if (InvalidResponseDataError.isInstance(error)) return RejectedBody.parse(error.data)
+  if (!APICallError.isInstance(error)) return {}
+  try {
+    const { usage, model } = RejectedBody.parse(JSON.parse(error.responseBody ?? ""))
+    // An error response ran no model, and it may echo anything.
+    return error.statusCode === HTTP_OK ? { usage, model } : { usage }
+  } catch {
+    return {}
   }
-  return (body as { usage?: unknown } | null | undefined)?.usage
 }
 
 // Only fixed text leaves this function. A vendor error can hold headers, URLs and bodies, so it is not even a `cause`.

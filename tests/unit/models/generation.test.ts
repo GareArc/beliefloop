@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, OperationError, OperationErrorCode } from "../../../contracts"
+import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "../../../contracts"
 import { normalizeUsage } from "../../../src/infrastructure/models/usage"
 import { ScriptedModel } from "../../doubles/model"
 import { accepted, CHARGED, completion, execution, fakeVendor, LOOKUP, models, request, SECRET, slow, status, USAGE } from "./support"
@@ -31,8 +31,10 @@ describe.each(ADAPTERS)("%s", (_, model) => {
     expect(started()).toHaveLength(1)
     expect(started()[0]).toMatchObject({
       operation: "model.generate",
-      input: { ...recorded, attempt: 1, outputSchema: { required: ["answer"] } },
+      input: { ...recorded, outputSchema: { required: ["answer"] } },
+      model: { attempt: 1, purpose: null },
     })
+    for (const key of ["profile", "model", "attempt", "purpose"]) expect(started()[0].input).not.toHaveProperty(key)
     expect(ended()).toEqual([
       {
         callId: started()[0].callId,
@@ -76,6 +78,8 @@ describe.each(ADAPTERS)("%s", (_, model) => {
     ["announced but absent tool calls", completion({ content: "" }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
     ["an unknown tool", completion({ tool_calls: [toolCall("{}", "rm")] }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
     ["unreadable arguments", completion({ tool_calls: [toolCall("{bad")] }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
+    ["a call ID with NUL", completion({ tool_calls: [toolCall("{}", "lookup", "c\u0000")] }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
+    ["a call ID with an unpaired surrogate", completion({ tool_calls: [toolCall("{}", "lookup", "c\ud800")] }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
     ["repeated call IDs", completion({ tool_calls: [toolCall(), toolCall()] }, "tool_calls", USAGE), OperationErrorCode.MalformedOutput],
   ])("rejects %s after one call, and keeps the answer and its usage", async (_, reply, code) => {
     const { context, ended } = execution()
@@ -153,6 +157,46 @@ test("a caller sees the same result, events and allowance from the double and fr
   expect(await observe(gateway)).toEqual(await observe(new ScriptedModel([{ output: { answer: "yes" }, usage: CHARGED }])))
 })
 
+test("planning, judgment and an unstated purpose stay apart on the same model, retries included", async () => {
+  const { context, started, ended } = execution()
+  vendor.reply(status(503), accepted(), accepted(), accepted())
+  for (const purpose of [ModelPurpose.Planning, ModelPurpose.Judgment, undefined]) {
+    await gateway.generate({ ...request, purpose }, context)
+  }
+  const call = { model: "deepseek/deepseek-flash", profile: "standard" }
+  expect(started().map(({ model }) => model)).toEqual([
+    { ...call, attempt: 1, purpose: "planning" },
+    { ...call, attempt: 2, purpose: "planning" },
+    { ...call, attempt: 1, purpose: "judgment" },
+    { ...call, attempt: 1, purpose: null },
+  ])
+  const ids = started().map(({ callId }) => callId)
+  expect(new Set(ids).size).toBe(4)
+  expect(ended().map(({ callId }) => callId)).toEqual(ids)
+  expect(ended().every(({ model }) => !("estimatedCost" in model))).toBe(true)
+})
+
+test.each([
+  ["a blank name", "  "],
+  ["a padded name", " served "],
+  ["NUL", "served\u0000"],
+  ["an unpaired surrogate", "served\ud800"],
+])("%s from the provider costs neither the answer nor its record", async (_, model) => {
+  const { context, ended } = execution()
+  vendor.reply(() => Response.json({ model, choices: [{ message: { content: '{"answer":"yes"}' }, finish_reason: "stop" }], usage: USAGE }))
+  expect(await gateway.generate(request, context)).toMatchObject({ type: "output", usage: CHARGED })
+  expect(ended()[0].model).toEqual({ model: "deepseek/deepseek-flash", usage: CHARGED })
+})
+
+test("an answer that the SDK rejects still names the model that ran, and an error response does not", async () => {
+  for (const [code, expected] of [[200, "deepseek/served"], [400, "deepseek/deepseek-flash"]] as const) {
+    const { context, ended } = execution()
+    vendor.reply(status(code, { model: "served", error: { message: "no" } }))
+    await gateway.generate(request, context).catch(() => {})
+    expect(ended()[0].model.model).toBe(expected)
+  }
+})
+
 test("a vendor refusal is a refusal", async () => {
   vendor.reply(completion({ content: null, refusal: "I cannot help" }, "stop"))
   const refused = ADAPTERS[1][1].generate(request, execution().context)
@@ -193,7 +237,7 @@ describe("failed calls", () => {
     const { context, started, ended } = execution()
     vendor.reply(status(503), accepted())
     expect(await gateway.generate(request, context)).toMatchObject({ type: "output", trace: { sequence: 3 } })
-    expect(started().map(({ input }) => input.attempt)).toEqual([1, 2])
+    expect(started().map(({ model }) => model.attempt)).toEqual([1, 2])
     expect(new Set(started().map(({ callId }) => callId)).size).toBe(2)
     expect(ended().map(({ callId }) => callId)).toEqual(started().map(({ callId }) => callId))
     expect(ended().map(({ failure, model }) => [failure?.code ?? null, model.usage])).toEqual([

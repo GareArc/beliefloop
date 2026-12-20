@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { ActorKind, type ExecutionContext, OperationError, OperationErrorCode, TraceEventName } from "../../../contracts"
 import { CallSlots } from "../../../src/infrastructure/models/calls"
-import { accepted, completion, CHARGED, execution, fakeVendor, models, request, slow, status, USAGE } from "./support"
+import { accepted, completion, CHARGED, either, execution, fakeVendor, models, OUTSIDE_RUN, request, slow, status, USAGE } from "./support"
 
 const vendor = fakeVendor()
 const shared = fakeVendor()
@@ -68,12 +68,10 @@ describe("call slots", () => {
 
   test("remote embeddings share the slots with generation", async () => {
     const bound = models(shared.url, { concurrentCalls: 1 })
-    const either = slow(20, received =>
-      received.url.endsWith("/embeddings") ? Response.json({ data: [{ embedding: [1, 0] }] }) : accepted()(received),
-    )
-    shared.reply(either, either, either)
+    const reply = slow(20, either({ data: [{ embedding: [1, 0] }] }))
+    shared.reply(reply, reply, reply)
     const generate = () => bound.generation(ActorKind.Dream).generate(request, execution().context)
-    await Promise.all([generate(), bound.embedding.embed(["a"]), generate()])
+    await Promise.all([generate(), bound.embedding.embed(["a"], OUTSIDE_RUN), generate()])
     expect(shared.peak()).toBe(1)
   })
 

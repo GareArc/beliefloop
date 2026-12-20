@@ -37,6 +37,7 @@ export function fakeVendor() {
   }
 }
 
+export const OUTSIDE_RUN = { outsideRun: true } as const
 export const USAGE = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }
 export const CHARGED = {
   inputTokens: 10,
@@ -51,6 +52,9 @@ export function completion(message: object, finish_reason: string | null = "stop
     Response.json({ model: "served", choices: [{ message: { role: "assistant", ...message }, finish_reason }], usage })
 }
 export const accepted = (usage: object | undefined = USAGE) => completion({ content: '{"answer":"yes"}' }, "stop", usage)
+// A vendor that answers both kinds of request, for tests where either may arrive first.
+export const either = (embedding: object): Reply => received =>
+  received.url.endsWith("/embeddings") ? Response.json(embedding) : accepted()(received)
 export const status = (code: number, body: unknown = {}, headers: Record<string, string> = {}): Reply =>
   () => Response.json(body, { status: code, headers })
 export const slow = (ms: number, reply: Reply): Reply => async request => {

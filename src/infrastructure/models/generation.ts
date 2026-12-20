@@ -25,9 +25,10 @@ import {
 import {
   type CallSlots,
   callWithRetries,
+  chargedModel,
   type Failure,
   fetchWithoutRedirects as fetch,
-  type ModelCall,
+  isStorable,
   type Reply,
   throwIfStopped,
 } from "./calls"
@@ -59,9 +60,11 @@ export function createGenerationGateway(profile: GenerationProfile, apiKey: stri
       const prepared = prepare(request, profile)
       const send = () => ask(model, profile, request, prepared, context.signal)
       const { trace, signal, allowance } = context
-      const call = { operation: "model.generate", model: `${profile.provider}/${profile.model}`, input: prepared.input }
-      const options = { readUsage: normalizeUsage, trace, signal, allowance }
-      const completed = await callWithRetries<Answer<T>>(slots, { ...call, send, ...options })
+      const { provider, model: name } = profile
+      const call = { operation: "model.generate", provider, model: name, profile: profile.name, input: prepared.input }
+      const purpose = request.purpose ?? null
+      const options = { purpose, send, readUsage: normalizeUsage, trace, signal, allowance }
+      const completed = await callWithRetries<Answer<T>>(slots, { ...call, ...options })
       return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }
     },
   }
@@ -75,7 +78,7 @@ function createModel(profile: GenerationProfile, apiKey: string): SdkModel {
   return createOpenAICompatible({ name, apiKey, baseURL, fetch, supportsStructuredOutputs: true })(model)
 }
 
-type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: ModelCall<never>["input"] }
+type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: JsonValue }
 
 // Everything that can be wrong with a request is found here, before it takes a call or leaves a trace.
 function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): Prepared {
@@ -92,7 +95,7 @@ function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): 
     throw invalid(`The request has ${size} bytes and the profile allows ${profile.maxRequestBytes}`)
   }
   const traced = messages.map(message => ({ ...message, providerState: undefined }))
-  const input = { profile: profile.name, instructions, messages: traced, tools, outputSchema, maxOutputTokens }
+  const input = { instructions, messages: traced, tools, outputSchema, maxOutputTokens }
   return { messages: sdkMessages, outputSchema, input: JSON.parse(JSON.stringify(input)) }
 }
 
@@ -186,7 +189,7 @@ async function ask<T>(
   return {
     output: toTraceJson({ finishReason: answer.rawFinishReason ?? null, content: answer.text, toolCalls }),
     charge: {
-      model: `${profile.provider}/${answer.response.modelId.trim() || profile.model}`,
+      model: chargedModel(profile, answer.response.modelId),
       usage: normalizeUsage(answer.usage.raw),
     },
     ...read(answer, output),
@@ -238,7 +241,9 @@ function readToolCalls(answer: SdkAnswer): { value: Answer<never> } | { failure:
   const toolCalls: ToolCall[] = []
   for (const { toolCallId, toolName, input, invalid } of answer.toolCalls) {
     const call = ToolCall.safeParse({ id: toolCallId, name: toolName, input })
-    if (invalid || !call.success) return malformed("The answer calls an unknown tool or has unreadable arguments")
+    if (invalid || !call.success || !isStorable(toolCallId)) {
+      return malformed("The answer calls an unknown tool or has unreadable arguments")
+    }
     toolCalls.push(call.data)
   }
   if (hasDuplicates(toolCalls, call => call.id)) return malformed("Two tool calls have the same ID")

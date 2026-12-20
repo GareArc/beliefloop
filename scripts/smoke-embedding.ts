@@ -7,9 +7,9 @@ const TOLERANCE = 1e-5
 const config = parseModelConfig(await Bun.file(new URL("../models.yaml", import.meta.url)).text())
 const { embedding, close } = createModels(config, process.env)
 const startedAt = performance.now()
-const [alone] = (await embedding.embed([TEXTS[0]!])).vectors
+const [alone] = (await embedding.embed([TEXTS[0]!], { outsideRun: true })).vectors
 const firstAt = performance.now()
-const { vectors } = await embedding.embed(TEXTS)
+const { vectors } = await embedding.embed(TEXTS, { outsideRun: true })
 const embeddedAt = performance.now()
 await close()
 

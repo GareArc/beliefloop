@@ -1,7 +1,7 @@
 // Calls the default generation profile of models.yaml for real: a tool call, a structured answer and usage.
 // Costs two small model calls. Exits with 2, not with success, if the key is not set. Never runs in CI.
 import { z } from "zod"
-import { ActorKind, type ModelMessage, OperationError } from "../contracts"
+import { ActorKind, type ModelMessage, ModelPurpose, OperationError } from "../contracts"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { SimulatedTrace, simulatedExecution } from "../tests/doubles/execution"
 
@@ -45,12 +45,15 @@ const question: ModelMessage = { role: "user", content: "What is the release cod
 
 try {
   const gateway = generation(ActorKind.Investigator)
-  const first = await gateway.generate({ ...request, messages: [question] }, context)
+  const first = await gateway.generate({ ...request, purpose: ModelPurpose.Planning, messages: [question] }, context)
   const calls = first.type === "tool_calls" ? first.message.toolCalls : []
   const results = calls.map(({ id }): ModelMessage => ({ role: "tool", toolCallId: id, content: { code } }))
   const second =
     first.type === "tool_calls"
-      ? await gateway.generate({ ...request, messages: [question, first.message, ...results] }, context)
+      ? await gateway.generate(
+          { ...request, purpose: ModelPurpose.Judgment, messages: [question, first.message, ...results] },
+          context,
+        )
       : null
   const checks = {
     toolCall: calls.length > 0 && calls.every(call => call.name === "read_release_code"),
@@ -58,8 +61,8 @@ try {
     usage: first.usage !== null && second !== null && second.usage !== null,
   }
   const valid = Object.values(checks).every(Boolean)
-  const model = trace.events.map(event => (event.data as { model?: unknown }).model).filter(Boolean)
-  console.log(JSON.stringify({ valid, ...checks, calls: model }))
+  const evidence = trace.events.map(({ name, data }) => ({ name, model: (data as { model?: unknown }).model }))
+  console.log(JSON.stringify({ valid, ...checks, evidence }))
   process.exit(valid ? 0 : 1)
 } catch (error) {
   if (!(error instanceof OperationError)) throw error
