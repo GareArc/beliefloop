@@ -8,7 +8,7 @@ Agree on shared schemas, a sanitized scenario and contract-compatible test doubl
 
 | Module | Start independently with | First real integration |
 |---|---|---|
-| [M1 Cognitive Core](#m1-cognitive-core) | SQLite, binary capture and competing writers | M2 admission and M3 ordered replay |
+| [M1 Cognitive Core](#m1-cognitive-core) | PostgreSQL, binary capture and competing writers | M2 admission and M3 ordered replay |
 | [M2 Ingestion](#m2-ingestion) | Recorded PR, document and reply, fake Gateway and Lifecycle | M1 writes, M7 model calls, M6 answers |
 | [M3 Memory & Read](#m3-memory-and-read) | Snapshot and commit stream, delayed test index | M1 history and M4 retrieval |
 | [M4 Investigator](#m4-investigator) | Fixture reads, real model, recording writer | M3 search, M1 commit, M8 trace, M6 Review |
@@ -26,7 +26,7 @@ Every module must run independently through the same public service entry used b
 - Round-trip all three kinds and arbitrary captured bytes. Reject missing, unauthorized and cyclic evidence. Revise and retire, then fetch the original exact revision and its bytes.
 - Inject failure after capture and after a revision. Verify no orphan, head advance, deduplication entry or log change. Successful batches return one ordered commit.
 - Race two edits against one head. One wins and one reports conflict. A changed historical premise alone cannot veto a write. Repeat an operation and recover the original result. Change its payload and observe rejection.
-- Run the same consistency suite against SQLite and one production database adapter.
+- Run the consistency suite against a freshly migrated PostgreSQL database with independent connections. Fakes may isolate consumers but cannot verify locks or rollback.
 
 ## M2 Ingestion
 
@@ -44,6 +44,7 @@ Every module must run independently through the same public service entry used b
 - Use one real index plus a lagging adapter. From a community change retrieve related enterprise behavior and the shared contract, or expose the actual coverage gap.
 - Merge duplicate exact refs while retaining individual ranks, native results and readiness. Reject unresolvable hits. The caller uses one search entry.
 - Replay duplicate commits, interrupt sync and restart without advancing past a failed commit. A required lag defers or triggers explicit bounded fallback. Optional lag stays visible without blocking.
+- Advance core and cluster independently during one investigation. Verify each recorded read retains its own progress and exact revisions on replay.
 - Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
 
 ## M4 Investigator
@@ -55,6 +56,7 @@ Every module must run independently through the same public service entry used b
 - Show no finding, a silent inference, a board question and an urgent notification. Missing coverage remains unknown. Do not label a policy difference a defect without support.
 - Produce two outputs with different adopted premises. Resolve their distinct read bindings and exact targets. Reject invalid intent indices before writing.
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
+- If [Skeptic](architecture.md#optional-skeptic-policy) is enabled, test a valid board question, an unsupported claim, an unpaired create and an attempted notification. Reject invalid outputs before writing. A tick must drain without scheduling itself.
 
 ## M5 Dream
 
