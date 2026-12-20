@@ -172,6 +172,8 @@ describe("an outage", () => {
     expect(tasks).toHaveLength(1)
     const { taskId, attempts } = tasks[0]!
     expect(attempts).toBeLessThanOrEqual(2)
+    // The cursor moved with the tasks. Without that, every later flush would fail on tasks that exist already.
+    expect(await direct.cursor()).toBeGreaterThanOrEqual(1)
     expect(await direct.commits()).toHaveLength(2)
     expect(await direct.core.findCommit(taskId)).toMatchObject({ status: ReadStatus.Ok })
     expect(await desk.findByOperation(taskId)).toMatchObject({ value: { length: 1 } })
