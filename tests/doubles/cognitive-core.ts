@@ -115,7 +115,7 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     for (const [index, { source, bytes }] of (batch.sources ?? []).entries()) {
       if (sources.has(source.id)) throw invalid("snapshot ID already exists", "sources", index)
       if (contentHash(bytes) !== source.content_hash) throw invalid("hash does not match the bytes", "sources", index)
-      sources.set(source.id, { source, bytes: bytes.slice() })
+      sources.set(source.id, { source, bytes: new Uint8Array(bytes) })
     }
 
     this.checkTargets(batch)
@@ -203,7 +203,7 @@ function locate({ source, bytes }: PreparedSource, ref: SourceRef): Uint8Array |
   const range = parseLocator(ref.locator)
   if (!range || !source.media_type.startsWith("text/")) return null
   const ends = [...bytes.entries()].filter(([, byte]) => byte === LINE_FEED).map(([index]) => index)
-  if (ends.at(-1) !== bytes.length - 1) ends.push(bytes.length)
+  if (bytes.length > (ends.at(-1) ?? -1) + 1) ends.push(bytes.length)
   if (range.end > ends.length) return null
   const start = range.start === 1 ? 0 : ends[range.start - 2]! + 1
   return bytes.slice(start, ends[range.end - 1])

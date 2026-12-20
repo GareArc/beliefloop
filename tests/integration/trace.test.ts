@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, MutationStatus, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "../../contracts"
+import { ActorKind, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { createCognitiveCore } from "../../src/modules/cognitive-core"
 import { breakDownUsage, createTraceReader, explain } from "../../src/modules/trace"
-import type { CognitiveCore } from "../conformance/cognitive-core"
 import {
   createHistory,
   describeInstrumentation,
@@ -22,11 +22,12 @@ import { simulatedFacts } from "../doubles/canonical-facts"
 import { contentHash, SimulatedCore } from "../doubles/cognitive-core"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { traceHarness } from "../trace-harness"
+import { emptyBeliefSpace } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase } from "./support"
 
-// The trace and the canonical records are stored in real PostgreSQL. Reviews, replies, the index and the rules of
-// Lifecycle are simulated.
+// Lifecycle, the trace and the canonical records are real and stored in PostgreSQL. Reviews, replies and the index are
+// simulated.
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 
 beforeAll(async () => {
@@ -43,40 +44,18 @@ const started = (callId: string) => ({
   data: { callId, operation: "test", input: { text: "nul \u0000" } },
 })
 
-// SIMULATED rules, real records: the double decides what a commit becomes, and the stores of M1 write and read it.
-function storedCore(stores: ReturnType<typeof createCanonicalStores>): CognitiveCore {
-  const rules = new SimulatedCore()
-  return {
-    async commit(batch, context) {
-      const result = await rules.commit(batch, context)
-      if (result.status !== MutationStatus.Committed) return result
-      const [entry] = await rules.read({ after: result.commit.watermark - 1, limit: 1 })
-      await stores.unitOfWork.write(async ({ sources, log }) => {
-        await sources.add(batch.sources ?? [])
-        await log.append({ ...entry!, requestFingerprint: "simulated" })
-      })
-      return result
-    },
-    findCommit: operationId => stores.log.findCommit(operationId),
-    get: ref => stores.beliefs.get(ref),
-    readSource: (ref, options) => rules.readSource(ref, options),
-    read: page => stores.log.read(page),
-    snapshot: () => stores.log.snapshot(),
-  }
-}
-
 function harnessOf(database: Database): ReaderHarness {
   const stores = createCanonicalStores(database)
   const lose: ReaderHarness["lose"] = async ({ runId, sequence }) => {
     await database.db.execute(sql`delete from trace_events where run_id = ${runId} and sequence = ${sequence}`)
   }
-  return { ...traceHarness(createPostgresTraceStore(database), lose), canonical: { core: storedCore(stores), facts: stores } }
+  return { ...traceHarness(createPostgresTraceStore(database), lose), canonical: { core: createCognitiveCore(stores), facts: stores } }
 }
 
 async function emptied(): Promise<ReaderHarness> {
   const { db } = migrated.database
-  await db.execute(sql`truncate trace_events, trace_runs, belief_heads, belief_revisions, commits, sources`)
-  await db.execute(sql`update belief_space set watermark = 0`)
+  await db.execute(sql`truncate trace_events, trace_runs`)
+  await emptyBeliefSpace(migrated.database)
   return harnessOf(migrated.database)
 }
 
