@@ -1,0 +1,60 @@
+import { SQL } from "bun"
+
+const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}/beliefloop`
+const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
+const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
+const START_TIMEOUT_MS = 15_000
+
+export async function administer(statement: string): Promise<void> {
+  const client = new SQL(ADMIN_URL, { max: 1 })
+  await client.unsafe(statement)
+  await client.close()
+}
+
+export async function createEmptyDatabase(): Promise<{ url: string; drop(): Promise<void> }> {
+  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`
+  await administer(`create database ${name}`)
+  const url = new URL(ADMIN_URL)
+  url.pathname = `/${name}`
+  return { url: url.href, drop: () => administer(`drop database if exists ${name} with (force)`) }
+}
+
+export function spawnApp(environment: Record<string, string>) {
+  const child = Bun.spawn([process.execPath, "src/main.ts"], {
+    cwd: REPOSITORY_ROOT,
+    env: { PATH: process.env.PATH ?? "", PORT: "0", ...environment },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  let output = ""
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder()
+    for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
+  }
+  const drained = Promise.all([collect(child.stdout), collect(child.stderr)])
+
+  const findEvent = (event: string) =>
+    output
+      .split("\n")
+      .filter(line => line.startsWith("{") && line.endsWith("}"))
+      .map(line => JSON.parse(line) as { event: string; port?: number })
+      .find(entry => entry.event === event)
+
+  return {
+    async waitUntilListening(): Promise<string> {
+      const deadline = Date.now() + START_TIMEOUT_MS
+      while (Date.now() < deadline && child.exitCode === null) {
+        const listening = findEvent("listening")
+        if (listening) return `http://127.0.0.1:${listening.port}`
+        await Bun.sleep(25)
+      }
+      throw new Error(`App did not start:\n${output}`)
+    },
+    async exit(signal?: NodeJS.Signals): Promise<{ code: number; output: string }> {
+      if (signal) child.kill(signal)
+      const code = await child.exited
+      await drained
+      return { code, output }
+    },
+  }
+}

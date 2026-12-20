@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Right now it holds the product rationale and agreed contract-first architecture; executable contracts and implementations are pending.**
+This repository is an internal Hackfest proof of concept. **Right now it holds the product rationale, the agreed contract-first architecture and a runnable foundation. Executable contracts and the cognitive modules are pending.**
 
 ## How it works
 
@@ -55,6 +55,8 @@ New to the project? Read these in order.
 3. **[AGENTS.md](AGENTS.md)**: how we work, for people and coding agents alike. Read it before your first change.
 
 Then pick a task from the GitHub issues.
+
+To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. No model credentials are needed. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
 
 <br>
 

@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.4; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. Executable contracts and code do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
+**Current status: POC product baseline v0.4; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Executable contracts and domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce permissions, budgets and reference checks in code, even when a Harness also describes them.
 
@@ -47,11 +47,18 @@ Skills in [.agents/skills/](.agents/skills/) cover each stage. Codex reads that 
 
 ## Build, test, verify
 
-| Command | What it checks |
-|---|---|
-| `python3 scripts/check_docs.py` | Relative doc links, CLAUDE.md imports, skill frontmatter, size budget of this file. |
+Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` first. No command needs model credentials.
 
-Product build and test commands do not exist yet. When code lands, provide one-command local startup, individual module execution, and an independently runnable acceptance fixture per module; see [Architecture](docs/architecture.md#independent-execution).
+| Command | What it does |
+|---|---|
+| `docker compose up --build --wait` | Starts PostgreSQL and the app. Returns once `http://127.0.0.1:3000/readyz` is ready. |
+| `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
+| `bun run check` | Typecheck, unit tests, build and document checks. Needs no database. |
+| `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
+| `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
+| `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
+
+Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 
 Verification has four levels: unit tests, contract tests, cognitive evals, integration scenarios. A task is done when its acceptance criteria pass with evidence you actually ran, not when the code compiles.
 
