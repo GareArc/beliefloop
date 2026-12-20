@@ -1,8 +1,10 @@
 import { SQL } from "bun"
 import { sql } from "drizzle-orm"
-import { drizzle, type BunSQLDatabase } from "drizzle-orm/bun-sql"
+import { drizzle } from "drizzle-orm/bun-sql"
 import { migrate } from "drizzle-orm/bun-sql/migrator"
+import { type Queries, runTransaction } from "./transaction"
 
+export const POOL_SIZE = 10
 const CONNECT_TIMEOUT_SECONDS = 5
 const CLOSE_TIMEOUT_SECONDS = 5
 const PROBE_TIMEOUT_MS = 2_000
@@ -10,7 +12,8 @@ const MIGRATION_LOCK_KEY = 7_203_114
 const REQUIRED_EXTENSIONS = ["vector", "pg_trgm"] as const
 
 export type Database = {
-  db: BunSQLDatabase
+  db: Queries
+  transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T>
   close(): Promise<void>
 }
 
@@ -21,9 +24,10 @@ export type DatabaseReadiness = {
 }
 
 export function openDatabase(url: string): Database {
-  const client = new SQL(url, { connectionTimeout: CONNECT_TIMEOUT_SECONDS })
+  const client = new SQL(url, { max: POOL_SIZE, connectionTimeout: CONNECT_TIMEOUT_SECONDS })
   return {
     db: drizzle({ client }),
+    transaction: work => runTransaction(client, work),
     close: () => client.close({ timeout: CLOSE_TIMEOUT_SECONDS }),
   }
 }
@@ -40,7 +44,7 @@ export async function migrateDatabase(url: string, migrationsFolder: string): Pr
   }
 }
 
-export async function probeDatabase(db: BunSQLDatabase): Promise<DatabaseReadiness> {
+export async function probeDatabase(db: Queries): Promise<DatabaseReadiness> {
   const installed = await readExtensions(db).catch(() => null)
   const extensions = Object.fromEntries(REQUIRED_EXTENSIONS.map(name => [name, installed?.get(name) ?? null]))
   return {
@@ -50,7 +54,7 @@ export async function probeDatabase(db: BunSQLDatabase): Promise<DatabaseReadine
   }
 }
 
-async function readExtensions(db: BunSQLDatabase): Promise<Map<string, string>> {
+async function readExtensions(db: Queries): Promise<Map<string, string>> {
   const query = db.execute<{ extname: string; extversion: string }>(sql`select extname, extversion from pg_extension`)
   const timeout = Bun.sleep(PROBE_TIMEOUT_MS).then(() => Promise.reject(new Error("Database probe timed out")))
   const rows = await Promise.race([query, timeout])

@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test tests/unit tests/contract",
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
+    "db:generate": "drizzle-kit generate",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
     "smoke:compose": "scripts/smoke-compose.sh",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@huggingface/transformers": "4.3.2",
     "@types/bun": "1.3.11",
+    "drizzle-kit": "0.31.11",
     "typescript": "7.1.2"
   }
 }
