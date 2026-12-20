@@ -56,6 +56,8 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; no mandatory audit. (§6.3, §8.2)
 
+**Skeptic.** Optional M4 role sampling existing cognition for unresolved questions. Board-only, no independent knowledge expansion. See [policy](docs/architecture.md#optional-skeptic-policy).
+
 **Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
 
 **Brief.** A disposable summary of selected Beliefs with references per claim. It may omit details. It has no authority as evidence and never enters Belief Space as a new observation.
@@ -84,9 +86,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Judgment and feedback
 
-**Judgment.** What one Investigator run concludes or asks. Recorded through its Trace and any Beliefs it proposes. Not a separate cognitive entity. (§10.1)
+**Judgment.** What one M4 run concludes or asks. Recorded through its Trace and any Beliefs it proposes. Not a separate cognitive entity. (§10.1)
 
-**Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending).
+**Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
 **Insight / Review.** A question or finding presented to a person, referencing Beliefs and a Trace. An output interaction, not a knowledge type. (§3.3, §6.4)
 
@@ -105,4 +107,3 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - "Learning" meaning model training. In this project it means persisted Belief change that later runs use.
 - "Delete" for ordinary Belief maintenance. Use "retire"; no hard delete in POC.
 - "Issue" as a new cognition type. Review Request is a workflow record; its cognitive content stays Beliefs.
-

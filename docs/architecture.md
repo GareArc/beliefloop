@@ -16,6 +16,7 @@
 | Runtime | Committed external deltas, optional Provider dispatch, scheduled/manual cognitive triggers | Batch, persistent dispatch, concurrency, retry and freshness policy |
 | Runner (inside Runtime) | Execution context and module operation | A single Run; cancellation, budget and execution instrumentation |
 | Investigator | Changed seeds, Cognitive Interface | Bounded discovery and mutation proposals; review-worthy findings |
+| Skeptic (optional M4 policy) | Small independent sample and related reads | Board questions only, through the same Judgment handoff |
 | Dream | Bounded incrementally changed seeds and Cognitive Interface | Independent Deduplicator / Curator / Synthesizer strategies; best-effort maintenance |
 | Distiller (optional) | Scoped Cognitive Interface reads | Rebuildable [Briefs](#distiller) for inspection and optional context |
 | Instrumentation | Actual calls, inputs, results and judgments | Immutable linked Run traces and recorded read snapshots |
@@ -25,9 +26,18 @@ Only Lifecycle writes canonical cognition; role modules use public ports, not an
 
 ## Engineering architecture and stack
 
-**Agreed:** TypeScript + Bun, pragmatic DDD, a modular monolith, contract-first development, replaceable persistence and SourceStore adapters. Use one deployable backend process with in-process capability calls and a composition root; the workbench can be served as static assets. Local/test SQLite must not constrain production persistence. Do not scaffold microservices, RPC, a plugin registry or a universal database framework.
+### Minimal ARD
 
-**Recommended, not yet validated:** PostgreSQL as the first production-grade persistence adapter, Zod as the schema source (derive TypeScript types and JSON Schema from it), Bun SQL or a thin adapter over the necessary drivers, Hono, an AI SDK/model gateway, React + Vite. Use database-backed SourceStore bytes for POC atomic admission (SQLite BLOB / PostgreSQL BYTEA); keep the port replaceable. Other storage adapters must preserve the same admission guarantee; object storage is deferred, not assumed transactional. Validate model tool calls, structured output, SQL transaction/concurrency behavior, typechecking, build/run on the target platform and local resource footprint before locking dependencies. No multi-runtime support requirement, no production-readiness claim.
+**POC target, not implementation evidence.** One TypeScript/Bun modular monolith and one PostgreSQL database with pgvector. Serve the built React/Vite workbench from the app via Hono (HTTP and SSE). Start both with Compose, run migrations before readiness and keep individual module entry points on the same composition root. No separate broker, graph server, Python service or agent server. Use one demo workspace with configured identities and server-side scope checks, including on streams and source reads.
+
+| Boundary | Implementation choice | Reason |
+|---|---|---|
+| Shared messages | Zod schemas in `contracts/`, derive TypeScript and model-facing JSON Schema | Validate untrusted input once per boundary without parallel editable types |
+| Persistence | Drizzle ORM over Bun SQL, Drizzle Kit migrations | Typed repositories with explicit SQL for locking, vector search and ordered replay |
+| Models | Vercel AI SDK Core behind M7, configurable DeepSeek adapter first | The role controls each step. No graph runtime or second orchestration layer |
+| Verification | Bun tests, TypeScript typecheck, real PostgreSQL integration fixtures | Exercise the same transaction and extension semantics locally and in CI |
+
+**Delivery order.** Start with user-supplied material through Text, replayable PR and Feedback Providers. No autonomous bootstrap crawler. Prove capture → search → judgment → Review → Answer → a different decision on a held-out change first. Then exercise maintenance, lag, recovery and provenance against [module acceptance](modules.md). This sequence leaves C1–C16 intact. Optional sampling, Brief injection and 3D rendering are outside the critical path.
 
 ### Module ownership and shared capabilities
 
@@ -49,7 +59,9 @@ Expose narrow functions/services via a public `index.ts` or equivalent. Modules 
 
 Define stores around domain needs (e.g. BeliefStore, DispatchStore, TraceStore, ReviewStore) rather than a universal CRUD or SQL abstraction. Lifecycle owns the validation and atomic commit boundary: new revisions, head updates, operation dedupe, workspace watermark and ordered outbox commit together, even if implemented behind several internal ports. State-dependent checks belong inside the transaction or an equivalent correct concurrency control boundary. Adapters may use database-specific SQL/migrations; do not force lowest-common-denominator search on memory projections. New source snapshots and their draft creates participate in the same short admission transaction, coordinated by Lifecycle. Existing source references remain immutable.
 
-Use SQLite for fast local runs and tests; run the same persistence contract suite against the selected production-grade adapter (recommended PostgreSQL) in integration/CI, especially expected-revision races, atomic rollback, dedupe, and ordered outbox replay. A green SQLite suite is not evidence of correct PostgreSQL concurrency. SourceStore is a logical port; a future filesystem/object-store adapter may retain IDs, but ordinary SQL rollback cannot remove external bytes. Do not adopt one for POC without an equivalent atomic publication/storage design. Keep unverified behavior marked as such.
+Use PostgreSQL only, including integration tests. Store immutable Source bytes as BYTEA in the admission transaction. Serialize short writes per workspace with a workspace row lock before checking operation identity and heads. This trades peak throughput for simple commit ordering. Keep external object storage deferred until it can meet the same rollback guarantee.
+
+Each bounded context owns its repository ports. Share transaction binding, conditional writes, pagination and error translation in infrastructure. Bind repositories to the same transaction through the Unit of Work. No global mutable session. Only Lifecycle exposes Belief writes, even to another module using the same database. Drizzle definitions own physical schema only. Generate and review migrations from rebased main, serialize conflicting migrations and test an empty database in CI. Never push ad hoc schema changes to a shared database.
 
 ## Cognitive Data Contract (agreed design, executable schema pending)
 
@@ -152,7 +164,7 @@ type Commit = {
 - Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on target conflict skip or reread and reconsider under a new ID; never force automatic semantic retries. Never silently rebase a semantic change. No hard delete or semantic arbitration.
 - Transaction adapter/Unit of Work obtains a connection, binds transaction-local repositories, commits or rolls back, and releases resources. This is a narrow persistence boundary, not an ORM change tracker or a new domain module.
 
-**Verification (C5,C13):** atomic rollback on any failed op, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind rejection, retire/revise semantics, persistence adapter parity.
+**Verification (C5,C13):** atomic rollback on any failed op, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind rejection, retire/revise semantics, PostgreSQL integration with competing connections.
 
 ## Cognitive Read Contract (approved; executable contract pending)
 
@@ -187,6 +199,14 @@ Search-capable projections implement an internal search port; the composition ro
 
 **Why.** Waiting for every index would let the slowest optional adapter stall unrelated investigations. Reading immediately could hide the very change that triggered the run. A required watermark protects that minimum while leaving callers responsible for disclosing incomplete coverage.
 
+
+### Hybrid Memory Projection
+
+One M3 adapter behind standard Search. Fuse lexical candidates (pg_trgm), exact cosine neighbors (pgvector) and reference neighbors (Graphology). Resolve embeddings through the [configured model profile](#model-profiles). Default to local CPU embeddings via Transformers.js, Xenova/multilingual-e5-small, quantized weights, 384 dimensions, mean pooling, normalization and the same `query: ` prefix for symmetric comparison. Persist a vector-space fingerprint covering backend, model revision, dimensions, pooling, normalization and preprocessing. Pin one profile for both indexing and query encoding. Reject incompatible vectors. On a fingerprint change, build a separate index, replay changes through the required watermark and switch query encoder and index together. Until ready use the prior compatible pair if permitted, otherwise report partial coverage or defer. A key rotation alone requires no rebuild. The pilot does not validate this Bun port or ranking parity.
+
+- **Core.** Stage embeddings outside transactions. Persist index updates and progress, then publish readiness only once the graph has applied the same contiguous prefix. During partial application expose the last complete view or mark unavailable. Rebuild the in-memory graph before advertising readiness after restart.
+- **Cluster.** Run Louvain periodically on a captured graph at W. Publish memberships and W together. Treat this as an optional capability with its own checkpoint in the existing result envelope. When included in a combined result, expose its W in `native_context` and disclose stale or missing coverage. Never report the core cursor as cluster progress.
+- **Live reads.** A unit at 100 may see core 102 and cluster 90, then core 106 and cluster 104. Record both calls. A required core at 99 must defer or use the bounded fallback. No run-wide snapshot, no premise freshness retry and no promise that a later run will repair a miss. Evidence binds to the exact revisions adopted, even when results move between calls.
 Consume Commit Log in watermark order; apply idempotently, advance continuous checkpoint only on success. Rebuild from a consistent canonical snapshot W plus replay after W. Never block all reads on optional projections. Runtime/reader bind required watermark and budget; the model cannot lower those constraints. If a required projection lags, defer or explicitly use a bounded canonical fallback. Optional lag is disclosed; absence is not proof; check actual heads and inspect exact refs. No claim of global snapshot or equal progress.
 
 **Verification (C3,C11,C14):** exact historical reads, source authorization, truthful readiness/coverage, native context and ref validation, ordered retry/checkpoint and rebuild, different lag rates, required versus optional freshness, bounded search. POC one real useful projection plus a minimal second capability/lag test adapter, not several full frameworks.
@@ -208,12 +228,14 @@ Runtime is a deterministic cognitive scheduler. Provider owns external trigger a
 | Signal / origin | Investigator | Dream |
 |---|---|---|
 | Provider commit (including concrete feedback and initialization) | Batch changed refs; feedback may seed original target | Eligible maintenance candidates |
-| Investigator commit | No immediate automatic re-investigation | Eligible maintenance candidates |
+| Investigator or Skeptic commit | No immediate automatic re-investigation | Eligible maintenance candidates |
 | Dream commit | No automatic re-investigation | No immediate self-trigger |
 | Scheduled or manual maintenance | No | Bounded work |
 | Manual investigation | Explicit seeds | No |
 
 All commits synchronize projections. Maintenance chooses bounded dirty/sampled candidates from prior progress, not all beliefs. For durable external investigation dispatch, commit consumption progress and admission preserve causal inputs and restart recovery. Dream is best-effort: a simple per-strategy in-memory cursor and bounded re-read after restart are acceptable; no separate durable Dream queue/checkpoint recovery protocol. Internal dispatch data is not a shared Task contract. Recover pending/interrupted activity with bounded retries and stable mutation operation IDs. At-least-once attempts, idempotent effects, not exactly-once execution. If a prior attempt already committed, recover its result instead of blindly recomputing under the same ID. Prefer a single final atomic batch per bounded cognitive run in POC.
+
+**Dispatch implementation.** In one PostgreSQL transaction enqueue eligible external refs and advance consumption progress. Flush on count or elapsed time, then partition by work-unit size. Claim ready units in a short `FOR UPDATE SKIP LOCKED` transaction with expiring leases. Fence completion by claim identity. Release DB resources before invoking Runner. On expiry reclaim the same operation, consult its recorded judgment and commit before retrying, then resume any missing publication. Bound retries and surface exhaustion in Trace. No separate queue server.
 
 ### Runner and service calls
 
@@ -240,7 +262,7 @@ Invocation state contains stable task/dispatch ID, root/cause and causal event r
 
 | Lifetime | Construction and disposal responsibility | Examples |
 |---|---|---|
-| Application | Composition root; close on shutdown | DB pool, object-storage client, model gateway, source/repository adapters, stateless services and factories |
+| Application | Composition root; close on shutdown | DB pool, SourceStore, model gateway, source/repository adapters, stateless services and factories |
 | Execution | Runner supplies run context; module/assembled operation owns its private resource factory and cleanup | Agent session, sandbox, temporary workspace, cancellation |
 | Transaction | Persistence adapter / Unit of Work; short transaction and release | Transaction-local database session/repositories |
 | Transient | Caller when needed | Pure builders or local helpers |
@@ -277,6 +299,32 @@ interface Provider<TSignal> {
 **Verification (C1,C2,C9,C13):** binary/text snapshots and 0/N drafts; reject malformed/refused/truncated results and invalid refs; simulated source/draft write failure leaves no partial source/Belief/commit; retry identical operation; independent parallel signals; bounded model calls.
 
 ## Model Gateway and Usage Contract
+
+M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allowed tools and the next-step decision. Validate model outputs before executing tools or submitting writes. Disable hidden SDK retries (`maxRetries: 0`). Count retries and repairs as physical calls. Before each call check deadline, rounds and remaining budget, estimate input and cap output with room for finalization. Stop if it cannot fit. Estimates cannot guarantee a hard billed-token ceiling. Preserve unknown usage when metering is missing.
+
+### Model profiles
+
+Model names in examples are defaults. Resolve named profiles once in the composition root and inject narrow generation or embedding capabilities. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No new registry, routing service or model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
+
+Example server configuration (illustrative, no credentials):
+
+```yaml
+profiles:
+  standard: { adapter: deepseek, model: "<model-id>", keyEnv: DEEPSEEK_API_KEY }
+  expert: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<model-id>", keyEnv: EXPERT_API_KEY }
+  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
+  remote: { adapter: openai-compatible, baseUrl: "<approved-endpoint>", model: "<embedding-id>", keyEnv: EMBEDDING_API_KEY }
+generation: standard
+embedding: local
+roles:
+  investigator: expert
+```
+
+- Activate only selected profiles. Omit the override to use the default. Switch embedding independently to a compatible local or authorized API backend. A new wire protocol needs an adapter. A model name alone does not imply API access.
+- Validate active profiles before use. Check tool calling and structured outputs for Investigator, vector dimensions and finite values for embeddings. Fail the affected capability explicitly on unsupported settings. Never silently downgrade or send local content to a remote fallback.
+- Bind the selected profile for the run. Resolve secrets only on the server. Never include keys in prompts, client config, logs or Trace. Use the provider-qualified model identity for accounting. Capture actual model revision when available. Record embedding usage as reported, without inventing missing counts.
+
+### Metering
 
 Proposed shared boundary for owner review (M7 invocation, M8 recording, C9/C12). The shared Model Gateway owns adapters, structured output utilities, global concurrency, cancellation and timeouts. Each role owns its Harness. Transport retries draw from the caller's bounded allowance. A semantic repair is a new call within that same allowance.
 
@@ -339,9 +387,17 @@ One module, independent replaceable strategies (prompts, agents or deterministic
 | Curator | 5 min | Check scoped supersession/obsolescence; revise/retire on evidence, preserve history |
 | Synthesizer | 20 min | Create a useful independently checkable abstraction; preserve concrete distinct claims |
 
-Each timer/manual call reads a limited increment of eligible changed refs from the existing Commit Log, deduplicates seed refs, quantity-splits using the same work unit/Runner, and uses normal Cognitive Read to find local candidates. Eligible seeds: external and Investigator writes; Dream writes do not immediately trigger a new maintenance cycle and may be discovered via later local queries. No global scan, semantic task planner, per-runner offsets, separate maintenance records, durable Dream barrier or coordination service. Each strategy has one simple cursor (in-memory acceptable); no work means no LLM call, skip timer when same strategy already running. Independent strategies and units may run concurrently. Observe/log failures; on target revision conflict skip until later maintenance rather than automatic reinference. Best effort: a bounded recent re-read on restart and occasional skipped/duplicated maintenance are acceptable; no claim every change is processed. Explicit manual runs may select seeds. Keep exact revisions and retire reasons, no hard delete or blind age/low-confidence retirement. No automatic merge across scopes. POC config is editable, not a fixed business invariant.
+Each timer/manual call reads a limited increment of eligible changed refs from the existing Commit Log, deduplicates seed refs, quantity-splits using the same work unit/Runner, and uses normal Cognitive Read to find local candidates. Eligible seeds: external and M4 writes; Dream writes do not immediately trigger a new maintenance cycle and may be discovered via later local queries. No global scan, semantic task planner, per-runner offsets, separate maintenance records, durable Dream barrier or coordination service. Each strategy has one simple cursor (in-memory acceptable); no work means no LLM call, skip timer when same strategy already running. Independent strategies and units may run concurrently. Observe/log failures; on target revision conflict skip until later maintenance rather than automatic reinference. Best effort: a bounded recent re-read on restart and occasional skipped/duplicated maintenance are acceptable; no claim every change is processed. Explicit manual runs may select seeds. Keep exact revisions and retire reasons, no hard delete or blind age/low-confidence retirement. No automatic merge across scopes. POC config is editable, not a fixed business invariant.
 
 **Convergence check (C13,C15):** stop external input; finite investigation work drains; Dream ticks without eligible changes no-op, no self-generated recursive investigation/maintenance chain; repeated inference is not independent evidence or reinforced confidence. Measure active count, redundant findings, actual calls and coverage, not a guarantee of semantic convergence. Historical recall is explicit. Test independent bounded runs, no entire-space scan, true duplicates preserved in ancestry, distinct scopes retained, held-out reuse and trace.
+
+### Optional Skeptic policy
+
+An independent M4 Harness can look for unresolved tension in quiet workspaces. Default off. When enabled, sample at most ten authorized active Observed or Asserted seeds every six hours via bounded indexed seeks. Skip overlapping ticks and empty samples. Reuse CognitiveWorkUnit, Runner, M3, Judgment and M6. Sampling is approximate and gives no coverage guarantee. A timer starts one bounded run. Disable independent ticks when testing drain. No internal output schedules another investigation.
+
+**Enforce in code.** Bind the role from trusted wiring. Both M4 roles may create only Inferred Beliefs. Investigator retains its existing revision proposal path through Lifecycle. It may keep an inference internal, ask for review or propose notification. Skeptic can abstain or request board review only. It may reference an existing authorized result or propose an open inference only when directly targeted by a board intent in the same durable judgment. For Skeptic, require two distinct authorized Observed or Asserted premises actually read for the tension. Reject unpaired creates, edits, retirements and notifications before submission. Before creating a new finding, check open questions by workspace, scope and sorted premise revisions. For existing results also match the target. This best-effort check can miss concurrent duplicates. Retry idempotency remains separate from semantic duplication.
+
+**Leave semantics to the Harness.** Compare scope, time, intent and exceptions. A question can concern risk or ambiguity without a proven contradiction. No fourth kind, ticket taxonomy or model-assigned authority. Structural checks cannot certify a real conflict. Evaluate false alarms, misses and incomplete coverage separately.
 
 ## Distiller
 
@@ -349,7 +405,7 @@ An optional reader alongside Investigator and Dream. Start manually on a bounded
 
 Keep the latest result as a disposable derived view in existing storage. A read operation may return authorized Briefs within a token budget. Each Brief must be scoped to its inputs. Drop unsupported references and withhold a Brief if its cited revisions become inaccessible or stale. Record the snapshot, model usage and actual sampled references for inspection. Humans can follow citations to Sources and correct via Teach. Distiller cannot mutate Beliefs, create Reviews or trigger another investigation.
 
-Provider use is opt-in for experiments. Missing or unavailable Briefs leave ingestion unchanged. Background can guide attention but cannot substantiate a draft. The [pilot](../evals/tracer-bullets.md#distiller-pilot) tested a snapshot and downstream judgments only. Production refresh, serving and Provider fidelity remain unverified.
+Start with manual Distiller refresh. The only optional background for Provider interpretation is an authorized Brief. Never inject projection tools or Cognitive Read into Provider. Brief use is opt-in for experiments. Missing or unavailable Briefs leave ingestion unchanged. Background can guide attention but cannot substantiate a draft. The [pilot](../evals/tracer-bullets.md#distiller-pilot) tested a snapshot and downstream judgments only. Production refresh, serving and Provider fidelity remain unverified.
 
 ## Judgment and Review handoff
 
@@ -391,7 +447,9 @@ type HumanSignal = {
 - A crash between admission and Answered is recoverable by submission ID and committed Source. Reapply only the missing Review links/status idempotently. An explicit resolution can move Answered to Resolved independently of whether further inference occurs. Never reopen a closed Review on retry.
 - An uncertain reply with no claim remains on the Open Review only. Dismiss changes workflow to Dismissed only. Neither produces a Source, mutation or investigation. Failed interpretation is a visible error, never an uncertain answer (C5–C7, C10, C16).
 
-## Instrumentation and Trace (approved boundary; concrete storage/adapter pending)
+<a id="instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending"></a>
+
+## Instrumentation and Trace
 
 Execution instrumentation is a horizontal shared capability, not a new cognitive role or a second knowledge system. Distinguish Belief provenance (basis DAG) from Run history (what actually happened). One user-visible trace must span multiple runs, batches, reads, commits and feedback; a ticket anchors an exact committed Belief and judgment trace.
 
@@ -424,9 +482,11 @@ Sequence is unique within an attempt. Correlate concurrent start/result events b
 - `resolve(reviewId | BeliefRef | runId)` returns the authorized linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment and its output binding → actual calls. Join answers to the originating Review through the captured submission. Follow exact references, guard revisits and mark missing or restricted branches without leaking protected content.
 - `explain(BeliefRef)` deterministically displays the recorded claim, reason, cited revisions grouped by kind, original Source locators and recorded unknowns. Follow Basis recursively. No LLM or fresh search. UI can progressively disclose explanation, provenance and execution records from the same response. Do not retain failed-ingestion raw bytes in diagnostic traces.
 
-Recorded replay, not identical LLM re-execution, is POC acceptance. Consider OpenTelemetry for operational spans/clients/export later; it is not the provenance model or proof of semantic replay.
+Acceptance requires recorded replay, not identical LLM re-execution. Persist runs and ordered events in PostgreSQL with stable IDs and structured JSONB payloads. Keep durable decision records recoverable by operation ID. Store exact references to immutable source bytes instead of copying them into events. Defer OpenTelemetry export. Operational spans cannot replace recorded replay.
 
-**Verification (C9,C12,C16):** trace from actual review through used reads, native snapshot and revisions to original source, newly changed projection does not alter old replay, failed call visible, unauthorized source withheld, feedback bridges old and new runs, committed mutation reconciles with trace. Physical trace storage and instrumentation adapters remain ARD work.
+**Visualization.** Expose an authorized initial state and resumable SSE feed from existing commits and trace events. Use separate cursors for each stream, deduplicate by stable ID and refresh on gaps. Render Belief creation, adoption, retirement and Review links. A retrieved candidate is not an adopted premise. Consumers need no access to private model reasoning or a dedicated visualization service.
+
+**Verification (C9,C12,C16):** trace from actual review through used reads, native snapshot and revisions to original source, newly changed projection does not alter old replay, failed call visible, unauthorized source withheld, feedback bridges old and new runs, committed mutation reconciles with trace.
 
 ## Contracts before parallel work
 
@@ -438,4 +498,4 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 
 ## Open implementation decisions
 
-ARD/spikes establish storage adapters and physical schema, concrete dispatch recovery and queue, projection implementation, trace persistence and OpenTelemetry decision, model adapter/tool support, authorization, rate sources and budget calibration, owner mapping, fixtures and actual milestone dates. No generic execution framework, remote transport, dynamic plugin loader, DI reflection or code generation requirement for POC. Choose dependencies only after verifying actual Bun behavior and adapter contracts. Human-approved product acceptance remains fixed.
+Before locking versions, smoke-test Bun with Drizzle transactions and extensions, CPU model loading and memory, DeepSeek tools and structured responses, usage reporting and the one-command build. Verify migration order, lease recovery and checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.

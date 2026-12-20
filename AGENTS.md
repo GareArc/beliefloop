@@ -4,6 +4,8 @@ BeliefLoop is an organizational cognition system. It turns authorized sources (P
 
 **Current status: POC product baseline v0.4; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. Executable contracts and code do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
 
+Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce permissions, budgets and reference checks in code, even when a Harness also describes them.
+
 ## Governing documents
 
 Read only what the task needs, in this order.
@@ -86,4 +88,3 @@ Repeated agent mistakes are a signal that the repo is missing a constraint, test
 ## Branches
 
 One branch or worktree per task. Merge through a PR. Before merging, rebase onto the latest `main` and rerun the checks against current contracts.
-
