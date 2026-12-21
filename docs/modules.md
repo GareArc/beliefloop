@@ -48,6 +48,8 @@ Every module must run independently through the same public service entry used b
 - Advance core and cluster independently during one investigation. Verify each recorded read retains its own progress and exact revisions on replay.
 - Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
 
+**Status.** [Implemented](../src/modules/memory/index.ts): one hybrid projection on PostgreSQL, sync with checkpoints, rebuild and encoder cutover, optional clusters, two native capabilities and a lagging test adapter in the tests. Independent entry: `createMemory` over a `CanonicalReader & CommitFeed`, a projection store and an `EmbeddingModel`; `bun run start sync` and `bun run start search --text <query>` from the command line. Fixtures: the `memory-*` [integration tests](../tests/integration/memory-sync.test.ts) with simulated encoders, and `bun run eval:retrieval` with the configured profile on hand-written Beliefs of the publishing-defaults captures.
+
 ## M4 Investigator
 
 **Own** bounded exploration, grounded judgments and selection of Review exposure. M4 ends when its Judgment is recorded. M7 Runtime alone commits it through M1 and publishes it through M6. M6 owns delivery. M5 owns all maintenance of existing cognition. **C3, C4, C6–C10, C16.**

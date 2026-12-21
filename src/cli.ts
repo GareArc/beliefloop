@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util"
-import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, type ValueOf } from "../contracts"
+import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { type Application, compose, type CompositionOptions, type Investigations } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { probeDatabase } from "./infrastructure/postgres/database"
@@ -48,6 +48,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
     const http = createHttpApp(() => probeDatabase(app.database.db))
     const server = listen(config, http.fetch)
+    app.projections.start()
     if (app.investigations) app.investigations.runtime.start()
     else reportUnbound(log)
     // Last, because whoever waits for this line may stop the process right after it.
@@ -58,6 +59,31 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
     return ExitCode.Done
+  },
+
+  // Brings the projection up to the Commit Log as it is now, recomputes clusters and exits. Opens no port.
+  sync: () => async ({ app, log, stop }) => {
+    try {
+      const report = await app.memory.sync.catchUp({ signal: stop })
+      const clusters = await app.memory.clusters.refresh()
+      log("projection_synced", { ...report, clusters })
+      return ExitCode.Done
+    } catch (error) {
+      if (!(error instanceof OperationError)) throw error
+      log("projection_sync_failed", { code: error.code, message: error.message })
+      return ExitCode.Failed
+    }
+  },
+
+  // One search through the Cognitive Interface, as it is now: search --text <query> [--scope <text>] [--limit <n>]
+  // [--include-retired]. Prints the result. It neither syncs nor waits.
+  search(argv) {
+    const query = parseSearch(argv)
+    return async ({ app, log, stop }) => {
+      const result = await app.memory.read.search(query, { outsideRun: true, signal: stop })
+      log("searched", { query, ...result })
+      return ExitCode.Done
+    }
   },
 
   // Dispatches what waits and works until no task is pending. Opens no port and starts no timer.
@@ -108,6 +134,20 @@ function parseInvestigation(argv: string[]) {
     throw new StartupError("Usage: investigate --task <id> --seed <belief>@<revision> [--seed …], each seed once")
   }
   return { taskId: task.data, seeds: unit.data.seeds }
+}
+
+function parseSearch(argv: string[]): SearchQuery {
+  const options = {
+    text: { type: "string" },
+    scope: { type: "string" },
+    limit: { type: "string" },
+    "include-retired": { type: "boolean" },
+  } as const
+  const { values } = parseArgs({ args: argv, options })
+  const limit = values.limit === undefined ? undefined : Number(values.limit)
+  const query = SearchQuery.safeParse({ text: values.text, scope: values.scope, limit, include_retired: values["include-retired"] })
+  if (!query.success) throw new StartupError("Usage: search --text <query> [--scope <text>] [--limit <1-50>] [--include-retired]")
+  return query.data
 }
 
 function toSeed(text: string): BeliefRef | null {

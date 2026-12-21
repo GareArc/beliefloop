@@ -1,0 +1,170 @@
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import {
+  ActorKind,
+  OperationError,
+  OperationErrorCode,
+  ProjectionStatus,
+  referencesIn,
+  type RunAllowance,
+  SearchResult,
+  TraceEventName,
+} from "../../contracts"
+import { createCognitiveInterface, createHybridProjection, type ProjectionStore } from "../../src/modules/memory"
+import { createTraceRecorder, traceReads } from "../../src/modules/trace"
+import { createMemoryTraceStore } from "../contract/memory-trace-store"
+import { arrangeMemory, commitUntil, ControlledEncoder, encoderA, LaggingProjection, observe } from "./memory-support"
+
+setDefaultTimeout(60_000)
+
+const OUTSIDE = { outsideRun: true } as const
+let arranged: Awaited<ReturnType<typeof arrangeMemory>> | undefined
+afterEach(async () => {
+  await arranged?.drop()
+  arranged = undefined
+})
+
+const timed = async <T>(work: Promise<T>) => {
+  const started = performance.now()
+  const value = await work
+  return { value, ms: performance.now() - started }
+}
+
+test("required 100 with core at 102 and clusters at 90: no wait, core results served, cluster progress disclosed", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory } = arranged
+  await commitUntil(core, 90)
+  await memory.sync.catchUp()
+  expect(await memory.clusters.refresh()).toEqual({ projection: "memory.cluster", checkpoint: 90, status: "ready" })
+  await commitUntil(core, 102)
+  expect(await memory.sync.catchUp()).toMatchObject({ checkpoint: 102 })
+
+  const { value: seen, ms } = await timed(memory.read.waitFor(100, 5_000))
+  expect(ms).toBeLessThan(1_000)
+  expect(seen).toEqual([
+    { projection: "memory.hybrid", checkpoint: 102, status: ProjectionStatus.Ready },
+    { projection: "memory.cluster", checkpoint: 90, status: ProjectionStatus.Ready },
+  ])
+
+  const result = SearchResult.parse(await memory.read.search({ text: "Filler claim number 101" }, OUTSIDE))
+  const [hybrid, cluster] = result.contributions
+  expect(result.hits.length).toBeGreaterThan(0)
+  expect(hybrid).toMatchObject({ checkpoint: 102, status: ProjectionStatus.Ready })
+  expect(cluster).toMatchObject({ projection: "memory.cluster", checkpoint: 90, hits: [] })
+  expect(cluster!.limitations).toContain("memory.cluster is at commit 90, behind the searched index at 102.")
+  // The Belief of commit 101 came after the cluster checkpoint, so it has no label: missing coverage stays visible.
+  const labels = (cluster!.native_context as { labels: { ref: string }[] }).labels.map(label => label.ref)
+  expect(labels).not.toContain(`${result.hits[0]!.belief_id}@1`)
+})
+
+test("required 100 with core at 99: one bounded wait, then a read at 99 that says what it lacks", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory } = arranged
+  await commitUntil(core, 99)
+  await memory.sync.catchUp()
+  await commitUntil(core, 100)
+
+  const { value: seen, ms } = await timed(memory.read.waitFor(100, 300))
+  expect(ms).toBeGreaterThanOrEqual(290)
+  expect(ms).toBeLessThan(2_000)
+  expect(seen[0]).toEqual({ projection: "memory.hybrid", checkpoint: 99, status: ProjectionStatus.Ready })
+
+  // A read never waits or refuses because of lag. It serves 99 and states the gap.
+  const { value: result, ms: readMs } = await timed(memory.read.search({ text: "Filler claim number 100" }, OUTSIDE))
+  expect(readMs).toBeLessThan(2_000)
+  expect(result.contributions[0]).toMatchObject({ checkpoint: 99, status: ProjectionStatus.Ready })
+  expect(result.contributions[0]!.limitations).toContain(
+    "The Belief Space has commits after 99 that this index does not cover yet.",
+  )
+  expect(result.hits.length).toBeGreaterThan(0)
+})
+
+test("an index that cannot be built stays unavailable: no hits, no other scan, and the wait reports it", async () => {
+  const encoder = new ControlledEncoder(encoderA())
+  arranged = await arrangeMemory({ encoder })
+  const { core, memory } = arranged
+  await observe(core, "present", { subject: "Present", claim: "This claim matches the query exactly" })
+  encoder.failOn = /./
+  expect((await memory.sync.catchUp().catch(error => error)).code).toBe(OperationErrorCode.Unavailable)
+
+  const { value: seen, ms } = await timed(memory.read.waitFor(1, 200))
+  expect(ms).toBeGreaterThanOrEqual(190)
+  expect(seen[0]).toEqual({ projection: "memory.hybrid", checkpoint: 0, status: ProjectionStatus.NotReady })
+  const result = await memory.read.search({ text: "This claim matches the query exactly" }, OUTSIDE)
+  expect(result.hits).toEqual([])
+  expect(result.contributions[0]).toMatchObject({ status: ProjectionStatus.NotReady, coverage: "Nothing", hits: [] })
+})
+
+test("an outage of one projection makes only that answer unavailable, and nothing replaces it", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory, store } = arranged
+  const present = await observe(core, "present", { subject: "Present", claim: "Exports run nightly" })
+  await memory.sync.catchUp()
+
+  const lagging = new LaggingProjection(core)
+  lagging.unavailable = true
+  const combined = createCognitiveInterface({ canonical: core, projections: [memory.hybrid.projection, lagging] })
+  const result = await combined.search({ text: "Exports run nightly" }, OUTSIDE)
+  expect(result.hits).toEqual([present])
+  expect(result.contributions.map(({ projection, status, hits }) => ({ projection, status, hits: hits.length }))).toEqual([
+    { projection: "memory.hybrid", status: ProjectionStatus.Ready, hits: 1 },
+    { projection: "simulated.lagging", status: ProjectionStatus.NotReady, hits: 0 },
+  ])
+  // The wait never counts an unavailable projection as caught up.
+  const seen = await combined.waitFor(1, 100)
+  expect(seen.map(({ status }) => status)).toEqual([ProjectionStatus.Ready, ProjectionStatus.NotReady])
+
+  // A database outage of the hybrid index itself.
+  const down = (): never => {
+    throw new OperationError(OperationErrorCode.Unavailable, "The database did not answer in time")
+  }
+  const broken: ProjectionStore = { ...store, indexes: async () => down(), view: async () => down() }
+  const outage = createHybridProjection({ store: broken, encoder: encoderA(), feed: core })
+  const unavailable = createCognitiveInterface({ canonical: core, projections: [outage.projection] })
+  const failed = await unavailable.search({ text: "Exports run nightly" }, OUTSIDE)
+  expect(failed.hits).toEqual([])
+  expect(failed.contributions[0]).toMatchObject({ projection: "memory.hybrid", status: ProjectionStatus.NotReady, hits: [] })
+  expect(failed.contributions[0]!.limitations).toEqual(["It could not answer (unavailable)."])
+  expect(await unavailable.waitFor(1, 50)).toEqual([{ projection: "memory.hybrid", checkpoint: 0, status: ProjectionStatus.NotReady }])
+})
+
+test("progress that moves between two reads of one run stays recorded as each read saw it", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory } = arranged
+  await commitUntil(core, 3)
+  await memory.sync.catchUp()
+  await memory.clusters.refresh()
+
+  const store = createMemoryTraceStore()
+  const run = { runId: "run-1", taskId: "task-1", actor: { kind: ActorKind.Investigator, id: "investigator" } }
+  const allowance: RunAllowance = { remaining: () => ({ tokens: 0, modelCalls: 0 }), startCall: () => false, recordUsage() {} }
+  const scope = { trace: createTraceRecorder({ store }, run), signal: new AbortController().signal, allowance }
+  const traced = traceReads(memory.read, scope)
+
+  const first = await traced.search({ text: "Filler claim number 3" })
+  await commitUntil(core, 6)
+  await memory.sync.catchUp()
+  const second = await traced.search({ text: "Filler claim number 6" })
+  // Moving on again changes nothing that was recorded.
+  await commitUntil(core, 8)
+  await memory.sync.catchUp()
+  await memory.clusters.refresh()
+
+  const events = (await store.findRun("run-1"))!.events
+  const outputs = events
+    .filter(event => event.name === TraceEventName.CallEnded)
+    .map(event => SearchResult.parse((event.data as { output: unknown }).output))
+  const progress = outputs.map(output => output.contributions.map(({ projection, checkpoint }) => `${projection}@${checkpoint}`))
+  expect(progress).toEqual([
+    ["memory.hybrid@3", "memory.cluster@3"],
+    ["memory.hybrid@6", "memory.cluster@3"],
+  ])
+  expect(outputs[0]).toEqual(SearchResult.parse(first.result))
+  expect(outputs[1]).toEqual(SearchResult.parse(second.result))
+  expect(outputs[1]!.contributions[1]!.limitations).toContain("memory.cluster is at commit 3, behind the searched index at 6.")
+  // Trace keeps search hits as candidates, never as read Beliefs.
+  const references = events.filter(event => event.name === TraceEventName.CallEnded).map(referencesIn)
+  expect(references.map(found => [found!.candidates.length > 0, found!.beliefs.length])).toEqual([
+    [true, 0],
+    [true, 0],
+  ])
+})

@@ -3,6 +3,7 @@ import {
   type BeliefRef,
   type CanonicalReader,
   type CommitFeed,
+  type EmbeddingModel,
   findSeedGaps,
   type Id,
   type Investigator,
@@ -17,14 +18,17 @@ import { createModels, type Models, parseModelConfig, runsLocally } from "./infr
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createMemory, type Memory } from "./modules/memory"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, systemClock, within } from "./shared/clock"
@@ -45,6 +49,9 @@ export type Settings = {
   graceMs: number
   databaseCallMs: number
   databaseCloseMs: number
+  // How often the projection catches up with the Commit Log, and how often cluster membership is recomputed at most.
+  projectionSyncMs: number
+  clusterMs: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -65,6 +72,8 @@ export const DEFAULT_SETTINGS: Settings = {
   graceMs: 2_000,
   databaseCallMs: CALL_LIMIT_MS,
   databaseCloseMs: 6_000,
+  projectionSyncMs: 1_000,
+  clusterMs: 60_000,
 }
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
@@ -78,12 +87,14 @@ const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
-export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
+// `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.
+export type Platform = { clock: Clock; core: CognitiveCore; models: Models; memory: Memory }
 
-// What the application still needs from M3, M4 and M6 before it can investigate.
+// What the application still needs from M4 and M6 before it can investigate.
 export type CognitiveServices = {
   desk: ReviewDesk
-  monitor: ProjectionMonitor
+  // The monitor of M3 unless a test binds another one.
+  monitor?: ProjectionMonitor
   // It records a judgment and stops. Runtime commits and publishes it, so it needs no Lifecycle or Review Desk.
   investigator: Investigator
 }
@@ -95,6 +106,8 @@ export type CompositionOptions = {
   // The text of another models.yaml.
   modelConfig?: string
   bindServices?: (platform: Platform) => CognitiveServices
+  // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
+  encoder?: EmbeddingModel
 }
 
 export type Investigations = {
@@ -105,6 +118,8 @@ export type Investigations = {
 
 export type Application = Platform & {
   database: Database
+  // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
+  projections: PeriodicTrigger
   // Null while no Investigator is bound. Evidence then waits in the feed, and nothing is lost.
   investigations: Investigations | null
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
@@ -123,9 +138,16 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const core = createCognitiveCore({ ...stores, now })
   const models = createModels(modelConfig, process.env)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
-  const platform: Platform = { clock, core, models }
+  const memory = createMemory({
+    canonical: core,
+    store: createProjectionStore(database),
+    encoder: options.encoder ?? models.embedding,
+    clock,
+  })
+  const platform: Platform = { clock, core, models, memory }
+  const projections = maintainProjections(memory, clock, log, settings)
 
-  function connect({ desk, monitor, investigator }: CognitiveServices): Investigations {
+  function connect({ desk, monitor = memory.read, investigator }: CognitiveServices): Investigations {
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -193,9 +215,11 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   return {
     ...platform,
     database,
+    projections,
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
+      await within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped"))
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
       // whatever the clock says.
@@ -203,3 +227,43 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     },
   }
 }
+
+// Catches the projection up on every tick and recomputes clusters at most every `clusterMs`. A failure is logged with
+// its code only and retried on the next tick. The checkpoint never passes a commit that failed.
+function maintainProjections(memory: Memory, clock: Clock, log: Log, { projectionSyncMs, clusterMs }: Settings) {
+  let stopping = new AbortController()
+  let clusteredAt = -Infinity
+  let failing: string | null = null
+  const tick = async () => {
+    try {
+      const report = await memory.sync.catchUp({ signal: stopping.signal })
+      if (report.applied > 0 || report.activated) log("projection_synced", report)
+      failing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      // Once per run of failures, so that a lasting outage does not flood the log.
+      if (failing !== code && !stopping.signal.aborted) log("projection_sync_failed", { code })
+      failing = code
+    }
+    if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return
+    clusteredAt = clock.now().getTime()
+    await memory.clusters.refresh().catch(error => log("cluster_refresh_failed", { code: toFailure(error).code }))
+  }
+  const trigger = createPeriodicTrigger(clock, projectionSyncMs, tick)
+  let callOff = () => {}
+  return {
+    // The first tick comes one interval after the start, so a process that is stopped at once has nothing to settle.
+    start() {
+      stopping = new AbortController()
+      callOff = clock.after(projectionSyncMs, () => trigger.start())
+    },
+    async stop() {
+      callOff()
+      stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
+      await trigger.stop()
+    },
+  }
+}
+
+const toFailure = (error: unknown) =>
+  error instanceof OperationError ? error.toFailure() : { code: "defect" as const, message: "Unexpected failure" }
