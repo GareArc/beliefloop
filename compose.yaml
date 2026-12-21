@@ -22,6 +22,8 @@ services:
     stop_grace_period: 20s
     environment:
       DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
+      # M3's own database on the same server. The app creates it on start if the server does not have it yet.
+      MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
       HOST: 0.0.0.0
       PORT: "3000"
     ports:

@@ -4,4 +4,5 @@
 !contracts
 !src
 !drizzle
+!drizzle-memory
 !models.yaml
