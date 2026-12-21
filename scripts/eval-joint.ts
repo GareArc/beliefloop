@@ -3,7 +3,7 @@
 // how to read the output are in evals/joint/README.md.
 //
 //   bun run eval:joint freeze|feedback --out <dir>            REAL MODEL, needs the key of the generation profile
-//   bun run eval:joint replay --corpus <corpus.json> --out <dir>
+//   bun run eval:joint replay --corpus <corpus.json> --out <dir> [--without <fixture,...>] [--seed <fixture>]
 //   bun run eval:joint query|clusters|combinations|rebuild --out <dir>
 //   bun run eval:joint drop --out <dir>                       drops the databases of <dir>
 import { mkdir } from "node:fs/promises"
@@ -40,7 +40,7 @@ const OUTSIDE = { outsideRun: true } as const
 const SCENARIO = "publishing-defaults"
 const ORDER = ["S-03", "S-01", "S-02", "S-07", "S-05", "S-06", "S-08", "S-04"]
 const TEACH = "enterprise-restricted"
-const SEED_FIXTURE = "S-04"
+const DEFAULT_SEED = "S-04"
 const LIMITS = [5, 10, 20]
 const SEMANTIC = "memory.semantic_search"
 const LEXICAL = "memory.lexical_search"
@@ -55,9 +55,13 @@ type Head = Pick<BeliefDraft, "kind" | "state" | "confidence" | "subject" | "asp
 type Capture = { fixture: string; source: PreparedSource["source"]; text: string }
 type Corpus = { note: string; captures: Capture[]; heads: Head[]; canonicalWatermark: number; projection: unknown; deliveries: unknown[] }
 // `refs` maps the reference a head has in the corpus file to the one it has in this database. A replay gives new IDs.
-type Run = { databaseUrl: string; corpus: string; refs: Record<string, string> }
+// `seed` is the fixture whose Beliefs are the seeds, and `without` names the fixtures that the replay left out.
+type Run = { databaseUrl: string; corpus: string; seed: string; without: string[]; refs: Record<string, string> }
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, corpus: { type: "string" } } })
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { out: { type: "string" }, corpus: { type: "string" }, without: { type: "string" }, seed: { type: "string" } },
+})
 if (!values.out) throw new Error("--out <dir> is required")
 const out = values.out
 await mkdir(out, { recursive: true })
@@ -158,7 +162,7 @@ async function freeze() {
       deliveries,
     }
     await save("corpus", corpus)
-    await save("run", { databaseUrl: url, corpus: `${out}/corpus.json`, refs: Object.fromEntries(heads.map(({ ref }) => [ref, ref])) } satisfies Run)
+    await save("run", { databaseUrl: url, corpus: `${out}/corpus.json`, seed: DEFAULT_SEED, without: [], refs: Object.fromEntries(heads.map(({ ref }) => [ref, ref])) } satisfies Run)
   } finally {
     await app.close()
   }
@@ -168,7 +172,13 @@ async function freeze() {
 // implementations on the same Beliefs. It is a replay and never evidence of live extraction.
 async function replay() {
   if (!values.corpus) throw new Error("--corpus <corpus.json> is required")
-  const corpus = await load<Corpus>(values.corpus)
+  const whole = await load<Corpus>(values.corpus)
+  const without = values.without?.split(",") ?? []
+  const seed = values.seed ?? DEFAULT_SEED
+  const absent = without.filter(fixture => !whole.captures.some(capture => capture.fixture === fixture))
+  if (absent.length > 0) throw new Error(`The corpus has no ${absent.join(", ")}`)
+  const corpus = reduce(whole, without)
+  if (!corpus.heads.some(head => head.fixture === seed)) throw new Error(`No Belief of ${seed} is left to seed from`)
   const { url } = await createEmptyDatabase()
   const app = await compose(configOf(url), { log })
   try {
@@ -186,11 +196,17 @@ async function replay() {
       own.forEach((head, position) => (refs[head.ref] = beliefKey(result.commit.changes[position]!.after)))
     }
     console.error(JSON.stringify(await index(app)))
-    await save("run", { databaseUrl: url, corpus: values.corpus, refs } satisfies Run)
+    await save("run", { databaseUrl: url, corpus: values.corpus, seed, without, refs } satisfies Run)
   } finally {
     await app.close()
   }
 }
+
+const reduce = (corpus: Corpus, without: string[]): Corpus => ({
+  ...corpus,
+  captures: corpus.captures.filter(({ fixture }) => !without.includes(fixture)),
+  heads: corpus.heads.filter(({ fixture }) => !without.includes(fixture)),
+})
 
 async function index(app: Application) {
   const { value: report, ms } = await timed(() => app.memory.sync.catchUp())
@@ -201,12 +217,12 @@ async function index(app: Application) {
 
 async function open() {
   const run = await load<Run>(`${out}/run.json`)
-  const corpus = await load<Corpus>(run.corpus)
+  const corpus = reduce(await load<Corpus>(run.corpus), run.without)
   const app = await compose(configOf(run.databaseUrl), { log })
   const canonical = (await app.core.snapshot()).watermark
   if (canonical !== corpus.captures.length) throw new Error("The frozen corpus has changed")
   const labelOf = new Map(Object.entries(run.refs).map(([label, stored]) => [stored, label]))
-  const seeds = corpus.heads.filter(head => head.fixture === SEED_FIXTURE)
+  const seeds = corpus.heads.filter(head => head.fixture === run.seed)
   // Results name Beliefs as the corpus file does.
   const named = (refs: BeliefRef[]) => refs.map(ref => labelOf.get(beliefKey(ref)) ?? `unknown:${beliefKey(ref)}`)
   return { run, corpus, app, seeds, named, stored: (head: Head) => refOf(run.refs[head.ref]!), canonical }

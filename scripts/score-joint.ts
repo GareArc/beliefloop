@@ -13,20 +13,31 @@ type Expansion = { seed: string; ms: number; status: string; checkpoint: number;
 const { values } = parseArgs({ options: { out: { type: "string" }, labels: { type: "string" } } })
 if (!values.out || !values.labels) throw new Error("--out <dir> and --labels <relevance.json> are required")
 const read = async <T>(path: string) => (await Bun.file(path).json()) as T
-const run = await read<{ corpus: string }>(`${values.out}/run.json`)
-const { heads } = await read<{ heads: Head[] }>(run.corpus)
-const labels = (await read<{ seeds: Record<string, Labels> }>(values.labels)).seeds
+const run = await read<{ corpus: string; seed: string; without: string[] }>(`${values.out}/run.json`)
+const whole = (await read<{ heads: Head[] }>(run.corpus)).heads
+const heads = whole.filter(({ fixture }) => !run.without.includes(fixture))
+const written = (await read<{ seeds: Record<string, Labels> }>(values.labels)).seeds
 const { calls } = await read<{ calls: Call[] }>(`${values.out}/queries.json`)
 
 const fixtureOf = new Map(heads.map(({ ref, fixture }) => [ref, fixture]))
-const seeds = heads.filter(({ fixture }) => fixture === "S-04").map(({ ref }) => ref)
-for (const seed of seeds) if (!labels[seed]) throw new Error(`${seed} has no labels`)
-for (const label of Object.values(labels)) {
-  for (const ref of [...label.direct, ...label.useful, ...label.scoped, ...label.misleading]) {
-    if (!fixtureOf.has(ref)) throw new Error(`${ref} is labelled but not in the corpus`)
-  }
-}
+const known = new Set(whole.map(({ ref }) => ref))
+// A label about a fixture that the replay left out does not count.
+const kept = (refs: string[]) =>
+  refs.filter(ref => {
+    if (!known.has(ref)) throw new Error(`${ref} is labelled but not in the corpus`)
+    return fixtureOf.has(ref)
+  })
+const labels = Object.fromEntries(
+  Object.entries(written).map(([seed, { topic, direct, useful, scoped, misleading }]): [string, Labels] => [
+    seed,
+    { topic, direct: kept(direct), useful: kept(useful), scoped: kept(scoped), misleading: kept(misleading) },
+  ]),
+)
+const candidates = heads.filter(({ fixture }) => fixture === run.seed).map(({ ref }) => ref)
+for (const seed of candidates) if (!labels[seed]) throw new Error(`${seed} has no labels`)
 const relevantTo = (seed: string) => new Set([...labels[seed]!.direct, ...labels[seed]!.useful, ...labels[seed]!.scoped])
+// Recall means nothing for a seed without a relevant reference, so it is left out and counted below.
+const seeds = candidates.filter(seed => relevantTo(seed).size > 0)
 const short = (ref: string) => ref.slice(0, 10)
 const mean = (numbers: number[]) => (numbers.length === 0 ? NaN : numbers.reduce((sum, value) => sum + value, 0) / numbers.length)
 const quantile = (numbers: number[], q: number) => [...numbers].sort((a, b) => a - b)[Math.min(numbers.length - 1, Math.floor(q * numbers.length))] ?? NaN
@@ -64,10 +75,10 @@ function measure(seed: string, hits: string[]) {
     first: rankOf(ref => relevant.has(ref)),
     contract: rankOf(ref => fixtureOf.get(ref) === "S-03"),
     human: rankOf(ref => fixtureOf.get(ref) === "human"),
-    siblings: others.filter(ref => fixtureOf.get(ref) === "S-04").length / Math.max(1, hits.length),
+    siblings: others.filter(ref => fixtureOf.get(ref) === run.seed).length / Math.max(1, hits.length),
     crossSources: new Set(found.map(ref => fixtureOf.get(ref))).size,
     misleading: others.filter(ref => labels[seed]!.misleading.includes(ref)).length,
-    unrelated: others.filter(ref => fixtureOf.get(ref) !== "S-04" && !labels[seed]!.misleading.includes(ref)).length,
+    unrelated: others.filter(ref => fixtureOf.get(ref) !== run.seed && !labels[seed]!.misleading.includes(ref)).length,
     missing: [...relevant].filter(ref => !hits.includes(ref)),
   }
 }
@@ -81,6 +92,9 @@ const ranks = (found: (number | null)[]) => {
 
 const total = seeds.reduce((sum, seed) => sum + relevantTo(seed).size, 0)
 console.log(`Seeds: ${seeds.length}. Labelled relevant references: ${total}, ${seeds.map(seed => relevantTo(seed).size).join("/")} per seed. Heads: ${heads.length}.\n`)
+if (run.without.length > 0 || seeds.length < candidates.length) {
+  console.log(`Seeds from ${run.seed}, without ${run.without.join(", ") || "nothing"}. Seeds left out because nothing relevant is labelled: ${candidates.length - seeds.length}.\n`)
+}
 const defaults = seeds.every(seed =>
   QUERIES.every(query => METHODS.every(method => Bun.deepEquals(callOf(seed, query, method, null).hits, callOf(seed, query, method, 10).hits))),
 )
@@ -169,7 +183,7 @@ if (await clusterFile.exists()) {
     const expansions = clusters[capability]!
     const sum = (count: (expansion: Expansion) => number) => expansions.reduce((all, expansion) => all + count(expansion), 0)
     const found = ({ seed, hits }: Expansion) => hits.filter(ref => relevantTo(seed).has(ref))
-    const cross = ({ hits }: Expansion) => hits.filter(ref => fixtureOf.get(ref) !== "S-04")
+    const cross = ({ hits }: Expansion) => hits.filter(ref => fixtureOf.get(ref) !== run.seed)
     const stale = clusters[`${capability} at an unindexed revision`] as unknown as Expansion
     return [
       capability,
@@ -177,7 +191,7 @@ if (await clusterFile.exists()) {
       sum(expansion => found(expansion).filter(ref => !callOf(expansion.seed, "A", "fusion", null).hits.includes(ref)).length),
       sum(expansion => cross(expansion).length),
       sum(expansion => cross(expansion).length - found(expansion).length),
-      sum(({ hits }) => hits.filter(ref => fixtureOf.get(ref) === "S-04").length),
+      sum(({ hits }) => hits.filter(ref => fixtureOf.get(ref) === run.seed).length),
       fixed(quantile(expansions.map(({ ms }) => ms), 0.5), 1),
       `${stale.hits.length} hits: ${stale.limitations[0]}`,
     ]
