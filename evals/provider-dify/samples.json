@@ -1,0 +1,48 @@
+{
+  "_note": "Pinned excerpts of public, merged langgenius/dify pull requests (modified Apache-2.0 license, https://github.com/langgenius/dify/blob/main/LICENSE). Each diff is `git diff <base> <head> -- <files>` of the squash-merge commit on main, unmodified. head is that commit and base its parent.",
+  "samples": [
+    {
+      "id": "dify-44982",
+      "kind": "schema and migration change",
+      "url": "https://github.com/langgenius/dify/pull/44982",
+      "title": "feat: add miss index (#44982)",
+      "repository": "langgenius/dify",
+      "number": 44982,
+      "head": "4eef080524babe78d7dd2d14746ce6141ca5e526",
+      "base": "a3eaa09d0f09a801b656004b46123e548ed96441",
+      "files": [
+        "api/migrations/versions/2026_10_28_1200-d7e9a1c3f502_add_app_cleanup_reference_indexes.py",
+        "api/models/model.py",
+        "api/models/workflow.py"
+      ],
+      "diff": "pr-44982.diff",
+      "coverage": "The complete diff of 3 of the 5 files that pull request langgenius/dify#44982 changes, between base a3eaa09d and the squash-merge commit 4eef0805: the new Alembic migration api/migrations/versions/2026_10_28_1200-d7e9a1c3f502_add_app_cleanup_reference_indexes.py, api/models/model.py and api/models/workflow.py, with 3 lines of context. The 2 changed test files and all other code are not captured."
+    },
+    {
+      "id": "dify-48998",
+      "kind": "cross-file compatibility fix",
+      "url": "https://github.com/langgenius/dify/pull/48998",
+      "title": "fix(api): lock upload files by primary key to avoid MySQL deadlock (#48998)",
+      "repository": "langgenius/dify",
+      "number": 48998,
+      "head": "926cc5583de12c03ddc5598d3319fe16d8c8f1b6",
+      "base": "d378466acf7d743bfe7540459db9b75d185ed565",
+      "files": ["api/repositories/file/upload_file_repository.py", "api/services/knowledge/retrieval/attachments.py"],
+      "diff": "pr-48998.diff",
+      "coverage": "The complete diff of 2 of the 4 files that pull request langgenius/dify#48998 changes, between base d378466a and the squash-merge commit 926cc558: api/repositories/file/upload_file_repository.py and api/services/knowledge/retrieval/attachments.py, with 3 lines of context. The 2 changed test files and all other code are not captured."
+    },
+    {
+      "id": "dify-48906",
+      "kind": "bug fix with a specification change",
+      "url": "https://github.com/langgenius/dify/pull/48906",
+      "title": "fix(cli): reject symlinked SKILL.md before replacing an installed skill (#48906)",
+      "repository": "langgenius/dify",
+      "number": 48906,
+      "head": "6038f3ff6d592e6a87e08a26b7ec555de57f2b1d",
+      "base": "cca31c33ff6d2337b9830ce34e572da8a43b47b6",
+      "files": ["cli/src/skills/source.ts", "openspec/specs/cli-session-and-builtins/spec.md"],
+      "diff": "pr-48906.diff",
+      "coverage": "The complete diff of 2 of the 3 files that pull request langgenius/dify#48906 changes, between base cca31c33 and the squash-merge commit 6038f3ff: cli/src/skills/source.ts and openspec/specs/cli-session-and-builtins/spec.md, with 3 lines of context. The changed test file cli/src/skills/install.test.ts and all other code are not captured."
+    }
+  ]
+}

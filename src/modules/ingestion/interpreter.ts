@@ -15,12 +15,17 @@ import {
   Text,
 } from "../../../contracts"
 
-// Bounds of one extraction. A capture that needs more Beliefs than this is split by its Provider, not truncated here.
-const MAX_BELIEFS = 12
-const MAX_EVIDENCE = 4
-const MAX_OUTPUT_TOKENS = 6_000
+// Bounds of one extraction. They leave room for a faithful description of a diff of about 150 lines. A capture
+// that needs more is not truncated here: an answer over a bound fails the schema. Splitting by the Provider is not built.
+const MAX_BELIEFS = 40
+const MAX_EVIDENCE = 6
+const MAX_OUTPUT_TOKENS = 32_000
 
 type ProvidedKind = typeof BeliefKind.Observed | typeof BeliefKind.Asserted
+
+// How a Provider reads one line of its capture. A line that is not citable, such as metadata the Provider wrote, may
+// not be cited. A marker is a prefix that frames the line, such as the "+" of a diff, and a quote may leave it out.
+export type LineRule = { citable: boolean; marker?: string }
 
 // What a Provider tells its Interpreter about one capture. `context` helps to read the capture and is never evidence.
 export type Interpretation = {
@@ -28,21 +33,29 @@ export type Interpretation = {
   kinds: readonly [ProvidedKind, ...ProvidedKind[]]
   guidance: string
   context?: string
+  // One rule per line. Without it every line is citable, and a diff capture has the markers of its hunk lines.
+  lines?: LineRule[]
+  // Every Belief must cite at least one line in this range, such as the latest turn of a conversation.
+  mustCite?: { start: number; end: number; what: string }
 }
 
-const INSTRUCTIONS = `You turn one captured source into atomic Beliefs. A Belief is one claim about one subject, along one aspect, within an explicit scope.
+const INSTRUCTIONS = `You turn one captured source into atomic Beliefs that describe it faithfully. A Belief is one claim about one subject, along one aspect, within an explicit scope.
 
-Rules:
-- Claim only what the shown lines establish. Do not judge whether the source is right, and do not relate it to anything outside it.
-- One Belief per claim. Split a statement that covers several subjects, aspects or scopes into several Beliefs.
-- Prefer claims about behavior, values, conditions, rules and intent. Leave out trivial syntax, such as whether a function is exported or asynchronous or which types its parameters have, unless the source is about nothing else.
+What to describe:
+- Describe what the shown lines establish, completely and in enough detail that a reader who cannot see the source could check each claim against it.
+- Do not decide whether a fact is important, whether it is relevant to anything else, whether it conflicts with anything, whether something depends on it, or whether it deserves investigation. Later steps decide that. Describe the facts of the source evenly.
+- Capture independently verifiable facts of every kind the lines show: business behavior; implementation behavior, such as the calls made and the values passed; conditions, branches and exceptions; defaults and fallbacks, with the exact rule that applies them, such as an operator that falls back only when a value is null or undefined; data transformations; execution semantics, such as iteration over a collection, whether calls are awaited one after another or run concurrently, ordering and error handling; and the scope a statement applies to, including any negation or limit.
+- One Belief per independently verifiable fact. Split a statement that covers several subjects, aspects, conditions or scopes into several Beliefs. Keep in each claim the context it needs to be read on its own: the enclosing function, file or section, the branch or condition it holds under, and the exact names and values.
 - Keep negations, conditions and exceptions exactly as stated. A condition or exception belongs in the claim or the scope, never dropped.
-- If the source does not mention something, make no claim about it. Never turn missing content into a claim that something does not exist, is absent elsewhere or is the same elsewhere.
-- scope names the location and version from the metadata, says that the claim rests only on the captured coverage, and states what remains unknown.
+- Claim only what the shown lines establish. Do not judge whether the source is right, do not guess why it was written or what its author intended unless the lines state it, and do not relate it to anything outside it.
+- A capture can be partial. If the source does not mention something, make no claim about it. Never turn missing content into a claim that something does not exist, is absent elsewhere or is the same elsewhere.
+
+How to write each Belief:
 - subject, aspect and claim are concrete and self-contained. The claim is a full sentence that names its subject instead of "this", "it" or "yes".
-- kind: "observed" for what the captured content itself does or contains, such as the behavior of code or a value it sets. "asserted" for what a document or a person states, such as an intent, a rule or a description. Use only the kinds you are allowed.
+- scope names the location and version from the metadata, says that the claim rests only on the captured coverage, and states what remains unknown.
+- kind: "observed" for what the captured content itself does or contains, such as the behavior of code or a value it sets. "asserted" for what a document or a person states, such as an intent, a rule or a description. Use only the kinds you are allowed. If only "observed" is allowed, report what a comment or document in the source states as an observation of that text, such as "The docstring added by the change states that …", not as a fact about the system.
 - confidence: "high" when the lines state the claim directly, "medium" when it needs a small reading step, "low" when it is uncertain.
-- evidence: the lines as "L<n>" or "L<start>-L<end>", and quote, an exact excerpt copied from those lines without the line number prefix.
+- evidence: the lines as "L<n>" or "L<start>-L<end>", and quote, one contiguous excerpt copied exactly from those lines, without the line number prefix. Whitespace and line breaks may differ, and the marker that starts a line, such as the "+", "-" or " " of a diff line or the ">" of a conversation line, may be left out, but nothing between the first and the last quoted word may be skipped. Quote the words that carry the claim, including any negation, condition or exception. Cite separate passages as separate evidence entries.
 - reason: one short sentence on how the cited lines support the claim.
 - Return an empty list when the source makes no claim about its subject matter. A question, a greeting, a person's own uncertainty, or a wish to check or ask someone else is not a claim.
 - Invent no names, identifiers or facts. Write in the language of the source.
@@ -75,33 +88,95 @@ export function linesOf(text: string): string[] {
   return lines
 }
 
-const normalize = (text: string) => text.replace(/\s+/g, " ").trim()
+const DIFF_MEDIA_TYPES: ReadonlySet<string> = new Set(["text/x-diff", "text/x-patch"])
+const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/
 
-// Each line of the quote must occur in the cited lines, in order. A quote across lines may leave out what starts a line,
-// such as the "+" of a diff, but cannot add or reorder text.
-function isQuoted(quote: string, cited: string[]): boolean {
-  const text = normalize(cited.join("\n"))
-  let from = 0
-  for (const line of quote.split("\n").map(normalize).filter(Boolean)) {
-    const at = text.indexOf(line, from)
-    if (at === -1) return false
-    from = at + line.length
-  }
-  return true
+// The lines of a unified diff, with the marker of each line inside a hunk. A hunk header gives the number of old and
+// new lines that follow, so a removed line that starts with "--" is not mistaken for a file header. Nothing outside a
+// hunk has a marker.
+export function diffLineRules(lines: string[]): LineRule[] {
+  let old = 0
+  let added = 0
+  return lines.map(line => {
+    const header = HUNK.exec(line)
+    if (header) {
+      old = Number(header[1] ?? 1)
+      added = Number(header[2] ?? 1)
+      return { citable: true }
+    }
+    const marker = line[0]
+    if (old + added > 0 && (marker === " " || marker === "-" || marker === "+")) {
+      if (marker !== "+") old -= 1
+      if (marker !== "-") added -= 1
+      return { citable: true, marker }
+    }
+    return { citable: true }
+  })
 }
 
-// Says what is wrong with each cited piece of evidence, judged against the original bytes.
-export function findGroundingProblems(extraction: Extraction, lines: string[]): string[] {
+const normalize = (text: string) => text.replace(/\s+/g, " ").trim()
+
+// True when the quote is one contiguous excerpt of the cited lines after whitespace normalization. A line break counts
+// as whitespace. Each cited line may be read with or without its marker, and nothing else may be left out.
+export function isQuoted(quote: string, cited: { text: string; marker?: string }[]): boolean {
+  const wanted = normalize(quote)
+  if (wanted === "") return false
+  const variants = cited.map(({ text, marker }) => {
+    const whole = normalize(text)
+    return marker !== undefined && text.startsWith(marker) ? [...new Set([whole, normalize(text.slice(marker.length))])] : [whole]
+  })
+  // The rest of the quote, from `at`, starts at the beginning of line `index`.
+  const continues = (index: number, at: number): boolean => {
+    if (at === wanted.length) return true
+    if (index === variants.length) return false
+    const rest = wanted.slice(at)
+    return variants[index]!.some(line => {
+      if (line === "") return continues(index + 1, at)
+      if (rest.length <= line.length) return line.startsWith(rest)
+      return rest.startsWith(line) && rest[line.length] === " " && continues(index + 1, at + line.length + 1)
+    })
+  }
+  return variants.some((lines, index) =>
+    lines.some(line => {
+      if (line.includes(wanted)) return true
+      // The quote starts inside this line and runs on into the next ones.
+      for (let from = 0; from < line.length; from += 1) {
+        const head = line.slice(from)
+        if (wanted.startsWith(head) && wanted[head.length] === " " && continues(index + 1, head.length + 1)) return true
+      }
+      return false
+    }),
+  )
+}
+
+// Says what is wrong with each cited piece of evidence, judged against the original bytes and the Provider's rules.
+export function findGroundingProblems(
+  extraction: Extraction,
+  lines: string[],
+  rules: LineRule[] = lines.map(() => ({ citable: true })),
+  mustCite?: Interpretation["mustCite"],
+): string[] {
   const problems: string[] = []
   for (const [index, { evidence }] of extraction.beliefs.entries()) {
+    let cites = false
     for (const { lines: locator, quote } of evidence) {
       const range = parseLocator(locator)
       const where = `Belief ${index + 1}, evidence ${locator}`
       if (!range) problems.push(`${where}: lines must be L<n> or L<start>-L<end>`)
       else if (range.end > lines.length) problems.push(`${where}: the source has only ${lines.length} lines`)
-      else if (!isQuoted(quote, lines.slice(range.start - 1, range.end))) {
-        problems.push(`${where}: the quote is not in those lines`)
-      }
+      else if (rules.slice(range.start - 1, range.end).some(rule => !rule.citable)) {
+        problems.push(`${where}: the range includes lines that may not be cited, such as metadata`)
+      } else if (
+        !isQuoted(
+          quote,
+          lines.slice(range.start - 1, range.end).map((text, at) => ({ text, marker: rules[range.start - 1 + at]?.marker })),
+        )
+      ) {
+        problems.push(`${where}: the quote is not one contiguous excerpt of those lines`)
+      } else if (mustCite && range.start <= mustCite.end && range.end >= mustCite.start) cites = true
+    }
+    if (mustCite && !cites) {
+      problems.push(`Belief ${index + 1}: it must cite ${mustCite.what}, L${mustCite.start}-L${mustCite.end}`)
     }
   }
   return problems
@@ -142,7 +217,8 @@ function toDraft(belief: Extraction["beliefs"][number], sourceId: string): Belie
   }
 }
 
-const AGAIN = "Answer again, following the rules. Cite only lines that exist and quote them exactly."
+const AGAIN =
+  "Answer again, following the rules. Cite only lines that exist and may be cited, and quote one contiguous excerpt of them exactly."
 
 const isRepairable = (error: unknown) => error instanceof OperationError && error.code === OperationErrorCode.MalformedOutput
 
@@ -160,13 +236,21 @@ export async function interpret(
   const lines = linesOf(new TextDecoder().decode(capture.bytes))
   if (lines.every(line => line.trim() === "")) return []
 
+  const rules =
+    interpretation.lines ?? (DIFF_MEDIA_TYPES.has(capture.source.media_type) ? diffLineRules(lines) : undefined)
+  if (rules && rules.length !== lines.length) {
+    throw new OperationError(OperationErrorCode.InvalidInput, "The Provider must give one rule per line of its capture")
+  }
   const output = Extraction(interpretation.kinds)
   const request = { instructions: INSTRUCTIONS, tools: [], output, maxOutputTokens: MAX_OUTPUT_TOKENS }
   const question: ModelMessage = { role: "user", content: describe(interpretation) }
   const ask = async (messages: ModelMessage[], purpose: ModelPurpose) => {
     const result = await gateway.generate({ ...request, messages, purpose }, context)
     if (result.type !== "output") throw new OperationError(OperationErrorCode.MalformedOutput, "The model asked for a tool")
-    return { extraction: result.output, problems: findGroundingProblems(result.output, lines) }
+    return {
+      extraction: result.output,
+      problems: findGroundingProblems(result.output, lines, rules, interpretation.mustCite),
+    }
   }
   const toDrafts = (extraction: Extraction) => extraction.beliefs.map(belief => toDraft(belief, capture.source.id))
 

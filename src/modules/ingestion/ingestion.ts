@@ -36,7 +36,7 @@ export type IngestionPorts = {
 }
 
 // One extraction call, one repair, and room for the gateway's transport retries of the first.
-export const DEFAULT_INGESTION_BUDGET: RunBudget = { maxTokens: 40_000, maxModelCalls: 4, timeoutMs: 180_000 }
+export const DEFAULT_INGESTION_BUDGET: RunBudget = { maxTokens: 100_000, maxModelCalls: 4, timeoutMs: 600_000 }
 const DEFAULT_ATTEMPTS = 3
 const DEFAULT_RETRY_DELAY_MS = 500
 

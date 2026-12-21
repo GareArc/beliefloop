@@ -34,9 +34,10 @@ try {
 }
 
 async function evaluate(): Promise<number> {
-  const { ingestion, usageOf } = wireIngestion(app, log)
+  const { ingestion, usageOf, callsOf } = wireIngestion(app, log)
   const { captures, replies } = await loadInputs("publishing-defaults")
-  const extra = (await Bun.file(new URL("../evals/ingestion/inputs.json", import.meta.url)).json()) as Record<string, string>
+  type Fixture = { author: HumanSignal["author"]; reviewId?: string; content?: string; transcript?: unknown }
+  const fixtures = (await Bun.file(new URL("../evals/ingestion/human-signals.json", import.meta.url)).json()) as Record<string, Fixture>
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   const cases: object[] = []
   const operations: Id[] = []
@@ -61,7 +62,7 @@ async function evaluate(): Promise<number> {
           )
         : []
     const { commit: _, ...status } = result as AdmissionResult & { commit?: unknown }
-    cases.push({ case: name, provider, taskId, ...status, beliefs, usage: await usageOf(taskId) })
+    cases.push({ case: name, provider, taskId, ...status, beliefs, calls: await callsOf(taskId), usage: await usageOf(taskId) })
     return result
   }
 
@@ -97,15 +98,30 @@ async function evaluate(): Promise<number> {
     }
   }
 
+  // The two replies of publishing-defaults are standalone statements. The fixtures show the transcript convention.
   const teaches: [string, string, BeliefRef | undefined][] = [
     ["both-editions", replies["both-editions"]!, enterpriseObservation],
     ["enterprise-restricted", replies["enterprise-restricted"]!, undefined],
-    ["uncertain-reply", extra["uncertain-reply"]!, undefined],
   ]
   for (const [name, content, target] of teaches) {
     const signal: HumanSignal = { submissionId: `eval-${name}`, author: AUTHOR, content, ...(target && { target }) }
     const taskId = await ingestion.human.taskIdOf(signal)
     await report(`reply ${name}${target ? ` about ${target.belief_id}@${target.revision}` : ""}`, "human", taskId, await ingestion.human.deliver(signal))
+  }
+  for (const [name, fixture] of Object.entries(fixtures).filter(([name]) => !name.startsWith("_"))) {
+    // An Answer names its Review and that Review's exact target. Here the evaluator picks the S-02 Belief as the target.
+    if (fixture.reviewId && !enterpriseObservation) {
+      cases.push({ case: `fixture ${name}`, provider: "human", status: "skipped: no S-02 Belief to target" })
+      continue
+    }
+    const signal: HumanSignal = {
+      submissionId: `eval-fixture-${name}`,
+      author: fixture.author,
+      content: fixture.content ?? JSON.stringify(fixture.transcript),
+      ...(fixture.reviewId && { reviewId: fixture.reviewId, target: enterpriseObservation }),
+    }
+    const taskId = await ingestion.human.taskIdOf(signal)
+    await report(`fixture ${name}`, "human", taskId, await ingestion.human.deliver(signal))
   }
 
   const lines = (await Promise.all(operations.map(usageOf))).flat()

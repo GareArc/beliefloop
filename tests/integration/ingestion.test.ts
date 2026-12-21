@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { ActorKind, AdmissionStatus, type AdmissionResult, MutationStatus, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { TRANSCRIPT_FORMAT } from "../../src/modules/ingestion"
 import { createTraceReader } from "../../src/modules/trace"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { RecordingReviewDesk } from "../doubles/interaction"
@@ -127,4 +128,51 @@ test("a rejected batch leaves nothing", async () => {
     rejection: { status: MutationStatus.Forbidden },
   })
   expect(await contents()).toEqual(before)
+})
+
+test("an Answer stores its whole conversation once, replays it, and rejects changed content under its submission ID", async () => {
+  const yes = extracted({
+    claim: "human/dana confirms that large exports are not compressed",
+    evidence: [
+      { lines: "L7", quote: "Are large exports compressed?" },
+      { lines: "L9", quote: "No, they are not." },
+    ],
+  })
+  const { core, ingestion } = setUp([answer(extracted()), answer(yes)])
+  const target = admittedOf(await ingestion.text.deliver(DOC)).commit.changes[0]!.after
+  const turns = [
+    { speaker: INVESTIGATOR, text: "Are large exports compressed?" },
+    { speaker: { kind: ActorKind.Human, id: "dana" }, text: "No, they are not." },
+  ]
+  const signal = {
+    submissionId: "answer-1",
+    author: { kind: ActorKind.Human, id: "dana" },
+    reviewId: "R-1",
+    target,
+    content: JSON.stringify({ format: TRANSCRIPT_FORMAT, turns }),
+  } as const
+  const answered = admittedOf(await ingestion.human.deliver(signal))
+  const read = await core.readSource({ source_id: answered.sources[0]!.source_id, locator: "L6-L9" })
+  expect(read.status === ReadStatus.Ok && new TextDecoder().decode(read.value.bytes)).toBe(
+    "Turn 1 of 2, by investigator/investigator:\n> Are large exports compressed?\nTurn 2 of 2, by human/dana, this submission:\n> No, they are not.",
+  )
+  // The scripted model has no step left: a replay is recovered from the commit.
+  expect(await ingestion.human.deliver(signal)).toEqual(answered)
+  const changed = { ...signal, content: JSON.stringify({ format: TRANSCRIPT_FORMAT, turns: [turns[0], { ...turns[1], text: "Yes." }] }) }
+  expect(await ingestion.human.deliver(changed)).toEqual({
+    status: AdmissionStatus.Rejected,
+    rejection: { status: MutationStatus.IdempotencyMismatch, operation_id: "human-answer-1" },
+  })
+  const { commits, sources } = await contents()
+  expect([commits!.length, sources!.length]).toEqual([2, 2])
+})
+
+test("a replay at another time is the same capture, and another coverage of the same bytes is a new one", async () => {
+  const { ingestion } = setUp([answer(extracted()), answer(extracted())])
+  const first = admittedOf(await ingestion.text.deliver({ ...DOC, capturedAt: "2026-01-01T00:00:00.000Z" }))
+  expect(await ingestion.text.deliver({ ...DOC, capturedAt: "2026-06-01T00:00:00.000Z" })).toEqual(first)
+  const wider = admittedOf(await ingestion.text.deliver({ ...DOC, coverage: "The whole document." }))
+  expect(wider.sources).not.toEqual(first.sources)
+  const { commits, sources } = await contents()
+  expect([commits!.length, sources!.length]).toEqual([2, 2])
 })

@@ -8,7 +8,7 @@
 // Needs DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
-import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id } from "../contracts"
+import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, TraceEventName } from "../contracts"
 import { type Application, compose } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { createIngestion, type Ingestion } from "../src/modules/ingestion"
@@ -35,7 +35,25 @@ export function wireIngestion(app: Application, log: Log) {
     const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
     return breakDownUsage(runs.flatMap(run => run?.events ?? []))
   }
-  return { ingestion, usageOf }
+  // The profile and actual model of every model call of one operation, in order, as the gateway recorded them. A repair
+  // call also shows the problems that the Provider found in the answer before it, which are the Provider's own words.
+  async function callsOf(operationId: Id): Promise<{ profile: string; model: string; purpose: string | null; problems?: string }[]> {
+    const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
+    return runs.flatMap(run =>
+      (run?.events ?? []).flatMap(({ name, data }) => {
+        const { model, input } = data as {
+          model?: { profile?: string; model?: string; purpose?: string | null }
+          input?: { messages?: { role: string; content: unknown }[] }
+        }
+        if (name !== TraceEventName.CallStarted || !model?.profile) return []
+        const call = { profile: model.profile, model: model.model ?? "unknown", purpose: model.purpose ?? null }
+        const last = input?.messages?.at(-1)
+        const problems = model.purpose === "repair" && last?.role === "user" ? String(last.content).split("\n\n")[0] : undefined
+        return [{ ...call, ...(problems && { problems }) }]
+      }),
+    )
+  }
+  return { ingestion, usageOf, callsOf }
 }
 
 const parseTarget = (value: string) => {
@@ -98,9 +116,14 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
 if (import.meta.main) {
   const app = await compose(loadConfig(process.env), { log: logToConsole })
   try {
-    const { ingestion, usageOf } = wireIngestion(app, logToConsole)
+    const { ingestion, usageOf, callsOf } = wireIngestion(app, logToConsole)
     const { taskId, result } = await deliver(ingestion, process.argv.slice(2))
-    logToConsole("ingested", { taskId, result, usage: await usageOf(taskId).catch(() => null) })
+    logToConsole("ingested", {
+      taskId,
+      result,
+      calls: await callsOf(taskId).catch(() => null),
+      usage: await usageOf(taskId).catch(() => null),
+    })
     process.exitCode = result.status === AdmissionStatus.Admitted || result.status === AdmissionStatus.Empty ? 0 : 1
   } finally {
     await app.close()

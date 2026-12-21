@@ -7,6 +7,7 @@
     "start": "bun src/main.ts",
     "ingest": "bun scripts/ingestion.ts",
     "eval:ingestion": "bun scripts/eval-ingestion.ts",
+    "eval:provider-dify": "bun scripts/eval-provider-dify.ts",
     "build": "bun build src/main.ts --target=bun --packages=external --outdir=dist",
     "typecheck": "tsc --noEmit",
     "test": "bun test tests/unit tests/contract",
