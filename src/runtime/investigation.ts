@@ -36,9 +36,9 @@ export type InvestigationLimits = {
 export type InvestigationPorts = {
   // Its runs can spend a model call and decide only while `owner` holds the task.
   runnerFor(owner: TaskOwner): StoppableRunner
-  // An attempt without a recorded judgment fails. Every other attempt ends by finishing what is recorded, so a missing
-  // commit or publication is made up for. That changes nothing if the Investigator already did both, because the
-  // operation ID is the same.
+  // The Investigator ends when its judgment is recorded. It never commits or publishes: Runtime alone completes the
+  // recorded judgment through `finishJudgment`, in this attempt or in a later one, so a missing commit or publication
+  // is made up for without inferring again. An attempt without a recorded judgment fails.
   investigator: Investigator
   finishJudgment: FinishJudgment
   monitor: ProjectionMonitor
@@ -57,7 +57,8 @@ export type AttemptOptions = {
   closing?: { lastFailure: OperationFailure | null }
 }
 
-// Makes one attempt at a task and resolves once its decision is committed and published. Runtime and the CLI share it.
+// Makes one attempt at a task and resolves once its decision is committed and published. Runtime and the CLI share it,
+// and it is the only path that completes a judgment.
 export function createInvestigation(ports: InvestigationPorts) {
   const { limits } = ports
 

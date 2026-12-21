@@ -222,6 +222,18 @@ test("an Investigator only has to record its decision, and the attempt commits a
   expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
 })
 
+test("Runtime commits under the original actor, causes and operation ID, and a judgment without mutations is only published", async () => {
+  const { attempt, commits } = setUp()
+  await attempt(decide)
+  expect(commits[0]![0]).toMatchObject({ operation_id: "task-1", causes: ["evidence-1"], actor: { kind: ActorKind.Investigator } })
+
+  const empty = setUp()
+  await empty.attempt(({ trace }) => trace.recordJudgment(task.unit, { results: [{ seed, status: SeedStatus.Covered, outputs: [] }] }))
+  expect(empty.commits).toEqual([])
+  // The desk knows the operation only once it was handed the publication, here with no commit and no question.
+  expect(await empty.desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
+})
+
 const second = { belief_id: "B-2", revision: 1 }
 const twoSeeds = { ...task, unit: { seeds: [seed, second], minWatermark: 7 } }
 

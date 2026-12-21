@@ -84,7 +84,7 @@ export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
 export type CognitiveServices = {
   desk: ReviewDesk
   monitor: ProjectionMonitor
-  // What it owes is said in `InvestigationPorts`.
+  // It records a judgment and stops. Runtime commits and publishes it, so it needs no Lifecycle or Review Desk.
   investigator: Investigator
 }
 

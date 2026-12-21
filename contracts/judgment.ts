@@ -259,7 +259,9 @@ export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string,
   return null
 }
 
-// Rejects with OperationError if it cannot finish. A seed it could not settle is a result, not an error.
+// Rejects with OperationError if it cannot finish. A seed it could not settle is a result, not an error. It ends once its
+// Judgment is recorded through `context.trace`: Runtime alone commits it through Lifecycle and publishes it through the
+// Review Desk, so an Investigator never calls either.
 export interface Investigator {
   investigate(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<JudgmentRecord>
 }

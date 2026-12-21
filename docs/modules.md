@@ -11,7 +11,7 @@ Agree on shared schemas, a sanitized scenario and contract-compatible test doubl
 | [M1 Cognitive Core](#m1-cognitive-core) | PostgreSQL, binary capture and competing writers | M2 admission and M3 ordered replay |
 | [M2 Ingestion](#m2-ingestion) | Recorded PR, document and reply, fake Gateway and Lifecycle | M1 writes, M7 model calls, M6 answers |
 | [M3 Memory & Read](#m3-memory-and-read) | Snapshot and commit stream, delayed test index | M1 history and M4 retrieval |
-| [M4 Investigator](#m4-investigator) | Fixture reads, real model, recording writer | M3 search, M1 commit, M8 trace, M6 Review |
+| [M4 Investigator](#m4-investigator) | Fixture reads, real model, recording writer | M3 search, M8 trace; M7 completes through M1 commit and M6 Review |
 | [M5 Dream](#m5-dream) | Dirty refs, scoped duplicates and replacements | M7 timer, M3 reads and M1 writes |
 | [M6 Interaction](#m6-interaction) | Stub Review, evidence tree and reply API | M4 intents, M8 evidence, M2 feedback, M3 Ask |
 | [M7 Platform](#m7-platform) | Fake clock, fake services and a failing model | Real dispatch from M1, M4 and M5 execution |
@@ -50,7 +50,7 @@ Every module must run independently through the same public service entry used b
 
 ## M4 Investigator
 
-**Own** bounded exploration, grounded judgments and selection of Review exposure. M6 owns delivery. M5 owns all maintenance of existing cognition. **C3, C4, C6–C10, C16.**
+**Own** bounded exploration, grounded judgments and selection of Review exposure. M4 ends when its Judgment is recorded. M7 Runtime alone commits it through M1 and publishes it through M6. M6 owns delivery. M5 owns all maintenance of existing cognition. **C3, C4, C6–C10, C16.**
 
 - Start fresh runs from one or many seeds. Discover a related premise outside the work unit and a single-product intent change using the same tools. Exercise the [Harness](architecture.md#investigator) with mixed scopes, noise and an indirect exception. Stop within the configured round, time and token budgets.
 - Pair solo and grouped runs on identical inputs. Inject an extra plan key, duplicate result and omitted seed. Verify selective repair, explicit unresolved coverage on exhaustion and no cross-seed citation without an actual read for that Seed. Runtime rejects incomplete/extra/duplicate Result coverage before recording and accepts explicit unresolved or covered-with-no-finding. Output and evidence bindings are nested per Seed. See [pilot evidence](../evals/tracer-bullets.md#paired-batch-pilot).
@@ -83,7 +83,7 @@ Every module must run independently through the same public service entry used b
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
 - Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Batch is execution-only: preserve each independent Seed result, no standalone Work Unit records. Bound concurrent runs independently of unit size.
-- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Resume unfinished Review publication without repeating inference.
+- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Runtime alone completes a recorded Judgment: commit through M1, then publication through M6. Resume unfinished Review publication without repeating inference, and publish nothing after a rejected commit.
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
