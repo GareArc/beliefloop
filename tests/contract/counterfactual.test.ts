@@ -88,7 +88,8 @@ async function runWorld(reply: string | null, setup: Setup = {}) {
 
   let formed: Belief[] = []
   if (reply !== null) {
-    const signal = { submissionId: "reply-1", author: { kind: ActorKind.Human, id: "ana" }, content: reply }
+    const author = { kind: ActorKind.Human, id: "ana" }
+    const signal = { submissionId: "reply-1", author, turns: [{ speaker: author, text: reply }] }
     const admission = await new ScriptedIntake(core, simulatedAssertions).submit(signal, admitting("reply-1"))
     if (admission.status === AdmissionStatus.Admitted) {
       const found = await Promise.all(admission.commit.changes.map(({ after }) => core.get(after)))

@@ -112,7 +112,10 @@ test("a synthetic source, draft, commit, read, judgment, review and reply pass t
   const signal = {
     submissionId: "reply-1",
     author: { kind: ActorKind.Human, id: "ana" },
-    content: reply,
+    turns: [
+      { speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: review.question },
+      { speaker: { kind: ActorKind.Human, id: "ana" }, text: reply },
+    ],
     reviewId: review.id,
     target: review.target,
   }
