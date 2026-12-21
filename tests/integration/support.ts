@@ -36,8 +36,8 @@ export async function createMigratedDatabase(): Promise<{ url: string; database:
   }
 }
 
-export function spawnApp(environment: Record<string, string>) {
-  const child = Bun.spawn([process.execPath, "src/main.ts"], {
+export function spawnApp(environment: Record<string, string>, command = ["src/main.ts"]) {
+  const child = Bun.spawn([process.execPath, ...command], {
     cwd: REPOSITORY_ROOT,
     env: { PATH: process.env.PATH ?? "", PORT: "0", ...environment },
     stdout: "pipe",
@@ -57,16 +57,19 @@ export function spawnApp(environment: Record<string, string>) {
       .map(line => JSON.parse(line) as { event: string; port?: number })
       .find(entry => entry.event === event)
 
+  async function waitFor(event: string) {
+    const deadline = Date.now() + START_TIMEOUT_MS
+    while (Date.now() < deadline && child.exitCode === null) {
+      const found = findEvent(event)
+      if (found) return found
+      await Bun.sleep(25)
+    }
+    throw new Error(`The app never logged ${event}:\n${output}`)
+  }
+
   return {
-    async waitUntilListening(): Promise<string> {
-      const deadline = Date.now() + START_TIMEOUT_MS
-      while (Date.now() < deadline && child.exitCode === null) {
-        const listening = findEvent("listening")
-        if (listening) return `http://127.0.0.1:${listening.port}`
-        await Bun.sleep(25)
-      }
-      throw new Error(`App did not start:\n${output}`)
-    },
+    waitFor,
+    waitUntilListening: async () => `http://127.0.0.1:${(await waitFor("listening")).port}`,
     async exit(signal?: NodeJS.Signals): Promise<{ code: number; output: string }> {
       if (signal) child.kill(signal)
       const code = await child.exited

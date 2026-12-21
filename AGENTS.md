@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1) and the trace module (M8) exist. The other domain modules do not exist yet. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
+**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1), Runtime and Runner with model access (M7) and the trace module (M8) exist. The other domain modules do not exist yet, so no investigation runs. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
@@ -53,6 +53,9 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 |---|---|
 | `docker compose up --build --wait` | Starts PostgreSQL and the app. Returns once `http://127.0.0.1:3000/readyz` is ready. |
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
+| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Investigator is bound. |
+| `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
+| `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
 | `bun run db:generate --name <name>` | Writes the next migration to `drizzle/` from the schema files. Needs no database. |

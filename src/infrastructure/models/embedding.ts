@@ -27,6 +27,10 @@ import { normalizeUsage } from "./usage"
 const OPERATION = "model.embed"
 const LOCAL_PROVIDER = "transformers.js"
 
+// Says from the model that a call recorded whether this machine did the work. No configured provider has a dot in its
+// name, so a profile cannot pass for one.
+export const runsLocally = (model: string) => model.startsWith(`${LOCAL_PROVIDER}/`)
+
 export function remoteSpace({ provider, model, dimensions }: RemoteEmbeddingProfile): VectorSpace {
   return {
     backend: provider,

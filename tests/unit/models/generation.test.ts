@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "../../../contracts"
 import { normalizeUsage } from "../../../src/infrastructure/models/usage"
+import { ModelConfigurationError } from "../../../src/shared/model-configuration"
 import { ScriptedModel } from "../../doubles/model"
 import { accepted, CHARGED, completion, execution, fakeVendor, LOOKUP, models, request, SECRET, slow, status, USAGE } from "./support"
 
@@ -219,7 +220,12 @@ describe("failed calls", () => {
   ])("HTTP %i %p is not retried and becomes %s", async (code, body, expected) => {
     const { context, ended } = execution()
     vendor.reply(status(code, body), accepted())
-    await expect(gateway.generate(withTools, context)).rejects.toMatchObject({ code: expected })
+    const error = await gateway.generate(withTools, context).catch((failure: unknown) => failure)
+    expect(error).toMatchObject({ code: expected })
+    // A configuration failure names the profile to correct, and only a configuration failure is a ModelConfigurationError.
+    const named = { profile: { profile: "standard", provider: "deepseek", model: "deepseek-flash" } }
+    if (expected === OperationErrorCode.Misconfigured) expect(error).toMatchObject(named)
+    expect(error instanceof ModelConfigurationError).toBe(expected === OperationErrorCode.Misconfigured)
     expect(ended()).toEqual([
       expect.objectContaining({ output: null, failure: expect.objectContaining({ code: expected }), model: { model: "deepseek/deepseek-flash", usage: null } }),
     ])

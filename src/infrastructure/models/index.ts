@@ -1,17 +1,18 @@
-import {
-  type ActorKind,
-  type EmbeddingModel,
-  type ModelGateway,
-  OperationError,
-  OperationErrorCode,
-  type VectorSpace,
-} from "../../../contracts"
+import type { ActorKind, EmbeddingModel, ModelGateway, VectorSpace } from "../../../contracts"
+import { ModelConfigurationError } from "../../shared/model-configuration"
 import { CallSlots } from "./calls"
-import { Adapter, type EmbeddingProfile, type GenerationProfile, type ModelConfig } from "./config"
+import {
+  Adapter,
+  type EmbeddingProfile,
+  type GenerationProfile,
+  type ModelConfig,
+  type RemoteEmbeddingProfile,
+} from "./config"
 import { createLocalEmbedding, createRemoteEmbedding, remoteSpace } from "./embedding"
 import { createGenerationGateway } from "./generation"
 
 export { type ModelConfig, parseModelConfig } from "./config"
+export { runsLocally } from "./embedding"
 
 export type Models = {
   // The profile bound to the role, or the default one.
@@ -39,7 +40,7 @@ export function createModels(
     const key = secret(profile.keyEnv)
     const gateway =
       gateways.get(profile.name) ??
-      (key ? createGenerationGateway(profile, key, slots) : { generate: rejectWithout(profile.keyEnv) })
+      (key ? createGenerationGateway(profile, key, slots) : { generate: rejectWithout(profile) })
     gateways.set(profile.name, gateway)
     return gateway
   }
@@ -61,12 +62,13 @@ function createEmbedding(
   }
   const key = secret(profile.keyEnv)
   const space: VectorSpace = remoteSpace(profile)
-  const model = key ? createRemoteEmbedding(profile, key, slots) : { space, embed: rejectWithout(profile.keyEnv) }
+  const model = key ? createRemoteEmbedding(profile, key, slots) : { space, embed: rejectWithout(profile) }
   return { model, close: async () => {} }
 }
 
-function rejectWithout(variable: string): () => Promise<never> {
+// The message names the variable, never a value.
+function rejectWithout({ name, provider, model, keyEnv }: GenerationProfile | RemoteEmbeddingProfile): () => Promise<never> {
   return async () => {
-    throw new OperationError(OperationErrorCode.Misconfigured, `${variable} is not set`)
+    throw new ModelConfigurationError(`${keyEnv} is not set`, { profile: name, provider, model })
   }
 }

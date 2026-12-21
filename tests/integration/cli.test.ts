@@ -1,0 +1,101 @@
+import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
+import { compose } from "../../src/composition"
+import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
+import { ConfigurationError } from "../../src/shared/config"
+import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
+import { accepted, fakeVendor, status } from "../unit/models/support"
+import { createStoredCore } from "./canonical"
+import type { ProcessOptions } from "./dispatch-process"
+import { createMigratedDatabase, spawnApp } from "./support"
+
+setDefaultTimeout(15_000)
+
+const vendor = fakeVendor()
+const deskServer = Bun.serve({ port: 0, fetch: () => Response.json([]) })
+afterAll(() => deskServer.stop(true))
+
+let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
+beforeEach(async () => {
+  migrated = await createMigratedDatabase()
+})
+afterEach(() => migrated.drop())
+
+const real = (...command: string[]) => spawnApp({ DATABASE_URL: migrated.url }, ["src/main.ts", ...command])
+const simulated = (...command: string[]) => {
+  const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href }
+  const environment = { DATABASE_URL: migrated.url, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
+  return spawnApp(environment, ["tests/integration/dispatch-process.ts", ...command])
+}
+const dispatched = async () => ({
+  cursor: (await migrated.database.db.select().from(dispatchCursor))[0]!.watermark,
+  tasks: (await migrated.database.db.select().from(dispatches)).map(({ state }) => state),
+})
+
+test("without an Investigator every command says so, and the evidence keeps waiting", async () => {
+  const { changes } = await admitEvidence(createStoredCore(migrated.database), "evidence", 100)
+  const { belief_id, revision } = changes[0]!.after
+
+  const app = real()
+  expect((await fetch(`${await app.waitUntilListening()}/readyz`)).status).toBe(200)
+  const served = await app.exit("SIGTERM")
+  expect(served.code).toBe(0)
+  expect(served.output).toContain(`"event":"dispatch_off"`)
+  expect(served.output).toContain(`"variables":["DEEPSEEK_API_KEY"]`)
+
+  for (const command of [["drain"], ["investigate", "--task", "manual-1", "--seed", `${belief_id}@${revision}`]]) {
+    const { code, output } = await real(...command).exit()
+    expect(code).toBe(2)
+    expect(output).toContain(`"event":"dispatch_off"`)
+  }
+  expect(await dispatched()).toEqual({ cursor: 0, tasks: [] })
+})
+
+test.each([
+  ["an unknown command", ["constructor"]],
+  ["no task", ["investigate", "--seed", "B-1@1"]],
+  ["no seed", ["investigate", "--task", "manual-1"]],
+  ["a seed without a revision", ["investigate", "--task", "manual-1", "--seed", "B-1"]],
+  ["a revision that is no number", ["investigate", "--task", "manual-1", "--seed", "B-1@1x"]],
+  ["a repeated seed", ["investigate", "--task", "manual-1", "--seed", "B-1@1", "--seed", "B-1@1"]],
+  ["an unknown option", ["investigate", "--task", "manual-1", "--sed", "B-1@1"]],
+])("%s is refused before anything starts", async (_, command) => {
+  const { code, output } = await simulated(...command).exit()
+  expect(code).toBe(1)
+  expect(output).toContain(`"event":"startup_failed"`)
+})
+
+test("a port in use is named at the start", async () => {
+  const occupant = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() })
+  const port = String(occupant.port)
+  const { code, output } = await spawnApp({ DATABASE_URL: migrated.url, PORT: port }).exit()
+  await occupant.stop(true)
+  expect(code).toBe(1)
+  expect(output).toContain(`"event":"startup_failed","error":"StartupError","code":"EADDRINUSE"`)
+  expect(output).toContain(`Cannot listen on 127.0.0.1:${port}`)
+  expect(output).not.toContain("listening")
+})
+
+test("an invalid model configuration stops the start before the database is touched", async () => {
+  const config = { databaseUrl: "postgres://user:hunter2@127.0.0.1:1/app", host: "127.0.0.1", port: 0 }
+  const started = compose(config, { log: () => {}, modelConfig: "generation: missing" })
+  await expect(started).rejects.toBeInstanceOf(ConfigurationError)
+})
+
+test("the server dispatches on its own, and a manual task uses the same services", async () => {
+  const { changes } = await admitEvidence(createStoredCore(migrated.database), "evidence", 100)
+  vendor.reply(...Array.from({ length: 11 }, () => accepted()))
+  const app = simulated("serve")
+  await app.waitUntilListening()
+  await app.waitFor("attempt_settled")
+  expect((await app.exit("SIGTERM")).code).toBe(0)
+  expect((await dispatched()).tasks).toHaveLength(10)
+  expect((await simulated("drain").exit()).code).toBe(0)
+  expect(await dispatched()).toEqual({ cursor: 11, tasks: Array(10).fill("completed") })
+
+  const { belief_id, revision } = changes[0]!.after
+  const manual = ["investigate", "--task", "manual-1", "--seed", `${belief_id}@${revision}`]
+  expect(await simulated(...manual).exit()).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"investigated"`) })
+  vendor.reply(status(400))
+  const failed = await simulated("investigate", "--task", "manual-2", "--seed", `${belief_id}@${revision}`).exit()
+  expect(failed).toMatchObject({ code: 1, output: expect.stringContaining(`"event":"investigation_failed"`) })
+}, 30_000)

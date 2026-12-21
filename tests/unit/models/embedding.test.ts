@@ -66,7 +66,7 @@ describe("remote embedding (against a simulated vendor)", () => {
     const { context, trace, ended } = execution()
     vendor.reply(status(503), status(401, { error: { message: `Bearer ${SECRET}` } }, { "x-key": SECRET }))
     const error = await embedding.embed(["a"], context).catch((failure: unknown) => failure)
-    expect(error).toMatchObject({ code: OperationErrorCode.Misconfigured })
+    expect(error).toMatchObject({ code: OperationErrorCode.Misconfigured, profile: { profile: "remote", provider: "acme", model: "embed-1" } })
     expect(ended()).toHaveLength(2)
     expect(Bun.inspect(error) + JSON.stringify(trace.events)).not.toContain(SECRET)
   })

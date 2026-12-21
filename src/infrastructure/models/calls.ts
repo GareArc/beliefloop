@@ -12,6 +12,7 @@ import {
   TraceEventName,
   type TraceRef,
 } from "../../../contracts"
+import { ModelConfigurationError } from "../../shared/model-configuration"
 
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
@@ -99,7 +100,7 @@ export async function callWithRetries<T>(slots: CallSlots, call: ModelCall<T>): 
     const outcome = await slots.use(call.signal, () => callOnce(call, attempt))
     if (!("failure" in outcome)) return outcome
     const { error, transient, retryAfterMs = 0 } = outcome.failure
-    if (!transient || attempt === MAX_ATTEMPTS) throw error
+    if (!transient || attempt === MAX_ATTEMPTS) throw withProfile(error, call)
     await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), call.signal)
   }
 }
@@ -215,4 +216,10 @@ function classify(error: unknown, signal: AbortSignal | undefined): Failure {
     return permanent(UnsupportedCapability, `The model does not support tools or structured output as requested (HTTP ${status})`)
   }
   return permanent(code, `${message} (HTTP ${status})`)
+}
+
+// Says which profile a configuration failure belongs to, so that an operator knows what to correct.
+function withProfile(error: OperationError, { profile, provider, model }: ModelCall<unknown>): OperationError {
+  if (error.code !== OperationErrorCode.Misconfigured || error instanceof ModelConfigurationError) return error
+  return new ModelConfigurationError(error.message, { profile, provider, model })
 }

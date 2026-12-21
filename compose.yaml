@@ -19,6 +19,7 @@ services:
 
   app:
     build: .
+    stop_grace_period: 20s
     environment:
       DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
       HOST: 0.0.0.0
