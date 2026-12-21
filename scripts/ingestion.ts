@@ -1,0 +1,108 @@
+// Admits one authorized signal through its Provider: background text, a sanitized pull request diff, or a Teach.
+// Uses the real Lifecycle, the generation profile bound to Providers in models.yaml, the Runner and Trace.
+//
+//   bun run ingest text --file <path> --location <where> --coverage <what was captured> [--version <v>] [--media-type text/markdown]
+//   bun run ingest pull-request --file <diff> --repository <name> --number <n> --head-revision <rev> --coverage <what>
+//   bun run ingest teach --submission <id> --author <kind>:<id> --content <text> [--review <id> --target <belief>@<revision>]
+//
+// Needs DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
+// the signal was admitted or legitimately empty, and with 1 otherwise.
+import { parseArgs } from "node:util"
+import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id } from "../contracts"
+import { type Application, compose } from "../src/composition"
+import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
+import { createIngestion, type Ingestion } from "../src/modules/ingestion"
+import { breakDownUsage, createTraceRecorder, type UsageLine } from "../src/modules/trace"
+import { createRunner } from "../src/runtime/runner"
+import { loadConfig } from "../src/shared/config"
+import { type Log, logToConsole } from "../src/shared/log"
+
+const GRACE_MS = 2_000
+
+// Builds the Ingestion module from the application's parts. The Runner records every run in PostgreSQL.
+export function wireIngestion(app: Application, log: Log) {
+  const store = createPostgresTraceStore(app.database)
+  const now = () => app.clock.now()
+  const runner = createRunner({
+    clock: app.clock,
+    log,
+    graceMs: GRACE_MS,
+    recorderOf: run => createTraceRecorder({ store, now }, run),
+  })
+  const ingestion = createIngestion({ lifecycle: app.core, gateway: app.models.generation(ActorKind.Provider), runner, now })
+  // Model usage of every run of one operation, by model, operation and purpose. Unknown counts stay unknown.
+  async function usageOf(operationId: Id): Promise<UsageLine[]> {
+    const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
+    return breakDownUsage(runs.flatMap(run => run?.events ?? []))
+  }
+  return { ingestion, usageOf }
+}
+
+const parseTarget = (value: string) => {
+  const [belief_id, revision] = value.split("@")
+  return BeliefRef.parse({ belief_id, revision: Number(revision) })
+}
+
+async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Promise<{ taskId: Id; result: AdmissionResult }> {
+  const options = {
+    file: { type: "string" },
+    location: { type: "string" },
+    version: { type: "string" },
+    "media-type": { type: "string" },
+    coverage: { type: "string" },
+    repository: { type: "string" },
+    number: { type: "string" },
+    "head-revision": { type: "string" },
+    submission: { type: "string" },
+    author: { type: "string" },
+    content: { type: "string" },
+    review: { type: "string" },
+    target: { type: "string" },
+  } as const
+  const { values } = parseArgs({ args: argv, options })
+  const read = async () => (values.file ? Bun.file(values.file).text() : "")
+  if (command === "text") {
+    const signal = {
+      location: values.location!,
+      version: values.version,
+      mediaType: values["media-type"],
+      coverage: values.coverage!,
+      content: await read(),
+    }
+    return { taskId: await ingestion.text.taskIdOf(signal), result: await ingestion.text.deliver(signal) }
+  }
+  if (command === "pull-request") {
+    const signal = {
+      repository: values.repository!,
+      number: Number(values.number),
+      headRevision: values["head-revision"]!,
+      coverage: values.coverage!,
+      diff: await read(),
+    }
+    return { taskId: await ingestion.pullRequest.taskIdOf(signal), result: await ingestion.pullRequest.deliver(signal) }
+  }
+  if (command === "teach") {
+    const [kind, id] = (values.author ?? "").split(":")
+    const signal = {
+      submissionId: values.submission!,
+      author: { kind, id },
+      content: values.content!,
+      ...(values.review && { reviewId: values.review }),
+      ...(values.target && { target: parseTarget(values.target) }),
+    } as HumanSignal
+    return { taskId: await ingestion.human.taskIdOf(signal), result: await ingestion.human.deliver(signal) }
+  }
+  throw new Error("Use one of: text, pull-request, teach")
+}
+
+if (import.meta.main) {
+  const app = await compose(loadConfig(process.env), { log: logToConsole })
+  try {
+    const { ingestion, usageOf } = wireIngestion(app, logToConsole)
+    const { taskId, result } = await deliver(ingestion, process.argv.slice(2))
+    logToConsole("ingested", { taskId, result, usage: await usageOf(taskId).catch(() => null) })
+    process.exitCode = result.status === AdmissionStatus.Admitted || result.status === AdmissionStatus.Empty ? 0 : 1
+  } finally {
+    await app.close()
+  }
+}

@@ -63,6 +63,8 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
 | `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Investigator is bound. |
 | `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
+| `bun run ingest <text\|pull-request\|teach> …` | Admits one authorized signal through its Provider with the real generation model. Needs `DATABASE_URL` and its key. See [scripts/ingestion.ts](scripts/ingestion.ts). |
+| `bun run eval:ingestion` | Paid real-model evaluation of the Providers over the sanitized scenario, on a database of its own. Exits with 2 without the key. |
 | `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
