@@ -782,6 +782,25 @@ describe("grounding check", () => {
     expect(diffLineRules(diff).map(({ marker }) => marker ?? null)).toEqual([null, null, null, null, "-", " ", null])
   })
 
+  test("in a diff a quote may follow the code before or after the change, but not mix them or skip unchanged lines", () => {
+    const diff = linesOf("@@ -1,3 +1,3 @@\n def run(\n-    entity = Entity(\n+    entity = entity or Entity(\n         user=1,\n")
+    const problemsOf = (quote: string) => findGroundingProblems({ beliefs: [extracted({ evidence: [{ lines: "L2-L5", quote }] }) as any] }, diff, diffLineRules(diff))
+    expect(problemsOf("def run( entity = entity or Entity( user=1,")).toEqual([])
+    expect(problemsOf("def run( entity = Entity( user=1,")).toEqual([])
+    expect(problemsOf("entity = Entity( entity = entity or Entity(")).toEqual([])
+    expect(problemsOf("def run( user=1,")).toHaveLength(1)
+    expect(problemsOf("entity = entity or Entity( entity = Entity(")).toHaveLength(1)
+  })
+
+  test("a quote that joins code across a hunk header is told to cite each hunk separately", () => {
+    const diff = linesOf("@@ -1,1 +1,1 @@\n call(\n@@ -9,1 +9,1 @@\n   dataset_id,\n")
+    const quote = "call( dataset_id,"
+    const problems = findGroundingProblems({ beliefs: [extracted({ evidence: [{ lines: "L2-L4", quote }] }) as any] }, diff, diffLineRules(diff))
+    expect(problems).toEqual([
+      "Belief 1, evidence L2-L4: the quote is not one contiguous excerpt of those lines; L3 starts another hunk, so the lines on either side of it are separate passages that need separate evidence entries",
+    ])
+  })
+
   test("a range that covers a line that may not be cited is a problem", () => {
     const problems = findGroundingProblems(
       { beliefs: [extracted({ evidence: [{ lines: "L1-L2", quote: "a b" }] }) as any] },

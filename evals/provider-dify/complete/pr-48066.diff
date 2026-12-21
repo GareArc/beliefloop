@@ -1,0 +1,1483 @@
+diff --git a/api/core/app/apps/workflow/app_runner.py b/api/core/app/apps/workflow/app_runner.py
+index 601076e0b..43ab4c807 100644
+--- a/api/core/app/apps/workflow/app_runner.py
++++ b/api/core/app/apps/workflow/app_runner.py
+@@ -77,7 +77,7 @@ class WorkflowAppRunner(WorkflowBasedAppRunner):
+ 
+     @override
+     def prepare(self) -> PreparedWorkflowRun | None:
+-        """Prepare graph execution and passive application observers."""
++        """Build the run from its selected entry, restoring that entry across pauses."""
+         app_config = self.application_generate_entity.app_config
+         app_config = cast(WorkflowAppConfig, app_config)
+         invoke_from = self.application_generate_entity.invoke_from
+@@ -100,7 +100,7 @@ class WorkflowAppRunner(WorkflowBasedAppRunner):
+                 user_id=self.application_generate_entity.user_id,
+                 user_from=user_from,
+                 invoke_from=invoke_from,
+-                root_node_id=self._root_node_id,
++                root_node_id=self.application_generate_entity.root_node_id or self._root_node_id,
+                 app_type=get_credit_usage_app_type(app_config.app_mode),
+                 trace_session_id=self.application_generate_entity.extras.get("trace_session_id"),
+                 call_depth=self.application_generate_entity.call_depth,
+@@ -169,6 +169,8 @@ class WorkflowAppRunner(WorkflowBasedAppRunner):
+                 ),
+             )
+ 
++        self.application_generate_entity.root_node_id = graph.root_node.id
++
+         # RUN WORKFLOW
+         # Create Redis command channel for this workflow execution
+         task_id = self.application_generate_entity.task_id
+diff --git a/api/core/app/entities/app_invoke_entities.py b/api/core/app/entities/app_invoke_entities.py
+index 514da3f36..5cb90afdf 100644
+--- a/api/core/app/entities/app_invoke_entities.py
++++ b/api/core/app/entities/app_invoke_entities.py
+@@ -352,6 +352,8 @@ class WorkflowAppGenerateEntity(AppGenerateEntity):
+     # Every new execution supplies its actual role. Legacy snapshots are normalized when loaded.
+     user_from: UserFrom
+     workflow_execution_id: str
++    # Older pauses do not record which entry started the run.
++    root_node_id: str | None = None
+     workflow_execution_timing: WorkflowExecutionTiming = Field(
+         default_factory=WorkflowExecutionTiming, exclude=True, repr=False
+     )
+diff --git a/api/core/app/layers/pause_state_persist_layer.py b/api/core/app/layers/pause_state_persist_layer.py
+index 8bfee7e3d..d0e28ad76 100644
+--- a/api/core/app/layers/pause_state_persist_layer.py
++++ b/api/core/app/layers/pause_state_persist_layer.py
+@@ -1,5 +1,7 @@
+ import json
++from collections.abc import Mapping
+ from dataclasses import dataclass
++from graphlib import TopologicalSorter
+ from typing import Annotated, Any, Literal, Self
+ 
+ from pydantic import BaseModel, Field, model_validator
+@@ -13,6 +15,8 @@ from core.app.entities.app_invoke_entities import (
+     WorkflowAppGenerateEntity,
+ )
+ from graphon.engine.filter import ResponseStreamFilter
++from graphon.enums import NodeState
++from graphon.graph.scoping import resolve_container_id
+ from models.model import AppMode
+ from repositories.entities.workflow_execution import WorkflowExecutionTiming
+ from services.external_agents.contracts import EXTERNAL_AGENT_WAIT_TYPE
+@@ -124,9 +128,7 @@ class WorkflowResumptionContext(BaseModel):
+     generate_entity: _GenerateEntityUnion
+     serialized_graph_runtime_state: str
+     elapsed_time: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+-    # Optional so that a workflow run paused before this field existed still
+-    # loads: it just degrades to fresh-filter behavior on resume for that one
+-    # stale run.
++    # Historical pause records may contain only the engine's execution state.
+     serialized_response_stream_filter_state: str | None = None
+ 
+     def dumps(self) -> str:
+@@ -150,10 +152,31 @@ class WorkflowResumptionContext(BaseModel):
+     def get_generate_entity(self) -> WorkflowAppGenerateEntity | AdvancedChatAppGenerateEntity:
+         return self.generate_entity.entity
+ 
++    def legacy_workflow_root_node_id(self, graph: Mapping[str, Any]) -> str | None:
++        """Recover the original entry from a validated legacy snapshot and its workflow DAG.
++
++        Every executed top-level node is reachable from the entry, so the first
++        taken node in topological order is the original entry. Child graphs have
++        their own entries. Return None if no top-level node was scheduled.
++        """
++        runtime = json.loads(self.serialized_graph_runtime_state)
++        states = runtime["graph_state"]["nodes"] if runtime["version"] == "1.0" else runtime["graph_node_states"]
++        nodes = {node["id"]: node for node in graph.get("nodes", ()) if node.get("type") != "custom-note"}
++        predecessors: dict[str, list[str]] = {
++            node_id: [] for node_id, node in nodes.items() if not resolve_container_id(node, nodes_by_id=nodes)
++        }
++        for edge in graph.get("edges", ()):
++            source, target = edge["source"], edge["target"]
++            if source in predecessors and target in predecessors:
++                predecessors[target].append(source)
++        order = TopologicalSorter(predecessors).static_order()
++        return next((node_id for node_id in order if states.get(node_id) == NodeState.TAKEN), None)
++
+     def get_response_stream_filter(self) -> ResponseStreamFilter:
++        if self.serialized_response_stream_filter_state is None:
++            return ResponseStreamFilter.for_legacy_resume()
+         response_stream_filter = ResponseStreamFilter()
+-        if self.serialized_response_stream_filter_state is not None:
+-            response_stream_filter.loads(self.serialized_response_stream_filter_state)
++        response_stream_filter.loads(self.serialized_response_stream_filter_state)
+         return response_stream_filter
+ 
+ 
+diff --git a/api/pyproject.toml b/api/pyproject.toml
+index a50a78081..c9820931d 100644
+--- a/api/pyproject.toml
++++ b/api/pyproject.toml
+@@ -57,7 +57,7 @@ dependencies = [
+     "botbuilder-schema>=4.17.0,<5.0.0",
+     "botframework-connector>=4.17.0,<5.0.0",
+     "fastopenapi[flask]==0.7.0",
+-    "graphon==0.9.0",
++    "graphon==0.10.0",
+     "httpx-sse==0.4.3",
+     "json-repair==0.60.1",
+     "lark-oapi==1.7.2",
+@@ -79,8 +79,6 @@ exclude = ["providers/vdb/__pycache__", "providers/trace/__pycache__"]
+ [tool.uv.sources]
+ dify-agent = { path = "../dify-agent", editable = true }
+ flask-restx = { git = "https://github.com/asukaminato0721/flask-restx", rev = "e44a2861b854" }
+-# Draft only: use the upstream ExternalWait implementation until a release contains it.
+-graphon = { url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" }
+ dify-vdb-alibabacloud-mysql = { workspace = true }
+ dify-vdb-analyticdb = { workspace = true }
+ dify-vdb-baidu = { workspace = true }
+diff --git a/api/tasks/app_generate/workflow_execute_task.py b/api/tasks/app_generate/workflow_execute_task.py
+index 4c6f8848b..a07924544 100644
+--- a/api/tasks/app_generate/workflow_execute_task.py
++++ b/api/tasks/app_generate/workflow_execute_task.py
+@@ -657,6 +657,7 @@ def _resume_app_execution(
+     knowledge_retrieval: KnowledgeRetriever,
+     reconcile_only: bool = False,
+ ) -> None:
++    """Restore the saved run and its original workflow entry before claiming the pause."""
+     workflow_run_id = payload["workflow_run_id"]
+ 
+     session_factory = sessionmaker(bind=db.engine, expire_on_commit=False)
+@@ -675,15 +676,14 @@ def _resume_app_execution(
+ 
+     try:
+         resumption_context = WorkflowResumptionContext.loads(pause_entity.get_state().decode())
++        graph_runtime_state = RuntimeState.from_snapshot(resumption_context.serialized_graph_runtime_state)
++        response_stream_filter = resumption_context.get_response_stream_filter()
+     except Exception:
+         logger.exception("Failed to load resumption context for workflow run %s", workflow_run_id)
+         raise
+ 
+     generate_entity = resumption_context.get_generate_entity()
+ 
+-    graph_runtime_state = RuntimeState.from_snapshot(resumption_context.serialized_graph_runtime_state)
+-    response_stream_filter = resumption_context.get_response_stream_filter()
+-
+     conversation = None
+     message = None
+     with Session(db.engine, expire_on_commit=False) as session:
+@@ -824,6 +824,9 @@ def _resume_app_execution(
+         workflow_run.task_id = task_id
+     generate_entity.task_id = task_id
+ 
++    if isinstance(generate_entity, WorkflowAppGenerateEntity) and generate_entity.root_node_id is None:
++        generate_entity.root_node_id = resumption_context.legacy_workflow_root_node_id(workflow_run.graph_dict)
++
+     # The resumed attempt reuses the paused run's task ID, so cancellation
+     # signals armed against that ID before or during the pause would abort it
+     # immediately and report it as stopped by the user. This attempt is starting
+diff --git a/api/tests/unit_tests/core/app/apps/fixtures/dify_1_15_scheduling_pause.json b/api/tests/unit_tests/core/app/apps/fixtures/dify_1_15_scheduling_pause.json
+new file mode 100644
+index 000000000..fae6cc73a
+--- /dev/null
++++ b/api/tests/unit_tests/core/app/apps/fixtures/dify_1_15_scheduling_pause.json
+@@ -0,0 +1 @@
++{"version":"1","generate_entity":{"type":"workflow","entity":{"task_id":"task","app_config":{"tenant_id":"tenant","app_id":"app","app_mode":"workflow","additional_features":null,"variables":[],"sensitive_word_avoidance":null,"workflow_id":"workflow"},"file_upload_config":null,"inputs":{},"files":[],"user_id":"user","stream":true,"invoke_from":"web-app","call_depth":0,"extras":{},"workflow_execution_id":"run-1","single_iteration_run":null,"single_loop_run":null}},"serialized_graph_runtime_state":"{\"version\": \"1.0\", \"start_at\": 1796980342.765568, \"total_tokens\": 0, \"node_run_steps\": 1, \"llm_usage\": {\"prompt_tokens\": 0, \"prompt_unit_price\": \"0.0\", \"prompt_price_unit\": \"0.0\", \"prompt_price\": \"0.0\", \"completion_tokens\": 0, \"completion_unit_price\": \"0.0\", \"completion_price_unit\": \"0.0\", \"completion_price\": \"0.0\", \"total_tokens\": 0, \"total_price\": \"0.0\", \"currency\": \"USD\", \"latency\": 0.0, \"time_to_first_token\": null, \"time_to_generate\": null}, \"outputs\": {}, \"variable_pool\": {\"variable_dictionary\": {\"sys\": {\"workflow_execution_id\": {\"value_type\": \"string\", \"value\": \"run-1\", \"id\": \"d750b0e9-547f-4260-92cc-0e1fa17a11d9\", \"name\": \"workflow_execution_id\", \"description\": \"\", \"selector\": [\"sys\", \"workflow_execution_id\"]}, \"workflow_run_id\": {\"value_type\": \"string\", \"value\": \"run-1\", \"id\": \"187cdea0-9424-4314-bb6f-85291ddf5f71\", \"name\": \"workflow_run_id\", \"description\": \"\", \"selector\": [\"sys\", \"workflow_run_id\"]}}, \"start\": {\"sys.workflow_execution_id\": {\"value_type\": \"string\", \"value\": \"run-1\", \"id\": \"0f0808af-b747-45ab-a0f1-20924d368c72\", \"name\": \"sys.workflow_execution_id\", \"description\": \"\", \"selector\": [\"start\", \"sys.workflow_execution_id\"]}, \"sys.workflow_run_id\": {\"value_type\": \"string\", \"value\": \"run-1\", \"id\": \"a380c6b6-972c-4dcc-8f2d-8ced5ca761e2\", \"name\": \"sys.workflow_run_id\", \"description\": \"\", \"selector\": [\"start\", \"sys.workflow_run_id\"]}}}}, \"ready_queue\": \"{\\\"type\\\":\\\"InMemoryReadyQueue\\\",\\\"version\\\":\\\"1.0\\\",\\\"items\\\":[]}\", \"graph_execution\": \"{\\\"type\\\":\\\"GraphExecution\\\",\\\"version\\\":\\\"1.0\\\",\\\"workflow_id\\\":\\\"workflow\\\",\\\"started\\\":true,\\\"completed\\\":false,\\\"aborted\\\":false,\\\"paused\\\":true,\\\"pause_reasons\\\":[{\\\"TYPE\\\":\\\"scheduled_pause\\\",\\\"message\\\":\\\"Pause before the answer\\\"}],\\\"error\\\":null,\\\"exceptions_count\\\":0,\\\"node_executions\\\":[{\\\"node_id\\\":\\\"start\\\",\\\"state\\\":\\\"taken\\\",\\\"retry_count\\\":0,\\\"execution_id\\\":\\\"055cc909-5a11-40ff-8c2f-325cd0bdfd91\\\",\\\"error\\\":null}]}\", \"paused_nodes\": [], \"deferred_nodes\": [\"done\"], \"graph_state\": {\"nodes\": {\"start\": \"taken\", \"done\": \"unknown\"}, \"edges\": {\"edge_0\": \"taken\"}}}"}
+\ No newline at end of file
+diff --git a/api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py b/api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py
+index 692e345e0..03fa1e20b 100644
+--- a/api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py
++++ b/api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py
+@@ -4,6 +4,7 @@ import json
+ from collections.abc import Generator, Mapping
+ from copy import deepcopy
+ from datetime import UTC, datetime, timedelta
++from pathlib import Path
+ from time import perf_counter
+ from types import SimpleNamespace
+ from typing import Protocol, override, runtime_checkable
+@@ -47,6 +48,7 @@ from core.app.entities.queue_entities import (
+     QueueWorkflowStartedEvent,
+     QueueWorkflowSucceededEvent,
+ )
++from core.app.layers.pause_state_persist_layer import WorkflowResumptionContext
+ from core.credit_usage import CreditUsageAppType
+ from core.db.session_factory import session_factory
+ from core.repositories.human_input_repository import HumanInputFormRepositoryImpl, HumanInputFormSubmissionRepository
+@@ -71,8 +73,8 @@ from core.workflow.system_variables import default_system_variables
+ from core.workflow.workflow_entry import WorkflowEntry, iter_dify_graph_engine_events
+ from extensions.storage.storage_type import StorageType
+ from graphon.engine import Engine
++from graphon.engine.command import PauseCommand
+ from graphon.engine.layer import Layer
+-from graphon.engine.ready_queue import StartTask
+ from graphon.engine_events import (
+     EngineEvent,
+     GraphRunAbortedEvent,
+@@ -111,7 +113,7 @@ from models.enums import CreatorUserRole, MessageStatus, WorkflowRunTriggeredFro
+ from models.execution_extra_content import HumanInputContent
+ from models.human_input import HumanInputForm
+ from models.model import AppMode
+-from models.workflow import Workflow, WorkflowKind, WorkflowNodeExecutionTriggeredFrom
++from models.workflow import Workflow, WorkflowKind, WorkflowNodeExecutionTriggeredFrom, WorkflowRun
+ from models.workflow import WorkflowType as ModelWorkflowType
+ from repositories.external_agents.observability_repository import ExternalObservabilityRepository
+ from services.external_agents.io_contracts import JsonObject
+@@ -1493,13 +1495,25 @@ def _save_form(session: Session, *, status: HumanInputFormStatus) -> HumanInputF
+ def _make_paused_workflow(
+     runner: WorkflowBasedAppRunner, forms: list[HumanInputForm], *, human_input_form: HumanInputForm | None = None
+ ) -> WorkflowEntry:
++    """Run to a real pause before arranging the supplied form-completion cases.
++
++    The initial execution advances the response filter together with the runtime.
++    A successor keeps resumable node work even if Start finishes before the pause
++    command is consumed. The drained entry retains both states for resumption.
++    """
+     state = RuntimeState(workflow_id="workflow", variable_pool=VariablePool(), start_at=perf_counter())
+     state.variable_pool.add(("sys", "workflow_run_id"), "run-1")
+     state.variable_pool.add(("sys", "app_id"), "app")
+     graph = runner._init_graph(
+         graph_config={
+-            "nodes": [{"id": "start", "data": {"type": "start", "title": "Start", "variables": []}}],
+-            "edges": [],
++            "nodes": [
++                {"id": "start", "data": {"type": "start", "title": "Start", "variables": []}},
++                {
++                    "id": "after-pause",
++                    "data": {"type": "end", "title": "After pause", "outputs": []},
++                },
++            ],
++            "edges": [{"source": "start", "target": "after-pause"}],
+         },
+         graph_runtime_state=state,
+         tenant_id="tenant",
+@@ -1541,22 +1555,27 @@ def _make_paused_workflow(
+         state.graph_execution.get_or_create_node_execution(
+             frame_id=ROOT_FRAME_ID, node_id=human_input_form.node_id
+         ).execution_id = human_input_form.id
+-    state.graph_execution.start()
+-    for form in forms:
+-        state.graph_execution.pause(HitlRequired(session_id=form.id, node_id=form.node_id, node_title="Approval"))
+-        state.variable_pool.add(human_input_container_selector(form.id), "outer-tool")
+-    state.defer_ready_task(StartTask(frame_id=ROOT_FRAME_ID, node_id=graph.root_node.id))
+-    return WorkflowEntry(
++    entry = WorkflowEntry(
+         graph=graph,
+         graph_config=graph.graph_config or {},
+         call_depth=0,
+         graph_runtime_state=state,
+     )
++    entry.command_channel.send_command(PauseCommand(reason="Prepare form-completion cases"))
++    initial_events = list(entry.run())
++    assert isinstance(initial_events[-1], GraphRunPausedEvent), initial_events
++    state.graph_execution.pause_reasons = []
++    for form in forms:
++        state.graph_execution.pause(HitlRequired(session_id=form.id, node_id=form.node_id, node_title="Approval"))
++        state.variable_pool.add(human_input_container_selector(form.id), "outer-tool")
++    return entry
+ 
+ 
+-def _resume_events(runner: WorkflowBasedAppRunner, entry: WorkflowEntry) -> Generator[EngineEvent]:
++def _resume_events(
++    runner: WorkflowBasedAppRunner, entry: WorkflowEntry, entity: WorkflowAppGenerateEntity | None = None
++) -> Generator[EngineEvent]:
+     """Resume through orchestration with actual repositories and the real Engine."""
+-    entity = WorkflowAppGenerateEntity(
++    entity = entity or WorkflowAppGenerateEntity(
+         user_from=UserFrom.ACCOUNT,
+         task_id="task",
+         app_config=WorkflowUIBasedAppConfig(
+@@ -1600,6 +1619,53 @@ def _resume_events(runner: WorkflowBasedAppRunner, entry: WorkflowEntry) -> Gene
+     ).iter_events()
+ 
+ 
++def test_pre_filter_pause_finishes_the_original_run(sqlite_session: Session) -> None:
++    # Dify 1.15.0 wrote this envelope after Start, with only the Answer left to run.
++    fixture = Path(__file__).with_name("fixtures") / "dify_1_15_scheduling_pause.json"
++    saved = WorkflowResumptionContext.loads(fixture.read_text())
++    entity = saved.get_generate_entity()
++    assert isinstance(entity, WorkflowAppGenerateEntity)
++    state = RuntimeState.from_snapshot(saved.serialized_graph_runtime_state)
++    queue = WorkflowAppQueueManager(entity.task_id, entity.user_id, entity.invoke_from, AppMode.WORKFLOW)
++    runner = _workflow_app_runner(queue_manager=queue, app_id=entity.app_config.app_id)
++    graph_config = {
++        "nodes": [
++            {"id": "start", "data": {"type": "start", "title": "start", "variables": []}},
++            {"id": "done", "data": {"type": "answer", "title": "done", "answer": "done"}},
++        ],
++        "edges": [{"source": "start", "target": "done"}],
++    }
++    root_node_id = saved.legacy_workflow_root_node_id(graph_config)
++    assert root_node_id == "start"
++    graph = runner._init_graph(
++        graph_config=graph_config,
++        root_node_id=root_node_id,
++        graph_runtime_state=state,
++        workflow_id=entity.app_config.workflow_id,
++        tenant_id=entity.app_config.tenant_id,
++        user_id=entity.user_id,
++        user_from=entity.user_from,
++        invoke_from=entity.invoke_from,
++        call_depth=entity.call_depth,
++    )
++    entry = WorkflowEntry(
++        graph=graph,
++        graph_config=graph.graph_config or {},
++        graph_runtime_state=state,
++        call_depth=entity.call_depth,
++        response_stream_filter=saved.get_response_stream_filter(),
++    )
++    for event in _resume_events(runner, entry, entity):
++        runner.handle_event(entry, event)
++    events = [message.event for message in queue.listen()]
++    assert isinstance(events[-1], QueueWorkflowSucceededEvent), events[-1]
++    assert [event.node_id for event in events if isinstance(event, QueueNodeStartedEvent)] == ["done"]
++    assert "".join(event.text for event in events if isinstance(event, QueueTextChunkEvent)) == "done"
++    run = sqlite_session.get(WorkflowRun, entity.workflow_execution_id)
++    assert run is not None
++    assert run.status == "succeeded"
++
++
+ class TestWorkflowHumanInputCompletionCases:
+     @staticmethod
+     @pytest.fixture
+@@ -1752,6 +1818,7 @@ class TestWorkflowHumanInputCompletionCases:
+         for event in _resume_events(runner, entry):
+             runner.handle_event(entry, event)
+ 
++        assert isinstance(publish_spy.call_args_list[-1].args[0], QueueWorkflowSucceededEvent)
+         completions = [
+             call.args[0]
+             for call in publish_spy.call_args_list
+@@ -1785,12 +1852,16 @@ class TestWorkflowHumanInputCompletionCases:
+         runner = _workflow_app_runner(queue_manager=queue, app_id="app")
+         entry = _make_paused_workflow(runner, [first, second])
+ 
++        late_completed = False
++
+         def complete_second_form_during_execution(event: AppQueueEvent, publish_from: PublishFrom) -> None:
++            nonlocal late_completed
+             WorkflowAppQueueManager.publish(queue, event, publish_from)
+             # The second submission arrives after the initial completion query,
+             # while this real Engine attempt is already processing node events.
+-            if not isinstance(event, QueueNodeStartedEvent):
++            if late_completed or not isinstance(event, QueueNodeStartedEvent):
+                 return
++            late_completed = True
+             repository = HumanInputFormSubmissionRepository()
+             if late_status == HumanInputFormStatus.SUBMITTED:
+                 repository.mark_submitted(
+diff --git a/api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py b/api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py
+index 157d05141..c8115ac28 100644
+--- a/api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py
++++ b/api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py
+@@ -20,6 +20,7 @@ from core.app.layers.pause_state_persist_layer import (
+     _WorkflowGenerateEntityWrapper,
+ )
+ from graphon.entities.pause_reason import ExternalWait
++from graphon.enums import NodeState
+ from graphon.runtime import RuntimeState, VariablePool
+ from models.model import AppMode
+ from services.external_agents.contracts import EXTERNAL_AGENT_WAIT_TYPE
+@@ -119,6 +120,30 @@ def test_resumption_context_defaults_elapsed_time_for_legacy_snapshots() -> None
+     assert restored.get_generate_entity().workflow_execution_timing.elapsed_time == 0.0
+ 
+ 
++def test_legacy_pause_recovers_entry_across_a_previously_submitted_form() -> None:
++    """After a form resumes, its node can still be unknown at the next pause."""
++    runtime = RuntimeState(workflow_id="workflow", variable_pool=VariablePool(), start_at=0)
++    runtime.restore_graph_state(
++        node_states={"later": NodeState.TAKEN, "approval": NodeState.UNKNOWN, "entry": NodeState.TAKEN},
++        edge_states={"to-form": NodeState.TAKEN, "from-form": NodeState.TAKEN},
++    )
++    context = _build_workflow_generate_entity_for_roundtrip()
++    context.serialized_graph_runtime_state = runtime.dumps()
++    graph = {
++        "nodes": [
++            {"id": "later", "data": {"type": "trigger-webhook"}},
++            {"id": "entry", "data": {"type": "trigger-schedule"}},
++            {"id": "approval", "data": {"type": "human-input"}},
++            {"id": "note", "type": "custom-note", "parentId": 1},
++        ],
++        "edges": [
++            {"id": "to-form", "source": "entry", "target": "approval"},
++            {"id": "from-form", "source": "approval", "target": "later"},
++        ],
++    }
++    assert context.legacy_workflow_root_node_id(graph) == "entry"
++
++
+ @pytest.mark.parametrize("user_from", [UserFrom.ACCOUNT, UserFrom.END_USER])
+ def test_resumption_context_preserves_explicit_workflow_user_from(user_from: UserFrom) -> None:
+     context = _build_workflow_generate_entity_for_roundtrip()
+diff --git a/api/tests/unit_tests/services/test_workflow_run_agg.py b/api/tests/unit_tests/services/test_workflow_run_agg.py
+index 4e68aa1ff..f186f551c 100644
+--- a/api/tests/unit_tests/services/test_workflow_run_agg.py
++++ b/api/tests/unit_tests/services/test_workflow_run_agg.py
+@@ -591,9 +591,11 @@ class TestWorkflowRunAggCases:
+             app_id="app",
+         )
+         entry = _make_paused_workflow(runner, [first, late])
++        late_submitted = False
+         for event in _resume_events(runner, entry):
+             runner.handle_event(entry, event)
+-            if isinstance(event, NodeRunStartedEvent):
++            if not late_submitted and isinstance(event, NodeRunStartedEvent):
++                late_submitted = True
+                 HumanInputFormSubmissionRepository().mark_submitted(
+                     form_id=late.id,
+                     recipient_id=None,
+@@ -610,12 +612,32 @@ class TestWorkflowRunAggCases:
+ 
+     @staticmethod
+     @pytest.mark.usefixtures("_local_storage")
+-    def test_durable_pause_resumes_with_one_form_completion_and_continuing_indexes(sqlite_engine: Engine) -> None:
++    @pytest.mark.parametrize(
++        ("entry_node_id", "legacy_pause"),
++        [("start", False), ("schedule", False), ("schedule", True)],
++        ids=["start", "second-trigger", "second-trigger-legacy-pause"],
++    )
++    def test_durable_pause_resumes_with_one_form_completion_and_continuing_indexes(
++        sqlite_engine: Engine, entry_node_id: str, legacy_pause: bool
++    ) -> None:
++        """Submitting the saved form finishes the original run from its selected entry."""
+         from core.app.entities.queue_entities import QueueHumanInputFormFilledEvent, QueueWorkflowStartedEvent
+         from core.repositories.human_input_repository import HumanInputFormSubmissionRepository
+         from models.human_input import HumanInputForm
+ 
+         original, workflow_repository, node_repository = make_workflow_runner(sqlite_engine, human_input=True)
++        if entry_node_id == "schedule":
++            graph = original._workflow.graph_dict
++            graph["nodes"][:1] = [
++                {"id": "webhook", "data": {"type": "trigger-webhook", "title": "Webhook"}},
++                {"id": "schedule", "data": {"type": "trigger-schedule", "title": "Schedule"}},
++            ]
++            graph["edges"][:1] = [
++                {"source": "webhook", "target": "approval"},
++                {"source": "schedule", "target": "approval"},
++            ]
++            original._workflow.graph = json.dumps(graph)
++            original._root_node_id = entry_node_id
+         config = PauseStateLayerConfig(sqlite_engine, original.application_generate_entity.user_id)
+         WorkflowRunAgg.run(original, config, workflow_repository, node_repository)
+         before = [message.event for message in original._queue_manager.listen()]
+@@ -626,7 +648,11 @@ class TestWorkflowRunAggCases:
+             assert pause is not None
+             assert form is not None
+             form_id = form.id
+-            snapshot = WorkflowResumptionContext.loads(storage.load(pause.state_object_key).decode())
++            saved = json.loads(storage.load(pause.state_object_key))
++        assert saved["generate_entity"]["entity"]["root_node_id"] == entry_node_id
++        if legacy_pause:
++            del saved["generate_entity"]["entity"]["root_node_id"]
++        snapshot = WorkflowResumptionContext.loads(json.dumps(saved))
+         HumanInputFormSubmissionRepository().mark_submitted(
+             form_id=form_id,
+             recipient_id=None,
+@@ -635,7 +661,10 @@ class TestWorkflowRunAggCases:
+             submission_user_id=None,
+             submission_end_user_id=None,
+         )
+-        entity = original.application_generate_entity.model_copy(update={"task_id": str(uuid4())})
++        entity = snapshot.get_generate_entity()
++        assert isinstance(entity, WorkflowAppGenerateEntity)
++        if legacy_pause:
++            entity.root_node_id = snapshot.legacy_workflow_root_node_id(original._workflow.graph_dict)
+         queue = WorkflowAppQueueManager(entity.task_id, entity.user_id, entity.invoke_from, AppMode.WORKFLOW)
+         resumed = WorkflowAppRunner(
+             application_generate_entity=entity,
+@@ -659,10 +688,14 @@ class TestWorkflowRunAggCases:
+         assert isinstance(after[-1], QueueWorkflowSucceededEvent)
+         assert after[-1].outputs == {"answer": "approved result"}
+         with Session(sqlite_engine) as session:
++            run = session.get(WorkflowRun, original.application_generate_entity.workflow_execution_id)
++            assert run is not None
++            assert run.status == "succeeded"
++            assert run.outputs_dict == after[-1].outputs
+             executions = session.scalars(
+                 select(WorkflowNodeExecutionModel).order_by(WorkflowNodeExecutionModel.index)
+             ).all()
+-            assert [(row.node_id, row.index) for row in executions] == [("start", 1), ("approval", 2), ("end", 3)]
++            assert [(row.node_id, row.index) for row in executions] == [(entry_node_id, 1), ("approval", 2), ("end", 3)]
+ 
+     @staticmethod
+     @pytest.mark.usefixtures("_local_storage")
+@@ -1204,7 +1237,6 @@ def test_chatflow_resumes_an_external_wait_after_streaming_a_child_answer(
+     must survive the boundary, with each answer shown once and in order.
+     """
+     from dataclasses import replace
+-    from importlib.metadata import distribution
+ 
+     from flask import Flask
+ 
+@@ -1455,17 +1487,6 @@ def test_chatflow_resumes_an_external_wait_after_streaming_a_child_answer(
+         assert invocation.local_state == LocalState.WAITING
+         pause = session.scalar(select(WorkflowPause).where(WorkflowPause.workflow_run_id == run_id))
+         terminal = first[-1]
+-        if isinstance(terminal, QueueWorkflowFailedEvent) and (
+-            terminal.error == "Snapshots containing child response progress are not supported yet"
+-        ):
+-            # Only the temporary #446 archive may skip this regression. A Graphon release
+-            # that still cannot save the child reply state must fail this test.
+-            graphon_origin = distribution("graphon").read_text("direct_url.json")
+-            if graphon_origin and json.loads(graphon_origin).get("url") == (
+-                "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz"
+-            ):
+-                assert pause is None
+-                pytest.xfail("Graphon #412 must support checkpointing child response progress")
+         assert isinstance(terminal, QueueWorkflowPausedEvent), first
+         assert len(terminal.reasons) == 1
+         reason = terminal.reasons[0]
+diff --git a/api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py b/api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py
+index aabe00a16..2395ea929 100644
+--- a/api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py
++++ b/api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py
+@@ -1894,6 +1894,7 @@ def test_resume_app_execution_keeps_cancellation_signals_when_resume_is_abandone
+         "already-indexed-uppercase",
+         "concurrent-index",
+         "concurrent-stop",
++        "invalid-filter",
+         "task_id",
+         "run_id",
+         "tenant_id",
+@@ -1946,7 +1947,9 @@ def test_resume_recovers_legacy_task_before_claiming_pause(
+     context = WorkflowResumptionContext(generate_entity=wrapper, serialized_graph_runtime_state=runtime_state.dumps())
+     state = json.loads(context.dumps())
+     saved_entity = state["generate_entity"]["entity"]
+-    if scenario in {"canonical-task", "already-indexed-uppercase"}:
++    if scenario == "invalid-filter":
++        state["serialized_response_stream_filter_state"] = ""
++    elif scenario in {"canonical-task", "already-indexed-uppercase"}:
+         saved_entity["task_id"] = task_id.upper()
+     elif scenario in {"tenant_id", "app_id"}:
+         saved_entity["app_config"][scenario] = "other-owner"
+@@ -2003,7 +2006,11 @@ def test_resume_recovers_legacy_task_before_claiming_pause(
+ 
+     monkeypatch.setattr(repository, "resume_workflow_pause", record_resume_pause)
+ 
+-    _resume_app_execution({"workflow_run_id": workflow_run_id}, knowledge_retrieval=knowledge_retrieval)
++    if scenario == "invalid-filter":
++        with pytest.raises(json.JSONDecodeError):
++            _resume_app_execution({"workflow_run_id": workflow_run_id}, knowledge_retrieval=knowledge_retrieval)
++    else:
++        _resume_app_execution({"workflow_run_id": workflow_run_id}, knowledge_retrieval=knowledge_retrieval)
+ 
+     with sqlite_session_factory() as session:
+         persisted = session.get(WorkflowRun, workflow_run_id)
+diff --git a/api/uv.lock b/api/uv.lock
+index c4ccc6daa..b3dbac2bd 100644
+--- a/api/uv.lock
++++ b/api/uv.lock
+@@ -1460,7 +1460,7 @@ dependencies = [
+ requires-dist = [
+     { name = "e2b", marker = "extra == 'server'", specifier = ">=2.55.1,<3.0.0" },
+     { name = "fastapi", marker = "extra == 'server'", specifier = "==0.136.0" },
+-    { name = "graphon", marker = "extra == 'server'", url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" },
++    { name = "graphon", marker = "extra == 'server'", specifier = "==0.10.0" },
+     { name = "grpcio", marker = "extra == 'server'", specifier = ">=1.60.0,<2.0.0" },
+     { name = "h2", marker = "extra == 'server'", specifier = ">=4.0.0,<5.0.0" },
+     { name = "httpx", specifier = "==0.28.1" },
+@@ -1856,7 +1856,7 @@ requires-dist = [
+     { name = "gmpy2", specifier = ">=2.3.0,<3.0.0" },
+     { name = "google-api-python-client", specifier = ">=2.201.0,<3.0.0" },
+     { name = "google-cloud-aiplatform", specifier = ">=2.7.0,<3.0.0" },
+-    { name = "graphon", url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" },
++    { name = "graphon", specifier = "==0.10.0" },
+     { name = "gunicorn", specifier = ">=26.2.0,<27.0.0" },
+     { name = "httpx", extras = ["socks"], specifier = "==0.28.1" },
+     { name = "httpx-sse", specifier = "==0.4.3" },
+@@ -3262,8 +3262,8 @@ grpc = [
+ 
+ [[package]]
+ name = "graphon"
+-version = "0.9.0"
+-source = { url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" }
++version = "0.10.0"
++source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+     { name = "charset-normalizer" },
+     { name = "defusedxml" },
+@@ -3285,29 +3285,9 @@ dependencies = [
+     { name = "unstructured", extra = ["docx", "md", "ppt", "pptx"] },
+     { name = "webvtt-py" },
+ ]
+-sdist = { hash = "sha256:984e491cb81b27a95afff233898a6eb9ca67c7d3e691934fabd337bfc0557911" }
+-
+-[package.metadata]
+-requires-dist = [
+-    { name = "charset-normalizer", specifier = ">=2.1" },
+-    { name = "defusedxml", specifier = ">=0.7" },
+-    { name = "httpx", specifier = ">=0.28" },
+-    { name = "json-repair", specifier = ">=0.55" },
+-    { name = "jsonschema", specifier = ">=4.18" },
+-    { name = "odfdo", specifier = ">=3.22.8" },
+-    { name = "orjson", specifier = ">=3" },
+-    { name = "pandas", extras = ["excel"], specifier = ">=2.1" },
+-    { name = "pydantic", specifier = ">=2.11" },
+-    { name = "pydantic-extra-types", specifier = ">=2" },
+-    { name = "pypdf", specifier = ">=6.21.2" },
+-    { name = "pypdfium2", specifier = ">=5" },
+-    { name = "python-docx", specifier = ">=1.2" },
+-    { name = "pyyaml", specifier = ">=6" },
+-    { name = "tiktoken", specifier = ">=0.12" },
+-    { name = "transformers", specifier = ">=4" },
+-    { name = "typing-extensions", specifier = ">=4.10.0" },
+-    { name = "unstructured", extras = ["docx", "md", "ppt", "pptx"], specifier = ">=0.27.37" },
+-    { name = "webvtt-py", specifier = ">=0.5" },
++sdist = { url = "https://files.pythonhosted.org/packages/ab/04/977119c2c28cbe62638f95b239806b1f92c9be609caa6441e16e48336e84/graphon-0.10.0.tar.gz", hash = "sha256:9490e597f6c793744cd0c35a46bb4ffb2bd2715bf649c09d07b11fa9226bcb70", size = 322044, upload-time = "2026-12-13T08:58:26.933Z" }
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/f6/6f/71f9230bd7e93293ad42f69570faa49f35d72d28ba3a0a57f65c8c193c96/graphon-0.10.0-py3-none-any.whl", hash = "sha256:6769491ac5fb1c6316c678c3607304e7ac7f873ded22fcca5c42eb4d97946b82", size = 429345, upload-time = "2026-12-13T08:58:25.204Z" },
+ ]
+ 
+ [[package]]
+diff --git a/dify-agent/pyproject.toml b/dify-agent/pyproject.toml
+index 013105fb6..ee7e699d6 100644
+--- a/dify-agent/pyproject.toml
++++ b/dify-agent/pyproject.toml
+@@ -23,7 +23,7 @@ server = [
+     "pillow>=13.0.0,<14",
+     "e2b>=2.55.1,<3.0.0",
+     "fastapi==0.136.0",
+-    "graphon==0.9.0",
++    "graphon==0.10.0",
+     # Explicit constraint because this package imports grpc directly for the
+     # generated openshell stubs.
+     "grpcio>=1.60.0,<2.0.0",
+@@ -40,10 +40,6 @@ server = [
+     "websockets>=15.0,<17.0",
+ ]
+ 
+-[tool.uv.sources]
+-# Draft only: use the upstream ExternalWait implementation until a release contains it.
+-graphon = { url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" }
+-
+ [tool.setuptools.packages.find]
+ where = ["src"]
+ include = ["dify_agent*", "shellctl*"]
+diff --git a/dify-agent/tests/local/test_packaging.py b/dify-agent/tests/local/test_packaging.py
+index 0bf22dd04..9bcfac554 100644
+--- a/dify-agent/tests/local/test_packaging.py
++++ b/dify-agent/tests/local/test_packaging.py
+@@ -19,7 +19,7 @@ CLIENT_SHARED_DTO_DEPENDENCIES = {
+ SERVER_RUNTIME_DEPENDENCIES = {
+     "e2b>=2.55.1,<3.0.0",
+     "fastapi==0.136.0",
+-    "graphon==0.9.0",
++    "graphon==0.10.0",
+     "grpcio>=1.60.0,<2.0.0",
+     "h2>=4.0.0,<5.0.0",
+     "jsonschema>=4.23.0,<5.0.0",
+diff --git a/dify-agent/uv.lock b/dify-agent/uv.lock
+index a37344787..099b6f95d 100644
+--- a/dify-agent/uv.lock
++++ b/dify-agent/uv.lock
+@@ -595,7 +595,7 @@ docs = [
+ requires-dist = [
+     { name = "e2b", marker = "extra == 'server'", specifier = ">=2.55.1,<3.0.0" },
+     { name = "fastapi", marker = "extra == 'server'", specifier = "==0.136.0" },
+-    { name = "graphon", marker = "extra == 'server'", url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" },
++    { name = "graphon", marker = "extra == 'server'", specifier = "==0.10.0" },
+     { name = "grpcio", marker = "extra == 'server'", specifier = ">=1.60.0,<2.0.0" },
+     { name = "h2", marker = "extra == 'server'", specifier = ">=4.0.0,<5.0.0" },
+     { name = "httpx", specifier = "==0.28.1" },
+@@ -861,8 +861,8 @@ wheels = [
+ 
+ [[package]]
+ name = "graphon"
+-version = "0.9.0"
+-source = { url = "https://github.com/langgenius/graphon/archive/58e5c313c8518b25d7db353c0a3262eebfb00186.tar.gz" }
++version = "0.10.0"
++source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+     { name = "charset-normalizer" },
+     { name = "defusedxml" },
+@@ -886,29 +886,9 @@ dependencies = [
+     { name = "unstructured", extra = ["docx", "md", "ppt", "pptx"] },
+     { name = "webvtt-py" },
+ ]
+-sdist = { hash = "sha256:984e491cb81b27a95afff233898a6eb9ca67c7d3e691934fabd337bfc0557911" }
+-
+-[package.metadata]
+-requires-dist = [
+-    { name = "charset-normalizer", specifier = ">=2.1" },
+-    { name = "defusedxml", specifier = ">=0.7" },
+-    { name = "httpx", specifier = ">=0.28" },
+-    { name = "json-repair", specifier = ">=0.55" },
+-    { name = "jsonschema", specifier = ">=4.18" },
+-    { name = "odfdo", specifier = ">=3.22.8" },
+-    { name = "orjson", specifier = ">=3" },
+-    { name = "pandas", extras = ["excel"], specifier = ">=2.1" },
+-    { name = "pydantic", specifier = ">=2.11" },
+-    { name = "pydantic-extra-types", specifier = ">=2" },
+-    { name = "pypdf", specifier = ">=6.21.2" },
+-    { name = "pypdfium2", specifier = ">=5" },
+-    { name = "python-docx", specifier = ">=1.2" },
+-    { name = "pyyaml", specifier = ">=6" },
+-    { name = "tiktoken", specifier = ">=0.12" },
+-    { name = "transformers", specifier = ">=4" },
+-    { name = "typing-extensions", specifier = ">=4.10.0" },
+-    { name = "unstructured", extras = ["docx", "md", "ppt", "pptx"], specifier = ">=0.27.37" },
+-    { name = "webvtt-py", specifier = ">=0.5" },
++sdist = { url = "https://files.pythonhosted.org/packages/ab/04/977119c2c28cbe62638f95b239806b1f92c9be609caa6441e16e48336e84/graphon-0.10.0.tar.gz", hash = "sha256:9490e597f6c793744cd0c35a46bb4ffb2bd2715bf649c09d07b11fa9226bcb70", size = 322044, upload-time = "2026-12-13T08:58:26.933Z" }
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/f6/6f/71f9230bd7e93293ad42f69570faa49f35d72d28ba3a0a57f65c8c193c96/graphon-0.10.0-py3-none-any.whl", hash = "sha256:6769491ac5fb1c6316c678c3607304e7ac7f873ded22fcca5c42eb4d97946b82", size = 429345, upload-time = "2026-12-13T08:58:25.204Z" },
+ ]
+ 
+ [[package]]
+diff --git a/e2e/features/apps/container-answer-streaming.feature b/e2e/features/apps/container-answer-streaming.feature
+new file mode 100644
+index 000000000..f3bb65a9e
+--- /dev/null
++++ b/e2e/features/apps/container-answer-streaming.feature
+@@ -0,0 +1,16 @@
++@apps @chatflow @web-app-runtime @core @fake-model @unauthenticated
++Feature: Live replies from repeated Chatflow Answers
++  # spec: webapp-runtime-and-conversations/loop-and-iteration-replies-stream-in-order
++  Scenario Outline: A published <container> streams a <template> reply before its producer finishes
++    Given a published Chatflow repeats a "<template>" Answer in a "<container>" with a controlled streaming model
++    When I open the shared app URL
++    And I send "container-stream" to the published Chatflow
++    Then each round should display its first selected token before its producer finishes
++    And all three replies should appear once in order before the final Answer and workflow completion
++
++    Examples:
++      | container | template            |
++      | Loop      | simple              |
++      | Iteration | simple              |
++      | Loop      | skipped outer value |
++      | Iteration | skipped outer value |
+diff --git a/e2e/features/step-definitions/apps/container-answer-streaming.steps.ts b/e2e/features/step-definitions/apps/container-answer-streaming.steps.ts
+new file mode 100644
+index 000000000..9ce131c5e
+--- /dev/null
++++ b/e2e/features/step-definitions/apps/container-answer-streaming.steps.ts
+@@ -0,0 +1,146 @@
++import type { DifyWorld } from '../../support/world.ts'
++import { Given, Then } from '@cucumber/cucumber'
++import { expect } from '@playwright/test'
++import { createTestApp } from '../../../support/api/apps.ts'
++import {
++  observePublishedChatResponse,
++  parsePublishedChatStream,
++} from '../../../support/api/published-chat-stream.ts'
++import { getAppSiteURL } from '../../../support/api/web-apps.ts'
++import {
++  containerAnswerDraft,
++  scriptContainerReplies,
++} from '../../../support/container-answer-streaming.ts'
++import { getFakeModelServer, useFakeModel } from '../../../support/fake-model.ts'
++import { roundFirstToken, startGatedModel } from '../../../support/gated-model.ts'
++import { createE2EResourceName } from '../../../support/naming.ts'
++
++Given(
++  'a published Chatflow repeats a {string} Answer in a {string} with a controlled streaming model',
++  { timeout: 360_000 },
++  async function (this: DifyWorld, template: string, container: string) {
++    if (container !== 'Loop' && container !== 'Iteration')
++      throw new Error(`Unknown container: ${container}`)
++    if (template !== 'simple' && template !== 'skipped outer value')
++      throw new Error(`Unknown Answer template: ${template}`)
++    const client = this.getConsoleClient()
++    const server = await getFakeModelServer()
++    const model = await startGatedModel(server)
++    const registration = useFakeModel(client, model.endpointURL)
++    let appCreation: ReturnType<typeof createTestApp> | undefined
++    let closing = false
++    // A timed-out step may still be installing the model or creating the app.
++    this.registerCleanup(async () => {
++      const installed = await registration.catch(() => undefined)
++      await installed?.restore()
++    })
++    this.registerCleanup(async () => {
++      const app = await appCreation?.catch(() => undefined)
++      if (app) await client.apps.byAppId.delete({ params: { app_id: app.id } })
++    })
++    this.registerCleanup(() => {
++      closing = true
++      return model.stop()
++    })
++    await registration
++    if (closing) return
++    scriptContainerReplies(server)
++    const { capture, stop } = observePublishedChatResponse(this.getPage())
++    this.registerCleanup(stop)
++    this.containerAnswerStreaming = { container, model, capture }
++    appCreation = createTestApp(
++      client,
++      createE2EResourceName('App', `${container} answers`),
++      'advanced-chat',
++    )
++    const app = await appCreation
++    if (closing) return
++    await client.apps.byAppId.workflows.draft.post({
++      params: { app_id: app.id },
++      body: containerAnswerDraft(container, template),
++    })
++    await client.apps.byAppId.workflows.publish.post({
++      params: { app_id: app.id },
++      body: { marked_name: '', marked_comment: '' },
++    })
++    this.shareURL = getAppSiteURL(await client.apps.byAppId.get({ params: { app_id: app.id } }))
++  },
++)
++
++Then(
++  'each round should display its first selected token before its producer finishes',
++  { timeout: 120_000 },
++  async function (this: DifyWorld) {
++    const scenario = this.containerAnswerStreaming
++    if (!scenario) throw new Error('No controlled container Chatflow was prepared.')
++    const answer = this.getPage()
++      .getByTestId('chat-answer-container')
++      .last()
++      .getByTestId('markdown-body')
++    for (const gate of scenario.model.gates) {
++      const firstToken = roundFirstToken(gate.round)
++      await expect
++        .poll(() => gate.entered || scenario.model.errors.length > 0, {
++          timeout: 30_000,
++          message: `round ${gate.round} must reach its first model token`,
++        })
++        .toBe(true)
++      expect(scenario.model.errors).toEqual([])
++      expect(gate.entered).toBe(true)
++      // This upstream response cannot finish until the DOM assertion has succeeded.
++      await expect(answer).toBeVisible({ timeout: 15_000 })
++      await expect(answer).toContainText(`result: ${firstToken}`, {
++        useInnerText: true,
++        timeout: 15_000,
++      })
++      expect(
++        scenario.model.errors,
++        'the gated upstream stream must remain active before release',
++      ).toEqual([])
++      await expect(answer).not.toContainText('done')
++      gate.release()
++    }
++  },
++)
++
++Then(
++  'all three replies should appear once in order before the final Answer and workflow completion',
++  async function (this: DifyWorld) {
++    const scenario = this.containerAnswerStreaming
++    const response = scenario?.capture.response
++    if (!scenario || !response) throw new Error('No published chat request was observed.')
++    expect(response.status()).toBe(200)
++    const events = parsePublishedChatStream(await response.text())
++    this.attach(JSON.stringify(events, null, 2), 'application/json')
++    expect(scenario.model.errors).toEqual([])
++    expect(events.filter((event) => event.event === 'error')).toEqual([])
++    const finished = events.filter((event) => event.event === 'workflow_finished')
++    expect(finished).toHaveLength(1)
++    expect(finished[0]?.data?.status).toBe('succeeded')
++    const terminalIndex = events.findIndex((event) => event.event === 'workflow_finished')
++    const completion = scenario.container === 'Loop' ? 'loop_completed' : 'iteration_completed'
++    const containerIndex = events.findIndex((event) => event.event === completion)
++    expect(containerIndex).toBeGreaterThanOrEqual(0)
++    expect(containerIndex).toBeLessThan(terminalIndex)
++    const replies = 'result: round-0 tail;\nresult: round-1 tail;\nresult: round-2 tail;\n'
++    const expected = `${replies}done`
++    const answerBefore = (index: number) =>
++      events
++        .slice(0, index)
++        .filter((event) => event.event === 'message')
++        .map((event) => event.answer ?? '')
++        .join('')
++    expect(replies.startsWith(answerBefore(containerIndex))).toBe(true)
++    expect(answerBefore(terminalIndex)).toBe(expected)
++    expect(
++      events
++        .slice(terminalIndex + 1)
++        .filter((event) => event.event === 'message' || Boolean(event.answer)),
++    ).toEqual([])
++    const answer = this.getPage().getByTestId('chat-answer-container').last()
++    await expect(answer.getByTestId('markdown-body')).toHaveText(expected, {
++      useInnerText: true,
++    })
++    await expect(answer.getByRole('alert')).toHaveCount(0)
++  },
++)
+diff --git a/e2e/features/support/world.ts b/e2e/features/support/world.ts
+index 59da0fd4e..2846c5b3d 100644
+--- a/e2e/features/support/world.ts
++++ b/e2e/features/support/world.ts
+@@ -3,6 +3,7 @@ import type { DefaultModelResponse } from '@dify/contracts/api/console/workspace
+ import type { APIRequestContext, Browser, BrowserContext, Download, Page } from '@playwright/test'
+ import type { AuthSessionMetadata } from '../../fixtures/auth.ts'
+ import type { ConsoleClient } from '../../support/api/console-client.ts'
++import type { ContainerAnswerStreamingScenario } from '../../support/container-answer-streaming.ts'
+ import { setWorldConstructor, World } from '@cucumber/cucumber'
+ import { request } from '@playwright/test'
+ import { authStatePath, readAuthSessionMetadata } from '../../fixtures/auth.ts'
+@@ -119,6 +120,7 @@ export class DifyWorld extends World {
+     renamedName?: string
+     invitedEmail?: string
+   } = {}
++  containerAnswerStreaming: ContainerAnswerStreamingScenario | undefined
+ 
+   constructor(options: IWorldOptions) {
+     super(options)
+@@ -128,6 +130,7 @@ export class DifyWorld extends World {
+   resetScenarioState() {
+     this.workspace = {}
+     this.appPackage = undefined
++    this.containerAnswerStreaming = undefined
+     this.workflowPreview = undefined
+     this.consoleErrors = []
+     this.pageErrors = []
+diff --git a/e2e/support/api/published-chat-stream.ts b/e2e/support/api/published-chat-stream.ts
+new file mode 100644
+index 000000000..bff19a8d9
+--- /dev/null
++++ b/e2e/support/api/published-chat-stream.ts
+@@ -0,0 +1,42 @@
++import type { Page, Response } from '@playwright/test'
++import { createParser } from 'eventsource-parser'
++import { z } from 'zod'
++
++const chatEvent = z.looseObject({
++  event: z.string(),
++  answer: z.string().optional(),
++  data: z.looseObject({ status: z.string().optional() }).optional(),
++})
++
++/** Observe the browser's real chat request; never replace or buffer its response delivery. */
++export function observePublishedChatResponse(page: Page) {
++  const capture: { response?: Response } = {}
++  const listener = (response: Response) => {
++    if (
++      response.request().method() === 'POST' &&
++      new URL(response.url()).pathname.endsWith('/api/chat-messages')
++    )
++      capture.response = response
++  }
++  page.on('response', listener)
++  return {
++    capture,
++    stop: () => {
++      page.off('response', listener)
++    },
++  }
++}
++
++/** Decode a completed visitor SSE transcript, retaining terminal events and errors in order. */
++export function parsePublishedChatStream(body: string) {
++  const events: z.infer<typeof chatEvent>[] = []
++  const parser = createParser({
++    onEvent: (message) => events.push(chatEvent.parse(JSON.parse(message.data))),
++    onError: (error) => {
++      throw error
++    },
++  })
++  parser.feed(body)
++  parser.reset({ consume: true })
++  return events
++}
+diff --git a/e2e/support/container-answer-streaming.ts b/e2e/support/container-answer-streaming.ts
+new file mode 100644
+index 000000000..57dc799a2
+--- /dev/null
++++ b/e2e/support/container-answer-streaming.ts
+@@ -0,0 +1,190 @@
++import type { LLMock } from '@copilotkit/aimock'
++import type { SyncDraftWorkflowPayload } from '@dify/contracts/api/console/apps/types.gen'
++import type { Response } from '@playwright/test'
++import type { startGatedModel } from './gated-model.ts'
++import { randomUUID } from 'node:crypto'
++import { fakeModel } from './fake-model.ts'
++import { roundFirstToken } from './gated-model.ts'
++
++export type AnswerContainer = 'Loop' | 'Iteration'
++export type AnswerTemplate = 'simple' | 'skipped outer value'
++
++/** Script unique selected content with a separately gated first frame and tail. */
++export function scriptContainerReplies(server: LLMock) {
++  for (const round of [0, 1, 2]) {
++    const firstToken = roundFirstToken(round)
++    server.prependFixture({
++      match: { userMessage: `container-stream:producer:${round}` },
++      response: { content: `${firstToken} tail` },
++      chunkSize: firstToken.length,
++      latency: 0,
++    })
++  }
++}
++
++export type ContainerAnswerStreamingScenario = {
++  container: AnswerContainer
++  model: Awaited<ReturnType<typeof startGatedModel>>
++  capture: { response?: Response }
++}
++
++/** Build a published-chat fixture using ordinary nodes and a real model-plugin boundary. */
++export function containerAnswerDraft(
++  container: AnswerContainer,
++  template: AnswerTemplate,
++): SyncDraftWorkflowPayload {
++  const isLoop = container === 'Loop'
++  const skipsOuterValue = template === 'skipped outer value'
++  const round = isLoop ? '{{#repeat.counter#}}' : '{{#repeat.item#}}'
++  const node = (id: string, data: Record<string, unknown>, child = false) => ({
++    id,
++    type: 'custom',
++    position: { x: 100, y: 100 },
++    ...(child ? { parentId: 'repeat' } : {}),
++    data: {
++      id,
++      title: id,
++      ...data,
++      ...(child
++        ? {
++            container_id: 'repeat',
++            ...(isLoop
++              ? { isInLoop: true, loop_id: 'repeat' }
++              : { isInIteration: true, iteration_id: 'repeat' }),
++          }
++        : {}),
++    },
++  })
++  const llm = (id: string) =>
++    node(
++      id,
++      {
++        type: 'llm',
++        model: { ...fakeModel, mode: 'chat', completion_params: { temperature: 0 } },
++        prompt_template: [{ role: 'user', text: `{{#sys.query#}}:${id}:${round}` }],
++        context: { enabled: false, variable_selector: [] },
++        vision: { enabled: false },
++      },
++      true,
++    )
++  const connections = [
++    ...(skipsOuterValue
++      ? [
++          ['start', 'choose-outer-value'],
++          ['choose-outer-value', 'outer-value', 'true'],
++          ['choose-outer-value', 'repeat', 'false'],
++          ['outer-value', 'repeat'],
++        ]
++      : [['start', 'repeat']]),
++    ['repeat', 'root-answer'],
++    ['body-start', 'producer'],
++    ['producer', 'child-answer'],
++    ...(isLoop ? [['child-answer', 'advance']] : []),
++  ]
++  return {
++    graph: {
++      nodes: [
++        node('start', { type: 'start', variables: [] }),
++        ...(skipsOuterValue
++          ? [
++              node('choose-outer-value', {
++                type: 'if-else',
++                cases: [
++                  {
++                    case_id: 'true',
++                    logical_operator: 'and',
++                    conditions: [
++                      {
++                        id: 'unselected-branch',
++                        variable_selector: ['sys', 'query'],
++                        comparison_operator: 'is',
++                        value: 'take-the-unused-branch',
++                        varType: 'string',
++                      },
++                    ],
++                  },
++                ],
++              }),
++              node('outer-value', {
++                type: 'template-transform',
++                template: 'unselected-outer',
++                variables: [],
++              }),
++            ]
++          : []),
++        node('repeat', {
++          type: isLoop ? 'loop' : 'iteration',
++          start_node_id: 'body-start',
++          error_handle_mode: 'terminated',
++          ...(isLoop
++            ? {
++                loop_count: 3,
++                break_conditions: [],
++                logical_operator: 'and',
++                loop_variables: [
++                  { label: 'counter', var_type: 'number', value_type: 'constant', value: 0 },
++                ],
++              }
++            : {
++                iterator_selector: ['conversation', 'rounds'],
++                output_selector: ['child-answer', 'answer'],
++                output_type: 'array[string]',
++                is_parallel: false,
++                flatten_output: false,
++              }),
++        }),
++        node('body-start', { type: isLoop ? 'loop-start' : 'iteration-start' }, true),
++        llm('producer'),
++        node(
++          'child-answer',
++          {
++            type: 'answer',
++            answer: `result: {{#producer.text#}}${skipsOuterValue ? '{{#outer-value.output#}}' : ''};\n`,
++          },
++          true,
++        ),
++        ...(isLoop
++          ? [
++              node(
++                'advance',
++                {
++                  type: 'assigner',
++                  version: '2',
++                  items: [
++                    {
++                      variable_selector: ['repeat', 'counter'],
++                      input_type: 'constant',
++                      operation: '+=',
++                      value: 1,
++                    },
++                  ],
++                },
++                true,
++              ),
++            ]
++          : []),
++        node('root-answer', { type: 'answer', answer: 'done' }),
++      ],
++      edges: connections.map(([source, target, sourceHandle = 'source']) => ({
++        id: `${source}-${target}`,
++        type: 'custom',
++        source,
++        target,
++        sourceHandle,
++        targetHandle: 'target',
++      })),
++      viewport: { x: 0, y: 0, zoom: 1 },
++    },
++    features: {},
++    conversation_variables: [
++      {
++        id: randomUUID(),
++        name: 'rounds',
++        selector: ['conversation', 'rounds'],
++        value: [0, 1, 2],
++        value_type: 'array[number]',
++        description: '',
++      },
++    ],
++  }
++}
+diff --git a/e2e/support/fake-model.ts b/e2e/support/fake-model.ts
+index ee2ea90f1..9d75d4348 100644
+--- a/e2e/support/fake-model.ts
++++ b/e2e/support/fake-model.ts
+@@ -14,8 +14,9 @@ import { bootstrapMarketplacePlugins } from './marketplace-plugins.ts'
+  * its requests elsewhere, and none of them is changed.
+  */
+ const fakeModelPort = Number(process.env.E2E_FAKE_MODEL_PORT || 4010)
+-const fakeModelListenHost = process.env.E2E_FAKE_MODEL_HOST || '0.0.0.0'
+-const fakeModelHostForPlugins = process.env.E2E_FAKE_MODEL_PLUGIN_HOST || 'host.docker.internal'
++export const fakeModelListenHost = process.env.E2E_FAKE_MODEL_HOST || '0.0.0.0'
++export const fakeModelHostForPlugins =
++  process.env.E2E_FAKE_MODEL_PLUGIN_HOST || 'host.docker.internal'
+ const fakeModelPluginId = 'langgenius/openai_api_compatible'
+ 
+ export const fakeModel = {
+@@ -105,7 +106,10 @@ const deleteFakeModel = async (client: ConsoleClient) => {
+  * previous default models of every type (none included), deletes the fake model and clears the
+  * scenario's scripted replies.
+  */
+-export const useFakeModel = async (client: ConsoleClient) => {
++export const useFakeModel = async (
++  client: ConsoleClient,
++  endpointURL = `http://${fakeModelHostForPlugins}:${fakeModelPort}/v1`,
++) => {
+   const server = await getFakeModelServer()
+   const installed = await bootstrapMarketplacePlugins(
+     { consoleClient: client, dryRun: false, resources: new Map() },
+@@ -152,7 +156,7 @@ export const useFakeModel = async (client: ConsoleClient) => {
+         ...fakeModelRef,
+         name: 'E2E fake model',
+         credentials: {
+-          endpoint_url: `http://${fakeModelHostForPlugins}:${fakeModelPort}/v1`,
++          endpoint_url: endpointURL,
+           mode: 'chat',
+           context_size: '4096',
+         },
+diff --git a/e2e/support/gated-model.ts b/e2e/support/gated-model.ts
+new file mode 100644
+index 000000000..00590737d
+--- /dev/null
++++ b/e2e/support/gated-model.ts
+@@ -0,0 +1,124 @@
++import type { LLMock } from '@copilotkit/aimock'
++import { once } from 'node:events'
++import { createServer } from 'node:http'
++import { buffer } from 'node:stream/consumers'
++import { EventSourceParserStream } from 'eventsource-parser/stream'
++import { z } from 'zod'
++import { fakeModelHostForPlugins, fakeModelListenHost } from './fake-model.ts'
++
++const modelChunk = z.object({
++  choices: z.array(z.object({ delta: z.object({ content: z.string().nullish() }) })),
++})
++
++export const roundFirstToken = (round: number) => `round-${round}`
++
++const resolveUpstreamHost = (listenHost: string) => {
++  if (listenHost === '0.0.0.0') return '127.0.0.1'
++  if (listenHost === '::') return '[::1]'
++  return listenHost.includes(':') && !listenHost.startsWith('[') ? `[${listenHost}]` : listenHost
++}
++
++const waitForGate = (completion: Promise<void>, signal: AbortSignal) => {
++  const abortError = () =>
++    signal.reason instanceof Error
++      ? signal.reason
++      : new Error('Client disconnected while waiting at model gate.')
++  if (signal.aborted) return Promise.reject(abortError())
++  let onAbort = () => {}
++  const aborted = new Promise<never>((_resolve, reject) => {
++    onAbort = () => {
++      reject(abortError())
++    }
++    signal.addEventListener('abort', onAbort, { once: true })
++  })
++  return Promise.race([completion, aborted]).finally(() => {
++    signal.removeEventListener('abort', onAbort)
++  })
++}
++
++/** Gate the external model transport, leaving Dify, its plugin, and Graphon streams untouched. */
++export async function startGatedModel(upstream: Pick<LLMock, 'port'>) {
++  const gates = [0, 1, 2].map((round) => {
++    let release = () => {}
++    const completion = new Promise<void>((resolve) => {
++      release = resolve
++    })
++    return { round, entered: false, completion, release }
++  })
++  const errors: string[] = []
++  const requests = new Set<AbortController>()
++  let closing = false
++  const upstreamHost = resolveUpstreamHost(fakeModelListenHost)
++  const server = createServer((request, response) => {
++    const controller = new AbortController()
++    requests.add(controller)
++    response.on('close', () => {
++      if (!response.writableEnded) controller.abort()
++    })
++    const forward = async () => {
++      const result = await fetch(`http://${upstreamHost}:${upstream.port}${request.url}`, {
++        method: request.method,
++        headers: { 'content-type': 'application/json' },
++        body: await buffer(request),
++        signal: controller.signal,
++      })
++      response.writeHead(result.status, {
++        'content-type': result.headers.get('content-type') ?? 'application/json',
++      })
++      if (!result.headers.get('content-type')?.includes('text/event-stream')) {
++        response.end(await result.text())
++        return
++      }
++      if (!result.body) throw new Error('The scripted model returned no SSE body.')
++      const stream = result.body
++        .pipeThrough(new TextDecoderStream())
++        .pipeThrough(
++          new EventSourceParserStream({ maxBufferSize: 1_048_576, onError: 'terminate' }),
++        )
++      for await (const message of stream) {
++        if (message.data === '[DONE]') {
++          response.end('data: [DONE]\n\n')
++          break
++        }
++        response.write(`data: ${message.data}\n\n`)
++        const parsed = modelChunk.safeParse(JSON.parse(message.data))
++        const content = parsed.success ? parsed.data.choices[0]?.delta.content : undefined
++        const gate = gates.find((candidate) => content === roundFirstToken(candidate.round))
++        if (gate) {
++          if (gate.entered) throw new Error(`Producer round ${gate.round} was invoked twice.`)
++          gate.entered = true
++          // The first content frame has reached the model plugin. The tail and terminal
++          // frames cannot cross this boundary until the browser has displayed that token.
++          await waitForGate(gate.completion, controller.signal)
++        }
++      }
++      if (!response.writableEnded && !response.destroyed) response.end()
++    }
++    void forward()
++      .catch((error: unknown) => {
++        if (!closing) errors.push(String(error))
++        response.destroy()
++      })
++      .finally(() => requests.delete(controller))
++  })
++  server.listen(0, fakeModelListenHost)
++  await once(server, 'listening')
++  const address = server.address()
++  if (!address || typeof address === 'string')
++    throw new Error('The gated model has no TCP address.')
++  return {
++    gates,
++    errors,
++    endpointURL: `http://${fakeModelHostForPlugins}:${address.port}/v1`,
++    stop: async () => {
++      closing = true
++      gates.forEach((gate) => gate.release())
++      requests.forEach((controller) => controller.abort())
++      const stopped = new Promise<void>((resolve, reject) => {
++        server.close((error) => (error ? reject(error) : resolve()))
++      })
++      server.closeAllConnections()
++      await stopped
++    },
++  }
++}
+diff --git a/e2e/tests/gated-model.test.ts b/e2e/tests/gated-model.test.ts
+new file mode 100644
+index 000000000..ff2bdb081
+--- /dev/null
++++ b/e2e/tests/gated-model.test.ts
+@@ -0,0 +1,118 @@
++import { once } from 'node:events'
++import { createServer } from 'node:http'
++import { describe, expect, it } from 'vite-plus/test'
++import { roundFirstToken, startGatedModel } from '../support/gated-model.ts'
++
++async function startStubSseUpstream(holdAfterDoneMs = 0) {
++  let releaseHold = () => {}
++  const server = createServer((_request, response) => {
++    response.writeHead(200, { 'content-type': 'text/event-stream' })
++    const frame = (content: string) =>
++      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`
++    response.write(frame(roundFirstToken(0)))
++    response.write(frame(' tail'))
++    response.write('data: [DONE]\n\n')
++    if (holdAfterDoneMs > 0) {
++      const timer = setTimeout(() => response.end(), holdAfterDoneMs)
++      releaseHold = () => {
++        clearTimeout(timer)
++        if (!response.writableEnded) response.end()
++      }
++      response.on('close', () => clearTimeout(timer))
++      return
++    }
++    response.end()
++  })
++  server.listen(0, '127.0.0.1')
++  await once(server, 'listening')
++  const address = server.address()
++  if (!address || typeof address === 'string') throw new Error('Stub upstream has no TCP address.')
++  return {
++    port: address.port,
++    stop: async () => {
++      releaseHold()
++      const stopped = new Promise<void>((resolve, reject) => {
++        server.close((error) => (error ? reject(error) : resolve()))
++      })
++      server.closeAllConnections()
++      await stopped
++    },
++  }
++}
++
++describe('startGatedModel', () => {
++  it('holds the first token until released and ignores a client close right after [DONE]', async () => {
++    const upstream = await startStubSseUpstream(500)
++    const model = await startGatedModel(upstream)
++    try {
++      const port = new URL(model.endpointURL).port
++      const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
++        method: 'POST',
++        headers: { 'content-type': 'application/json' },
++        body: '{}',
++      })
++      expect(response.status).toBe(200)
++      const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
++      expect(reader).toBeDefined()
++      if (!reader) return
++
++      const first = await reader.read()
++      expect(first.value).toContain(roundFirstToken(0))
++      expect(model.gates[0]?.entered).toBe(true)
++      expect(model.errors).toEqual([])
++
++      model.gates[0]?.release()
++
++      let rest = ''
++      while (!rest.includes('[DONE]')) {
++        const next = await reader.read()
++        if (next.done) break
++        rest += next.value
++      }
++      // Close the client side immediately after seeing [DONE] while upstream is still open.
++      await reader.cancel()
++      await new Promise((resolve) => setTimeout(resolve, 50))
++
++      expect(rest).toContain(' tail')
++      expect(rest).toContain('[DONE]')
++      expect(model.errors).toEqual([])
++    } finally {
++      await model.stop()
++      await upstream.stop()
++    }
++  })
++
++  it('aborts a gated request and records an error when the client disconnects early', async () => {
++    const upstream = await startStubSseUpstream(0)
++    const model = await startGatedModel(upstream)
++    try {
++      const port = new URL(model.endpointURL).port
++      const clientAbort = new AbortController()
++      const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
++        method: 'POST',
++        headers: { 'content-type': 'application/json' },
++        body: '{}',
++        signal: clientAbort.signal,
++      })
++      const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
++      expect(reader).toBeDefined()
++      if (!reader) return
++
++      const first = await reader.read()
++      expect(first.value).toContain(roundFirstToken(0))
++      expect(model.gates[0]?.entered).toBe(true)
++
++      clientAbort.abort()
++      await reader.cancel().catch(() => undefined)
++
++      const deadline = Date.now() + 2_000
++      while (model.errors.length === 0 && Date.now() < deadline) {
++        await new Promise((resolve) => setTimeout(resolve, 20))
++      }
++      expect(model.errors.length).toBeGreaterThan(0)
++    } finally {
++      await model.stop()
++      await upstream.stop()
++    }
++  })
++})
+diff --git a/openspec/specs/webapp-runtime-and-conversations/spec.md b/openspec/specs/webapp-runtime-and-conversations/spec.md
+index 31dca3082..279a3311d 100644
+--- a/openspec/specs/webapp-runtime-and-conversations/spec.md
++++ b/openspec/specs/webapp-runtime-and-conversations/spec.md
+@@ -45,6 +45,21 @@ In legacy Agent (`agent-chat`) conversations, completing a tool step SHALL prese
+ - **THEN** the file remains available for download from that step
+ - **AND** the answer continues to display
+ 
++### Requirement: Stream repeated Chatflow Answers progressively inside containers
++
++Published Chatflow executions SHALL display each eligible `Answer` progressively while its upstream model is still producing text and the reply is next in container order.
++Each reply SHALL appear once, including when it references an unexecuted outer branch.
++A following root `Answer` SHALL appear after the container completes and its replies have been delivered, before workflow completion.
++
++#### Scenario: Loop and Iteration replies stream in order
++
++- **GIVEN** a published Chatflow with an `Answer` inside a Loop or Iteration and a final `Answer` after it
++- **WHEN** a visitor sends a message that runs the container for three rounds
++- **THEN** the visitor sees the start of each reply before the model finishes generating it
++- **AND** the three replies appear exactly once in round order
++- **AND** if an `Answer` references a value from a skipped outer branch, the reply omits that value and keeps the text that follows it
++- **AND** the final `Answer` appears after the container finishes and before the workflow completes
++
+ ### Requirement: Stream workflow execution events for end-user runs
+ 
+ Workflow event streaming (`workflow` and `advanced-chat`) SHALL admit only end-user-created runs owned by the caller in that app (reporting unowned or missing runs as not found), returning a single terminal finish event for completed runs or live/snapshot-prefixed SSE events for active runs (remaining open across pauses when `continue_on_pause` is true).

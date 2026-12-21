@@ -28,7 +28,8 @@ type ProvidedKind = typeof BeliefKind.Observed | typeof BeliefKind.Asserted
 
 // How a Provider reads one line of its capture. A line that is not citable, such as metadata the Provider wrote, may
 // not be cited. A marker is a prefix that frames the line, such as the "+" of a diff, and a quote may leave it out.
-export type LineRule = { citable: boolean; marker?: string }
+// `separates` marks a line, such as a diff hunk header, after which the next lines are not contiguous with the ones before.
+export type LineRule = { citable: boolean; marker?: string; separates?: boolean }
 
 // What a Provider tells its Interpreter about one capture. `context` helps to read the capture and is never evidence.
 export type Interpretation = {
@@ -58,7 +59,7 @@ How to write each Belief:
 - scope names the location and version from the metadata, says that the claim rests only on the captured coverage, and states what remains unknown.
 - kind: "observed" for what the captured content itself does or contains, such as the behavior of code or a value it sets. "asserted" for what a document or a person states, such as an intent, a rule or a description. Use only the kinds you are allowed. If only "observed" is allowed, report what a comment or document in the source states as an observation of that text, such as "The docstring added by the change states that …", not as a fact about the system.
 - confidence: "high" when the lines state the claim directly, "medium" when it needs a small reading step, "low" when it is uncertain.
-- evidence: the lines as "L<n>" or "L<start>-L<end>", and quote, one contiguous excerpt copied exactly from those lines, without the line number prefix. Whitespace and line breaks may differ, and the marker that starts a line, such as the "+", "-" or " " of a diff line or the ">" of a conversation line, may be left out, but nothing between the first and the last quoted word may be skipped. Quote the words that carry the claim, including any negation, condition or exception. Cite separate passages as separate evidence entries.
+- evidence: the lines as "L<n>" or "L<start>-L<end>", and quote, one contiguous excerpt copied exactly from those lines, without the line number prefix. Whitespace and line breaks may differ, and the marker that starts a line, such as the "+", "-" or " " of a diff line or the ">" of a conversation line, may be left out, but nothing between the first and the last quoted word may be skipped. Quote the words that carry the claim, including any negation, condition or exception. Cite separate passages as separate evidence entries. In a diff, a hunk header line ("@@ … @@") starts another passage, and a quote may follow the code as it read before the change (the " " and "-" lines) or after it (the " " and "+" lines).
 - reason: one short sentence on how the cited lines support the claim.
 - Return an empty list when the source makes no claim about its subject matter. A question, a greeting, a person's own uncertainty, or a wish to check or ask someone else is not a claim.
 - Invent no names, identifiers or facts. Write in the language of the source.
@@ -105,7 +106,7 @@ export function diffLineRules(lines: string[]): LineRule[] {
     if (header) {
       old = Number(header[1] ?? 1)
       added = Number(header[2] ?? 1)
-      return { citable: true }
+      return { citable: true, separates: true }
     }
     const marker = line[0]
     if (old + added > 0 && (marker === " " || marker === "-" || marker === "+")) {
@@ -152,6 +153,17 @@ export function isQuoted(quote: string, cited: { text: string; marker?: string }
   )
 }
 
+// The cited lines as they read, and in a diff also as the code read before the change (without its added lines) and
+// after it (without its removed lines). Each is a real contiguous text, so a quote may follow any one of them.
+function isQuotedInSomeVersion(quote: string, cited: { text: string; marker?: string }[]): boolean {
+  const markers = new Set(cited.map(({ marker }) => marker))
+  const versions = [cited]
+  if (markers.has("+") && markers.has("-")) {
+    versions.push(cited.filter(({ marker }) => marker !== "+"), cited.filter(({ marker }) => marker !== "-"))
+  }
+  return versions.some(version => isQuoted(quote, version))
+}
+
 // Says what is wrong with each cited piece of evidence, judged against the original bytes and the Provider's rules.
 export function findGroundingProblems(
   extraction: Extraction,
@@ -169,13 +181,13 @@ export function findGroundingProblems(
       else if (range.end > lines.length) problems.push(`${where}: the source has only ${lines.length} lines`)
       else if (rules.slice(range.start - 1, range.end).some(rule => !rule.citable)) {
         problems.push(`${where}: the range includes lines that may not be cited, such as metadata`)
-      } else if (
-        !isQuoted(
-          quote,
-          lines.slice(range.start - 1, range.end).map((text, at) => ({ text, marker: rules[range.start - 1 + at]?.marker })),
-        )
-      ) {
-        problems.push(`${where}: the quote is not one contiguous excerpt of those lines`)
+      } else if (!isQuotedInSomeVersion(quote, lines.slice(range.start - 1, range.end).map((text, at) => ({ text, marker: rules[range.start - 1 + at]?.marker })))) {
+        const header = rules.slice(range.start, range.end).findIndex(rule => rule.separates)
+        const hint =
+          header < 0
+            ? ""
+            : `; L${range.start + 1 + header} starts another hunk, so the lines on either side of it are separate passages that need separate evidence entries`
+        problems.push(`${where}: the quote is not one contiguous excerpt of those lines${hint}`)
       } else if (mustCite && range.start <= mustCite.end && range.end >= mustCite.start) cites = true
     }
     if (mustCite && !cites) {
@@ -284,7 +296,7 @@ export async function interpret(
   if (repaired.problems.length > 0) {
     throw new OperationError(
       OperationErrorCode.MalformedOutput,
-      `The extraction cited ${repaired.problems.length} lines or quotes that the capture does not have`,
+      `The extraction cited ${repaired.problems.length} lines or quotes that the capture does not have: ${repaired.problems.slice(0, 5).join("; ")}`,
     )
   }
   return toDrafts(repaired.extraction)

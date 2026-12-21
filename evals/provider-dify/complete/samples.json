@@ -1,0 +1,235 @@
+{
+  "_note": "Complete diffs of public, merged langgenius/dify pull requests (modified Apache-2.0 license, https://github.com/langgenius/dify/blob/main/LICENSE). Each diff is the unmodified `git diff <base> <head>` of the squash-merge commit on main: head is that commit and base its parent. `inventory` is `git diff --name-status base head`, `captured` the files that the diff holds; they are equal, nothing is excluded and no file is binary.",
+  "samples": [
+    {
+      "id": "dify-49059-complete",
+      "kind": "multi-file feature with configuration, services and tests",
+      "url": "https://github.com/langgenius/dify/pull/49059",
+      "title": "feat(api): add RBAC auto-include workspace member config per resource type (#49059)",
+      "repository": "langgenius/dify",
+      "number": 49059,
+      "head": "197a38530dd41e80d1e478f0ebb5b954bf3ebbf1",
+      "base": "f96173169a4ee15fd98cdcc900d7544c1342c0fe",
+      "inventory": [
+        {
+          "status": "M",
+          "path": "api/configs/enterprise/__init__.py"
+        },
+        {
+          "status": "M",
+          "path": "api/services/app/console_gateway.py"
+        },
+        {
+          "status": "M",
+          "path": "api/services/enterprise/rbac_service.py"
+        },
+        {
+          "status": "M",
+          "path": "api/services/knowledge/datasets/adapters.py"
+        },
+        {
+          "status": "M",
+          "path": "api/services/rbac_agent_access_service.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/services/app/test_console_gateway.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/services/enterprise/test_rbac_service.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/services/knowledge/datasets/test_adapters.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/services/test_rbac_agent_access_service.py"
+        },
+        {
+          "status": "M",
+          "path": "docker/envs/core-services/api-worker.defaults"
+        }
+      ],
+      "captured": [
+        "api/configs/enterprise/__init__.py",
+        "api/services/app/console_gateway.py",
+        "api/services/enterprise/rbac_service.py",
+        "api/services/knowledge/datasets/adapters.py",
+        "api/services/rbac_agent_access_service.py",
+        "api/tests/unit_tests/services/app/test_console_gateway.py",
+        "api/tests/unit_tests/services/enterprise/test_rbac_service.py",
+        "api/tests/unit_tests/services/knowledge/datasets/test_adapters.py",
+        "api/tests/unit_tests/services/test_rbac_agent_access_service.py",
+        "docker/envs/core-services/api-worker.defaults"
+      ],
+      "excluded": [],
+      "binary": [],
+      "diffLines": 428,
+      "diffBytes": 19269,
+      "diff": "pr-49059.diff",
+      "coverage": "The complete diff of all 10 files that pull request langgenius/dify#49059 changes, between base f9617316 and the squash-merge commit 197a3853, with 3 lines of context. Code outside the diff is not captured."
+    },
+    {
+      "id": "dify-48934-complete",
+      "kind": "substantial single-file refactor",
+      "url": "https://github.com/langgenius/dify/pull/48934",
+      "title": "refactor(api): deduplicate console app statistic handlers (#48934)",
+      "repository": "langgenius/dify",
+      "number": 48934,
+      "head": "1cdda091e4fd82f9ccca2666658f726ed1975988",
+      "base": "0c552abc375890a70c4a9d6f3039048237ba718f",
+      "inventory": [
+        {
+          "status": "M",
+          "path": "api/controllers/console/app/statistic.py"
+        }
+      ],
+      "captured": [
+        "api/controllers/console/app/statistic.py"
+      ],
+      "excluded": [],
+      "binary": [],
+      "diffLines": 280,
+      "diffBytes": 12673,
+      "diff": "pr-48934.diff",
+      "coverage": "The complete diff of all 1 files that pull request langgenius/dify#48934 changes, between base 0c552abc and the squash-merge commit 1cdda091, with 3 lines of context. Code outside the diff is not captured."
+    },
+    {
+      "id": "dify-48066-complete",
+      "kind": "large cross-stack fix with lockfiles, fixtures, end-to-end tests and a spec",
+      "url": "https://github.com/langgenius/dify/pull/48066",
+      "title": "fix(workflow): resume legacy pauses and stream container answers (#48066)",
+      "repository": "langgenius/dify",
+      "number": 48066,
+      "head": "b4ccec81857de56690672224c09bee7989b13417",
+      "base": "5f2494cc446ec1520b0ceb7337c495df45f2081b",
+      "inventory": [
+        {
+          "status": "M",
+          "path": "api/core/app/apps/workflow/app_runner.py"
+        },
+        {
+          "status": "M",
+          "path": "api/core/app/entities/app_invoke_entities.py"
+        },
+        {
+          "status": "M",
+          "path": "api/core/app/layers/pause_state_persist_layer.py"
+        },
+        {
+          "status": "M",
+          "path": "api/pyproject.toml"
+        },
+        {
+          "status": "M",
+          "path": "api/tasks/app_generate/workflow_execute_task.py"
+        },
+        {
+          "status": "A",
+          "path": "api/tests/unit_tests/core/app/apps/fixtures/dify_1_15_scheduling_pause.json"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/services/test_workflow_run_agg.py"
+        },
+        {
+          "status": "M",
+          "path": "api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py"
+        },
+        {
+          "status": "M",
+          "path": "api/uv.lock"
+        },
+        {
+          "status": "M",
+          "path": "dify-agent/pyproject.toml"
+        },
+        {
+          "status": "M",
+          "path": "dify-agent/tests/local/test_packaging.py"
+        },
+        {
+          "status": "M",
+          "path": "dify-agent/uv.lock"
+        },
+        {
+          "status": "A",
+          "path": "e2e/features/apps/container-answer-streaming.feature"
+        },
+        {
+          "status": "A",
+          "path": "e2e/features/step-definitions/apps/container-answer-streaming.steps.ts"
+        },
+        {
+          "status": "M",
+          "path": "e2e/features/support/world.ts"
+        },
+        {
+          "status": "A",
+          "path": "e2e/support/api/published-chat-stream.ts"
+        },
+        {
+          "status": "A",
+          "path": "e2e/support/container-answer-streaming.ts"
+        },
+        {
+          "status": "M",
+          "path": "e2e/support/fake-model.ts"
+        },
+        {
+          "status": "A",
+          "path": "e2e/support/gated-model.ts"
+        },
+        {
+          "status": "A",
+          "path": "e2e/tests/gated-model.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "openspec/specs/webapp-runtime-and-conversations/spec.md"
+        }
+      ],
+      "captured": [
+        "api/core/app/apps/workflow/app_runner.py",
+        "api/core/app/entities/app_invoke_entities.py",
+        "api/core/app/layers/pause_state_persist_layer.py",
+        "api/pyproject.toml",
+        "api/tasks/app_generate/workflow_execute_task.py",
+        "api/tests/unit_tests/core/app/apps/fixtures/dify_1_15_scheduling_pause.json",
+        "api/tests/unit_tests/core/app/apps/test_workflow_app_runner.py",
+        "api/tests/unit_tests/core/app/layers/test_pause_state_persist_layer.py",
+        "api/tests/unit_tests/services/test_workflow_run_agg.py",
+        "api/tests/unit_tests/tasks/app_generate/test_workflow_execute_task.py",
+        "api/uv.lock",
+        "dify-agent/pyproject.toml",
+        "dify-agent/tests/local/test_packaging.py",
+        "dify-agent/uv.lock",
+        "e2e/features/apps/container-answer-streaming.feature",
+        "e2e/features/step-definitions/apps/container-answer-streaming.steps.ts",
+        "e2e/features/support/world.ts",
+        "e2e/support/api/published-chat-stream.ts",
+        "e2e/support/container-answer-streaming.ts",
+        "e2e/support/fake-model.ts",
+        "e2e/support/gated-model.ts",
+        "e2e/tests/gated-model.test.ts",
+        "openspec/specs/webapp-runtime-and-conversations/spec.md"
+      ],
+      "excluded": [],
+      "binary": [],
+      "diffLines": 1483,
+      "diffBytes": 71517,
+      "diff": "pr-48066.diff",
+      "coverage": "The complete diff of all 23 files that pull request langgenius/dify#48066 changes, between base 5f2494cc and the squash-merge commit b4ccec81, with 3 lines of context. Code outside the diff is not captured."
+    }
+  ]
+}

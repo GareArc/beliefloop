@@ -56,7 +56,12 @@ export function wireIngestion(app: Application, log: Log) {
       }),
     )
   }
-  return { ingestion, usageOf, callsOf }
+  // Every recorded event of one operation, for diagnosis outside git: it holds the model's raw answers.
+  async function eventsOf(operationId: Id) {
+    const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
+    return runs.flatMap(run => run?.events ?? [])
+  }
+  return { ingestion, usageOf, callsOf, eventsOf }
 }
 
 const parseTarget = (value: string) => {
