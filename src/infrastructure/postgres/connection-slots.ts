@@ -8,10 +8,11 @@ export const CLOSE_TIMEOUT_SECONDS = 5
 // statements on one connection, where a query can hang forever or return rows without their last columns. Its only
 // switch against that is an environment variable, which every way of starting the process would have to set.
 //
-// A call without an answer fails after the limit, and a new client replaces the one it used. Once connections were
-// lost, every later call on a client of Bun 1.3.11 can hang.
+// One limit covers the wait for a slot and the work. A call that waited too long sends nothing. A call without an
+// answer fails, and a new client replaces the one it used: once connections were lost, every later call on a client
+// of Bun 1.3.11 can hang.
 export function createConnectionSlots(open: () => SQL, size: number, limitMs: number) {
-  const waiting: (() => void)[] = []
+  const waiting = new Set<Waiter>()
   let free = size
   let client = open()
   let closed = false
@@ -22,23 +23,43 @@ export function createConnectionSlots(open: () => SQL, size: number, limitMs: nu
     broken.close({ timeout: CLOSE_TIMEOUT_SECONDS }).catch(() => {})
   }
 
-  async function use<T>(work: (client: SQL) => PromiseLike<T>): Promise<T> {
-    if (free > 0) free -= 1
-    else await new Promise<void>(resolve => waiting.push(resolve))
-    const used = client
-    const limit = Promise.withResolvers<never>()
-    const timer = setTimeout(() => {
-      replace(used)
-      limit.reject(unanswered())
-    }, limitMs)
-    try {
-      return await Promise.race([work(used), limit.promise])
-    } finally {
-      clearTimeout(timer)
-      const next = waiting.shift()
-      if (next) next()
-      else free += 1
+  // A waiter whose deadline came with the free slot gets no work started, and the slot goes on.
+  function handOver() {
+    for (const waiter of waiting) {
+      waiting.delete(waiter)
+      if (performance.now() < waiter.deadline) return waiter.start()
+      waiter.expire()
     }
+    free += 1
+  }
+
+  function use<T>(work: (client: SQL) => PromiseLike<T>): Promise<T> {
+    const call = Promise.withResolvers<T>()
+    let used: SQL | undefined
+    const waiter: Waiter = {
+      deadline: performance.now() + limitMs,
+      start() {
+        used = client
+        Promise.resolve(used).then(work).then(call.resolve, call.reject)
+      },
+      expire: () => call.reject(unsent()),
+    }
+    const timer = setTimeout(() => {
+      if (used) replace(used)
+      else waiting.delete(waiter)
+      call.reject(used ? unanswered() : unsent())
+    }, limitMs)
+    const settled = () => {
+      clearTimeout(timer)
+      if (used) handOver()
+    }
+    call.promise.then(settled, settled)
+
+    if (free > 0) {
+      free -= 1
+      waiter.start()
+    } else waiting.add(waiter)
+    return call.promise
   }
 
   // Drizzle sends every statement through `unsafe`, and either awaits it or asks for its values.
@@ -57,6 +78,11 @@ export function createConnectionSlots(open: () => SQL, size: number, limitMs: nu
     },
   }
 }
+
+type Waiter = { deadline: number; start(): void; expire(): void }
+
+const unsent = () =>
+  new DatabaseError(OperationErrorCode.Unavailable, "No database connection was free in time. Nothing was sent.")
 
 const unanswered = () =>
   new DatabaseError(OperationErrorCode.Unavailable, "The database did not answer in time. A write may have happened.")
