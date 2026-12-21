@@ -59,14 +59,16 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 
 | Command | What it does |
 |---|---|
-| `docker compose up --build --wait` | Starts PostgreSQL and the app. Returns once `http://127.0.0.1:3000/readyz` is ready. |
-| `bun run start` | Runs the app from source. Copy `.env.example` to `.env` and start `docker compose up -d --wait db` first. |
+| `docker compose up --build --wait` | Starts PostgreSQL and the app, which creates and migrates its Core and Memory databases. Returns once `http://127.0.0.1:3000/readyz` reports both ready. |
+| `bun run start` | Runs the app from source. Copy `.env.example` to `.env` (`DATABASE_URL` for Core, required `MEMORY_DATABASE_URL` for Memory) and start `docker compose up -d --wait db` first. |
 | `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Investigator is bound. |
 | `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
 | `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
-| `bun run db:generate --name <name>` | Writes the next migration to `drizzle/` from the schema files. Needs no database. |
+| `bun run db:generate --name <name>` | Writes the next Core migration to `drizzle/` from the schema files; `db:generate:memory` writes Memory migrations to `drizzle-memory/`. Needs no database. |
+| `bun run start sync` / `rebuild-memory` / `search --text <query>` | Brings the M3 projection up to the Commit Log, rebuilds it in the Memory database from Core alone, or prints one search as the projection stands. |
+| `bun run eval:retrieval` | Runs the retrieval cases on a scratch database with the configured embedding profile and prints ranks, references and misses. Needs `docker compose up -d --wait db`. |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
 | `bun run smoke:generation` | Makes two paid calls to the default profile in `models.yaml`. Needs its key and exits with 2 without it. |

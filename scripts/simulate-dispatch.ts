@@ -4,7 +4,7 @@
 import { compose } from "../src/composition"
 import { logToConsole } from "../src/shared/log"
 import { RecordingReviewDesk } from "../tests/doubles/interaction"
-import { createEmptyDatabase } from "../tests/integration/support"
+import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { admitEvidence, SIMULATED_KEY, simulatedModels, simulatedServices } from "../tests/simulated-services"
 
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -19,7 +19,7 @@ const vendor = Bun.serve({
 })
 const database = await createEmptyDatabase()
 const app = await compose(
-  { databaseUrl: database.url, host: "127.0.0.1", port: 0 },
+  { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
   {
     log: (event, fields) => logToConsole(event, { simulated: true, ...fields }),
     modelConfig: simulatedModels(vendor.url.href),

@@ -7,8 +7,19 @@ export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" DB_PORT=
 trap 'docker compose down --volumes --timeout 5 >/dev/null 2>&1' EXIT
 
 docker compose up --build --detach --wait
-curl --fail --silent --show-error "http://127.0.0.1:${PORT}/readyz"
-echo
+# Ready means both databases: Core, and the Memory database that the app created on the same server.
+readiness=$(curl --fail --silent --show-error "http://127.0.0.1:${PORT}/readyz")
+echo "${readiness}"
+grep --quiet '"core":{"ready":true' <<<"${readiness}"
+grep --quiet '"memory":{"ready":true' <<<"${readiness}"
+memory_tables=$(docker compose exec -T db psql --username beliefloop --dbname beliefloop_memory --tuples-only --no-align \
+  --command "select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public'")
+echo "memory database tables: ${memory_tables}"
+[ "$memory_tables" = "projection_documents,projection_indexes" ]
+core_projection_tables=$(docker compose exec -T db psql --username beliefloop --dbname beliefloop --tuples-only --no-align \
+  --command "select count(*) from information_schema.tables where table_name like 'projection%'")
+echo "projection tables in the core database: ${core_projection_tables}"
+[ "$core_projection_tables" = 0 ]
 
 docker compose stop db
 status=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/readyz")

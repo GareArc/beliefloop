@@ -7,6 +7,7 @@ const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
 const START_TIMEOUT_MS = 15_000
 
 export const MIGRATIONS_FOLDER = new URL("../../drizzle", import.meta.url).pathname
+export const MEMORY_MIGRATIONS_FOLDER = new URL("../../drizzle-memory", import.meta.url).pathname
 
 export async function administer(statement: string): Promise<void> {
   const client = new SQL(ADMIN_URL, { max: 1 })
@@ -14,12 +15,42 @@ export async function administer(statement: string): Promise<void> {
   await client.close()
 }
 
+// The Memory database that goes with a Core database of these tests: the same server, the name with `_memory`. The
+// application creates it on start if it does not exist, and `drop` of the Core database drops it too.
+export function memoryUrlOf(coreUrl: string): string {
+  const url = new URL(coreUrl)
+  url.pathname = `${url.pathname}_memory`
+  return url.href
+}
+
+// Its `drop` also drops the Memory database that `memoryUrlOf` names for it, if one was created.
 export async function createEmptyDatabase(): Promise<{ url: string; drop(): Promise<void> }> {
   const name = `test_${crypto.randomUUID().replaceAll("-", "")}`
   await administer(`create database ${name}`)
   const url = new URL(ADMIN_URL)
   url.pathname = `/${name}`
-  return { url: url.href, drop: () => administer(`drop database if exists ${name} with (force)`) }
+  return {
+    url: url.href,
+    async drop() {
+      await administer(`drop database if exists ${name} with (force)`)
+      await administer(`drop database if exists ${name}_memory with (force)`)
+    },
+  }
+}
+
+// A Memory database with the Memory migrations applied, on its own: no Core tables.
+export async function createMemoryDatabase(): Promise<{ url: string; database: Database; drop(): Promise<void> }> {
+  const empty = await createEmptyDatabase()
+  await migrateDatabase(empty.url, MEMORY_MIGRATIONS_FOLDER)
+  const database = openDatabase(empty.url)
+  return {
+    url: empty.url,
+    database,
+    async drop() {
+      await database.close()
+      await empty.drop()
+    },
+  }
 }
 
 export async function createMigratedDatabase(): Promise<{ url: string; database: Database; drop(): Promise<void> }> {
@@ -36,10 +67,16 @@ export async function createMigratedDatabase(): Promise<{ url: string; database:
   }
 }
 
-export function spawnApp(environment: Record<string, string>, command = ["src/main.ts"]) {
+// Unless `environment` names MEMORY_DATABASE_URL, the app gets the Memory database that `memoryUrlOf` names for its
+// DATABASE_URL. Set it to undefined to start the app without one.
+export function spawnApp(environment: Record<string, string | undefined>, command = ["src/main.ts"]) {
+  const memory = "MEMORY_DATABASE_URL" in environment ? {} : { MEMORY_DATABASE_URL: defaultMemoryUrl(environment.DATABASE_URL) }
+  const env = Object.fromEntries(
+    Object.entries({ PATH: process.env.PATH ?? "", PORT: "0", ...memory, ...environment }).filter(([, value]) => value !== undefined),
+  ) as Record<string, string>
   const child = Bun.spawn([process.execPath, ...command], {
     cwd: REPOSITORY_ROOT,
-    env: { PATH: process.env.PATH ?? "", PORT: "0", ...environment },
+    env,
     stdout: "pipe",
     stderr: "pipe",
   })
@@ -77,4 +114,9 @@ export function spawnApp(environment: Record<string, string>, command = ["src/ma
       return { code, output }
     },
   }
+}
+
+function defaultMemoryUrl(coreUrl: string | undefined) {
+  if (coreUrl === undefined || !URL.canParse(coreUrl)) return undefined
+  return memoryUrlOf(coreUrl)
 }

@@ -11,7 +11,6 @@ export const CALL_LIMIT_MS = 30_000
 const CONNECT_TIMEOUT_SECONDS = 5
 const PROBE_TIMEOUT_MS = 2_000
 const MIGRATION_LOCK_KEY = 7_203_114
-const REQUIRED_EXTENSIONS = ["vector", "pg_trgm"] as const
 
 export type Database = {
   db: Queries
@@ -22,6 +21,7 @@ export type Database = {
 export type DatabaseReadiness = {
   ready: boolean
   database: "reachable" | "unreachable"
+  // The installed version of each extension the database needs, or null.
   extensions: Record<string, string | null>
 }
 
@@ -50,11 +50,12 @@ export async function migrateDatabase(url: string, migrationsFolder: string): Pr
   }
 }
 
-export async function probeDatabase(db: Queries): Promise<DatabaseReadiness> {
+// `required` names the extensions this database needs. The Core database needs none of its own.
+export async function probeDatabase(db: Queries, required: readonly string[] = []): Promise<DatabaseReadiness> {
   const installed = await readExtensions(db).catch(() => null)
-  const extensions = Object.fromEntries(REQUIRED_EXTENSIONS.map(name => [name, installed?.get(name) ?? null]))
+  const extensions = Object.fromEntries(required.map(name => [name, installed?.get(name) ?? null]))
   return {
-    ready: Object.values(extensions).every(version => version !== null),
+    ready: installed !== null && Object.values(extensions).every(version => version !== null),
     database: installed ? "reachable" : "unreachable",
     extensions,
   }
