@@ -95,6 +95,22 @@ Profile `standard`, actual model `deepseek/deepseek-flash` from Trace, the only 
 
 On the final code: 9 deliveries, 7 admitted, 2 failed visibly with nothing written, both #49059; 15 calls; 700,693 tokens. No extraction reached 200 Beliefs, so none is saturated, and no call was cut off: the largest output was 47,086 tokens and the largest request 57,917 input tokens.
 
+### Runs with partial acceptance
+
+The Pull Request Provider now omits a Belief that is still not grounded after the repair, instead of failing the delivery, and uses the profile `extraction` (the same model, `deepseek/deepseek-flash`, with a request limit of 1 MiB). Each run is a delivery on a new database.
+
+| Sample | Run | Candidates | Not grounded at first | Corrected | Withdrawn | Rejected | Admitted | Input (cached) / output (reasoning) / total | Latency |
+|---|---|---|---|---|---|---|---|---|---|
+| 49059 | 1 | 65 | 2 | 2 | 0 | 0 | 65 | 31,338 (15,616) / 34,668 (16,913) / 66,006 | 93 s |
+| 49059 | 2 | 83 | 1 | 1 | 0 | 0 | 83 | 35,913 (15,616) / 41,033 (18,194) / 76,946 | 113 s |
+| 49059 | 3 | 74 | 2 | 2 | 0 | 0 | 74 | 32,817 (15,744) / 49,000 (29,508) / 81,817 | 144 s |
+| 48066 | 1 | 96 | 8 | 8 | 0 | 0 | 96 | 80,789 (53,120) / 59,325 (27,530) / 140,114 | 172 s |
+
+- Every run made two calls, one judgment and one repair, with no unknown usage and no transport retry. The three runs of #49059 used 66,006 to 81,817 tokens, 74,923 on average, and gave 65 to 83 Beliefs, 74 on average.
+- **No run needed the partial path**, because each repair corrected everything it was sent. The [unit tests](../../tests/unit/ingestion.test.ts) and an [integration test](../../tests/integration/ingestion.test.ts) with a scripted model cover it, with the misquote of runs B and C.
+- The stored Source equals the whole diff in every run, and all 385 citations read back the bytes of their lines.
+- **A correct quote does not make a correct claim.** Belief 53 of run 2 claims `'policy_id': 'policy-creator'`, and its own quote of L288-L290 says `"creator-policy"`. Both values occur in this diff. A comparison of every quoted literal in the 318 claims with the cited lines found this one mismatch in 255 literals. The grounding check cannot see it. Building such values in code is deferred work.
+
 **Grounding changes that the complete diffs forced.** Both are checked by unit tests.
 
 - *Quoting one version of the code.* A quote in a diff may follow the code before the change (` ` and `-` lines) or after it (` ` and `+` lines), each a real contiguous text. Before, a quote of the new code across a modified line failed, which caused most problems of #48066. Mixing both versions or skipping an unchanged line still fails.
