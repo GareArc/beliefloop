@@ -46,7 +46,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Model Gateway.** Shared model invocation and metering boundary. See [Usage Contract](docs/architecture.md#model-gateway-and-usage-contract).
 
-**Harness.** A role’s replaceable instructions, tool selection, context management and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns its investigation strategy.
+**Harness.** A role’s replaceable instructions, tool selection, context management and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns the search strategy for each Seed. It decides what to ask next and which candidates to inspect.
 
 **Work Unit.** A transient value object containing exact Seed revisions and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
 
@@ -68,7 +68,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
-**Cognitive Interface.** One configured aggregate search, exact canonical get (inspect), readSource, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
+**Cognitive Interface.** One configured aggregate search, exact canonical get (inspect), readSource, plus optional self-describing projection-specific capabilities. It returns ranked candidates with exact references and freshness information. The Harness decides which candidates support a judgment. (§7.3)
 
 **Memory Projection.** Derived, rebuildable read model. Independent ordered incrementally synchronized checkpoint, optional native retrieval abilities; not canonical. (§7)
 
