@@ -18,7 +18,7 @@ import {
   type TraceRecorder,
 } from "../../contracts"
 import { tracedCall, type TraceStore } from "../modules/trace"
-import { firstInvocation, historyOf, type IsCharged, remainingOf } from "./budget"
+import { allowanceOf, historyOf, type IsCharged } from "./budget"
 import type { InvestigationTask, TaskOwner } from "./dispatch-store"
 import type { FinishJudgment } from "./finish-judgment"
 import type { StoppableRunner } from "./runner"
@@ -62,19 +62,16 @@ export function createInvestigation(ports: InvestigationPorts) {
   const { limits } = ports
 
   // A later attempt must repeat the commit of the first one exactly and can only spend what is left. So both come from
-  // what the first attempt recorded, even if the configuration has changed since. Only the deadline is always new.
+  // the original invocation in Trace, even if the configuration has changed since. Only the deadline is always new.
   async function resume({ taskId, unit, causes }: InvestigationTask): Promise<InvocationContext> {
-    const history = await historyOf(ports.traces, taskId)
     const maxTokens = unit.seeds.length === 1 ? limits.tokensForOneSeed : limits.tokensForManySeeds
-    const original = firstInvocation(history) ?? {
-      causes,
-      actor: INVESTIGATOR,
-      budget: { maxTokens, maxModelCalls: limits.modelCalls },
+    const budget = { maxTokens, maxModelCalls: limits.modelCalls }
+    const { original, left } = allowanceOf(await historyOf(ports.traces, taskId), ports.isCharged) ?? {
+      original: { causes, actor: INVESTIGATOR },
+      left: budget,
     }
     if (original.actor.kind !== ActorKind.Investigator) throw invalid("This task belongs to another role")
-    const { actor, budget } = original
-    const left = remainingOf(budget, history, ports.isCharged)
-    return { taskId, causes: original.causes, actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
+    return { taskId, causes: original.causes, actor: original.actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
   }
 
   async function findDecision({ taskId }: ExecutionContext): Promise<RecordedJudgment | null> {

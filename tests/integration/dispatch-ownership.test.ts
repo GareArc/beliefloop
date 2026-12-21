@@ -311,12 +311,12 @@ test("a model call and a judgment that arrive during a takeover are refused once
   expect((await createPostgresTraceStore(database).findRun("run-1"))!.events).toHaveLength(1)
 })
 
-test("the first run fixes how many calls may cost, and only the holder of a task may make them or decide", async () => {
-  const { clock, store, tracesOf, times, begin, holder, startOf, judgment } = await claimOne()
-  clock.advance(1)
-  await begin("run-2", 99)
+test("the original run fixes how many calls may cost, and only the holder of a task may make them or decide", async () => {
+  const { store, tracesOf, times, begin, holder, startOf, judgment } = await claimOne()
   await holder.append(run("run-1"), startOf("1", LOCAL))
   await holder.append(run("run-1"), startOf("2", PAID))
+  // The retry starts with the one call that is left, as `resume` gives it.
+  await begin("run-2", 1)
   await holder.append(run("run-2"), startOf("1", PAID))
   await expect(holder.append(run("run-2"), startOf("3", PAID))).rejects.toMatchObject({ code: OperationErrorCode.BudgetExhausted })
   await holder.append(run("run-2"), startOf("4", LOCAL))
