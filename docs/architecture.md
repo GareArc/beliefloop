@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: POC product baseline v0.5; approved contract-first architecture baseline. Startup, migrations, readiness, the [shared contracts](../contracts/index.ts), the [cognitive core](../src/modules/cognitive-core/index.ts) (M1), [Runtime and Runner](#runtime-and-runner) with model access (M7) and the [trace module](../src/modules/trace/index.ts) (M8) are implemented. The other domain modules are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
+**Status: POC product baseline v0.5; approved contract-first architecture baseline. Startup, migrations, readiness, the [shared contracts](../contracts/index.ts), the [cognitive core](../src/modules/cognitive-core/index.ts) (M1), [Providers](#provider-contract) (M2), the [Memory projection and Cognitive Interface](#cognitive-read-contract) (M3), [Runtime and Runner](#runtime-and-runner) with model access (M7) and the [trace module](../src/modules/trace/index.ts) (M8) are implemented. The Investigator (M4, T10), Dream (M5) and Interaction (M6, T11) are not.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -11,8 +11,8 @@
 | Provider (Listener, Collector, Interpreter) | Its own authorized external/init/feedback signals | Prepared immutable snapshots and zero or more grounded drafts; create-only atomic admission |
 | SourceStore | Authorized bytes and metadata | Immutable captured bytes and stable Source refs |
 | Lifecycle Manager / Belief Space | Mutation Batch, exact expected revisions | Canonical revisions, heads, ordered durable Commit Log and typed outcomes |
-| Memory Projection | Ordered commits, rebuild snapshot | Rebuildable index and independent durable checkpoint |
-| Cognitive Interface | Standard queries and optional native capabilities | Exact refs, explicit freshness and coverage; no cognition writes |
+| Memory Projection | Ordered commits, rebuild snapshot | Rebuildable derived storage it owns, an independent durable checkpoint and optional self-describing capabilities |
+| Cognitive Interface | Stable search, get and readSource; optional capabilities discovered at runtime | Exact refs, explicit freshness and coverage; no cognition writes |
 | Runtime | Committed external deltas, optional Provider dispatch, scheduled/manual cognitive triggers | Batch, persistent dispatch, concurrency, retry and freshness policy |
 | Runner (inside Runtime) | Execution context and module operation | A single Run; cancellation, budget and execution instrumentation |
 | Investigator | Changed seeds, Cognitive Interface | Bounded independent Seed discovery and create-only Inferred proposals; review-worthy findings |
@@ -20,7 +20,7 @@
 | Dream | Bounded incrementally changed seeds and Cognitive Interface | Independent Deduplicator / Curator / Synthesizer strategies; best-effort maintenance |
 | Distiller (optional) | Scoped Cognitive Interface reads | Rebuildable [Briefs](#distiller) for inspection and optional context |
 | Instrumentation | Actual calls, inputs, results and judgments | Immutable linked Run traces and recorded read snapshots |
-| Review / Workbench | Committed finding, exact revision, trace | One searchable Review Request, selective ask; feedback goes through its Provider |
+| Review / Workbench | Committed finding, exact revision, trace, Discussion | One searchable Review Request, selective ask; one confirmed transcript per Final Resolution goes through the Human Provider |
 
 Only Lifecycle writes canonical cognition; role modules use public ports, not another module's tables. New source bytes and their first Belief drafts become durable in the same admission transaction. Projections are derived; read candidates are not automatically premises. Review is a workflow, not a cognitive entity.
 
@@ -28,7 +28,7 @@ Only Lifecycle writes canonical cognition; role modules use public ports, not an
 
 ### Minimal ARD
 
-**POC target, not implementation evidence.** One TypeScript/Bun modular monolith and one PostgreSQL database with pgvector. Serve the built React/Vite workbench from the app via Hono (HTTP and SSE). Start both with Compose, run migrations before readiness and keep individual module entry points on the same composition root. No separate broker, graph server, Python service or agent server. Use one shared Belief Space with full read access to admitted team material. No tenant, workspace, account, application auth, access labels, audience, RBAC, ACL or visibility filtering in the POC. Keep actor attribution, trusted role wiring, domain invariants, source admission and secret hygiene. Run as a restricted demo environment with only approved shared fixtures.
+**POC target, not implementation evidence.** One TypeScript/Bun modular monolith and one PostgreSQL server with two logical databases: Core for canonical cognition, dispatch and Trace, and Memory for the derived storage that projections own (pgvector, pg_trgm). Serve the built React/Vite workbench from the app via Hono (HTTP and SSE). Start both with Compose, run migrations before readiness and keep individual module entry points on the same composition root. No separate broker, graph server, Python service or agent server. Use one shared Belief Space with full read access to admitted team material. No tenant, workspace, account, application auth, access labels, audience, RBAC, ACL or visibility filtering in the POC. Keep actor attribution, trusted role wiring, domain invariants, source admission and secret hygiene. Run as a restricted demo environment with only approved shared fixtures.
 
 | Boundary | Implementation choice | Reason |
 |---|---|---|
@@ -96,6 +96,17 @@ Each bounded context owns its repository ports. Share transaction binding, condi
 **Core and projection storage.** Core owns canonical cognition and its history: Beliefs, captures, commits, Trace and dispatch, in the Core database (`DATABASE_URL`). Each projection owns its derived storage, schema, migrations, progress and rebuild. No projection table, column, index or migration lives in the Core database, and nothing in Core reads projection storage. A projection reads Core only through the canonical reader and the Commit Feed: no cross-database join, no distributed transaction. Its data and its checkpoint commit together in its own storage, so it can be dropped and rebuilt from Core at any time without touching Core. An optional projection may share the Memory database or use other storage, including process memory (cluster membership does).
 
 In the POC both are logical databases on one PostgreSQL server: Core and the Memory database of M3 (`MEMORY_DATABASE_URL`, required, refused if it names the Core database). Each has its own pool, migration history and extensions. [memory-database.ts](../src/infrastructure/postgres/memory-database.ts) creates the Memory database on its server if it is missing (with the same credentials, through the `postgres` maintenance database), installs `vector` and `pg_trgm` there and applies `drizzle-memory/`. It does this once per process: a Memory database dropped while the application runs stays unavailable, truthfully reported, until the next start recreates it. The Core migration `0000_extensions` also installs both extensions; it is merged history and stays, but nothing in Core needs them any more.
+
+*Who creates the Memory database.* The application does if it is missing, which needs a role with `CREATEDB`; the Compose role has it. An existing Compose volume therefore needs no manual step: the first start adds the Memory database next to Core and fills it from the Commit Log. A role without that privilege needs a database that an administrator has prepared, because only a superuser may install `vector`:
+
+```sql
+create database beliefloop_memory owner beliefloop;
+\connect beliefloop_memory
+create extension vector;
+create extension pg_trgm;
+```
+
+The application then needs only to create a schema and tables there, and applies its migrations itself. If preparing fails, it logs `memory_unavailable` with an error code and the SQLSTATE (`42501` is a missing privilege), never a credential. Core keeps working, `/readyz` answers 503 and its `memory` part says what is missing: the database, an extension or the migrations. A missing or invalid `MEMORY_DATABASE_URL`, or one that names Core, stops the start. Core is never used in place of Memory.
 
 *Moving projection storage out of Core.* An earlier branch of T09 added migration `0004_projection` to the Core history. It was never merged and is gone. A local Core database that ran it keeps two inert tables and one journal row; the application starts and works with them and never touches them. To remove them, which is optional and only for a disposable development database: `docker compose exec db psql -U beliefloop -d beliefloop -c "drop table if exists projection_documents, projection_indexes; delete from drizzle.__drizzle_migrations where created_at = 1797840336168;"`. Nothing does this automatically. The [isolation tests](../tests/integration/memory-isolation.test.ts) check that path.
 
@@ -166,11 +177,20 @@ Defined in [mutation.ts](../contracts/mutation.ts). The sole public write bounda
 
 Defined in [read.ts](../contracts/read.ts). One logical `search`, `get` (exact canonical revision, formerly called inspect) and `readSource` for all consumers. Search supports natural language, optional scope/limit (default 10, maximum 50) and explicit include_retired. Canonical get returns the requested revision and current head ref, never substitutes the head; source reads return raw bytes or a bounded representation with coverage. Neither get nor source reads need a projection implementation. Exact lookups (including commit/judgment/review by operation) return Ok or NotFound, without per-user visibility branches. An outage rejects with an error instead of looking like NotFound. A reference that no record can have is NotFound. Only a line feed ends a line. Nothing after the last line feed is not a line, so an empty capture has none.
 
-Search-capable projections implement an internal search port; the composition root configures the default set. The Cognitive Interface queries that set in parallel within budget, deduplicates exact refs, and uses simple fixed quotas or rank fusion (not arithmetic on incomparable raw scores). The Agent sees one search tool, not N copies; optional native-only projections need not implement search. Preserve per-projection contributions, readiness, coverage, partial failures and original native results in Trace. POC can use one useful projection.
+Search-capable projections implement an internal search port; the composition root configures the default set. The Cognitive Interface queries that set in parallel within budget, deduplicates exact refs, and uses simple fixed quotas or rank fusion (not arithmetic on incomparable raw scores). The Agent sees one aggregate search, not N copies. A Projection may also expose an individual retrieval path as an optional capability when it serves a different need, such as exact identifiers or paraphrase. Optional native-only projections need not implement search. Preserve per-projection contributions, readiness, coverage, partial failures and original native results in Trace. POC can use one useful projection.
 
 **Implementation.** [interface.ts](../src/modules/memory/interface.ts) is that interface. `get` and `readSource` go to M1 unchanged. Search asks every configured projection, keeps each answer as it came, fuses the hits by reciprocal rank (k=60) and checks every fused hit against M1 before returning it: a hit without a canonical revision is rejected, a hit whose current head is retired is dropped unless retired Beliefs were asked for, and a hit that is no longer the head stays but is named as such. Each of these is stated in the limitations of the answer that gave the hit. A projection that cannot answer contributes `not_ready` with no hits, and nothing scans in its place. A cancelled read, invalid input or an unknown capability rejects. Optional capabilities are discovered with `listCapabilities`; each projection describes its own (Hybrid's are listed under [Hybrid Memory Projection](#hybrid-memory-projection)), and their hits pass the same check.
 
 **Why.** The Agent should spend its context on reasoning, not choosing among identical tools. A graph path and vector score are different kinds of retrieval context, not calibrated cognitive truth. Expose genuinely different native abilities with `listCapabilities()` / `invoke(capability, input)`; validate descriptors and outputs using shared schemas, exact refs and budgets. Similarity, paths and clusters guide exploration but are not evidence of a conflict; no mandatory contradiction-search algorithm. Record exact historical refs; no claim that every relevant belief was recalled.
+
+**Stable operations and optional capabilities.** Four layers, kept apart:
+
+- **Stable Cognitive Interface operations.** `search`, `get`, `readSource`, `listCapabilities` and `invoke` are the contract every consumer may rely on.
+- **Optional self-describing capabilities.** A Projection owns its implementation, storage, synchronization, checkpoint and capabilities. Each capability carries its name, description, input schema, result semantics, usage instructions, limits and availability in its descriptor and result envelope. Usage instructions for a tool belong to the Projection that exposes it, never to a consumer. A capability may be absent, lagging or unavailable, and says so.
+- **Generic Harness methodology.** A role's Harness states objectives, budgets, evidence requirements and termination. It names no optional capability, parameter schema, call order, channel weight or private `native_context` field. See [Investigator](#investigator).
+- **Agent-selected runtime actions.** The Agent discovers what is available in each run and chooses what to call. Adding, replacing or removing an optional Projection changes the descriptors it sees, not the Harness.
+
+Evaluation code may inspect implementation-specific diagnostics when it tests that implementation. Keep that logic outside the generic Harness.
 
 ### Projection sync and freshness
 
@@ -348,8 +368,19 @@ Runtime partitions eligible change refs by count per [product §8.2](product.md)
 
 **Default Harness (M4).** A work unit shares planning and judgment. Each Seed retains its exact revision, discovery path and outcome; shared planning/retrieval/model calls are execution efficiencies only.
 
+**Generic methodology, runtime capabilities.** M3 ranks candidates for each query. The Harness owns objectives, methodology, context, budgets, permissions, evidence requirements, termination, Judgment validation and Trace. It does not depend on any optional capability existing. The Agent discovers the available capabilities from `listCapabilities()` in each run and chooses how to use them. Guidance stays generic:
+
+- Seek complementary evidence when findings repeat one source, for example the rule that governs the behavior, other implementations or an explained exception.
+- Investigate relevant exceptions and alternative explanations, and consider independent sources when useful.
+- Keep useful evidence from the same Source, including exceptions.
+- Verify adopted evidence through exact `get` and `readSource` reads.
+- Report limitations and uncertainty honestly. Missing results never prove that no rule exists.
+- Stop when the Seed is sufficiently grounded or its budget is exhausted.
+
+The Harness names no optional tool, parameter schema, call order, channel weight or private `native_context` field. It must work when only the stable operations exist. No source quotas, automatic source exclusions or changes to M3 ranking.
+
 1. **Plan.** After the [freshness check](#projection-sync-and-freshness), perform a bounded initial search per seed. Use one planning call to propose complementary queries about the concrete change, underlying intent and possible dependencies or exceptions. Query hypotheses cannot serve as evidence. Ignore and trace unrequested keys. Fall back to the seed query for a missing plan.
-2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract). Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and Sources when needed. Keep conflicting evidence visible.
+2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract) and any optional capabilities the Agent chooses from those discovered at runtime. Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and Sources when needed. Keep conflicting evidence visible.
 3. **Compare.** Give the judge the observations and bounded evidence pool. For each seed request the applicable scope, comparison, exact references, uncertainties and short rationale. Other observations in the batch do not automatically become premises. Validate cited revisions and Source ranges against actual reads for that seed. Explicitly inspect and bind any newly adopted cross-seed premise. Reject contradictions between comparison and proposed action. A difference may be intentional. Insufficient evidence cannot establish agreement.
 4. **Check coverage.** Runtime validates the candidate Judgment before durable recording: exactly one Result per requested exact Seed revision, no missing, extra or duplicate input, no invalid targets or evidence bindings, and for a Skeptic its own rules below. A bounded Harness repair may fill missing/invalid entries; when exhausted, explicitly account for each unresolved Seed with reason and no outputs. Covered-with-no-finding is valid, with or without adopted evidence.
 5. **Publish.** Each SeedResult owns its own outputs, with individual adopted evidence/read bindings. Assemble one [Judgment](#judgment-and-review-handoff) per unit and record it only after validation. Investigator can create Inferred and propose Reviews; it cannot revise or retire any existing Belief. Independent Seeds can discover the same inference. Preserve actual discovery history, allow temporarily duplicate beliefs and let Dream consolidate Inferred later.

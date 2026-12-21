@@ -46,7 +46,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Model Gateway.** Shared model invocation and metering boundary. See [Usage Contract](docs/architecture.md#model-gateway-and-usage-contract).
 
-**Harness.** A role’s replaceable instructions, tool selection, context management and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns its investigation strategy.
+**Harness.** A role’s replaceable instructions, context management, budgets, evidence requirements, termination and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns generic investigation methodology. It names no optional capability: the Agent discovers the available capabilities at runtime and chooses what to call.
 
 **Work Unit.** A transient value object containing exact Seed revisions and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
 
@@ -68,9 +68,11 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
-**Cognitive Interface.** One configured aggregate search, exact canonical get (inspect), readSource, plus optional self-describing projection-specific capabilities. Uniform canonical refs and freshness envelope, not identical algorithms. (§7.3)
+**Cognitive Interface.** Stable operations (one configured aggregate search, exact canonical get (inspect), readSource) plus optional self-describing projection-specific capabilities discovered at runtime. It returns ranked candidates with exact references and freshness information. The Agent decides which candidates support a judgment. (§7.3)
 
-**Memory Projection.** Derived, rebuildable read model. Independent ordered incrementally synchronized checkpoint, optional native retrieval abilities; not canonical. (§7)
+**Capability.** An optional, self-describing read operation owned by a Projection and reached through `listCapabilities()` / `invoke()`. Its descriptor carries its description, input schema, result semantics, limits and usage instructions; its result discloses availability and progress. It may be absent. Its results are leads, never evidence by themselves.
+
+**Memory Projection.** Derived, rebuildable read model. Owns its storage and lifecycle outside the Core database, an independent ordered incrementally synchronized checkpoint and its optional capabilities; not canonical. (§7)
 
 **Watermark.** Ordered commit sequence in the single Belief Space. minWatermark is the runtime wait target; after bounded waiting use available projection state and record actual checkpoints. It is not a shared snapshot or guarantee of freshness. (§7.2)
 
@@ -96,7 +98,13 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Review Request.** One reviewable finding workflow record, anchored to an exact Belief revision and Trace. Open/Answered/Resolved/Dismissed tracks the question, not truth. Cognitive Board lists searchable requests; Proactive Ask selectively delivers the same request. (§8.3)
 
-**Human Feedback.** A person answers an existing Review or volunteers a decision via Teach. The Human Provider captures substantive replies as Sources for scoped Asserted Beliefs. A reply with no claim stays in the Review workflow. Neither changes observations. (§4.3, §8.3)
+**Human Feedback.** A person answers an existing Review through its Final Resolution or volunteers a decision via Teach. The Human Provider captures the submitted transcript as a Source for scoped Asserted Beliefs. A reply with no claim stays in the Review workflow. Neither changes observations. (§4.3, §8.3)
+
+**Turn.** One attributed, ordered message in a HumanSignal: a speaker and the original text. A Teach can be one Turn. (§8.3)
+
+**Discussion.** The Turns people exchange on an Open Review before anyone confirms an answer. M6 keeps it as interaction history. It creates no Source, Belief, commit or investigation. (§8.3)
+
+**Final Resolution.** A person's explicit confirmation of a Review's final answer. M6 then submits one immutable transcript as one HumanSignal: the original question, the attributed Discussion in order, and the final Turn by the confirming author. Only claims that the final Turn confirms become Asserted Beliefs; earlier opinions remain context. (§8.3)
 
 **Ask / Teach.** Ask is read-only conversation. Teach submits new knowledge. Proactive Ask is delivery of a Review, distinct from Ask. See [Human interaction](docs/architecture.md#human-interaction).
 
