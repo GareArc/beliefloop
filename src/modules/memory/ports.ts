@@ -74,7 +74,8 @@ export interface ProjectionStore {
   // Lexical, cosine and neighbor candidates of one generation, read in one snapshot. Null unless it is the active one.
   view(query: ViewQuery): Promise<IndexView | null>
   // Heads that cite, are cited by or share a capture with `from`, in the given generation.
-  neighbors(indexId: Id, from: BeliefRef[], limits: ChannelLimits): Promise<Neighbor[]>
+  // Read progress with the heads. Null if this generation is no longer active.
+  neighbors(indexId: Id, from: BeliefRef[], limits: ChannelLimits): Promise<Pick<IndexView, "index" | "neighbors"> | null>
   // Every head of the active generation without vectors, with its checkpoint, from one snapshot.
   graph(): Promise<{ index: StoredIndex; beliefs: IndexedBelief[] } | null>
 }

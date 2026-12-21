@@ -168,3 +168,33 @@ test("progress that moves between two reads of one run stays recorded as each re
     [true, 0],
   ])
 })
+
+test("search and neighbors report the snapshot read after a concurrent sync", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory, store } = arranged
+  const ref = await observe(core, "initial", { claim: "Exports run nightly" })
+  await memory.sync.catchUp()
+  const added = await observe(core, "later", { claim: "Reports run weekly" })
+  // Advance the same generation between selecting it and opening each read transaction.
+  const advancing: ProjectionStore = {
+    ...store,
+    async view(query) {
+      await memory.sync.catchUp()
+      return store.view(query)
+    },
+    async neighbors(id, from, limits) {
+      await memory.sync.catchUp()
+      return store.neighbors(id, from, limits)
+    },
+  }
+  const hybrid = createHybridProjection({ store: advancing, encoder: encoderA(), feed: core })
+  const read = createCognitiveInterface({ canonical: core, projections: [hybrid.projection] })
+  const result = await read.search({ text: "Reports run weekly" }, OUTSIDE)
+  expect(result.hits).toContainEqual(added)
+  expect(result.contributions[0]).toMatchObject({ checkpoint: 2, coverage: expect.stringContaining("through 2,") })
+  expect(result.contributions[0]!.limitations.join(" ")).not.toContain("commits after")
+  await observe(core, "third", { claim: "Imports run daily" })
+  const neighbors = await hybrid.neighbors({ ref })
+  expect(neighbors).toMatchObject({ checkpoint: 3, coverage: expect.stringContaining("through 3,") })
+  expect(neighbors.limitations.join(" ")).not.toContain("commits after")
+})

@@ -89,7 +89,12 @@ export function createProjectionStore(database: Database): ProjectionStore {
         return { index, lexical, semantic, neighbors }
       }),
 
-    neighbors: (indexId, from, limits) => readOnly(queries => findNeighbors(queries, indexId, from, limits)),
+    neighbors: (indexId, from, limits) =>
+      readOnly(async queries => {
+        const index = await findActive(queries, indexId)
+        if (!index) return null
+        return { index, neighbors: await findNeighbors(queries, index.id, from, limits) }
+      }),
 
     graph: () =>
       readOnly(async queries => {

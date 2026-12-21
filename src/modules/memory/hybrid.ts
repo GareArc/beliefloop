@@ -103,12 +103,17 @@ export function createHybridProjection(ports: HybridPorts) {
         return unavailable(served.progress, "The active generation changed during the read")
       }
       const degraded = notes.length > 0 && served.progress.status === ProjectionStatus.Ready
-      const progress = degraded ? { ...served.progress, status: ProjectionStatus.Partial } : served.progress
+      // Sync can advance this generation while the query is being embedded.
+      const progress = {
+        ...served.progress,
+        checkpoint: view.index.checkpoint!,
+        status: degraded ? ProjectionStatus.Partial : served.progress.status,
+      }
       const neighbors = rankNeighbors(view)
       const fused = fuseRanks([inOrder(refsOf(view.lexical)), inOrder(refsOf(view.semantic)), neighbors]).slice(0, query.limit)
       return {
         ...progress,
-        coverage: coverageOf(served.index, query.include_retired),
+        coverage: coverageOf(view.index, query.include_retired),
         limitations: [...served.notes, ...notes, ...(await lagNote(progress.checkpoint)), CANDIDATES_ONLY],
         hits: fused.map(({ ref }) => ref),
         native_context: nativeContext(view, neighbors, fused, vector !== null),
@@ -122,13 +127,17 @@ export function createHybridProjection(ports: HybridPorts) {
     const { ref, limit, include_retired } = parsed.data
     const served = await serve()
     if (!("index" in served)) return unavailable(served, "No active index generation")
-    const found = (await store.neighbors(served.index.id, [ref], { limit, includeRetired: include_retired })).slice(0, limit)
+    const view = await store.neighbors(served.index.id, [ref], { limit, includeRetired: include_retired })
+    if (!view) return unavailable(served.progress, "The active generation changed during the read")
+    const found = view.neighbors.slice(0, limit)
+    const checkpoint = view.index.checkpoint!
     return {
       ...served.progress,
-      coverage: coverageOf(served.index, include_retired),
-      limitations: [...(await lagNote(served.index.checkpoint!)), CANDIDATES_ONLY],
+      checkpoint,
+      coverage: coverageOf(view.index, include_retired),
+      limitations: [...(await lagNote(checkpoint)), CANDIDATES_ONLY],
       hits: found.map(neighbor => neighbor.ref),
-      native_context: { index: served.index.id, neighbors: found.map(describeNeighbor) },
+      native_context: { index: view.index.id, neighbors: found.map(describeNeighbor) },
     }
   }
 
