@@ -20,6 +20,10 @@ export type Key = string
 // Bytes of one source fragment shown to the model, and characters of one text field of a Belief.
 const FRAGMENT_BYTES = 4_000
 const FIELD_CHARS = 2_000
+// Characters of a claim that stands for a key in recorded text.
+const NAME_CHARS = 120
+// A key as a word of its own, so not part of "S3-compatible" or "S3.example".
+const KEY_WORD = /(?<![\w.-])[SBF]\d+(?![\w-]|\.\w)/g
 
 type Opened = { belief: Belief; head: BeliefRef }
 type BeliefEntry = { key: Key; ref: BeliefRef; opened: Opened | null; retrievedFor: Set<Key>; reads: Map<Key, TraceRef> }
@@ -125,6 +129,24 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return found
   }
 
+  function nameOf(key: Key): string | undefined {
+    const fragment = fragments.get(key)
+    if (fragment) return [fragment.source.origin.location, fragment.ref.locator].filter(Boolean).join(" ")
+    const claim = beliefs.get(key)?.opened?.belief.claim.trim().replace(/\.$/, "")
+    if (!claim) return undefined
+    // By code point, because half of a surrogate pair cannot be stored.
+    const start = [...claim].slice(0, NAME_CHARS).join("")
+    return `"${start === claim ? claim : `${start.trimEnd()}…`}"`
+  }
+
+  // Keys mean nothing after the run, so recorded text gets the claim or the source location in their place. Only a key
+  // that this statement cites is replaced, and none that a record uses as a word, such as a storage service "S3".
+  function withNames(text: string, cited: Key[]): string {
+    const words = [...beliefs.values()].flatMap(({ opened }) => (opened ? [opened.belief.subject, opened.belief.aspect, opened.belief.claim, opened.belief.scope] : []))
+    const used = new Set([...words, ...[...fragments.values()].map(({ text }) => text)].flatMap(shown => shown.match(/[SBF]\d+/g) ?? []))
+    return text.replace(KEY_WORD, key => (cited.includes(key) && !used.has(key) ? (nameOf(key) ?? key) : key))
+  }
+
   const several = seedKeys.length > 1
   const audience = (entry: { reads: Map<Key, TraceRef> }): Record<string, JsonValue> => (several ? { for: [...entry.reads.keys()] } : {})
 
@@ -176,6 +198,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     open,
     openSource,
     cite,
+    withNames,
     keyOf,
     // Notes that a search for these Seeds returned the hit, and names it.
     retrieve(ref: BeliefRef, forSeeds: Key[]): Key {

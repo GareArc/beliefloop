@@ -14,7 +14,7 @@ import {
   Text,
   type ValueOf,
 } from "../../../contracts"
-import type { Evidence, Key } from "./evidence"
+import type { Citation, Evidence, Key } from "./evidence"
 
 // How a Seed relates to what is recorded. Code derives the outcome from it and rejects an outcome that contradicts it.
 export const Comparison = {
@@ -113,8 +113,10 @@ const citedBy = ({ evidence, inferences, questions }: SeedAnswer): Key[] => [
   ...new Set([...evidence, ...inferences.flatMap(item => item.evidence), ...questions.flatMap(item => [item.about, ...item.evidence])]),
 ]
 
-const withUnknown = (reason: string, unknown: string | null | undefined) =>
-  unknown?.trim() ? `${reason} Not established: ${unknown.trim()}` : reason
+const countOf = ({ source_refs, premise_refs }: Pick<Citation, "source_refs" | "premise_refs">) => source_refs.length + premise_refs.length
+
+const withUnknown = (reason: string, unknown: string) =>
+  unknown.trim() ? `${reason} Not established: ${unknown.trim()}` : reason
 
 // Turns the model's selection into one SeedResult: exact references, the reads behind them, output positions and every
 // field that has only one right value.
@@ -126,25 +128,35 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
     problems.push(...found.map(problem => `${where}: ${problem}`))
     return cited
   }
+  const named = evidence.withNames
+  const unknown = named(answer.unknown ?? "", answer.evidence)
   const outputs: JudgmentOutput[] = []
-  for (const { ask, evidence: keys, reason, ...claim } of answer.inferences) {
+  for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
     const { reads, ...refs } = cite("inference evidence", keys)
+    const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
     // A conclusion that somebody still has to confirm is a candidate. Later judgments may use the others.
     const state = ask || claim.confidence === Confidence.Low ? BeliefState.Open : BeliefState.Held
-    const basis = { ...refs, reason: withUnknown(reason, answer.unknown) }
+    const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
     const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state, basis }, reads }) - 1
-    // The question shares the evidence of its inference.
-    if (ask) outputs.push({ type: OutputType.Review, intent: { target: { outputIndex }, ...ask }, reads: [] })
+    if (!ask) continue
+    // The question shares the evidence of its inference. What only the comparison cites, such as the record that the
+    // Seed departs from, does not support the claim but is why the question arises, so then the question cites both.
+    const asked = [...keys, ...answer.evidence]
+    const { problems: _, reads: askedReads, ...askedRefs } = evidence.cite(asked, seed)
+    const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: named(answer.rationale, asked) } }
+    const intent = { target: { outputIndex }, ...ask, question: named(ask.question, asked), reason: named(ask.reason, asked) }
+    outputs.push({ type: OutputType.Review, intent, ...own, reads: own ? askedReads : [] })
   }
-  for (const { about, evidence: keys, ...intent } of answer.questions) {
+  for (const { about, evidence: keys, question, reason, delivery } of answer.questions) {
     const target = evidence.refOf(about)
     const { reads, ...refs } = cite("question evidence", keys)
     const { reads: opened } = cite("question about", [about])
     if (!target) continue
+    const asked = [about, ...keys]
     outputs.push({
       type: OutputType.Review,
-      intent: { target: { ref: target }, ...intent },
-      basis: { ...refs, reason: answer.rationale },
+      intent: { target: { ref: target }, question: named(question, asked), reason: named(reason, asked), delivery },
+      basis: { ...refs, reason: named(answer.rationale, [...asked, ...answer.evidence]) },
       reads: [...reads, ...opened.filter(read => !reads.includes(read))],
     })
   }
@@ -155,13 +167,13 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
   const draft = (): unknown => {
     if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs }
-    const reason = withUnknown(answer.rationale, answer.unknown)
+    const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)
     if (answer.comparison === Comparison.Insufficient) return unresolved(ref, reason)
     // Nothing found is a finding only if something was searched.
     if (answer.comparison === Comparison.NothingComparable && !isSearched) {
       return unresolved(ref, "No search could answer in this run, so nothing is known about related Beliefs.")
     }
-    const basis = refs.source_refs.length + refs.premise_refs.length > 0 && { basis: { ...refs, reason }, reads }
+    const basis = countOf(refs) > 0 && { basis: { ...refs, reason }, reads }
     return { seed: ref, status: SeedStatus.Covered, outputs, ...basis }
   }
   const parsed = SeedResult.safeParse(draft())

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import {
   ActorKind,
   type BeliefRef,
+  evidenceOf,
   type ModelMessage,
   MutationStatus,
   MutationType,
@@ -66,6 +67,97 @@ describe("outputs", () => {
     ])
     const reads = result!.outputs[0]!.reads.map(({ sequence }) => run.events[sequence]!.data as any)
     expect(refs(reads.map(({ output }) => ({ belief_id: output.value.belief.id, revision: output.value.belief.revision })))).toEqual(refs([job, rule]))
+  })
+
+  test("a question about an inference also cites what only the comparison names, and the inference does not", async () => {
+    const run = await harness.investigate([job], [
+      plan(),
+      calling(["read_source", { seeds: ["S1"], input: { source: "D2", lines: "L1" } }]),
+      answering(messages => [
+        seedAnswer("S1", {
+          comparison: "different",
+          rationale: "The rule names a shorter period",
+          evidence: ["S1", keyOf(messages, RULE), "F1", "B99"],
+          inferences: [inference(["S1", keyOf(messages, EXCEPTION)], { ask: ask() })],
+        }),
+      ]),
+    ])
+    const { outputs } = run.results[0]!
+    expect(outputs[0]).toMatchObject({ type: "inferred", draft: { basis: { source_refs: [], premise_refs: [job, exception] } } })
+    const { basis, reads } = evidenceOf(run.record, { resultIndex: 0, outputIndex: 1 })
+    expect(basis).toMatchObject({ premise_refs: [job, exception, rule], source_refs: [{ locator: "L1" }], reason: "The rule names a shorter period" })
+    // One read for each of the four, among them those of the inference.
+    expect(reads).toHaveLength(4)
+    expect(reads).toEqual(expect.arrayContaining(outputs[0]!.reads))
+    const [seed] = outcomeOf(run).output.seeds
+    expect(seed.dropped).toEqual(["B99 is no evidence you were shown"])
+    expect(seed.evidence).toContainEqual({ key: expect.any(String), belief: rule, use: "adopted" })
+    expect(seed.evidence).toContainEqual({ key: "F1", source: basis.source_refs[0], use: "adopted" })
+  })
+
+  test("a question shares the evidence of its inference if the comparison adds none that can be bound", async () => {
+    const run = await harness.investigate([job], [
+      plan(),
+      answering(messages => [
+        seedAnswer("S1", {
+          comparison: "different",
+          evidence: [keyOf(messages, RULE), "B99"],
+          inferences: [inference(["S1", keyOf(messages, RULE)], { ask: ask() })],
+        }),
+      ]),
+    ])
+    expect(run.results[0]!.outputs[1]).toEqual({ type: "review", intent: { target: { outputIndex: 0 }, ...ask({}) }, reads: [] } as any)
+    expect(run.requests.map(({ purpose }) => purpose)).toEqual(["planning", "judgment"])
+  })
+
+  test("recorded text names the cited records instead of their keys", async () => {
+    const run = await harness.investigate([job, login], [
+      plan(),
+      calling(["read_source", { seeds: ["S1"], input: { source: "D2", lines: "L1" } }]),
+      answering(messages => {
+        const key = keyOf(messages, RULE)
+        return [
+          seedAnswer("S1", {
+            comparison: "different",
+            rationale: `S1 departs from ${key}.`,
+            evidence: [key],
+            unknown: `Who wrote ${key}`,
+            inferences: [
+              inference(["S1", "F1"], {
+                claim: "S1 outlives the rule",
+                reason: `S1说明了期限 (F1), unlike ${key}, S1-like jobs, S1.example and S12`,
+                ask: ask({ question: `Should S1 follow ${key}?` }),
+              }),
+            ],
+          }),
+          seedAnswer("S2", { rationale: "S2 is alone, unlike S1", evidence: ["S2"] }),
+        ]
+      }),
+    ])
+    const JOB = '"Nightly job keeps export files for 60 days"'
+    const [inferred, question] = run.results[0]!.outputs as any[]
+    expect(inferred.draft.claim).toBe(`${JOB} outlives the rule`)
+    const uncited = keyOf(run.requests.at(-1)!.messages, RULE)
+    const location = (await harness.core.readSource(inferred.draft.basis.source_refs[0]) as any).value.source.origin.location
+    expect(inferred.draft.basis.reason).toBe(
+      `${JOB}说明了期限 (${location} L1), unlike ${uncited}, S1-like jobs, S1.example and S12 Not established: Who wrote "${RULE}"`,
+    )
+    expect(question.intent.question).toBe(`Should ${JOB} follow "${RULE}"?`)
+    expect(question.basis.reason).toBe(`${JOB} departs from "${RULE}".`)
+    expect(run.results[1]).toMatchObject({ basis: { reason: '"Login page shows blue banner" is alone, unlike S1' } })
+  })
+
+  test("a long claim is cut to a name that can still be stored", async () => {
+    const claim = `${"x".repeat(119)}📦 and the rest`
+    const [long] = (await admitLines(harness.core, "long", [{ claim }])) as [BeliefRef]
+    const run = await harness.investigate([long], [plan(), answers(seedAnswer("S1", { rationale: "S1 is alone", evidence: ["S1"] }))])
+    expect(run.results).toMatchObject([{ basis: { reason: `"${"x".repeat(119)}📦…" is alone` } }])
+  })
+
+  test("a word of the records that only looks like a key stays, even if that key is cited", async () => {
+    const [upload] = (await admitLines(harness.core, "upload", [{ claim: "Invoices are uploaded to S1" }])) as [BeliefRef]
+    const run = await harness.investigate([upload], [plan(), answers(seedAnswer("S1", { rationale: "Only S1 receives invoices", evidence: ["S1"] }))])
+    expect(run.results).toMatchObject([{ basis: { reason: "Only S1 receives invoices" } }])
   })
 
   test("two outputs keep different premises, and the order of the model decides their positions", async () => {
