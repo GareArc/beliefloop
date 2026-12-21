@@ -2,7 +2,7 @@
 
 Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log → Memory database → search and optional capabilities → exact revision → source bytes. It measures retrieval before any Investigator exists. **It is a baseline, not a T10 result.**
 
-`bun run eval:joint <step> --out <dir>` records what happened and judges nothing. `bun run score:joint` compares the records with labels that a person wrote. Only the scorer reads labels. They never reach a prompt, a Belief or a query.
+`bun run eval:joint <step> --out <dir>` records what happened and judges nothing. `bun run score:joint` compares the records with labels that were written by hand before any query ran. An agent wrote the S-05 labels, and no reviewer has confirmed them. Only the scorer reads labels. They never reach a prompt, a Belief or a query.
 
 | Step | Model calls | What it does |
 |---|---|---|
@@ -58,7 +58,7 @@ A label file names, for each Belief of the seed capture, the references that are
 
 ## Noise
 
-A replay gives every Belief a new random ID, and equal scores are ordered by ID. Semantic and lexical recall repeat exactly. Fusion can swap tied candidates at the edge of the list, and one reference more or less moves its mean recall by up to 0.06. Over 7 and 9 replays of the two corpora that happened at every k, so treat smaller differences as noise and replay a few times before you believe one. One extraction is one sample: another `freeze` gives other Beliefs, other seeds and other labels, so never compare numbers across corpora.
+A replay gives every Belief a new random ID, and equal scores are ordered by ID. Semantic recall repeats exactly. Lexical recall does too on both whole corpora, but two equal scores at the limit moved it by 0.04 on the reduced one. Fusion can swap tied candidates at the edge of the list, and one reference more or less moves its mean recall by up to 0.06. Over 7 and 9 replays of the two corpora that happened at every k, so treat smaller differences as noise and replay a few times before you believe one. One extraction is one sample: another `freeze` gives other Beliefs, other seeds and other labels, so never compare numbers across corpora.
 
 On main at `10fde5a`, with #50 and #51 squash-merged, one replay of each corpus repeats the recorded semantic and lexical recall exactly. Fusion recall differs by at most 0.04.
 

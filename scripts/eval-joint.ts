@@ -1,5 +1,5 @@
 // Joint evaluation of Ingestion (M2), the cognitive core (M1) and Memory (M3) on one frozen corpus. It records what
-// happened and judges nothing: scripts/score-joint.ts compares the records with labels a person wrote. Steps, limits and
+// happened and judges nothing: scripts/score-joint.ts compares the records with labels written by hand. Steps, limits and
 // how to read the output are in evals/joint/README.md.
 //
 //   bun run eval:joint freeze|feedback --out <dir>            REAL MODEL, needs the key of the generation profile
@@ -12,19 +12,14 @@ import {
   ActorKind,
   type AdmissionResult,
   AdmissionStatus,
-  type Belief,
   beliefKey,
-  type BeliefDraft,
-  BeliefRef,
+  type BeliefRef,
   type CapabilityDescriptor,
   type EmbeddingModel,
   type HumanSignal,
   type JsonValue,
-  MutationStatus,
-  MutationType,
   OperationError,
   OperationErrorCode,
-  type PreparedSource,
   ProjectionStatus,
   ReadStatus,
 } from "../contracts"
@@ -35,6 +30,7 @@ import { createCognitiveInterface, createMemory, MEMORY_CAPABILITIES } from "../
 import { contentsOf } from "../tests/integration/canonical"
 import { administer, createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"
+import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, readBack, reduceCorpus, refOf } from "./joint-corpus"
 
 const OUTSIDE = { outsideRun: true } as const
 const SCENARIO = "publishing-defaults"
@@ -45,15 +41,6 @@ const LIMITS = [5, 10, 20]
 const SEMANTIC = "memory.semantic_search"
 const LEXICAL = "memory.lexical_search"
 
-type Evidence = { fixture: string; locator: string | null; cited: string }
-type Head = Pick<BeliefDraft, "kind" | "state" | "confidence" | "subject" | "aspect" | "claim" | "scope"> & {
-  ref: string
-  fixture: string
-  reason: string
-  evidence: Evidence[]
-}
-type Capture = { fixture: string; source: PreparedSource["source"]; text: string }
-type Corpus = { note: string; captures: Capture[]; heads: Head[]; canonicalWatermark: number; projection: unknown; deliveries: unknown[] }
 // `refs` maps the reference a head has in the corpus file to the one it has in this database. A replay gives new IDs.
 // `seed` is the fixture whose Beliefs are the seeds, and `without` names the fixtures that the replay left out.
 type Run = { databaseUrl: string; corpus: string; seed: string; without: string[]; refs: Record<string, string> }
@@ -70,10 +57,6 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 const save = (name: string, value: unknown) => Bun.write(`${out}/${name}.json`, `${JSON.stringify(value, null, 2)}\n`)
 const load = async <T>(path: string) => (await Bun.file(path).json()) as T
 const round = (ms: number) => Math.round(ms * 10) / 10
-const refOf = (key: string) => {
-  const [belief_id, revision] = key.split("@")
-  return BeliefRef.parse({ belief_id, revision: Number(revision) })
-}
 const configOf = (databaseUrl: string) => ({ databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 })
 const log = (event: string) => {
   if (event.endsWith("_failed") || event.endsWith("unavailable")) console.error(event)
@@ -89,20 +72,6 @@ function requireKey(app: Application) {
   if (app.models.missingSecrets.length === 0) return
   console.error(`PENDING: no live call was made. Set ${app.models.missingSecrets.join(", ")} and run this step again.`)
   process.exit(2)
-}
-
-// The Belief and the exact bytes that each of its citations names, read back through the Cognitive Interface.
-async function readBack(app: Application, ref: BeliefRef): Promise<{ belief: Belief; cited: { source_id: string; locator: string | null; cited: string }[] }> {
-  const read = await app.memory.read.get(ref)
-  if (read.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} has no canonical revision`)
-  const cited = await Promise.all(
-    read.value.belief.basis.source_refs.map(async source => {
-      const fragment = await app.memory.read.readSource(source)
-      if (fragment.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} cites bytes that cannot be read`)
-      return { source_id: source.source_id, locator: source.locator ?? null, cited: decode(fragment.value.bytes) }
-    }),
-  )
-  return { belief: read.value.belief, cited }
 }
 
 // Admits the fixed inputs once through the real Providers and model.
@@ -138,24 +107,11 @@ async function freeze() {
     const teach: HumanSignal = { submissionId: `joint-${TEACH}`, author, turns: [{ speaker: author, text: inputs.replies[TEACH]! }] }
     await record("human", await ingestion.human.taskIdOf(teach), () => ingestion.human.deliver(teach))
 
-    const captures = new Map<string, Capture>()
-    const heads: Head[] = []
-    for (const { fixture, ref } of admitted) {
-      const { belief, cited } = await readBack(app, ref)
-      for (const { source_id } of belief.basis.source_refs) {
-        if (captures.has(source_id)) continue
-        const whole = await app.memory.read.readSource({ source_id })
-        if (whole.status !== ReadStatus.Ok) throw new Error(`${source_id} cannot be read`)
-        captures.set(source_id, { fixture, source: whole.value.source, text: decode(whole.value.bytes) })
-      }
-      const { kind, state, confidence, subject, aspect, claim, scope, basis } = belief
-      const evidence = cited.map(({ source_id, ...rest }) => ({ fixture: captures.get(source_id)!.fixture, ...rest }))
-      heads.push({ ref: beliefKey(ref), fixture, kind, state: state as Head["state"], confidence, subject, aspect, claim, scope, reason: basis.reason, evidence })
-    }
-    const projection = await index(app)
+    const { captures, heads } = await describeAdmitted(app, admitted)
+    const projection = await indexCorpus(app)
     const corpus: Corpus = {
       note: "Generated once by the real Providers from the synthetic publishing-defaults inputs. Do not regenerate it between comparisons.",
-      captures: [...captures.values()],
+      captures,
       heads,
       canonicalWatermark: (await app.core.snapshot()).watermark,
       projection,
@@ -177,47 +133,22 @@ async function replay() {
   const seed = values.seed ?? DEFAULT_SEED
   const absent = without.filter(fixture => !whole.captures.some(capture => capture.fixture === fixture))
   if (absent.length > 0) throw new Error(`The corpus has no ${absent.join(", ")}`)
-  const corpus = reduce(whole, without)
+  const corpus = reduceCorpus(whole, without)
   if (!corpus.heads.some(head => head.fixture === seed)) throw new Error(`No Belief of ${seed} is left to seed from`)
   const { url } = await createEmptyDatabase()
   const app = await compose(configOf(url), { log })
   try {
-    const actor = { kind: ActorKind.Provider, id: "corpus-replay" }
-    const refs: Record<string, string> = {}
-    for (const { fixture, source, text } of corpus.captures) {
-      const own = corpus.heads.filter(head => head.fixture === fixture)
-      const mutations = own.map(({ kind, state, confidence, subject, aspect, claim, scope, reason, evidence }) => {
-        const source_refs = evidence.map(({ locator }) => ({ source_id: source.id, ...(locator && { locator }) }))
-        return { type: MutationType.Create, draft: { kind, state, confidence, subject, aspect, claim, scope, basis: { source_refs, premise_refs: [], reason } } }
-      })
-      const sources = [{ source, bytes: new TextEncoder().encode(text) }]
-      const result = await app.core.commit({ operation_id: `replay-${fixture}`, actor, causes: [], sources, mutations }, { actor })
-      if (result.status !== MutationStatus.Committed) throw new Error(`${fixture}: ${JSON.stringify(result)}`)
-      own.forEach((head, position) => (refs[head.ref] = beliefKey(result.commit.changes[position]!.after)))
-    }
-    console.error(JSON.stringify(await index(app)))
+    const refs = await commitCorpus(app, corpus)
+    console.error(JSON.stringify(await indexCorpus(app)))
     await save("run", { databaseUrl: url, corpus: values.corpus, seed, without, refs } satisfies Run)
   } finally {
     await app.close()
   }
 }
 
-const reduce = (corpus: Corpus, without: string[]): Corpus => ({
-  ...corpus,
-  captures: corpus.captures.filter(({ fixture }) => !without.includes(fixture)),
-  heads: corpus.heads.filter(({ fixture }) => !without.includes(fixture)),
-})
-
-async function index(app: Application) {
-  const { value: report, ms } = await timed(() => app.memory.sync.catchUp())
-  const canonical = (await app.core.snapshot()).watermark
-  const progress = await app.memory.read.waitFor(canonical, 5_000)
-  return { report, ms, progress, space: (await createProjectionStore(app.memoryStorage.database).indexes()).find(({ active }) => active)?.space }
-}
-
 async function open() {
   const run = await load<Run>(`${out}/run.json`)
-  const corpus = reduce(await load<Corpus>(run.corpus), run.without)
+  const corpus = reduceCorpus(await load<Corpus>(run.corpus), run.without)
   const app = await compose(configOf(run.databaseUrl), { log })
   const canonical = (await app.core.snapshot()).watermark
   if (canonical !== corpus.captures.length) throw new Error("The frozen corpus has changed")

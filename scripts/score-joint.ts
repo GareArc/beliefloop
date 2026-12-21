@@ -1,4 +1,4 @@
-// Scores one directory of `bun run eval:joint` against relevance labels that a person wrote before any retrieval ran.
+// Scores one directory of `bun run eval:joint` against relevance labels that were written before any retrieval ran.
 //
 //   bun run score:joint --out <dir> --labels <relevance.json>
 //
