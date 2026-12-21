@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Right now it holds the product rationale, the agreed architecture, a runnable foundation and the executable contracts. The cognitive modules are pending.**
+This repository is an internal Hackfest proof of concept. **Implemented today** — the cognitive core, Runtime and Runner with model access, Trace, and the shared contracts. The app can start and report readiness. The investigation path runs with a simulated Investigator in `bun run simulate:dispatch`. The live cognitive roles and Board are still planned.
 
 ## How it works
 
@@ -34,17 +34,25 @@ This repository is an internal Hackfest proof of concept. **Right now it holds t
 ## Architecture
 
 <p align="center">
-  <img src="./assets/brand/architecture.svg" alt="Belief Space sits in the center. Above it, PRs, docs and feedback arrive as signals to Providers, which prepare raw sources and drafts for atomic admission through the Lifecycle Manager, the only writer to Belief Space. Below it, Memory Projections feed the Cognitive Interface, which Investigator, Dream and the optional Distiller read from. Both send their changes back through the Lifecycle Manager. Investigator sends findings to the Cognitive Board, and feedback returns as new signals." width="680">
+  <img src="./assets/brand/architecture.svg" alt="Providers submit snapshots and drafts through Lifecycle to Belief Space. Projections serve the Cognitive Interface. Investigator and optional Skeptic propose Board questions. Dream maintains Beliefs. Optional Distiller produces Briefs. Human feedback returns through a Provider." width="680">
 </p>
 
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
 - **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
-- **Memory Projections** index the Belief Space. **Investigator** and **Dream** read it through the **Cognitive Interface**.
-- **Investigator** explores independent Seeds, creates new inferred Beliefs and proposes questions for the **Cognitive Board**, where people answer. Their feedback comes back in as a new signal.
-- **Dream** alone maintains existing Beliefs. It merges equivalent Inferred Beliefs and retires superseded claims when supported; Observed and Asserted keep their historical semantics.
-- **Distiller** can summarize sampled Beliefs into cited Briefs for people to inspect. Provider use is experimental and off by default. See the [pilot results](evals/tracer-bullets.md#distiller-pilot).
+- **Memory Projections** index the shared Belief Space. Roles use the **Cognitive Interface** to find related claims and inspect their evidence.
 
-The POC uses one shared Belief Space for admitted team material. Details are in [docs/architecture.md](docs/architecture.md).
+### Who looks for gaps?
+
+| Role | Starting point | Result |
+|---|---|---|
+| [Investigator](docs/architecture.md#investigator) | A new change, feedback or an explicit target. Each Seed is independent, even in a batch. | An inference, a question for the Cognitive Board, or a recorded result with no finding. A question can warrant proactive delivery. |
+| [Skeptic](docs/architecture.md#optional-skeptic-policy) | An occasional sample of existing observations and assertions, even with no new PR. Optional and off by default. | A Board question grounded in at least two distinct Beliefs it read, or no question. Any new open inference must be the target of a question. No proactive delivery. |
+| [Dream](docs/architecture.md#dream-best-effort) | Recent changes and related Beliefs. | Maintains existing Beliefs. Only Inferred Beliefs can be revised or semantically merged. Superseded observations and assertions retain their history. |
+| [Distiller](docs/architecture.md#distiller) | A sample of related Beliefs. Optional and read-only. | Cited Briefs for inspection. Using Briefs as Provider context is [experimental](evals/tracer-bullets.md#distiller-pilot) and off by default. |
+
+For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask on the Board, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
+
+**How a question reaches a person.** Investigator and Skeptic record a [Judgment](docs/architecture.md#judgment-and-review-handoff). Runtime submits any proposed Beliefs through Lifecycle, then asks the Review Desk to publish the questions. If publication is interrupted, Runtime can resume from the recorded Judgment without asking the model again. A substantive answer returns through the Human Provider and informs the next check.
 
 ## Getting started
 

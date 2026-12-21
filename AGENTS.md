@@ -2,9 +2,17 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1), Runtime and Runner with model access (M7) and the trace module (M8) exist. The other domain modules do not exist yet, so no investigation runs. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator and Dream execution, trace boundary, ownership and next decisions.
+**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1), Runtime and Runner with model access (M7) and the trace module (M8) exist. The other domain modules do not exist yet, so no investigation runs. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator, optional Skeptic, Dream and Distiller boundaries, trace boundary, ownership and next decisions.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
+
+## POC engineering priorities
+
+- Start with the smallest working path from a real signal to a grounded question, a human answer and a later judgment that uses it. Protect evidence links, exact revisions, role boundaries, idempotent recovery and the agreed acceptance criteria.
+- Keep roles replaceable through existing ports. Before adding a field, service or coordination mechanism, identify the concrete failure it prevents in that path. Prefer a local fix and a focused regression test.
+- Keep model calls bounded and usage visible by model, including unknown token counts. Respect hard call caps and treat token limits as soft. Document accepted edge cases such as concurrent manual starts with different settings instead of building production infrastructure for them.
+- During review, distinguish blockers from follow-ups. Block on broken acceptance, data integrity, role boundaries or a failed demo path. Record peripheral limitations with their impact. Defer high availability, dynamic configuration and speculative tuning until a concrete need arises.
+- [Skeptic](docs/architecture.md#optional-skeptic-policy) and [Distiller](docs/architecture.md#distiller) are optional. The core feedback loop must work with both disabled.
 
 ## Governing documents
 
