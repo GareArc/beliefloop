@@ -40,14 +40,15 @@ export const transactionEnded = () =>
 
 // Drizzle sends every statement through `unsafe`. A branch of the work can outlive it, for example after Promise.all
 // rejected. Its later statements must not run on the released connection, where each would commit on its own.
+// One statement runs at a time. Bun 1.3.11 can mix up the answers of several statements on one connection.
 function openStatements(connection: SQL) {
-  const running = new Set<Promise<unknown>>()
+  let last: Promise<unknown> = Promise.resolve()
   let ended = false
 
   const start = async <T>(statement: PromiseLike<T>): Promise<T> => {
     if (ended) throw transactionEnded()
-    const result = Promise.resolve(statement)
-    running.add(result)
+    const result = last.then(() => statement)
+    last = result.catch(() => {})
     return result
   }
   const client = {
@@ -61,10 +62,10 @@ function openStatements(connection: SQL) {
   }
   return {
     client: client as unknown as SQL,
-    // Statements that were already sent belong to the transaction, so it waits for them.
+    // Statements that were already started belong to the transaction, so it waits for them.
     async end() {
       ended = true
-      await Promise.allSettled(running)
+      await last
     },
   }
 }

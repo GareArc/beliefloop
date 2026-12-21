@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { getTableName, sql } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import {
   type Belief,
   type Commit,
@@ -11,14 +11,13 @@ import {
 } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
-import * as canonicalTables from "../../src/infrastructure/postgres/schema/cognition"
 import type { WriteTransaction } from "../../src/modules/cognitive-core"
 import { commit, belief as exampleBelief, prepared as examplePrepared } from "../contract/examples"
 import { contentHash } from "../doubles/cognitive-core"
+import { contentsOf, TABLES } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase, spawnApp } from "./support"
 
-const TABLES = Object.values(canonicalTables).map(getTableName)
 const NOT_FOUND = { status: ReadStatus.NotFound }
 const FINGERPRINT = "request-1"
 // With milliseconds, so that a column that drops them cannot pass.
@@ -62,13 +61,7 @@ const record = (...revisions: Belief[]) =>
 const ok = <T>(value: T) => ({ status: ReadStatus.Ok, value })
 const ref = (belief_id: string, revision: number) => ({ belief_id, revision })
 
-async function contents(): Promise<Record<string, unknown[]>> {
-  const rows = TABLES.map(async name => {
-    const found = await migrated.database.db.execute(sql`select to_jsonb(t) as row from ${sql.identifier(name)} t order by 1`)
-    return [name, found.map(({ row }) => row)] as const
-  })
-  return Object.fromEntries(await Promise.all(rows))
-}
+const contents = () => contentsOf(migrated.database)
 
 async function expectRejectedWithoutResidue(write: (transaction: WriteTransaction) => Promise<unknown>) {
   const before = await contents()

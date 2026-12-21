@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ContentHash, Id, Text, Timestamp } from "../primitives"
+import { ContentHash, Id, isExactText, Text, Timestamp } from "../primitives"
 
 const LINE_RANGE = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/
 
@@ -34,7 +34,10 @@ export function covers(read: SourceRef, cited: SourceRef): boolean {
 // The ID names this capture, not the upstream URL or its bytes. A changed upstream gets a new ID.
 export const Source = z.strictObject({
   id: Id,
-  media_type: z.string().regex(/^[\w.+-]+\/[\w.+-]+(;.+)?$/, "must be a media type"),
+  media_type: z
+    .string()
+    .regex(/^[\w.+-]+\/[\w.+-]+(;.+)?$/, "must be a media type")
+    .refine(isExactText, "must not contain NUL or an unpaired surrogate"),
   content_hash: ContentHash,
   captured_at: Timestamp,
   origin: z.strictObject({ location: Text, version: Text.optional() }),
