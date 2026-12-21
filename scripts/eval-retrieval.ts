@@ -35,11 +35,17 @@ const admin = new SQL(ADMIN_URL, { max: 1 })
 await admin.unsafe(`create database ${name}`)
 const url = new URL(ADMIN_URL)
 url.pathname = `/${name}`
+// The Memory database is created by the application on start.
+const memoryUrl = new URL(url)
+memoryUrl.pathname = `/${name}_memory`
 
 const ms = (start: number) => Math.round(performance.now() - start)
 const out = (event: string, fields: object) => console.log(JSON.stringify({ event, ...fields }))
 
-const app = await compose({ databaseUrl: url.href, host: "127.0.0.1", port: 0 }, { log: () => {} })
+const app = await compose(
+  { databaseUrl: url.href, memoryDatabaseUrl: memoryUrl.href, host: "127.0.0.1", port: 0 },
+  { log: () => {} },
+)
 try {
   const { core, memory } = app
   const { captures, replies } = await loadInputs("publishing-defaults")
@@ -70,7 +76,7 @@ try {
   }
 
   // Phase 0: an index built with a simulated encoder of the same dimension, then the configured one takes over.
-  const store = createProjectionStore(app.database)
+  const store = createProjectionStore(app.memoryStorage.database)
   const simulated = new SimulatedEmbedding({ model: "word-hash-before-cutover", dimensions: app.models.embedding.space.dimensions })
   const before = createMemory({ canonical: core, store, encoder: simulated })
   for (const [sourceId, drafts] of Object.entries(OBSERVATIONS)) await admit(sourceId, byId.get(sourceId)!, drafts, "observed")
@@ -172,8 +178,12 @@ try {
   out("space", { commits: feed.length, beliefs: feed.flatMap(entry => entry.revisions).map((belief: Belief) => beliefKey({ belief_id: belief.id, revision: belief.revision })).length })
 } finally {
   await app.close()
-  if (!keep) await admin.unsafe(`drop database if exists ${name} with (force)`)
-  else out("kept", { database: url.href.replace(/:[^:@/]+@/, ":***@") })
+  if (!keep) {
+    await admin.unsafe(`drop database if exists ${name} with (force)`)
+    await admin.unsafe(`drop database if exists ${name}_memory with (force)`)
+  } else {
+    out("kept", { database: url.href.replace(/:[^:@/]+@/, ":***@"), memory: memoryUrl.href.replace(/:[^:@/]+@/, ":***@") })
+  }
   await admin.close()
 }
 process.exit(0)

@@ -122,7 +122,8 @@ export function createCognitiveInterface(ports: CognitiveInterfacePorts): Cognit
       const result = await capability.invoke(input, scope).catch(async error => failed(name, error))
       const includeRetired = typeof input === "object" && input !== null && "include_retired" in input && input.include_retired === true
       const { kept, notes } = await resolve(result.hits, includeRetired)
-      return annotate({ ...result, hits: kept }, notes)
+      // Notes name every hit the capability gave, also one that was rejected and is no longer among the hits.
+      return { ...annotate(result, notes), hits: kept }
     },
 
     // Waits for the search projections only. A disclosed projection is reported as it was, but never waited for.

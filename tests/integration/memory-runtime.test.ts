@@ -13,7 +13,7 @@ import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trac
 import { traceReads } from "../../src/modules/trace"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { commitUntil, ControlledEncoder, encoderA, observe } from "./memory-support"
-import { createEmptyDatabase } from "./support"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 setDefaultTimeout(60_000)
 
@@ -41,7 +41,7 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
   drop = database.drop
   const settings = { ...DEFAULT_SETTINGS, limits: { ...DEFAULT_SETTINGS.limits, projectionWaitMs: 400 } }
   app = await compose(
-    { databaseUrl: database.url, host: "127.0.0.1", port: 0 },
+    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     {
       log: () => {},
       settings,
@@ -87,7 +87,7 @@ test("cluster membership is published on the first tick that has an index, not o
   const settings = { ...DEFAULT_SETTINGS, projectionSyncMs: 20, clusterMs: 60_000 }
   const logged: string[] = []
   app = await compose(
-    { databaseUrl: database.url, host: "127.0.0.1", port: 0 },
+    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     { log: event => void logged.push(event), settings, encoder },
   )
   await observe(app.core, "first", { claim: "Exports run nightly" })

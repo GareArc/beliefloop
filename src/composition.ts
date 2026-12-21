@@ -17,8 +17,9 @@ import {
 } from "../contracts"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
-import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
+import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
@@ -38,6 +39,7 @@ import type { Log } from "./shared/log"
 
 // Both resolve for src/ and for the bundled dist/, which sit one level below the root.
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url))
+const MEMORY_MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle-memory", import.meta.url))
 const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 
 export type Settings = {
@@ -117,8 +119,21 @@ export type Investigations = {
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
 }
 
+// Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
+// migrated. The application is ready only with both. Core cognition does not depend on Memory: commits, exact reads and
+// dispatch keep working while Memory is down, and search then reports the projection as not ready.
+export type Readiness = {
+  ready: boolean
+  core: { ready: boolean; database: "reachable" | "unreachable" }
+  memory: MemoryReadiness
+}
+
 export type Application = Platform & {
+  // The Core database.
   database: Database
+  // The Memory database of M3, with its own pool, migrations and lifetime.
+  memoryStorage: MemoryStorage
+  readiness(): Promise<Readiness>
   // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
   projections: PeriodicTrigger
   // Null while no Investigator is bound. Evidence then waits in the feed, and nothing is lost.
@@ -127,12 +142,21 @@ export type Application = Platform & {
   close(): Promise<void>
 }
 
-// The one place that builds the application. It migrates the database, creates every service once and starts nothing.
+// The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
+// The Core database must migrate, or nothing starts. The Memory database is created if its server lacks it. If it
+// cannot be prepared, the application still starts without it, says so, and the projection sync tries again.
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
   const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
+  const memoryStorage = createMemoryStorage(config.memoryDatabaseUrl, MEMORY_MIGRATIONS_FOLDER, settings.databaseCallMs)
+  try {
+    const { created } = await memoryStorage.prepare()
+    if (created) log("memory_database_created")
+  } catch (error) {
+    log("memory_unavailable", toFailure(error))
+  }
   const stores = createCanonicalStores(database)
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
@@ -141,12 +165,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
   const memory = createMemory({
     canonical: core,
-    store: createProjectionStore(database),
+    store: createProjectionStore(memoryStorage.database),
     encoder: options.encoder ?? models.embedding,
     clock,
   })
   const platform: Platform = { clock, core, models, memory }
-  const projections = maintainProjections(memory, clock, log, settings)
+  const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
   function connect({ desk, monitor = memory.read, investigator }: CognitiveServices): Investigations {
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
@@ -216,6 +240,15 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   return {
     ...platform,
     database,
+    memoryStorage,
+    async readiness() {
+      const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+      return {
+        ready: core.ready && memoryReadiness.ready,
+        core: { ready: core.ready, database: core.database },
+        memory: memoryReadiness,
+      }
+    },
     projections,
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
@@ -224,7 +257,10 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
       // whatever the clock says.
-      await within(systemClock, settings.databaseCloseMs, database.close(), late).catch(() => log("database_not_closed"))
+      await Promise.all([
+        within(systemClock, settings.databaseCloseMs, database.close(), late).catch(() => log("database_not_closed")),
+        within(systemClock, settings.databaseCloseMs, memoryStorage.close(), late).catch(() => log("memory_database_not_closed")),
+      ])
     },
   }
 }
@@ -232,13 +268,21 @@ export async function compose(config: Config, options: CompositionOptions): Prom
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A
 // failure is logged with its code only, once per run of failures, and retried on the next tick. The checkpoint never
 // passes a commit that failed.
-function maintainProjections(memory: Memory, clock: Clock, log: Log, { projectionSyncMs, clusterMs }: Settings) {
+function maintainProjections(
+  memory: Memory,
+  storage: Pick<MemoryStorage, "prepare">,
+  clock: Clock,
+  log: Log,
+  { projectionSyncMs, clusterMs }: Settings,
+) {
   let stopping = new AbortController()
   let clusteredAt = -Infinity
   let failing: string | null = null
   let clusterFailing: string | null = null
   const tick = async () => {
     try {
+      // Once it has succeeded, this returns at once. Until then, every tick tries to prepare the Memory database again.
+      await storage.prepare()
       const report = await memory.sync.catchUp({ signal: stopping.signal })
       if (report.applied > 0 || report.activated) log("projection_synced", report)
       failing = null

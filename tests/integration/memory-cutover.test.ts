@@ -35,6 +35,7 @@ async function checkNoMixedVectors({ db }: Database) {
 test("a same-dimension encoder change builds a separate generation and switches encoder and index together", async () => {
   arranged = await arrangeMemory()
   const { core, compose, store, database } = arranged
+  // `database` is the Core database. The vectors live in the Memory database.
   for (const name of ["alpha", "beta", "gamma"]) await observe(core, name, { subject: `Service ${name}`, claim: `The ${name} service retries twice` })
   await arranged.memory.sync.catchUp()
   const [old] = await store.indexes()
@@ -65,7 +66,7 @@ test("a same-dimension encoder change builds a separate generation and switches 
 
   const indexes = await store.indexes()
   expect(indexes).toEqual([{ id: report.index, space: encoderB().space, checkpoint: 4, active: true }])
-  const rows = await checkNoMixedVectors(database)
+  const rows = await checkNoMixedVectors(arranged.memoryDatabase.database)
   expect(rows).toHaveLength(4)
   expect(await switched.hybrid.projection.progress()).toEqual({ projection: "memory.hybrid", checkpoint: 4, status: ProjectionStatus.Ready })
   const after = await switched.read.search({ text: "The delta service retries twice" }, OUTSIDE)

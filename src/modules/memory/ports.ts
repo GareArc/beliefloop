@@ -39,6 +39,9 @@ export const NeighborRelation = {
 } as const
 export type NeighborRelation = (typeof NeighborRelation)[keyof typeof NeighborRelation]
 
+// The least pg_trgm word similarity that counts as a lexical match. The pg_trgm default for `%` is 0.3.
+export const LEXICAL_THRESHOLD = 0.3
+
 export type ChannelLimits = { limit: number; includeRetired: boolean }
 
 // What one search sees of one generation, all from the same database snapshot.
@@ -54,6 +57,8 @@ export type IndexView = {
 export type ViewQuery = ChannelLimits & {
   indexId: Id
   text: string
+  // False skips the lexical channel. It runs unless this is false.
+  lexical?: boolean
   // Of the generation's own space.
   vector: number[] | null
   seedsFor(lexical: Scored[], semantic: Scored[]): BeliefRef[]

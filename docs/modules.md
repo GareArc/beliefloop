@@ -47,6 +47,8 @@ Every module must run independently through the same public service entry used b
 - Swap embedding profiles, including a same-dimension model change. Reject mixed spaces and verify coherent cutover without modifying canonical Beliefs.
 - Advance core and cluster independently during one investigation. Verify each recorded read retains its own progress and exact revisions on replay.
 - Rebuild from snapshot plus replay. Compare canonical IDs, revisions and basis. Exclude retired heads from default search while preserving exact lookup.
+- Keep projection storage in its own Memory database, apart from Core. Show that Core holds no projection table, that canonical admission works while Memory is down, and that dropping and rebuilding Memory leaves Core unchanged.
+- Expose the semantic and lexical channels, neighbors and clusters as optional, self-describing capabilities. Verify discovery, independent invocation, absence and degradation, and that search is unchanged with any subset.
 
 **Status.** [Implemented](../src/modules/memory/index.ts): one hybrid projection on PostgreSQL, sync with checkpoints, rebuild and encoder cutover, optional clusters (connected components), two native capabilities and a lagging test adapter in the tests. Independent entry: `createMemory` over a `CanonicalReader & CommitFeed`, a projection store and an `EmbeddingModel`; `bun run start sync` and `bun run start search --text <query>` from the command line. Fixtures: the `memory-*` [integration tests](../tests/integration/memory-sync.test.ts) with simulated encoders, and `bun run eval:retrieval` with the configured profile on hand-written Beliefs of the publishing-defaults captures.
 

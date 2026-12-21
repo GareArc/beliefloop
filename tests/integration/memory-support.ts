@@ -24,7 +24,7 @@ import { createMemory, type MemoryPorts, type SearchProjection } from "../../src
 import { as, draft, prepared } from "../contract/examples"
 import { SimulatedEmbedding } from "../doubles/model"
 import { createStoredCore } from "./canonical"
-import { createMigratedDatabase } from "./support"
+import { createMemoryDatabase, createMigratedDatabase } from "./support"
 
 export const DIMENSIONS = 384
 
@@ -65,13 +65,27 @@ export class ControlledEncoder implements EmbeddingModel {
   }
 }
 
-export async function arrangeMemory(options: Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize">> = {}) {
+type MemoryOptions = Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize" | "capabilities">>
+
+// A Core database and a Memory database of their own, as the application has them: canonical stores on the first, the
+// projection store on the second. `database` and `url` are the Core database's.
+export async function arrangeMemory(options: MemoryOptions = {}) {
   const migrated = await createMigratedDatabase()
+  const memoryDatabase = await createMemoryDatabase()
   const core = createStoredCore(migrated.database)
-  const store = createProjectionStore(migrated.database)
-  const compose = (ports: Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize">> = {}) =>
-    createMemory({ canonical: core, store, encoder: encoderA(), ...options, ...ports })
-  return { ...migrated, core, store, memory: compose(), compose }
+  const store = createProjectionStore(memoryDatabase.database)
+  const compose = (ports: MemoryOptions = {}) => createMemory({ canonical: core, store, encoder: encoderA(), ...options, ...ports })
+  return {
+    ...migrated,
+    memoryDatabase,
+    core,
+    store,
+    memory: compose(),
+    compose,
+    async drop() {
+      await Promise.all([migrated.drop(), memoryDatabase.drop()])
+    },
+  }
 }
 
 const PROVIDER = as(ActorKind.Provider)

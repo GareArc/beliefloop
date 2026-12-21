@@ -11,6 +11,7 @@ import {
   type ChannelLimits,
   type IndexedBelief,
   type IndexedDocument,
+  LEXICAL_THRESHOLD,
   type Neighbor,
   NeighborRelation,
   type ProjectionStore,
@@ -19,11 +20,9 @@ import {
 } from "../../modules/memory"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { projectionDocuments as documents, projectionIndexes as indexes } from "./schema/projection"
+import { projectionDocuments as documents, projectionIndexes as indexes } from "./memory-schema/projection"
 import type { Queries } from "./transaction"
 
-// The least pg_trgm word similarity that counts as a lexical match. The pg_trgm default for `%` is 0.3.
-export const LEXICAL_THRESHOLD = 0.3
 // Rows per insert statement, far below the parameter limit of PostgreSQL.
 const ROWS_PER_INSERT = 200
 
@@ -79,7 +78,7 @@ export function createProjectionStore(database: Database): ProjectionStore {
         const visible = and(eq(documents.indexId, index.id), stateFilter(query))!
         const similarity = sql`word_similarity(${query.text}, ${documents.text})`
         const matching = and(visible, sql`${similarity} >= ${LEXICAL_THRESHOLD}`)!
-        const lexical = await scored(queries, similarity, matching, query.limit)
+        const lexical = query.lexical === false ? [] : await scored(queries, similarity, matching, query.limit)
         if (query.vector && query.vector.length !== index.space.dimensions) {
           throw invalid("The query vector has another dimension")
         }

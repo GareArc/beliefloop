@@ -47,3 +47,23 @@ test("search refuses a query it cannot parse before it opens the database", asyn
     expect(output).toContain("Usage: search --text <query>")
   }
 })
+
+test("rebuild-memory builds a new generation from Core alone; with its Memory database unreachable, sync fails and says so", async () => {
+  expect((await run("sync")).code).toBe(0)
+  const rebuilt = await run("rebuild-memory")
+  expect(rebuilt.code).toBe(0)
+  expect(events(rebuilt.output).find(entry => entry.event === "memory_rebuilt")).toMatchObject({
+    checkpoint: 0,
+    rebuilt: true,
+    activated: true,
+    clusters: { projection: "memory.cluster", status: "ready" },
+  })
+
+  const unreachable = { DATABASE_URL: migrated.url, MEMORY_DATABASE_URL: "postgres://user:hunter2@127.0.0.1:1/memory" }
+  for (const [command, event] of [["sync", "projection_sync_failed"], ["rebuild-memory", "memory_rebuild_failed"]] as const) {
+    const { code, output } = await spawnApp(unreachable, ["src/main.ts", command]).exit()
+    expect(code).toBe(1)
+    expect(events(output).map(entry => entry.event)).toEqual(expect.arrayContaining(["memory_unavailable", event]))
+    expect(output).not.toContain("hunter2")
+  }
+})

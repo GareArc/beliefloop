@@ -10,6 +10,7 @@
     "test": "bun test tests/unit tests/contract",
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
     "db:generate": "drizzle-kit generate",
+    "db:generate:memory": "drizzle-kit generate --config drizzle-memory.config.ts",
     "eval:retrieval": "bun scripts/eval-retrieval.ts",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",

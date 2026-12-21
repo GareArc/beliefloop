@@ -13,11 +13,11 @@ import {
   type ProjectionReadResult,
   ProjectionStatus,
   SEARCH_LIMIT,
-  type SearchQuery,
+  SearchQuery,
 } from "../../../contracts"
 import { sameSpace } from "./documents"
 import { type Fused, fuseRanks, inOrder, type Ranked } from "./fusion"
-import type { IndexView, Neighbor, ProjectionStore, Scored, SearchProjection, StoredIndex } from "./ports"
+import { type IndexView, LEXICAL_THRESHOLD, type Neighbor, type ProjectionStore, type Scored, type SearchProjection, type StoredIndex } from "./ports"
 
 export const HYBRID = "memory.hybrid"
 // Candidates each channel offers before fusion, and how many fused candidates seed the neighbor channel.
@@ -48,6 +48,40 @@ export const NEIGHBORS_CAPABILITY: CapabilityDescriptor = {
     "Belief heads whose basis cites the given exact revision's Belief, that it cites, or that cite the same capture. " +
     "Proximity only, not evidence.",
   input_schema: z.toJSONSchema(NeighborsInput, { io: "input" }) as CapabilityDescriptor["input_schema"],
+}
+
+// The two retrieval channels of this projection, each on its own. Same input as search, same index and encoder.
+export const SEMANTIC = "memory.semantic_search"
+export const LEXICAL = "memory.lexical_search"
+const searchSchema = z.toJSONSchema(SearchQuery, { io: "input" }) as CapabilityDescriptor["input_schema"]
+const CHANNEL_RESULT =
+  "Returns at most `limit` exact Belief revisions (belief_id@revision) of the current index heads, best first, with the " +
+  "index checkpoint they were read at, coverage and limitations. native_context.hits holds each hit's rank and score. " +
+  "Scores rank candidates within this one call only; they are not probabilities, not comparable across tools or " +
+  "queries, and not evidence. Read each revision with get and its cited source with readSource before relying on it. " +
+  "Retired Beliefs are excluded unless include_retired is true. `scope`, if given, is appended to the text. " +
+  "status not_ready with no hits means the channel could not answer; nothing else is searched in its place."
+
+export const SEMANTIC_CAPABILITY: CapabilityDescriptor = {
+  name: SEMANTIC,
+  description:
+    "Meaning-based search over Belief claims: embeds the text with the index's own embedding model and ranks every " +
+    "indexed head by cosine similarity. Use it for paraphrases, other wording or other languages, and when the exact " +
+    "terms are unknown. It ranks by topic and misses exact identifiers that lexical search finds, and it may cost an " +
+    "embedding call charged to the caller's scope. " +
+    CHANNEL_RESULT,
+  input_schema: searchSchema,
+}
+
+export const LEXICAL_CAPABILITY: CapabilityDescriptor = {
+  name: LEXICAL,
+  description:
+    "Spelling-based search over Belief text: ranks indexed heads by trigram word similarity (pg_trgm) to the text and " +
+    `keeps only those with a similarity of at least ${LEXICAL_THRESHOLD}. Use it for exact names: identifiers, ` +
+    "functions, settings, error messages, file or product names. It does not embed, costs no model call and finds no " +
+    "paraphrase. " +
+    CHANNEL_RESULT,
+  input_schema: searchSchema,
 }
 
 // The one real projection: lexical (pg_trgm), exact cosine (pgvector) and reference neighbors of the active generation,
@@ -121,6 +155,50 @@ export function createHybridProjection(ports: HybridPorts) {
     }
   }
 
+  // One channel on its own, over the same active generation and in one snapshot with its checkpoint. No neighbors.
+  async function channel(name: typeof SEMANTIC | typeof LEXICAL, input: JsonValue, scope: CallScope): Promise<ProjectionReadResult> {
+    const parsed = SearchQuery.safeParse(input)
+    if (!parsed.success) throw new OperationError(OperationErrorCode.InvalidInput, z.prettifyError(parsed.error))
+    const query = parsed.data
+    const text = query.scope ? `${query.text}\n${query.scope}` : query.text
+    const semantic = name === SEMANTIC
+    for (let attempt = 0; ; attempt++) {
+      const served = await serve()
+      if (!("index" in served)) return unavailable(served, "No active index generation")
+      let vector: number[] | null = null
+      if (semantic) {
+        if (!served.encoder) return refused(served, served.notes)
+        const embedded = await embedQuery(text, served, scope)
+        if (!embedded.vector) return refused(served, embedded.notes)
+        vector = embedded.vector
+      }
+      const limits = { limit: query.limit, includeRetired: query.include_retired }
+      const view = await store.view({ indexId: served.index.id, text, vector, lexical: !semantic, ...limits, seedsFor: () => [] })
+      if (!view) {
+        if (attempt === 0) continue
+        return unavailable(served.progress, "The active generation changed during the read")
+      }
+      const checkpoint = view.index.checkpoint!
+      const hits = semantic ? view.semantic : view.lexical
+      const scored = hits.map(({ ref, score }, index) => ({ ref: beliefKey(ref), rank: index + 1, score }))
+      return {
+        projection: HYBRID,
+        checkpoint,
+        // Lexical search needs no encoder, so a generation of another space serves it in full.
+        status: ProjectionStatus.Ready,
+        coverage: coverageOf(view.index, query.include_retired),
+        limitations: [...(semantic ? served.notes : []), ...(await lagNote(checkpoint)), CANDIDATES_ONLY],
+        hits: hits.map(({ ref }) => ref),
+        native_context: {
+          index: view.index.id,
+          channel: name,
+          measure: semantic ? `cosine similarity, ${describeSpace(view.index)}` : "pg_trgm word_similarity",
+          hits: scored,
+        },
+      }
+    }
+  }
+
   async function neighbors(input: JsonValue): Promise<ProjectionReadResult> {
     const parsed = NeighborsInput.safeParse(input)
     if (!parsed.success) throw new OperationError(OperationErrorCode.InvalidInput, z.prettifyError(parsed.error))
@@ -153,7 +231,12 @@ export function createHybridProjection(ports: HybridPorts) {
     },
     search,
   }
-  return { projection, neighbors }
+  return {
+    projection,
+    neighbors,
+    semantic: (input: JsonValue, scope: CallScope) => channel(SEMANTIC, input, scope),
+    lexical: (input: JsonValue, scope: CallScope) => channel(LEXICAL, input, scope),
+  }
 }
 
 export type HybridProjection = ReturnType<typeof createHybridProjection>
@@ -185,6 +268,11 @@ const notReady = (checkpoint: number): ProjectionProgress => ({
   checkpoint,
   status: ProjectionStatus.NotReady,
 })
+
+// The semantic channel cannot answer for this generation: no hits, and no lexical or other scan in its place.
+function refused({ index, progress }: Served, notes: string[]): ProjectionReadResult {
+  return { ...progress, checkpoint: index.checkpoint!, status: ProjectionStatus.NotReady, coverage: "Nothing", limitations: notes, hits: [] }
+}
 
 // Unavailable stays unavailable: no hits and no other scan in its place.
 function unavailable(progress: ProjectionProgress, reason: string): ProjectionReadResult {

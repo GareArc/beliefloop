@@ -144,7 +144,12 @@ test("a hit that no canonical revision backs is rejected and named in the answer
 
 test("native capabilities are listed, validated and bounded; an unknown one is unsupported", async () => {
   const { memory, premise, inference, misleading } = await arrangeChain()
-  expect((await memory.read.listCapabilities()).map(({ name }) => name)).toEqual(["memory.neighbors", "memory.cluster"])
+  expect((await memory.read.listCapabilities()).map(({ name }) => name)).toEqual([
+    "memory.semantic_search",
+    "memory.lexical_search",
+    "memory.neighbors",
+    "memory.cluster",
+  ])
   expect((await memory.read.invoke("memory.cluster", { ref: premise }, OUTSIDE)).status).toBe("not_ready")
   await memory.clusters.refresh()
   const cluster = await memory.read.invoke("memory.cluster", { ref: premise }, OUTSIDE)
