@@ -234,6 +234,27 @@ test("Runtime commits under the original actor, causes and operation ID, and a j
   expect(await empty.desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
 })
 
+test("a role that changes its actor, causes or budget changes neither the commit nor a later task", async () => {
+  const { investigation, commits, eventsOf } = setUp()
+  const meddle: Investigate = async context => {
+    context.actor.id = "someone-else"
+    context.causes.push("forged")
+    context.budget.maxModelCalls = 99
+    return decide(context)
+  }
+  await investigation(structuredClone(task), meddle)
+  const original = { operation_id: "task-1", causes: ["evidence-1"], actor: { kind: ActorKind.Investigator, id: "investigator" } }
+  expect(commits[0]![0]).toMatchObject(original)
+  const started = (await eventsOf()).find(({ name }) => name === TraceEventName.RunStarted)!.data as any
+  expect(started.invocation).toMatchObject({ causes: ["evidence-1"], actor: original.actor, budget: { maxModelCalls: 5 } })
+
+  // The shared Investigator actor of the next task is untouched too.
+  const next = { ...structuredClone(task), taskId: "task-2" }
+  let seen: ExecutionContext | undefined
+  await investigation(next, async context => ((seen = context), decideFor(context, next.unit, [seed]))).catch(() => {})
+  expect(seen).toMatchObject({ actor: { kind: ActorKind.Investigator, id: "investigator" }, budget: { maxModelCalls: 5 } })
+})
+
 const second = { belief_id: "B-2", revision: 1 }
 const twoSeeds = { ...task, unit: { seeds: [seed, second], minWatermark: 7 } }
 

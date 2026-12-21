@@ -88,7 +88,7 @@ export function createInvestigation(ports: InvestigationPorts) {
     )
     // An Investigator that only listens for the abort would not notice one that came before it began.
     context.signal.throwIfAborted()
-    await ports.investigator.investigate(structuredClone(unit), { ...context, trace: judgingFor(unit, context.trace) })
+    await ports.investigator.investigate(structuredClone(unit), forRole(unit, context))
     const decision = await findDecision(context)
     if (decision) return decision
     throw new OperationError(OperationErrorCode.MalformedOutput, "The Investigator ended without recording a decision")
@@ -131,6 +131,16 @@ function checkSeeds(unit: CognitiveWorkUnit, answered: CognitiveWorkUnit["seeds"
   const different = [...missing, ...unexpected].map(beliefKey)
   if (different.length > 0) throw invalid(`The recorded decision is about other seeds: ${different.join(", ")}`)
 }
+
+// The role gets its own copies of the invocation data, so nothing it changes reaches the commit, Trace or a later task.
+// The signal and the allowance stay shared, because they must keep working while it runs.
+const forRole = (unit: CognitiveWorkUnit, context: ExecutionContext): ExecutionContext => ({
+  ...context,
+  actor: { ...context.actor },
+  causes: [...context.causes],
+  budget: { ...context.budget },
+  trace: judgingFor(unit, context.trace),
+})
 
 // A role could hand in its judgment with another unit than the one it got. The judgment is checked against `assigned`.
 const judgingFor = (assigned: CognitiveWorkUnit, trace: TraceRecorder): TraceRecorder => ({
