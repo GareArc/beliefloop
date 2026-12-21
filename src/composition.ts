@@ -22,7 +22,7 @@ import { createCognitiveCore } from "./modules/cognitive-core"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
-import { type ClaimedTask, TakeStatus } from "./runtime/dispatch-store"
+import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
 import { createRunner } from "./runtime/runner"
@@ -154,7 +154,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     }
 
     // Runs a task of Runtime under a claim of its own, so that no worker spends or decides meanwhile.
-    async function investigateTaken(task: ClaimedTask, seeds: BeliefRef[], stop?: AbortSignal) {
+    async function investigateTaken({ task, claimableAt }: TakenTask, seeds: BeliefRef[], stop?: AbortSignal) {
       let completed = false
       try {
         const { missing, unexpected } = findSeedGaps(task.unit.seeds, seeds)
@@ -165,7 +165,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         completed = true
       } finally {
         // If this is lost, the lease runs out.
-        await store.giveBack(task, { completed, now: clock.now() }).catch(() => log("claim_not_given_back", { taskId: task.taskId }))
+        await store.giveBack(task, { completed, claimableAt }).catch(() => log("claim_not_given_back", { taskId: task.taskId }))
       }
     }
 
@@ -185,7 +185,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         if (taken.status === TakeStatus.Busy) {
           throw new OperationError(OperationErrorCode.Unavailable, "Another attempt is working on this task. Try again later.")
         }
-        await investigateTaken(taken.task, seeds, stop)
+        await investigateTaken(taken, seeds, stop)
       },
     }
   }

@@ -22,8 +22,10 @@ export type Settlement =
 export type TaskOwner = { taskId: Id; claim: Id | null }
 
 export const TakeStatus = { Taken: "taken", Busy: "busy", Unmanaged: "unmanaged" } as const
+// `claimableAt` is the time that the task had before.
+export type TakenTask = { status: typeof TakeStatus.Taken; task: ClaimedTask; claimableAt: Date }
 export type Taken =
-  | { status: typeof TakeStatus.Taken; task: ClaimedTask }
+  | TakenTask
   | { status: typeof TakeStatus.Busy }
   | { status: typeof TakeStatus.Unmanaged }
 
@@ -41,8 +43,9 @@ export interface DispatchStore {
   countPending(): Promise<number>
   // Claims the task `taskId` for a person until `leaseEnd`, in any state. Busy while the lease of another claim runs.
   take(taskId: Id, times: { now: Date; leaseEnd: Date }): Promise<Taken>
-  // Ends a claim of `take`, and completes the task if `completed`. Otherwise it stays as it was and can be claimed at once.
-  giveBack(owner: Pick<ClaimedTask, "taskId" | "claim">, outcome: { completed: boolean; now: Date }): Promise<boolean>
+  // Ends a claim of `take`, and completes the task if `completed`. Otherwise the task is as it was before, and a retry
+  // still waits until `claimableAt`.
+  giveBack(owner: Pick<ClaimedTask, "taskId" | "claim">, outcome: { completed: boolean; claimableAt: Date }): Promise<boolean>
   // Trace as one attempt sees it. A judgment, and an event that needs `admission`, is refused once `owner` lost the task.
   // Such an event is stored only if the admission agrees, and nothing else is admitted to the task in between.
   tracesOf(owner: TaskOwner, admission: CallAdmission): TraceStore

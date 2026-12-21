@@ -238,6 +238,17 @@ test.each([
   expect(await store.findJudgment("task-1")).toMatchObject({ data: { results: [{ seed }, { seed: second }] } })
 })
 
+test("a caller that changes its task during the attempt does not change what the judgment must answer", async () => {
+  const { investigation, store } = setUp()
+  const given = structuredClone(twoSeeds)
+  const investigate: Investigate = async context => {
+    given.unit.seeds.pop()
+    return decideFor(context, twoSeeds.unit, [seed])
+  }
+  await expect(investigation(given, investigate)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  expect(await store.findJudgment("task-1")).toBeNull()
+})
+
 test("a task of another role is refused before anything runs", async () => {
   const { attempt, store } = setUp()
   const invocation = { taskId: "task-1", causes: [], ...as(ActorKind.Provider), budget: { maxTokens: 1, maxModelCalls: 1, timeoutMs: 1 } }

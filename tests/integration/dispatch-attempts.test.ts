@@ -134,6 +134,30 @@ test("a recorded decision is finished without another model call, also by the cl
   expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: [{ operationId: task!.taskId }] })
 })
 
+test("a person who does not complete a waiting task leaves its row as it was", async () => {
+  const errors = [failing(OperationErrorCode.Timeout), failing(OperationErrorCode.Refused)]
+  const arranged = await start({ around: failingAfterwards(errors) })
+  const { core, runtime, investigate, tasks, clock, settings } = arranged
+  await admitEvidence(core, "evidence")
+  replies(3)
+  runtime.start()
+  clock.advance(settings.batch.maxAgeMs)
+  await arranged.until("attempt_settled")
+  await runtime.stop()
+  const waiting = await tasks()
+  const { taskId, seeds, claimableAt } = waiting[0]!
+  expect(waiting).toMatchObject([{ state: "pending", attempts: 1, claim: null, failure: { code: "timeout" } }])
+  expect(Date.parse(claimableAt) - clock.now().getTime()).toBe(settings.retryDelayMs)
+
+  const other = { ...seeds[0]!, revision: seeds[0]!.revision + 1 }
+  await expect(investigate(taskId, [other])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  expect(await tasks()).toEqual(waiting)
+  await expect(investigate(taskId, seeds)).rejects.toMatchObject({ code: OperationErrorCode.Refused })
+  expect(await tasks()).toEqual(waiting)
+  await investigate(taskId, seeds)
+  expect(await tasks()).toMatchObject([{ state: "completed", claim: null, failure: null }])
+})
+
 test("a recorded decision is finished with no call left", async () => {
   const limits = { ...DEFAULT_SETTINGS.limits, modelCalls: 1 }
   const arranged = await start({ desk: new FailingDesk(1), settings: { limits } })

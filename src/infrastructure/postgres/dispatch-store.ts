@@ -114,15 +114,16 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
           .set({ claim, claimableAt: leaseEnd.toISOString() })
           .where(eq(dispatches.taskId, taskId))
         const { seeds, minWatermark, causes, attempts, failure } = row
-        return { status: TakeStatus.Taken, task: { taskId, unit: { seeds, minWatermark }, causes, attempts, failure, claim } }
+        const task = { taskId, unit: { seeds, minWatermark }, causes, attempts, failure, claim }
+        return { status: TakeStatus.Taken, task, claimableAt: new Date(row.claimableAt) }
       }),
 
-    async giveBack({ taskId, claim }, { completed, now }) {
+    async giveBack({ taskId, claim }, { completed, claimableAt }) {
       const finished = completed && { state: DispatchState.Completed, failure: null }
       const given = await translated(() =>
         db
           .update(dispatches)
-          .set({ claim: null, claimableAt: now.toISOString(), ...finished })
+          .set({ claim: null, claimableAt: claimableAt.toISOString(), ...finished })
           .where(and(eq(dispatches.taskId, taskId), eq(dispatches.claim, claim)))
           .returning({ taskId: dispatches.taskId }),
       )

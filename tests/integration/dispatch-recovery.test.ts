@@ -273,6 +273,17 @@ test("a database that goes silent during a poll stops nothing for good", async (
   proxy.stop()
 })
 
+test("a statement that still runs does not hold up the close", async () => {
+  const arranged = await start()
+  const { db } = arranged.database
+  void Promise.allSettled([db.execute(sql`select pg_sleep(60)`)])
+  const running = sql`select 1 from pg_stat_activity where datname = current_database() and wait_event = 'PgSleep'`
+  while ((await db.execute(running)).length === 0) await Bun.sleep(5)
+  current = []
+  await arranged.end()
+  expect(arranged.events("database_not_closed")).toHaveLength(1)
+})
+
 test("an outage of one step is logged once, although the other step works", async () => {
   const { runtime, database, clock, settings, events, until, core, tasks } = await start()
   const rename = (from: string, to: string) => database.db.execute(sql.raw(`alter table ${from} rename to ${to}`))
