@@ -227,6 +227,11 @@ test(
     ])
     const next = revised.changes[0]!.after
     await memory.sync.catchUp()
+    // Only the exact head in the hybrid snapshot may seed a neighbor lookup.
+    const stale = await memory.read.invoke("memory.neighbors", { ref: old }, OUTSIDE)
+    expect(stale).toMatchObject({ checkpoint: 3, hits: [] })
+    expect(stale.limitations).toContain(`${beliefKey(old)} was not an indexed head at commit 3.`)
+    expect(await memory.read.invoke("memory.neighbors", { ref: next }, OUTSIDE)).toMatchObject({ checkpoint: 3, hits: [exports] })
     // The clusters stay at commit 2 and know only the old revision.
     const lagging = await memory.read.search({ text: "Exports run hourly before reports" }, OUTSIDE)
     expect(lagging.hits).toContainEqual(next)

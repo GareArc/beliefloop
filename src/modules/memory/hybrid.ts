@@ -135,7 +135,11 @@ export function createHybridProjection(ports: HybridPorts) {
       ...served.progress,
       checkpoint,
       coverage: coverageOf(view.index, include_retired),
-      limitations: [...(await lagNote(checkpoint)), CANDIDATES_ONLY],
+      limitations: [
+        ...(view.matched ? [] : [`${beliefKey(ref)} was not an indexed head at commit ${checkpoint}.`]),
+        ...(await lagNote(checkpoint)),
+        CANDIDATES_ONLY,
+      ],
       hits: found.map(neighbor => neighbor.ref),
       native_context: { index: view.index.id, neighbors: found.map(describeNeighbor) },
     }

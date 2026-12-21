@@ -85,7 +85,7 @@ export function createProjectionStore(database: Database): ProjectionStore {
         }
         const cosine = query.vector && sql`1 - (${documents.embedding}::vector <=> ${JSON.stringify(query.vector)}::text::vector)`
         const semantic = cosine ? await scored(queries, cosine, visible, query.limit) : []
-        const neighbors = await findNeighbors(queries, index.id, query.seedsFor(lexical, semantic), query)
+        const { neighbors } = await findNeighbors(queries, index.id, query.seedsFor(lexical, semantic), query)
         return { index, lexical, semantic, neighbors }
       }),
 
@@ -93,7 +93,7 @@ export function createProjectionStore(database: Database): ProjectionStore {
       readOnly(async queries => {
         const index = await findActive(queries, indexId)
         if (!index) return null
-        return { index, neighbors: await findNeighbors(queries, index.id, from, limits) }
+        return { index, ...(await findNeighbors(queries, index.id, from, limits)) }
       }),
 
     graph: () =>
@@ -163,14 +163,16 @@ async function scored(queries: Queries, score: SQL, where: SQL, limit: number): 
 }
 
 // One hop along basis references from each starting Belief, in the order of the starting Beliefs.
-async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], limits: ChannelLimits): Promise<Neighbor[]> {
-  if (from.length === 0) return []
+async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], limits: ChannelLimits) {
+  if (from.length === 0) return { neighbors: [], matched: false }
   const ids = from.map(ref => ref.belief_id)
   const inIndex = eq(documents.indexId, indexId)
-  const starts = await queries
-    .select({ beliefId: documents.beliefId, premiseIds: documents.premiseIds, sourceIds: documents.sourceIds })
+  const rowsById = await queries
+    .select({ beliefId: documents.beliefId, revision: documents.revision, premiseIds: documents.premiseIds, sourceIds: documents.sourceIds })
     .from(documents)
     .where(and(inIndex, sql`${documents.beliefId} = any(${textArray(ids)})`))
+  const starts = rowsById.filter(row => from.some(ref => row.beliefId === ref.belief_id && row.revision === ref.revision))
+  if (!starts.length) return { neighbors: [], matched: false }
   const premiseIds = starts.flatMap(start => start.premiseIds)
   const sourceIds = starts.flatMap(start => start.sourceIds)
   const linked = sql`(${documents.premiseIds} && ${textArray(ids)}
@@ -182,7 +184,7 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
 
   const found = new Map<Id, Neighbor & { order: number }>()
   from.forEach((via, position) => {
-    const start = starts.find(row => row.beliefId === via.belief_id)
+    const start = starts.find(row => row.beliefId === via.belief_id && row.revision === via.revision)
     if (!start) return
     for (const candidate of candidates) {
       if (candidate.ref.belief_id === via.belief_id) continue
@@ -193,10 +195,11 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
       if (!known || order < known.order) found.set(candidate.ref.belief_id, { ref: candidate.ref, via, relation, order })
     }
   })
-  return [...found.values()]
+  const neighbors = [...found.values()]
     .sort((a, b) => a.order - b.order || a.ref.belief_id.localeCompare(b.ref.belief_id))
     .slice(0, limits.limit)
     .map(({ ref, via, relation }) => ({ ref, via, relation }))
+  return { neighbors, matched: true }
 }
 
 function relationOf(candidate: IndexedBelief, via: BeliefRef, start: { premiseIds: Id[]; sourceIds: Id[] }) {
