@@ -38,8 +38,8 @@ async function arrangeRetry({ originalAt, retryAt }: { originalAt: string; retry
   const holder = store.tracesOf({ taskId: "task-1", claim }, createCallAdmission(isCharged))
 
   const event = (timestamp: string, name: string, data: JsonValue) => ({ timestamp, name, links: [], data })
-  const begin = (runId: string, timestamp: string, budget: { maxTokens: number; maxModelCalls: number }) => {
-    const invocation = { taskId: "task-1", causes: ["evidence"], ...as(ActorKind.Investigator), budget: { ...budget, timeoutMs: 1 } }
+  const begin = (runId: string, timestamp: string, budget: { maxTokens: number; maxModelCalls: number }, causes = ["evidence"]) => {
+    const invocation = { taskId: "task-1", causes, ...as(ActorKind.Investigator), budget: { ...budget, timeoutMs: 1 } }
     return traces.append({ runId, taskId: "task-1" }, event(timestamp, TraceEventName.RunStarted, { invocation }))
   }
   const model = { model: PAID, profile: "any", attempt: 1, purpose: null }
@@ -57,6 +57,8 @@ async function arrangeRetry({ originalAt, retryAt }: { originalAt: string; retry
   const left = allowanceOf(await historyOf(traces, "task-1"), isCharged)!.left
   expect(left).toEqual({ maxModelCalls: 3, maxTokens: TOKENS - 4 * USED.totalTokens })
   await begin(RETRY, retryAt, left)
+  // A later `run.started` in a run does not start it. The Runner keeps roles from writing one, and it counts for nothing.
+  await begin(RETRY, retryAt, { maxTokens: 99_999, maxModelCalls: 99 }, ["forged"])
   return { traces, call, allowance: async () => allowanceOf(await historyOf(traces, "task-1"), isCharged)! }
 }
 

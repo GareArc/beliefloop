@@ -106,6 +106,8 @@ function statusOf(error: OperationError | null): RunStatus {
 
 type RunState = { readonly open: boolean }
 
+// The trace that the operation gets. The Runner alone starts and ends a run, so the operation can neither record a second
+// invocation, with another budget or other causes, nor end its run early.
 function whileOpen(recorder: TraceRecorder, run: RunState): TraceRecorder {
   const check = () => {
     if (!run.open) throw new OperationError(OperationErrorCode.Cancelled, "This run has ended")
@@ -113,6 +115,9 @@ function whileOpen(recorder: TraceRecorder, run: RunState): TraceRecorder {
   return {
     async record(event) {
       check()
+      if (event.name === TraceEventName.RunStarted || event.name === TraceEventName.RunEnded) {
+        throw new OperationError(OperationErrorCode.Forbidden, `Only the Runner records ${event.name}`)
+      }
       return recorder.record(event)
     },
     async recordJudgment(unit, judgment) {

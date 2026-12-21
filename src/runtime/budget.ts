@@ -26,9 +26,13 @@ export async function historyOf(traces: Pick<TraceStore, "runsOf" | "findRun">, 
 
 // A retry starts with what the earlier runs left, which is never more than the first run had, and with its actor and
 // causes. So the run with the largest allowance holds the original one, whatever clock stamped it or whatever its ID.
-// Runs that tie on both spent nothing in between, and their invocations are the same apart from the deadline.
+// Runs that tie on both spent nothing that costs in between, and their invocations are the same apart from the deadline.
+// Only the Runner starts a run, with the first event of the run, so a later `run.started` in a run counts for nothing.
 function originalInvocation(history: TraceEvent[]): InvocationContext | undefined {
-  const invocations = history
+  const firsts = [...Map.groupBy(history, ({ runId }) => runId).values()].map(events =>
+    events.reduce((first, event) => (event.sequence < first.sequence ? event : first)),
+  )
+  const invocations = firsts
     .filter(({ name }) => name === TraceEventName.RunStarted)
     .map(({ data }) => TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(data).invocation)
   const larger = (a: InvocationContext, b: InvocationContext) =>
@@ -73,4 +77,3 @@ export const createCallAdmission = (isCharged: IsCharged): CallAdmission => ({
     throw new OperationError(OperationErrorCode.BudgetExhausted, "The task has used all its model calls")
   },
 })
-

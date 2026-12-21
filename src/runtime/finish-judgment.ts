@@ -23,8 +23,8 @@ const CODE_OF_REJECTION: Readonly<Record<MutationRejection["status"], OperationE
 }
 
 // Carries out a recorded judgment for Runtime, which alone completes judgments: one commit through Lifecycle of what it
-// creates, if it creates anything, under the original actor, causes and operation ID, and then its questions through
-// the Review Desk. It infers nothing. Doing it again, in this run or a later one, gives the same commit and the same Reviews, because both
+// creates, if it creates anything, under the original actor, causes and operation ID, and then its questions through the
+// Review Desk. It infers nothing. Doing it again, in this run or a later one, gives the same commit and the same Reviews, because both
 // go by the operation ID. A rejected write publishes nothing.
 export function createFinishJudgment(ports: {
   lifecycle: Pick<LifecycleManager, "commit">

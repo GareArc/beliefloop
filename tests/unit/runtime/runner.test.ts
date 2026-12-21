@@ -231,3 +231,17 @@ test("a storage that never answers cannot keep an attempt open", async () => {
   end.clock.advance(GRACE_MS)
   expect(await notEnded).toBe("committed")
 })
+
+test("only the Runner starts and ends a run, so an operation cannot record another budget or causes", async () => {
+  const { runner, eventsOf } = setUp()
+  const larger = { ...invocation, causes: ["forged"], budget: { ...invocation.budget, maxModelCalls: 99 } }
+  let runId = ""
+  await runner.run(invocation, async context => {
+    runId = context.runId
+    const started = context.trace.record({ name: TraceEventName.RunStarted, data: { invocation: larger } })
+    await expect(started).rejects.toMatchObject({ code: OperationErrorCode.Forbidden })
+    const ended = context.trace.record({ name: TraceEventName.RunEnded, data: { status: "completed", failure: null } })
+    await expect(ended).rejects.toMatchObject({ code: OperationErrorCode.Forbidden })
+  })
+  expect((await eventsOf(runId)).map(({ name }) => name)).toEqual([TraceEventName.RunStarted, TraceEventName.RunEnded])
+})
