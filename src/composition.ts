@@ -35,7 +35,7 @@ import { createInvestigation, type InvestigationLimits } from "./runtime/investi
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
-import { type Clock, systemClock, within } from "./shared/clock"
+import { type Clock, pause, systemClock, within } from "./shared/clock"
 import type { Config } from "./shared/config"
 import type { Log } from "./shared/log"
 
@@ -175,12 +175,17 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const platform: Platform = { clock, core, models, memory }
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
-  // Only `serve` syncs in the background, so each wait before an investigation also starts a sync. The wait stays the one
-  // bounded wait of M3: it ends when the index is there or when its time is up, whatever the sync does.
+  // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
+  // wait stays the one bounded wait of M3: it ends when the index is there or when its time is up, whatever the sync does.
   const syncingMonitor: ProjectionMonitor = {
-    waitFor(watermark, timeoutMs, signal) {
-      void projections.syncNow()
-      return memory.read.waitFor(watermark, timeoutMs, signal)
+    async waitFor(watermark, timeoutMs, signal) {
+      const waited = new AbortController()
+      void projections.syncUntil(waited.signal)
+      try {
+        return await memory.read.waitFor(watermark, timeoutMs, signal)
+      } finally {
+        waited.abort()
+      }
     },
   }
 
@@ -331,11 +336,16 @@ function maintainProjections(
   const trigger = createPeriodicTrigger(clock, projectionSyncMs, sync)
   let callOff = () => {}
   return {
-    // Resolves once a sync that began after this call has ended. One that was already running may have read the Commit Log
-    // before the commit that the caller waits for. It never rejects: a failure is logged like that of any other tick.
-    async syncNow(): Promise<void> {
+    // Syncs at once and again after every interval until `done` aborts, so that one failure does not leave a waiting run
+    // without an index. A sync that is already running may have read the Commit Log too early, so another one follows it.
+    // One that still runs at the end goes on, and later reads use what it brings. It never rejects: a failure is logged
+    // like that of any other tick.
+    async syncUntil(done: AbortSignal): Promise<void> {
       await running
-      await sync()
+      while (!done.aborted && !stopping.signal.aborted) {
+        await sync()
+        await pause(clock, projectionSyncMs, done)
+      }
     },
     // The first tick comes one interval after the start, so a process that is stopped at once has nothing to settle.
     start() {

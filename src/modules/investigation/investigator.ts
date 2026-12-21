@@ -1,4 +1,14 @@
-import { type Investigator, ModelPurpose, OperationErrorCode, type SeedResult } from "../../../contracts"
+import {
+  beliefKey,
+  type BeliefRef,
+  type Investigator,
+  ModelPurpose,
+  OperationErrorCode,
+  OutputType,
+  type SeedResult,
+  SeedStatus,
+  type SourceRef,
+} from "../../../contracts"
 import { tracedCall } from "../trace"
 import { type Answer, checkAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"
@@ -58,7 +68,12 @@ async function decide(session: Session, progress: Progress): Promise<Termination
   const opened = Math.min(5, Math.max(2, Math.round(15 / seeds.length)))
   for (const seed of seeds) await retrieval.search("initial", seed, [ownWords(session, seed)], opened)
   await makePlan(session)
-  for (const [seed, { queries }] of plan) if (queries.length > 0) await retrieval.search("plan", seed, queries, opened)
+  for (const seed of seeds) {
+    // An index that was not ready for the first search may be ready now.
+    const again = retrieval.isSearched(seed) ? [] : [ownWords(session, seed)]
+    const queries = [...again, ...(plan.get(seed)?.queries ?? [])]
+    if (queries.length > 0) await retrieval.search("plan", seed, queries, opened)
+  }
   try {
     const rejected = await judge(session, progress)
     if (rejected.size > 0) await repair(session, progress, rejected)
@@ -121,13 +136,23 @@ function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, 
   })
 }
 
+const idOf = (ref: BeliefRef | SourceRef) => ("belief_id" in ref ? beliefKey(ref) : `${ref.source_id} ${ref.locator ?? ""}`)
+
+// What the recorded result rests on or asks about. An unresolved one adopts nothing, whatever the model cited.
+function adoptedBy(result: SeedResult): Set<string> {
+  if (result.status === SeedStatus.Unresolved) return new Set()
+  const bases = [result.basis, ...result.outputs.map(output => (output.type === OutputType.Inferred ? output.draft.basis : output.basis))]
+  const targets = result.outputs.flatMap(output => (output.type === OutputType.Review && "ref" in output.intent.target ? [output.intent.target.ref] : []))
+  return new Set([...bases.flatMap(basis => [...(basis?.premise_refs ?? []), ...(basis?.source_refs ?? [])]), ...targets].map(idOf))
+}
+
 // What the Judgment itself does not hold: how each Seed's evidence was used, what limited it and why the run ended.
 async function recordOutcome(session: Session, progress: Progress, termination: Termination, results: SeedResult[]) {
   const { context, evidence, retrieval, limitations } = session
   const { rounds, limit, repaired, settled } = progress
   const seeds = evidence.seedKeys.map((key, index) => {
     const answer = settled.get(key)?.answer
-    const adopted = new Set(answer && [answer, ...answer.inferences, ...answer.questions].flatMap(statement => statement.evidence))
+    const adopted = adoptedBy(results[index]!)
     const setAside = new Map(answer?.set_aside.map(({ key, why }) => [key, why]))
     return {
       key,
@@ -137,7 +162,7 @@ async function recordOutcome(session: Session, progress: Progress, termination: 
       rationale: answer?.rationale ?? null,
       dropped: settled.get(key)?.dropped ?? [],
       evidence: evidence.accountFor(key).map(({ opened, ...found }) => {
-        if (adopted.has(found.key)) return { ...found, use: "adopted" }
+        if (adopted.has(idOf("belief" in found ? found.belief : found.source))) return { ...found, use: "adopted" }
         return { ...found, use: opened ? "omitted" : "not_opened", why: setAside.get(found.key) ?? null }
       }),
       limitations: retrieval.limitationsOf(key),

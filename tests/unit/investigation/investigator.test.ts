@@ -492,6 +492,16 @@ describe("capabilities", () => {
   })
 })
 
+test("an index that becomes ready during the run is searched again in the Seed's own words", async () => {
+  harness.simulated.unavailable = true
+  const steps = [
+    { output: () => ((harness.simulated.unavailable = false), { seeds: [] }) },
+    answering(messages => [seedAnswer("S1", { comparison: "explained", evidence: [keyOf(messages, EXCEPTION)] })]),
+  ]
+  const run = await harness.investigate([job], steps)
+  expect(run.results).toMatchObject([{ status: "covered", basis: { premise_refs: [exception] } }])
+})
+
 describe("tool calls", () => {
   test("each call gets a result, also one that cannot be served", async () => {
     const run = await harness.investigate([job, login], [

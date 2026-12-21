@@ -68,6 +68,10 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
 - If [Skeptic](architecture.md#optional-skeptic-policy) is enabled, test a valid board question, an unsupported claim, an unpaired create and an attempted notification. Reject invalid outputs before writing. A tick must drain without scheduling itself.
 
+**Status.** The Investigator is [implemented](../src/modules/investigation/index.ts); see [how it works](architecture.md#investigator). The Skeptic is not. Independent entry: `createInvestigator({ read, gateway })` with any `CognitiveRead` and `ModelGateway`. Fixtures: the [unit tests](../tests/unit/investigation/investigator.test.ts) with a scripted model, the [integration tests](../tests/integration/investigation.test.ts) with a simulated vendor, and `bun run investigate:demo` with the real model. Whether it finds the right things is decided by the cognitive evaluation, not by these.
+
+**T11 handoff (M4 → M7 → M6).** M4 never calls M6. Runtime publishes a recorded judgment through `ReviewDesk`, and `bindServices: () => ({ desk })` is all that M6 has to provide to switch investigations on in `serve`, `drain` and `investigate`. M6 receives a `ReviewPublication`: the judgment's TraceRef, the JudgmentRecord and its commit, or `null` if nothing was created. For each Review output it opens one Review at `(operationId, output)` with `reviewTarget(record, position, commit)` as the exact target and the question, reason and delivery as they stand; `evidenceOf(record, position)` gives the evidence. Publishing the same operation again must return the same Reviews. Several Seeds of one change can lead to similar questions, and nothing upstream removes them. `findByOperation` must answer for Trace. An answer comes back as a new commit of the Human Provider and becomes an ordinary Seed: nothing else has to notify M4.
+
 ## M5 Dream
 
 **Own** Deduplicator, Curator and Synthesizer strategies. Reuse the shared work unit, retrieval and mutation ports. No hard deletion or full-space audit. **C5, C7, C15.**

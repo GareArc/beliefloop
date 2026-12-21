@@ -47,10 +47,12 @@ type Answered = { outcome: Outcome; content: { [key: string]: JsonValue } }
 
 const Call = z.object({ seeds: z.array(z.string()).optional(), input: z.unknown().optional() }).loose()
 
-const rejected = (problem: string): Answered => ({
-  outcome: { status: "rejected", gained: false, hits: [], opened: [], reads: [], notes: [], problem },
+// "rejected" is a call that the model has to correct, "failed" one that the capability could not answer.
+const unanswered = (status: "rejected" | "failed", problem: string): Answered => ({
+  outcome: { status, gained: false, hits: [], opened: [], reads: [], notes: [], problem },
   content: { problem },
 })
+const rejected = (problem: string) => unanswered("rejected", problem)
 const clip = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)} [cut]` : text)
 
 // Takes the best hit of every query, then the second best, so that one noisy query cannot fill the pool.
@@ -196,13 +198,13 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     } catch (error) {
       context.signal.throwIfAborted()
       const code = error instanceof OperationError ? error.code : "defect"
+      // The message of an unexpected error can hold anything, so it goes no further.
       const why = error instanceof OperationError ? clip(error.message, NOTE_CHARS) : "It failed unexpectedly"
-      const problem = `This tool could not answer (${code}): ${why}`
       limit(seeds, [`${capability} could not answer (${code}).`])
-      return { ...rejected(problem), outcome: { ...rejected(problem).outcome, status: "failed" } }
+      return unanswered("failed", `This tool could not answer (${code}): ${why}`)
     }
-    const { hits, limitations: own, status, projection, checkpoint: _, coverage, ...details } = answer.result
-    const notes = notesOf([{ ...answer.result, limitations: own }])
+    const { hits, limitations: _, status, projection: __, checkpoint: ___, coverage, ...details } = answer.result
+    const notes = notesOf([answer.result])
     limit(seeds, notes)
     const keys = hits.map(hit => evidence.retrieve(hit, seeds))
     const presented = await present(keys, hits, seeds, OPENED_PER_CALL, notes, [answer.trace])

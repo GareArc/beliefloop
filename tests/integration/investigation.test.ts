@@ -57,7 +57,7 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}) }: O
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     {
       log: (event, fields = {}) => void logged.push({ event, fields }),
-      settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, limits: { ...DEFAULT_SETTINGS.limits, ...limits } },
+      settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, projectionSyncMs: 20, limits: { ...DEFAULT_SETTINGS.limits, ...limits } },
       modelConfig: simulatedModels(vendor.url),
       encoder,
       bindServices: platform => ({ desk, ...bind(platform) }),
@@ -265,6 +265,20 @@ test("an index that cannot be synchronized is logged and leaves an honest result
   // The run did not wait for the sync, which can fail a little later.
   while (!logged.some(({ event }) => event === "projection_sync_failed")) await Bun.sleep(5)
   expect(logged).toContainEqual({ event: "projection_sync_failed", fields: { code: "unavailable" } })
+})
+
+test("a sync that fails at first is tried again while the run still waits", async () => {
+  const encoder = new ControlledEncoder(encoderA())
+  encoder.failOn = /./
+  const { app, investigate, runsOf, logged } = await start({ encoder, limits: { projectionWaitMs: 20_000 } })
+  const { seeds } = await arrange(app)
+  vendor.reply(planned, nothing)
+  const run = investigate("manual-7", [seeds[0]])
+  while (!logged.some(({ event }) => event === "projection_sync_failed")) await Bun.sleep(5)
+  encoder.failOn = null
+  await run
+  const [calls] = await runsOf("manual-7")
+  expect(calls!.find(({ operation }) => operation === "projection.wait")!.output[0]).toMatchObject({ checkpoint: 2, status: "ready" })
 })
 
 test("a slow sync holds up neither the investigation nor the close, and nothing runs after it", async () => {
