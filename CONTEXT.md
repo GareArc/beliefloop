@@ -54,9 +54,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)
 
-**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; creates Inferred only, may propose Review content, and cannot Revise or Retire. (§6.3, §8.2)
+**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Revise or Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
 
-**Skeptic.** Optional M4 role sampling existing cognition for unresolved questions. Board-only, no independent knowledge expansion. See [policy](docs/architecture.md#optional-skeptic-policy).
+**Skeptic.** Optional M4 Harness, off by default. Samples existing Observed and Asserted Beliefs independently of new changes. May ask a grounded Board question or abstain. Any new Open Inferred Belief must be paired with a question targeting it. See [policy](docs/architecture.md#optional-skeptic-policy).
 
 **Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
 
@@ -76,7 +76,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches eligible external commit seeds. Internal writes synchronize projections, not unconditionally recurse.
 
-**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, exact Seed-to-Result validation before judgment recording, bounded wait, concurrency and retries; best-effort Dream scheduling. Does not own external trigger interpretation.
+**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, exact Seed-to-Result validation before judgment recording, bounded wait, concurrency and retries; best-effort Dream scheduling. Completes recorded M4 Judgments through Lifecycle and the Review Desk. Providers interpret external triggers.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 
