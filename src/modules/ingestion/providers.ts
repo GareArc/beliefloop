@@ -90,6 +90,8 @@ export const pullRequestPlan: ProviderPlan<z.output<typeof PullRequestSignal>> =
     }),
   interpretation: async () => ({
     kinds: [BeliefKind.Observed],
+    // One misquoted line must not cost every other fact of a large diff.
+    omitUngrounded: true,
     guidance:
       'This is a pull request diff. Inside a hunk, lines that start with "+" are added by the change, "-" removed, and " " unchanged context. Describe what the change adds, removes and modifies, and what the changed code and text do after the change, scoped to this pull request and its head revision. Name the file of each claim. Say that a line was removed only when the diff shows it removed. The diff shows only what its coverage names; other code is unknown.',
   }),

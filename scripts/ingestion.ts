@@ -11,7 +11,7 @@
 // Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
-import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, TraceEventName } from "../contracts"
+import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
 import { type Application, compose } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { createIngestion, type Ingestion } from "../src/modules/ingestion"
@@ -56,12 +56,20 @@ export function wireIngestion(app: Application, log: Log) {
       }),
     )
   }
+  // What became of every candidate that a Pull Request delivery extracted, or null if it recorded nothing.
+  async function groundingOf(operationId: Id): Promise<JsonValue> {
+    const events = await eventsOf(operationId)
+    const calls = events.filter(({ data }) => (data as { operation?: string }).operation === "ingestion.grounding")
+    const last = (calls.at(-1)?.data as { callId: string } | undefined)?.callId
+    const end = events.find(({ name, data }) => name === TraceEventName.CallEnded && (data as { callId: string }).callId === last)
+    return (end?.data as { output: JsonValue } | undefined)?.output ?? null
+  }
   // Every recorded event of one operation, for diagnosis outside git: it holds the model's raw answers.
   async function eventsOf(operationId: Id) {
     const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
     return runs.flatMap(run => run?.events ?? [])
   }
-  return { ingestion, usageOf, callsOf, eventsOf }
+  return { ingestion, usageOf, callsOf, groundingOf, eventsOf }
 }
 
 const parseTarget = (value: string) => {
@@ -127,11 +135,13 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
 if (import.meta.main) {
   const app = await compose(loadConfig(process.env), { log: logToConsole })
   try {
-    const { ingestion, usageOf, callsOf } = wireIngestion(app, logToConsole)
+    const { ingestion, usageOf, callsOf, groundingOf } = wireIngestion(app, logToConsole)
     const { taskId, result } = await deliver(ingestion, process.argv.slice(2))
     logToConsole("ingested", {
       taskId,
       result,
+      // Admitted does not mean complete: this names the candidates that were omitted.
+      grounding: await groundingOf(taskId).catch(() => null),
       calls: await callsOf(taskId).catch(() => null),
       usage: await usageOf(taskId).catch(() => null),
     })

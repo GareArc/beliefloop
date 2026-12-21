@@ -64,7 +64,7 @@ try {
 }
 
 async function evaluate(only: string[]): Promise<number> {
-  const { ingestion, usageOf, callsOf, eventsOf } = wireIngestion(app, () => {})
+  const { ingestion, usageOf, callsOf, groundingOf, eventsOf } = wireIngestion(app, () => {})
   const { samples } = (await Bun.file(new URL("samples.json", folder)).json()) as { samples: Sample[] }
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   const cases: { status: string }[] = []
@@ -94,10 +94,13 @@ async function evaluate(only: string[]): Promise<number> {
             }),
           )
         : []
+    // The stored Source holds the whole diff, whatever was omitted from its Beliefs.
+    const source = result.status === AdmissionStatus.Admitted ? await app.core.readSource(result.sources[0]!) : null
+    const sourcePreserved = source?.status === ReadStatus.Ok ? decode(source.value.bytes) === diff : null
     const { commit: _, ...status } = result as AdmissionResult & { commit?: unknown }
     cases.push({ ...status })
     const input = { files: filesOf(diff).length, lines: diff.split("\n").length - 1, bytes: Buffer.byteLength(diff) }
-    const report = { sample: sample.id, taskId, input, latencyMs, ...status, beliefs, calls: await callsOf(taskId), usage: await usageOf(taskId) }
+    const report = { sample: sample.id, taskId, input, latencyMs, ...status, sourcePreserved, grounding: await groundingOf(taskId), beliefs, calls: await callsOf(taskId), usage: await usageOf(taskId) }
     console.log(JSON.stringify(report, null, 2))
     if (flags.dump) await Bun.write(`${flags.dump}/${sample.id}-events.json`, JSON.stringify(await eventsOf(taskId), null, 2))
   }

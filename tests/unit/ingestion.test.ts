@@ -423,6 +423,159 @@ describe("pull request snapshots", () => {
   })
 })
 
+// A Belief that cannot be grounded costs itself, not the pull request.
+describe("partly grounded pull requests", () => {
+  const DIFF = [
+    "diff --git a/tests/test_access.py b/tests/test_access.py",
+    "--- a/tests/test_access.py",
+    "+++ b/tests/test_access.py",
+    "@@ -1 +1,4 @@",
+    " def test_binding():",
+    "+    assert mock_send.call_count == 2",
+    '+    assert binding == {"agent_id": "agent-1", "policy_id": "creator-policy"}',
+    "+    assert audited is True",
+    "",
+  ].join("\n")
+  const PR = { repository: "example-app", number: 7, headRevision: "def456", coverage: "The complete diff.", diff: DIFF }
+  const fact = (claim: string, lines: string, quote: string) => extracted({ kind: "observed", claim, evidence: [{ lines, quote }] })
+  const calls = fact("The test expects two calls", "L6", "assert mock_send.call_count == 2")
+  const audited = fact("The test expects an audit", "L8", "assert audited is True")
+  const policy = fact("The binding uses the creator policy", "L7", '"policy_id": "creator-policy"')
+  // As in Dify pull request 49059: the model writes the value in the wrong order, and keeps it after seeing the line.
+  const swapped = fact("The binding uses the policy creator", "L7", '"policy_id": "policy-creator"')
+  const invented = fact("The test expects three calls", "L6", "assert mock_send.call_count == 3")
+
+  async function deliver(...steps: ScriptedStep[]) {
+    const { core, ingestion, eventsOf } = setUp(steps)
+    const result = await ingestion.pullRequest.deliver(PR)
+    const events = await eventsOf(await ingestion.pullRequest.taskIdOf(PR))
+    const started = events.find(({ data }) => (data as any).operation === "ingestion.grounding")
+    const ended = events.find(({ name, data }) => name === "call.ended" && (data as any).callId === (started?.data as any)?.callId)
+    const claims = result.status === AdmissionStatus.Admitted ? (await beliefsOf(core, result)).map(({ claim }) => claim) : []
+    return { core, ingestion, result, claims, events, grounding: (ended?.data as any)?.output ?? null }
+  }
+  const nothingWritten = async (core: SimulatedCore) => expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+
+  test("when every candidate is grounded, all are admitted without a repair", async () => {
+    const { claims, grounding, events } = await deliver(answer(calls, policy, audited))
+    expect(claims).toHaveLength(3)
+    expect(grounding).toEqual({
+      repair: "none", candidates: 3, initiallyValid: 3, sentToRepair: 0, corrected: 0, withdrawn: 0, rejected: 0, accepted: 3, omitted: [],
+      note: "Every candidate is grounded.",
+    })
+    expect(operationsIn(events)).toEqual(["lifecycle.find_commit", "model.generate", "ingestion.grounding", "lifecycle.commit"])
+  })
+
+  test("a value that stays misquoted never enters cognition, and the independent Beliefs and the whole Source do", async () => {
+    const { core, result, claims, grounding, events } = await deliver(answer(calls, swapped, audited), corrected([2, swapped]))
+    expect(claims).toEqual(["The test expects two calls", "The test expects an audit"])
+    expect(grounding).toMatchObject({ repair: "grounding", candidates: 3, initiallyValid: 2, sentToRepair: 1, corrected: 0, withdrawn: 0, rejected: 1, accepted: 2 })
+    expect(grounding.omitted).toEqual([
+      { candidate: 2, outcome: "rejected", reasons: ["Belief 2, evidence L7: the quote is not one contiguous excerpt of those lines"] },
+    ])
+    expect(grounding.note).toContain("1 of 3 candidates were omitted, so the 2 accepted Beliefs are not a complete description")
+    expect(JSON.stringify((await core.snapshot()).heads)).not.toContain("policy creator")
+    const source = await core.readSource(admittedOf(result).sources[0]!)
+    expect(source.status === ReadStatus.Ok && new TextDecoder().decode(source.value.bytes)).toBe(DIFF)
+    // One repair, one commit, and the run itself succeeded.
+    expect(operationsIn(events)).toEqual(["lifecycle.find_commit", "model.generate", "model.generate", "ingestion.grounding", "lifecycle.commit"])
+    expect(events.at(-1)).toMatchObject({ name: "run.ended", data: { status: "completed" } })
+    expect((await core.snapshot()).watermark).toBe(1)
+  })
+
+  test("a repair that corrects everything admits everything", async () => {
+    const { claims, grounding } = await deliver(answer(calls, swapped), corrected([2, policy]))
+    expect(claims).toEqual(["The test expects two calls", "The binding uses the creator policy"])
+    expect(grounding).toMatchObject({ sentToRepair: 1, corrected: 1, withdrawn: 0, rejected: 0, accepted: 2, omitted: [] })
+  })
+
+  test("corrected, withdrawn and still invalid candidates are told apart by their first number", async () => {
+    const { core, claims, grounding } = await deliver(
+      answer(invented, calls, swapped, invented, audited),
+      corrected([4, swapped], [1, null], [3, policy]),
+    )
+    expect(claims).toEqual(["The test expects two calls", "The binding uses the creator policy", "The test expects an audit"])
+    expect(grounding).toMatchObject({ candidates: 5, initiallyValid: 2, sentToRepair: 3, corrected: 1, withdrawn: 1, rejected: 1, accepted: 3 })
+    expect(grounding.omitted).toEqual([
+      { candidate: 1, outcome: "withdrawn", reasons: [expect.stringContaining("Belief 1, evidence L6")] },
+      { candidate: 4, outcome: "rejected", reasons: [expect.stringContaining("Belief 4, evidence L7")] },
+    ])
+    expect((await core.snapshot()).watermark).toBe(1)
+  })
+
+  test("several misquoted Beliefs are each omitted", async () => {
+    const { claims, grounding } = await deliver(answer(swapped, calls, invented), corrected([1, swapped], [3, invented]))
+    expect(claims).toEqual(["The test expects two calls"])
+    expect(grounding).toMatchObject({ rejected: 2, accepted: 1 })
+  })
+
+  test("an answer to a schema repair is checked once more, and gets no second repair", async () => {
+    const { claims, grounding, events } = await deliver(answer(extracted({ kind: "inferred" })), answer(calls, swapped))
+    expect(claims).toEqual(["The test expects two calls"])
+    expect(grounding).toMatchObject({ repair: "schema", candidates: 2, initiallyValid: 1, sentToRepair: 0, corrected: 0, rejected: 1, accepted: 1 })
+    expect(operationsIn(events).filter(operation => operation === "model.generate")).toHaveLength(2)
+  })
+
+  test.each([
+    ["rejected", corrected([1, swapped], [2, invented]), { withdrawn: 0, rejected: 2 }],
+    ["withdrawn", corrected([1, null], [2, null]), { withdrawn: 2, rejected: 0 }],
+  ])("when every candidate is %s the delivery fails instead of looking empty", async (_, repair, counts) => {
+    const { core, result, grounding } = await deliver(answer(swapped, invented), repair)
+    expect(result).toMatchObject({
+      status: AdmissionStatus.Failed,
+      failure: { code: OperationErrorCode.MalformedOutput, message: expect.stringContaining("None of the 2 extracted Beliefs is grounded") },
+    })
+    expect(grounding).toMatchObject({ candidates: 2, accepted: 0, ...counts })
+    await nothingWritten(core)
+  })
+
+  test("an extraction without candidates is a legitimate empty result", async () => {
+    const { core, result, grounding } = await deliver(answer())
+    expect(result).toEqual({ status: AdmissionStatus.Empty })
+    expect(grounding).toMatchObject({ candidates: 0, accepted: 0, omitted: [] })
+    await nothingWritten(core)
+  })
+
+  test.each<[string, ScriptedStep[], OperationErrorCode]>([
+    ["a cut-off extraction", [{ error: OperationErrorCode.TruncatedOutput }], OperationErrorCode.TruncatedOutput],
+    ["a cut-off repair", [answer(calls, swapped), { error: OperationErrorCode.TruncatedOutput }], OperationErrorCode.TruncatedOutput],
+    ["a repair lost in transport", [answer(calls, swapped), { error: OperationErrorCode.Unavailable }], OperationErrorCode.Unavailable],
+    ["a repair that the schema rejects", [answer(calls, swapped), { output: { corrections: [{ belief: 2 }] } } as ScriptedStep], OperationErrorCode.MalformedOutput],
+    ["a repair that leaves a candidate out", [answer(calls, swapped, invented), corrected([2, policy])], OperationErrorCode.MalformedOutput],
+    ["a repair that answers a candidate twice", [answer(calls, swapped), corrected([2, policy], [2, null])], OperationErrorCode.MalformedOutput],
+    ["a repair of another candidate", [answer(calls, swapped), corrected([1, calls])], OperationErrorCode.MalformedOutput],
+    ["a schema that stays invalid", [answer(extracted({ kind: "inferred" })), answer(extracted({ kind: "inferred" }))], OperationErrorCode.MalformedOutput],
+  ])("%s fails the whole delivery and is never a partial success", async (_, steps, code) => {
+    const { core, result, grounding } = await deliver(...steps)
+    expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code } })
+    expect(grounding).toBeNull()
+    await nothingWritten(core)
+  })
+
+  test("a redelivery recovers the partial commit without a call and does not add what was omitted", async () => {
+    const { core, ingestion, result } = await deliver(answer(calls, swapped), corrected([2, swapped]), answer(calls, policy))
+    expect(await ingestion.pullRequest.deliver(PR)).toEqual(result)
+    expect((await core.snapshot()).heads).toHaveLength(1)
+    expect((await core.snapshot()).watermark).toBe(1)
+  })
+
+  test("Text and Human Providers still fail as a whole, and record no partial result", async () => {
+    const wrong = extracted({ evidence: [{ lines: "L1", quote: "Exports are written as XML." }] })
+    const text = setUp([answer(extracted(), wrong), corrected([2, wrong])])
+    expect((await text.ingestion.text.deliver(DOC)).status).toBe(AdmissionStatus.Failed)
+    expect(operationsIn(await text.eventsOf(await text.ingestion.text.taskIdOf(DOC)))).not.toContain("ingestion.grounding")
+    await nothingWritten(text.core)
+
+    const author = { kind: ActorKind.Human, id: "ana" }
+    const signal = { submissionId: "teach-strict", author, turns: [{ speaker: author, text: "Exports are CSV.\nReports are PDF." }] }
+    const said = (claim: string, quote: string) => extracted({ claim, evidence: [{ lines: "L5-L6", quote }] })
+    const human = setUp([answer(said("Exports are CSV", "Exports are CSV."), said("Reports are XML", "Reports are XML.")), corrected([2, said("Reports are XML", "Reports are XML.")])])
+    expect((await human.ingestion.human.deliver(signal)).status).toBe(AdmissionStatus.Failed)
+    expect(operationsIn(await human.eventsOf(humanTaskIdOf("teach-strict")))).not.toContain("ingestion.grounding")
+    await nothingWritten(human.core)
+  })
+})
+
 describe("human signals", () => {
   const DANA = { kind: ActorKind.Human, id: "dana" }
   const INVESTIGATOR = { kind: ActorKind.Investigator, id: "investigator" }

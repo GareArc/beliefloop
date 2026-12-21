@@ -7,7 +7,7 @@ import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trac
 import { createTraceReader } from "../../src/modules/trace"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { RecordingReviewDesk } from "../doubles/interaction"
-import { answer, extracted, ingestionHarness, type Lifecycle, operationsIn } from "../ingestion-harness"
+import { answer, corrected, extracted, ingestionHarness, type Lifecycle, operationsIn } from "../ingestion-harness"
 import { contentsOf, createStoredCore, emptyBeliefSpace } from "./canonical"
 import { createMigratedDatabase } from "./support"
 
@@ -75,6 +75,44 @@ test("one and several drafts are admitted atomically with their capture, and Tra
     "model.generate",
     "lifecycle.commit",
   ])
+})
+
+test("a pull request with a Belief that stays misquoted commits the rest and its whole Source at once, or nothing", async () => {
+  const diff = [
+    "diff --git a/a.py b/a.py",
+    "--- a/a.py",
+    "+++ b/a.py",
+    "@@ -0,0 +1,2 @@",
+    '+binding = {"policy_id": "creator-policy"}',
+    "+audited = True",
+    "",
+  ].join("\n")
+  const signal = { repository: "example-app", number: 7, headRevision: "def456", coverage: "The complete diff.", diff }
+  const audited = extracted({ kind: "observed", claim: "audited is True", evidence: [{ lines: "L6", quote: "audited = True" }] })
+  const swapped = extracted({ kind: "observed", claim: "The policy is policy-creator", evidence: [{ lines: "L5", quote: '"policy_id": "policy-creator"' }] })
+  const extraction = [answer(audited, swapped), corrected([2, swapped])]
+  const before = await contents()
+  let down = true
+  const unavailable = () => Promise.reject(new OperationError(OperationErrorCode.Unavailable, "Simulated outage"))
+  const { ingestion, eventsOf } = setUp([...extraction, ...extraction], core => ({
+    ...core,
+    commit: (batch, context) => (down ? unavailable() : core.commit(batch, context)),
+  }))
+
+  expect(await ingestion.pullRequest.deliver(signal)).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.Unavailable } })
+  expect(await contents()).toEqual(before)
+
+  down = false
+  const admitted = admittedOf(await ingestion.pullRequest.deliver(signal))
+  const after = await contents()
+  expect([after.commits!.length, after.sources!.length, after.belief_revisions!.length]).toEqual([1, 1, 1])
+  expect(JSON.stringify(after.belief_revisions)).not.toContain("policy-creator")
+  const events = await eventsOf(admitted.commit.operation_id)
+  expect(JSON.stringify(events)).toContain("1 of 2 candidates were omitted")
+
+  // The script is used up, so a replay that asked the model would fail.
+  expect(await ingestion.pullRequest.deliver(signal)).toEqual(admitted)
+  expect(await contents()).toEqual(after)
 })
 
 test("a duplicate delivery commits once, and changed upstream content is a distinct snapshot", async () => {

@@ -41,6 +41,9 @@ export type Interpretation = {
   lines?: LineRule[]
   // Every Belief must cite at least one line in this range, such as the latest turn of a conversation.
   mustCite?: { start: number; end: number; what: string }
+  // What a Belief that still fails the grounding check after the one repair costs. Unless this is set, it fails the
+  // whole delivery. If it is set, only that Belief is omitted, and Trace names it with its reasons.
+  omitUngrounded?: boolean
 }
 
 const INSTRUCTIONS = `You turn one captured source into atomic Beliefs that describe it faithfully. A Belief is one claim about one subject, along one aspect, within an explicit scope.
@@ -176,18 +179,20 @@ export function findGroundingProblems(
   rules: LineRule[] = lines.map(() => ({ citable: true })),
   mustCite?: Interpretation["mustCite"],
 ): string[] {
-  return [...groundingProblemsByBelief(extraction, lines, rules, mustCite).values()].flat()
+  return [...groundingProblemsByBelief(extraction.beliefs, lines, rules, mustCite).values()].flat()
 }
 
-// The problems of each Belief that has any, by its position in the answer.
+// The problems of each Belief that has any, by its position in the first complete answer. A withdrawn one is null.
 function groundingProblemsByBelief(
-  extraction: Extraction,
+  beliefs: (Extraction["beliefs"][number] | null)[],
   lines: string[],
   rules: LineRule[] = lines.map(() => ({ citable: true })),
   mustCite?: Interpretation["mustCite"],
 ): Map<number, string[]> {
   const found = new Map<number, string[]>()
-  for (const [index, { evidence }] of extraction.beliefs.entries()) {
+  for (const [index, belief] of beliefs.entries()) {
+    if (!belief) continue
+    const { evidence } = belief
     const problems: string[] = []
     let cites = false
     for (const { lines: locator, quote } of evidence) {
@@ -271,19 +276,44 @@ async function recordSaturation(context: ExecutionContext, extracted: number): P
   await tracedCall(context.trace, "ingestion.extraction_limit", { limit: MAX_BELIEFS, extracted }, async () => ({ saturated: true, warning }))
 }
 
+// The trace says what became of every candidate, so that an admitted delivery does not read as a complete description.
+// `candidate` is the Belief's number in the first complete answer, as the problems name it.
+type Grounding = {
+  // What the one repair call was for, if there was one. A repair of the schema replaces the whole answer.
+  repair: "none" | "schema" | "grounding"
+  candidates: number
+  initiallyValid: number
+  sentToRepair: number
+  corrected: number
+  withdrawn: number
+  rejected: number
+  accepted: number
+  omitted: { candidate: number; outcome: "withdrawn" | "rejected"; reasons: string[] }[]
+}
+
+async function recordGrounding(context: ExecutionContext, grounding: Grounding): Promise<void> {
+  const { candidates, accepted, omitted } = grounding
+  const note =
+    omitted.length === 0
+      ? "Every candidate is grounded."
+      : `${omitted.length} of ${candidates} candidates were omitted, so the ${accepted} accepted Beliefs are not a complete description of the capture. A redelivery of an admitted capture recovers the same commit and does not add them.`
+  await tracedCall(context.trace, "ingestion.grounding", { candidates }, async () => ({ ...grounding, note }))
+}
+
 const isRepairable = (error: unknown) => error instanceof OperationError && error.code === OperationErrorCode.MalformedOutput
 
 // One schema-constrained call. An answer that the schema rejects gets one call for a whole new answer. An answer that
 // cites lines or text that the capture does not have gets one call that corrects or withdraws only the Beliefs with a
 // problem, shown the numbered lines around them; the other Beliefs stay exactly as they were. A refusal or a cut-off
-// answer is never repaired, and nothing is written after a failed repair.
+// answer is never repaired. A repair that is itself malformed, incomplete or cut off always fails the delivery. A Belief
+// that is still not grounded after a complete repair fails it too, unless the Provider omits such Beliefs.
 export async function interpret(
   gateway: ModelGateway,
   interpretation: Interpretation,
   context: ExecutionContext,
   maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
 ): Promise<BeliefDraft[]> {
-  const { capture, kinds, mustCite } = interpretation
+  const { capture, kinds, mustCite, omitUngrounded = false } = interpretation
   if (!capture.source.media_type.startsWith("text/")) {
     throw new OperationError(OperationErrorCode.UnsupportedCapability, "Only text captures can be interpreted")
   }
@@ -302,59 +332,84 @@ export async function interpret(
     if (result.type !== "output") throw new OperationError(OperationErrorCode.MalformedOutput, "The model asked for a tool")
     return result.output
   }
-  const problemsOf = (extraction: Extraction) => groundingProblemsByBelief(extraction, lines, rules, mustCite)
-  const failed = (problems: string[]) =>
-    new OperationError(
-      OperationErrorCode.MalformedOutput,
-      `The extraction cited ${problems.length} lines or quotes that the capture does not have: ${problems.slice(0, 5).join("; ")}`,
-    )
-  const toDrafts = async (extraction: Extraction) => {
-    if (extraction.beliefs.length >= MAX_BELIEFS) await recordSaturation(context, extraction.beliefs.length)
-    return extraction.beliefs.map(belief => toDraft(belief, capture.source.id))
-  }
+  type Candidate = Extraction["beliefs"][number] | null
+  const problemsOf = (candidates: Candidate[]) => groundingProblemsByBelief(candidates, lines, rules, mustCite)
 
-  let first: Extraction
+  // One complete answer that the schema accepts, or the delivery fails.
+  let first: Candidate[]
+  let repaired = false
   try {
-    first = await ask(Extraction(kinds), [question], ModelPurpose.Judgment)
+    first = (await ask(Extraction(kinds), [question], ModelPurpose.Judgment)).beliefs
   } catch (error) {
     if (!isRepairable(error)) throw error
     const again: ModelMessage = { role: "user", content: `An earlier answer did not match the output schema. ${AGAIN}` }
-    const whole = await ask(Extraction(kinds), [question, again], ModelPurpose.Repair)
-    const problems = [...problemsOf(whole).values()].flat()
-    if (problems.length > 0) throw failed(problems)
-    return toDrafts(whole)
+    first = (await ask(Extraction(kinds), [question, again], ModelPurpose.Repair)).beliefs
+    repaired = true
   }
-  const found = problemsOf(first)
-  if (found.size === 0) return toDrafts(first)
 
-  const numbers = [...found.keys()].map(index => index + 1)
-  const problems = [...found.values()].flat()
-  const correct: ModelMessage = {
-    role: "user",
-    content: [
-      `That answer has these problems:\n- ${problems.join("\n- ")}`,
-      `The lines around them read:\n${excerptsFor(problems, lines)}`,
-      `Correct only Beliefs ${numbers.join(", ")}. Answer with one entry per Belief, by its number: the corrected Belief as "replacement", or null if the source does not support it. The other Beliefs stay as they are. ${AGAIN}`,
-    ].join("\n\n"),
+  const found = problemsOf(first)
+  let candidates = first
+  if (found.size > 0 && !repaired) {
+    const numbers = [...found.keys()].map(index => index + 1)
+    const problems = [...found.values()].flat()
+    const correct: ModelMessage = {
+      role: "user",
+      content: [
+        `That answer has these problems:\n- ${problems.join("\n- ")}`,
+        `The lines around them read:\n${excerptsFor(problems, lines)}`,
+        `Correct only Beliefs ${numbers.join(", ")}. Answer with one entry per Belief, by its number: the corrected Belief as "replacement", or null if the source does not support it. The other Beliefs stay as they are. ${AGAIN}`,
+      ].join("\n\n"),
+    }
+    const assistant: ModelMessage = { role: "assistant", content: JSON.stringify({ beliefs: first }), toolCalls: [] }
+    const { corrections } = await ask(Corrections(kinds), [question, assistant, correct], ModelPurpose.Repair)
+    const answered = corrections.map(({ belief }) => belief).sort((a, b) => a - b)
+    if (JSON.stringify(answered) !== JSON.stringify(numbers)) {
+      throw new OperationError(
+        OperationErrorCode.MalformedOutput,
+        `The repair answered Beliefs ${answered.join(", ") || "none"} instead of ${numbers.join(", ")}`,
+      )
+    }
+    const replacements = new Map(corrections.map(({ belief, replacement }) => [belief - 1, replacement]))
+    candidates = first.map((belief, index) => (replacements.has(index) ? replacements.get(index)! : belief))
   }
-  const assistant: ModelMessage = { role: "assistant", content: JSON.stringify(first), toolCalls: [] }
-  const { corrections } = await ask(Corrections(kinds), [question, assistant, correct], ModelPurpose.Repair)
-  const answered = corrections.map(({ belief }) => belief).sort((a, b) => a - b)
-  if (JSON.stringify(answered) !== JSON.stringify(numbers)) {
+
+  const remaining = problemsOf(candidates)
+  if (remaining.size > 0 && !omitUngrounded) {
+    const problems = [...remaining.values()].flat()
     throw new OperationError(
       OperationErrorCode.MalformedOutput,
-      `The repair answered Beliefs ${answered.join(", ") || "none"} instead of ${numbers.join(", ")}`,
+      `The extraction cited ${problems.length} lines or quotes that the capture does not have: ${problems.slice(0, 5).join("; ")}`,
     )
   }
-  const replacements = new Map(corrections.map(({ belief, replacement }) => [belief - 1, replacement]))
-  const merged: Extraction = {
-    beliefs: first.beliefs.flatMap((belief, index) => {
-      if (!replacements.has(index)) return [belief]
-      const replacement = replacements.get(index)
-      return replacement ? [replacement] : []
-    }),
+  const accepted = candidates.filter((belief, index) => belief !== null && !remaining.has(index)) as NonNullable<Candidate>[]
+  if (omitUngrounded) {
+    const omitted = candidates.flatMap((belief, index): Grounding["omitted"] => {
+      if (belief === null) return [{ candidate: index + 1, outcome: "withdrawn", reasons: found.get(index)! }]
+      return remaining.has(index) ? [{ candidate: index + 1, outcome: "rejected", reasons: remaining.get(index)! }] : []
+    })
+    const withdrawn = omitted.filter(({ outcome }) => outcome === "withdrawn").length
+    const sentToRepair = repaired ? 0 : found.size
+    await recordGrounding(context, {
+      repair: repaired ? "schema" : found.size > 0 ? "grounding" : "none",
+      candidates: first.length,
+      initiallyValid: first.length - found.size,
+      sentToRepair,
+      corrected: repaired ? 0 : sentToRepair - omitted.length,
+      withdrawn,
+      rejected: omitted.length - withdrawn,
+      accepted: accepted.length,
+      omitted,
+    })
+    // An empty answer is a legitimate empty result. An answer whose every claim was refused is a failed extraction.
+    if (first.length > 0 && accepted.length === 0) {
+      const reasons = omitted.flatMap(({ reasons }) => reasons).slice(0, 5)
+      throw new OperationError(
+        OperationErrorCode.MalformedOutput,
+        `None of the ${first.length} extracted Beliefs is grounded in the capture: ${reasons.join("; ")}`,
+      )
+    }
+    if (problemsOf(accepted).size > 0) throw new Error("An accepted Belief is not grounded")
   }
-  const remaining = [...problemsOf(merged).values()].flat()
-  if (remaining.length > 0) throw failed(remaining)
-  return toDrafts(merged)
+  if (first.length >= MAX_BELIEFS) await recordSaturation(context, first.length)
+  return accepted.map(belief => toDraft(belief, capture.source.id))
 }
