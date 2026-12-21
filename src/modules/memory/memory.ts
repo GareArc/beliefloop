@@ -3,7 +3,7 @@ import type { Clock } from "../../shared/clock"
 import { CLUSTER_CAPABILITY, createClusters } from "./clusters"
 import { createHybridProjection, NEIGHBORS_CAPABILITY } from "./hybrid"
 import { createCognitiveInterface } from "./interface"
-import type { ProjectionStore } from "./ports"
+import type { CommunityDetection, ProjectionStore } from "./ports"
 import { createProjectionSync } from "./sync"
 
 export type MemoryPorts = {
@@ -14,13 +14,15 @@ export type MemoryPorts = {
   priorEncoders?: EmbeddingModel[]
   pageSize?: number
   clock?: Clock
+  // Only for the Louvain method of cluster membership.
+  communities?: CommunityDetection
 }
 
 // M3 as the application composes it: one hybrid projection behind the Cognitive Interface, optional cluster membership
 // with its own checkpoint, and the sync that keeps the index in step with the Commit Log.
-export function createMemory({ canonical, store, encoder, priorEncoders, pageSize, clock }: MemoryPorts) {
+export function createMemory({ canonical, store, encoder, priorEncoders, pageSize, clock, communities }: MemoryPorts) {
   const hybrid = createHybridProjection({ store, encoder, priorEncoders, feed: canonical })
-  const clusters = createClusters(store)
+  const clusters = createClusters(store, communities)
   const read = createCognitiveInterface({
     canonical,
     projections: [hybrid.projection],

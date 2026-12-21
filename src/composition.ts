@@ -11,9 +11,11 @@ import {
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
+  ProjectionStatus,
   ReadStatus,
   type ReviewDesk,
 } from "../contracts"
+import { louvainCommunities } from "./infrastructure/graph/louvain"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
@@ -143,6 +145,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     store: createProjectionStore(database),
     encoder: options.encoder ?? models.embedding,
     clock,
+    communities: louvainCommunities,
   })
   const platform: Platform = { clock, core, models, memory }
   const projections = maintainProjections(memory, clock, log, settings)
@@ -228,12 +231,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   }
 }
 
-// Catches the projection up on every tick and recomputes clusters at most every `clusterMs`. A failure is logged with
-// its code only and retried on the next tick. The checkpoint never passes a commit that failed.
+// Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A
+// failure is logged with its code only, once per run of failures, and retried on the next tick. The checkpoint never
+// passes a commit that failed.
 function maintainProjections(memory: Memory, clock: Clock, log: Log, { projectionSyncMs, clusterMs }: Settings) {
   let stopping = new AbortController()
   let clusteredAt = -Infinity
   let failing: string | null = null
+  let clusterFailing: string | null = null
   const tick = async () => {
     try {
       const report = await memory.sync.catchUp({ signal: stopping.signal })
@@ -246,8 +251,16 @@ function maintainProjections(memory: Memory, clock: Clock, log: Log, { projectio
       failing = code
     }
     if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return
-    clusteredAt = clock.now().getTime()
-    await memory.clusters.refresh().catch(error => log("cluster_refresh_failed", { code: toFailure(error).code }))
+    const started = clock.now().getTime()
+    try {
+      // Until something is published, the next tick tries again, so membership is ready soon after the first activation.
+      if ((await memory.clusters.refresh()).status === ProjectionStatus.Ready) clusteredAt = started
+      clusterFailing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      if (clusterFailing !== code && !stopping.signal.aborted) log("cluster_refresh_failed", { code })
+      clusterFailing = code
+    }
   }
   const trigger = createPeriodicTrigger(clock, projectionSyncMs, tick)
   let callOff = () => {}

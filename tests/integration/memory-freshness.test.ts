@@ -1,6 +1,8 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import {
   ActorKind,
+  beliefKey,
+  MutationType,
   OperationError,
   OperationErrorCode,
   ProjectionStatus,
@@ -9,10 +11,12 @@ import {
   SearchResult,
   TraceEventName,
 } from "../../contracts"
-import { createCognitiveInterface, createHybridProjection, type ProjectionStore } from "../../src/modules/memory"
+import { louvainCommunities } from "../../src/infrastructure/graph/louvain"
+import { ClusterMethod, createCognitiveInterface, createHybridProjection, createMemory, type ProjectionStore } from "../../src/modules/memory"
+import { draft, prepared } from "../contract/examples"
 import { createTraceRecorder, traceReads } from "../../src/modules/trace"
 import { createMemoryTraceStore } from "../contract/memory-trace-store"
-import { arrangeMemory, commitUntil, ControlledEncoder, encoderA, LaggingProjection, observe } from "./memory-support"
+import { admit, arrangeMemory, commit, commitUntil, ControlledEncoder, encoderA, LaggingProjection, observe } from "./memory-support"
 
 setDefaultTimeout(60_000)
 
@@ -198,3 +202,62 @@ test("search and neighbors report the snapshot read after a concurrent sync", as
   expect(neighbors).toMatchObject({ checkpoint: 3, coverage: expect.stringContaining("through 3,") })
   expect(neighbors.limitations.join(" ")).not.toContain("commits after")
 })
+
+test.each([ClusterMethod.Components, ClusterMethod.Louvain])(
+  "%s: while clusters lag a revision, labels and expansion stay with the exact revision, and a failed refresh blocks no search",
+  async method => {
+    arranged = await arrangeMemory()
+    const { core, memory, store } = arranged
+    const capture = prepared("S-shared", "Exports run nightly.\nReports run weekly.\n")
+    const basis = { source_refs: [{ source_id: "S-shared" }], premise_refs: [], reason: "Read from the capture" }
+    const { changes } = await admit(core, "op-shared", capture, [
+      draft({ subject: "Exports", claim: "Exports run nightly", basis }),
+      draft({ subject: "Reports", claim: "Reports run weekly", basis }),
+    ])
+    const [exports, reports] = [changes[0]!.after, changes[1]!.after]
+    const inferred = (claim: string) =>
+      draft({ kind: "inferred", subject: "Exports", claim, basis: { source_refs: [], premise_refs: [exports], reason: "Follows from the export" } })
+    const created = await commit(core, "infer", ActorKind.Dream, [{ type: MutationType.Create, draft: inferred("Exports finish before reports") }])
+    const old = created.changes[0]!.after
+    await memory.sync.catchUp()
+    expect(await memory.clusters.refresh({ method })).toMatchObject({ checkpoint: 2, status: ProjectionStatus.Ready })
+    const siblings = [exports, reports]
+
+    const revised = await commit(core, "revise", ActorKind.Dream, [
+      { type: MutationType.Revise, target: old, draft: inferred("Exports run hourly before reports") },
+    ])
+    const next = revised.changes[0]!.after
+    await memory.sync.catchUp()
+    // The clusters stay at commit 2 and know only the old revision.
+    const lagging = await memory.read.search({ text: "Exports run hourly before reports" }, OUTSIDE)
+    expect(lagging.hits).toContainEqual(next)
+    const cluster = lagging.contributions.find(({ projection }) => projection === "memory.cluster")!
+    expect(cluster.limitations).toContain("memory.cluster is at commit 2, behind the searched index at 3.")
+    expect((cluster.native_context as { labels: { ref: string }[] }).labels.map(label => label.ref)).not.toContain(beliefKey(next))
+    expect(await memory.read.invoke("memory.cluster", { ref: next }, OUTSIDE)).toMatchObject({
+      checkpoint: 2,
+      hits: [],
+      native_context: { method, cluster: null },
+    })
+    const fromOld = await memory.read.invoke("memory.cluster", { ref: old }, OUTSIDE)
+    expect(fromOld.hits).toEqual(expect.arrayContaining(siblings))
+    expect(fromOld.hits).toHaveLength(2)
+
+    // Cluster membership that cannot be computed blocks no search: the index answers at 3 and the clusters say why not.
+    const failing = (): never => {
+      throw new OperationError(OperationErrorCode.Unavailable, "The database did not answer in time")
+    }
+    const unclustered = createMemory({ canonical: core, store: { ...store, graph: failing }, encoder: encoderA(), communities: louvainCommunities })
+    expect((await unclustered.clusters.refresh({ method }).catch(error => error)).code).toBe(OperationErrorCode.Unavailable)
+    const searched = await unclustered.read.search({ text: "Exports run hourly" }, OUTSIDE)
+    expect(searched.hits).toContainEqual(next)
+    expect(searched.contributions.map(({ projection, checkpoint, status }) => [projection, checkpoint, status])).toEqual([
+      ["memory.hybrid", 3, ProjectionStatus.Ready],
+      ["memory.cluster", 0, ProjectionStatus.NotReady],
+    ])
+
+    expect(await memory.clusters.refresh({ method })).toMatchObject({ checkpoint: 3 })
+    expect((await memory.read.invoke("memory.cluster", { ref: next }, OUTSIDE)).hits).toEqual(expect.arrayContaining(siblings))
+    expect(await memory.read.invoke("memory.cluster", { ref: old }, OUTSIDE)).toMatchObject({ hits: [], native_context: { cluster: null } })
+  },
+)

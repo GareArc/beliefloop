@@ -9,7 +9,11 @@ import { exactText, jsonb } from "../columns"
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType: () => "real[]",
   toDriver: value => `{${value.join(",")}}`,
-  fromDriver: value => (Array.isArray(value) ? value.map(Number) : JSON.parse(`[${String(value).slice(1, -1)}]`)),
+  // Bun's driver returns a real[] as a Float32Array; text is the fallback of other drivers.
+  fromDriver: value => {
+    if (Array.isArray(value) || ArrayBuffer.isView(value)) return Array.from(value as ArrayLike<number>, Number)
+    return JSON.parse(`[${String(value).slice(1, -1)}]`)
+  },
 })
 
 // M3's derived index. Nothing here is canonical: it can be dropped and rebuilt from the Commit Log at any time.

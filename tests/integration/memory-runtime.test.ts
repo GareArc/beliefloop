@@ -12,7 +12,7 @@ import { type Application, compose, DEFAULT_SETTINGS } from "../../src/compositi
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { traceReads } from "../../src/modules/trace"
 import { RecordingReviewDesk } from "../doubles/interaction"
-import { commitUntil, encoderA, observe } from "./memory-support"
+import { commitUntil, ControlledEncoder, encoderA, observe } from "./memory-support"
 import { createEmptyDatabase } from "./support"
 
 setDefaultTimeout(60_000)
@@ -78,4 +78,31 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
   const search = SearchResult.parse(recorded.find(call => call.operation === "read.search")!.output)
   expect(search.contributions[0]).toMatchObject({ projection: "memory.hybrid", checkpoint: 99 })
   expect(search.contributions[0]!.limitations).toContain("The Belief Space has commits after 99 that this index does not cover yet.")
+})
+
+test("cluster membership is published on the first tick that has an index, not one cluster interval later", async () => {
+  const database = await createEmptyDatabase()
+  drop = database.drop
+  const encoder = new ControlledEncoder(encoderA())
+  const settings = { ...DEFAULT_SETTINGS, projectionSyncMs: 20, clusterMs: 60_000 }
+  const logged: string[] = []
+  app = await compose(
+    { databaseUrl: database.url, host: "127.0.0.1", port: 0 },
+    { log: event => void logged.push(event), settings, encoder },
+  )
+  await observe(app.core, "first", { claim: "Exports run nightly" })
+  // The first ticks cannot build an index, so they publish no membership.
+  encoder.failOn = /./
+  app.projections.start()
+  const until = async (done: () => boolean) => {
+    const deadline = performance.now() + 5_000
+    while (!done() && performance.now() < deadline) await Bun.sleep(10)
+    return done()
+  }
+  expect(await until(() => logged.includes("projection_sync_failed"))).toBe(true)
+  await Bun.sleep(100)
+  expect(app.memory.clusters.progress().status).toBe("not_ready")
+  encoder.failOn = null
+  expect(await until(() => app!.memory.clusters.progress().status === "ready")).toBe(true)
+  expect(app.memory.clusters.progress()).toEqual({ projection: "memory.cluster", checkpoint: 1, status: "ready" })
 })
