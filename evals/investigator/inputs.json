@@ -1,0 +1,39 @@
+{
+  "note": "Synthetic. Every product, organization, file and person is invented. This file is what the system may see: it holds no expected result. `background` marks what is also known in the scenarios of the other domains.",
+  "captures": [
+    { "id": "F-1", "domain": "publishing", "kind": "teach", "submission": "note-0411", "author": "product-owner", "text": "$both-editions" },
+
+    { "id": "R-1", "domain": "refunds", "background": true, "kind": "text", "location": "tallow-handbook/refunds.md", "version": "2026-01", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Refunds", "", "A refund goes back to the card or account that paid for the order.", "One colleague can approve a refund of up to 200 crowns alone.", "A second colleague confirms every refund above 200 crowns."] },
+    { "id": "R-2", "domain": "refunds", "background": true, "kind": "text", "location": "tallow/src/web-desk/refund.ts", "version": "tl-31c0", "media_type": "text/x-typescript", "coverage": "The refundFromWebDesk function only.",
+      "lines": ["export async function refundFromWebDesk(order: Order, amount: Crowns, colleague: Colleague) {", "  if (amount > 200) {", "    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })", "  }", "  return payments.refund(order.id, amount)", "}"] },
+    { "id": "F-2", "domain": "refunds", "kind": "teach", "submission": "note-0427", "author": "head-of-support", "text": "At the phone desk, one colleague can approve a refund of up to 500 crowns alone, because every call is recorded." },
+    { "id": "R-3", "domain": "refunds", "kind": "pull_request", "repository": "tallow", "number": 87, "head_revision": "tl-6b12", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/src/phone-desk/refund.ts b/src/phone-desk/refund.ts", "new file mode 100644", "--- /dev/null", "+++ b/src/phone-desk/refund.ts", "@@ -0,0 +1,6 @@", "+export async function refundFromPhoneDesk(order: Order, amount: Crowns, colleague: Colleague) {", "+  if (amount > 500) {", "+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })", "+  }", "+  return payments.refund(order.id, amount)", "+}"] },
+    { "id": "R-4", "domain": "refunds", "kind": "pull_request", "repository": "tallow", "number": 93, "head_revision": "tl-7e08", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/src/market-stall/refund.ts b/src/market-stall/refund.ts", "new file mode 100644", "--- /dev/null", "+++ b/src/market-stall/refund.ts", "@@ -0,0 +1,6 @@", "+export async function refundAtMarketStall(order: Order, amount: Crowns, colleague: Colleague) {", "+  if (amount > 500) {", "+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })", "+  }", "+  return payments.refund(order.id, amount)", "+}"] },
+
+    { "id": "L-1", "domain": "lending", "background": true, "kind": "text", "location": "fernhill-library/guide/lending.md", "version": "7", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Lending", "", "A book is lent for 21 days.", "A reader can have eight books at the same time.", "A reader can extend a loan once."] },
+    { "id": "L-2", "domain": "lending", "kind": "text", "location": "fernhill-library/guide/lending.md", "version": "8", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Lending", "", "A book is lent for 14 days.", "A reader can have eight books at the same time.", "A reader can extend a loan once."] },
+    { "id": "L-3", "domain": "lending", "kind": "pull_request", "repository": "fernhill-library", "number": 41, "head_revision": "fl-20d9", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/src/loans/due-date.ts b/src/loans/due-date.ts", "--- a/src/loans/due-date.ts", "+++ b/src/loans/due-date.ts", "@@ -1,3 +1,5 @@", "+const LOAN_DAYS = 21", "+", " export function dueDateOf(loan: Loan): Date {", "-  return addDays(loan.startedOn, 21)", "+  return addDays(loan.startedOn, LOAN_DAYS)", " }"] },
+
+    { "id": "T-1", "domain": "telemetry", "background": true, "kind": "text", "location": "kestrel-storage/operations/cleanup-job.md", "version": "3", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Clean-up job", "", "The clean-up job runs every night at 02:00.", "The clean-up job deletes door events older than 90 days.", "The clean-up job deletes humidity readings older than 90 days.", "The clean-up job deletes fan speed readings older than 90 days.", "The clean-up job deletes power readings older than 90 days.", "The clean-up job deletes vibration readings older than 90 days.", "The clean-up job writes the number of deleted rows to the operations log.", "The clean-up job moves the rows of the Norrby halls to the archive instead of deleting them."] },
+    { "id": "T-2", "domain": "telemetry", "background": true, "kind": "text", "location": "kestrel-storage/agreements/food-inspectorate.md", "version": "2025-09", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Food inspectorate", "", "On request, Kestrel hands the inspectorate the complete temperature history of a hall.", "The history that Kestrel hands over reaches back 24 months."] },
+    { "id": "T-3", "domain": "telemetry", "kind": "pull_request", "repository": "kestrel-storage", "number": 302, "head_revision": "ks-b7f4", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/src/cleanup/targets.ts b/src/cleanup/targets.ts", "--- a/src/cleanup/targets.ts", "+++ b/src/cleanup/targets.ts", "@@ -3,5 +3,6 @@", "   { table: \"humidity_readings\", olderThanDays: 90 },", "   { table: \"fan_speed_readings\", olderThanDays: 90 },", "   { table: \"power_readings\", olderThanDays: 90 },", "+  { table: \"hall_temperatures\", olderThanDays: 90 },", "   { table: \"vibration_readings\", olderThanDays: 90 },", " ]"] },
+
+    { "id": "C-1", "domain": "cards", "background": true, "kind": "text", "location": "marlow-clinic/front-desk/arrivals.md", "version": "5", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Arrivals", "", "The front desk prints a card for every arrival.", "The card shows the name of the holder.", "A contractor shows an order number before the front desk prints the card.", "The holder gives the card back when leaving.", "The front desk shreds the cards that were given back every evening."] },
+    { "id": "C-2", "domain": "cards", "background": true, "kind": "text", "location": "marlow-clinic/building/doors.md", "version": "2", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Doors", "", "Grey opens the entrance hall.", "Amber opens the entrance hall and the Lindgren corridor.", "Green opens every door."] },
+    { "id": "C-3", "domain": "cards", "background": true, "kind": "text", "location": "marlow-clinic/pharmacy/vaccines.md", "version": "4", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Vaccines", "", "The vaccine fridges stand in the Lindgren corridor.", "Nobody goes into the Lindgren corridor without cold-chain training."] },
+    { "id": "C-4", "domain": "cards", "kind": "pull_request", "repository": "marlow-front-desk", "number": 58, "head_revision": "mf-93ae", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/src/arrivals/card.ts b/src/arrivals/card.ts", "--- a/src/arrivals/card.ts", "+++ b/src/arrivals/card.ts", "@@ -1,3 +1,3 @@", " export function cardFor(arrival: Arrival): Card {", "-  return { holder: arrival.name, colour: \"grey\" }", "+  return { holder: arrival.name, colour: arrival.isContractor ? \"amber\" : \"grey\" }", " }"] }
+  ]
+}
