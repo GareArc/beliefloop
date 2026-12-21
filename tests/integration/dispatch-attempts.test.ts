@@ -12,6 +12,7 @@ import {
   type ReviewDesk,
   TraceEventName,
 } from "../../contracts"
+import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceRecorder } from "../../src/modules/trace"
 import { as } from "../contract/examples"
@@ -133,6 +134,20 @@ test("a recorded decision is finished without another model call, also by the cl
   expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: [{ operationId: task!.taskId }] })
 })
 
+test("a recorded decision is finished with no call left", async () => {
+  const limits = { ...DEFAULT_SETTINGS.limits, modelCalls: 1 }
+  const arranged = await start({ desk: new FailingDesk(1), settings: { limits } })
+  await admitEvidence(arranged.core, "evidence")
+  replies(2)
+  const before = requests()
+  expect(await whileTimePasses(arranged, arranged.runtime.drain())).toMatchObject({ completed: 1, failed: 0 })
+  const [task] = await arranged.tasks()
+  expect(budgets(await arranged.runsOf(task!.taskId)).map(({ maxModelCalls }) => maxModelCalls)).toEqual([1, 0])
+  expect(requests() - before).toBe(1)
+  expect(await arranged.commits()).toHaveLength(2)
+  expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: { length: 1 } })
+})
+
 test("an Investigator that commits and publishes by itself leaves one commit and one question", async () => {
   const around = ({ investigate }: Investigator): Investigator => ({
     async investigate(unit, context) {
@@ -171,6 +186,7 @@ test("a decision that even the closing attempt cannot finish fails visibly, and 
 
   await arranged.investigate(taskId, seeds)
   expect(requests() - before).toBe(1)
+  expect(await arranged.tasks()).toMatchObject([{ state: "completed", claim: null, failure: null }])
   expect(await arranged.commits()).toHaveLength(2)
   expect(await arranged.desk.findByOperation(taskId)).toMatchObject({ value: [{ operationId: taskId }] })
 })

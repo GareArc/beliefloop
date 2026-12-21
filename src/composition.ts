@@ -3,6 +3,7 @@ import {
   type BeliefRef,
   type CanonicalReader,
   type CommitFeed,
+  findSeedGaps,
   type Id,
   type Investigator,
   type LifecycleManager,
@@ -20,6 +21,8 @@ import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
+import { createCallAdmission } from "./runtime/budget"
+import { type ClaimedTask, TakeStatus } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
 import { createRunner } from "./runtime/runner"
@@ -66,9 +69,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
 // settling its claim after it. If that takes longer, a second attempt can overlap with the first. It changes no result:
-// the claim fences the task, and the operation ID its decision and its commit. But each attempt counts its own calls, so
-// together they can use more model calls than the allowance. A single database call may take `databaseCallMs`, which is
-// far less than the lease, and a claim that is settled too late is fenced.
+// the claim fences the task, its model calls that cost and its decision, and the operation ID fences its commit. A single
+// database call may take `databaseCallMs`, which is far less than the lease, and a claim that is settled too late is
+// fenced.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // A stop takes at most the time above, one grace period for the models and `databaseCloseMs` for the pool. Keep
@@ -124,34 +127,65 @@ export async function compose(config: Config, options: CompositionOptions): Prom
 
   function connect({ desk, monitor, investigator }: CognitiveServices): Investigations {
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+    const isCharged = (model: string) => !runsLocally(model)
+    const store = createDispatchStore(database)
+    const admission = createCallAdmission(isCharged)
     const investigation = createInvestigation({
-      runner: createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: traces, now }, run) }),
+      runnerFor: owner =>
+        createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: store.tracesOf(owner, admission), now }, run) }),
       investigator,
       finishJudgment: createFinishJudgment({ lifecycle: core, desk }),
       monitor,
       traces,
       reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
-      isCharged: model => !runsLocally(model),
+      isCharged,
       limits,
     })
     const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
+
+    async function investigateUnmanaged(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal) {
+      const origins = await Promise.all(seeds.map(seed => stores.log.findCommitOf(seed)))
+      const watermarks = origins.map(origin => {
+        if (origin.status === ReadStatus.Ok) return origin.value.watermark
+        throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
+      })
+      const unit = { seeds, minWatermark: Math.max(...watermarks) }
+      await investigation({ taskId, unit, causes: [], claim: null }, { stop })
+    }
+
+    // Runs a task of Runtime under a claim of its own, so that no worker spends or decides meanwhile.
+    async function investigateTaken(task: ClaimedTask, seeds: BeliefRef[], stop?: AbortSignal) {
+      let completed = false
+      try {
+        const { missing, unexpected } = findSeedGaps(task.unit.seeds, seeds)
+        if (missing.length + unexpected.length > 0) {
+          throw new OperationError(OperationErrorCode.InvalidInput, "Runtime assigned other seeds to this task")
+        }
+        await investigation(task, { stop })
+        completed = true
+      } finally {
+        // If this is lost, the lease runs out.
+        await store.giveBack(task, { completed, now: clock.now() }).catch(() => log("claim_not_given_back", { taskId: task.taskId }))
+      }
+    }
+
     return {
       runtime: createRuntime({
         feed: core,
-        store: createDispatchStore(database),
+        store,
         investigation,
         clock,
         log,
         policy: { batch, concurrentRuns, attempts, ...timing },
       }),
       async investigate(taskId, seeds, stop) {
-        const origins = await Promise.all(seeds.map(seed => stores.log.findCommitOf(seed)))
-        const watermarks = origins.map(origin => {
-          if (origin.status === ReadStatus.Ok) return origin.value.watermark
-          throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
-        })
-        const unit = { seeds, minWatermark: Math.max(...watermarks) }
-        await investigation({ taskId, unit, causes: [] }, { stop })
+        const now = clock.now()
+        const taken = await store.take(taskId, { now, leaseEnd: new Date(now.getTime() + timing.leaseMs) })
+        if (taken.status === TakeStatus.Unmanaged) return investigateUnmanaged(taskId, seeds, stop)
+        if (taken.status === TakeStatus.Busy) {
+          throw new OperationError(OperationErrorCode.Unavailable, "Another attempt is working on this task. Try again later.")
+        }
+        await investigateTaken(taken.task, seeds, stop)
       },
     }
   }

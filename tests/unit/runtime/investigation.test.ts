@@ -25,7 +25,7 @@ import { as, draft } from "../../contract/examples"
 import { RecordingReviewDesk } from "../../doubles/interaction"
 
 const seed = { belief_id: "B-1", revision: 1 }
-const task = { taskId: "task-1", unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"] }
+const task = { taskId: "task-1", unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"], claim: null }
 const LIMITS = { tokensForOneSeed: 100, tokensForManySeeds: 300, modelCalls: 5, timeoutMs: 1_000, projectionWaitMs: 50 }
 const PROGRESS: ProjectionProgress[] = [{ projection: "index", checkpoint: 3, status: "not_ready" }]
 const COMMIT = {
@@ -48,7 +48,7 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   let investigate: Investigate = async () => {}
   const during = { wait: () => {} }
   const investigation = createInvestigation({
-    runner: createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
+    runnerFor: () => createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
     investigator: { investigate: async (unit, context) => (await investigate(context, unit)) as never },
     finishJudgment: createFinishJudgment({ lifecycle: { commit }, desk }),
     monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), during.wait(), PROGRESS) },

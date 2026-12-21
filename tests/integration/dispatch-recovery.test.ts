@@ -138,6 +138,7 @@ describe("an outage", () => {
     ["claiming", /update "dispatches" set "claim|for update skip locked/],
     ["reading earlier runs", /from "trace_runs"/],
     ["recording the start of the run", /run\.started/],
+    ["starting the model call", /pg_advisory_xact_lock/],
     ["recording the judgment", /judgment\.recorded/],
     ["committing", /insert into "commits"/],
     ["recording the end of the run", /run\.ended/],
@@ -177,12 +178,68 @@ describe("an outage", () => {
     expect(await direct.commits()).toHaveLength(2)
     expect(await direct.core.findCommit(taskId)).toMatchObject({ status: ReadStatus.Ok })
     expect(await desk.findByOperation(taskId)).toMatchObject({ value: { length: 1 } })
-    // Only a decision that was not recorded is inferred again.
-    const judgmentLost = message.source.includes("judgment") && cut === Cut.Request
+    // Only a decision that was not recorded is inferred again. A cut before the commit of its transaction undoes it.
+    const judgmentLost = message.source.includes("judgment")
     expect(requests() - before).toBe(judgmentLost ? 2 : 1)
     // One line per outage, not one per poll.
     expect(events("dispatch_interrupted").length).toBeLessThanOrEqual(1)
     proxy.stop()
+  })
+})
+
+describe("a commit whose answer was lost", () => {
+  // Cuts the connection at the next commit that starts while `work` runs.
+  async function afterLosing(cutDuring: "record" | "recordJudgment") {
+    const direct = await start()
+    const proxy = await startProxy(direct.databaseUrl)
+    const { clock, desk, settings } = direct
+    let cuts = 1
+    const losing = <T>(work: () => Promise<T>): Promise<T> => {
+      if (cuts-- <= 0) return work()
+      proxy.break(Cut.Answer, /\bcommit\b/)
+      return work().finally(proxy.repair)
+    }
+    const around = ({ investigate }: Investigator): Investigator => ({
+      investigate: (unit, context) => {
+        const { trace } = context
+        const isModelCall = (event: any) => event.name === "call.started" && event.data.model !== undefined
+        return investigate(unit, {
+          ...context,
+          trace: {
+            record: event =>
+              cutDuring === "record" && isModelCall(event) ? losing(() => trace.record(event)) : trace.record(event),
+            recordJudgment: (...input) =>
+              cutDuring === "recordJudgment" ? losing(() => trace.recordJudgment(...input)) : trace.recordJudgment(...input),
+          },
+        })
+      },
+    })
+    const { runtime, until } = await start({ databaseUrl: proxy.url, clock, desk, around })
+    await admitEvidence(direct.core, "evidence")
+    replies(2)
+    const before = requests()
+    clock.advance(settings.batch.maxAgeMs)
+    runtime.start()
+    await until("attempt_settled")
+    expect(await direct.tasks()).toMatchObject([{ state: "pending", attempts: 1, failure: { code: "unavailable" } }])
+    const sentFirst = requests() - before
+    while ((await direct.tasks())[0]?.state !== "completed") {
+      if (!clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
+    }
+    const [task] = await direct.tasks()
+    expect(task).toMatchObject({ attempts: 2 })
+    expect(await direct.commits()).toHaveLength(2)
+    const second = (await direct.runsOf(task!.taskId))[1]![0]!.data as any
+    proxy.stop()
+    return { sentFirst, sent: requests() - before, callsLeft: second.invocation.budget.maxModelCalls }
+  }
+
+  test("does not lead to a second inference of a decision", async () => {
+    expect(await afterLosing("recordJudgment")).toEqual({ sentFirst: 1, sent: 1, callsLeft: 6 })
+  })
+
+  test("sends no model call, and counts it as spent", async () => {
+    expect(await afterLosing("record")).toEqual({ sentFirst: 0, sent: 1, callsLeft: 6 })
   })
 })
 
@@ -247,10 +304,10 @@ describe("a process", () => {
     },
   })
   afterAll(() => deskServer.stop(true))
-  const spawn = (databaseUrl: string, command: string, options: Partial<ProcessOptions> = {}) => {
+  const spawn = (databaseUrl: string, command: string | string[], options: Partial<ProcessOptions> = {}) => {
     const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href, ...options }
     const environment = { DATABASE_URL: databaseUrl, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
-    return spawnApp(environment, ["tests/integration/dispatch-process.ts", command])
+    return spawnApp(environment, ["tests/integration/dispatch-process.ts", ...[command].flat()])
   }
   const AFTER_LEASE_MS = 60 * 60 * 1000
 
@@ -281,6 +338,27 @@ describe("a process", () => {
     const judgments = runs.flat().filter(({ name }) => name === "judgment.recorded")
     expect(judgments).toHaveLength(1)
     expect((judgments[0]!.data as any).results).toHaveLength(3)
+  }, 30_000)
+
+  test("of a person that is killed while it holds a task leaves it to Runtime after its lease", async () => {
+    const observer = await start()
+    const { databaseUrl, core, database, clock } = observer
+    const { changes } = await admitEvidence(core, "evidence")
+    const { belief_id, revision } = changes[0]!.after!
+    const unit = { seeds: [{ belief_id, revision }], minWatermark: 1 }
+    const tasks = [{ taskId: "task-1", unit, causes: ["evidence"] }]
+    await createDispatchStore(database).advance({ from: 0, to: 1, tasks, now: clock.now() })
+    replies(2)
+    const before = requests()
+    const command = ["investigate", "--task", "task-1", "--seed", `${belief_id}@${revision}`]
+    await spawn(databaseUrl, command, { diesAfter: Boundary.ModelCall }).exit()
+    expect(await observer.tasks()).toMatchObject([{ state: "pending", attempts: 0, claim: expect.any(String) }])
+
+    expect((await spawn(databaseUrl, "drain", { clockAheadMs: AFTER_LEASE_MS }).exit()).code).toBe(0)
+    expect(await observer.tasks()).toMatchObject([{ state: "completed", attempts: 1 }])
+    expect(requests() - before).toBe(2)
+    const [, second] = await observer.runsOf("task-1")
+    expect((second![0]!.data as any).invocation.budget.maxModelCalls).toBe(6)
   }, 30_000)
 
   test("that dies in every attempt ends with a failed task instead of a loop", async () => {

@@ -5,6 +5,7 @@ import {
   type CognitiveWorkUnit,
   type ExecutionContext,
   findSeedGaps,
+  type Id,
   type InvocationContext,
   type Investigator,
   OperationError,
@@ -13,15 +14,12 @@ import {
   type ProjectionMonitor,
   ReadStatus,
   type RecordedJudgment,
-  type RunBudget,
-  TRACE_EVENT_DATA,
-  type TraceEvent,
-  TraceEventName,
   type TraceReader,
   type TraceRecorder,
 } from "../../contracts"
-import { breakDownUsage, tracedCall, type TraceStore } from "../modules/trace"
-import type { InvestigationTask } from "./dispatch-store"
+import { tracedCall, type TraceStore } from "../modules/trace"
+import { firstInvocation, historyOf, type IsCharged, remainingOf } from "./budget"
+import type { InvestigationTask, TaskOwner } from "./dispatch-store"
 import type { FinishJudgment } from "./finish-judgment"
 import type { StoppableRunner } from "./runner"
 
@@ -36,7 +34,8 @@ export type InvestigationLimits = {
 }
 
 export type InvestigationPorts = {
-  runner: StoppableRunner
+  // Its runs can spend a model call and decide only while `owner` holds the task.
+  runnerFor(owner: TaskOwner): StoppableRunner
   // An attempt without a recorded judgment fails. Every other attempt ends by finishing what is recorded, so a missing
   // commit or publication is made up for. That changes nothing if the Investigator already did both, because the
   // operation ID is the same.
@@ -45,10 +44,12 @@ export type InvestigationPorts = {
   monitor: ProjectionMonitor
   traces: Pick<TraceStore, "runsOf" | "findRun">
   reader: Pick<TraceReader, "findJudgment">
-  // Says from the model that a call recorded whether it costs, so that a later configuration changes nothing.
-  isCharged(model: string): boolean
+  isCharged: IsCharged
   limits: InvestigationLimits
 }
+
+// `claim` is null for a task that Runtime does not manage.
+export type OwnedTask = InvestigationTask & { claim: Id | null }
 
 export type AttemptOptions = {
   stop?: AbortSignal
@@ -63,18 +64,16 @@ export function createInvestigation(ports: InvestigationPorts) {
   // A later attempt must repeat the commit of the first one exactly and can only spend what is left. So both come from
   // what the first attempt recorded, even if the configuration has changed since. Only the deadline is always new.
   async function resume({ taskId, unit, causes }: InvestigationTask): Promise<InvocationContext> {
-    const runIds = await ports.traces.runsOf(taskId)
-    const runs = await Promise.all(runIds.map(runId => ports.traces.findRun(runId)))
-    const events = runs.flatMap(run => run?.events ?? [])
+    const history = await historyOf(ports.traces, taskId)
     const maxTokens = unit.seeds.length === 1 ? limits.tokensForOneSeed : limits.tokensForManySeeds
-    const original = firstInvocation(events) ?? {
+    const original = firstInvocation(history) ?? {
       causes,
       actor: INVESTIGATOR,
       budget: { maxTokens, maxModelCalls: limits.modelCalls },
     }
     if (original.actor.kind !== ActorKind.Investigator) throw invalid("This task belongs to another role")
     const { actor, budget } = original
-    const left = subtract(budget, spentBy(events, ports.isCharged))
+    const left = remainingOf(budget, history, ports.isCharged)
     return { taskId, causes: original.causes, actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
   }
 
@@ -91,7 +90,7 @@ export function createInvestigation(ports: InvestigationPorts) {
     )
     // An Investigator that only listens for the abort would not notice one that came before it began.
     context.signal.throwIfAborted()
-    await ports.investigator.investigate(structuredClone(unit), { ...context, trace: judgingOnly(unit, context.trace) })
+    await ports.investigator.investigate(structuredClone(unit), { ...context, trace: judgingFor(unit, context.trace) })
     const decision = await findDecision(context)
     if (decision) return decision
     throw new OperationError(OperationErrorCode.MalformedOutput, "The Investigator ended without recording a decision")
@@ -107,11 +106,12 @@ export function createInvestigation(ports: InvestigationPorts) {
     })
   }
 
-  return async (task: InvestigationTask, options: AttemptOptions = {}): Promise<void> => {
+  return async (task: OwnedTask, options: AttemptOptions = {}): Promise<void> => {
     // Nothing that the caller or the role does to its unit later changes what the decision must answer.
     const assigned = structuredClone(task)
     const invocation = await resume(assigned)
-    await ports.runner.run(invocation, context => perform(assigned.unit, context, options), options.stop)
+    const runner = ports.runnerFor({ taskId: assigned.taskId, claim: assigned.claim })
+    await runner.run(invocation, context => perform(assigned.unit, context, options), options.stop)
   }
 }
 export type Investigation = ReturnType<typeof createInvestigation>
@@ -134,32 +134,8 @@ function checkSeeds(unit: CognitiveWorkUnit, answered: CognitiveWorkUnit["seeds"
   if (different.length > 0) throw invalid(`The recorded decision is about other seeds: ${different.join(", ")}`)
 }
 
-// The role may record its judgment for another unit than the one it got. It is checked against `assigned` instead.
-const judgingOnly = (assigned: CognitiveWorkUnit, trace: TraceRecorder): TraceRecorder => ({
+// A role could hand in its judgment with another unit than the one it got. The judgment is checked against `assigned`.
+const judgingFor = (assigned: CognitiveWorkUnit, trace: TraceRecorder): TraceRecorder => ({
   record: event => trace.record(event),
   recordJudgment: (_, judgment) => trace.recordJudgment(assigned, judgment),
-})
-
-const isNamed = (name: TraceEventName) => (event: TraceEvent) => event.name === name
-
-function firstInvocation(events: TraceEvent[]): InvocationContext | undefined {
-  const started = events.find(isNamed(TraceEventName.RunStarted))
-  return started && TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(started.data).invocation
-}
-
-// A call without an end used one call and an unknown number of tokens. The usage lines join each call within its run.
-function spentBy(events: TraceEvent[], isCharged: InvestigationPorts["isCharged"]) {
-  const lines = breakDownUsage(events).filter(({ model }) => isCharged(model))
-  return {
-    modelCalls: lines.reduce((total, { calls }) => total + calls, 0),
-    tokens: lines.reduce((total, { tokens }) => total + tokens.totalTokens.known, 0),
-  }
-}
-
-const subtract = (
-  { maxTokens, maxModelCalls }: Pick<RunBudget, "maxTokens" | "maxModelCalls">,
-  spent: ReturnType<typeof spentBy>,
-) => ({
-  maxTokens: Math.max(0, maxTokens - spent.tokens),
-  maxModelCalls: Math.max(0, maxModelCalls - spent.modelCalls),
 })

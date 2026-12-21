@@ -1,4 +1,6 @@
 import type { CognitiveWorkUnit, Id, OperationFailure, ValueOf, Watermark } from "../../contracts"
+import type { TraceStore } from "../modules/trace"
+import type { CallAdmission } from "./budget"
 
 // One Work Unit to investigate. `taskId` is the operation ID of its judgment and of its commit.
 export type InvestigationTask = { taskId: Id; unit: CognitiveWorkUnit; causes: Id[] }
@@ -15,6 +17,16 @@ export type Settlement =
   | { state: typeof DispatchState.Failed; failure: OperationFailure }
   | { state: typeof DispatchState.Pending; claimableAt: Date; failure: OperationFailure | null; countsAttempt: boolean }
 
+// The attempt that may spend the model calls of a task and decide it. `claim` is null for a task without a row, which a
+// person started. Such an attempt loses the task once Runtime stores it.
+export type TaskOwner = { taskId: Id; claim: Id | null }
+
+export const TakeStatus = { Taken: "taken", Busy: "busy", Unmanaged: "unmanaged" } as const
+export type Taken =
+  | { status: typeof TakeStatus.Taken; task: ClaimedTask }
+  | { status: typeof TakeStatus.Busy }
+  | { status: typeof TakeStatus.Unmanaged }
+
 export type CursorMove = { from: Watermark; to: Watermark; tasks: InvestigationTask[]; now: Date }
 
 export interface DispatchStore {
@@ -27,4 +39,11 @@ export interface DispatchStore {
   // False, with nothing changed, if `claim` no longer owns the task.
   settle(owner: Pick<ClaimedTask, "taskId" | "claim">, settlement: Settlement): Promise<boolean>
   countPending(): Promise<number>
+  // Claims the task `taskId` for a person until `leaseEnd`, in any state. Busy while the lease of another claim runs.
+  take(taskId: Id, times: { now: Date; leaseEnd: Date }): Promise<Taken>
+  // Ends a claim of `take`, and completes the task if `completed`. Otherwise it stays as it was and can be claimed at once.
+  giveBack(owner: Pick<ClaimedTask, "taskId" | "claim">, outcome: { completed: boolean; now: Date }): Promise<boolean>
+  // Trace as one attempt sees it. A judgment, and an event that needs `admission`, is refused once `owner` lost the task.
+  // Such an event is stored only if the admission agrees, and nothing else is admitted to the task in between.
+  tracesOf(owner: TaskOwner, admission: CallAdmission): TraceStore
 }
