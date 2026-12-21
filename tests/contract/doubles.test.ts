@@ -157,7 +157,8 @@ test("embeddings are finite, match their declared space and change with it", asy
 test("a reply without a claim admits nothing", async () => {
   const core = new SimulatedCore()
   const intake = new ScriptedIntake(core, () => [])
-  const signal = { submissionId: "reply-1", author: { kind: ActorKind.Human, id: "ana" }, content: "Not sure." }
+  const author = { kind: ActorKind.Human, id: "ana" }
+  const signal = { submissionId: "reply-1", author, turns: [{ speaker: author, text: "Not sure." }] }
   expect(await intake.submit(signal, execution(new SimulatedTrace()))).toEqual({ status: AdmissionStatus.Empty })
   expect((await core.snapshot()).watermark).toBe(0)
 })

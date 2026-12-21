@@ -1,0 +1,69 @@
+{
+  "_note": "INVENTED, sanitized human submissions for the Human Provider (docs/architecture.md#human-interaction). Each is a HumanSignal without its submission ID and target, which the evaluation and tests fill in. `turns` is earliest first and the final turn is the author's. An Answer is the Final Resolution of a Review: the question, the Discussion that M6 kept and the confirmed answer as the final turn. `expect` is checked by eval:ingestion and the unit tests: the admission status, the exact Belief count where it is certain, and whether every Belief must also cite an earlier turn.",
+  "answer-yes": {
+    "author": { "kind": "human", "id": "product-owner" },
+    "reviewId": "review-eval-1",
+    "turns": [
+      {
+        "speaker": { "kind": "investigator", "id": "investigator" },
+        "text": "In the Enterprise edition, is restricted the intended default visibility for regular publishing when the request gives no visibility?"
+      },
+      { "speaker": { "kind": "human", "id": "product-owner" }, "text": "Yes." }
+    ],
+    "expect": { "status": "admitted", "beliefs": 1, "citesEarlierTurn": true }
+  },
+  "confirmed-over-disagreement": {
+    "author": { "kind": "human", "id": "gareth" },
+    "reviewId": "review-eval-3",
+    "turns": [
+      {
+        "speaker": { "kind": "investigator", "id": "investigator" },
+        "text": "What should the default visibility be for Enterprise publishing, and what visibility should Bulk Import give imported documents?"
+      },
+      { "speaker": { "kind": "human", "id": "alice" }, "text": "I think Enterprise publishing should default to restricted." },
+      { "speaker": { "kind": "human", "id": "bob" }, "text": "I disagree. Public is simpler, and Bulk Import should always publish as public." },
+      {
+        "speaker": { "kind": "human", "id": "gareth" },
+        "text": "Final decision: Enterprise publishing defaults to restricted. Bulk Import inherits the source document's visibility."
+      }
+    ],
+    "expect": { "status": "admitted", "beliefs": 2, "citesEarlierTurn": false }
+  },
+  "thread": {
+    "author": { "kind": "human", "id": "product-owner" },
+    "turns": [
+      {
+        "speaker": { "kind": "investigator", "id": "investigator" },
+        "text": "Should the Community and Enterprise editions use different default visibility for regular publishing?"
+      },
+      { "speaker": { "kind": "human", "id": "eng-lead" }, "text": "I think Community defaults to public." },
+      {
+        "speaker": { "kind": "human", "id": "product-owner" },
+        "text": "Right for Community.\nEnterprise defaults to restricted, and the difference between the editions is intentional."
+      }
+    ],
+    "expect": { "status": "admitted" }
+  },
+  "teach": {
+    "author": { "kind": "human", "id": "product-owner" },
+    "turns": [
+      {
+        "speaker": { "kind": "human", "id": "product-owner" },
+        "text": "Bulk imports run under the identity of the member who starts the import."
+      }
+    ],
+    "expect": { "status": "admitted", "beliefs": 1, "citesEarlierTurn": false }
+  },
+  "ambiguous": {
+    "author": { "kind": "human", "id": "product-owner" },
+    "reviewId": "review-eval-2",
+    "turns": [
+      {
+        "speaker": { "kind": "investigator", "id": "investigator" },
+        "text": "Is the restricted default for imported documents without a visibility intentional?"
+      },
+      { "speaker": { "kind": "human", "id": "product-owner" }, "text": "Maybe. I would need to check with the team." }
+    ],
+    "expect": { "status": "empty", "beliefs": 0 }
+  }
+}

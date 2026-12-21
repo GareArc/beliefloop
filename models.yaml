@@ -2,6 +2,11 @@
 # Only the profiles selected below are activated. See docs/architecture.md#model-profiles for the other adapters.
 profiles:
   standard: { adapter: deepseek, model: deepseek-flash, keyEnv: DEEPSEEK_API_KEY }
+  # The default model for Providers. They send a whole capture, and a repair sends it again with the earlier answer, so
+  # they may send 1 MiB instead of the default 256 KiB. See docs/architecture.md#model-profiles for the choice.
+  extraction: { adapter: deepseek, model: deepseek-flash, keyEnv: DEEPSEEK_API_KEY, maxRequestBytes: 1048576 }
   local: { adapter: transformers, model: Xenova/multilingual-e5-small }
 generation: standard
 embedding: local
+roles:
+  provider: extraction

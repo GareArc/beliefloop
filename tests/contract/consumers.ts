@@ -50,8 +50,9 @@ export const SIMULATED_DRAFTS: Record<string, BeliefDraft> = {
 }
 
 const EDITION_DEFAULT = /the (\w+) edition, regular publishing (?:is|must be) (\w+) by default/g
-export const simulatedAssertions = ({ content }: HumanSignal, source: SourceRef): BeliefDraft[] =>
-  [...content.matchAll(EDITION_DEFAULT)].map(([, edition, visibility]) =>
+// Reads the final turn only, as the Human Provider does: earlier turns are context.
+export const simulatedAssertions = ({ turns }: HumanSignal, source: SourceRef): BeliefDraft[] =>
+  [...turns.at(-1)!.text.matchAll(EDITION_DEFAULT)].map(([, edition, visibility]) =>
     draft({
       subject: `${edition} publishing`,
       aspect: ASPECT,

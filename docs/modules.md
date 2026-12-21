@@ -34,8 +34,11 @@ Every module must run independently through the same public service entry used b
 
 - Import a real authorized PR, initialize from background material and process Teach and Review answers. Show the captured scope and verifiable locator for each atomic draft.
 - Demonstrate zero, one and multiple drafts. Empty success leaves nothing. Refusal, truncation and malformed output fail visibly. Missing coverage cannot become a claim of absence.
+- Leave one Belief of a pull request misquoted after the repair. Admit the others with the whole Source in one commit and name the omission in Trace. Fail when none is grounded, and when the repair is cut off or incomplete. Text and Human deliveries fail as a whole.
 - Redeliver a signal without a second commit. Admit an updated upstream version as a distinct snapshot. Simulate lost acknowledgment and recover the original operation.
 - Stop transient retries after three total attempts by default. Fail permanent errors immediately. A failed signal leaves no partial admission and does not block independent signals.
+
+Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms; the M6 handoff is in [Human interaction](architecture.md#human-interaction). Still missing: M6 Discussion, Final Resolution and Review links (T11).
 
 ## M3 Memory and Read
 
