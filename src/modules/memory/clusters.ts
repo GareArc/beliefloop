@@ -25,12 +25,12 @@ const ClusterInput = z.strictObject({
 export const CLUSTER_CAPABILITY: CapabilityDescriptor = {
   name: CLUSTER,
   description:
-    "Other active Belief heads in the same reference cluster as the given Belief, as of the cluster checkpoint. " +
+    "Other active Belief heads in the same reference cluster as the given exact revision, as of the cluster checkpoint. " +
     "A cluster joins Beliefs whose bases are linked through premises or shared captures. Grouping, not evidence.",
   input_schema: z.toJSONSchema(ClusterInput, { io: "input" }) as CapabilityDescriptor["input_schema"],
 }
 
-type Published = { checkpoint: number; index: Id; clusterOf: Map<Id, number>; members: Map<number, BeliefRef[]> }
+type Published = { checkpoint: number; index: Id; clusterOf: Map<string, number>; members: Map<number, BeliefRef[]> }
 
 // Optional cluster membership: connected components of the reference graph of active heads, computed on one captured
 // snapshot at W and published together with W. Its progress is its own and is never the core cursor. Kept in memory,
@@ -57,13 +57,13 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
       if (!published) return notYet()
       const { clusterOf, checkpoint } = published
       const labels = hits.flatMap(ref => {
-        const cluster = clusterOf.get(ref.belief_id)
+        const cluster = clusterOf.get(beliefKey(ref))
         return cluster === undefined ? [] : [{ ref: beliefKey(ref), cluster }]
       })
       return {
         ...progress(),
         coverage: `Cluster labels of the hits, computed on the active heads as of commit ${checkpoint}`,
-        limitations: ["Labels only. A Belief committed after the cluster checkpoint has no label."],
+        limitations: ["Labels only. Only exact revisions active at the cluster checkpoint have labels."],
         hits: [],
         native_context: { index: published.index, labels },
       }
@@ -84,7 +84,7 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
       if (!parsed.success) throw new OperationError(OperationErrorCode.InvalidInput, z.prettifyError(parsed.error))
       if (!published) return notYet()
       const { ref, limit } = parsed.data
-      const cluster = published.clusterOf.get(ref.belief_id)
+      const cluster = published.clusterOf.get(beliefKey(ref))
       const members = cluster === undefined ? [] : published.members.get(cluster)!
       const others = members.filter(member => member.belief_id !== ref.belief_id)
       return {
@@ -92,7 +92,7 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
         coverage: `Active heads as of commit ${published.checkpoint}`,
         limitations:
           cluster === undefined
-            ? [`${beliefKey(ref)} had no active head in the graph at commit ${published.checkpoint}.`]
+            ? [`${beliefKey(ref)} was not an active head in the graph at commit ${published.checkpoint}.`]
             : ["Grouping only, not evidence. Members are heads as of the cluster checkpoint."],
         hits: others.slice(0, limit),
         native_context: { index: published.index, cluster: cluster ?? null, size: members.length },
@@ -128,13 +128,13 @@ export function components(beliefs: IndexedBelief[]) {
   // Number clusters in order of their first member, so the labels do not depend on map order.
   const sorted = [...active].sort((a, b) => a.ref.belief_id.localeCompare(b.ref.belief_id))
   const numbers = new Map<string, number>()
-  const clusterOf = new Map<Id, number>()
+  const clusterOf = new Map<string, number>()
   const members = new Map<number, BeliefRef[]>()
   for (const belief of sorted) {
     const root = find(`b:${belief.ref.belief_id}`)
     if (!numbers.has(root)) numbers.set(root, numbers.size + 1)
     const cluster = numbers.get(root)!
-    clusterOf.set(belief.ref.belief_id, cluster)
+    clusterOf.set(beliefKey(belief.ref), cluster)
     members.set(cluster, [...(members.get(cluster) ?? []), belief.ref])
   }
   return { clusterOf, members }

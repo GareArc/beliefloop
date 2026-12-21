@@ -19,7 +19,7 @@ test("clusters join premises and shared captures, leave retired heads out and nu
     belief("B-5", { premises: ["B-9"] }),
     belief("B-6", { sources: ["S-1"], state: "retired" }),
   ])
-  expect(Object.fromEntries(clusterOf)).toEqual({ "B-1": 1, "B-2": 1, "B-3": 2, "B-4": 2, "B-5": 3 })
+  expect(Object.fromEntries(clusterOf)).toEqual({ "B-1@1": 1, "B-2@1": 1, "B-3@1": 2, "B-4@1": 2, "B-5@1": 3 })
   expect(members.get(2)!.map(ref => ref.belief_id)).toEqual(["B-3", "B-4"])
 })
 
@@ -37,6 +37,31 @@ test("membership is published with the checkpoint of the graph it came from, and
   expect(members).toMatchObject({ checkpoint: 7, hits: [{ belief_id: "B-2", revision: 1 }], native_context: { cluster: 1, size: 2 } })
   const described = await clusters.disclosed.describe([{ belief_id: "B-2", revision: 1 }, { belief_id: "B-3", revision: 1 }])
   expect(described).toMatchObject({ checkpoint: 7, hits: [], native_context: { labels: [{ ref: "B-2@1", cluster: 1 }] } })
+})
+
+test("cluster labels and expansion follow the exact revision across a refresh", async () => {
+  const old = belief("B-1", { sources: ["S-1"] })
+  const next = { ...belief("B-1", { sources: ["S-2"] }), ref: { belief_id: "B-1", revision: 2 } }
+  const a = belief("B-2", { sources: ["S-1"] })
+  const b = belief("B-3", { sources: ["S-2"] })
+  const graph = { index: { id: "g", space: undefined as never, checkpoint: 7, active: true }, beliefs: [old, a, b] }
+  const clusters = createClusters({ graph: async () => graph })
+  await clusters.refresh()
+  const refs = [old.ref, next.ref]
+  expect(await clusters.disclosed.describe(refs)).toMatchObject({
+    checkpoint: 7, native_context: { labels: [{ ref: "B-1@1", cluster: 1 }] },
+  })
+  expect((await clusters.invoke({ ref: old.ref })).hits).toEqual([a.ref])
+  expect(await clusters.invoke({ ref: next.ref })).toMatchObject({ checkpoint: 7, hits: [], native_context: { cluster: null } })
+
+  graph.index.checkpoint = 9
+  graph.beliefs = [next, a, b]
+  await clusters.refresh()
+  expect(await clusters.disclosed.describe(refs)).toMatchObject({
+    checkpoint: 9, native_context: { labels: [{ ref: "B-1@2", cluster: 1 }] },
+  })
+  expect((await clusters.invoke({ ref: old.ref })).hits).toEqual([])
+  expect((await clusters.invoke({ ref: next.ref })).hits).toEqual([b.ref])
 })
 
 test("both native capabilities describe themselves in the shared descriptor shape", () => {
