@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
 import {
   ActorKind,
+  type BeliefRef,
+  type CognitiveWorkUnit,
   type ExecutionContext,
   type LifecycleManager,
   type MutationResult,
@@ -33,7 +35,7 @@ const COMMIT = {
   changes: [{ before: null, after: { belief_id: "B-2", revision: 1 } }],
 }
 
-type Investigate = (context: ExecutionContext) => Promise<unknown>
+type Investigate = (context: ExecutionContext, unit: CognitiveWorkUnit) => Promise<unknown>
 
 function setUp(written: MutationResult = { status: MutationStatus.Committed, commit: COMMIT }) {
   const clock = new ControlledClock()
@@ -46,7 +48,7 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   const during = { wait: () => {} }
   const investigation = createInvestigation({
     runner: createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
-    investigator: { investigate: async (_, context) => (await investigate(context)) as never },
+    investigator: { investigate: async (unit, context) => (await investigate(context, unit)) as never },
     finishJudgment: createFinishJudgment({ lifecycle: { commit }, desk }),
     monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), during.wait(), PROGRESS) },
     traces: store,
@@ -64,31 +66,40 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
     investigate = operation
     await investigation(task, options)
   }
+  const investigateTask = async (assigned: typeof task, operation: Investigate) => {
+    investigate = operation
+    await investigation(assigned)
+  }
   const eventsOf = async () =>
     (await Promise.all((await store.runsOf("task-1")).map(runId => store.findRun(runId)))).flatMap(run => run!.events)
-  return { attempt, during, commits, waits, desk, store, eventsOf }
+  return { attempt, investigation: investigateTask, during, commits, waits, desk, store, eventsOf }
 }
 
 // Records that the Belief was read, and then one inference about it.
-async function decide({ trace }: ExecutionContext) {
+const decide = (context: ExecutionContext) => decideFor(context, task.unit, [seed])
+
+// Answers `seeds`, and records the judgment for `unit`.
+async function decideFor({ trace }: ExecutionContext, unit: CognitiveWorkUnit, seeds: BeliefRef[]) {
   const value = { belief: { id: "B-1", revision: 1, ...draft(), recorded_at: "2026-01-01T00:00:00.000Z" }, head: seed }
   const read = await tracedCall(trace, "read.get", seed, async () => ({ status: ReadStatus.Ok, value }))
   const basis = { source_refs: [], premise_refs: [seed], reason: "Simulated" }
   const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", state: "open", basis }), reads: [read.trace] }
-  return trace.recordJudgment(task.unit, { results: [{ seed, status: SeedStatus.Covered, outputs: [inference] }] })
+  const covered = (answered: BeliefRef) => ({ seed: answered, status: SeedStatus.Covered, outputs: [inference] })
+  return trace.recordJudgment(unit, { results: seeds.map(covered) })
 }
 
-const start = (trace: ExecutionContext["trace"], callId: string, profile: string) =>
+const LOCAL = "transformers.js/Xenova/multilingual-e5-small"
+const start = (trace: ExecutionContext["trace"], callId: string, profile: string, model = "vendor/m") =>
   trace.record({
     name: TraceEventName.CallStarted,
-    data: { callId, operation: "model", input: null, model: { model: "m", profile, attempt: 1, purpose: null } },
+    data: { callId, operation: "model", input: null, model: { model, profile, attempt: 1, purpose: null } },
   })
-const end = (trace: ExecutionContext["trace"], callId: string, totalTokens: number | null) => {
+const end = (trace: ExecutionContext["trace"], callId: string, totalTokens: number | null, model = "vendor/m") => {
   const counted = { inputTokens: totalTokens!, cachedInputTokens: null, outputTokens: 0, reasoningTokens: null, totalTokens: totalTokens! }
   const usage = totalTokens === null ? null : counted
   return trace.record({
     name: TraceEventName.CallEnded,
-    data: { callId, output: null, failure: null, model: { model: "m", usage } },
+    data: { callId, output: null, failure: null, model: { model, usage } },
   })
 }
 
@@ -117,12 +128,13 @@ test("calls without an end or a usage take one call each, and a local model take
   const { attempt } = setUp()
   const failed = new OperationError(OperationErrorCode.Timeout, "Simulated")
   const spend: Investigate = async ({ trace }) => {
-    for (const [callId, profile] of [["1", "vendor"], ["2", "vendor"], ["3", "vendor"], ["4", "local"]] as const) {
+    for (const [callId, profile] of [["1", "vendor"], ["2", "vendor"], ["3", "vendor"]] as const) {
       await start(trace, callId, profile)
     }
+    await start(trace, "4", "local", LOCAL)
     await end(trace, "1", 30)
     await end(trace, "2", null)
-    await end(trace, "4", null)
+    await end(trace, "4", null, LOCAL)
     throw failed
   }
   await expect(attempt(spend)).rejects.toBe(failed)
@@ -178,6 +190,22 @@ test("an Investigator only has to record its decision, and the attempt commits a
   await attempt(decide)
   expect(commits).toHaveLength(1)
   expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
+})
+
+const second = { belief_id: "B-2", revision: 1 }
+const twoSeeds = { ...task, unit: { seeds: [seed, second], minWatermark: 7 } }
+
+test.each([
+  ["a smaller unit in its place", (unit: CognitiveWorkUnit) => ({ ...unit, seeds: [seed] })],
+  ["the assigned unit changed in place", (unit: CognitiveWorkUnit) => (unit.seeds.pop(), unit)],
+])("a judgment for %s is refused before it is recorded, and a valid retry succeeds", async (_, change) => {
+  const created = [COMMIT.changes[0]!, { before: null, after: { belief_id: "B-3", revision: 1 } }]
+  const { investigation, store } = setUp({ status: MutationStatus.Committed, commit: { ...COMMIT, changes: created } })
+  const cheat: Investigate = async (context, unit) => decideFor(context, change(unit), [seed])
+  await expect(investigation(structuredClone(twoSeeds), cheat)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  expect(await store.findJudgment("task-1")).toBeNull()
+  await investigation(structuredClone(twoSeeds), context => decideFor(context, twoSeeds.unit, [seed, second]))
+  expect(await store.findJudgment("task-1")).toMatchObject({ data: { results: [{ seed }, { seed: second }] } })
 })
 
 test("a task of another role is refused before anything runs", async () => {

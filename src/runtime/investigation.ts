@@ -18,6 +18,7 @@ import {
   type TraceEvent,
   TraceEventName,
   type TraceReader,
+  type TraceRecorder,
 } from "../../contracts"
 import { breakDownUsage, tracedCall, type TraceStore } from "../modules/trace"
 import type { InvestigationTask } from "./dispatch-store"
@@ -90,7 +91,7 @@ export function createInvestigation(ports: InvestigationPorts) {
     )
     // An Investigator that only listens for the abort would not notice one that came before it began.
     context.signal.throwIfAborted()
-    await ports.investigator.investigate(unit, context)
+    await ports.investigator.investigate(structuredClone(unit), { ...context, trace: judgingOnly(unit, context.trace) })
     const decision = await findDecision(context)
     if (decision) return decision
     throw new OperationError(OperationErrorCode.MalformedOutput, "The Investigator ended without recording a decision")
@@ -107,8 +108,10 @@ export function createInvestigation(ports: InvestigationPorts) {
   }
 
   return async (task: InvestigationTask, options: AttemptOptions = {}): Promise<void> => {
-    const invocation = await resume(task)
-    await ports.runner.run(invocation, context => perform(task.unit, context, options), options.stop)
+    // Nothing that the caller or the role does to its unit later changes what the decision must answer.
+    const assigned = structuredClone(task)
+    const invocation = await resume(assigned)
+    await ports.runner.run(invocation, context => perform(assigned.unit, context, options), options.stop)
   }
 }
 export type Investigation = ReturnType<typeof createInvestigation>
@@ -130,6 +133,12 @@ function checkSeeds(unit: CognitiveWorkUnit, answered: CognitiveWorkUnit["seeds"
   const different = [...missing, ...unexpected].map(beliefKey)
   if (different.length > 0) throw invalid(`The recorded decision is about other seeds: ${different.join(", ")}`)
 }
+
+// The role may record its judgment for another unit than the one it got. It is checked against `assigned` instead.
+const judgingOnly = (assigned: CognitiveWorkUnit, trace: TraceRecorder): TraceRecorder => ({
+  record: event => trace.record(event),
+  recordJudgment: (_, judgment) => trace.recordJudgment(assigned, judgment),
+})
 
 const isNamed = (name: TraceEventName) => (event: TraceEvent) => event.name === name
 
