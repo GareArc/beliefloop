@@ -97,6 +97,17 @@ Each bounded context owns its repository ports. Share transaction binding, condi
 
 In the POC both are logical databases on one PostgreSQL server: Core and the Memory database of M3 (`MEMORY_DATABASE_URL`, required, refused if it names the Core database). Each has its own pool, migration history and extensions. [memory-database.ts](../src/infrastructure/postgres/memory-database.ts) creates the Memory database on its server if it is missing (with the same credentials, through the `postgres` maintenance database), installs `vector` and `pg_trgm` there and applies `drizzle-memory/`. It does this once per process: a Memory database dropped while the application runs stays unavailable, truthfully reported, until the next start recreates it. The Core migration `0000_extensions` also installs both extensions; it is merged history and stays, but nothing in Core needs them any more.
 
+*Who creates the Memory database.* The application does if it is missing, which needs a role with `CREATEDB`; the Compose role has it. An existing Compose volume therefore needs no manual step: the first start adds the Memory database next to Core and fills it from the Commit Log. A role without that privilege needs a database that an administrator has prepared, because only a superuser may install `vector`:
+
+```sql
+create database beliefloop_memory owner beliefloop;
+\connect beliefloop_memory
+create extension vector;
+create extension pg_trgm;
+```
+
+The application then needs only to create a schema and tables there, and applies its migrations itself. If preparing fails, it logs `memory_unavailable` with an error code and the SQLSTATE (`42501` is a missing privilege), never a credential. Core keeps working, `/readyz` answers 503 and its `memory` part says what is missing: the database, an extension or the migrations. A missing or invalid `MEMORY_DATABASE_URL`, or one that names Core, stops the start. Core is never used in place of Memory.
+
 *Moving projection storage out of Core.* An earlier branch of T09 added migration `0004_projection` to the Core history. It was never merged and is gone. A local Core database that ran it keeps two inert tables and one journal row; the application starts and works with them and never touches them. To remove them, which is optional and only for a disposable development database: `docker compose exec db psql -U beliefloop -d beliefloop -c "drop table if exists projection_documents, projection_indexes; delete from drizzle.__drizzle_migrations where created_at = 1797840336168;"`. Nothing does this automatically. The [isolation tests](../tests/integration/memory-isolation.test.ts) check that path.
 
 *A kept Memory database and another Core state.* A generation records only the watermark it reached, not which Core it came from. If the Commit Log does not hold the commit at a generation's checkpoint, as after a reset or restored Core with fewer commits, reads report the index `not_ready` ("…which this Belief Space does not hold"), the wait does not count it as caught up, and the next sync ignores it, builds a new generation from this Core and activates it, writing only to Memory. An outage of the Commit Feed stays an error and never triggers a rebuild. A different Core that has already passed the old checkpoint cannot be told apart. So after pointing `DATABASE_URL` at another Core, run `bun run start rebuild-memory` or drop the Memory database.
