@@ -15,7 +15,6 @@ import {
   ReadStatus,
   type ReviewDesk,
 } from "../contracts"
-import { louvainCommunities } from "./infrastructure/graph/louvain"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
@@ -145,7 +144,6 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     store: createProjectionStore(database),
     encoder: options.encoder ?? models.embedding,
     clock,
-    communities: louvainCommunities,
   })
   const platform: Platform = { clock, core, models, memory }
   const projections = maintainProjections(memory, clock, log, settings)

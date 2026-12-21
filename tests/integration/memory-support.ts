@@ -19,7 +19,6 @@ import {
   type SearchQuery,
   type VectorSpace,
 } from "../../contracts"
-import { louvainCommunities } from "../../src/infrastructure/graph/louvain"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import { createMemory, type MemoryPorts, type SearchProjection } from "../../src/modules/memory"
 import { as, draft, prepared } from "../contract/examples"
@@ -71,7 +70,7 @@ export async function arrangeMemory(options: Partial<Pick<MemoryPorts, "encoder"
   const core = createStoredCore(migrated.database)
   const store = createProjectionStore(migrated.database)
   const compose = (ports: Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize">> = {}) =>
-    createMemory({ canonical: core, store, encoder: encoderA(), communities: louvainCommunities, ...options, ...ports })
+    createMemory({ canonical: core, store, encoder: encoderA(), ...options, ...ports })
   return { ...migrated, core, store, memory: compose(), compose }
 }
 

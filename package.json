@@ -11,7 +11,6 @@
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
     "db:generate": "drizzle-kit generate",
     "eval:retrieval": "bun scripts/eval-retrieval.ts",
-    "eval:clusters": "bun scripts/eval-clusters.ts",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
     "smoke:compose": "scripts/smoke-compose.sh",
@@ -25,15 +24,12 @@
     "@huggingface/transformers": "4.3.2",
     "ai": "7.1.15",
     "drizzle-orm": "0.45.4",
-    "graphology": "0.26.0",
-    "graphology-communities-louvain": "2.0.2",
     "hono": "5.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/bun": "1.3.11",
     "drizzle-kit": "0.31.11",
-    "graphology-types": "0.24.8",
     "typescript": "7.1.2"
   }
 }

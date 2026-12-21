@@ -76,10 +76,8 @@ export interface ProjectionStore {
   // Heads that cite, are cited by or share a capture with `from`, in the given generation.
   // Read progress with the heads. Null if this generation is no longer active.
   neighbors(indexId: Id, from: BeliefRef[], limits: ChannelLimits): Promise<Pick<IndexView, "index" | "neighbors"> | null>
-  // Every head of the active generation with its checkpoint, from one snapshot. Without vectors unless asked: they are
-  // the stored vectors of the generation's own space, never new embeddings.
+  // Every head of the active generation without vectors, with its checkpoint, from one snapshot.
   graph(): Promise<{ index: StoredIndex; beliefs: IndexedBelief[] } | null>
-  graph(options: { vectors: true }): Promise<{ index: StoredIndex; beliefs: IndexedDocument[] } | null>
 }
 
 // A projection that standard search can query. Its result is its own and stays unmodified in the combined result.
@@ -96,7 +94,3 @@ export interface DisclosedProjection {
   // Its contribution to a search over these hits.
   describe(hits: BeliefRef[]): Promise<ProjectionReadResult>
 }
-
-// Partitions a weighted undirected graph into communities. The same nodes and edges in the same order give the same
-// partition. The application binds Louvain; see src/infrastructure/graph.
-export type CommunityDetection = (nodes: string[], edges: { a: string; b: string; weight: number }[]) => Map<string, number>

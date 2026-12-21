@@ -96,18 +96,14 @@ export function createProjectionStore(database: Database): ProjectionStore {
         return { index, neighbors: await findNeighbors(queries, index.id, from, limits) }
       }),
 
-    graph: (async (options?: { vectors: true }) =>
+    graph: () =>
       readOnly(async queries => {
         const index = await findActive(queries)
         if (!index) return null
         const { embedding, indexId, ...columns } = documentColumns()
-        if (!options?.vectors) {
-          const rows = await queries.select(columns).from(documents).where(eq(documents.indexId, index.id))
-          return { index, beliefs: rows.map(toBelief) }
-        }
-        const rows = await queries.select({ ...columns, embedding }).from(documents).where(eq(documents.indexId, index.id))
-        return { index, beliefs: rows.map(row => ({ ...toBelief(row), vector: row.embedding })) }
-      })) as ProjectionStore["graph"],
+        const rows = await queries.select(columns).from(documents).where(eq(documents.indexId, index.id))
+        return { index, beliefs: rows.map(toBelief) }
+      }),
   }
 }
 
