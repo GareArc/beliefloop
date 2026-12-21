@@ -60,10 +60,13 @@ export function createProjectionSync({ feed, store, encoder, pageSize = DEFAULT_
   }
 
   // The generation to keep current: the active one of this space, else the furthest one being built, else a new one.
+  // A generation whose checkpoint the Commit Log does not hold was built from another Core state, such as a reset or
+  // restored Core database, and is never resumed. A new one replaces it once it has caught up.
   async function target(signal?: AbortSignal): Promise<{ index: StoredIndex; rebuilt: boolean }> {
     const own = (await store.indexes()).filter(index => index.checkpoint !== null && sameSpace(index.space, encoder.space))
-    const found = own.find(index => index.active) ?? own.sort((a, b) => b.checkpoint! - a.checkpoint!)[0]
-    return found ? { index: found, rebuilt: false } : { index: await build(signal), rebuilt: true }
+    const ordered = [...own.filter(index => index.active), ...own.filter(index => !index.active).sort((a, b) => b.checkpoint! - a.checkpoint!)]
+    for (const index of ordered) if (await holds(feed, index.checkpoint!)) return { index, rebuilt: false }
+    return { index: await build(signal), rebuilt: true }
   }
 
   async function replay(start: StoredIndex, options: CatchUpOptions) {
@@ -151,6 +154,14 @@ export function contiguous(entries: CommitFeedEntry[], from: Watermark): CommitF
     fresh.push(entry)
   }
   return fresh
+}
+
+// Whether the Commit Log holds the commit at `checkpoint`. It has no gaps, so then it holds every commit before it. An
+// outage rejects and is never taken as a missing commit.
+export async function holds(feed: Pick<CommitFeed, "read">, checkpoint: Watermark): Promise<boolean> {
+  if (checkpoint === 0) return true
+  const [entry] = await feed.read({ after: checkpoint - 1, limit: 1 })
+  return entry?.commit.watermark === checkpoint
 }
 
 // The log has no gaps. If a page shows one anyway, stop there rather than move past a commit.

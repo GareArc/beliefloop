@@ -16,6 +16,7 @@ import {
   SearchQuery,
 } from "../../../contracts"
 import { sameSpace } from "./documents"
+import { holds } from "./sync"
 import { type Fused, fuseRanks, inOrder, type Ranked } from "./fusion"
 import { type IndexView, LEXICAL_THRESHOLD, type Neighbor, type ProjectionStore, type Scored, type SearchProjection, type StoredIndex } from "./ports"
 
@@ -35,6 +36,8 @@ export type HybridPorts = {
 }
 
 type Served = { index: StoredIndex; encoder: EmbeddingModel | null; progress: ProjectionProgress; notes: string[] }
+// Why nothing can be served, with the progress to report.
+type Unserved = { progress: ProjectionProgress; reason: string }
 
 export const NeighborsInput = z.strictObject({
   ref: BeliefRef,
@@ -90,10 +93,15 @@ export function createHybridProjection(ports: HybridPorts) {
   const { store, encoder, priorEncoders = [], feed } = ports
 
   // The active generation and the encoder that may query it, or a progress that says why nothing can be served.
-  async function serve(): Promise<Served | ProjectionProgress> {
+  async function serve(): Promise<Served | Unserved> {
     const indexes = await store.indexes()
     const index = indexes.find(candidate => candidate.active)
-    if (!index || index.checkpoint === null) return notReady(0)
+    if (!index || index.checkpoint === null) return { progress: notReady(0), reason: "No active index generation" }
+    // An index ahead of the Commit Log belongs to another Core state. Its hits and its checkpoint would both mislead.
+    if (!(await holds(feed, index.checkpoint))) {
+      const reason = `The index was built through commit ${index.checkpoint}, which this Belief Space does not hold. Sync rebuilds it`
+      return { progress: notReady(index.checkpoint), reason }
+    }
     const progress = (status: ProjectionStatus) => ({ projection: HYBRID, checkpoint: index.checkpoint!, status })
     if (sameSpace(index.space, encoder.space)) return { index, encoder, progress: progress(ProjectionStatus.Ready), notes: [] }
     const prior = priorEncoders.find(candidate => sameSpace(candidate.space, index.space))
@@ -128,7 +136,7 @@ export function createHybridProjection(ports: HybridPorts) {
     // A cutover between the embedding and the read would leave a vector of another space. Then read again once.
     for (let attempt = 0; ; attempt++) {
       const served = await serve()
-      if (!("index" in served)) return unavailable(served, "No active index generation")
+      if (!("index" in served)) return unavailable(served.progress, served.reason)
       const { vector, notes } = await embedQuery(text, served, scope)
       const limits = { limit: Math.min(query.limit * POOL, SEARCH_LIMIT.max), includeRetired: query.include_retired }
       const view = await store.view({ indexId: served.index.id, text, vector, ...limits, seedsFor: seedsOf })
@@ -164,7 +172,7 @@ export function createHybridProjection(ports: HybridPorts) {
     const semantic = name === SEMANTIC
     for (let attempt = 0; ; attempt++) {
       const served = await serve()
-      if (!("index" in served)) return unavailable(served, "No active index generation")
+      if (!("index" in served)) return unavailable(served.progress, served.reason)
       let vector: number[] | null = null
       if (semantic) {
         if (!served.encoder) return refused(served, served.notes)
@@ -204,7 +212,7 @@ export function createHybridProjection(ports: HybridPorts) {
     if (!parsed.success) throw new OperationError(OperationErrorCode.InvalidInput, z.prettifyError(parsed.error))
     const { ref, limit, include_retired } = parsed.data
     const served = await serve()
-    if (!("index" in served)) return unavailable(served, "No active index generation")
+    if (!("index" in served)) return unavailable(served.progress, served.reason)
     const view = await store.neighbors(served.index.id, [ref], { limit, includeRetired: include_retired })
     if (!view) return unavailable(served.progress, "The active generation changed during the read")
     const found = view.neighbors.slice(0, limit)
@@ -227,7 +235,7 @@ export function createHybridProjection(ports: HybridPorts) {
     name: HYBRID,
     async progress() {
       const served = await serve()
-      return "index" in served ? served.progress : served
+      return served.progress
     },
     search,
   }

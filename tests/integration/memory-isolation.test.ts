@@ -3,6 +3,7 @@ import { SQL } from "bun"
 import {
   type CommitFeed,
   type JsonValue,
+  OperationError,
   OperationErrorCode,
   ProjectionStatus,
   ReadStatus,
@@ -12,7 +13,7 @@ import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-da
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import { createMemory } from "../../src/modules/memory"
 import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migrations"
-import { contentsOf } from "./canonical"
+import { contentsOf, createStoredCore } from "./canonical"
 import { arrangeMemory, commitUntil, encoderA, observe } from "./memory-support"
 import { administer, createEmptyDatabase, createMemoryDatabase, createMigratedDatabase, memoryUrlOf, MEMORY_MIGRATIONS_FOLDER } from "./support"
 
@@ -153,7 +154,9 @@ test("a restarted process resumes from the checkpoint in the Memory database, an
   const feed = { ...core, read: async (options: { after: number; limit: number }) => (reads.push(options.after), core.read(options)) }
   const restarted = createMemory({ canonical: feed, store: createProjectionStore(storage.database), encoder: encoderA() })
   expect(await restarted.sync.catchUp()).toMatchObject({ checkpoint: 5, applied: 2, rebuilt: false })
-  expect(reads[0]).toBe(3)
+  // One read checks that the log still holds commit 3; replay then starts after 3. Nothing is read from the start.
+  expect(reads.slice(0, 2)).toEqual([2, 3])
+  expect(Math.min(...reads)).toBe(2)
 
   // The same commits again: a moved checkpoint refuses them, and an explicit replay changes no row.
   const [index] = await store.indexes()
@@ -229,3 +232,74 @@ test("a Core database that still holds the earlier projection tables starts unch
 // The same statements as "Moving projection storage out of Core" in docs/architecture.md.
 const CLEANUP = `drop table if exists projection_documents, projection_indexes;
 delete from drizzle.__drizzle_migrations where created_at = 1797840336168;`
+
+// A kept Memory database that meets a reset, restored or different Core with fewer commits than its checkpoint.
+test("an index ahead of Core is not trusted: reads say so, the wait does not pass, and sync rebuilds it from this Core", async () => {
+  const { core: oldCore, memory: oldMemory, store } = await arrange()
+  await commitUntil(oldCore, 6)
+  await oldMemory.sync.catchUp()
+  const [stale] = await store.indexes()
+  expect(stale).toMatchObject({ checkpoint: 6, active: true })
+
+  // The same Memory storage, now pointed at a fresh Core with 3 commits.
+  const fresh = await createMigratedDatabase()
+  cleanups.push(() => fresh.drop())
+  const core = createStoredCore(fresh.database)
+  await commitUntil(core, 3)
+  const memory = createMemory({ canonical: core, store, encoder: encoderA() })
+
+  const ahead = `The index was built through commit 6, which this Belief Space does not hold. Sync rebuilds it.`
+  expect(await memory.read.waitFor(3, 0)).toContainEqual({ projection: "memory.hybrid", checkpoint: 6, status: ProjectionStatus.NotReady })
+  const searched = await memory.read.search({ text: "Filler claim" }, OUTSIDE)
+  expect(searched.hits).toEqual([])
+  expect(searched.contributions[0]).toMatchObject({ status: ProjectionStatus.NotReady, limitations: [ahead], hits: [] })
+  expect(await memory.read.invoke("memory.lexical_search", { text: "Filler claim" }, OUTSIDE)).toMatchObject({
+    status: ProjectionStatus.NotReady,
+    limitations: [ahead],
+  })
+
+  const report = await memory.sync.catchUp()
+  expect(report).toMatchObject({ checkpoint: 3, rebuilt: true, activated: true })
+  expect(report.index).not.toBe(stale!.id)
+  expect(await store.indexes()).toEqual([expect.objectContaining({ id: report.index, checkpoint: 3, active: true })])
+  const heads = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.revisions).map(belief => belief.id).sort()
+  expect((await store.graph())!.beliefs.map(belief => belief.ref.belief_id).sort()).toEqual(heads)
+  expect(await memory.read.waitFor(3, 0)).toContainEqual({ projection: "memory.hybrid", checkpoint: 3, status: ProjectionStatus.Ready })
+  // Synced again, it stays on the new generation.
+  expect(await memory.sync.catchUp()).toMatchObject({ index: report.index, rebuilt: false, applied: 0 })
+})
+
+test("a generation built for the new Core is resumed, not rebuilt again, if its first sync stopped before activation", async () => {
+  const { core: oldCore, memory: oldMemory, store } = await arrange()
+  await commitUntil(oldCore, 6)
+  await oldMemory.sync.catchUp()
+  const fresh = await createMigratedDatabase()
+  cleanups.push(() => fresh.drop())
+  const core = createStoredCore(fresh.database)
+  await commitUntil(core, 4)
+  // What a first sync against the new Core leaves when it fails after the build: an inactive generation at 3.
+  await store.load({ id: "for-new-core", space: encoderA().space }, 3, [])
+
+  const memory = createMemory({ canonical: core, store, encoder: encoderA() })
+  expect(await memory.sync.catchUp()).toMatchObject({ index: "for-new-core", checkpoint: 4, applied: 1, rebuilt: false, activated: true })
+  expect((await store.indexes()).map(({ id }) => id)).toEqual(["for-new-core"])
+})
+
+test("an outage of the Commit Feed fails the sync and never rebuilds", async () => {
+  const { core, memory, store } = await arrange()
+  await commitUntil(core, 3)
+  await memory.sync.catchUp()
+  const [index] = await store.indexes()
+  const down = createMemory({
+    canonical: {
+      ...core,
+      read: async () => {
+        throw new OperationError(OperationErrorCode.Unavailable, "The Core database did not answer")
+      },
+    },
+    store,
+    encoder: encoderA(),
+  })
+  expect((await down.sync.catchUp().catch(error => error)).code).toBe(OperationErrorCode.Unavailable)
+  expect(await store.indexes()).toEqual([index!])
+})
