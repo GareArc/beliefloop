@@ -46,6 +46,10 @@ Each scenario is committed once through Lifecycle and indexed. Every run then wo
 
 `score` writes `summary.md`, `review-sheet.md`, `verdicts.template.json` and one trajectory per run. The files in `runs/` hold whole traces with model answers. Keep them out of git. A trajectory holds the calls, the queries, what the reads returned by name and the recorded Judgment, but no model answer.
 
+## The live path
+
+`run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and a recording double stands in for the Review Desk. The answer goes in the way M6 will send it, with the Review that it answers, but its text comes from `inputs.json` and no person gave it. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
+
 ## Definitions
 
 Names such as `R-1#2` mean the second Belief of capture R-1 in `corpus.json`.

@@ -76,6 +76,7 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run eval:retrieval` | Runs the retrieval cases on a scratch database with the configured embedding profile and prints ranks, references and misses. Needs `docker compose up -d --wait db`. |
 | `bun run eval:joint <step> --out <dir>` / `score:joint` | Records Ingestion, Lifecycle and Memory on one frozen corpus and scores it against labels. `freeze` and `feedback` are paid; start from a preserved corpus with `replay` otherwise. See [evals/joint](evals/joint/README.md). |
 | `bun run eval:investigator run --out <dir>` / `score` / `selftest` | Runs the Investigator on frozen cognition and scores it from Trace against evaluator-only labels. `run` and `freeze` are paid; `selftest` and `--investigator stub:<name>` need no key. See [evals/investigator](evals/investigator/README.md). |
+| `bun run eval:investigator:live --out <file>` | Paid. The whole path once with nothing replayed: real extraction, Runtime dispatch and the Investigator over four deliveries, with a recording Review Desk. Judges nothing: read the file. Exits with 2 without the key. |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
 | `bun run smoke:generation` | Makes two paid calls to the default profile in `models.yaml`. Needs its key and exits with 2 without it. |
