@@ -45,8 +45,8 @@ export type InvestigationPorts = {
   monitor: ProjectionMonitor
   traces: Pick<TraceStore, "runsOf" | "findRun">
   reader: Pick<TraceReader, "findJudgment">
-  // Says whether the calls of a model profile cost nothing, because this machine does the work.
-  isFree(profile: string): boolean
+  // Says from the model that a call recorded whether it costs, so that a later configuration changes nothing.
+  isCharged(model: string): boolean
   limits: InvestigationLimits
 }
 
@@ -74,7 +74,7 @@ export function createInvestigation(ports: InvestigationPorts) {
     }
     if (original.actor.kind !== ActorKind.Investigator) throw invalid("This task belongs to another role")
     const { actor, budget } = original
-    const left = subtract(budget, spentBy(events, ports.isFree))
+    const left = subtract(budget, spentBy(events, ports.isCharged))
     return { taskId, causes: original.causes, actor, budget: { ...left, timeoutMs: limits.timeoutMs } }
   }
 
@@ -147,14 +147,9 @@ function firstInvocation(events: TraceEvent[]): InvocationContext | undefined {
   return started && TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(started.data).invocation
 }
 
-// A call without an end used one call and an unknown number of tokens.
-function spentBy(events: TraceEvent[], isFree: InvestigationPorts["isFree"]) {
-  const starts = events
-    .filter(isNamed(TraceEventName.CallStarted))
-    .map(({ data }) => TRACE_EVENT_DATA[TraceEventName.CallStarted].parse(data))
-  const free = new Set(starts.filter(({ model }) => model && isFree(model.profile)).map(({ callId }) => callId))
-  const charged = events.filter(({ data }) => !free.has((data as { callId?: string } | null)?.callId ?? ""))
-  const lines = breakDownUsage(charged)
+// A call without an end used one call and an unknown number of tokens. The usage lines join each call within its run.
+function spentBy(events: TraceEvent[], isCharged: InvestigationPorts["isCharged"]) {
+  const lines = breakDownUsage(events).filter(({ model }) => isCharged(model))
   return {
     modelCalls: lines.reduce((total, { calls }) => total + calls, 0),
     tokens: lines.reduce((total, { tokens }) => total + tokens.totalTokens.known, 0),

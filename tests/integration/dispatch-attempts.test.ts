@@ -1,5 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import {
+  ActorKind,
   createsOf,
   type ExecutionContext,
   type Investigator,
@@ -9,7 +10,11 @@ import {
   ReadStatus,
   type Review,
   type ReviewDesk,
+  TraceEventName,
 } from "../../contracts"
+import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { createTraceRecorder } from "../../src/modules/trace"
+import { as } from "../contract/examples"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
@@ -188,6 +193,37 @@ test("a manual task continues under its ID, and refuses other seeds and tasks of
   await expect(investigate("manual-1", [first, second])).rejects.toMatchObject(refused)
   await expect(investigate("manual-2", [{ belief_id: "B-missing", revision: 1 }])).rejects.toMatchObject(refused)
   expect(await commits()).toHaveLength(2)
+})
+
+// An earlier process called its local profile otherwise, and used today's name of it for a paid one.
+test("a task keeps what its calls cost when the profiles change across a restart", async () => {
+  const first = await start()
+  const { changes } = await admitEvidence(first.core, "evidence")
+  const invocation = { taskId: "manual-1", causes: [], ...as(ActorKind.Investigator) }
+  const budget = { maxTokens: 100, maxModelCalls: 2, timeoutMs: 1_000 }
+  const store = createPostgresTraceStore(first.database)
+  const trace = createTraceRecorder({ store, now: () => first.clock.now() }, { ...invocation, runId: "run-1" })
+  await trace.record({ name: TraceEventName.RunStarted, data: { invocation: { ...invocation, budget } } })
+  const calls = [
+    { model: "transformers.js/Xenova/multilingual-e5-small", profile: "renamed-local", totalTokens: null },
+    { model: "vendor/embedding", profile: "local", totalTokens: 20 },
+  ]
+  for (const { model, profile, totalTokens } of calls) {
+    const attempt = { model, profile, attempt: 1, purpose: null }
+    await trace.record({ name: TraceEventName.CallStarted, data: { callId: profile, operation: "model.embed", input: null, model: attempt } })
+    const counters = { inputTokens: totalTokens!, cachedInputTokens: null, outputTokens: 0, reasoningTokens: null, totalTokens: totalTokens! }
+    const charge = { model, usage: totalTokens === null ? null : counters }
+    await trace.record({ name: TraceEventName.CallEnded, data: { callId: profile, output: null, failure: null, model: charge } })
+  }
+
+  first.clock.advance(1)
+  const second = await start({ databaseUrl: first.databaseUrl, clock: first.clock })
+  replies(1)
+  await second.investigate("manual-1", [changes[0]!.after!])
+  expect(budgets(await second.runsOf("manual-1"))).toEqual([
+    budget,
+    { maxTokens: 80, maxModelCalls: 1, timeoutMs: second.settings.limits.timeoutMs },
+  ])
 })
 
 test("a missing model key stops the claiming, loses no attempt, and the next start continues", async () => {

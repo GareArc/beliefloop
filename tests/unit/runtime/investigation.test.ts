@@ -14,6 +14,7 @@ import {
   SeedStatus,
   TraceEventName,
 } from "../../../contracts"
+import { runsLocally } from "../../../src/infrastructure/models"
 import { createTraceRecorder, tracedCall } from "../../../src/modules/trace"
 import { createFinishJudgment } from "../../../src/runtime/finish-judgment"
 import { createInvestigation } from "../../../src/runtime/investigation"
@@ -59,7 +60,7 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
         return { status: ReadStatus.Ok, value: { trace: { runId: event.runId, sequence: event.sequence }, record: event.data as any } }
       },
     },
-    isFree: profile => profile === "local",
+    isCharged: model => !runsLocally(model),
     limits: LIMITS,
   })
   const attempt = async (operation: Investigate, options = {}) => {
@@ -144,6 +145,35 @@ test("calls without an end or a usage take one call each, and a local model take
     return decide(context)
   })
   expect(left).toEqual({ tokens: 70, modelCalls: 2 })
+})
+
+// Whether a call was paid follows from the model it recorded. A renamed or reused profile name changes nothing.
+test("what earlier runs spent depends on what their calls recorded, not on the configuration of today", async () => {
+  const { attempt } = setUp()
+  const stopped = new OperationError(OperationErrorCode.Unavailable, "Simulated")
+  // One local call under a name that no longer exists, and a paid call under the name that local work has today.
+  await expect(
+    attempt(async ({ trace }) => {
+      await start(trace, "1", "renamed-local", LOCAL)
+      await end(trace, "1", null, LOCAL)
+      await start(trace, "2", "local")
+      await end(trace, "2", 20)
+      throw stopped
+    }),
+  ).rejects.toBe(stopped)
+  // A paid call that never ended, under a call ID that the first run used for its local call.
+  await expect(
+    attempt(async ({ trace }) => {
+      await start(trace, "1", "vendor")
+      throw stopped
+    }),
+  ).rejects.toBe(stopped)
+  let left: unknown
+  await attempt(context => {
+    left = context.allowance.remaining()
+    return decide(context)
+  })
+  expect(left).toEqual({ tokens: 80, modelCalls: 3 })
 })
 
 test("more spending than the limits leaves zero, which still finishes a recorded decision", async () => {

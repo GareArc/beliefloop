@@ -12,8 +12,7 @@ import {
   ReadStatus,
   type ReviewDesk,
 } from "../contracts"
-import { createModels, type Models, parseModelConfig } from "./infrastructure/models"
-import { Adapter } from "./infrastructure/models/config"
+import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
@@ -124,7 +123,6 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const platform: Platform = { clock, core, models }
 
   function connect({ desk, monitor, investigator }: CognitiveServices): Investigations {
-    const { embedding } = modelConfig
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const investigation = createInvestigation({
       runner: createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: traces, now }, run) }),
@@ -133,7 +131,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       monitor,
       traces,
       reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
-      isFree: profile => embedding.adapter === Adapter.Transformers && embedding.name === profile,
+      isCharged: model => !runsLocally(model),
       limits,
     })
     const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }

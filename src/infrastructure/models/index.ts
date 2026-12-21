@@ -12,6 +12,7 @@ import { createLocalEmbedding, createRemoteEmbedding, remoteSpace } from "./embe
 import { createGenerationGateway } from "./generation"
 
 export { type ModelConfig, parseModelConfig } from "./config"
+export { runsLocally } from "./embedding"
 
 export type Models = {
   // The profile bound to the role, or the default one.
