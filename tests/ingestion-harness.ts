@@ -51,6 +51,12 @@ export function extracted(overrides: Record<string, unknown> = {}) {
 
 export const answer = (...beliefs: object[]): ScriptedStep => ({ output: { beliefs }, usage: USAGE })
 
+// SIMULATED. A repair answer for grounding problems: the corrected Belief, or null to withdraw it, by its number.
+export const corrected = (...entries: [number, object | null][]): ScriptedStep => ({
+  output: { corrections: entries.map(([belief, replacement]) => ({ belief, replacement })) },
+  usage: USAGE,
+})
+
 // SIMULATED. Sends each request to the scripted model whose marker its first message contains, so that concurrent
 // deliveries get their own scripts whatever order they call in.
 export function routedModel(routes: Record<string, ScriptedStep[]>): ModelGateway {

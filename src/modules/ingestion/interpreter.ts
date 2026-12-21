@@ -66,24 +66,29 @@ How to write each Belief:
 
 Answer with JSON only.`
 
-const Extraction = (kinds: Interpretation["kinds"]) =>
+const Extracted = (kinds: Interpretation["kinds"]) =>
   z.strictObject({
-    beliefs: z
-      .array(
-        z.strictObject({
-          subject: Text,
-          aspect: Text,
-          claim: Text,
-          scope: Text,
-          kind: z.enum(kinds),
-          confidence: z.enum(Confidence),
-          evidence: z.array(z.strictObject({ lines: z.string(), quote: Text })).min(1).max(MAX_EVIDENCE),
-          reason: Text,
-        }),
-      )
+    subject: Text,
+    aspect: Text,
+    claim: Text,
+    scope: Text,
+    kind: z.enum(kinds),
+    confidence: z.enum(Confidence),
+    evidence: z.array(z.strictObject({ lines: z.string(), quote: Text })).min(1).max(MAX_EVIDENCE),
+    reason: Text,
+  })
+const Extraction = (kinds: Interpretation["kinds"]) => z.strictObject({ beliefs: z.array(Extracted(kinds)).max(MAX_BELIEFS) })
+type Extraction = z.infer<ReturnType<typeof Extraction>>
+
+// The answer to a repair of grounding problems: one entry per Belief that had a problem, by its number in the earlier
+// answer. `replacement` is the corrected Belief, or null to withdraw a claim that the capture does not support.
+const Corrections = (kinds: Interpretation["kinds"]) =>
+  z.strictObject({
+    corrections: z
+      .array(z.strictObject({ belief: z.int().positive(), replacement: Extracted(kinds).nullable() }))
       .max(MAX_BELIEFS),
   })
-type Extraction = z.infer<ReturnType<typeof Extraction>>
+type Corrections = z.infer<ReturnType<typeof Corrections>>
 
 // Lines as M1 counts them: only a line feed ends a line, and nothing after the last line feed is not a line.
 export function linesOf(text: string): string[] {
@@ -171,8 +176,19 @@ export function findGroundingProblems(
   rules: LineRule[] = lines.map(() => ({ citable: true })),
   mustCite?: Interpretation["mustCite"],
 ): string[] {
-  const problems: string[] = []
+  return [...groundingProblemsByBelief(extraction, lines, rules, mustCite).values()].flat()
+}
+
+// The problems of each Belief that has any, by its position in the answer.
+function groundingProblemsByBelief(
+  extraction: Extraction,
+  lines: string[],
+  rules: LineRule[] = lines.map(() => ({ citable: true })),
+  mustCite?: Interpretation["mustCite"],
+): Map<number, string[]> {
+  const found = new Map<number, string[]>()
   for (const [index, { evidence }] of extraction.beliefs.entries()) {
+    const problems: string[] = []
     let cites = false
     for (const { lines: locator, quote } of evidence) {
       const range = parseLocator(locator)
@@ -193,8 +209,9 @@ export function findGroundingProblems(
     if (mustCite && !cites) {
       problems.push(`Belief ${index + 1}: it must cite ${mustCite.what}, L${mustCite.start}-L${mustCite.end}`)
     }
+    if (problems.length > 0) found.set(index, problems)
   }
-  return problems
+  return found
 }
 
 function describe({ capture: { source, bytes }, guidance, context, kinds }: Interpretation): string {
@@ -235,6 +252,19 @@ function toDraft(belief: Extraction["beliefs"][number], sourceId: string): Belie
 const AGAIN =
   "Answer again, following the rules. Cite only lines that exist and may be cited, and quote one contiguous excerpt of them exactly."
 
+// The numbered lines around each problem's cited range, so that a repair can find the right lines and copy them exactly.
+function excerptsFor(problems: string[], lines: string[]): string {
+  const shown = new Set<number>()
+  for (const problem of problems) {
+    const range = /evidence (L\d+(?:-L\d+)?)/.exec(problem)?.[1]
+    const parsed = range ? parseLocator(range) : null
+    if (!parsed) continue
+    for (let line = Math.max(1, parsed.start - 3); line <= Math.min(lines.length, parsed.end + 3); line += 1) shown.add(line)
+  }
+  const numbers = [...shown].sort((a, b) => a - b)
+  return numbers.map((line, at) => `${at > 0 && numbers[at - 1] !== line - 1 ? "…\n" : ""}L${line}| ${lines[line - 1]}`).join("\n")
+}
+
 // The trace shows that an extraction stopped at its bound, so nobody reads its Beliefs as a complete description.
 async function recordSaturation(context: ExecutionContext, extracted: number): Promise<void> {
   const warning = `The extraction reached its limit of ${MAX_BELIEFS} Beliefs. The capture may state more than was extracted, so these Beliefs are not a complete description of it.`
@@ -243,15 +273,17 @@ async function recordSaturation(context: ExecutionContext, extracted: number): P
 
 const isRepairable = (error: unknown) => error instanceof OperationError && error.code === OperationErrorCode.MalformedOutput
 
-// One schema-constrained call. An answer that the schema rejects, or that cites lines or text the capture does not
-// have, gets one targeted repair. A refusal or a cut-off answer is never repaired.
+// One schema-constrained call. An answer that the schema rejects gets one call for a whole new answer. An answer that
+// cites lines or text that the capture does not have gets one call that corrects or withdraws only the Beliefs with a
+// problem, shown the numbered lines around them; the other Beliefs stay exactly as they were. A refusal or a cut-off
+// answer is never repaired, and nothing is written after a failed repair.
 export async function interpret(
   gateway: ModelGateway,
   interpretation: Interpretation,
   context: ExecutionContext,
   maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
 ): Promise<BeliefDraft[]> {
-  const { capture } = interpretation
+  const { capture, kinds, mustCite } = interpretation
   if (!capture.source.media_type.startsWith("text/")) {
     throw new OperationError(OperationErrorCode.UnsupportedCapability, "Only text captures can be interpreted")
   }
@@ -263,41 +295,66 @@ export async function interpret(
   if (rules && rules.length !== lines.length) {
     throw new OperationError(OperationErrorCode.InvalidInput, "The Provider must give one rule per line of its capture")
   }
-  const output = Extraction(interpretation.kinds)
-  const request = { instructions: INSTRUCTIONS, tools: [], output, maxOutputTokens }
   const question: ModelMessage = { role: "user", content: describe(interpretation) }
-  const ask = async (messages: ModelMessage[], purpose: ModelPurpose) => {
-    const result = await gateway.generate({ ...request, messages, purpose }, context)
+  const ask = async <T>(output: z.ZodType<T>, messages: ModelMessage[], purpose: ModelPurpose): Promise<T> => {
+    const request = { instructions: INSTRUCTIONS, tools: [], output, maxOutputTokens, messages, purpose }
+    const result = await gateway.generate(request, context)
     if (result.type !== "output") throw new OperationError(OperationErrorCode.MalformedOutput, "The model asked for a tool")
-    return {
-      extraction: result.output,
-      problems: findGroundingProblems(result.output, lines, rules, interpretation.mustCite),
-    }
+    return result.output
   }
+  const problemsOf = (extraction: Extraction) => groundingProblemsByBelief(extraction, lines, rules, mustCite)
+  const failed = (problems: string[]) =>
+    new OperationError(
+      OperationErrorCode.MalformedOutput,
+      `The extraction cited ${problems.length} lines or quotes that the capture does not have: ${problems.slice(0, 5).join("; ")}`,
+    )
   const toDrafts = async (extraction: Extraction) => {
     if (extraction.beliefs.length >= MAX_BELIEFS) await recordSaturation(context, extraction.beliefs.length)
     return extraction.beliefs.map(belief => toDraft(belief, capture.source.id))
   }
 
-  let repair: ModelMessage[]
+  let first: Extraction
   try {
-    const { extraction, problems } = await ask([question], ModelPurpose.Judgment)
-    if (problems.length === 0) return toDrafts(extraction)
-    repair = [
-      { role: "assistant", content: JSON.stringify(extraction), toolCalls: [] },
-      { role: "user", content: `That answer has these problems:\n- ${problems.join("\n- ")}\n\n${AGAIN}` },
-    ]
+    first = await ask(Extraction(kinds), [question], ModelPurpose.Judgment)
   } catch (error) {
     if (!isRepairable(error)) throw error
-    repair = [{ role: "user", content: `An earlier answer did not match the output schema. ${AGAIN}` }]
+    const again: ModelMessage = { role: "user", content: `An earlier answer did not match the output schema. ${AGAIN}` }
+    const whole = await ask(Extraction(kinds), [question, again], ModelPurpose.Repair)
+    const problems = [...problemsOf(whole).values()].flat()
+    if (problems.length > 0) throw failed(problems)
+    return toDrafts(whole)
   }
+  const found = problemsOf(first)
+  if (found.size === 0) return toDrafts(first)
 
-  const repaired = await ask([question, ...repair], ModelPurpose.Repair)
-  if (repaired.problems.length > 0) {
+  const numbers = [...found.keys()].map(index => index + 1)
+  const problems = [...found.values()].flat()
+  const correct: ModelMessage = {
+    role: "user",
+    content: [
+      `That answer has these problems:\n- ${problems.join("\n- ")}`,
+      `The lines around them read:\n${excerptsFor(problems, lines)}`,
+      `Correct only Beliefs ${numbers.join(", ")}. Answer with one entry per Belief, by its number: the corrected Belief as "replacement", or null if the source does not support it. The other Beliefs stay as they are. ${AGAIN}`,
+    ].join("\n\n"),
+  }
+  const assistant: ModelMessage = { role: "assistant", content: JSON.stringify(first), toolCalls: [] }
+  const { corrections } = await ask(Corrections(kinds), [question, assistant, correct], ModelPurpose.Repair)
+  const answered = corrections.map(({ belief }) => belief).sort((a, b) => a - b)
+  if (JSON.stringify(answered) !== JSON.stringify(numbers)) {
     throw new OperationError(
       OperationErrorCode.MalformedOutput,
-      `The extraction cited ${repaired.problems.length} lines or quotes that the capture does not have: ${repaired.problems.slice(0, 5).join("; ")}`,
+      `The repair answered Beliefs ${answered.join(", ") || "none"} instead of ${numbers.join(", ")}`,
     )
   }
-  return toDrafts(repaired.extraction)
+  const replacements = new Map(corrections.map(({ belief, replacement }) => [belief - 1, replacement]))
+  const merged: Extraction = {
+    beliefs: first.beliefs.flatMap((belief, index) => {
+      if (!replacements.has(index)) return [belief]
+      const replacement = replacements.get(index)
+      return replacement ? [replacement] : []
+    }),
+  }
+  const remaining = [...problemsOf(merged).values()].flat()
+  if (remaining.length > 0) throw failed(remaining)
+  return toDrafts(merged)
 }
