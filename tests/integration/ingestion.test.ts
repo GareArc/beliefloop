@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { ActorKind, AdmissionStatus, type AdmissionResult, MutationStatus, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
-import { TRANSCRIPT_FORMAT } from "../../src/modules/ingestion"
 import { createTraceReader } from "../../src/modules/trace"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { RecordingReviewDesk } from "../doubles/interaction"
@@ -149,22 +148,41 @@ test("an Answer stores its whole conversation once, replays it, and rejects chan
     author: { kind: ActorKind.Human, id: "dana" },
     reviewId: "R-1",
     target,
-    content: JSON.stringify({ format: TRANSCRIPT_FORMAT, turns }),
-  } as const
+    turns,
+  }
   const answered = admittedOf(await ingestion.human.deliver(signal))
   const read = await core.readSource({ source_id: answered.sources[0]!.source_id, locator: "L6-L9" })
   expect(read.status === ReadStatus.Ok && new TextDecoder().decode(read.value.bytes)).toBe(
-    "Turn 1 of 2, by investigator/investigator:\n> Are large exports compressed?\nTurn 2 of 2, by human/dana, this submission:\n> No, they are not.",
+    "Turn 1 of 2, by investigator/investigator:\n> Are large exports compressed?\nTurn 2 of 2, by human/dana, the Final Resolution of the Review:\n> No, they are not.",
   )
   // The scripted model has no step left: a replay is recovered from the commit.
   expect(await ingestion.human.deliver(signal)).toEqual(answered)
-  const changed = { ...signal, content: JSON.stringify({ format: TRANSCRIPT_FORMAT, turns: [turns[0], { ...turns[1], text: "Yes." }] }) }
+  const changed = { ...signal, turns: [turns[0]!, { ...turns[1]!, text: "Yes." }] }
   expect(await ingestion.human.deliver(changed)).toEqual({
     status: AdmissionStatus.Rejected,
     rejection: { status: MutationStatus.IdempotencyMismatch, operation_id: "human-answer-1" },
   })
   const { commits, sources } = await contents()
   expect([commits!.length, sources!.length]).toEqual([2, 2])
+})
+
+test("an uncertain Final Resolution through the intake leaves every table unchanged", async () => {
+  const { ingestion } = setUp([answer()])
+  const before = await contents()
+  const dana = { kind: ActorKind.Human, id: "dana" }
+  const signal = {
+    submissionId: "uncertain-1",
+    author: dana,
+    reviewId: "R-2",
+    target: { belief_id: "b-1", revision: 1 },
+    turns: [
+      { speaker: INVESTIGATOR, text: "Is the restricted default intentional?" },
+      { speaker: dana, text: "Maybe. I would need to check with the team." },
+    ],
+  }
+  expect(await ingestion.human.taskIdOf(signal)).toBe("human-uncertain-1")
+  expect(await ingestion.human.deliver(signal)).toEqual({ status: AdmissionStatus.Empty })
+  expect(await contents()).toEqual(before)
 })
 
 test("a replay at another time is the same capture, and another coverage of the same bytes is a new one", async () => {

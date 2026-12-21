@@ -10,9 +10,11 @@ import {
   type Id,
   ReadStatus,
 } from "../contracts"
+import { checkFixture, loadHumanFixtures, signalOf } from "../evals/ingestion/fixtures"
 import { loadInputs } from "../evals/scenario"
 import { compose } from "../src/composition"
 import { createEmptyDatabase } from "../tests/integration/support"
+import { humanCapture } from "../src/modules/ingestion"
 import { wireIngestion } from "./ingestion"
 
 const PENDING = 2
@@ -36,10 +38,10 @@ try {
 async function evaluate(): Promise<number> {
   const { ingestion, usageOf, callsOf } = wireIngestion(app, log)
   const { captures, replies } = await loadInputs("publishing-defaults")
-  type Fixture = { author: HumanSignal["author"]; reviewId?: string; content?: string; transcript?: unknown }
-  const fixtures = (await Bun.file(new URL("../evals/ingestion/human-signals.json", import.meta.url)).json()) as Record<string, Fixture>
+  const fixtures = await loadHumanFixtures()
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   const cases: object[] = []
+  const expectations: object[] = []
   const operations: Id[] = []
 
   async function report(name: string, provider: string, taskId: Id, result: AdmissionResult) {
@@ -98,13 +100,19 @@ async function evaluate(): Promise<number> {
     }
   }
 
-  // The two replies of publishing-defaults are standalone statements. The fixtures show the transcript convention.
+  // The two replies of publishing-defaults are standalone statements: a Teach of one turn. The fixtures show the
+  // Final Resolution of a Review and a conversation.
   const teaches: [string, string, BeliefRef | undefined][] = [
     ["both-editions", replies["both-editions"]!, enterpriseObservation],
     ["enterprise-restricted", replies["enterprise-restricted"]!, undefined],
   ]
   for (const [name, content, target] of teaches) {
-    const signal: HumanSignal = { submissionId: `eval-${name}`, author: AUTHOR, content, ...(target && { target }) }
+    const signal: HumanSignal = {
+      submissionId: `eval-${name}`,
+      author: AUTHOR,
+      turns: [{ speaker: AUTHOR, text: content }],
+      ...(target && { target }),
+    }
     const taskId = await ingestion.human.taskIdOf(signal)
     await report(`reply ${name}${target ? ` about ${target.belief_id}@${target.revision}` : ""}`, "human", taskId, await ingestion.human.deliver(signal))
   }
@@ -114,18 +122,24 @@ async function evaluate(): Promise<number> {
       cases.push({ case: `fixture ${name}`, provider: "human", status: "skipped: no S-02 Belief to target" })
       continue
     }
-    const signal: HumanSignal = {
-      submissionId: `eval-fixture-${name}`,
-      author: fixture.author,
-      content: fixture.content ?? JSON.stringify(fixture.transcript),
-      ...(fixture.reviewId && { reviewId: fixture.reviewId, target: enterpriseObservation }),
-    }
+    const signal = signalOf(fixture, `eval-fixture-${name}`, enterpriseObservation)
     const taskId = await ingestion.human.taskIdOf(signal)
-    await report(`fixture ${name}`, "human", taskId, await ingestion.human.deliver(signal))
+    const result = await report(`fixture ${name}`, "human", taskId, await ingestion.human.deliver(signal))
+    const refs = result.status === AdmissionStatus.Admitted ? result.commit.changes.map(({ after }) => after) : []
+    const beliefs = await Promise.all(
+      refs.map(async ref => {
+        const read = await app.core.get(ref)
+        if (read.status !== ReadStatus.Ok) throw new Error(`${ref.belief_id} cannot be read`)
+        return read.value.belief
+      }),
+    )
+    // A regression check, not a judgment of meaning: status, count and which turns each Belief cites.
+    const problems = checkFixture(fixture, result.status, beliefs, humanCapture(signal).contribution.start)
+    expectations.push({ fixture: name, expected: fixture.expect, ok: problems.length === 0, problems })
   }
 
   const lines = (await Promise.all(operations.map(usageOf))).flat()
-  console.log(JSON.stringify({ cases, totals: summarize(lines) }, null, 2))
+  console.log(JSON.stringify({ cases, expectations, totals: summarize(lines) }, null, 2))
   return cases.every(entry => (entry as { status: string }).status !== AdmissionStatus.Failed) ? 0 : 1
 }
 

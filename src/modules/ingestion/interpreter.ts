@@ -14,12 +14,15 @@ import {
   type PreparedSource,
   Text,
 } from "../../../contracts"
+import { tracedCall } from "../trace"
 
-// Bounds of one extraction. They leave room for a faithful description of a diff of about 150 lines. A capture
-// that needs more is not truncated here: an answer over a bound fails the schema. Splitting by the Provider is not built.
-const MAX_BELIEFS = 40
-const MAX_EVIDENCE = 6
-const MAX_OUTPUT_TOKENS = 32_000
+// Bounds of one extraction of one whole capture. Nothing is split, clipped or summarized: an answer over a bound fails
+// the schema, a cut-off answer fails as truncated, and an extraction that reaches MAX_BELIEFS is recorded as saturated.
+export const MAX_BELIEFS = 200
+export const MAX_EVIDENCE = 12
+// The largest output that the default generation model accepts: the provider documents 384K output tokens and its API
+// accepts max_tokens up to 393,216. A profile with a smaller limit is given a smaller value through IngestionPorts.
+export const DEFAULT_MAX_OUTPUT_TOKENS = 393_216
 
 type ProvidedKind = typeof BeliefKind.Observed | typeof BeliefKind.Asserted
 
@@ -220,6 +223,12 @@ function toDraft(belief: Extraction["beliefs"][number], sourceId: string): Belie
 const AGAIN =
   "Answer again, following the rules. Cite only lines that exist and may be cited, and quote one contiguous excerpt of them exactly."
 
+// The trace shows that an extraction stopped at its bound, so nobody reads its Beliefs as a complete description.
+async function recordSaturation(context: ExecutionContext, extracted: number): Promise<void> {
+  const warning = `The extraction reached its limit of ${MAX_BELIEFS} Beliefs. The capture may state more than was extracted, so these Beliefs are not a complete description of it.`
+  await tracedCall(context.trace, "ingestion.extraction_limit", { limit: MAX_BELIEFS, extracted }, async () => ({ saturated: true, warning }))
+}
+
 const isRepairable = (error: unknown) => error instanceof OperationError && error.code === OperationErrorCode.MalformedOutput
 
 // One schema-constrained call. An answer that the schema rejects, or that cites lines or text the capture does not
@@ -228,6 +237,7 @@ export async function interpret(
   gateway: ModelGateway,
   interpretation: Interpretation,
   context: ExecutionContext,
+  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
 ): Promise<BeliefDraft[]> {
   const { capture } = interpretation
   if (!capture.source.media_type.startsWith("text/")) {
@@ -242,7 +252,7 @@ export async function interpret(
     throw new OperationError(OperationErrorCode.InvalidInput, "The Provider must give one rule per line of its capture")
   }
   const output = Extraction(interpretation.kinds)
-  const request = { instructions: INSTRUCTIONS, tools: [], output, maxOutputTokens: MAX_OUTPUT_TOKENS }
+  const request = { instructions: INSTRUCTIONS, tools: [], output, maxOutputTokens }
   const question: ModelMessage = { role: "user", content: describe(interpretation) }
   const ask = async (messages: ModelMessage[], purpose: ModelPurpose) => {
     const result = await gateway.generate({ ...request, messages, purpose }, context)
@@ -252,7 +262,10 @@ export async function interpret(
       problems: findGroundingProblems(result.output, lines, rules, interpretation.mustCite),
     }
   }
-  const toDrafts = (extraction: Extraction) => extraction.beliefs.map(belief => toDraft(belief, capture.source.id))
+  const toDrafts = async (extraction: Extraction) => {
+    if (extraction.beliefs.length >= MAX_BELIEFS) await recordSaturation(context, extraction.beliefs.length)
+    return extraction.beliefs.map(belief => toDraft(belief, capture.source.id))
+  }
 
   let repair: ModelMessage[]
   try {

@@ -6,4 +6,4 @@ export {
   type Intake,
   PROVIDER_ACTORS,
 } from "./ingestion"
-export { humanTaskIdOf, PullRequestSignal, TextSignal, Transcript, TRANSCRIPT_FORMAT } from "./providers"
+export { humanCapture, humanTaskIdOf, PullRequestSignal, TextSignal } from "./providers"

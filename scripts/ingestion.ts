@@ -3,7 +3,10 @@
 //
 //   bun run ingest text --file <path> --location <where> --coverage <what was captured> [--version <v>] [--media-type text/markdown]
 //   bun run ingest pull-request --file <diff> --repository <name> --number <n> --head-revision <rev> --coverage <what>
-//   bun run ingest teach --submission <id> --author <kind>:<id> --content <text> [--review <id> --target <belief>@<revision>]
+//   bun run ingest teach --submission <id> --author <kind>:<id> (--content <text> | --turns <turns.json>) [--review <id> --target <belief>@<revision>]
+//
+// `--content` is a standalone statement: one turn by the author. `--turns` names a JSON array of { speaker, text } turns,
+// earliest first, whose final turn is the author's. An Answer (--review) needs the question as an earlier turn.
 //
 // Needs DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
@@ -74,6 +77,7 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
     submission: { type: "string" },
     author: { type: "string" },
     content: { type: "string" },
+    turns: { type: "string" },
     review: { type: "string" },
     target: { type: "string" },
   } as const
@@ -101,10 +105,12 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
   }
   if (command === "teach") {
     const [kind, id] = (values.author ?? "").split(":")
+    const author = { kind, id }
+    const turns = values.turns ? await Bun.file(values.turns).json() : [{ speaker: author, text: values.content }]
     const signal = {
       submissionId: values.submission!,
-      author: { kind, id },
-      content: values.content!,
+      author,
+      turns,
       ...(values.review && { reviewId: values.review }),
       ...(values.target && { target: parseTarget(values.target) }),
     } as HumanSignal

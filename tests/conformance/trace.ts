@@ -511,7 +511,7 @@ export async function createHistory(harness: RecorderHarness) {
   const answer = await admit({ taskId: "reply-1", causes: ["investigate-1"] }, "S-reply", { kind: "asserted", claim: "It is intended" })
   const author = { kind: ActorKind.Human, id: "ana" }
   const admitted = { sources: [{ source_id: "S-reply" }], beliefs: [answer] }
-  world.reviews.reply(review.id, { submissionId: "submission-1", author, content: "It is intended", admitted })
+  world.reviews.reply(review.id, { submissionId: "submission-1", author, turns: [{ speaker: author, text: "It is intended" }], admitted })
 
   const later = await run({ taskId: "investigate-2", causes: ["reply-1"], ...INVESTIGATOR }, async ({ context, reads }) => {
     const [seed, stated] = [await reads.get(third), await reads.get(answer)]

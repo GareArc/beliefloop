@@ -30,13 +30,16 @@ export type IngestionPorts = {
   runner: Runner
   now?: () => Date
   budget?: RunBudget
+  // The output allowance of one extraction call. The default is the largest that the default model accepts.
+  maxOutputTokens?: number
   // Total commit attempts of one prepared payload. Model calls are retried by the gateway alone.
   attempts?: number
   retryDelayMs?: number
 }
 
-// One extraction call, one repair, and room for the gateway's transport retries of the first.
-export const DEFAULT_INGESTION_BUDGET: RunBudget = { maxTokens: 100_000, maxModelCalls: 4, timeoutMs: 600_000 }
+// One extraction of a whole capture, one repair, and room for the gateway's transport retries of the first. Tokens are a
+// soft limit, checked before each call; calls and time are hard.
+export const DEFAULT_INGESTION_BUDGET: RunBudget = { maxTokens: 500_000, maxModelCalls: 4, timeoutMs: 1_800_000 }
 const DEFAULT_ATTEMPTS = 3
 const DEFAULT_RETRY_DELAY_MS = 500
 
@@ -85,7 +88,8 @@ export function createIngestion(ports: IngestionPorts): Ingestion {
 
   function intake<S>(plan: ProviderPlan<S>, actor: ActorRef): Intake<S> {
     const interpretCapture = async (signal: S, capture: PreparedSource, context: ExecutionContext) => {
-      const drafts = await interpret(gateway, { capture, ...(await plan.interpretation(signal, context.trace)) }, context)
+      const interpretation = { capture, ...(await plan.interpretation(signal, context.trace)) }
+      const drafts = await interpret(gateway, interpretation, context, ports.maxOutputTokens)
       return PreparedIngestion.parse({ sources: [capture], drafts })
     }
 

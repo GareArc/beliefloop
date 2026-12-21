@@ -28,7 +28,12 @@ const contribution = {
   limitations: [],
   hits: [ref],
 }
-const signal = { submissionId: "reply-1", author: { kind: "human", id: "ana" }, content: "It is intended." }
+const signal = {
+  submissionId: "reply-1",
+  author: { kind: "human", id: "ana" },
+  turns: [{ speaker: { kind: "human", id: "ana" }, text: "It is intended." }],
+}
+const asked = { speaker: { kind: "investigator", id: "investigator" }, text: "Is the default intended?" }
 
 type Case = {
   schema: z.ZodType
@@ -333,11 +338,12 @@ const cases: Record<string, Case> = {
       open: review,
       "open with an uncertain reply": {
         ...review,
-        replies: [{ submissionId: "reply-1", author: signal.author, content: "Not sure.", admitted: null }],
+        replies: [{ submissionId: "reply-1", author: signal.author, turns: [{ speaker: signal.author, text: "Not sure." }], admitted: null }],
       },
     },
     malformed: {
       "answered without a claim": [{ ...review, state: "answered" }, "needs a reply that was admitted"],
+      "resolved without a claim": [{ ...review, state: "resolved" }, "needs a reply that was admitted"],
       "unknown state": [{ ...review, state: "closed" }, "state"],
     },
   },
@@ -359,8 +365,21 @@ const cases: Record<string, Case> = {
   },
   HumanSignal: {
     schema: contracts.HumanSignal,
-    valid: { teach: signal, answer: { ...signal, reviewId: "R-1", target: ref } },
+    valid: {
+      teach: signal,
+      "teach as a conversation": { ...signal, turns: [asked, ...signal.turns] },
+      answer: { ...signal, turns: [asked, ...signal.turns], reviewId: "R-1", target: ref },
+      "JSON in a turn is text": { ...signal, turns: [{ speaker: signal.author, text: '{"format":"x","turns":[]}' }] },
+    },
     malformed: {
+      "content instead of turns": [{ submissionId: "reply-1", author: signal.author, content: "It is intended." }, "turns"],
+      "no turns": [{ ...signal, turns: [] }, "turns"],
+      "a blank turn": [{ ...signal, turns: [{ speaker: signal.author, text: " " }] }, "must not be blank"],
+      "final turn by someone else": [{ ...signal, turns: [...signal.turns, asked] }, "the final turn must be the author's"],
+      "answer without its question": [
+        { ...signal, reviewId: "R-1", target: ref },
+        "must carry the question it answers",
+      ],
       "answer without a target": [{ ...signal, reviewId: "R-1" }, "exact revision its Review targets"],
       "answer from a role": [{ ...signal, author: { kind: "investigator", id: "i" } }, "must be a person or an agent"],
     },
