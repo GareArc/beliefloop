@@ -1,0 +1,216 @@
+import {
+  type Belief,
+  beliefKey,
+  type BeliefRef,
+  type JsonValue,
+  parseLocator,
+  ReadStatus,
+  type ReturnedReferences,
+  type Source,
+  SourceLocator,
+  type SourceRef,
+  type TracedCognitiveRead,
+  type TraceRef,
+} from "../../../contracts"
+
+// Short names that code hands out and the model selects from: S1 a Seed, B1 another Belief, D1 a captured source and F1
+// a fragment of one that was read. A model never writes an identifier, so it cannot invent or misspell one that counts.
+export type Key = string
+
+// Bytes of one source fragment shown to the model, and characters of one text field of a Belief.
+const FRAGMENT_BYTES = 4_000
+const FIELD_CHARS = 2_000
+
+type Opened = { belief: Belief; head: BeliefRef }
+type BeliefEntry = { key: Key; ref: BeliefRef; opened: Opened | null; retrievedFor: Set<Key>; reads: Map<Key, TraceRef> }
+type FragmentEntry = { key: Key; ref: SourceRef; source: Source; text: string; reads: Map<Key, TraceRef> }
+
+export type Citation = { source_refs: SourceRef[]; premise_refs: BeliefRef[]; reads: TraceRef[]; problems: string[] }
+export type SourceReading = { fragment: Key; isNew: boolean; note?: string } | { problem: string }
+
+const traceKey = ({ runId, sequence }: TraceRef) => `${runId}:${sequence}`
+const fragmentId = ({ source_id, locator }: SourceRef) => `${source_id} ${locator ?? ""}`
+const clip = (text: string) => (text.length > FIELD_CHARS ? `${text.slice(0, FIELD_CHARS)} [cut]` : text)
+const append = <T>(list: T[], item: T) => (list.includes(item) ? list : [...list, item])
+
+// What one run found, opened and for which Seed. It lives as long as the run and starts empty.
+// A search hit is only a name here. Evidence is what an exact read of this run opened for the Seed that cites it, and
+// the ledger keeps that read, so that an output can bind it.
+export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSource">, seeds: BeliefRef[]) {
+  const beliefs = new Map<Key, BeliefEntry>()
+  const keys = new Map<string, Key>()
+  const captures = new Map<Key, string>()
+  const fragments = new Map<Key, FragmentEntry>()
+  const returned = new Map<string, ReturnedReferences>()
+
+  const add = (key: Key, ref: BeliefRef) => {
+    beliefs.set(key, { key, ref, opened: null, retrievedFor: new Set(), reads: new Map() })
+    keys.set(beliefKey(ref), key)
+    return key
+  }
+  seeds.forEach((ref, index) => add(`S${index + 1}`, ref))
+  const seedKeys = [...beliefs.keys()]
+
+  const keyOf = (ref: BeliefRef): Key => keys.get(beliefKey(ref)) ?? add(`B${beliefs.size - seedKeys.length + 1}`, ref)
+
+  function captureKey(sourceId: string): Key {
+    const known = [...captures].find(([, id]) => id === sourceId)?.[0]
+    if (known) return known
+    const key = `D${captures.size + 1}`
+    captures.set(key, sourceId)
+    return key
+  }
+
+  // One exact read for every named Seed that has none of its own yet. False if no such revision exists.
+  async function open(key: Key, forSeeds: Key[]): Promise<boolean> {
+    const entry = beliefs.get(key)
+    if (!entry) return false
+    const lacking = forSeeds.filter(seed => !entry.reads.has(seed))
+    if (lacking.length === 0) return true
+    const { result, trace } = await reads.get(entry.ref)
+    if (result.status === ReadStatus.NotFound) return false
+    const { belief, head } = result.value
+    entry.opened = { belief, head }
+    returned.set(traceKey(trace), { candidates: [], beliefs: [{ ref: entry.ref, kind: belief.kind }], sources: [] })
+    for (const seed of lacking) entry.reads.set(seed, trace)
+    return true
+  }
+
+  // Reads the named lines, or the whole capture if they do not exist or none are named. A fragment that is too long is read again up to its last whole line,
+  // because a cut read supports no citation.
+  async function openSource(capture: Key, lines: string | undefined, forSeeds: Key[]): Promise<SourceReading> {
+    const source_id = captures.get(capture)
+    if (source_id === undefined) return { problem: `${capture} is not a source you were shown` }
+    if (lines !== undefined && !SourceLocator.safeParse(lines).success) return { problem: "lines must be L<n> or L<start>-L<end>" }
+    const ref: SourceRef = lines === undefined ? { source_id } : { source_id, locator: lines }
+    const { result, trace } = await reads.readSource(ref, { maxBytes: FRAGMENT_BYTES })
+    if (result.status === ReadStatus.NotFound) {
+      if (lines === undefined) return { problem: `${capture} does not exist` }
+      const whole = await openSource(capture, undefined, forSeeds)
+      return "problem" in whole ? whole : { note: `${capture} has no lines ${lines}. This is what it has.`, ...whole }
+    }
+    const { source, bytes, complete } = result.value
+    if (!source.media_type.startsWith("text/")) return { problem: `${capture} is ${source.media_type}, which cannot be shown as text` }
+    const text = new TextDecoder().decode(bytes)
+    if (!complete) {
+      const whole = text.split("\n").length - 1
+      if (whole === 0) return { problem: `The first of these lines is longer than ${FRAGMENT_BYTES} bytes, so it cannot be shown` }
+      const start = lines === undefined ? 1 : parseLocator(lines)!.start
+      const shown = await openSource(capture, `L${start}-L${start + whole - 1}`, forSeeds)
+      return "problem" in shown ? shown : { ...shown, note: `Cut after L${start + whole - 1}. Read on from L${start + whole}.` }
+    }
+    returned.set(traceKey(trace), { candidates: [], beliefs: [], sources: [{ ref, complete }] })
+    const known = [...fragments.values()].find(entry => fragmentId(entry.ref) === fragmentId(ref))
+    const entry = known ?? { key: `F${fragments.size + 1}`, ref, source, text, reads: new Map() }
+    fragments.set(entry.key, entry)
+    for (const seed of forSeeds) if (!entry.reads.has(seed)) entry.reads.set(seed, trace)
+    return { fragment: entry.key, isNew: !known }
+  }
+
+  // Resolves the keys that a statement about one Seed rests on. Whatever was not opened for that Seed is a problem.
+  function cite(cited: Key[], seed: Key): Citation {
+    const found: Citation = { source_refs: [], premise_refs: [], reads: [], problems: [] }
+    for (const key of new Set(cited)) {
+      const entry = beliefs.get(key) ?? fragments.get(key)
+      const read = entry?.reads.get(seed)
+      if (!entry) found.problems.push(captures.has(key) ? `${key} is a source: cite a fragment of it that was read` : `${key} is no evidence you were shown`)
+      else if (!read) found.problems.push(`${key} was not opened for ${seed}`)
+      else {
+        if ("text" in entry) found.source_refs.push(entry.ref)
+        else found.premise_refs.push(entry.ref)
+        found.reads = append(found.reads, read)
+      }
+    }
+    return found
+  }
+
+  const several = seedKeys.length > 1
+  const audience = (entry: { reads: Map<Key, TraceRef> }): Record<string, JsonValue> => (several ? { for: [...entry.reads.keys()] } : {})
+
+  // One opened Belief as the model sees it: its exact text, with keys in place of every reference.
+  function record({ key, opened, reads }: BeliefEntry & { opened: Opened }): Record<string, JsonValue> {
+    const { belief, head } = opened
+    const { source_refs, premise_refs, reason } = belief.basis
+    return {
+      key,
+      kind: belief.kind,
+      state: belief.state,
+      confidence: belief.confidence,
+      subject: clip(belief.subject),
+      aspect: clip(belief.aspect),
+      claim: clip(belief.claim),
+      scope: clip(belief.scope),
+      ...(source_refs.length > 0 && {
+        sources: source_refs.map(({ source_id, locator }) => [captureKey(source_id), locator].filter(Boolean).join(" ")),
+      }),
+      ...(premise_refs.length > 0 && { premises: premise_refs.map(keyOf), reason: clip(reason) }),
+      ...(belief.retirement_reason && { retired_because: clip(belief.retirement_reason) }),
+      ...(head.revision !== belief.revision && { newer_revision: keyOf(head) }),
+      ...audience({ reads }),
+    }
+  }
+
+  function fragmentRecord(entry: FragmentEntry): Record<string, JsonValue> {
+    const { key, ref, source, text } = entry
+    const start = ref.locator === undefined ? 1 : parseLocator(ref.locator)!.start
+    const lines = text.split("\n")
+    if (ref.locator === undefined && lines.at(-1) === "") lines.pop()
+    return {
+      key,
+      source: captureKey(ref.source_id),
+      lines: ref.locator ?? "whole",
+      location: source.origin.location,
+      ...(source.origin.version && { version: source.origin.version }),
+      coverage: clip(source.coverage),
+      text: lines.map((line, index) => `L${start + index}| ${line}`).join("\n"),
+      ...audience(entry),
+    }
+  }
+
+  const isOpened = (entry: BeliefEntry): entry is BeliefEntry & { opened: Opened } => entry.opened !== null
+  const concerns = (entry: { reads: Map<Key, TraceRef> }, wanted: Key[]) => wanted.some(seed => entry.reads.has(seed))
+
+  return {
+    seedKeys,
+    open,
+    openSource,
+    cite,
+    keyOf,
+    // Notes that a search for these Seeds returned the hit, and names it.
+    retrieve(ref: BeliefRef, forSeeds: Key[]): Key {
+      const key = keyOf(ref)
+      for (const seed of forSeeds) beliefs.get(key)!.retrievedFor.add(seed)
+      return key
+    },
+    refOf: (key: Key): BeliefRef | undefined => beliefs.get(key)?.ref,
+    beliefOf: (key: Key): Belief | undefined => beliefs.get(key)?.opened?.belief,
+    // A Belief with this key was opened, for any Seed, so the model has seen its text.
+    isShown: (key: Key): boolean => beliefs.get(key)?.opened != null,
+    isKnown: (key: Key): boolean => beliefs.has(key),
+    // The records behind these keys, as the model sees them.
+    show(shown: Key[]): Record<string, JsonValue>[] {
+      return shown.flatMap(key => {
+        const belief = beliefs.get(key)
+        if (belief && isOpened(belief)) return [record(belief)]
+        const fragment = fragments.get(key)
+        return fragment ? [fragmentRecord(fragment)] : []
+      })
+    },
+    // Everything opened for any of these Seeds, each once, without the Seeds themselves.
+    openedFor(wanted: Key[]): Key[] {
+      const others = [...beliefs.values()].filter(entry => isOpened(entry) && concerns(entry, wanted) && !wanted.includes(entry.key))
+      return [...others, ...[...fragments.values()].filter(entry => concerns(entry, wanted))].map(({ key }) => key)
+    },
+    // What this Seed's investigation met and how far each piece got, with exact references, for the trace.
+    accountFor(seed: Key) {
+      const met = [...beliefs.values()]
+        .filter(({ key, retrievedFor, reads }) => key !== seed && (retrievedFor.has(seed) || reads.has(seed)))
+        .map(({ key, ref, reads }) => ({ key, belief: ref, opened: reads.has(seed) }))
+      const read = [...fragments.values()].filter(({ reads }) => reads.has(seed)).map(({ key, ref }) => ({ key, source: ref, opened: true }))
+      return [...met, ...read]
+    },
+    // What a read of this run returned, for the shared evidence check of the contract.
+    returned: (read: TraceRef): ReturnedReferences | null => returned.get(traceKey(read)) ?? null,
+  }
+}
+export type Evidence = ReturnType<typeof createEvidence>
