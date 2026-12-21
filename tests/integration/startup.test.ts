@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { SQL } from "bun"
-import { readMigrations } from "../migrations"
-import { createEmptyDatabase, spawnApp } from "./support"
+import { MEMORY_MIGRATIONS, readMigrations } from "../migrations"
+import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
 
@@ -11,35 +11,45 @@ beforeEach(async () => {
 
 afterEach(() => database.drop())
 
-async function query<T>(statement: string): Promise<T[]> {
-  const client = new SQL(database.url, { max: 1 })
+async function query<T>(statement: string, url = database.url): Promise<T[]> {
+  const client = new SQL(url, { max: 1 })
   const rows = await client.unsafe(statement)
   await client.close()
   return [...rows]
 }
 
-async function publicTables(): Promise<string[]> {
+async function publicTables(url = database.url): Promise<string[]> {
   const rows = await query<{ name: string }>(
     "select table_name as name from information_schema.tables where table_schema = 'public'",
+    url,
   )
   return rows.map(row => row.name).sort()
 }
 
-const appliedMigrations = async () => (await query("select 1 from drizzle.__drizzle_migrations")).length
+const appliedMigrations = async (url = database.url) => (await query("select 1 from drizzle.__drizzle_migrations", url)).length
+const READY = {
+  ready: true,
+  core: { ready: true, database: "reachable" },
+  memory: {
+    ready: true,
+    database: "reachable",
+    migrated: true,
+    extensions: { vector: expect.stringMatching(/^\d/), pg_trgm: expect.stringMatching(/^\d/) },
+  },
+}
 
 describe("startup", () => {
-  test("migrates an empty database, becomes ready and stops cleanly", async () => {
+  test("migrates an empty database, creates and migrates its Memory database, becomes ready and stops cleanly", async () => {
     const app = spawnApp({ DATABASE_URL: database.url })
     const response = await fetch(`${await app.waitUntilListening()}/readyz`)
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      ready: true,
-      database: "reachable",
-      extensions: { vector: expect.stringMatching(/^\d/), pg_trgm: expect.stringMatching(/^\d/) },
-    })
+    expect(await response.json()).toEqual(READY)
     expect(await publicTables()).toEqual((await readMigrations()).tables)
-    expect((await app.exit("SIGTERM")).code).toBe(0)
+    expect(await publicTables(memoryUrlOf(database.url))).toEqual((await readMigrations(MEMORY_MIGRATIONS)).tables)
+    const { code, output } = await app.exit("SIGTERM")
+    expect(code).toBe(0)
+    expect(output).toContain(`"event":"memory_database_created"`)
   })
 
   test("restarts against an already migrated database", async () => {
@@ -49,6 +59,7 @@ describe("startup", () => {
       expect((await app.exit(signal)).code).toBe(0)
     }
     expect(await appliedMigrations()).toBe((await readMigrations()).entries.length)
+    expect(await appliedMigrations(memoryUrlOf(database.url))).toBe((await readMigrations(MEMORY_MIGRATIONS)).entries.length)
   })
 
   test("serializes migrations when processes start together", async () => {
@@ -59,6 +70,7 @@ describe("startup", () => {
     const { entries, tables } = await readMigrations()
     expect(await appliedMigrations()).toBe(entries.length)
     expect(await publicTables()).toEqual(tables)
+    expect(await appliedMigrations(memoryUrlOf(database.url))).toBe((await readMigrations(MEMORY_MIGRATIONS)).entries.length)
   })
 })
 
@@ -94,22 +106,48 @@ describe("missing dependencies", () => {
 
     const response = await fetch(`${origin}/readyz`)
     expect(response.status).toBe(503)
-    expect(await response.json()).toEqual({
-      ready: false,
-      database: "unreachable",
-      extensions: { vector: null, pg_trgm: null },
-    })
+    expect(await response.json()).toMatchObject({ ready: false, core: { ready: false, database: "unreachable" } })
     expect((await app.exit("SIGTERM")).code).toBe(0)
   })
 
-  test("is not ready when a required extension is missing", async () => {
+  test("is not ready when an extension of the Memory database is missing, and says which database lacks it", async () => {
     const app = spawnApp({ DATABASE_URL: database.url })
     const origin = await app.waitUntilListening()
-    await query("drop extension vector")
+    await query("drop extension vector cascade", memoryUrlOf(database.url))
 
     const response = await fetch(`${origin}/readyz`)
     expect(response.status).toBe(503)
-    expect(await response.json()).toMatchObject({ ready: false, database: "reachable", extensions: { vector: null } })
+    expect(await response.json()).toMatchObject({
+      ready: false,
+      core: { ready: true },
+      memory: { ready: false, database: "reachable", extensions: { vector: null } },
+    })
     await app.exit("SIGTERM")
+  })
+
+  test("fails at the start without a Memory database URL, and never uses the Core database in its place", async () => {
+    const { code, output } = await spawnApp({ DATABASE_URL: database.url, MEMORY_DATABASE_URL: undefined }).exit()
+    expect(code).toBe(1)
+    expect(output).toContain("MEMORY_DATABASE_URL is required")
+    expect(output).not.toContain("listening")
+    expect(await publicTables()).toEqual([])
+  })
+
+  test("starts without its Memory database, says so, serves Core and reports Memory as not ready", async () => {
+    // A server that refuses the connection: the Memory database cannot be prepared.
+    const app = spawnApp({ DATABASE_URL: database.url, MEMORY_DATABASE_URL: "postgres://user:hunter2@127.0.0.1:1/memory" })
+    const origin = await app.waitUntilListening()
+    const response = await fetch(`${origin}/readyz`)
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({
+      ready: false,
+      core: { ready: true, database: "reachable" },
+      memory: { ready: false, database: "unreachable", migrated: false },
+    })
+    const { code, output } = await app.exit("SIGTERM")
+    expect(code).toBe(0)
+    expect(output).toContain(`"event":"memory_unavailable"`)
+    expect(output).not.toContain("hunter2")
+    expect(await publicTables()).toEqual((await readMigrations()).tables)
   })
 })

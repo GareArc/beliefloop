@@ -3,6 +3,7 @@ import {
   type BeliefRef,
   type CanonicalReader,
   type CommitFeed,
+  type EmbeddingModel,
   findSeedGaps,
   type Id,
   type Investigator,
@@ -10,21 +11,26 @@ import {
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
+  ProjectionStatus,
   ReadStatus,
   type ReviewDesk,
 } from "../contracts"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
-import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase } from "./infrastructure/postgres/database"
+import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
+import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createMemory, type Memory } from "./modules/memory"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, systemClock, within } from "./shared/clock"
@@ -33,6 +39,7 @@ import type { Log } from "./shared/log"
 
 // Both resolve for src/ and for the bundled dist/, which sit one level below the root.
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url))
+const MEMORY_MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle-memory", import.meta.url))
 const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 
 export type Settings = {
@@ -45,6 +52,9 @@ export type Settings = {
   graceMs: number
   databaseCallMs: number
   databaseCloseMs: number
+  // How often the projection catches up with the Commit Log, and how often cluster membership is recomputed at most.
+  projectionSyncMs: number
+  clusterMs: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -65,6 +75,8 @@ export const DEFAULT_SETTINGS: Settings = {
   graceMs: 2_000,
   databaseCallMs: CALL_LIMIT_MS,
   databaseCloseMs: 6_000,
+  projectionSyncMs: 1_000,
+  clusterMs: 60_000,
 }
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
@@ -78,12 +90,14 @@ const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
-export type Platform = { clock: Clock; core: CognitiveCore; models: Models }
+// `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.
+export type Platform = { clock: Clock; core: CognitiveCore; models: Models; memory: Memory }
 
-// What the application still needs from M3, M4 and M6 before it can investigate.
+// What the application still needs from M4 and M6 before it can investigate.
 export type CognitiveServices = {
   desk: ReviewDesk
-  monitor: ProjectionMonitor
+  // The monitor of M3 unless a test binds another one.
+  monitor?: ProjectionMonitor
   // It records a judgment and stops. Runtime commits and publishes it, so it needs no Lifecycle or Review Desk.
   investigator: Investigator
 }
@@ -95,6 +109,8 @@ export type CompositionOptions = {
   // The text of another models.yaml.
   modelConfig?: string
   bindServices?: (platform: Platform) => CognitiveServices
+  // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
+  encoder?: EmbeddingModel
 }
 
 export type Investigations = {
@@ -103,29 +119,60 @@ export type Investigations = {
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
 }
 
+// Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
+// migrated. The application is ready only with both. Core cognition does not depend on Memory: commits, exact reads and
+// dispatch keep working while Memory is down, and search then reports the projection as not ready.
+export type Readiness = {
+  ready: boolean
+  core: { ready: boolean; database: "reachable" | "unreachable" }
+  memory: MemoryReadiness
+}
+
 export type Application = Platform & {
+  // The Core database.
   database: Database
+  // The Memory database of M3, with its own pool, migrations and lifetime.
+  memoryStorage: MemoryStorage
+  readiness(): Promise<Readiness>
+  // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
+  projections: PeriodicTrigger
   // Null while no Investigator is bound. Evidence then waits in the feed, and nothing is lost.
   investigations: Investigations | null
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
 }
 
-// The one place that builds the application. It migrates the database, creates every service once and starts nothing.
+// The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
+// The Core database must migrate, or nothing starts. The Memory database is created if its server lacks it. If it
+// cannot be prepared, the application still starts without it, says so, and the projection sync tries again.
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
   const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
+  const memoryStorage = createMemoryStorage(config.memoryDatabaseUrl, MEMORY_MIGRATIONS_FOLDER, settings.databaseCallMs)
+  try {
+    const { created } = await memoryStorage.prepare()
+    if (created) log("memory_database_created")
+  } catch (error) {
+    log("memory_unavailable", toFailure(error))
+  }
   const stores = createCanonicalStores(database)
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
   const core = createCognitiveCore({ ...stores, now })
   const models = createModels(modelConfig, process.env)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
-  const platform: Platform = { clock, core, models }
+  const memory = createMemory({
+    canonical: core,
+    store: createProjectionStore(memoryStorage.database),
+    encoder: options.encoder ?? models.embedding,
+    clock,
+  })
+  const platform: Platform = { clock, core, models, memory }
+  const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
-  function connect({ desk, monitor, investigator }: CognitiveServices): Investigations {
+  function connect({ desk, monitor = memory.read, investigator }: CognitiveServices): Investigations {
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -193,13 +240,85 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   return {
     ...platform,
     database,
+    memoryStorage,
+    async readiness() {
+      const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+      return {
+        ready: core.ready && memoryReadiness.ready,
+        core: { ready: core.ready, database: core.database },
+        memory: memoryReadiness,
+      }
+    },
+    projections,
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
+      await within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped"))
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
       // whatever the clock says.
-      await within(systemClock, settings.databaseCloseMs, database.close(), late).catch(() => log("database_not_closed"))
+      await Promise.all([
+        within(systemClock, settings.databaseCloseMs, database.close(), late).catch(() => log("database_not_closed")),
+        within(systemClock, settings.databaseCloseMs, memoryStorage.close(), late).catch(() => log("memory_database_not_closed")),
+      ])
     },
   }
 }
+
+// Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A
+// failure is logged with its code only, once per run of failures, and retried on the next tick. The checkpoint never
+// passes a commit that failed.
+function maintainProjections(
+  memory: Memory,
+  storage: Pick<MemoryStorage, "prepare">,
+  clock: Clock,
+  log: Log,
+  { projectionSyncMs, clusterMs }: Settings,
+) {
+  let stopping = new AbortController()
+  let clusteredAt = -Infinity
+  let failing: string | null = null
+  let clusterFailing: string | null = null
+  const tick = async () => {
+    try {
+      // Once it has succeeded, this returns at once. Until then, every tick tries to prepare the Memory database again.
+      await storage.prepare()
+      const report = await memory.sync.catchUp({ signal: stopping.signal })
+      if (report.applied > 0 || report.activated) log("projection_synced", report)
+      failing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      // Once per run of failures, so that a lasting outage does not flood the log.
+      if (failing !== code && !stopping.signal.aborted) log("projection_sync_failed", { code })
+      failing = code
+    }
+    if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return
+    const started = clock.now().getTime()
+    try {
+      // Until something is published, the next tick tries again, so membership is ready soon after the first activation.
+      if ((await memory.clusters.refresh()).status === ProjectionStatus.Ready) clusteredAt = started
+      clusterFailing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      if (clusterFailing !== code && !stopping.signal.aborted) log("cluster_refresh_failed", { code })
+      clusterFailing = code
+    }
+  }
+  const trigger = createPeriodicTrigger(clock, projectionSyncMs, tick)
+  let callOff = () => {}
+  return {
+    // The first tick comes one interval after the start, so a process that is stopped at once has nothing to settle.
+    start() {
+      stopping = new AbortController()
+      callOff = clock.after(projectionSyncMs, () => trigger.start())
+    },
+    async stop() {
+      callOff()
+      stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
+      await trigger.stop()
+    },
+  }
+}
+
+const toFailure = (error: unknown) =>
+  error instanceof OperationError ? error.toFailure() : { code: "defect" as const, message: "Unexpected failure" }

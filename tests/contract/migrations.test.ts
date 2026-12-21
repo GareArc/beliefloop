@@ -1,40 +1,62 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api"
-import { readMigrations } from "../migrations"
+import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migrations"
 
 const ROOT = new URL("../..", import.meta.url).pathname
 const FIRST_PARENT = "00000000-0000-0000-0000-000000000000"
 
-// `drizzle-kit generate` cannot be the check: it exits with 0 when it stops at an ambiguous rename.
-test("the latest migration snapshot matches the schema files", async () => {
-  const files = [...new Bun.Glob("src/infrastructure/postgres/schema/*.ts").scanSync(ROOT)]
-  expect(files).not.toEqual([])
-  const modules = await Promise.all(files.map(file => import(ROOT + file)))
-  const { latest } = await readMigrations()
-  const { id, prevId } = latest
-  expect<unknown>({ ...generateDrizzleJson(Object.assign({}, ...modules)), id, prevId }).toEqual(latest)
+// Each database has its own schema files and its own migration history.
+const DATABASES = [
+  ["Core", "src/infrastructure/postgres/schema/*.ts", CORE_MIGRATIONS],
+  ["Memory", "src/infrastructure/postgres/memory-schema/*.ts", MEMORY_MIGRATIONS],
+] as const
+
+describe.each(DATABASES)("%s migrations", (_, schemaFiles, folder) => {
+  // `drizzle-kit generate` cannot be the check: it exits with 0 when it stops at an ambiguous rename.
+  test("the latest migration snapshot matches the schema files", async () => {
+    const files = [...new Bun.Glob(schemaFiles).scanSync(ROOT)]
+    expect(files).not.toEqual([])
+    const modules = await Promise.all(files.map(file => import(ROOT + file)))
+    const { latest } = await readMigrations(folder)
+    const { id, prevId } = latest
+    expect<unknown>({ ...generateDrizzleJson(Object.assign({}, ...modules)), id, prevId }).toEqual(latest)
+  })
+
+  test("the migrations form one chain without gaps", async () => {
+    const { entries, snapshots, files } = await readMigrations(folder)
+    expect(files).toEqual(entries.map(entry => `${entry.tag}.sql`))
+    expect(snapshots.map(snapshot => snapshot.prevId)).toEqual([FIRST_PARENT, ...snapshots.slice(0, -1).map(({ id }) => id)])
+  })
+
+  // The snapshots are not what runs. A migration may add hand-written statements, such as an extension or a first row.
+  test("every migration file holds the statements between its two snapshots", async () => {
+    const { snapshots, statements } = await readMigrations(folder)
+    for (const [index, next] of snapshots.entries()) {
+      const previous = snapshots[index - 1]
+      if (!previous) continue
+      const expected = await generateMigration(previous, next)
+      expect(expected).not.toEqual([])
+      expect(statements[index]).toEqual(expect.arrayContaining(expected.map(statement => statement.trim())))
+    }
+  })
+
+  // Drizzle applies only migrations that are newer than the last one applied, and skips an older one silently.
+  test("every migration is newer than the one before it", async () => {
+    const times = (await readMigrations(folder)).entries.map(entry => entry.when)
+    expect(times).toEqual([...new Set(times)].sort((a, b) => a - b))
+  })
 })
 
-test("the migrations form one chain without gaps", async () => {
-  const { entries, snapshots, files } = await readMigrations()
-  expect(files).toEqual(entries.map(entry => `${entry.tag}.sql`))
-  expect(snapshots.map(snapshot => snapshot.prevId)).toEqual([FIRST_PARENT, ...snapshots.slice(0, -1).map(({ id }) => id)])
+// Projection storage belongs to the Memory database. Removing a projection never needs a Core migration.
+test("the Core and Memory histories share no table, and Core holds nothing of a projection", async () => {
+  const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
+  expect(memory.tables).toEqual(["projection_documents", "projection_indexes"])
+  expect(core.tables.filter(table => memory.tables.includes(table))).toEqual([])
+  for (const snapshot of core.snapshots) expect(Object.keys(snapshot.tables).some(name => /projection/.test(name))).toBe(false)
+  expect(core.statements.flat().some(statement => /projection/i.test(statement))).toBe(false)
 })
 
-// The snapshots are not what runs. A migration may add hand-written statements, such as an extension or a first row.
-test("every migration file holds the statements between its two snapshots", async () => {
-  const { snapshots, statements } = await readMigrations()
-  for (const [index, next] of snapshots.entries()) {
-    const previous = snapshots[index - 1]
-    if (!previous) continue
-    const expected = await generateMigration(previous, next)
-    expect(expected).not.toEqual([])
-    expect(statements[index]).toEqual(expect.arrayContaining(expected.map(statement => statement.trim())))
-  }
-})
-
-// Drizzle applies only migrations that are newer than the last one applied, and skips an older one silently.
-test("every migration is newer than the one before it", async () => {
-  const times = (await readMigrations()).entries.map(entry => entry.when)
-  expect(times).toEqual([...new Set(times)].sort((a, b) => a - b))
+test("the Memory database installs the extensions its projection needs", async () => {
+  const { statements } = await readMigrations(MEMORY_MIGRATIONS)
+  expect(statements[0]).toEqual(["CREATE EXTENSION IF NOT EXISTS vector;", "CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
 })

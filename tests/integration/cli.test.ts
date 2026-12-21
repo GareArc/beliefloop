@@ -76,7 +76,12 @@ test("a port in use is named at the start", async () => {
 })
 
 test("an invalid model configuration stops the start before the database is touched", async () => {
-  const config = { databaseUrl: "postgres://user:hunter2@127.0.0.1:1/app", host: "127.0.0.1", port: 0 }
+  const config = {
+    databaseUrl: "postgres://user:hunter2@127.0.0.1:1/app",
+    memoryDatabaseUrl: "postgres://user:hunter2@127.0.0.1:1/app_memory",
+    host: "127.0.0.1",
+    port: 0,
+  }
   const started = compose(config, { log: () => {}, modelConfig: "generation: missing" })
   await expect(started).rejects.toBeInstanceOf(ConfigurationError)
 })

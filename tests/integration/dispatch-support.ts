@@ -6,7 +6,7 @@ import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/sc
 import { ControlledClock } from "../clock"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { SIMULATED_KEY, simulatedModels, simulatedServices } from "../simulated-services"
-import { createEmptyDatabase } from "./support"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 process.env[SIMULATED_KEY] = "sk-simulated"
 
@@ -35,7 +35,7 @@ export async function arrange(options: ArrangeOptions) {
   // A pool that lost a connection often uses up the whole time.
   const settings = { ...DEFAULT_SETTINGS, databaseCloseMs: 1_000, ...options.settings }
   const app = await compose(
-    { databaseUrl, host: "127.0.0.1", port: 0 },
+    { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
     {
       log,
       clock,

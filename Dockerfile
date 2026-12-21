@@ -7,6 +7,7 @@ RUN install --directory --owner=bun node_modules/@huggingface/transformers/.cach
 COPY contracts ./contracts
 COPY src ./src
 COPY drizzle ./drizzle
+COPY drizzle-memory ./drizzle-memory
 COPY models.yaml ./
 RUN bun run build
 USER bun
