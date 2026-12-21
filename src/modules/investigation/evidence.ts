@@ -87,7 +87,8 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     if (result.status === ReadStatus.NotFound) {
       if (lines === undefined) return { problem: `${capture} does not exist` }
       const whole = await openSource(capture, undefined, forSeeds)
-      return "problem" in whole ? whole : { note: `${capture} has no lines ${lines}. This is what it has.`, ...whole }
+      if ("problem" in whole) return whole
+      return { ...whole, note: [`${capture} has no lines ${lines}. This is what it has.`, whole.note].filter(Boolean).join(" ") }
     }
     const { source, bytes, complete } = result.value
     if (!source.media_type.startsWith("text/")) return { problem: `${capture} is ${source.media_type}, which cannot be shown as text` }
