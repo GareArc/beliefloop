@@ -86,7 +86,8 @@ describe("selection", () => {
     const { context, trace } = execution()
 
     const failing = bound.generation(ActorKind.Investigator).generate(request, context)
-    await expect(failing).rejects.toMatchObject({ code: OperationErrorCode.Misconfigured, message: "EXPERT_KEY is not set" })
+    const profile = { profile: "expert", provider: "acme", model: "expert-1" }
+    await expect(failing).rejects.toMatchObject({ code: OperationErrorCode.Misconfigured, message: "EXPERT_KEY is not set", profile })
     await expect(bound.embedding.embed(["a"], context)).rejects.toMatchObject({ code: OperationErrorCode.Misconfigured })
     expect(vendor.received).toHaveLength(calls)
     expect(trace.events).toEqual([])

@@ -18,7 +18,7 @@ import { createTraceRecorder } from "../../src/modules/trace"
 import { as } from "../contract/examples"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
-import { accepted, fakeVendor } from "../unit/models/support"
+import { accepted, fakeVendor, status } from "../unit/models/support"
 import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
 
 setDefaultTimeout(15_000)
@@ -275,11 +275,66 @@ test("a missing model key stops the claiming, loses no attempt, and the next sta
   expect(first.events("missing_secrets")).toEqual([{ variables: [SIMULATED_KEY] }])
   await admitEvidence(first.core, "many", 30)
   expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true })
-  expect(first.events("dispatch_halted")).toEqual([{ code: "misconfigured" }])
+  expect(first.events("dispatch_halted")).toEqual([
+    { ...SIMULATED_PROFILE, category: "model_configuration", code: "misconfigured", reason: `${SIMULATED_KEY} is not set`, action: RESTART },
+  ])
   expect(first.events("attempt_started")).toHaveLength(1)
   expect((await first.tasks()).every(({ state, attempts, claim }) => state === "pending" && attempts === 0 && !claim)).toBe(true)
 
   const second = await start({ databaseUrl, clock })
   replies(3)
   expect(await second.runtime.drain()).toMatchObject({ completed: 3, pending: 0 })
+})
+
+const SIMULATED_PROFILE = { profile: "simulated", provider: "deepseek", model: "deepseek-flash" }
+const RESTART = expect.stringContaining("then restart Runtime")
+
+test("rejected credentials pause this instance until a restart, while evidence still comes in, and nothing secret is logged", async () => {
+  const leak = "sk-live-from-the-provider-body"
+  const first = await start({ settings: { concurrentRuns: 1 } })
+  const { databaseUrl, clock } = first
+  await admitEvidence(first.core, "many", 30)
+  vendor.reply(status(401, { error: { message: `Incorrect API key ${leak}` } }))
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true })
+  expect(first.events("dispatch_halted")).toEqual([
+    {
+      ...SIMULATED_PROFILE,
+      category: "model_configuration",
+      code: "misconfigured",
+      reason: "The provider rejected the credentials (HTTP 401)",
+      action: RESTART,
+    },
+  ])
+  expect(first.events("attempt_started")).toHaveLength(1)
+  const everything = JSON.stringify([first.logged, await first.tasks(), await first.runsOf((await first.tasks())[0]!.taskId)])
+  for (const secret of [leak, process.env[SIMULATED_KEY]!]) expect(everything).not.toContain(secret)
+
+  // Ingestion goes on. The new evidence waits as a pending task, and no task is claimed or loses an attempt.
+  await admitEvidence(first.core, "more", 10)
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 4, halted: true })
+  expect(first.events("attempt_started")).toHaveLength(1)
+  expect(await first.tasks()).toHaveLength(4)
+  expect((await first.tasks()).every(({ state, attempts, claim }) => state === "pending" && attempts === 0 && !claim)).toBe(true)
+  await first.runtime.stop()
+
+  // An operator corrects the configuration and restarts. Nothing resumes by itself before that.
+  const second = await start({ databaseUrl, clock })
+  replies(4)
+  expect(await second.runtime.drain()).toEqual({ completed: 4, failed: 0, pending: 0, halted: false })
+  expect((await second.tasks()).every(({ attempts }) => attempts === 1)).toBe(true)
+})
+
+test.each([
+  ["a rate limit", 429],
+  ["an unavailable provider", 503],
+])("%s takes the normal retry path and halts nothing", async (_, code) => {
+  const arranged = await start()
+  await admitEvidence(arranged.core, "evidence")
+  // The gateway tries three times within one attempt, then the attempt fails and waits for its retry.
+  vendor.reply(status(code), status(code), status(code), accepted())
+  const drained = await whileTimePasses(arranged, arranged.runtime.drain())
+  expect(drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
+  expect(arranged.events("dispatch_halted")).toEqual([])
+  expect(arranged.events("attempt_settled")).toMatchObject([{ state: "pending", code: "unavailable" }, { state: "completed" }])
+  expect(await arranged.tasks()).toMatchObject([{ state: "completed", attempts: 2 }])
 })

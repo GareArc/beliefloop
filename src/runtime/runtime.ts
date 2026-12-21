@@ -1,6 +1,7 @@
-import { type CommitFeed, type CommitFeedEntry, OperationError, OperationErrorCode } from "../../contracts"
+import { type CommitFeed, type CommitFeedEntry, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
+import { ModelConfigurationError } from "../shared/model-configuration"
 import { type BatchPolicy, holdsSeeds, isFull, planMove } from "./batches"
 import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement } from "./dispatch-store"
 import { toFailure, toOperationError } from "./failure"
@@ -125,9 +126,10 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
     if (error.code === OperationErrorCode.Cancelled && stopping.signal.aborted) {
       return { state: Pending, claimableAt: clock.now(), failure: lastFailure, countsAttempt: false }
     }
-    // The fault lies in the deployment, so every other task would fail in the same way.
+    // The fault lies in the deployment, so every other task would fail in the same way. This process claims nothing more
+    // until an operator corrects its configuration and restarts it. Evidence still comes in and waits as pending tasks.
     if (error.code === OperationErrorCode.Misconfigured) {
-      if (!halted) log("dispatch_halted", { code: error.code })
+      if (!halted) log("dispatch_halted", diagnose(error, failure))
       halted = true
       return { state: Pending, claimableAt: clock.now(), failure, countsAttempt: false }
     }
@@ -182,3 +184,13 @@ const silentEnd = () =>
     OperationErrorCode.BudgetExhausted,
     "No attempt is left, and the last one stopped without a result. Trace holds what each attempt recorded.",
   )
+
+// Only names from the configuration and the fixed text of the failure, which never holds a key or a provider answer.
+function diagnose(error: OperationError, { code, message: reason }: OperationFailure) {
+  if (!(error instanceof ModelConfigurationError)) return { category: "deployment", code, reason, action: RESTART }
+  return { category: "model_configuration", code, reason, ...error.profile, action: CORRECT_MODEL }
+}
+const RESTART = "Correct the deployment configuration and restart Runtime. Pending tasks continue after the restart."
+const CORRECT_MODEL =
+  "Correct this model profile or the credentials it names in the startup configuration, then restart Runtime. " +
+  "Pending tasks continue after the restart, without losing an attempt."
