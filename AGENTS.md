@@ -72,6 +72,7 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run db:generate --name <name>` | Writes the next Core migration to `drizzle/` from the schema files; `db:generate:memory` writes Memory migrations to `drizzle-memory/`. Needs no database. |
 | `bun run start sync` / `rebuild-memory` / `search --text <query>` | Brings the M3 projection up to the Commit Log, rebuilds it in the Memory database from Core alone, or prints one search as the projection stands. |
 | `bun run eval:retrieval` | Runs the retrieval cases on a scratch database with the configured embedding profile and prints ranks, references and misses. Needs `docker compose up -d --wait db`. |
+| `bun run eval:joint <step> --out <dir>` / `score:joint` | Records Ingestion, Lifecycle and Memory on one frozen corpus and scores it against labels. `freeze` and `feedback` are paid; start from a preserved corpus with `replay` otherwise. See [evals/joint](evals/joint/README.md). |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
 | `bun run smoke:generation` | Makes two paid calls to the default profile in `models.yaml`. Needs its key and exits with 2 without it. |
