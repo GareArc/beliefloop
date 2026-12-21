@@ -71,7 +71,7 @@ Checked, not guessed: the provider's pricing page documents a 1M-token context a
 
 ### Results
 
-Profile `standard`, actual model `deepseek/deepseek-flash` from Trace, the only model and profile used. Every count was reported; no call had unknown usage. Reasoning is part of output. Per call: input (cached) / output (reasoning) / total. Latency is the whole delivery. "Old" runs the code of `bedb3d7` on the same complete input. Runs A and B are the final code; the intermediate runs were made before the last two grounding changes (below) and are kept because they failed.
+Profile `standard`, actual model `deepseek/deepseek-flash` from Trace, the only model and profile used. Every count was reported; no call had unknown usage. Reasoning is part of output. Per call: input (cached) / output (reasoning) / total. Latency is the whole delivery. "Old" runs the code of `bedb3d7` on the same complete input. Runs A, B and C are the final code, C on the branch that joins it with #51; the intermediate runs were made before the last two grounding changes (below) and are kept because they failed.
 
 | Sample | Run | Calls | Usage per purpose | Latency | Result |
 |---|---|---|---|---|---|
@@ -80,24 +80,27 @@ Profile `standard`, actual model `deepseek/deepseek-flash` from Trace, the only 
 | 49059 | intermediate 2 | 2 | judgment 7,979 (768) / 21,998 (9,332) / 29,977; repair 19,012 (7,936) / 19,970 (9,011) / 38,982 | 106 s | **failed**: the whole-answer repair fixed it and shifted two other locators by one line |
 | 49059 | final A | 2 | judgment 7,979 (7,808) / 22,788 (9,223) / 30,767; repair 20,280 (0) / 1,063 (297) / 21,343 | 69 s | admitted, 46 Beliefs; 2 corrected |
 | 49059 | final B | 2 | judgment 7,979 (7,808) / 29,855 (12,747) / 37,834; repair 23,652 (7,808) / 12,369 (11,536) / 36,021 | 121 s | **failed** `malformed_output`: the model copied `"policy_id": "creator-policy"` as `"policy-creator"`, and kept it after being shown the line |
+| 49059 | final C | 2 | judgment 7,979 (7,808) / 36,393 (21,406) / 44,372; repair 21,515 (7,808) / 14,740 (14,109) / 36,255 | 144 s | **failed** `malformed_output`: a quote of L288-L290, the lines that run B misquoted, survived the repair |
 | 48934 | old | 2 | judgment 5,234 (896) / 18,507 (9,803) / 23,741; repair 12,987 (5,120) / 7,958 (260) / 20,945 | 69 s | admitted, 26 Beliefs |
 | 48934 | intermediate 1, 2 | 1 each | 26,661 and 16,445 total | 61 s, 37 s | admitted, 29 and 21 Beliefs |
 | 48934 | final A | 1 | judgment 5,286 (5,120) / 14,002 (6,811) / 19,288 | 43 s | admitted, 20 Beliefs |
 | 48934 | final B | 1 | judgment 5,286 (5,120) / 22,850 (13,696) / 28,136 | 68 s | admitted, 28 Beliefs |
+| 48934 | final C | 1 | judgment 5,286 (5,120) / 23,997 (14,022) / 29,283 | 70 s | admitted, 31 Beliefs |
 | 48066 | old | 1 | judgment 26,633 (896) / 32,000 (15,232) / 58,633 | 91 s | **failed** `truncated_output` at the old 32,000-token limit, nothing written |
 | 48066 | intermediate 1 | 2 | judgment 26,633 (896) / 45,655 (20,912) / 72,288; repair 49,045 (26,624) / 41,596 (19,370) / 90,641 | 229 s | **failed**: 10 quotes, most joining the removed and added side of a change |
 | 48066 | intermediate 2 | 2 | judgment 26,685 (1,024) / 41,004 (15,046) / 67,689; repair 49,796 (26,624) / 39,054 (11,614) / 88,850 | 174 s | **failed**: the whole-answer repair left 11 problems, some new |
 | 48066 | final A | 2 | judgment 26,685 (26,496) / 47,086 (18,634) / 73,771; repair 52,991 (1,024) / 16,931 (14,155) / 69,922 | 189 s | admitted, 103 Beliefs; 8 corrected, none withdrawn |
 | 48066 | final B | 2 | judgment 26,685 (26,496) / 42,616 (12,230) / 69,301; repair 57,917 (26,624) / 17,718 (12,571) / 75,635 | 162 s | admitted, 102 Beliefs; 12 corrected, none withdrawn |
+| 48066 | final C | 2 | judgment 26,685 (26,496) / 46,320 (19,926) / 73,005; repair 50,353 (26,496) / 5,407 (4,397) / 55,760 | 140 s | admitted, 93 Beliefs; 4 corrected, none withdrawn |
 
-On the final code: 6 deliveries, 5 admitted, 1 failed visibly with nothing written; 10 calls; 462,018 tokens. No extraction reached 200 Beliefs, so none is saturated, and no call was cut off: the largest output was 47,086 tokens and the largest request 57,917 input tokens.
+On the final code: 9 deliveries, 7 admitted, 2 failed visibly with nothing written, both #49059; 15 calls; 700,693 tokens. No extraction reached 200 Beliefs, so none is saturated, and no call was cut off: the largest output was 47,086 tokens and the largest request 57,917 input tokens.
 
 **Grounding changes that the complete diffs forced.** Both are checked by unit tests.
 
 - *Quoting one version of the code.* A quote in a diff may follow the code before the change (` ` and `-` lines) or after it (` ` and `+` lines), each a real contiguous text. Before, a quote of the new code across a modified line failed, which caused most problems of #48066. Mixing both versions or skipping an unchanged line still fails.
 - *Targeted repair.* A grounding repair now gets the problems and the numbered lines around them, and corrects or withdraws only the Beliefs with a problem; the other Beliefs stay exactly as they were. Before, the repair rewrote the whole answer and introduced new locator errors (intermediate 2). A quote across a hunk header gets a hint that the hunks are separate passages. A repair that answers other Beliefs fails.
 
-**What the grounding check caught.** Locators off by one or more lines; a quote across a hunk header; the hash `…c35a46…` of `uv.lock` copied as `…c35c46…`; and `"creator-policy"` copied as `"policy-creator"`. Each would have admitted a wrong locator or a wrong value. The delivery is atomic, so one such error that survives the repair fails all of it; that happened once in the six final deliveries.
+**What the grounding check caught.** Locators off by one or more lines; a quote across a hunk header; the hash `…c35a46…` of `uv.lock` copied as `…c35c46…`; and `"creator-policy"` copied as `"policy-creator"`. Each would have admitted a wrong locator or a wrong value. The delivery is atomic, so one such error that survives the repair fails all of it; that happened in two of the nine final deliveries, both #49059.
 
 **Fidelity** (read by hand against the bytes for #49059 run A, #48934 runs A and B and the first 22 and a sample of the rest of #48066 run A). No claim states something that the cited lines do not show. Conditions and negations are kept: "returns immediately when `dify_config.RBAC_ENABLED` is false"; "when `auto_include` is false … calls `try_sync_creator_access_policy_member_bindings`". Defaults are exact: `RBAC_DATASET_AUTO_INCLUDE_WORKSPACE_MEMBERS` default False, the other two True. Removed behavior is described as removed: "removes the prior behavior that, when `RBAC_ENABLED` was true, always called `replace_whitelist` with `automatic_include_workspace_members=True` and always enqueued …"; "the previous conditional guard around `loads` was removed". Comments and docstrings are reported as what the text states. Every claim names its file in its subject, claim or scope (checked by script for all five admitted final runs), and every scope read says that code outside the diff is unknown.
 
