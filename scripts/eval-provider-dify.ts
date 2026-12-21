@@ -12,7 +12,7 @@
 import { parseArgs } from "node:util"
 import { type AdmissionResult, AdmissionStatus, ReadStatus } from "../contracts"
 import { compose } from "../src/composition"
-import { createEmptyDatabase } from "../tests/integration/support"
+import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"
 
 const PENDING = 2
@@ -50,7 +50,7 @@ function coverageProblem(sample: Sample, diff: string): string | null {
 }
 
 const database = await createEmptyDatabase()
-const app = await compose({ databaseUrl: database.url, host: "127.0.0.1", port: 0 }, { log: () => {} })
+const app = await compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { log: () => {} })
 try {
   if (app.models.missingSecrets.length > 0) {
     console.log(`PENDING: no live call was made. Set ${app.models.missingSecrets.join(", ")} and run this command again.`)

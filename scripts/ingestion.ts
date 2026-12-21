@@ -8,7 +8,7 @@
 // `--content` is a standalone statement: one turn by the author. `--turns` names a JSON array of { speaker, text } turns,
 // earliest first, whose final turn is the author's. An Answer (--review) needs the question as an earlier turn.
 //
-// Needs DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
+// Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
 import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, TraceEventName } from "../contracts"
