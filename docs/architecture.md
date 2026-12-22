@@ -478,7 +478,7 @@ After a crash M6 sends the stored signal again. If it was admitted, M2 returns t
 | No contract describes read state. | — | None. Keep it private to M6: one row per person and Alert (C16). The person is the attributed participant, not an account. |
 | No contract describes a Conversation or a submission before admission. | — | None beyond the Trace lookup above. Keep turns, references, and each confirmed signal with its last result private to M6 (C9, C13, C16). |
 
-The last two rows add persistence in M6, so its owner reviews them as well.
+The last two rows add persistence to M6, so they need owner approval in T11 as well.
 
 <a id="instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending"></a>
 
