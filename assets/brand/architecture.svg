@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" font-family="Inter, system-ui, -apple-system, sans-serif" role="img" aria-labelledby="bl-architecture-title bl-architecture-desc">
-<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to Providers. Prepared raw Sources and drafts are admitted atomically by Lifecycle; raw bytes are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator, Dream, optional Skeptic and Distiller. Distiller produces cited Briefs for people and optional Provider context. Skeptic samples existing claims for board questions only. Any new paired inference must pass Lifecycle. Investigator outputs reviewable findings to Cognitive Board; feedback returns as a signal through a Feedback Provider. Module implementations are examples, not shipped technology.</desc>
+<title id="bl-architecture-title">BeliefLoop — a single cognitive asset, independent replaceable roles</title><desc id="bl-architecture-desc">PRs, documents and human feedback arrive as signals to Providers. Prepared raw Sources and drafts are admitted atomically by Lifecycle; raw bytes are preserved in SourceStore. All mutations pass through Lifecycle Manager into canonical Belief Space. Derived Memory Projections and Cognitive Interface feed Investigator, Dream, optional Skeptic and Distiller. Distiller produces cited Briefs for people and optional Provider context. Skeptic samples existing claims and asks through feed-only Alerts. Any new paired inference must pass Lifecycle. People see the findings of a Judgment as point-in-time Alerts. An independent Conversation can reference them, and feedback that a person confirms returns as a signal through the Human Provider. Module implementations are examples, not shipped technology.</desc>
 <defs>
 <radialGradient id="bl-architecture-bg" cx=".5" cy=".44" r=".68"><stop offset="0" stop-color="#f1ebfa"/><stop offset=".48" stop-color="#f8fafc"/><stop offset="1" stop-color="#ffffff"/></radialGradient>
 <pattern id="bl-architecture-dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".67" fill="#d5dbe5" opacity=".6"/></pattern>
@@ -117,8 +117,8 @@
 <g class="arch-orb"> <circle class="arch-node-ring" cx="212.00" cy="802.00" r="16" fill="#fff" stroke="#b27520" stroke-opacity=".43" stroke-width="1.25"/>
 <g transform="translate(203.36 793.36) scale(0.72000)" stroke="#b27520" stroke-width="1.65" fill="none" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></g>
 </g>
-<text x="212.00" y="828.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Cognitive Board</text>
-<text x="212.00" y="844.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Feedback ↻ signals</text>
+<text x="212.00" y="828.00" text-anchor="middle" font-size="16" fill="#17243a" font-weight="650" >Alerts</text>
+<text x="212.00" y="844.00" text-anchor="middle" font-size="13" fill="#64748b" font-weight="450" >Conversation ↻ feedback</text>
 </g>
 <g data-arch-node="briefs">
 <g class="arch-orb"> <circle class="arch-node-ring" cx="496.00" cy="802.00" r="16" fill="#fff" stroke="#4f79bc" stroke-opacity=".43" stroke-width="1.25"/>
