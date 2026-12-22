@@ -12,7 +12,7 @@ Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log �
 | `clusters` | none | Expands every seed with clusters and neighbors, and one revision that the index does not hold |
 | `combinations` | none | One caller that knows no capability by name, against six sets of capabilities and a test double |
 | `rebuild` | none | Drops only the Memory database, rebuilds it from Core and compares Core, the indexed revisions and the results |
-| `feedback` | 7 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply, a Teach and a bare "Yes". M6 does not exist, so the Review IDs are fixtures |
+| `feedback` | 7 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply, a Teach and a bare "Yes". The replies and Review IDs are the transitional Answer form of the present contract. M6 does not exist, so the IDs are fixtures |
 | `drop` | none | Drops the databases of `<dir>` |
 
 Queries: **A** is the claim, **B** is subject, aspect, claim and scope, **C** is subject, aspect and claim.
