@@ -576,6 +576,14 @@ function adopts({ premises, sources }: Pick<Adoption, "premises" | "sources">, n
   )
 }
 
+// Every Belief of the corpus that a recorded Judgment adopts.
+export function adoptedIn(judgment: Judgment, index: CorpusIndex, sourceIds: Map<string, string>): string[] {
+  const adoptions = adoptionsOf(judgment, index)
+  return index.names.filter(name => adoptions.some(adoption => adopts(adoption, [name], index, sourceIds)))
+}
+
+export const sourceIdsOf = (corpus: FrozenCorpus) => new Map(corpus.captures.map(({ fixture, source }) => [fixture, source.id]))
+
 export const Reached = { Available: "available", Retrieved: "retrieved", Opened: "opened", Adopted: "adopted" } as const
 export type Reached = ValueOf<typeof Reached>
 
@@ -698,7 +706,7 @@ export type RunScore = {
 
 export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels): RunScore {
   const index = new CorpusIndex(corpus, record.refs)
-  const sourceIds = new Map(corpus.captures.map(({ fixture, source }) => [fixture, source.id]))
+  const sourceIds = sourceIdsOf(corpus)
   const expectations = labels.expectationsOf(record.scenario)
   const units = record.units.map(unit => {
     const judgment = judgmentIn(unit.events)
@@ -919,7 +927,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
     }
   }
 
-  function unitStagesOf({ opened, searches, requests }: UnitReads, seeds: string[], adoptions: Adoption[]): UnitStages {
+  function unitStagesOf({ opened, searches, requests }: UnitReads, seeds: string[], judgment: JudgmentRecord | null): UnitStages {
     const openings = opened.filter(({ name }) => name === null || !seeds.includes(name))
     const records = [...Map.groupBy(openings, ({ name, source }) => name ?? `${source!.source_id} ${source!.locator ?? ""}`).values()]
     const count = (by: Cause | null) => records.filter(([first]) => first!.by === by).length
@@ -931,7 +939,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       opened: { code: count("code"), agent: count("agent"), unknown: count(null) },
       askedAgain: records.filter(([first, ...later]) => first!.by !== "agent" && later.some(({ by }) => by === "agent")).length,
       visible: requests === null ? null : touched.filter(name => isShown(requests, index.head(name).claim)).length,
-      adopted: new Set(adoptions.flatMap(({ premises }) => premises).filter(name => !seeds.includes(name))).size,
+      adopted: judgment ? adoptedIn(judgment, index, sourceIds).filter(name => !seeds.includes(name)).length : 0,
     }
   }
 
@@ -951,7 +959,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       termination: terminationOf(unit, judgment),
       exhausted,
       readsAfterEvidence: judgment && readsAfter(calls, adoptions, index),
-      stages: unitStagesOf(reads, unit.seeds, adoptions),
+      stages: unitStagesOf(reads, unit.seeds, judgment),
     })),
     moved: record.moved,
   }

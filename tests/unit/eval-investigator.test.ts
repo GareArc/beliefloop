@@ -341,6 +341,18 @@ test("a read by code, a read on request, visibility and adoption are separate st
   expect(units[0]!.stages).toEqual({ searches: [{ by: "code", limit: 10 }, { by: "agent", limit: 20 }], candidates: 3, opened: { code: 2, agent: 1, unknown: 0 }, askedAgain: 1, visible: 3, adopted: 0 })
 })
 
+test("citing the lines of a Belief counts as adopting it, in the evidence and in the unit alike", () => {
+  const names = ["C-4#4", "C-2#3"]
+  const { fixture, locator } = index.head("C-2#3").evidence[0]!
+  const { id } = corpus.captures.find(capture => capture.fixture === fixture)!.source
+  const cited = { ...ask(["C-4#4"], [0, 1]), basis: { ...basis("C-4#4"), source_refs: [{ source_id: id, locator: locator! }] } } as JudgmentOutput
+  const { expectations, units } = score(record("contractor-card", ["C-4#4"], names, covered("C-4#4", [cited])))
+  expect(expectations[0]!.evidence.find(({ id }) => id === "amber-door")!.stages.adopted).toBe(true)
+  // More than one Belief can rest on the same line.
+  const same = index.names.filter(name => index.head(name).evidence.some(entry => entry.fixture === fixture && entry.locator === locator))
+  expect(units[0]!.stages.adopted).toBe(same.length)
+})
+
 test("a record that does not say who asked or what a model saw gives unknown, never a guess", () => {
   const { expectations, units } = score(record("contractor-card", ["C-4#4"], ["C-4#4", "C-2#3"], covered("C-4#4", [ask(["C-4#4", "C-2#3"], [0, 1])])))
   expect(expectations[0]!.evidence.find(({ id }) => id === "amber-door")!.stages).toEqual({

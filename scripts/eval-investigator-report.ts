@@ -5,6 +5,7 @@ import { type Basis, evidenceOf, JudgmentRecord, type JudgmentOutput, OutputType
 import {
   callsOf,
   candidatesIn,
+  adoptedIn,
   captureOf,
   CorpusIndex,
   type EvidenceStages,
@@ -22,6 +23,7 @@ import {
   Rigor,
   type RunRecord,
   scoreRun,
+  sourceIdsOf,
 } from "../evals/investigator/evaluation"
 import { Influence, scorePair, type Trials } from "./eval-investigator-pairs"
 import { breakDownUsage, type UsageCounter } from "../src/modules/trace"
@@ -491,18 +493,18 @@ function trajectory(record: RunRecord, corpus: FrozenCorpus): string {
       seeds.map(seed => `- ${seed}: ${index.head(seed).claim}`).join("\n"),
       steps.join("\n"),
       `Ended after ${(ms / 1000).toFixed(1)} s${error ? ` with ${index.rename(error)}` : ""}. Distinct candidates: ${names.length}.`,
-      recordStages(events, seeds, index),
+      recordStages(events, seeds, index, sourceIdsOf(corpus)),
     ].join("\n\n")
   })
   return `# ${nameOf(record)}\n\n${settingsOf(record)}. Captures: ${record.captures.join(", ")}.\n\n${units.join("\n\n")}\n\n## Judgment\n\n${judgmentText(record, corpus, () => true)}\n`
 }
 
 // Every record that the unit met, each stage on its own.
-function recordStages(events: TraceEvent[], seeds: string[], index: CorpusIndex): string {
+function recordStages(events: TraceEvent[], seeds: string[], index: CorpusIndex, sourceIds: Map<string, string>): string {
   const { opened, searches, requests } = readsOf(callsOf(events), seeds, index)
   const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
   const judgment = recorded && JudgmentRecord.parse(recorded.data)
-  const adopted = new Set(judgment?.results.flatMap(result => adoptedNames(result, index)))
+  const adopted = new Set(judgment ? adoptedIn(judgment, index, sourceIds) : [])
   const names = [...new Set([...searches.flatMap(({ hits }) => hits), ...opened.flatMap(({ name }) => name ?? [])])]
   const by = (cause: string | null | undefined) => (cause === undefined ? "–" : (cause ?? "unknown"))
   const rows = names.map(name => {
@@ -515,11 +517,6 @@ function recordStages(events: TraceEvent[], seeds: string[], index: CorpusIndex)
   })
   return names.length > 0 ? table(["Record", "First search by", "First opened by", "Opened for", "In a model request", "Adopted"], rows) : "It met no record."
 }
-
-const adoptedNames = (result: JudgmentRecord["results"][number], index: CorpusIndex) =>
-  result.status === SeedStatus.Unresolved
-    ? []
-    : [result.basis, ...result.outputs.map(output => (output.type === OutputType.Review ? output.basis : output.draft.basis))].flatMap(basis => basis?.premise_refs.map(ref => index.nameOf(ref)) ?? [])
 
 function describeCall(call: RecordedCall, index: CorpusIndex): string {
   const { operation, input, output, failure, finished, model, charge, returned } = call
