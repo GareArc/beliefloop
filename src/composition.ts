@@ -63,9 +63,9 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   batch: { seeds: 100, maxAgeMs: 30_000, unitSize: 10 },
   limits: {
-    tokensForOneSeed: 5_000,
-    tokensForManySeeds: 15_000,
-    modelCalls: 7,
+    tokensForOneSeed: 60_000,
+    tokensForManySeeds: 60_000,
+    modelCalls: 10,
     timeoutMs: 180_000,
     projectionWaitMs: 5_000,
   },
