@@ -34,17 +34,17 @@ Hackfest 的主题是 Work Smarter / 内部效率革命。目标是利用 Dify�
 | **认知也会推导认知。** 推断（如“可能缺少某项同步”）不必发明单独的 Insight 原子。仅靠关联相似度又不能证明真实冲突。 | 推断也是 Belief；组合通过可核验的 exact premises 与 source basis 表达，检索/cluster 只负责找候选，推断要复核 scope 和替代解释。 | Basis、Belief → Belief、Cluster（§2.4、§3、§9.3） |
 | **证据不能在抽取中丢失。** 文本摘要可能失真，PR 链接会变化，图片/PDF/binary 不必被转成文字。 | Source 不是新的认知原子，而是保持原件的证据载体。稳定引用与 exact revision 让每个判断可回溯；原始资源独立存于可替换的 SourceStore。 | Source、SourceStore、Trace（§2.4–6、§10） |
 | **认知与现实没有客观裁判。** Kubernetes 的 reconcile 类比启发持续循环，但主观产品意图不能被算法自动归并到所谓正确状态。 | Observed World 与 Believed World 独立变化；Compare 的任务是发现差距，不是消灭差距。人可以解释任一方向，原有观测不会被人类意图覆盖。 | Dual Loop、Human Feedback（§4、§9.4、§9.7） |
-| **反馈不是点赞按钮。** 如果只保存“已确认例外”或抽象教训，系统下一次仍答不出具体产品行为。 | 人的反馈作为新 Signal / Source 形成具体、带范围的认知，再被实际未来判断使用；置信度反映依据强度，不是重要性或绝对真伪。 | Feedback Provider、Revision、confidence、复用实验（§2.4、§4.3、§8.3、§9.5、§9.7） |
+| **反馈不是点赞按钮。** 如果只保存“已确认例外”或抽象教训，系统下一次仍答不出具体产品行为。 | 人的反馈作为新 Signal / Source 形成具体、带范围的认知，再被实际未来判断使用；置信度反映依据强度，不是重要性或绝对真伪。 | Human Provider、Revision、confidence、复用实验（§2.4、§4.3、§8.3、§9.5、§9.7） |
 | **谁维护同一个资产？** 新 Source 的解释与从已有认知发现关系是两种不同任务，不能强迫共享同一 Agent 实现。 | Provider（Listener / Collector / Interpreter）形成认知；Investigator 做局部发现；Dream 异步维护活跃认知。三个职责可以独立替换，任何写入必须经 Lifecycle Manager。 | 角色分工、Belief Mutation Protocol（§5、§6） |
 | **持续输入的成本。** 每条 PR 都进行 Agent 级语义预处理、全局去重和重要性评估，容易吞吐不足且过度筛选。 | 低门槛形成带来源的原子 Belief，接受低支持认知；通过 batching、异步 Dream、有限的候选集合逐步整理。保留具体独立主张，退役而非无条件删除。 | Provider、Trigger、Dream、历史 recall（§5.1、§6.2、§8.1、§8.4） |
 | **图、向量、Memory 框架各有所长。** 将认知资产绑定某个 framework 会破坏替换性；统一查询结果也不该抹掉原生工具能力。 | Belief Space 只维护 canonical cognition；派生 Memory Projections 提供各自能力，Cognitive Interface 统一 exact refs、freshness 与工具契约。 | Projections、Cognitive Interface（§2.6、§7） |
 | **持续运行与并行的边界。** 多 Provider / Investigator / Dream 同时工作，投影更新速度不一致；每次内部写入再触发自己会形成循环。 | 外部事件按时间或数量合批，调查从 changed seeds 划定范围；mutation 原子化、有版本保护和可追踪事件；projection 增量 checkpoint；内部任务有明确 cause 和预算。 | Mutation、Projection Sync、Trigger 协议（§5.2、§7.2、§8.1–2） |
-| **不是什么都要打扰人。** 未验证的发现也可能有价值；用户无法信任不可追溯的 AI 判断与“学习完成”。 | 一份 Review Request 支持可搜索的 Cognitive Board 与少量 Proactive Ask。两者都能追踪到 Belief revisions 和原始 Sources；关闭事项不等于改变认知。 | Review、Cognitive Board、Judgment Trace、工作台（§8.3、§10） |
+| **不是什么都要打扰人，也不必再造一套工单。** 未验证的发现也可能有价值；用户无法信任不可追溯的 AI 判断与“学习完成”。早期设计给每个问题一套工单状态，但发现只反映调查当时的依据，关闭工单也不会让系统学到东西。 | Review 是一次调查的时点性产出，以不可改写的 Alert 呈现：都进入可搜索的信息流，少数主动通知，并都能追踪到 Belief revisions 和原始 Sources。人在独立的 Conversation 中提问、讨论和补充，明确确认后才提交反馈。 | Review、Alert、Conversation、Judgment Trace、工作台（§8.3、§10） |
 | **POC 必须证明持续学习，而非技术堆叠。** 一次 PR 检测、一个漂亮的知识图谱或预设结论并不能证明核心价值。 | 最小纵向闭环；用未见过的 held-out 事件验证新 revision 被实际复用；通过多场景、溯源、可替换与有界运行的验收证明机制，具体框架仍待工程验证。 | POC 验收 C1–C16、实现边界（§9.5–7、§11、§12） |
 
 这条推导链解释了为什么我们最终围绕 Belief Space 而不是 PR、图数据库或一个 Agent 设计整个产品。它不是一组永久不变的技术方案：如果新的实验证据推翻某个实现假设，应回到它试图解决的问题，提出更合适的方案，并记录依据。
 
-仓库演进中的参考节点：[PR #5](https://github.com/GareArc/beliefloop/pull/5) 将 POC 架构、运行协议和 Review 闭环收敛为 v0.4；[PR #7](https://github.com/GareArc/beliefloop/pull/7) 将可视化改为以 Belief Space 为中心，反馈与外部 Signal 同源进入 Providers。它们是已保存的决策节点，而不是完整原始讨论记录。
+仓库演进中的参考节点：[PR #5](https://github.com/GareArc/beliefloop/pull/5) 将 POC 架构、运行协议和 Review 闭环收敛为 v0.4；[PR #7](https://github.com/GareArc/beliefloop/pull/7) 将可视化改为以 Belief Space 为中心，反馈与外部 Signal 同源进入 Providers；[PR #54](https://github.com/GareArc/beliefloop/pull/54) 的最终审查以时点性的 Alert 和独立的 Conversation 取代 Review 工单流程。它们是已保存的决策节点，而不是完整原始讨论记录。
 
 ### 1.3 产品定义与价值
 
@@ -198,6 +198,8 @@ Cluster 和图关系可以提升召回、关联与可视化，但本身不是新
 
 用户收到的是具体、带依据且可行动的追问或发现，而不是所有可能的相似项。一个新建议如果可以表达为可修订的认知，也进入同一 Belief 模型。POC 首先证明与新信号相关的主动推断；没有新信号时更长链的自主探索属于扩展能力（有余力再做），应受时间、任务范围和调用预算约束。
 
+**探索可以大胆，结论必须有据。** Memory Projections 应以多样、可替换的检索方式，让可能相关的关系更容易被发现；Investigator 广泛探索这些候选关系，再用现有证据核验其含义。证据还不能确立某个关系时，可以就有依据的具体疑点提问，但不能把它写成结论。一次调查不必找全所有关系：由变更触发的调查和定期调查（包括未来的抽样策略）可以在多轮中逐步发现。检索与关联发现的后续研究记录在 [roadmap #20](https://github.com/GareArc/beliefloop/issues/20)。
+
 ---
 
 ## 4. 两个认知世界与持续反馈循环
@@ -238,7 +240,7 @@ Cluster 和图关系可以提升召回、关联与可视化，但本身不是新
 
 ### 4.3 反馈不是简单的奖励标记
 
-反馈可以确认 AI 找到的问题，可以解释为什么是合理差异，也可以补充 AI 漏掉的信息；可以提示产品意图改变或要求暂缓。关键是保留解释、对象、范围、出处和时间，再将它们转化为今后可以复用的认知。
+反馈可以确认 AI 找到的问题，可以解释为什么是合理差异，也可以补充 AI 漏掉的信息；可以提示产品意图改变或说明某项工作应当暂缓。关键是保留解释、对象、范围、出处和时间，再将它们转化为今后可以复用的认知。
 
 反馈学习在 POC 中指持久化外部认知和更新检索上下文，不是训练模型参数或承诺强化学习算法。用户确认的例外可以减少以后同范围的无意义提醒；它绝不能变为全局忽略规则。模型只是可能越来越有依据，不保证随反馈次数单调提高准确率。
 
@@ -275,11 +277,11 @@ Provider [own Trigger/Listener → Collector → Interpreter]
                                  ↑          ↑                      ↓
                               Dream    Investigator ← Cognitive Interface ← Projections
                                            │           ↖ exact canonical read
-                                     Trace + Review Request
+                                   Judgment (Trace) → Review
                                            ↓
-                             Cognitive Board (+ selective proactive delivery)
-                                           ↓
-                           human feedback → Feedback Provider → same write path
+                             Alert feed (+ selective notification)
+                                           ⇣ may be referenced
+              Conversation → explicit confirmation → Human Provider → same write path
 ```
 
 SourceStore 保存原始资源；Belief Space 保存原子和修订。Projection 只保存派生读模型；Cognitive Interface 提供统一读能力。Investigator 探索认知和现实的差距，Dream 优化记忆本身。Runtime 负责内部认知触发、缓冲和调度；Runner 管理单次实际执行。各 Provider 自己拥有外部触发，可直接执行或复用 Runtime。模块通过显式依赖组装，按本领域接口直接调用；详见 [Architecture](architecture.md)。
@@ -292,9 +294,9 @@ Provider 是外部信号到候选 Belief 的完整可替换单位，内部可以
 
 Investigator 围绕各自独立的 Seed，使用 Cognitive Interface 查询/扩展/核验整个 Belief Space 中的局部认知，比较 scope、现实与意图，产出新的 Inferred Belief、Review 内容与实际 Trace。每个 Seed 可进行多次有界查询；允许主动提出新问题，不全空间扫描。Investigator 不 Revise 或 Retire 已有 Belief。Dream 是唯一负责已有认知维护的角色（§8.4），不承担面向业务的主动侦查。二者独立、共享读写协议、可并行多个 worker；各自不直接改存储或彼此调用。
 
-**没有新变更时，谁会回看旧问题？** 可选的 [Skeptic](architecture.md#optional-skeptic-policy) 与 Investigator 同属 M4，默认关闭。它独立抽样已有的活跃观察与声明，检查范围、时间和例外。以 §9 为例，即使今天没有新 PR，它也可能读到共享契约 B-014@2 和 EE 创建片段 B-022@1，在 Cognitive Board 上问「EE 是否由另一个初始化器补齐字段？」片段本身不足以证明遗漏。如果已有解释能消除疑问，就不提问。
+**没有新变更时，谁会回看旧问题？** 可选的 [Skeptic](architecture.md#optional-skeptic-policy) 与 Investigator 同属 M4，默认关闭。它独立抽样已有的活跃观察与声明，检查范围、时间和例外。以 §9 为例，即使今天没有新 PR，它也可能读到共享契约 B-014@2 和 EE 创建片段 B-022@1，提出一条只进入信息流的 Alert：「EE 是否由另一个初始化器补齐字段？」片段本身不足以证明遗漏。如果已有解释能消除疑问，就不提问。
 
-Skeptic 的每项输出都要引用实际读过的至少两条不同的 Observed 或 Asserted Belief。它只能在 Board 上提问，不能主动通知。若提出新的 Open Inferred Belief，同一判断里必须有直接指向它的提问。它不能修改或退役已有认知。可选的 [Distiller](architecture.md#distiller) 只读提炼带引用的 Brief，供人查看。两者都不影响核心反馈流程独立运行。
+Skeptic 的每项输出都要引用实际读过的至少两条不同的 Observed 或 Asserted Belief。它的提问只进入信息流，不能主动通知。若提出新的 Open Inferred Belief，同一判断里必须有直接指向它的提问。它不能修改或退役已有认知。可选的 [Distiller](architecture.md#distiller) 只读提炼带引用的 Brief，供人查看。两者都不影响核心反馈流程独立运行。
 
 ### 6.4 角色契约的工程边界
 
@@ -328,7 +330,7 @@ Work Unit 带 seed commit 的 minWatermark。Runtime 对配置的 Projection 等
 
 ### 8.1 Trigger Protocol：有界批处理
 
-外部事件由各 Provider 自己监听和解释，可以复用可靠缓冲/调度；Runtime 不维护外部事件到 Provider 的映射。已提交的外部变更形成调查 seed，达到时间窗 OR 数量触发调查。所有内部写入同步投影，但不因 Investigator/Dream 的内部输出自动递归触发调查或维护。反馈作为新授权信号可关联原问题；Dream 周期地处理有界维护候选。具体调度、恢复、触发策略、Runner 与资源生命周期遵从 [Architecture — Runtime and Runner](architecture.md#runtime-and-runner)。POC 单进程起步，不要求集群或 swarm。
+外部事件由各 Provider 自己监听和解释，可以复用可靠缓冲/调度；Runtime 不维护外部事件到 Provider 的映射。已提交的外部变更形成调查 seed，达到时间窗 OR 数量触发调查。所有内部写入同步投影，但不因 Investigator/Dream 的内部输出自动递归触发调查或维护。反馈作为新授权信号可引用相关 Alert；Dream 周期地处理有界维护候选。具体调度、恢复、触发策略、Runner 与资源生命周期遵从 [Architecture — Runtime and Runner](architecture.md#runtime-and-runner)。POC 单进程起步，不要求集群或 swarm。
 
 ### 8.2 Investigator：从 delta 划定搜索
 
@@ -336,17 +338,23 @@ Work Unit 带 seed commit 的 minWatermark。Runtime 对配置的 Projection 等
 2. 按 §7.2 有界等待 Projection；在完整 Belief Space 中用四维及来源 scope 做 Top-K 检索，按需要沿 premise/关联扩展几次，补查产品依赖、意图、例外、时间和实际覆盖。
 3. Inspect exact revision 与 source；必要时查独立证据；相关性不等于冲突，没观察不等于不存在。区分当前事实、提案、意图、已知例外与未知。
 4. 考虑同/异 scope、潜在影响与证据强度。Judgment 逐 Seed 记录 Covered（可无发现）或 Unresolved（明确原因），并在对应 Result 中直接保存推断与 Review 输出及各自的实际证据绑定。Runtime 在持久化 Judgment 前校验输入 Seed 与 Result 一一对应；Judgment 从 Result 派生 Seed 集合，不另存 Work Unit、Seeds、minWatermark 或顶层 Outputs。
-5. 有实质值得复核才提出 board-only 或 proactive ask；若无需写入新认知，Runtime 可直接交给 Review Desk 发布。写入被拒绝时不发布。若提交成功后发布中断，Runtime 可从已记录的 Judgment 按同一操作 ID 恢复，无需重新推理。POC 暂不做跨调查的复杂语义去重或聚合。每个 task 有界执行，预算耗尽时保留有效结果和显式 Unresolved。
+5. 有实质值得复核才产出 Review，并决定只进入信息流还是主动通知；若无需写入新认知，Runtime 可直接交给 Review Desk 发布。写入被拒绝时不发布。若提交成功后发布中断，Runtime 可从已记录的 Judgment 按同一操作 ID 恢复，无需重新推理。POC 暂不做跨调查的复杂语义去重或聚合。每个 task 有界执行，预算耗尽时保留有效结果和显式 Unresolved。
 
-不同 worker 读取公共 Cognition，通过 optimistic mutation 和幂等结果协调；无需共享 Agent 会话。推理无状态、认知持久化。无外部新输入时有界内部任务结束；不对认知真伪或数学收敛作保证。无法决定优先级时宁可 board-only。
+不同 worker 读取公共 Cognition，通过 optimistic mutation 和幂等结果协调；无需共享 Agent 会话。推理无状态、认知持久化。无外部新输入时有界内部任务结束；不对认知真伪或数学收敛作保证。无法决定优先级时宁可只进入信息流。
 
-### 8.3 Human Review & Feedback Protocol
+### 8.3 Alert、Conversation 与反馈确认
 
-**一份 Review Request，两种曝光。** 有依据且值得复核的发现（潜在产品影响、未验证关系、意图变更、缺失上下文）持久加入可搜索的 **Cognitive Board**。参与 POC 的人或 Agent 可主动查阅、过滤、审核、补充；只在潜在影响、时效、依据、需要人类判断的价值均足以支撑打扰时，选择性 **Proactive Ask**，发给可能负责/知情的人（POC 固定 owner 映射，通知可用界面 inbox）。证据强弱与风险重要性独立；低置信但影响大可以询问，低价值或无依据的发现不应打扰人。POC 由 Investigator 给出简短理由，M6 保证同一次交付重试幂等；独立调查之间的语义去重、已回答问题复用及复杂评分根据实际问题再设计。
+**一次调查的三个说法。** Judgment 是调查记录；Review 是其中值得人注意的产出；Alert 是人看到的 Review。它们不需要三种持久化实体。Review 只反映调查当时可用的证据与认知，不保证送达或阅读时情况依旧；外界后来的变化也不会让一条当时有依据的 Review 失效。系统的责任是在调查时正确使用已有证据。
 
-Review Request 是轻量工作流记录，不是新认知 atom：id、target exact Belief revision、trace/run id、question、简短 why/attention、owner if known、state (Open/Answered/Resolved/Dismissed)、feedback source refs。可从 board-only 提升为 ask，不创建第二个事项；搜索/过滤 subject、scope、状态、attention、owner。开放同一 Belief Space 的读/反馈接口给人和 Agent；Agent 提交的信息保留其身份，保留其来源和身份 attribution。每个条目有完整依据追踪，不仅主动通知有 trace。
+**为什么没有工单。** 让每个问题经历回复、解决、驳回等状态，会把产品变成又一个待办系统，还要持续维护旧问题是否仍然成立；而关闭一张工单既不改变认知，也不证明系统学到了什么。因此 Alert 是不可改写的历史发现：不能回复、编辑、解决、驳回或重开，也没有稳定等待期、自动撤回或持续的有效性扫描。情况变化由之后的调查重新判断。
 
-反馈原文作为新 Source，记录身份/角色、目标 revision、问题、时间与范围；Feedback Provider 提取**具体、独立的 Asserted Beliefs**，并走同一 Lifecycle。保留与旧推断的依据连接和历史，再按新 delta 和原问题定向复核。人确认产品意图≠新实现证据，不能修改过去的 Observed。回答未知仍为未知；Dismiss 只关闭工作流，不自动退役 Belief；Resolved 表示该问题已得到处理/解释，不证明产品已修复。下一次实际调查必须可检索并采用具体反馈形成的认知；不能只存泛化教训。
+**一份 Alert，两种曝光。** 有依据且值得复核的发现（潜在产品影响、未验证关系、意图变更、缺失上下文）都进入信息流，可按 subject、scope、曝光方式和 owner 搜索、过滤；只在潜在影响、时效、依据、需要人类判断的价值均足以支撑打扰时，才同时主动通知可能负责或知情的人（POC 固定 owner 映射，界面内通知即可）。证据强弱与风险重要性独立；低置信但影响大可以询问，低价值或无依据的发现不应打扰人。POC 由 Investigator 决定曝光方式并给出简短理由，M6 保证同一次发布重试幂等；不同调查可能提出相近的问题，语义去重、聚合及复杂评分根据实际需要再设计。无论是否通知，每条 Alert 都展示调查时间、问题、理由和 exact Belief revision，并可追溯到 Trace 与原始 Source。已读/未读只是个人的展示状态，不表示问题已经处理。
+
+**独立的 Conversation。** 人不必等到 Alert 才能与系统对话。人可以只读地询问已有认知（Ask，回答带引用），补充背景、纠正误解，或在没有 Alert 时直接教给系统（Teach）。一次 Conversation 可以引用多条 Alert 和 Belief，一条 Alert 也可以被多次 Conversation 引用，二者没有从属关系。Conversation 负责交互与编排，通过公开接口使用已有的检索与溯源能力，不直接创建、修订、退役或合并 Belief。Agent 可以阅读 Alert 并参与对话，发言保留其身份；只有人能确认反馈。
+
+**明确确认后才形成认知。** 普通对话和只读提问不产生新认知，讨论可以持续多轮。人明确确认后，系统把完整、不可变、逐条署名的对话记录作为一次反馈提交，其中包括原问题和引用的相关上下文。Human Provider 将它保存为新 Source，提取**具体、独立、带范围的 Asserted Beliefs**，并走同一 Lifecycle。只有确认者最后一条发言所陈述或确认的主张才成为 Asserted；此前的讨论和 Agent 的说法只是上下文。回答未知仍为未知，不形成认知。提交失败必须可见、可重试，重试不会重复写入。
+
+提交反馈不改动被引用的 Alert、旧推断或过去的 Observed：人确认产品意图≠新实现证据，旧推断仍由 Dream 维护。新声明作为普通外部变更触发后续调查，重新审视相关认知。Alert 已读、对话结束或提交成功都不能单独证明学习；下一次实际调查必须可检索并采用具体反馈形成的认知，不能只存泛化教训。
 
 ### 8.4 Dream：异步认知 consolidation
 
@@ -411,7 +419,7 @@ E-022：EE e1 已检查的对应创建代码，只观察到 id、email。
 }
 ```
 
-向可能知情的人呈现追问：**EE 此路径的 new_field 是否由其他机制初始化，还是应该同步此次共享契约变化？**
+以 Alert 向可能知情的人呈现追问：**EE 此路径的 new_field 是否由其他机制初始化，还是应该同步此次共享契约变化？**
 
 这条提示带着 B-039 和实际分析 Trace。它不是已确认遗漏的 Bug 报告。人能够直接打开两个实际代码片段、旧契约和候选推断的依据。
 
@@ -423,14 +431,14 @@ E-022：EE e1 已检查的对应创建代码，只观察到 id、email。
 | 有意例外：独立导入入口的字段由后续初始化器负责 | 反馈形成新 Asserted Belief，限定同步共享创建路径并说明独立异步导入例外；旧 B-014 的历史保留，有明确替代依据时 Dream 退役旧项，相关 B-039 由 Dream 维护 | A/B 片段的观察不变，人的解释作为来源，实际初始化仍可核验 |
 | 真实产品方向改变：该范围不再需要遵循旧字段契约 | Provider 创建新声明，Dream 有明确替代依据时退役旧声明；历史仍可查 | 后续实现需要真实新证据；不预设团队已经完成变更 |
 
-其他反馈可以是「我不知道」「你漏看另一个文件」「这项规则并不适用这个版本」。应表现为待确认或新来源，而不是必须选择三个示意按钮之一。
+其他反馈可以是「我不知道」「你漏看另一个文件」「这项规则并不适用这个版本」。应表现为仍然未知或新来源，而不是必须选择三个示意按钮之一。
 
 ### 9.5 核心实验证明学习而不是伪造
 
 以一组 Counterfactual Evaluation 作为 POC 的核心学习实验。采用 §9.7 的发布默认值场景，准备一条未用于学习的新 EE 发布入口变更，即 §11.3 C6 的唯一对照实验组。Control、World A、World B 从相同初始认知出发，使用相同的新事件、模型、Harness 和配置；仅有反馈不同。
 
 1. **Control**：没有本次人类反馈。记录真实候选、采纳引用、结论和未知；允许保持不确定。
-2. **World A**：反馈明确 EE 应默认组织内可见。通过真实 Feedback Provider 形成具体 Asserted Belief，再运行相同 held-out 事件；检查判断有依据地反映该约束。
+2. **World A**：反馈明确 EE 应默认组织内可见。通过真实 Human Provider 形成具体 Asserted Belief，再运行相同 held-out 事件；检查判断有依据地反映该约束。
 3. **World B**：反馈明确 EE 的该范围应默认公开。通过同一准入流程形成不同的 Asserted Belief，再运行同一事件；检查判断反映不同的产品意图，并保留未核验的实现细节。
 4. 在三个条件下核对 Formation（反馈形成可追溯认知）、Retrieval（真正检索到该认知）、Adoption（明确采纳具体 revision）与 Decision（最终判断反映相应反馈）。检查证据和范围，记录实际失败或相同输出，不能事后改预期或伪造差异。
 
@@ -440,7 +448,7 @@ E-022：EE e1 已检查的对应创建代码，只观察到 id、email。
 
 旧设计声明 E-101 得到 B-101（Asserted · Held）：普通用户可以自助开通账号，范围为当前版本普通用户场景。新 PR E-102 的已检查片段出现管理员审批要求（明确是否仅为 proposed diff）。
 
-Interpreter 形成新的观察；Investigator 使用同一模型与读取接口，关联旧意图和新观察，提出 B-102（Inferred · Open）：当前审批变更可能与旧自助开通意图不一致，是否意味着产品方向已经调整？若负责人确认，由 Feedback Provider 形成新 Asserted Belief，Dream 在明确替代时退役旧声明，并让后续判断引用实际采纳的新认知。
+Interpreter 形成新的观察；Investigator 使用同一模型与读取接口，关联旧意图和新观察，提出 B-102（Inferred · Open）：当前审批变更可能与旧自助开通意图不一致，是否意味着产品方向已经调整？若负责人确认，由 Human Provider 形成新 Asserted Belief，Dream 在明确替代时退役旧声明，并让后续判断引用实际采纳的新认知。
 
 这里不需要两个产品线、字段差异或新的数据类型。第二场景的价值是证明核心建模和推断机制真能泛化，而不只是把第一场景写成特别规则。
 
@@ -448,9 +456,9 @@ Interpreter 形成新的观察；Investigator 使用同一模型与读取接口�
 
 ### 9.7 产品差异与人类反馈的完整闭环（独立虚构示例）
 
-CE 的文档 E-110 描述应用发布默认公开；EE 文档 E-111 描述发布默认组织内可见；旧共享能力说明 E-109 只说明共享发布能力。Provider 分别形成可溯源观察/声明。Investigator 从本次变更的 seed 查到三个具体认知，提出 B-109@1（Inferred/Open）：两版默认访问策略不同，可能是有意产品范围差异，也可能是未对齐。因为涉及默认可见性，选择 Proactive Ask；另一个影响有限的文档术语差异仅进入 Cognitive Board。所有事项 trace 到原始来源。
+CE 的文档 E-110 描述应用发布默认公开；EE 文档 E-111 描述发布默认组织内可见；旧共享能力说明 E-109 只说明共享发布能力。Provider 分别形成可溯源观察/声明。Investigator 从本次变更的 seed 查到三个具体认知，提出 B-109@1（Inferred/Open）：两版默认访问策略不同，可能是有意产品范围差异，也可能是未对齐。因为涉及默认可见性，这条 Alert 会主动通知负责人；另一个影响有限的文档术语差异只进入信息流。两条 Alert 都能 trace 到原始来源。
 
-负责人在虚构反馈 E-112 中解释：企业版默认组织内，社区版默认公开；企业版仅允许组织管理员明确开启公开。形成三条独立 Asserted Beliefs（示意）：
+负责人在 Conversation 中引用这条 Alert，并确认提交虚构反馈 E-112：企业版默认组织内，社区版默认公开；企业版仅允许组织管理员明确开启公开。形成三条独立 Asserted Beliefs（示意）：
 
 | Belief | subject / aspect | claim | scope |
 |---|---|---|---|
@@ -458,7 +466,7 @@ CE 的文档 E-110 描述应用发布默认公开；EE 文档 E-111 描述发布
 | B-111@1 | 社区版发布 / 默认访问 | 默认公开 | CE 常规发布 |
 | B-112@1 | 企业版发布 / 公开权限 | 仅组织管理员明确开启公开 | EE 公开选项 |
 
-三条都引用 E-112；有必要时可额外形成推断「共享发布能力不代表共享默认访问策略」，不能替代这三条具体认知。重查 B-109@1，记录有意差异解释；若实现还未核验保持未知。下一次 EE 文档描述组织内默认、管理员可公开，不机械报冲突；若新观察是普通用户默认公开则可能重新询问。用相同机制和 held-out 对照验证，非硬编码规则。board-only 事项同样允许补充新反馈。
+三条都引用 E-112；有必要时可额外形成推断「共享发布能力不代表共享默认访问策略」，不能替代这三条具体认知。重查 B-109@1，记录有意差异解释；若实现还未核验保持未知。下一次 EE 文档描述组织内默认、管理员可公开，不机械报冲突；若新观察是普通用户默认公开则可能重新询问。用相同机制和 held-out 对照验证，非硬编码规则。只进入信息流的 Alert 同样可以被引用并补充反馈。
 
 ---
 
@@ -473,24 +481,29 @@ CE 的文档 E-110 描述应用发布默认公开；EE 文档 E-111 描述发布
 | 概念 | 核心职责 | 实际数据依赖 |
 |---|---|---|
 | Activity / Signals | 展示新输入、处理状态、可核验的当前活动、待确认发现 | 来源、执行状态、输出引用及错误；明确实时/回放/示意 |
-| Cognitive Board / Proactive Ask | 统一的可搜索认知事项列表；状态、attention、owner 筛选，两种曝光；人和 Agent 审阅与反馈 | Review Request、对应 exact Belief revision、Trace、依据和未知 |
+| Alert 信息流 | 可搜索的时点性发现；按曝光方式和 owner 筛选；个人已读/未读 | Review、调查时间、对应 exact Belief revision、Trace、依据和未知 |
+| Conversation | 带引用的只读问答；引用 Alert 和 Belief；补充、纠正，明确确认后提交反馈，提交失败可见、可重试 | 逐条署名的对话、被引用的 exact revisions、提交的反馈原文与准入结果 |
 | Judgment Trace | 从一个判断向下追溯实际输入、使用的认知前提、候选推断 | 真正的 run 记录、来源位置、固定 revision refs |
 | Belief Inspector | 展示四维语义、kind/state/confidence、出处与关系、版本历史 | canonical Belief 修订版本及相关来源 |
-| Feedback & Evolution | 提交解释、补充或暂缓；查看建议变更及其应用前后 | 目标判断与版本、反馈原文、Lifecycle commit 记录 |
+| Evolution | 查看反馈形成了哪些认知，以及认知变化前后 | 反馈原文、引用的判断与版本、Lifecycle commit 记录 |
 | Comparison / Reuse | 让人核对后续真正使用了什么新认知 | 不同 run 的相应输入、引用版本、结果和适用范围 |
 
 主流程：
 
 ```text
 Activity
-  └─ Cognitive Board / Proactive Ask
-       ├─ Trace（真实输入、采纳的认知版本和候选推断）
-       │    ├─ Source Detail（实际片段、版本与范围）
-       │    └─ Belief Inspector（四维、状态、依据与 revision）
-       └─ Feedback（说明/确认/补充）
-            └─ 反馈进入 Lifecycle（认知变化前后）
-                 └─ Future Judgment（真实使用的新版本）
+  └─ Alert（信息流或主动通知）
+       └─ Trace（真实输入、采纳的认知版本和候选推断）
+            ├─ Source Detail（实际片段、版本与范围）
+            └─ Belief Inspector（四维、状态、依据与 revision）
+
+Conversation（可引用任意 Alert / Belief，也可独立开始）
+  └─ 明确确认并提交反馈
+       └─ 反馈进入 Lifecycle（认知变化前后）
+            └─ Future Judgment（真实使用的新版本）
 ```
+
+**长期方向：Timeline。** 产品最终会以按时间展开的事件呈现系统活动，如发现、准入、推断、人类反馈与认知维护，Alert 只是其中值得人注意的一类。视觉与交互设计、统一事件 schema、事件流基础设施和持久化都推迟到 MVP 之后，也不是 Gate 3 的依赖。
 
 不要求一开始展示完整网络图或开发所有页面；以当前判断的局部依赖、可交互溯源与前后变化优先。主页的星云/积木、双世界、架构动画只是解释产品的概念示意；真正 POC 的结论、节点和历史需来自真实记录。
 
@@ -498,7 +511,7 @@ Activity
 
 用户需要从一条 Review 或判断追溯真实执行、已采纳的认知、实际投影读取结果和原始 Source；跨任务和反馈的历史仍连续可查。候选不等于实际使用，历史 revision 不能替换为现行版本。只显示执行时记录的实际输入、输出、简明可检查理由及未知，不要求模型私有思维链，也不重算当前 Projection 伪装历史回放。POC 中 Trace 与 Belief Inspector 可访问同一 Space 的已准入来源；公开演示使用示意素材。详细记录与回放边界见 [Architecture — Instrumentation and Trace](architecture.md#instrumentation-and-trace)。
 
-前端 P0 DoD：可检索 board-only 和 proactive 事项，区分状态与打扰等级；从两者均可溯源并提交解释；从实际候选推断能点开两份来源和一个旧 Belief 版本；能区分观察、声明、推断与未核验；能提交真实反馈、看到旧/新版本差异；能查看下一次实际复用的新版本；处理错误、历史回放与示例都有清楚标记。
+前端 P0 DoD：可检索只进入信息流和主动通知的 Alert，区分曝光方式与个人已读/未读；从两者均可溯源，并能在 Conversation 中引用；从实际候选推断能点开两份来源和一个旧 Belief 版本；能区分观察、声明、推断与未核验；能确认并提交真实反馈、看到旧/新版本差异；能查看下一次实际复用的新版本；处理错误、历史回放与示例都有清楚标记。
 
 ---
 
@@ -513,8 +526,8 @@ Activity
 | 有来源的 Interpreter 提取、归一和 Belief 创建 | 固定一个 PR/diff/doc 输入格式，手工回放；源码/反馈对象存储或本地 adapter |
 | 检索实际相关认知、Investigator 复核和生成候选推断 | 单一简单检索/投影，轻量 Top-K，固定几个 repo 与 owner 映射；第二个轻量测试投影模拟滞后 |
 | 确定认知提议及真实 Lifecycle 版本化变更 | 小型持久化数据、简单函数接口、单进程、CAS + outbox + 有界 batch/worker |
-| 人类反馈、认知演进、未来事件实际复用 | 一页反馈和版本检查器；有限样例及受控对照 |
-| 真实判断溯源与前端交互 | 简单 Cognitive Board + inbox、局部 Trace、可搜索/筛选；异步 Dream 合并/退役 |
+| 人类反馈、认知演进、未来事件实际复用 | 一页对话与反馈、版本检查器；有限样例及受控对照 |
+| 真实判断溯源与前端交互 | 简单 Alert 信息流 + 界面内通知、局部 Trace、可搜索/筛选；异步 Dream 合并/退役 |
 | 至少两个不同场景，少量独立评估样本 | 一个主场景深入，第二场景验证泛化，清楚标注回放 |
 
 已有开源 PR 分析、文档解析、检索或 Agent 工具可直接复用其成熟能力。Dify Workflow 或团队熟悉的轻量服务可以承载任务。模块边界先用普通输入/输出契约明确；最小有序 projection checkpoint、有界任务调度和 best-effort 后台 Dream；不做通用插件注册市场、复杂调度、微服务拆分、多租户或用户权限系统、多框架集成或大规模图谱平台。POC 使用一个共享 Belief Space，所有角色和参与者共享已准入认知与证据的读取，不引入 Tenant、Workspace、Account、Auth、Access Labels、Audience、RBAC 或 ACL；仅保留可信角色身份、来源 attribution 和领域写入约束。具体存储/LLM/语言/框架选择由工程验证决定。
@@ -530,7 +543,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 | Day 1–3 | 明确主/次示意来源、四维逻辑合同、kind/state、source、mutation/read/trigger/sync/review/trace executable contracts、最小持久化和角色 I/O；定义小型评估集 | 能存取一条真实来源、创建带出处的 Belief 并从界面/CLI 读取 |
 | Day 4–8 | 打通输入 → Interpreter → Lifecycle → 一个可用增量投影/查询 → Investigator → 候选推断与 Trace；同步实现最小下钻 UI | 能处理新输入，真的找到相关认知且提出可追溯差异，可在无关时不提示 |
 | Day 9–12 | 完成反馈 → revision → 投影更新 → 后续事件使用新认知；可查看历史判断和前后对照 | 最关键生死线：held-out 对照有真实的新增认知 revision 使用，例外不误泛化，证据可核验 |
-| Day 13–15 | 第二场景验证，最小 Dream、滞后/并发/循环测试、Cognitive Board 与 Belief Inspector；有余力才加一项 P1 | 同一模型与通用角色处理单产品意图变化；主 Demo 可可靠重演 |
+| Day 13–15 | 第二场景验证，最小 Dream、滞后/并发/循环测试、Alert 信息流与 Belief Inspector；有余力才加一项 P1 | 同一模型与通用角色处理单产品意图变化；主 Demo 可可靠重演 |
 | Day 16–18 | 冻结功能，执行小样本验收、修复、演练，准备清楚标注的回放 | 真实输出和限制完整，演示清楚，不能用动画代替核心能力 |
 
 如工期缩短，砍 P1、多投影、多入口、复杂 UI；保留真实提取/推断、反馈/持久化、复用实验及 Trace。前后端从第一阶段共同定义溯源合同，不等后端结束再补假证据。
@@ -554,7 +567,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 | C13 Runtime | 批处理、触发及并行安全 | 时间或条数达到触发；重复 operation/task 不重复提交；并行 revision 冲突无静默覆盖；内部输出不无限自触发 |
 | C14 Projection Sync | 独立 checkpoint 与 freshness | 两个轻量投影或测试 adapter 不同进度；有界等待后使用当前可用状态、记录实际 checkpoint；重放重建不改 canonical ID/revision |
 | C15 Dream | 增量整理与历史 | bounded seed 邻域仅合并真正等价的 Inferred 并保留来源；退役默认不检索、历史可查；不同 scope 的具体认知不丢失 |
-| C16 Review Board | 两种曝光、统一溯源 | 至少一条 board-only 与一条主动询问；皆可搜、过滤、核对 exact refs 到 source；反馈产生具体 assertions 且后续复用；Dismiss 不改 cognitions |
+| C16 Alerts & Conversation | 两种曝光、统一溯源、确认后的反馈 | 至少一条只进入信息流与一条主动通知的 Alert；皆可搜、过滤、核对 exact refs 到 source；已读/未读只是个人展示状态；经明确确认的反馈产生具体 assertions 且后续复用，并可追溯到对话记录与引用；阅读、标记、只读提问和未确认的讨论不改 cognitions，提交反馈不改历史 Alert |
 
 采用 §9.5 的一组固定 Counterfactual Evaluation 作为最小 Ground Truth，事前确定输入、各世界反馈、预期判断及溯源核验项。范围外反例与第二场景仍按 C7/C8 验证，不要求扩大为固定数量的 benchmark。可重复模型调用排查随机性，但不因结果不理想更改既定 prompt、seed、样本或预期以求通过。POC 不宣称生产统计准确率；后续真实试点再测有用提醒比例、复核时间和重复误报率。
 
@@ -572,7 +585,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 
 [Architecture](architecture.md) 保存已确认的英文工程边界；后续技术 Spec 及可执行契约应从本设计背景和架构边界推导，而不是复制本文的逻辑示例。技术 Agent 的第一份设计应包含：最小物理数据模型与字段理由；Provider、Investigator、Dream 及共享读/写合同的纵向流程；源/认知 revision/真实分析 Trace 的保存；一个最简检索/投影实现选择与后续替换边界；两个演示场景的读写与反馈顺序；P0 验收与版本实验。
 
-前端 Agent 的第一份设计应围绕 Judgment → Trace → Source / Belief → Feedback → Revision → Next Judgment，说明每种状态、节点与交互所对应的真实记录，优先做一个工作台最小闭环。风格可参考主页，但不能用静态示意代替真实运行记录。
+前端 Agent 的第一份设计应围绕 Judgment → Alert → Trace → Source / Belief，以及 Conversation → 确认反馈 → 新认知 → Next Judgment，说明每种状态、节点与交互所对应的真实记录，优先做一个工作台最小闭环。风格可参考主页，但不能用静态示意代替真实运行记录。
 
 任何新增持久化领域模型、字段、枚举、服务、特殊关系或工作流，都要先指出它在第 11 节解决了哪个必需验收；不能仅凭未来可能的扩展而先构建复杂体系。业务领域的天然差异优先以自然语言表达与范围复核解决；通用能力等 POC 验证后再演进。
 
@@ -584,7 +597,7 @@ P1（仅有余力）：额外授权入口、真实 Webhook/通知、更多真实
 | 两个认知视图、差异发现、人类解释、反馈实际复用 | 检索召回与精度、比较质量、触发阈值和预算 |
 | Provider（含 Interpreter）、Investigator、Dream 三个独立可替换职责，共享 Lifecycle Manager | 具体 SDK、提示词与模型/算法选择，Provider 原子准入的物理实现 |
 | canonical Belief Space 与可替换派生 Memory Projections、统一读取 | 具体适配器/框架、checkpoint 与重建性能 |
-| Cognitive Board + selective ask、真实可观察与溯源是 P0；差异化场景和复用实验 | 最终交互与布局、协作人手、实际日程、授权来源 |
+| 不可改写的 Alert（信息流 + 少量通知）、独立 Conversation 与明确确认的反馈，真实可观察与溯源是 P0；差异化场景和复用实验 | 最终交互与布局、协作人手、实际日程、授权来源 |
 | 不到 20 天以 POC 验证核心命题；单一共享 Belief Space | 生产级多租户、用户权限体系、实时覆盖能力与实际业务指标（均非 POC 需求） |
 
 本文保存的是当前产品意图、设计依据与 POC 验收目标，综合早期讨论、既有 BRD、逻辑架构和概念主页。已确定的逻辑语义及职责不是最终实现、运行结果或已证实的技术兼容性。后续具体 Spec 应在各任务中独立形成，引用需求的来源章节、明确可执行合同与验收条件，并通过实际验证修正设计。不要将历史讨论中未采用的方案当成当前约束。

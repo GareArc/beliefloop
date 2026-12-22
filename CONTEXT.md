@@ -56,7 +56,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Revise or Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
 
-**Skeptic.** Optional M4 Harness, off by default. Samples existing Observed and Asserted Beliefs independently of new changes. May ask a grounded Board question or abstain. Any new Open Inferred Belief must be paired with a question targeting it. See [policy](docs/architecture.md#optional-skeptic-policy).
+**Skeptic.** Optional M4 Harness, off by default. Samples existing Observed and Asserted Beliefs independently of new changes. May ask a grounded question as a feed-only Alert, or abstain. Any new Open Inferred Belief must be paired with a question targeting it. See [policy](docs/architecture.md#optional-skeptic-policy).
 
 **Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
 
@@ -88,25 +88,23 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Judgment and feedback
 
-**Judgment.** What one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
+**Judgment.** The investigation record: what one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
 
 **Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 
 **Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
-**Insight / Review.** A question or finding presented to a person, referencing Beliefs and a Trace. An output interaction, not a knowledge type. (§3.3, §6.4)
+**Review.** The output of a Judgment that something deserves human attention: a question or finding with its reason, exact Belief revision and evidence. It holds for the moment of the judgment. It is not a Belief, not a ticket, and is never changed or withdrawn. (§3.3, §8.3)
 
-**Review Request.** One reviewable finding workflow record, anchored to an exact Belief revision and Trace. Open/Answered/Resolved/Dismissed tracks the question, not truth. Cognitive Board lists searchable requests; Proactive Ask selectively delivers the same request. (§8.3)
+**Alert.** A Review as people see it, with its investigation time and evidence; not a separate stored entity. Every Alert is in the searchable feed (feed-only), and a few also notify a person (notified). People can inspect it, follow its references, reference it from a Conversation and mark it read or unread, which is personal presentation state. (§8.3)
 
-**Human Feedback.** A person answers an existing Review through its Final Resolution or volunteers a decision via Teach. The Human Provider captures the submitted transcript as a Source for scoped Asserted Beliefs. A reply with no claim stays in the Review workflow. Neither changes observations. (§4.3, §8.3)
+**Conversation.** Independent human interaction capability inside M6. It can reference any number of Alerts and Beliefs, or none. It reads through existing capabilities and never writes cognition. (§8.3)
 
-**Turn.** One attributed, ordered message in a HumanSignal: a speaker and the original text. A Teach can be one Turn. (§8.3)
+**Ask / Teach.** What a person does in a Conversation. Ask is a read-only question with a cited answer. Teach gives new knowledge, with or without an Alert, and takes effect only as a feedback submission. See [Human interaction](docs/architecture.md#human-interaction).
 
-**Discussion.** The Turns people exchange on an Open Review before anyone confirms an answer. M6 keeps it as interaction history. It creates no Source, Belief, commit or investigation. (§8.3)
+**Turn.** One attributed, ordered message in a Conversation or HumanSignal: a speaker and the original text. (§8.3)
 
-**Final Resolution.** A person's explicit confirmation of a Review's final answer. M6 then submits one immutable transcript as one HumanSignal: the original question, the attributed Discussion in order, and the final Turn by the confirming author. Only claims that the final Turn confirms become Asserted Beliefs; earlier opinions remain context. (§8.3)
-
-**Ask / Teach.** Ask is read-only conversation. Teach submits new knowledge. Proactive Ask is delivery of a Review, distinct from Ask. See [Human interaction](docs/architecture.md#human-interaction).
+**Feedback submission.** The complete typed transcript that a person explicitly confirms, sent once as one immutable HumanSignal through the Human Provider: the original question and other referenced context, the attributed Turns in order, and the final Turn by the confirming person. The Human Provider captures it as a Source. Only claims that the final Turn states or confirms become scoped Asserted Beliefs; earlier Turns are context. It changes neither observations nor the referenced Alerts. (§4.3, §8.3)
 
 **Counterfactual Evaluation.** The core POC proof. Run the same unseen event from the same initial inputs, model and Harness in Control (no feedback), World A and World B (different feedback). Demonstrate formation, retrieval, adoption and resulting decision with actual trace, retaining scope and uncertainty. (§9.5, C6, C7)
 
@@ -116,4 +114,5 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - "Gap", "Issue", "Insight" or "Risk" as stored entity types. They are Beliefs or output interactions.
 - "Learning" meaning model training. In this project it means persisted Belief change that later runs use.
 - "Delete" for ordinary Belief maintenance. Use "retire"; no hard delete in POC.
-- "Issue" as a new cognition type. Review Request is a workflow record; its cognitive content stays Beliefs.
+- "Issue" as a new cognition type. Cognitive content stays Beliefs.
+- "Ticket", "Review Request" or "Board", and "reply to", "resolve" or "dismiss" for an Alert. That workflow is retired. Contracts still carry some of its names; see [contract gaps](docs/architecture.md#contract-gaps-for-t11).

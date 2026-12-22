@@ -29,12 +29,12 @@ This repository is an internal Hackfest proof of concept. **Implemented today** 
 
 - **Observed World:** what has actually been checked in PRs, code and docs.
 - **Believed World:** what the organization understands and intends, stored as small, sourced statements called *Beliefs*.
-- When the two don't match, BeliefLoop **asks a person**. Their answer updates the Beliefs, and the next check uses it.
+- When the two don't match, BeliefLoop **asks a person**. What they confirm is saved as new Beliefs, and the next check uses it.
 
 ## Architecture
 
 <p align="center">
-  <img src="./assets/brand/architecture.svg" alt="Providers submit snapshots and drafts through Lifecycle to Belief Space. Projections serve the Cognitive Interface. Investigator and optional Skeptic propose Board questions. Dream maintains Beliefs. Optional Distiller produces Briefs. Human feedback returns through a Provider." width="680">
+  <img src="./assets/brand/architecture.svg" alt="Providers submit snapshots and drafts through Lifecycle to Belief Space. Projections serve the Cognitive Interface. Investigator and optional Skeptic raise questions that people see as Alerts. Dream maintains Beliefs. Optional Distiller produces Briefs. Feedback that a person confirms in a Conversation returns through a Provider." width="680">
 </p>
 
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
@@ -45,14 +45,16 @@ This repository is an internal Hackfest proof of concept. **Implemented today** 
 
 | Role | Starting point | Result |
 |---|---|---|
-| [Investigator](docs/architecture.md#investigator) | A new change, feedback or an explicit target. Each Seed is independent, even in a batch. | An inference, a question for the Cognitive Board, or a recorded result with no finding. A question can warrant proactive delivery. |
-| [Skeptic](docs/architecture.md#optional-skeptic-policy) | An occasional sample of existing observations and assertions, even with no new PR. Optional and off by default. | A Board question grounded in at least two distinct Beliefs it read, or no question. Any new open inference must be the target of a question. No proactive delivery. |
+| [Investigator](docs/architecture.md#investigator) | A new change, feedback or an explicit target. Each Seed is independent, even in a batch. | An inference, a question that people see as an Alert, or a recorded result with no finding. An Alert can also notify someone. |
+| [Skeptic](docs/architecture.md#optional-skeptic-policy) | An occasional sample of existing observations and assertions, even with no new PR. Optional and off by default. | A question grounded in at least two distinct Beliefs it read, or no question. Any new open inference must be the target of a question. Its Alerts stay in the feed and notify nobody. |
 | [Dream](docs/architecture.md#dream-best-effort) | Recent changes and related Beliefs. | Maintains existing Beliefs. Only Inferred Beliefs can be revised or semantically merged. Superseded observations and assertions retain their history. |
 | [Distiller](docs/architecture.md#distiller) | A sample of related Beliefs. Optional and read-only. | Cited Briefs for inspection. Using Briefs as Provider context is [experimental](evals/tracer-bullets.md#distiller-pilot) and off by default. |
 
-For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask on the Board, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
+For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
 
-**How a question reaches a person.** Investigator and Skeptic record a [Judgment](docs/architecture.md#judgment-and-review-handoff). Runtime submits any proposed Beliefs through Lifecycle, then asks the Review Desk to publish the questions. If publication is interrupted, Runtime can resume from the recorded Judgment without asking the model again. A substantive answer returns through the Human Provider and informs the next check.
+**How a question reaches a person.** Investigator and Skeptic record a [Judgment](docs/architecture.md#judgment-and-review-handoff). Runtime submits any proposed Beliefs through Lifecycle, then hands the questions over for publication. If publication is interrupted, Runtime can resume from the recorded Judgment without asking the model again.
+
+**How people answer** (planned). An Alert is a finding from one moment, not a ticket to close. People read it, check its evidence and mark it read or unread. In a separate [Conversation](docs/architecture.md#human-interaction) they can ask about existing Beliefs, reference any Alerts or teach something new. Nothing is learned from the discussion itself. Only feedback that a person explicitly confirms goes through the Human Provider and informs the next check.
 
 ## Getting started
 
