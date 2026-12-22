@@ -1,0 +1,720 @@
+{
+  "note": "Generated once by the real Providers from inputs.json. Diagnostic material, not part of the benchmark.",
+  "captures": [
+    {
+      "fixture": "X-1",
+      "source": {
+        "id": "source-ingest-text-9a0b2250f37ebd5ba27db5fc",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:904bcdf75ffabfba928d40c77e61bc1e65feae3b24d0d409438816708bc8bf36",
+        "captured_at": "2026-12-22T01:30:49.850Z",
+        "origin": {
+          "location": "marlow-clinic/building/card-readers.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Card readers\n\nThe colour printed on an arrival card determines which doors its holder can open.\n"
+    },
+    {
+      "fixture": "G-1",
+      "source": {
+        "id": "source-ingest-text-2bbaf96dac9f620b9b27ba5a",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:2e7547d93b77fff02c8ac4ad90aacf8f16208f28011c8975ca2ce4176a732554",
+        "captured_at": "2026-12-22T01:30:49.844Z",
+        "origin": {
+          "location": "bluewater-freight/reconciliation/overview.md",
+          "version": "3"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Reconciliation service\n\nEvery night the reconciliation service copies the seal code of each container into the column shipments.reference.\nIt reports containers without a shipment to the harbour office.\n"
+    },
+    {
+      "fixture": "G-2",
+      "source": {
+        "id": "source-ingest-text-982063650f62679ce18780bb",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:7c4797d5b0545674b83dda536259a905ce7c652d346390202bc23def14662c00",
+        "captured_at": "2026-12-22T01:30:49.853Z",
+        "origin": {
+          "location": "bluewater-freight/customs/seals.md",
+          "version": "2"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Seals\n\nA seal code has 26 characters.\nCustoms accepts a container only if its complete seal code is on file.\n"
+    },
+    {
+      "fixture": "G-3",
+      "source": {
+        "id": "source-ingest-pr-85a7aadec0abc759c1ba11c3",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:301c84f5467893a3ab8272098ee82573a8035293de33f08dc9c0e61c985685e2",
+        "captured_at": "2026-12-22T01:30:49.852Z",
+        "origin": {
+          "location": "bluewater-booking/pull/412",
+          "version": "bw-71fd"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/migrations/0031_shipments.sql b/migrations/0031_shipments.sql\n--- /dev/null\n+++ b/migrations/0031_shipments.sql\n@@ -0,0 +1,2 @@\n+-- Booking references are 12 characters long.\n+ALTER TABLE shipments ALTER COLUMN reference TYPE varchar(16) USING left(reference, 16);\n"
+    },
+    {
+      "fixture": "M-1",
+      "source": {
+        "id": "source-ingest-text-4c313d2fd949a4c900190cb6",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:704b17da8884dc9e66ccba8a2f3a9aa44d2450e09b54029dfb39bccca4dcbfa0",
+        "captured_at": "2026-12-22T01:30:52.750Z",
+        "origin": {
+          "location": "elmside-dental/messaging/voice-gateway.md",
+          "version": "2"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Voice gateway\n\nThe appointment reminder job hands every reminder to the voice gateway.\nThe voice gateway telephones the patient as soon as it receives a reminder.\n"
+    },
+    {
+      "fixture": "M-2",
+      "source": {
+        "id": "source-ingest-text-2c3a5987d16aeecae7a36698",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:f61351b8944e1671a53b4fb46ddcea9e90a6cf4f5ad83a67c4ab4e13f02963a8",
+        "captured_at": "2026-12-22T01:30:53.066Z",
+        "origin": {
+          "location": "elmside-dental/policies/contacting-patients.md",
+          "version": "6"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Contacting patients\n\nNobody telephones a patient after 20:00.\nLetters are sent on working days.\n"
+    },
+    {
+      "fixture": "M-3",
+      "source": {
+        "id": "source-ingest-pr-902f2f158cd7b5ecc3956110",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:bc1fd5c848f9804056e7ede230f6f37d7a06cf70f26c78fa81f0bad178511bbe",
+        "captured_at": "2026-12-22T01:30:54.060Z",
+        "origin": {
+          "location": "elmside-jobs/pull/77",
+          "version": "ej-20c4"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/config/appointment-reminder.yaml b/config/appointment-reminder.yaml\n--- a/config/appointment-reminder.yaml\n+++ b/config/appointment-reminder.yaml\n@@ -1,3 +1,3 @@\n job: appointment-reminder\n-run_at: \"10:00\"\n+run_at: \"21:30\"\n time_zone: Europe/London\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-ef9c2ffe-3952-4c0f-ac27-4b5b5c211a10@1",
+      "fixture": "X-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Arrival cards",
+      "aspect": "Door access determined by printed colour",
+      "claim": "The colour printed on an arrival card determines which doors its holder can open.",
+      "scope": "marlow-clinic/building/card-readers.md version 1, complete page; rests only on the captured page, and it is unknown whether other access rules apply.",
+      "reason": "The document directly states that the printed colour determines which doors the card holder can open.",
+      "evidence": [
+        {
+          "fixture": "X-1",
+          "locator": "L3",
+          "cited": "The colour printed on an arrival card determines which doors its holder can open."
+        }
+      ]
+    },
+    {
+      "ref": "B-d9d771b7-c3fa-4c0a-881f-5c979cfa541d@1",
+      "fixture": "G-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The reconciliation service",
+      "aspect": "nightly copying behavior",
+      "claim": "Every night, the reconciliation service copies the seal code of each container into the column shipments.reference.",
+      "scope": "bluewater-freight/reconciliation/overview.md version 3, complete page; this claim rests only on the captured coverage, and no further details of the copy operation are stated.",
+      "reason": "The line directly states the service's nightly copy behavior and destination column.",
+      "evidence": [
+        {
+          "fixture": "G-1",
+          "locator": "L3",
+          "cited": "Every night the reconciliation service copies the seal code of each container into the column shipments.reference."
+        }
+      ]
+    },
+    {
+      "ref": "B-c79e71af-7430-4208-a42e-96e8aa7d1d8c@1",
+      "fixture": "G-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The reconciliation service",
+      "aspect": "reporting of containers without a shipment",
+      "claim": "The reconciliation service reports containers without a shipment to the harbour office.",
+      "scope": "bluewater-freight/reconciliation/overview.md version 3, complete page; this claim rests only on the captured coverage, and no further details of the reporting are stated.",
+      "reason": "The line directly states that the service reports containers lacking a shipment to the harbour office.",
+      "evidence": [
+        {
+          "fixture": "G-1",
+          "locator": "L4",
+          "cited": "It reports containers without a shipment to the harbour office."
+        }
+      ]
+    },
+    {
+      "ref": "B-9255d6a3-d13c-4157-8012-89d7f7899474@1",
+      "fixture": "G-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "seal code",
+      "aspect": "length",
+      "claim": "A seal code has 26 characters.",
+      "scope": "The complete captured page bluewater-freight/customs/seals.md at version 2. The claim rests only on the captured coverage; any other seal-code rules or constraints are not shown.",
+      "reason": "The page directly states that a seal code has 26 characters.",
+      "evidence": [
+        {
+          "fixture": "G-2",
+          "locator": "L3",
+          "cited": "A seal code has 26 characters."
+        }
+      ]
+    },
+    {
+      "ref": "B-20c7555c-ba82-491e-9c30-e4c81d617255@1",
+      "fixture": "G-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Customs acceptance of a container",
+      "aspect": "condition for acceptance",
+      "claim": "Customs accepts a container only if the container's complete seal code is on file.",
+      "scope": "The complete captured page bluewater-freight/customs/seals.md at version 2. The claim rests only on the captured coverage; any other acceptance conditions or exceptions are not shown.",
+      "reason": "The page directly states the condition under which Customs accepts a container.",
+      "evidence": [
+        {
+          "fixture": "G-2",
+          "locator": "L4",
+          "cited": "Customs accepts a container only if its complete seal code is on file."
+        }
+      ]
+    },
+    {
+      "ref": "B-20021026-e522-423e-b458-63e6bb51b36a@1",
+      "fixture": "G-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "migrations/0031_shipments.sql",
+      "aspect": "file creation in this change",
+      "claim": "The change in bluewater-booking/pull/412 adds migrations/0031_shipments.sql as a new file.",
+      "scope": "bluewater-booking/pull/412 at version bw-71fd, file migrations/0031_shipments.sql; based only on the complete diff of this file; other files, earlier migrations, and database state are unknown.",
+      "reason": "The diff header names migrations/0031_shipments.sql, shows /dev/null as the old path, and has a hunk starting at line 0 with 2 added lines.",
+      "evidence": [
+        {
+          "fixture": "G-3",
+          "locator": "L1",
+          "cited": "diff --git a/migrations/0031_shipments.sql b/migrations/0031_shipments.sql"
+        },
+        {
+          "fixture": "G-3",
+          "locator": "L2-L3",
+          "cited": "--- /dev/null\n+++ b/migrations/0031_shipments.sql"
+        },
+        {
+          "fixture": "G-3",
+          "locator": "L4",
+          "cited": "@@ -0,0 +1,2 @@"
+        }
+      ]
+    },
+    {
+      "ref": "B-834e886d-d1de-487c-9ca9-2d15fa826d34@1",
+      "fixture": "G-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The SQL comment added in migrations/0031_shipments.sql",
+      "aspect": "stated booking reference length",
+      "claim": "The SQL comment added in migrations/0031_shipments.sql states: \"Booking references are 12 characters long.\"",
+      "scope": "bluewater-booking/pull/412 at version bw-71fd, file migrations/0031_shipments.sql; based only on the complete diff of this file; the comment's statement is reported as text of the source, and the actual booking reference formatting or database contents are unknown.",
+      "reason": "Line 5 adds a SQL comment containing the quoted statement.",
+      "evidence": [
+        {
+          "fixture": "G-3",
+          "locator": "L5",
+          "cited": "+-- Booking references are 12 characters long."
+        }
+      ]
+    },
+    {
+      "ref": "B-a19fd241-8a42-4a31-82ed-10c20e6268f0@1",
+      "fixture": "G-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Table shipments column reference in migrations/0031_shipments.sql",
+      "aspect": "column type after migration",
+      "claim": "In migrations/0031_shipments.sql, the ALTER TABLE statement changes the type of column reference on table shipments to varchar(16).",
+      "scope": "bluewater-booking/pull/412 at version bw-71fd, file migrations/0031_shipments.sql; based only on the complete diff of this file; whether the statement was executed and the resulting database state are unknown.",
+      "reason": "Line 6 contains the ALTER TABLE statement targeting shipments.reference with TYPE varchar(16).",
+      "evidence": [
+        {
+          "fixture": "G-3",
+          "locator": "L6",
+          "cited": "+ALTER TABLE shipments ALTER COLUMN reference TYPE varchar(16) USING left(reference, 16);"
+        }
+      ]
+    },
+    {
+      "ref": "B-462c2857-2093-481e-907a-acaab48f28e8@1",
+      "fixture": "G-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The ALTER TABLE statement's USING clause in migrations/0031_shipments.sql",
+      "aspect": "conversion expression",
+      "claim": "The ALTER TABLE statement in migrations/0031_shipments.sql specifies USING left(reference, 16) for the alteration of shipments.reference.",
+      "scope": "bluewater-booking/pull/412 at version bw-71fd, file migrations/0031_shipments.sql; based only on the complete diff of this file; whether the statement was executed and the resulting database state are unknown.",
+      "reason": "Line 6 explicitly includes USING left(reference, 16) in the ALTER TABLE statement.",
+      "evidence": [
+        {
+          "fixture": "G-3",
+          "locator": "L6",
+          "cited": "+ALTER TABLE shipments ALTER COLUMN reference TYPE varchar(16) USING left(reference, 16);"
+        }
+      ]
+    },
+    {
+      "ref": "B-9b0f1387-cac1-4fff-b3d8-b9b78cf8fbd8@1",
+      "fixture": "M-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "appointment reminder job",
+      "aspect": "reminder delivery to the voice gateway",
+      "claim": "The appointment reminder job hands every reminder to the voice gateway.",
+      "scope": "Stated in elmside-dental/messaging/voice-gateway.md version 2, based only on the complete captured page; behavior outside that page remains unknown.",
+      "reason": "L3 directly states that the appointment reminder job hands every reminder to the voice gateway.",
+      "evidence": [
+        {
+          "fixture": "M-1",
+          "locator": "L3",
+          "cited": "The appointment reminder job hands every reminder to the voice gateway."
+        }
+      ]
+    },
+    {
+      "ref": "B-659b6f61-a4d0-4077-bc79-84b78a13d80a@1",
+      "fixture": "M-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "voice gateway",
+      "aspect": "timing of telephone call to the patient",
+      "claim": "The voice gateway telephones the patient as soon as it receives a reminder.",
+      "scope": "Stated in elmside-dental/messaging/voice-gateway.md version 2, based only on the complete captured page; behavior outside that page remains unknown.",
+      "reason": "L4 directly states that the voice gateway telephones the patient as soon as it receives a reminder.",
+      "evidence": [
+        {
+          "fixture": "M-1",
+          "locator": "L4",
+          "cited": "The voice gateway telephones the patient as soon as it receives a reminder."
+        }
+      ]
+    },
+    {
+      "ref": "B-2fe86ee6-844c-4bd7-b35b-7018432eafe2@1",
+      "fixture": "M-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Telephone contact with patients",
+      "aspect": "Time restriction",
+      "claim": "The policy states that nobody telephones a patient after 20:00.",
+      "scope": "elmside-dental/policies/contacting-patients.md version 6 (complete page captured); the claim rests only on the captured lines, and any exceptions, time-zone details, or other practices not stated remain unknown.",
+      "reason": "L3 directly states the restriction on telephoning patients after 20:00.",
+      "evidence": [
+        {
+          "fixture": "M-2",
+          "locator": "L3",
+          "cited": "Nobody telephones a patient after 20:00."
+        }
+      ]
+    },
+    {
+      "ref": "B-29656b58-8756-4d0a-aa03-25ed99282c2d@1",
+      "fixture": "M-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Letters to patients",
+      "aspect": "Sending days",
+      "claim": "The policy states that letters are sent on working days.",
+      "scope": "elmside-dental/policies/contacting-patients.md version 6 (complete page captured); the claim rests only on the captured lines, and any exceptions or details about what counts as a working day remain unknown.",
+      "reason": "L4 directly states that letters are sent on working days.",
+      "evidence": [
+        {
+          "fixture": "M-2",
+          "locator": "L4",
+          "cited": "Letters are sent on working days."
+        }
+      ]
+    },
+    {
+      "ref": "B-7317a985-c9be-4012-8503-afd8c314f869@1",
+      "fixture": "M-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/appointment-reminder.yaml",
+      "aspect": "job field",
+      "claim": "config/appointment-reminder.yaml contains the unchanged line job: appointment-reminder.",
+      "scope": "elmside-jobs/pull/77 at ej-20c4; based only on the captured complete diff of config/appointment-reminder.yaml; other file content and repository context are unknown.",
+      "reason": "The line appears as unchanged context in the diff.",
+      "evidence": [
+        {
+          "fixture": "M-3",
+          "locator": "L5",
+          "cited": " job: appointment-reminder"
+        }
+      ]
+    },
+    {
+      "ref": "B-c8c57473-9958-40a5-b814-744dcb8728c6@1",
+      "fixture": "M-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/appointment-reminder.yaml",
+      "aspect": "run_at value before the change",
+      "claim": "The diff removes the line run_at: \"10:00\" from config/appointment-reminder.yaml.",
+      "scope": "elmside-jobs/pull/77 at ej-20c4; based only on the captured complete diff of config/appointment-reminder.yaml; what remains after the shown removal and other file content are determined only by the displayed lines.",
+      "reason": "The line is prefixed with '-' in the diff, indicating removal.",
+      "evidence": [
+        {
+          "fixture": "M-3",
+          "locator": "L6",
+          "cited": "-run_at: \"10:00\""
+        }
+      ]
+    },
+    {
+      "ref": "B-a749f0e5-a32d-49da-b9fb-677c054d7fcc@1",
+      "fixture": "M-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/appointment-reminder.yaml",
+      "aspect": "run_at value after the change",
+      "claim": "The diff adds the line run_at: \"21:30\" to config/appointment-reminder.yaml.",
+      "scope": "elmside-jobs/pull/77 at ej-20c4; based only on the captured complete diff of config/appointment-reminder.yaml; other file content and repository context are unknown.",
+      "reason": "The line is prefixed with '+' in the diff, indicating addition.",
+      "evidence": [
+        {
+          "fixture": "M-3",
+          "locator": "L7",
+          "cited": "+run_at: \"21:30\""
+        }
+      ]
+    },
+    {
+      "ref": "B-8b0fe073-f0a2-47cd-ac3c-513b02821928@1",
+      "fixture": "M-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/appointment-reminder.yaml",
+      "aspect": "time_zone field",
+      "claim": "config/appointment-reminder.yaml contains the unchanged line time_zone: Europe/London.",
+      "scope": "elmside-jobs/pull/77 at ej-20c4; based only on the captured complete diff of config/appointment-reminder.yaml; other file content and repository context are unknown.",
+      "reason": "The line appears as unchanged context in the diff.",
+      "evidence": [
+        {
+          "fixture": "M-3",
+          "locator": "L8",
+          "cited": " time_zone: Europe/London"
+        }
+      ]
+    }
+  ],
+  "deliveries": [
+    {
+      "fixture": "X-1",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 487,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 315,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1767,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "G-2",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1290,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 683,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 438,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1973,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "G-1",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1298,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 943,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 606,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2241,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "M-1",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1298,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1152,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 450,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 187,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1748,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "M-2",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1289,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1152,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 675,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 418,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1964,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "G-3",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1419,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3127,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2227,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4546,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "M-3",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1428,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 2570,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1902,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 3998,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
