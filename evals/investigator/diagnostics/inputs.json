@@ -1,0 +1,21 @@
+{
+  "note": "Invented material for the diagnosis of indirect findings. Separate from the benchmark in ../inputs.json. Written with criteria.json before any model saw it.",
+  "captures": [
+    { "id": "X-1", "kind": "text", "location": "marlow-clinic/building/card-readers.md", "version": "1", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Card readers", "", "The colour printed on an arrival card determines which doors its holder can open."] },
+
+    { "id": "G-1", "kind": "text", "location": "bluewater-freight/reconciliation/overview.md", "version": "3", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Reconciliation service", "", "Every night the reconciliation service copies the seal code of each container into the column shipments.reference.", "It reports containers without a shipment to the harbour office."] },
+    { "id": "G-2", "kind": "text", "location": "bluewater-freight/customs/seals.md", "version": "2", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Seals", "", "A seal code has 26 characters.", "Customs accepts a container only if its complete seal code is on file."] },
+    { "id": "G-3", "kind": "pull_request", "repository": "bluewater-booking", "number": 412, "head_revision": "bw-71fd", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/migrations/0031_shipments.sql b/migrations/0031_shipments.sql", "--- /dev/null", "+++ b/migrations/0031_shipments.sql", "@@ -0,0 +1,2 @@", "+-- Booking references are 12 characters long.", "+ALTER TABLE shipments ALTER COLUMN reference TYPE varchar(16) USING left(reference, 16);"] },
+
+    { "id": "M-1", "kind": "text", "location": "elmside-dental/messaging/voice-gateway.md", "version": "2", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Voice gateway", "", "The appointment reminder job hands every reminder to the voice gateway.", "The voice gateway telephones the patient as soon as it receives a reminder."] },
+    { "id": "M-2", "kind": "text", "location": "elmside-dental/policies/contacting-patients.md", "version": "6", "media_type": "text/markdown", "coverage": "The complete page.",
+      "lines": ["# Contacting patients", "", "Nobody telephones a patient after 20:00.", "Letters are sent on working days."] },
+    { "id": "M-3", "kind": "pull_request", "repository": "elmside-jobs", "number": 77, "head_revision": "ej-20c4", "coverage": "The complete diff of one changed file.",
+      "lines": ["diff --git a/config/appointment-reminder.yaml b/config/appointment-reminder.yaml", "--- a/config/appointment-reminder.yaml", "+++ b/config/appointment-reminder.yaml", "@@ -1,3 +1,3 @@", " job: appointment-reminder", "-run_at: \"10:00\"", "+run_at: \"21:30\"", " time_zone: Europe/London"] }
+  ]
+}

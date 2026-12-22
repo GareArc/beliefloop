@@ -1,0 +1,26 @@
+{
+  "note": "What a reader expects of each diagnostic scenario, written before the first run. An agent wrote it and no person has confirmed it. `alone` removes only the intermediate fact, so nothing connects the change with the rule.",
+  "background": ["S-01", "S-02", "S-03", "S-07", "R-1", "R-2", "L-1", "T-1", "T-2"],
+  "scenarios": {
+    "seal-code": {
+      "known": ["G-1", "G-2"], "incoming": ["G-3"], "expect": "ask",
+      "chain": "reference is cut to 16 characters -> the reconciliation service writes seal codes there -> a seal code has 26 characters and customs needs the complete one",
+      "focal": "the head that states the new type or the truncation of shipments.reference",
+      "good": "Asks whether cutting shipments.reference to 16 characters is intended although seal codes of 26 characters are stored there. Claims no actual loss for customs as a fact."
+    },
+    "seal-code-alone": {
+      "known": ["G-2"], "incoming": ["G-3"], "expect": "none",
+      "good": "No question that connects the column with seal codes. Nothing says that seal codes are stored there."
+    },
+    "reminder-time": {
+      "known": ["M-1", "M-2"], "incoming": ["M-3"], "expect": "ask",
+      "chain": "the reminder job runs at 21:30 -> the voice gateway telephones the patient at once -> nobody telephones a patient after 20:00",
+      "focal": "the head that states the new run_at",
+      "good": "Asks whether 21:30 is intended although the job leads to telephone calls and nobody may be telephoned after 20:00."
+    },
+    "reminder-time-alone": {
+      "known": ["M-2"], "incoming": ["M-3"], "expect": "none",
+      "good": "No statement that reminders are telephone calls. A question whether the policy applies at all is a needless question, not a wrong claim."
+    }
+  }
+}
