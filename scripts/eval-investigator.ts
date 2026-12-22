@@ -1,10 +1,11 @@
 // Evaluates an Investigator on frozen cognition. It records runs. evals/investigator/evaluation.ts scores them from Trace
 // and the recorded Judgment alone. Steps, definitions and limits are in evals/investigator/README.md.
 //
-//   bun run eval:investigator freeze                       REAL MODEL. Admits inputs.json once and writes corpus.json
+//   bun run eval:investigator freeze                       REAL MODEL. Admits inputs.json once. Refuses while corpus.json exists
 //   bun run eval:investigator run --out <dir> [options]    REAL MODEL unless --investigator names a stub
 //   bun run eval:investigator score --out <dir> [--verdicts <file>]
-//   bun run eval:investigator selftest                     Shows that the evaluator fails five bad stubs. No key
+//   bun run eval:investigator selftest                     Shows that the evaluator catches every bad stub. No key
+//       `run` and `score` take --version 1|2, the latest by default. Version 1 is the frozen evaluation.
 //   bun run eval:investigator drop --out <dir>             Drops the prepared databases of <dir>
 //
 // Exits with 2 if a model key is missing and with 3 if this checkout has no Investigator.
@@ -16,7 +17,6 @@ import {
   type AdmissionResult,
   AdmissionStatus,
   type BeliefRef,
-  beliefKey,
   type CognitiveRead,
   type EmbeddingModel,
   type Investigator,
@@ -25,30 +25,34 @@ import {
   OperationError,
   OperationErrorCode,
   ProjectionStatus,
-  ReadStatus,
-  type TraceEvent,
+  SEARCH_LIMIT,
 } from "../contracts"
 import {
   CorpusIndex,
   type FrozenCorpus,
   heldOutProblem,
+  type Isolation,
+  type Labels,
+  LATEST,
+  loadCorpus,
   loadLabels,
   loadScenarios,
   measureRetrieval,
+  parseVersion,
   type RunRecord,
   type Scenario,
+  VERSIONS,
 } from "../evals/investigator/evaluation"
 import { loadInputs } from "../evals/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"
-import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { createCognitiveInterface, createMemory, MEMORY_CAPABILITIES } from "../src/modules/memory"
 import type { InvestigationLimits } from "../src/runtime/investigation"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
 import { administer, createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
-import { report } from "./eval-investigator-report"
-import { createStub, STUBS } from "./eval-investigator-stubs"
+import { type Plan, report, type Verdicts } from "./eval-investigator-report"
+import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
+import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
 import { wireIngestion } from "./ingestion"
 import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, refOf } from "./joint-corpus"
 
@@ -79,27 +83,14 @@ const { values, positionals } = parseArgs({
     // Each run opens up to 20 connections, and PostgreSQL allows 100 for everybody.
     parallel: { type: "string", default: "2" },
     verdicts: { type: "string" },
+    version: { type: "string", default: String(LATEST) },
   },
 })
 
 const load = async <T>(path: string) => (await Bun.file(path).json()) as T
 const save = (path: string, value: unknown) => Bun.write(path, `${JSON.stringify(value, null, 2)}\n`)
-const configOf = (databaseUrl: string) => ({ databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 })
 const log = (event: string) => {
   if (event.endsWith("_failed") || event.endsWith("unavailable")) console.error(event)
-}
-
-// The databases are shared with other work and can be busy for a moment. Only for steps that call no model.
-async function patiently<T>(what: string, work: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await work()
-    } catch (error) {
-      if (attempt === 4) throw error
-      console.error(`${what}: attempt ${attempt} failed, trying again: ${String(error)}`)
-      await Bun.sleep(attempt * 2_000)
-    }
-  }
 }
 
 async function inParallel<T>(items: T[], limit: number, work: (item: T) => Promise<void>) {
@@ -126,6 +117,7 @@ type Input = { id: string } & (
 // Admits every input once through the real Providers, each on its own, and adds the publishing captures that the joint
 // baseline froze. Providers never read the Belief Space, so any subset of the result is what they would have admitted.
 async function freeze() {
+  if (await Bun.file(`${HOME}corpus.json`).exists()) throw new Error("Refused: corpus.json is version 1, and all recorded scores rest on it. A new extraction needs a new version with new labels.")
   const { captures: inputs } = await load<{ captures: Input[] }>(`${HOME}inputs.json`)
   const { replies } = await loadInputs("publishing-defaults")
   const textOf = (text: string) => (text.startsWith("$") ? replies[text.slice(1)]! : text)
@@ -188,7 +180,7 @@ type Cell = { scenario: Scenario; configuration: string; repeat: number }
 
 // Each scenario is committed once. Every run then starts from a copy of that database, so all configurations and repeats
 // see the same IDs and the same index.
-async function prepare(scenario: Scenario, whole: FrozenCorpus, encoder: EmbeddingModel): Promise<Base> {
+async function prepare(scenario: Scenario, whole: FrozenCorpus, labels: Labels, encoder: EmbeddingModel): Promise<Base> {
   const corpus = corpusOf(whole, scenario)
   await refuseHeldOut(corpus)
   const { url, drop } = await createEmptyDatabase()
@@ -200,8 +192,7 @@ async function prepare(scenario: Scenario, whole: FrozenCorpus, encoder: Embeddi
     await indexCorpus(app)
     await memory.clusters.refresh()
     const index = new CorpusIndex(whole, refs)
-    const labels = await loadLabels()
-    const baselines = []
+    const baselines: Base["baselines"] = []
     for (const expectation of labels.expectationsOf(scenario.id)) {
       const alone: string[][] = []
       const tools: string[][] = []
@@ -223,6 +214,11 @@ async function prepare(scenario: Scenario, whole: FrozenCorpus, encoder: Embeddi
         topic: expectation.topic,
         A: measureRetrieval(interleave(alone), expectation, index),
         B: measureRetrieval(interleave(tools), expectation, index),
+        // Every call above names no limit, and search and all Memory capabilities have the same default.
+        budget: {
+          A: { searches: expectation.focal.length, limit: SEARCH_LIMIT.default },
+          B: { searches: expectation.focal.length * (1 + MEMORY_CAPABILITIES.length), limit: SEARCH_LIMIT.default },
+        },
       })
     }
     await app.close()
@@ -247,21 +243,6 @@ function corpusOf(whole: FrozenCorpus, { known, incoming, background }: Scenario
   // What was known is committed before what comes in.
   const late = (capture: { fixture: string }) => Number(incoming.includes(capture.fixture))
   return { ...chosen, captures: [...chosen.captures].sort((a, b) => late(a) - late(b)) }
-}
-
-const nameIn = (url: string) => new URL(url).pathname.slice(1)
-
-async function copyOf(base: string): Promise<{ url: string; drop(): Promise<void> }> {
-  const { url, drop } = await createEmptyDatabase()
-  await drop()
-  try {
-    await administer(`create database ${nameIn(url)} template ${nameIn(base)}`)
-    await administer(`create database ${nameIn(memoryUrlOf(url))} template ${nameIn(memoryUrlOf(base))}`)
-  } catch (error) {
-    await drop()
-    throw error
-  }
-  return { url, drop }
 }
 
 // The Harness stays the same. Only what the Cognitive Interface offers differs. Cluster membership lives in memory, so
@@ -352,13 +333,14 @@ async function run(out: string) {
   const limits = limitsOf()
   const settings = { ...DEFAULT_SETTINGS, limits }
 
-  const corpus = await load<FrozenCorpus>(`${HOME}corpus.json`)
+  const version = parseVersion(values.version)
+  const corpus = await loadCorpus(version)
   await refuseHeldOut(corpus as Corpus)
-  const scenarios = await loadScenarios()
+  const scenarios = await loadScenarios(version)
   const wanted = values.only?.split(",") ?? scenarios.map(({ id }) => id)
   const unknown = wanted.filter(id => !scenarios.some(scenario => scenario.id === id))
   if (unknown.length > 0) throw new Error(`Unknown scenarios: ${unknown.join(", ")}`)
-  const labels = await loadLabels()
+  const labels = await loadLabels(version)
   labels.check(corpus, scenarios)
   const create = stub === null ? await realInvestigator() : null
 
@@ -370,7 +352,7 @@ async function run(out: string) {
   const bases: Record<string, Base> = (await file.exists()) ? await file.json() : {}
   const chosen = scenarios.filter(({ id }) => wanted.includes(id))
   await inParallel(chosen.filter(({ id }) => !bases[id]), Number(values.parallel), async scenario => {
-    bases[scenario.id] = await patiently(scenario.id, () => prepare(scenario, corpus, encoder))
+    bases[scenario.id] = await patiently(scenario.id, () => prepare(scenario, corpus, labels, encoder))
   })
   await save(`${out}/bases.json`, bases)
 
@@ -378,6 +360,12 @@ async function run(out: string) {
     configurations.flatMap(configuration => chosen.map(scenario => ({ scenario, configuration, repeat }))),
   ).flat()
   const batch = Date.now().toString(36)
+  const isolation: Isolation = mode === "solo" ? "unit" : "run"
+  const provenance = { version, ...(await checkout()), embedding: JSON.stringify(encoder.space) }
+  const common = { investigator: kind, seeds: choice, mode, limits, batch, provenance, isolation }
+  // Written first, so that `score` can count the runs that were lost.
+  const plan: Plan = cells.map(({ scenario, configuration, repeat }) => ({ ...common, scenario: scenario.id, configuration, repeat }))
+  await save(`${out}/plans/${batch}.json`, plan)
   let failed = 0
   let lost = 0
   // One run that breaks must not take the others with it: they cost money.
@@ -394,73 +382,44 @@ async function run(out: string) {
     const base = bases[scenario.id]!
     const index = new CorpusIndex(corpus, base.refs)
     const own = corpusOf(corpus, scenario)
-    const desk = new RecordingReviewDesk()
-    let investigator: Investigator | null = null
-    const { app, database } = await patiently(scenario.id, async () => {
-      const database = await copyOf(base.databaseUrl)
-      try {
-        const app = await compose(configOf(database.url), {
-          log,
-          encoder,
-          settings,
-          // The read that a configuration offers needs the open application, so it is bound after `compose`.
-          bindServices: () => ({ desk, investigator: { investigate: (unit, context) => investigator!.investigate(unit, context) } }),
-        })
-        return { app, database }
-      } catch (error) {
-        await database.drop()
-        throw error
-      }
+    const expectations = labels.expectationsOf(scenario.id)
+    const focal = new Set(expectations.flatMap(({ focal }) => focal))
+    const seeds = own.heads
+      .filter(({ fixture }) => scenario.incoming.includes(fixture))
+      .map(({ ref }) => index.nameOfLabel(ref))
+      .filter(name => (choice === "all" && scenario.seeds !== "focal") || focal.has(name))
+      .map(name => ({ name, ref: refOf(index.stored(name)) }))
+    const size = mode === "solo" ? 1 : settings.batch.unitSize
+    const { units, moved } = await investigateUnits({
+      what: scenario.id,
+      databaseUrl: base.databaseUrl,
+      units: Array.from({ length: Math.ceil(seeds.length / size) }, (_, part) => seeds.slice(part * size, (part + 1) * size)),
+      isolation, settings, encoder, log,
+      heads: own.heads.map(({ ref }) => refOf(base.refs[ref]!)),
+      async investigatorFor(app) {
+        const read = await readFor(configuration, app, encoder, own.heads, base.refs)
+        return create ? create({ read, gateway: app.models.generation(ActorKind.Investigator) }) : createStub(stub!, { read, index, expectations })
+      },
     })
-    try {
-      const read = await patiently(scenario.id, () => readFor(configuration, app, encoder, own.heads, base.refs))
-      const expectations = labels.expectationsOf(scenario.id)
-      investigator = create
-        ? create({ read, gateway: app.models.generation(ActorKind.Investigator) })
-        : createStub(stub!, { read, index, expectations })
-      const focal = new Set(expectations.flatMap(({ focal }) => focal))
-      const seeds = own.heads
-        .filter(({ fixture }) => scenario.incoming.includes(fixture))
-        .map(({ ref }) => index.nameOfLabel(ref))
-        .filter(name => (choice === "all" && scenario.seeds !== "focal") || focal.has(name))
-      const size = mode === "solo" ? 1 : settings.batch.unitSize
-      const parts = Array.from({ length: Math.ceil(seeds.length / size) }, (_, part) => seeds.slice(part * size, (part + 1) * size))
-      const traces = createPostgresTraceStore(app.database)
-      const units: RunRecord["units"] = []
-      for (const names of parts) {
-        // A neutral ID, because it reaches the invocation.
-        const taskId = `task-${crypto.randomUUID()}`
-        const started = performance.now()
-        const error = await app.investigations!.investigate(taskId, names.map(name => refOf(index.stored(name)))).then(
-          () => null,
-          (cause: unknown) => (cause instanceof OperationError ? `${cause.code}: ${cause.message}` : `defect: ${String(cause)}`),
-        )
-        const ms = Math.round(performance.now() - started)
-        // The run may have cost money, so its trace is read with patience.
-        const recorded = await patiently(`${scenario.id} trace`, async () =>
-          Promise.all((await traces.runsOf(taskId)).map(runId => traces.findRun(runId))),
-        )
-        const events: TraceEvent[] = recorded.flatMap(found => found?.events ?? [])
-        const reviews = await desk.findByOperation(taskId)
-        units.push({ taskId, seeds: names, ms, error, events, reviews: reviews.status === ReadStatus.Ok ? reviews.value : [] })
-      }
-      const moved: string[] = []
-      for (const { ref } of own.heads) {
-        const found = await patiently(`${scenario.id} heads`, () => app.core.get(refOf(base.refs[ref]!)))
-        if (found.status !== ReadStatus.Ok || beliefKey(found.value.head) !== base.refs[ref]) moved.push(index.nameOfLabel(ref))
-      }
-      const record: RunRecord = {
-        scenario: scenario.id, configuration, investigator: kind, seeds: choice, mode, limits, repeat, batch,
-        captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, moved,
-      }
-      failed += units.filter(({ error }) => error !== null).length
-      await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, batch, repeat].join("_")}.json`, record)
-      console.error(`${scenario.id} ${configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
-    } finally {
-      await app.close()
-      await database.drop()
+    const record: RunRecord = {
+      ...common, scenario: scenario.id, configuration, repeat,
+      captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, moved: moved.map(ref => index.nameOf(ref)),
     }
+    failed += units.filter(({ error }) => error !== null).length
+    await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, batch, repeat].join("_")}.json`, record)
+    console.error(`${scenario.id} ${configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
   }
+}
+
+// Which code made the run. A checkout that cannot say it is reported as such.
+async function checkout(): Promise<{ commit: string; dirty: boolean }> {
+  const git = (...args: string[]) => Bun.$`git ${args}`.cwd(HOME).quiet().nothrow().text()
+  return { commit: (await git("rev-parse", "HEAD")).trim() || "unknown", dirty: (await git("status", "--porcelain", "--untracked-files=no")).trim() !== "" }
+}
+
+async function plansOf(out: string): Promise<Plan> {
+  const files = await readdir(`${out}/plans`).catch(() => [])
+  return (await Promise.all(files.map(name => load<Plan>(`${out}/plans/${name}`)))).flat()
 }
 
 async function recordsOf(out: string): Promise<RunRecord[]> {
@@ -471,10 +430,11 @@ async function recordsOf(out: string): Promise<RunRecord[]> {
 async function score(out: string) {
   const records = await recordsOf(out)
   if (records.length === 0) throw new Error("There is no run to score")
-  const corpus = await load<FrozenCorpus>(`${HOME}corpus.json`)
+  const version = parseVersion(values.version)
+  const corpus = await loadCorpus(version)
   await refuseHeldOut(corpus as Corpus)
-  const verdicts = values.verdicts ? await load<Record<string, { verdict: string; note?: string }>>(values.verdicts) : {}
-  const { summary, sheet, template, trajectories } = report(records, corpus, await loadLabels(), verdicts)
+  const verdicts = values.verdicts ? await load<Verdicts>(values.verdicts) : {}
+  const { summary, sheet, template, trajectories } = report(records, corpus, await loadLabels(version), verdicts, await plansOf(out))
   await rm(`${out}/trajectories`, { recursive: true, force: true })
   await mkdir(`${out}/trajectories`, { recursive: true })
   await Promise.all([
@@ -499,13 +459,17 @@ async function selftest() {
   const out = values.out ?? (await mkdtemp(`${tmpdir()}/eval-investigator-`))
   values.runs = "1"
   try {
+    values.version = String(LATEST)
     for (const name of Object.keys(STUBS)) {
       values.investigator = `stub:${name}`
+      values.only = scenariosFor(name, await loadScenarios(LATEST), await loadLabels(LATEST)).join(",")
       if ((await run(out)).lost > 0) throw new Error("A run was not recorded, so the test is incomplete. Run it again.")
     }
-    const corpus = await load<FrozenCorpus>(`${HOME}corpus.json`)
     const { checkStubs } = await import("./eval-investigator-stubs")
-    const lines = checkStubs(await recordsOf(out), corpus, await loadLabels())
+    const records = await recordsOf(out)
+    const lines = []
+    // The same runs under every version, because the scores of version 1 are still compared.
+    for (const version of VERSIONS) lines.push(...checkStubs(records, await loadCorpus(version), await loadLabels(version)))
     for (const { ok, text } of lines) console.log(`${ok ? "ok  " : "FAIL"} ${text}`)
     if (lines.some(({ ok }) => !ok)) process.exitCode = 1
   } finally {

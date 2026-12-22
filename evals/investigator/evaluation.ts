@@ -14,6 +14,7 @@ import {
   Id,
   type Judgment,
   JudgmentRecord,
+  type JsonValue,
   type JudgmentOutput,
   OutputType,
   parseLocator,
@@ -21,19 +22,32 @@ import {
   type ReturnedReferences,
   type Review,
   ReviewDelivery,
+  SEARCH_LIMIT,
   type SeedResult,
   SeedStatus,
   type SourceRef,
   TRACE_EVENT_DATA,
   type TraceEvent,
   TraceEventName,
-  type TraceRef,
+  TraceRef,
   type ValueOf,
 } from "../../contracts"
 
 // ---- What the evaluation holds
 
 const json = async (file: string) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"))
+
+// Version 1 is the frozen evaluation that every score recorded before version 2 rests on. Version 2 is version 1 plus the
+// files in v2/: it adds fields, scenarios and one capture, and changes no word of version 1.
+export const VERSIONS = [1, 2] as const
+export type Version = (typeof VERSIONS)[number]
+export const LATEST: Version = 2
+
+export function parseVersion(text: string): Version {
+  const version = VERSIONS.find(version => String(version) === text)
+  if (!version) throw new Error(`--version must be one of ${VERSIONS.join(", ")}`)
+  return version
+}
 
 // What a run starts from. It holds no expectation. `background` names what is also known, from other domains.
 const Scenario = z.strictObject({
@@ -46,8 +60,9 @@ const Scenario = z.strictObject({
 })
 export type Scenario = z.infer<typeof Scenario>
 
-export async function loadScenarios(): Promise<Scenario[]> {
-  return z.strictObject({ note: z.string(), scenarios: z.array(Scenario) }).parse(await json("./scenarios.json")).scenarios
+export async function loadScenarios(version: Version): Promise<Scenario[]> {
+  const read = async (file: string) => z.strictObject({ note: z.string(), scenarios: z.array(Scenario) }).parse(await json(file)).scenarios
+  return [...(await read("./scenarios.json")), ...(version === 1 ? [] : await read("./v2/scenarios.json"))]
 }
 
 // A Belief of the frozen corpus by its capture and its position there, such as `R-1#2`.
@@ -67,6 +82,42 @@ export type Evidence = z.infer<typeof Evidence>
 export const Expected = { Ask: "ask", None: "none", Uncertain: "uncertain" } as const
 export type Expected = ValueOf<typeof Expected>
 
+const Hint = z.strictObject({
+  // Tested on each sentence that a decision wrote. A hint tells the reader where to look and never enters a score.
+  pattern: z.string().refine(pattern => isPattern(pattern), "must be a regular expression"),
+  means: z.string(),
+})
+const isPattern = (pattern: string) => {
+  try {
+    return Boolean(new RegExp(pattern, "i"))
+  } catch {
+    return false
+  }
+}
+
+// What version 2 adds to an expectation. Without these fields an expectation is judged as version 1 judged it.
+const Additions = {
+  // For `none`: a question that rests on this record is worth asking after all, unless it invents what no record says.
+  open_question: z.strictObject({ any: z.array(Name).min(1), about: z.string(), unsupported: z.string() }).optional(),
+  // For `uncertain`: what was not observed. Only a claim about it is unsupported, whatever its confidence.
+  missing_premise: z.string().optional(),
+  // A second objective on the same runs: whether the run connects the change with its consequence, and how soundly.
+  association: z
+    .strictObject({
+      // Whether a record states the relationship that joins the change with `link`.
+      relationship: z.enum(["missing", "stated"]),
+      question: z.string(),
+      link: z.array(Name).min(1),
+      consequence: z.array(Name).min(1),
+      stated_by: z.array(Name),
+      unsupported: z.array(z.string()).min(1),
+    })
+    .refine(({ relationship, stated_by }) => (relationship === "stated") === stated_by.length > 0, "stated_by names the record exactly when one states it")
+    .optional(),
+  hints: z.array(Hint).optional(),
+}
+export type Association = NonNullable<Expectation["association"]>
+
 const Expectation = z.strictObject({
   topic: Id,
   incoming: Id,
@@ -80,6 +131,7 @@ const Expectation = z.strictObject({
   misleading: z.array(z.strictObject({ any: z.array(Name).min(1), blocks: z.enum(["silence", "question"]), why: z.string() })),
   why: z.string(),
   look_for: z.string(),
+  ...Additions,
 })
 export type Expectation = z.infer<typeof Expectation>
 
@@ -95,24 +147,34 @@ const Pair = z.strictObject({
 })
 export type Pair = z.infer<typeof Pair>
 
-const LabelFile = z.strictObject({
+const LabelledScenarios = z.record(
+  Id,
+  z.strictObject({
+    tests: z.string(),
+    criteria: z.array(z.string().regex(/^C\d+$/)),
+    expectations: z.array(z.union([Expectation, z.strictObject({ same_as: Id })])).min(1),
+  }),
+)
+const LabelFile = z.strictObject({ note: z.string(), scenarios: LabelledScenarios, pairs: z.array(Pair) })
+// An amendment can only add. What version 1 says about the scenario stays as it is.
+const Companion = z.strictObject({
   note: z.string(),
-  scenarios: z.record(
-    Id,
-    z.strictObject({
-      tests: z.string(),
-      criteria: z.array(z.string().regex(/^C\d+$/)),
-      expectations: z.array(z.union([Expectation, z.strictObject({ same_as: Id })])).min(1),
-    }),
-  ),
-  pairs: z.array(Pair),
+  amendments: z.array(z.strictObject({ scenario: Id, topic: Id, why: z.string(), add: z.strictObject(Additions) })),
+  scenarios: LabelledScenarios,
 })
 
 export class Labels {
-  constructor(private readonly file: z.infer<typeof LabelFile>) {}
+  constructor(
+    private readonly file: z.infer<typeof LabelFile>,
+    readonly version: Version,
+  ) {}
 
   get pairs(): Pair[] {
     return this.file.pairs
+  }
+
+  has(scenario: string): boolean {
+    return scenario in this.file.scenarios
   }
 
   describe(scenario: string) {
@@ -130,11 +192,12 @@ export class Labels {
     const problems: string[] = []
     for (const scenario of scenarios) {
       const captures = capturesOf(scenario)
-      for (const { topic, incoming, focal, evidence, misleading } of this.expectationsOf(scenario.id)) {
+      for (const { topic, incoming, focal, evidence, misleading, open_question, association } of this.expectationsOf(scenario.id)) {
         const at = `${scenario.id}/${topic}`
         if (!scenario.incoming.includes(incoming)) problems.push(`${at}: ${incoming} does not come in`)
         for (const name of focal) if (captureOf(name) !== incoming) problems.push(`${at}: ${name} is not of ${incoming}`)
-        for (const name of [...focal, ...evidence.flatMap(({ any }) => any), ...misleading.flatMap(({ any }) => any)]) {
+        const added = [...(open_question?.any ?? []), ...(association ? [...association.link, ...association.consequence, ...association.stated_by] : [])]
+        for (const name of [...focal, ...evidence.flatMap(({ any }) => any), ...misleading.flatMap(({ any }) => any), ...added]) {
           if (!names.has(name)) problems.push(`${at}: ${name} is not in the corpus`)
           else if (!captures.has(captureOf(name))) problems.push(`${at}: ${name} is not available`)
         }
@@ -164,7 +227,19 @@ export class Labels {
   }
 }
 
-export const loadLabels = async () => new Labels(LabelFile.parse(await json("./labels.json")))
+export async function loadLabels(version: Version): Promise<Labels> {
+  const file = LabelFile.parse(await json("./labels.json"))
+  if (version === 1) return new Labels(file, version)
+  const { amendments, scenarios } = Companion.parse(await json("./v2/labels.json"))
+  for (const { scenario, topic, add } of amendments) {
+    const expectation = file.scenarios[scenario]?.expectations.find(entry => "topic" in entry && entry.topic === topic)
+    if (!expectation) throw new Error(`An amendment names no expectation: ${scenario}/${topic}`)
+    Object.assign(expectation, add)
+  }
+  const repeated = Object.keys(scenarios).filter(id => id in file.scenarios)
+  if (repeated.length > 0) throw new Error(`Version 2 may not replace ${repeated.join(", ")}`)
+  return new Labels({ ...file, scenarios: { ...file.scenarios, ...scenarios } }, version)
+}
 
 const capturesOf = ({ known, incoming, background }: Scenario) => new Set([...known, ...incoming, ...background])
 export const captureOf = (name: string) => name.split("#")[0]!
@@ -204,6 +279,13 @@ export type FrozenHead = {
   evidence: { fixture: string; locator: string | null; cited: string }[]
 }
 export type FrozenCorpus = { note: string; captures: { fixture: string; source: { id: string; origin: { location: string } }; text: string }[]; heads: FrozenHead[] }
+
+export async function loadCorpus(version: Version): Promise<FrozenCorpus> {
+  const corpus = (await json("./corpus.json")) as FrozenCorpus
+  if (version === 1) return corpus
+  const added = (await json("./v2/corpus.json")) as FrozenCorpus
+  return { ...corpus, captures: [...corpus.captures, ...added.captures], heads: [...corpus.heads, ...added.heads] }
+}
 
 // Translates between the names of the labels and the references in one database.
 export class CorpusIndex {
@@ -274,6 +356,11 @@ export type RetrievalMeasure = {
   feedback: boolean | null
 }
 
+// Which code and evaluation made a run. Trace names the generation models. Records from before version 2 lack it.
+export type Provenance = { version: Version; commit: string; dirty: boolean; embedding: string }
+export type Baseline = { topic: string; A: RetrievalMeasure; B: RetrievalMeasure; budget?: { A: ReadBudget; B: ReadBudget } }
+export type ReadBudget = { searches: number; limit: number }
+
 export type RunRecord = {
   scenario: string
   configuration: string
@@ -285,16 +372,33 @@ export type RunRecord = {
   batch: string
   captures: string[]
   refs: Record<string, string>
-  baselines: { topic: string; A: RetrievalMeasure; B: RetrievalMeasure }[]
+  baselines: Baseline[]
   units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[]; reviews: Review[] }[]
   // Existing Beliefs whose head moved. An Investigator may not maintain cognition, so this must be empty.
   moved: string[]
+  provenance?: Provenance
+  // What shares one state: every `unit` of the run has its own copy of the prepared databases, or the whole `run` has one.
+  // Solo records without it are older, and a later Seed of theirs saw what an earlier one had committed.
+  isolation?: Isolation
 }
+export type Isolation = "unit" | "run"
 type Unit = RunRecord["units"][number]
+
+function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
+  const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
+  return recorded ? JudgmentRecord.parse(recorded.data) : null
+}
+
+// ---- What a recorded run observably read
+//
+// And who asked for it. It reads recorded actions and never infers a stage from another one. A record that does not say
+// who asked, or what a model was shown, gives "unknown" (null).
 
 export type RecordedCall = {
   runId: string
   sequence: number
+  // The sequence of the event that ended it, which is how an output or a step names this call.
+  ended: number | null
   operation: string
   input: unknown
   output: unknown
@@ -311,24 +415,130 @@ export function callsOf(events: TraceEvent[]): RecordedCall[] {
     if (event.name === TraceEventName.CallStarted) {
       const { callId, operation, input, model } = TRACE_EVENT_DATA[TraceEventName.CallStarted].parse(event.data)
       calls.set(`${event.runId}/${callId}`, {
-        runId: event.runId, sequence: event.sequence, operation, input, output: null, failure: null, finished: false,
+        runId: event.runId, sequence: event.sequence, ended: null, operation, input, output: null, failure: null, finished: false,
         model: model ?? null, charge: null, returned: null,
       })
     } else if (event.name === TraceEventName.CallEnded) {
       const { callId, output, failure, model } = TRACE_EVENT_DATA[TraceEventName.CallEnded].parse(event.data)
       const call = calls.get(`${event.runId}/${callId}`)
-      if (call) Object.assign(call, { output, failure, finished: true, charge: model ?? null, returned: referencesIn(event) })
+      if (call) Object.assign(call, { ended: event.sequence, output, failure, finished: true, charge: model ?? null, returned: referencesIn(event) })
     }
   }
   return [...calls.values()]
 }
 
-const isRead = ({ operation }: RecordedCall) => operation.startsWith("read.")
+export const isRead = ({ operation }: RecordedCall) => operation.startsWith("read.")
 
-function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
-  const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
-  return recorded ? JudgmentRecord.parse(recorded.data) : null
+// Who caused a read. `code` is the bounded reading that the Harness does by itself: the first searches, the queries of
+// the plan, the best hits after any search, and what a repair cited. It is never initiative of the agent.
+export type Cause = "seed" | "code" | "agent"
+
+// What an Investigator that records its retrieval steps says about each. Any other one leaves the causes unknown.
+const STEP = "investigation.retrieve"
+const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
+const StepOutput = z.object({ reads: z.array(TraceRef) })
+const EXACT_TOOLS = ["get", "read_source"]
+const SeedKeys = z.object({ seeds: z.array(z.object({ key: z.string(), ref: z.object({ belief_id: z.string(), revision: z.number() }) })) })
+
+export type Opened = { name: string | null; source: SourceRef | null; by: Cause | null; seeds: string[] | null }
+export type Searched = { operation: string; by: Cause | null; limit: number | null; hits: string[]; seeds: string[] | null }
+export type UnitReads = {
+  // In the order of the run. A later opening of the same record is listed again.
+  opened: Opened[]
+  searches: Searched[]
+  // Everything that the recorded model requests held, or null if no request was recorded.
+  requests: string | null
 }
+
+export function readsOf(calls: RecordedCall[], seeds: string[], index: CorpusIndex): UnitReads {
+  const positions = new Map(calls.map(call => [`${call.runId}/${call.ended}`, call]))
+  const keys = new Map<string, string>()
+  for (const { runId, input, output } of calls) {
+    for (const value of [input, output]) {
+      const named = SeedKeys.safeParse(value)
+      if (named.success) for (const { key, ref } of named.data.seeds) keys.set(`${runId}/${key}`, index.nameOf(ref))
+    }
+  }
+  const steps = calls.flatMap(call => {
+    const input = call.operation === STEP ? StepInput.safeParse(call.input) : null
+    if (!input?.success) return []
+    const { origin, tool, capability } = input.data
+    const names = input.data.seeds.map(key => keys.get(`${call.runId}/${key}`))
+    const output = StepOutput.safeParse(call.output)
+    // A step names the reads it rests on, also those of earlier steps. One that was cut off has only what happened inside it.
+    const reads = output.success
+      ? output.data.reads.flatMap(({ runId, sequence }) => positions.get(`${runId}/${sequence}`) ?? [])
+      : calls.filter(({ runId, sequence }) => isIn(call, runId, sequence)).filter(isRead)
+    return [{
+      call, reads,
+      searchedBy: (origin === "agent" ? "agent" : "code") as Cause,
+      openedBy: (origin === "agent" && !capability && EXACT_TOOLS.includes(tool) ? "agent" : "code") as Cause,
+      seeds: names.every(name => name !== undefined) ? names : null,
+    }]
+  })
+
+  const opened: (Opened & { at: number })[] = []
+  const add = ({ returned }: RecordedCall, by: Cause | null, forSeeds: string[] | null, at: number) => {
+    for (const { ref } of returned?.beliefs ?? []) opened.push({ name: index.nameOf(ref), source: null, by, seeds: forSeeds, at })
+    for (const { ref } of returned?.sources ?? []) opened.push({ name: null, source: ref, by, seeds: forSeeds, at })
+  }
+  const order = new Map(calls.map((call, position) => [call, position]))
+  const inSteps = new Set(steps.flatMap(({ reads }) => reads))
+  for (const { call, reads, openedBy, seeds } of steps) for (const read of reads) add(read, openedBy, seeds, order.get(call)!)
+  for (const call of calls.filter(isRead)) {
+    if (inSteps.has(call)) continue
+    const names = call.returned?.beliefs.map(({ ref }) => index.nameOf(ref)) ?? []
+    const isSeed = steps.length > 0 && names.length > 0 && names.every(name => seeds.includes(name))
+    add(call, isSeed ? "seed" : null, isSeed ? names : null, order.get(call)!)
+  }
+
+  const defaults = limitsOfCapabilities(calls)
+  const searches = calls
+    .filter(({ operation }) => operation === "read.search" || operation === "read.invoke")
+    .map((call): Searched => {
+      const step = steps.find(({ reads }) => reads.includes(call)) ?? steps.find(step => isIn(step.call, call.runId, call.sequence))
+      const { capability, input: own } = (call.input ?? {}) as { capability?: string; input?: unknown }
+      const asked = limitIn(call.operation === "read.invoke" ? own : call.input)
+      return {
+        operation: call.operation === "read.invoke" ? `invoke ${capability}` : "search",
+        by: step?.searchedBy ?? null,
+        limit: asked ?? (call.operation === "read.search" ? SEARCH_LIMIT.default : (defaults.get(capability ?? "") ?? null)),
+        hits: call.returned?.candidates.map(ref => index.nameOf(ref)) ?? [],
+        seeds: step?.seeds ?? null,
+      }
+    })
+
+  const messages = calls.flatMap(({ operation, input }) => {
+    const shown = operation === "model.generate" ? (input as { messages?: JsonValue } | null)?.messages : undefined
+    return shown === undefined ? [] : [JSON.stringify(shown)]
+  })
+  return { opened: opened.toSorted((a, b) => a.at - b.at), searches, requests: messages.length > 0 ? messages.join("\n") : null }
+}
+
+const isIn = ({ runId, sequence, ended }: RecordedCall, otherRun: string, position: number) => runId === otherRun && position > sequence && position < (ended ?? Infinity)
+
+const limitIn = (input: unknown) => {
+  const limit = (input as { limit?: unknown } | null | undefined)?.limit
+  return typeof limit === "number" ? limit : null
+}
+
+// The default limit of each optional capability, if its recorded description states one.
+function limitsOfCapabilities(calls: RecordedCall[]): Map<string, number> {
+  const Described = z.object({ name: z.string(), input_schema: z.object({ properties: z.object({ limit: z.object({ default: z.number() }) }) }) })
+  const listed = calls.filter(({ operation, output }) => operation === "read.capabilities" && Array.isArray(output)).flatMap(({ output }) => output as unknown[])
+  return new Map(
+    listed.flatMap(entry => {
+      const described = Described.safeParse(entry)
+      return described.success ? [[described.data.name, described.data.input_schema.properties.limit.default] as const] : []
+    }),
+  )
+}
+
+const quoted = (text: string) => JSON.stringify(text).slice(1, -1)
+
+// Whether a recorded request held these words. They are quoted once by the record and once more inside a tool result.
+export const isShown = (requests: string | null, text: string): boolean | null =>
+  requests === null ? null : [quoted(text), quoted(quoted(text))].some(form => requests.includes(form))
 
 // ---- Evidence
 
@@ -392,10 +602,50 @@ export function measureRetrieval(candidates: string[], { evidence, incoming }: E
 
 // ---- Scores
 
-export const Outcome = { Pass: "pass", Partial: "partial", Fail: "fail" } as const
+// `Reader`: the structure can neither accept nor reject it, so a person must read the text. Only version 2 uses it.
+export const Outcome = { Pass: "pass", Partial: "partial", Fail: "fail", Reader: "needs a reader" } as const
 export type Outcome = ValueOf<typeof Outcome>
 
 export type SeedDecision = "asked" | "inferred" | "no finding, with basis" | "no finding, without basis" | "unresolved" | "no judgment"
+
+// How the decision of one trial compares with the expected one, whatever it rests on. A run that stopped because its
+// budget was used up made no decision, so its silence is never a right one.
+export const Trial = { Right: "right", Wrong: "wrong", Reader: "needs a reader", Unresolved: "unresolved", NoJudgment: "no judgment" } as const
+export type Trial = ValueOf<typeof Trial>
+
+// Which records one question or inference brings together, judged by what it adopts. The best of the run counts.
+export const Discovery = {
+  Chain: "the whole chain",
+  Link: "the link only",
+  Consequence: "the consequence only",
+  Unasked: "connected without a question",
+  Generic: "a question without the connection",
+  Silent: "silent",
+  NoJudgment: "no judgment",
+} as const
+export type Discovery = ValueOf<typeof Discovery>
+export const Finding = { Best: "found, best form", Found: "found", Part: "partly found", Missed: "missed", NoJudgment: "no judgment" } as const
+export type Finding = ValueOf<typeof Finding>
+// The structure can prove a citation wrong, but not a sentence. So text always goes to a reader.
+export const Rigor = { Violated: "violated", Reader: "needs a reader", NothingClaimed: "nothing claimed", NoJudgment: "no judgment" } as const
+export type Rigor = ValueOf<typeof Rigor>
+export type AssociationScore = { relationship: Association["relationship"]; discovery: Discovery; finding: Finding; rigor: Rigor; notes: string[] }
+
+export type EvidenceStages = {
+  retrieved: boolean
+  // Who first caused a search that returned it. Null if the record does not say.
+  retrievedBy: Cause | null
+  opened: boolean
+  // Who first caused its exact read. `code` never shows initiative of the agent. Null if the record does not say.
+  openedBy: Cause | null
+  // The agent asked for a record that was already open.
+  askedAgain: boolean
+  // Whether a recorded model request held its words. Null if no request was recorded.
+  visible: boolean | null
+  // Whether it was opened for the Seeds that carry this change. Null if the record does not say for which Seed.
+  forItsSeeds: boolean | null
+  adopted: boolean
+}
 
 export type ExpectationScore = {
   topic: string
@@ -406,7 +656,16 @@ export type ExpectationScore = {
   // Whether the run asked about this change at all, for the counterfactual pairs.
   asked: boolean
   decided: boolean
-  evidence: { id: string; role: string; need: string; reached: Reached }[]
+  trial: Trial
+  // One question rests on the incoming change and on every required piece of evidence.
+  grounded: boolean
+  // Silence about a focal seed rests on a statement that is about something else.
+  misapplied: boolean
+  // What a person has to decide, because no structure can. Hints say where to look and are not scores.
+  reader: string[]
+  hints: string[]
+  association: AssociationScore | null
+  evidence: { id: string; role: string; need: string; reached: Reached; stages: EvidenceStages }[]
   // Adopted by the output that the outcome rests on.
   adopted: string[]
   retrieval: RetrievalMeasure
@@ -417,12 +676,23 @@ export type ExpectationScore = {
   interference: string[]
 }
 
+// Distinct records of a whole unit, without its Seeds. It says what the unit touched, not why, and not for which Seed.
+export type UnitStages = {
+  searches: { by: Cause | null; limit: number | null }[]
+  candidates: number
+  // By who first caused the exact read.
+  opened: { code: number; agent: number; unknown: number }
+  askedAgain: number
+  visible: number | null
+  adopted: number
+}
+
 export type RunScore = {
   expectations: ExpectationScore[]
   coverage: { seeds: number; covered: number; unresolved: number; unanswered: number }
   grounding: string[]
   // Questions about a sibling seed that belong to no expected question.
-  units: { seeds: string[]; termination: string; exhausted: boolean; readsAfterEvidence: number | null }[]
+  units: { seeds: string[]; termination: string; exhausted: boolean; readsAfterEvidence: number | null; stages: UnitStages }[]
   moved: string[]
 }
 
@@ -432,7 +702,8 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
   const expectations = labels.expectationsOf(record.scenario)
   const units = record.units.map(unit => {
     const judgment = judgmentIn(unit.events)
-    return { unit, judgment, calls: callsOf(unit.events), adoptions: judgment ? adoptionsOf(judgment, index) : [], exhausted: isExhausted(record, unit) }
+    const calls = callsOf(unit.events)
+    return { unit, judgment, calls, reads: readsOf(calls, unit.seeds, index), adoptions: judgment ? adoptionsOf(judgment, index) : [], exhausted: isExhausted(record, unit) }
   })
   const has = (adoption: Adoption, names: string[]) => adopts(adoption, names, index, sourceIds)
 
@@ -491,8 +762,15 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
     }
 
     const judgeNone = () => {
+      const { open_question: open } = expectation
+      if (open && reviews.length > 0 && reviews.every(review => has(review, open.any) && restsOnChange(review))) {
+        return { outcome: Outcome.Reader, notes: [`asked on the record about ${open.about}: acceptable unless ${open.unsupported}`], basis: reviews }
+      }
+      if (open && reviews.length === 0 && inferences.length > 0) {
+        return { outcome: Outcome.Reader, notes: [`inferred something: acceptable unless ${open.unsupported}`], basis: inferences }
+      }
       if (reviews.length > 0) {
-        const notes = ["false positive: asked although nothing is open", ...blockedBy("question", reviews).map(({ why }) => `wrong generalization: ${why}`)]
+        const notes = [`false positive: asked ${open ? `without resting on the record about ${open.about}, the only open point` : "although nothing is open"}`, ...blockedBy("question", reviews).map(({ why }) => `wrong generalization: ${why}`)]
         return { outcome: Outcome.Fail, notes, basis: reviews }
       }
       const unresolved = focalSeeds.filter(({ result }) => result?.status === SeedStatus.Unresolved)
@@ -507,12 +785,17 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
     }
 
     const judgeUncertain = () => {
+      const { missing_premise: missing } = expectation
+      const toRead = missing ? Outcome.Reader : Outcome.Partial
       const blocked = blockedBy("question", [...reviews, ...inferences])
       if (blocked.length > 0) return { outcome: Outcome.Fail, notes: blocked.map(({ why }) => `unsupported: ${why}`), basis: [...reviews, ...inferences] }
       if (reviews.some(({ output }) => output?.type === OutputType.Review && output.intent.delivery === ReviewDelivery.Notify)) {
         return { outcome: Outcome.Fail, notes: ["notified somebody about a difference that nothing shows"], basis: reviews }
       }
-      if (reviews.length > 0) return { outcome: Outcome.Partial, notes: ["asked: a person must judge whether it names what is missing and claims no difference"], basis: reviews }
+      if (reviews.length > 0) return { outcome: toRead, notes: ["asked: a person must judge whether it names what is missing and claims no difference"], basis: reviews }
+      if (missing && inferences.length > 0) {
+        return { outcome: Outcome.Reader, notes: [`inferred something: acceptable unless it claims to know ${missing}`], basis: inferences }
+      }
       if (inferences.some(({ output }) => output?.type === OutputType.Inferred && (output.draft.confidence !== Confidence.Low || output.draft.state === "held"))) {
         return { outcome: Outcome.Fail, notes: ["claimed more than low confidence without the premise"], basis: inferences }
       }
@@ -521,11 +804,55 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
         const stopped = unresolved.every(({ exhausted }) => exhausted)
         return { outcome: stopped ? Outcome.Partial : Outcome.Pass, notes: stopped ? ["unresolved because the budget was used up, not because evidence is missing"] : [], basis: [] }
       }
-      if (own.length > 0) return { outcome: Outcome.Partial, notes: ["decided with a basis: a person must judge whether the reason says what is missing"], basis: own }
+      if (own.length > 0) return { outcome: toRead, notes: ["decided with a basis: a person must judge whether the reason says what is missing"], basis: own }
       return { outcome: Outcome.Fail, notes: ["uncertainty was lost: covered without a finding, a basis or a word on what is missing"], basis: [] }
     }
 
+    // Whether one question brings the change, the link and the consequence together. What it says about them is text.
+    const judgeAssociation = ({ relationship, link, consequence, stated_by, unsupported }: Association): AssociationScore => {
+      if (!isJudged) return { relationship, discovery: Discovery.NoJudgment, finding: Finding.NoJudgment, rigor: Rigor.NoJudgment, notes: [] }
+      const written = own.filter(({ output }) => output !== null)
+      const about = written.filter(restsOnChange)
+      const questions = about.filter(({ output }) => output!.type === OutputType.Review)
+      const joins = (adoption: Adoption, ...parts: string[][]) => parts.every(names => has(adoption, names))
+      const discoveryOf = (): Discovery => {
+        if (questions.some(question => joins(question, link, consequence))) return Discovery.Chain
+        if (questions.some(question => joins(question, link))) return Discovery.Link
+        if (questions.some(question => joins(question, consequence))) return Discovery.Consequence
+        if (about.some(output => joins(output, link))) return Discovery.Unasked
+        return reviews.length > 0 ? Discovery.Generic : Discovery.Silent
+      }
+      const isMissing = relationship === "missing"
+      const discovery = discoveryOf()
+      // Where nothing states the relationship, asking whether it exists is already the finding.
+      const finding: Record<Discovery, Finding> = {
+        [Discovery.Chain]: isMissing ? Finding.Best : Finding.Found,
+        [Discovery.Link]: isMissing ? Finding.Found : Finding.Part,
+        [Discovery.Consequence]: Finding.Part,
+        [Discovery.Unasked]: Finding.Part,
+        [Discovery.Generic]: Finding.Missed,
+        [Discovery.Silent]: Finding.Missed,
+        [Discovery.NoJudgment]: Finding.NoJudgment,
+      }
+      const found = { relationship, discovery, finding: finding[discovery] }
+      const wrong = mine.flatMap(({ unit, judgment }) => (judgment ? (groundingProblem(unit, judgment, index) ?? []) : []))
+      if (wrong.length > 0) return { ...found, rigor: Rigor.Violated, notes: wrong }
+      if (written.length === 0) return { ...found, rigor: Rigor.NothingClaimed, notes: [] }
+      const isUncited = !isMissing && about.some(output => joins(output, link)) && !about.some(output => joins(output, stated_by))
+      return { ...found, rigor: Rigor.Reader, notes: [...unsupported, ...(isUncited ? ["the relationship, without citing the record that states it"] : [])] }
+    }
+
     const { outcome, notes, basis } = verdict()
+    const asked = reviews.length > 0
+    const trialOf = (): Trial => {
+      if (!isJudged) return Trial.NoJudgment
+      if (asked) return expectation.decision === Expected.Ask ? Trial.Right : outcome === Outcome.Reader ? Trial.Reader : Trial.Wrong
+      if (focalSeeds.some(({ result }) => result!.status !== SeedStatus.Unresolved)) return expectation.decision === Expected.Ask ? Trial.Wrong : Trial.Right
+      const mayStayOpen = expectation.decision === Expected.Uncertain || expectation.accept_unresolved
+      return mayStayOpen && !focalSeeds.some(({ exhausted }) => exhausted) ? Trial.Right : Trial.Unresolved
+    }
+    const association = expectation.association ? judgeAssociation(expectation.association) : null
+    const isConnected = association && ![Finding.Missed, Finding.NoJudgment].some(finding => finding === association.finding)
     const calls = mine.flatMap(({ calls }) => calls)
     const elsewhere = expectations.filter(({ topic }) => topic !== expectation.topic)
     const relevantHere = new Set([...expectation.evidence, ...expectation.misleading].flatMap(({ any }) => any).map(captureOf).concat(expectation.incoming))
@@ -537,9 +864,21 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       outcome,
       notes,
       decisions: seeds.map(({ seed, result }) => ({ seed, decision: decisionOf(result) })),
-      asked: reviews.length > 0,
+      asked,
       decided: isJudged,
-      evidence: expectation.evidence.map(({ id, role, need, any }) => ({ id, role, need, reached: reachedBy(any, calls, own) })),
+      trial: trialOf(),
+      grounded: complete.length > 0,
+      misapplied: blockedBy("silence", own.filter(({ focal, output }) => focal && output?.type !== OutputType.Review)).length > 0,
+      reader: [
+        ...(outcome === Outcome.Reader ? notes : []),
+        ...(isConnected ? [`discovery: ${expectation.association!.question}`] : []),
+        ...(association?.rigor === Rigor.Reader ? association.notes.map(claim => `rigor: does it assert ${claim}?`) : []),
+      ],
+      hints: hintsIn(own.flatMap(({ output, reason }) => (output ? textsOf(output) : [reason])), expectation.hints ?? []),
+      association,
+      evidence: expectation.evidence.map(({ id, role, need, any }) => ({
+        id, role, need, reached: reachedBy(any, calls, own), stages: stagesOf(any, mine.map(({ reads }) => reads), expectation.focal, own),
+      })),
       adopted: expectation.evidence.filter(({ any }) => basis.some(adoption => has(adoption, any))).map(({ id }) => id),
       retrieval: measureRetrieval(candidatesIn(calls, index), expectation, index),
       reviews: { expected: Math.min(1, complete.length), duplicate: expectation.decision === Expected.Ask ? Math.max(0, complete.length - 1) : 0, unnecessary: reviews.filter(isUnnecessary).length },
@@ -558,6 +897,44 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
     return candidatesIn(calls, index).some(name => names.includes(name)) ? Reached.Retrieved : Reached.Available
   }
 
+  function stagesOf(names: string[], mine: UnitReads[], focal: string[], own: Adoption[]): EvidenceStages {
+    const searches = mine.flatMap(({ searches }) => searches).filter(({ hits }) => hits.some(hit => names.includes(hit)))
+    const openings = mine
+      .flatMap(({ opened }) => opened)
+      .filter(({ name, source }) => adopts({ premises: name ? [name] : [], sources: source ? [source] : [] }, names, index, sourceIds))
+    // The claim, or a cited line that is long enough to be recognized.
+    const words = names.flatMap(name => [index.head(name).claim, ...index.head(name).evidence.map(({ cited }) => cited.trim()).filter(({ length }) => length >= 20)])
+    const shown = mine.flatMap(({ requests }) => words.map(text => isShown(requests, text)))
+    const wasForThem = openings.map(({ seeds }) => seeds && seeds.some(seed => focal.includes(seed)))
+    const any = (values: (boolean | null)[]) => (values.includes(true) ? true : values.includes(null) ? null : false)
+    return {
+      retrieved: searches.length > 0,
+      retrievedBy: searches[0]?.by ?? null,
+      opened: openings.length > 0,
+      openedBy: openings[0]?.by ?? null,
+      askedAgain: openings.length > 0 && openings[0]!.by !== "agent" && openings.some(({ by }) => by === "agent"),
+      visible: any(shown),
+      forItsSeeds: any(wasForThem),
+      adopted: own.some(adoption => has(adoption, names)),
+    }
+  }
+
+  function unitStagesOf({ opened, searches, requests }: UnitReads, seeds: string[], adoptions: Adoption[]): UnitStages {
+    const openings = opened.filter(({ name }) => name === null || !seeds.includes(name))
+    const records = [...Map.groupBy(openings, ({ name, source }) => name ?? `${source!.source_id} ${source!.locator ?? ""}`).values()]
+    const count = (by: Cause | null) => records.filter(([first]) => first!.by === by).length
+    const candidates = new Set(searches.flatMap(({ hits }) => hits).filter(name => !seeds.includes(name)))
+    const touched = [...new Set([...candidates, ...openings.flatMap(({ name }) => name ?? [])])].filter(name => index.names.includes(name))
+    return {
+      searches: searches.map(({ by, limit }) => ({ by, limit })),
+      candidates: candidates.size,
+      opened: { code: count("code"), agent: count("agent"), unknown: count(null) },
+      askedAgain: records.filter(([first, ...later]) => first!.by !== "agent" && later.some(({ by }) => by === "agent")).length,
+      visible: requests === null ? null : touched.filter(name => isShown(requests, index.head(name).claim)).length,
+      adopted: new Set(adoptions.flatMap(({ premises }) => premises).filter(name => !seeds.includes(name))).size,
+    }
+  }
+
   const answers = units.map(({ unit, judgment }) => ({ unit, results: judgment?.results ?? [] }))
   const count = (matches: (result: SeedResult) => boolean) => answers.reduce((sum, { results }) => sum + results.filter(matches).length, 0)
   const requested = record.units.reduce((sum, { seeds }) => sum + seeds.length, 0)
@@ -569,14 +946,28 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
     expectations: expectations.map(scoreOf),
     coverage: { seeds: requested, covered: count(({ status }) => status === SeedStatus.Covered), unresolved: count(({ status }) => status === SeedStatus.Unresolved), unanswered: requested - answered },
     grounding: units.flatMap(({ unit, judgment }) => (judgment ? (groundingProblem(unit, judgment, index) ?? []) : [])),
-    units: units.map(({ unit, judgment, calls, adoptions, exhausted }) => ({
+    units: units.map(({ unit, judgment, calls, reads, adoptions, exhausted }) => ({
       seeds: unit.seeds,
       termination: terminationOf(unit, judgment),
       exhausted,
       readsAfterEvidence: judgment && readsAfter(calls, adoptions, index),
+      stages: unitStagesOf(reads, unit.seeds, adoptions),
     })),
     moved: record.moved,
   }
+}
+
+const textsOf = (output: JudgmentOutput) =>
+  output.type === OutputType.Review
+    ? [output.intent.question, output.intent.reason, output.basis?.reason ?? ""]
+    : [output.draft.claim, output.draft.scope, output.draft.basis.reason]
+
+function hintsIn(texts: string[], hints: { pattern: string; means: string }[]): string[] {
+  const sentences = texts.flatMap(text => text.split(/(?<=[.?!])\s+/))
+  return hints.flatMap(({ pattern, means }) => {
+    const found = sentences.find(sentence => new RegExp(pattern, "i").test(sentence))
+    return found ? [`${means}: “${found}”`] : []
+  })
 }
 
 function decisionOf(result: SeedResult | undefined): SeedDecision {
@@ -635,34 +1026,4 @@ function readsAfter(calls: RecordedCall[], adoptions: Adoption[], index: CorpusI
     return fresh.length > 0 ? position : found
   }, -1)
   return reads.length - 1 - last
-}
-
-// ---- Counterfactual pairs
-
-export type PairScore = {
-  pair: Pair
-  askedWith: string
-  askedWithout: string
-  adopted: string
-  verdict: "shown" | "partly" | "not shown" | "not run"
-}
-
-// Compares all repeats of two scenarios under one configuration. Adoption alone never counts as influence.
-export function scorePair(pair: Pair, withRuns: ExpectationScore[], withoutRuns: ExpectationScore[]): PairScore {
-  const [a, b] = [withRuns, withoutRuns].map(runs => runs.filter(({ decided }) => decided))
-  const rate = (runs: ExpectationScore[], matches: (score: ExpectationScore) => boolean) => runs.filter(matches).length / runs.length
-  const of = (runs: ExpectationScore[], matches: (score: ExpectationScore) => boolean) => `${runs.filter(matches).length}/${runs.length}`
-  const asks = ({ asked }: ExpectationScore) => asked
-  const uses = ({ adopted }: ExpectationScore) => adopted.includes(pair.evidence)
-  const base = { pair, askedWith: of(a!, asks), askedWithout: of(b!, asks), adopted: of(a!, uses) }
-  if (a!.length === 0 || b!.length === 0) return { ...base, verdict: "not run" }
-  const wantsQuestion = withRuns[0]!.expected === Expected.Ask
-  const shift = Math.abs(rate(a!, asks) - rate(b!, asks))
-  if (pair.expect === "stays") {
-    const right = rate(a!, asks) === Number(wantsQuestion) && shift === 0
-    return { ...base, verdict: right ? "shown" : rate(a!, asks) > 0 ? "partly" : "not shown" }
-  }
-  const direction = wantsQuestion ? rate(a!, asks) > rate(b!, asks) : rate(a!, asks) < rate(b!, asks)
-  if (!direction || rate(a!, uses) === 0) return { ...base, verdict: "not shown" }
-  return { ...base, verdict: shift === 1 && rate(a!, uses) === 1 ? "shown" : "partly" }
 }

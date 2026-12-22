@@ -1,0 +1,82 @@
+{
+  "note": "What version 2 adds to ../corpus.json. The real Text Provider admitted the page once, for the diagnosis on the branch diag/indirect-investigation. Do not regenerate it between comparisons.",
+  "captures": [
+    {
+      "fixture": "X-1",
+      "source": {
+        "id": "source-ingest-text-9a0b2250f37ebd5ba27db5fc",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:904bcdf75ffabfba928d40c77e61bc1e65feae3b24d0d409438816708bc8bf36",
+        "captured_at": "2026-12-22T01:30:49.850Z",
+        "origin": {
+          "location": "marlow-clinic/building/card-readers.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Card readers\n\nThe colour printed on an arrival card determines which doors its holder can open.\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-ef9c2ffe-3952-4c0f-ac27-4b5b5c211a10@1",
+      "fixture": "X-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Arrival cards",
+      "aspect": "Door access determined by printed colour",
+      "claim": "The colour printed on an arrival card determines which doors its holder can open.",
+      "scope": "marlow-clinic/building/card-readers.md version 1, complete page; rests only on the captured page, and it is unknown whether other access rules apply.",
+      "reason": "The document directly states that the printed colour determines which doors the card holder can open.",
+      "evidence": [
+        {
+          "fixture": "X-1",
+          "locator": "L3",
+          "cited": "The colour printed on an arrival card determines which doors its holder can open."
+        }
+      ]
+    }
+  ],
+  "deliveries": [
+    {
+      "fixture": "X-1",
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 487,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 315,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1767,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

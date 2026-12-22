@@ -1,7 +1,7 @@
 // REAL MODEL, REAL EXTRACTION, SIMULATED REVIEW DESK. The whole path once, with nothing replayed: Providers, Lifecycle,
 // Commit Log, Memory, Runtime dispatch, Investigator, recorded Judgment, completion and publication. Runtime chooses the
-// Seeds and forms the units. The inputs are the refund captures of evals/investigator/inputs.json. The answer goes in as
-// M6 will send it, but no person gave it. It judges nothing: read what it prints.
+// Seeds and forms the units. The inputs are the refund captures of evals/investigator/inputs.json. It judges nothing: read
+// what it prints. `STANDS_FOR` says what the double shows and what T11 still has to build.
 //
 //   bun run eval:investigator:live --out <file> [--limits default|enlarged]
 //
@@ -32,6 +32,20 @@ if (!investigation) {
   process.exit(3)
 }
 const { OUTCOME, createInvestigator } = investigation
+
+// Written into the result, so that nobody reads more into it.
+const STANDS_FOR = {
+  shown: [
+    "Every published Review reached the desk with its question, target, delivery and grounds. An Alert can show that Review.",
+    "One typed feedback submission went once through the real Human Provider and became ordinary Beliefs that a later Judgment can retrieve.",
+  ],
+  notShown: [
+    "Alerts, the feed, a Conversation and an explicit confirmation do not exist here. T11 has to build them.",
+    "No person took part. The script wrote the submission, so it shows nothing about how people discuss, confirm or correct.",
+    "A closed Review or a delivered submission is no evidence of learning. Only a later Judgment that adopts the new Beliefs is.",
+  ],
+  transitional: "The submission names its Review (HumanSignal.reviewId), and a Review has a state. Both belong to the present contract, which T11 changes.",
+}
 
 const problems: string[] = []
 const log = (event: string, fields?: object) => {
@@ -127,17 +141,18 @@ async function run() {
   await drain("background: the handbook page and the web desk", await Promise.all([text("R-1"), text("R-2")]))
   const phone = await drain("the phone desk change comes in", [await pullRequest("R-3")])
 
-  // The answer to the first question about the phone desk, as M6 will send it: the question, then the confirmed answer.
+  // SIMULATED feedback submission about the first question on the phone desk: the whole typed transcript, sent once.
   const review = (await Promise.all(phone.map(({ task }) => desk.findByOperation(task)))).flatMap(found => (found.status === ReadStatus.Ok ? found.value : [])).at(0)
   const author = { kind: ActorKind.Human, id: "head-of-support" }
-  const answer = { speaker: author, text: input("F-2").text }
+  const statement = { speaker: author, text: input("F-2").text }
   const signal = review
-    ? { submissionId: "live-answer", author, reviewId: review.id, target: review.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: review.question }, answer] }
-    : { submissionId: "live-answer", author, turns: [answer] }
+    ? { submissionId: "live-submission", author, reviewId: review.id, target: review.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: review.question }, statement] }
+    : { submissionId: "live-submission", author, turns: [statement] }
   const delivered = await admitted(await ingestion.human.taskIdOf(signal), await ingestion.human.deliver(signal))
-  await drain(review ? "a person answers the question" : "a person teaches, because nothing was asked", [delivered])
+  await drain(review ? "a simulated feedback submission about the question comes in" : "a simulated Teach comes in, because nothing was asked", [delivered])
   await drain("the market stall change comes in", [await pullRequest("R-4")])
-  await Bun.write(values.out!, `${JSON.stringify({ limits: settings.limits, problems, steps }, null, 2)}\n`)
+  console.error(`This does not show: ${STANDS_FOR.notShown.join(" ")}`)
+  await Bun.write(values.out!, `${JSON.stringify({ stands_for: STANDS_FOR, limits: settings.limits, problems, steps }, null, 2)}\n`)
 
   async function claimOf(ref: BeliefRef) {
     const read = await app.core.get(ref)

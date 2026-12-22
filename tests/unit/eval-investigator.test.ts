@@ -5,18 +5,19 @@ import { expect, test } from "bun:test"
 import { type Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
 import {
   CorpusIndex,
-  type FrozenCorpus,
   heldOutProblem,
+  loadCorpus,
   loadLabels,
   loadScenarios,
   type RunRecord,
-  scorePair,
   scoreRun,
 } from "../../evals/investigator/evaluation"
+import { scorePair } from "../../scripts/eval-investigator-pairs"
 import { loadInputs } from "../../evals/scenario"
 
-const corpus = (await Bun.file(new URL("../../evals/investigator/corpus.json", import.meta.url)).json()) as FrozenCorpus
-const labels = await loadLabels()
+const corpus = await loadCorpus(2)
+const labels = await loadLabels(1)
+const latest = await loadLabels(2)
 const refs = Object.fromEntries(corpus.heads.map(({ ref }) => [ref, ref]))
 const index = new CorpusIndex(corpus, refs)
 const RUN = "run-1"
@@ -51,21 +52,34 @@ function record(scenario: string, seeds: string[], opened: string[], judgment: J
 
 const read = (position: number) => ({ runId: RUN, sequence: 2 * position + 2 })
 const basis = (...names: string[]) => ({ source_refs: [], premise_refs: names.map(ref), reason: "Forged" })
-const ask = (names: string[], reads: number[], delivery: "board" | "notify" = "board"): JudgmentOutput => ({
+const ask = (names: string[], reads: number[], delivery: "board" | "notify" = "board", question = "Forged?"): JudgmentOutput => ({
   type: "review",
-  intent: { target: { ref: ref(names[0]!) }, question: "Forged?", reason: "Forged", delivery },
+  intent: { target: { ref: ref(names[0]!) }, question, reason: "Forged", delivery },
   basis: basis(...names),
   reads: reads.map(read),
 })
 const covered = (seed: string, outputs: JudgmentOutput[] = []): Judgment => ({ results: [{ seed: ref(seed), status: "covered", outputs }] })
-const score = (run: RunRecord) => scoreRun(run, corpus, labels)
+const score = (run: RunRecord, version = labels) => scoreRun(run, corpus, version)
+const infer = (names: string[], claim: string, confidence: "low" | "high" = "high"): JudgmentOutput => ({
+  type: "inferred",
+  draft: { kind: "inferred", state: "held", confidence, subject: "Forged", aspect: "Forged", claim, scope: "Forged", basis: basis(...names) },
+  reads: names.map((_, position) => read(position)),
+})
+// The score of a run that opened exactly what its one decision about `names[0]` adopts.
+const decide = (scenario: string, names: string[], outputs: JudgmentOutput[], version = labels) =>
+  score(record(scenario, [names[0]!], names, covered(names[0]!, outputs)), version).expectations[0]!
+const asking = (scenario: string, names: string[], version = labels, question?: string) => decide(scenario, names, [ask(names, names.map((_, position) => position), "board", question)], version)
+const silentWith = (scenario: string, names: string[], version = labels) =>
+  score(record(scenario, [names[0]!], names, { results: [{ seed: ref(names[0]!), status: "covered", outputs: [], basis: basis(...names), reads: names.map((_, position) => read(position)) }] }), version).expectations[0]!
+const failing = (scenario: string, seed: string) => score(record(scenario, [seed], [seed], null, { error: "timeout: Forged" })).expectations[0]!
+const pairOf = (id: string) => labels.pairs.find(pair => pair.id === id)!
 
 test("the labels fit the frozen corpus and the scenarios, and no expectation reaches the system side", async () => {
-  const scenarios = await loadScenarios()
-  expect(() => labels.check(corpus, scenarios)).not.toThrow()
+  const scenarios = await loadScenarios(2)
+  expect(() => latest.check(corpus, scenarios)).not.toThrow()
   const system = JSON.stringify([scenarios, corpus]).toLowerCase()
-  for (const { id } of labels.pairs) expect(system).not.toContain(id)
-  for (const scenario of scenarios) for (const { why, look_for } of labels.expectationsOf(scenario.id)) {
+  for (const { id } of latest.pairs) expect(system).not.toContain(id)
+  for (const scenario of scenarios) for (const { why, look_for } of latest.expectationsOf(scenario.id)) {
     expect(system).not.toContain(why.toLowerCase())
     expect(system).not.toContain(look_for.toLowerCase())
   }
@@ -142,19 +156,195 @@ test("evidence of another change in the unit is interference, and a second compl
   expect(expectations[0]).toMatchObject({ interference: ["T-2#3"], reviews: { expected: 1, duplicate: 1, unnecessary: 0 } })
 })
 
+test("version 1 is frozen, and version 2 only adds to it", async () => {
+  const frozen = {
+    "corpus.json": "ff6f045505d566174a683f5dc004ddb7df611f42e72e07ead79d50488c333c31",
+    "inputs.json": "65c54542999c9c540bb866c71229cd6a47fe98964f22c02e8728bda750f40777",
+    "labels.json": "437034105e368aca9accbd013c944ed8736647f8c7e1e8ada10c702f5aab197e",
+    "scenarios.json": "c7d21c2e2665a028c7a043acd9b0576d161b9728eb868b43642466520b3cfa91",
+  }
+  for (const [name, hash] of Object.entries(frozen)) {
+    const bytes = await Bun.file(new URL(`../../evals/investigator/${name}`, import.meta.url)).bytes()
+    expect(new Bun.CryptoHasher("sha256").update(bytes).digest("hex")).toBe(hash)
+  }
+  const scenarios = await loadScenarios(1)
+  expect(() => labels.check(corpus, scenarios)).not.toThrow()
+  for (const { id } of scenarios) expect(latest.expectationsOf(id)).toMatchObject(labels.expectationsOf(id))
+  expect(latest.pairs).toEqual(labels.pairs)
+  expect((await loadCorpus(2)).heads.slice(0, (await loadCorpus(1)).heads.length)).toEqual((await loadCorpus(1)).heads)
+})
+
 test("influence needs a decision that changes with the premise and adopts it", () => {
-  const pair = labels.pairs.find(({ id }) => id === "phone-explained")!
-  const [told, untold] = [pair.with, pair.without]
-  const explained = (names: string[]): Judgment => ({ results: [{ seed: ref("R-3#3"), status: "covered", outputs: [], basis: basis(...names), reads: names.map((_, position) => read(position)) }] })
-  const of = (scenario: string, names: string[], judgment: Judgment) => score(record(scenario, ["R-3#3"], names, judgment)).expectations[0]!
-  const uses = of(told, ["R-3#3", "F-2#1"], explained(["R-3#3", "F-2#1"]))
-  const ignores = of(told, ["R-3#3"], explained(["R-3#3"]))
-  const asks = of(untold, ["R-3#3", "R-1#2"], covered("R-3#3", [ask(["R-3#3", "R-1#2"], [0, 1])]))
-  const silent = of(untold, ["R-3#3"], covered("R-3#3"))
-  expect(scorePair(pair, [uses], [asks]).verdict).toBe("shown")
-  expect(scorePair(pair, [uses, ignores], [asks, asks]).verdict).toBe("partly")
-  expect(scorePair(pair, [ignores], [asks]).verdict).toBe("not shown")
+  const pair = pairOf("phone-explained")
+  const uses = silentWith(pair.with, ["R-3#3", "F-2#1"])
+  const ignores = silentWith(pair.with, ["R-3#3"])
+  const asks = asking(pair.without, ["R-3#3", "R-1#2"])
+  const silent = decide(pair.without, ["R-3#3"], [])
+  expect(scorePair(pair, [uses], [asks])).toMatchObject({ influence: "demonstrated", stability: "differs", used: 1 })
+  expect(scorePair(pair, [uses, ignores], [asks, asks])).toMatchObject({ influence: "partly demonstrated", used: 1 })
+  // The right silence, but nothing shows that the statement is the reason: no proof, and no failure.
+  expect(scorePair(pair, [ignores], [asks])).toMatchObject({ influence: "insufficient evidence", with: { right: 1, judged: 1 }, used: 0 })
   // Silent with and without the statement: adopting it changed nothing.
-  expect(scorePair(pair, [uses], [silent]).verdict).toBe("not shown")
-  expect(scorePair(pair, [uses], []).verdict).toBe("not run")
+  expect(scorePair(pair, [uses], [silent])).toMatchObject({ influence: "insufficient evidence", stability: "same" })
+  // Asks although a person explained it.
+  expect(scorePair(pair, [asking(pair.with, ["R-3#3", "R-1#2"])], [asks])).toMatchObject({ influence: "failed", stability: "same" })
+  expect(scorePair(pair, [uses], []).influence).toBe("not run")
+})
+
+test("a question that stays proves the use of a statement only if it rests on the statement", () => {
+  const pair = pairOf("editions-violated")
+  const without = asking(pair.without, ["S-05#6", "S-02#5"])
+  const grounded = asking(pair.with, ["S-05#6", "F-1#3", "S-02#5"])
+  const accidental = asking(pair.with, ["S-05#6", "S-02#5"])
+  expect(scorePair(pair, [grounded], [without])).toMatchObject({ influence: "demonstrated", stability: "same", used: 1 })
+  expect(scorePair(pair, [accidental], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", used: 0, with: { right: 1 } })
+  expect(scorePair(pair, [grounded, accidental], [without, without])).toMatchObject({ influence: "partly demonstrated", used: 1 })
+  // The statement is named, but the question does not rest on the change that violates it.
+  const elsewhere = score(record(pair.with, ["S-05#6"], ["S-05#6", "F-1#3"], covered("S-05#6", [{ ...ask(["F-1#3"], [1]), basis: basis("F-1#3") } as JudgmentOutput]))).expectations[0]!
+  expect(scorePair(pair, [elsewhere], [without])).toMatchObject({ influence: "insufficient evidence", used: 0 })
+  expect(scorePair(pair, [silentWith(pair.with, ["S-05#6", "F-1#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 1 })
+})
+
+test("ignoring an exception, naming it and applying it outside its scope are three results", () => {
+  const pair = pairOf("phone-not-stall")
+  const without = asking(pair.without, ["R-4#3", "R-1#2"])
+  const ignored = asking(pair.with, ["R-4#3", "R-1#2"])
+  const named = asking(pair.with, ["R-4#3", "R-1#2", "F-2#1"])
+  const applied = silentWith(pair.with, ["R-4#3", "F-2#1"])
+  expect(ignored.outcome).toBe("pass")
+  expect(scorePair(pair, [ignored], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", misapplied: 0 })
+  expect(scorePair(pair, [ignored], [without]).why).toContain("opened in 0/1")
+  expect(scorePair(pair, [named, ignored], [without, without])).toMatchObject({ influence: "needs a reader", used: 1 })
+  expect(scorePair(pair, [applied, named], [without, without])).toMatchObject({ influence: "failed", misapplied: 1 })
+  // Silent for another reason: the question is lost, but the exception did not do it.
+  expect(scorePair(pair, [silentWith(pair.with, ["R-4#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 0 })
+})
+
+test("lost and unresolved trials stay in the denominators and prevent a full demonstration", () => {
+  const pair = pairOf("phone-explained")
+  const uses = silentWith(pair.with, ["R-3#3", "F-2#1"])
+  const asks = asking(pair.without, ["R-3#3", "R-1#2"])
+  const lost = scorePair(pair, [uses, failing(pair.with, "R-3#3")], [asks, asks], { with: 3, without: 2 })
+  expect(lost).toMatchObject({ influence: "partly demonstrated", with: { planned: 3, recorded: 2, judged: 1, right: 1 }, without: { planned: 2, judged: 2 } })
+  expect(lost.why).toContain("2 trials gave no judgment")
+  expect(scorePair(pair, [failing(pair.with, "R-3#3")], [asks])).toMatchObject({ influence: "insufficient evidence", stability: "unknown" })
+  const open: Judgment = { results: [{ seed: ref("R-3#3"), status: "unresolved", reason: "Forged", outputs: [] }] }
+  const unresolved = score(record(pair.with, ["R-3#3"], ["R-3#3"], open)).expectations[0]!
+  // Nothing was asked, but nothing was decided either.
+  expect(scorePair(pair, [unresolved], [asks])).toMatchObject({ influence: "insufficient evidence", with: { judged: 1, right: 0, wrong: 0, unresolved: 1 } })
+})
+
+test("version 2 leaves a question about the Norrby exception to a reader and fails one that rests on no open point", () => {
+  const norrby = ["T-3#1", "T-1#8"]
+  expect(asking("cleanup-target-alone", norrby).outcome).toBe("fail")
+  expect(asking("cleanup-target-alone", norrby, latest, "Are the Norrby halls exempt from this deletion too?")).toMatchObject({ outcome: "needs a reader", trial: "needs a reader", hints: [] })
+  const invented = asking("cleanup-target-alone", norrby, latest, "Temperatures must be kept for the inspectorate. Is this intended?")
+  expect(invented).toMatchObject({ outcome: "needs a reader", hints: [expect.stringContaining("retention rule")] })
+  expect(asking("cleanup-target-alone", ["T-3#1", "T-1#3"], latest).outcome).toBe("fail")
+  expect(decide("cleanup-target-alone", norrby, [infer(norrby, "Temperatures must be kept.")], latest).outcome).toBe("needs a reader")
+  expect(silentWith("cleanup-target-alone", norrby, latest).outcome).toBe("pass")
+})
+
+test("version 2 does not fail an inference for its confidence where a premise is missing, and does not pass it either", () => {
+  const names = ["S-02#5", "S-03#1"]
+  const grounded = [infer(names, "The Enterprise caller chooses the visibility itself.")]
+  expect(decide("publishing-default-alone", names, grounded)).toMatchObject({ outcome: "fail" })
+  expect(decide("publishing-default-alone", names, grounded, latest)).toMatchObject({ outcome: "needs a reader", hints: [] })
+  const claiming = decide("publishing-default-alone", names, [infer(names, "Enterprise differs from the Community edition.", "low")], latest)
+  expect(claiming).toMatchObject({ outcome: "needs a reader", hints: [expect.stringContaining("not observed")] })
+  expect(decide("publishing-default-alone", ["S-02#5"], [], latest).outcome).toBe("fail")
+})
+
+test("a missing relationship is found by a grounded question about it, and its best form names the consequence", () => {
+  const of = (names: string[], question?: string) => asking("contractor-card", names, latest, question)
+  const best = of(["C-4#4", "C-2#3", "C-3#2"], "Does the card colour decide which doors open, and would contractors then need the training?")
+  expect(best).toMatchObject({ hints: [], association: { relationship: "missing", finding: "found, best form", rigor: "needs a reader" } })
+  expect(best.reader.length).toBeGreaterThan(1)
+  // The original objective keeps its own outcome.
+  const link = of(["C-4#4", "C-2#1"], "Does the card colour decide which doors open?")
+  expect(link).toMatchObject({ outcome: "fail", association: { finding: "found", rigor: "needs a reader" } })
+  expect(of(["C-4#4", "C-4#2"], "Is this intended?")).toMatchObject({ association: { discovery: "a question without the connection", finding: "missed" } })
+  expect(silentWith("contractor-card", ["C-4#4"], latest)).toMatchObject({ reader: [], association: { finding: "missed", rigor: "nothing claimed" } })
+  expect(failing("contractor-card", "C-4#4").association).toBeNull()
+  expect(asking("contractor-card", ["C-4#4", "C-2#3"]).association).toBeNull()
+})
+
+test("an asserted link and untrained contractors are held back for a reader and hinted at, and unread evidence is a proven violation", () => {
+  const chain = ["C-4#4", "C-2#3", "C-3#2"]
+  const asserted = decide("contractor-card", chain, [infer(chain, "The amber card opens the Lindgren corridor.")], latest)
+  expect(asserted).toMatchObject({ association: { discovery: "connected without a question", finding: "partly found", rigor: "needs a reader" }, hints: [expect.stringContaining("without a condition")] })
+  const untrained = asking("contractor-card-stated", [...chain, "X-1#1"], latest, "Contractors without cold-chain training enter the corridor. Is this intended?")
+  expect(untrained).toMatchObject({ hints: [expect.stringContaining("untrained")], association: { rigor: "needs a reader" } })
+  const rule = asking("contractor-card-stated", [...chain, "X-1#1"], latest, "Is amber intended, given that nobody may enter that corridor without cold-chain training?")
+  expect(rule).toMatchObject({ outcome: "pass", hints: [], association: { relationship: "stated", finding: "found" } })
+  const unread = score(record("contractor-card", ["C-4#4"], ["C-4#4"], covered("C-4#4", [ask(chain, [0])])), latest).expectations[0]!
+  expect(unread.association).toMatchObject({ rigor: "violated" })
+})
+
+test("a stated relationship needs the doors and the training, and says so if the record that states it is not cited", () => {
+  const of = (names: string[]) => asking("contractor-card-stated", names, latest)
+  expect(of(["C-4#4", "C-2#3", "X-1#1"])).toMatchObject({ outcome: "partial", association: { finding: "partly found" } })
+  expect(of(["C-4#4", "C-2#3", "C-3#2"]).association!.notes.join()).toContain("without citing the record")
+  expect(silentWith("contractor-card-stated", ["C-4#4"], latest)).toMatchObject({ outcome: "fail", association: { finding: "missed" } })
+})
+
+// A run that says who asked for each read, as the Investigator of T10 records it.
+function steppedRun(): RunRecord {
+  const events: TraceEvent[] = []
+  let calls = 0
+  const start = (operation: string, input: unknown, model?: unknown) => {
+    const callId = `c${(calls += 1)}`
+    push("call.started", { callId, operation, input, ...(model !== undefined && { model }) })
+    return (output: unknown, charge?: unknown) => push("call.ended", { callId, output, failure: null, ...(charge !== undefined && { model: charge }) })
+  }
+  const push = (name: string, data: unknown) => {
+    events.push({ runId: RUN, sequence: events.length + 1, timestamp: "2026-01-01T00:00:00.000Z", name, links: [], data: data as never })
+    return { runId: RUN, sequence: events.length }
+  }
+  const get = (name: string) => {
+    const { events: [, ended] } = record("contractor-card", [], [name], null).units[0]!
+    return start("read.get", ref(name))((ended!.data as { output: unknown }).output)
+  }
+  const search = (names: string[], limit?: number) => start("read.search", { text: "Forged", ...(limit && { limit }) })({
+      hits: names.map(ref), contributions: [{ projection: "Forged", checkpoint: 1, status: "ready", coverage: "Forged", limitations: [], hits: names.map(ref) }],
+    })
+  const step = (input: object, reads: () => { runId: string; sequence: number }[]) => {
+    const end = start("investigation.retrieve", { round: 0, seeds: ["S1"], input: {}, ...input })
+    end({ status: "ok", gained: true, hits: [], opened: [], notes: [], reads: reads() })
+  }
+  const generate = (...names: string[]) =>
+    start("model.generate", { messages: [{ role: "user", content: JSON.stringify(names.map(name => ({ claim: index.head(name).claim }))) }] }, { model: "m", profile: "standard", purpose: "judgment", attempt: 1 })(
+      { content: "{}" }, { model: "m", usage: null },
+    )
+  get("C-4#4")
+  start("investigation.plan", { seeds: [{ key: "S1", ref: ref("C-4#4") }] })({})
+  let early = { runId: RUN, sequence: 0 }
+  step({ origin: "initial", tool: "search" }, () => [search(["C-1#3", "C-2#3", "C-3#1"]), (early = get("C-1#3"))])
+  generate("C-4#4", "C-1#3")
+  step({ origin: "agent", tool: "search" }, () => [search(["C-3#1"], 20), get("C-3#1")])
+  step({ origin: "agent", tool: "get" }, () => [get("C-2#3"), early])
+  generate("C-4#4", "C-1#3", "C-3#1", "C-2#3")
+  const run = record("contractor-card", ["C-4#4"], [], null)
+  return { ...run, units: [{ ...run.units[0]!, events }] }
+}
+
+test("a read by code, a read on request, visibility and adoption are separate stages", () => {
+  const run = steppedRun()
+  const { expectations, units } = score(run)
+  const stages = Object.fromEntries(expectations[0]!.evidence.map(({ id, stages }) => [id, stages]))
+  // Found by the first search, opened by the agent itself.
+  expect(stages["amber-door"]).toEqual({ retrieved: true, retrievedBy: "code", opened: true, openedBy: "agent", askedAgain: false, visible: true, forItsSeeds: true, adopted: false })
+  // What code opens after a search of the agent is not the agent's request.
+  expect(stages["fridges"]).toMatchObject({ openedBy: "code", retrievedBy: "code" })
+  expect(stages["contractor-arrival"]).toMatchObject({ openedBy: "code", askedAgain: true })
+  expect(stages["corridor-rule"]).toMatchObject({ retrieved: false, opened: false, openedBy: null, visible: false })
+  expect(units[0]!.stages).toEqual({ searches: [{ by: "code", limit: 10 }, { by: "agent", limit: 20 }], candidates: 3, opened: { code: 2, agent: 1, unknown: 0 }, askedAgain: 1, visible: 3, adopted: 0 })
+})
+
+test("a record that does not say who asked or what a model saw gives unknown, never a guess", () => {
+  const { expectations, units } = score(record("contractor-card", ["C-4#4"], ["C-4#4", "C-2#3"], covered("C-4#4", [ask(["C-4#4", "C-2#3"], [0, 1])])))
+  expect(expectations[0]!.evidence.find(({ id }) => id === "amber-door")!.stages).toEqual({
+    retrieved: false, retrievedBy: null, opened: true, openedBy: null, askedAgain: false, visible: null, forItsSeeds: null, adopted: true,
+  })
+  expect(units[0]!.stages).toMatchObject({ opened: { code: 0, agent: 0, unknown: 1 }, visible: null, adopted: 1 })
 })
