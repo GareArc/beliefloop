@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Implemented today** — the cognitive core, Providers, Memory, the Investigator, Runtime and Runner with model access, Trace, and the shared contracts. `bun run investigate:demo` runs a small scenario with the real model. Dream and the Board are still planned. Until the Board exists, the app starts and reports readiness but begins no investigation by itself.
+This repository is an internal Hackfest proof of concept. **Implemented today** — the cognitive core, Providers, Memory, the Investigator, Runtime and Runner with model access, Trace, and the shared contracts. `bun run investigate:demo` runs a small scenario with the real model. Dream and Interaction (Alerts and Conversation) are still planned. Until Interaction exists, the app starts and reports readiness but begins no investigation by itself.
 
 ## How it works
 

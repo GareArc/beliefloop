@@ -25,6 +25,7 @@ import {
   investigationHarness,
   keyOf,
   plan,
+  type RecordedCall,
   recordsIn,
   refs,
   seedAnswer,
@@ -354,6 +355,7 @@ describe("coverage and repair", () => {
     ["a question although the difference is explained", { comparison: "explained", evidence: ["B1"], questions: [{ about: "S1", ...ask(), evidence: ["B1"] }] }, "nothing is left to ask"],
     ["agreement without other evidence", { comparison: "consistent", evidence: ["S1"] }, "needs evidence besides the Seed itself"],
     ["a question because nothing was found", { questions: [{ about: "S1", ...ask(), evidence: ["S1"] }] }, "that no record exists is not a finding"],
+    ["an inference because nothing was found", { inferences: [inference(["S1", "B1"], { claim: "No rule governs the job" })] }, "that no record exists is not a finding"],
     ["an inference that only restates the Seed", { comparison: "different", inferences: [inference(["S1"])] }, "must rest on more than the Seed itself"],
     ["a notification that rests on the Seed alone", { comparison: "different", questions: [{ about: "S1", ...ask({ delivery: "notify" }), evidence: ["S1"] }] }, "a notification must rest on more"],
     ["a question about something it was never shown", { comparison: "different", questions: [{ about: "B99", ...ask(), evidence: ["S1", "B1"] }] }, "B99 is no evidence you were shown"],
@@ -362,6 +364,23 @@ describe("coverage and repair", () => {
     const run = await harness.investigate([job], [plan(), answers(seedAnswer("S1", fields)), answers(seedAnswer("S1"))])
     expect(outcomeOf(run).input.repaired.S1.join("; ")).toContain(problem)
     expect(run.results).toMatchObject([{ status: "covered", outputs: [] }])
+  })
+
+  test("an ambiguity that opened records show may be asked about, although no record decides it", async () => {
+    const run = await harness.investigate([job], [
+      plan(),
+      answering(messages => [
+        seedAnswer("S1", {
+          comparison: "insufficient",
+          rationale: "Two periods are recorded and neither names this job",
+          questions: [{ about: "S1", ...ask({ question: "Is the nightly export one for the auditors?" }), evidence: [keyOf(messages, RULE), keyOf(messages, EXCEPTION)] }],
+        }),
+      ]),
+    ])
+    expect(outcomeOf(run).input.repaired).toBeNull()
+    const [result] = run.results
+    expect(result).toMatchObject({ status: "covered", outputs: [{ type: "review", intent: { target: { ref: job } }, basis: { premise_refs: [rule, exception] } }] })
+    expect(result!.outputs[0]!.reads).toHaveLength(3)
   })
 
   test("a citation that a decision does not need is left out and named, not repaired", async () => {
@@ -689,4 +708,47 @@ test("the trace alone tells how each piece of evidence was used, what limited th
   expect(steps.map(step => step.input.origin)).toEqual(["initial", "plan", "agent"])
   expect(steps[2]).toMatchObject({ input: { tool: "search", seeds: ["S1"], input: { text: "banner", limit: 3 } }, output: { status: "ok", hits: [login], gained: true } })
   for (const { output } of steps) for (const { sequence } of output.reads) expect(run.events[sequence]!.name).toBe("call.ended")
+})
+
+// Reads the stages of one Seed's evidence from the trace alone, as "Evidence stages" in docs/architecture.md describes.
+function stagesOf({ calls }: { calls: RecordedCall[] }, seed: string) {
+  const steps = calls.filter(({ operation, input }) => operation === RETRIEVE && input.seeds.includes(seed))
+  const isRequested = ({ input }: RecordedCall) => input.origin === "agent" && !input.capability && ["get", "read_source"].includes(input.tool)
+  const met = calls.find(({ operation }) => operation === OUTCOME)!.output.seeds.find(({ key }: any) => key === seed).evidence as any[]
+  return met.map(({ key, belief, source, use }) => {
+    const found = belief && steps.find(({ output }) => refs(output.hits).includes(refs([belief])[0]!))
+    const openings = steps.filter(({ output }) => output.opened.includes(key))
+    return {
+      record: belief ?? source,
+      retrieved: found?.input.origin ?? null,
+      opened: openings[0] ? (isRequested(openings[0]) ? "by the agent" : "automatically") : "no",
+      requested: openings.some(isRequested),
+      adopted: use === "adopted",
+    }
+  })
+}
+
+test("the trace alone tells apart what was retrieved, opened by code, opened by the agent and adopted", async () => {
+  const notes = await admitLines(harness.core, "many", Array.from({ length: 9 }, (_, index) => ({ claim: `Banner note ${index + 1}` })))
+  const run = await harness.investigate([job], [
+    plan(),
+    calling(["search", { seeds: ["S1"], input: { text: "banner note" } }]),
+    // B1 and B2 were opened for the Seed's own words, B3 to B7 are the best hits of the search and B8 is the next one.
+    calling(["get", { seeds: ["S1"], input: { keys: ["B1", "B2", "B8"] } }], ["read_source", { seeds: ["S1"], input: { source: "D2", lines: "L1" } }]),
+    answering(messages => [seedAnswer("S1", { comparison: "explained", evidence: [keyOf(messages, EXCEPTION), "F1"] })]),
+  ])
+  const stages = stagesOf(run, "S1")
+  const of = (ref: BeliefRef) => stages.find(({ record }) => "belief_id" in record && refs([record])[0] === refs([ref])[0])
+  // Code had opened both before the agent asked for them, so its request opened neither.
+  expect(of(exception)).toMatchObject({ retrieved: "initial", opened: "automatically", requested: true, adopted: true })
+  expect(of(rule)).toMatchObject({ retrieved: "initial", opened: "automatically", requested: true, adopted: false })
+  // The agent asked for the search. Code opened its best hits, and the agent one more.
+  const found = stages.filter(({ record }) => "belief_id" in record && refs(notes).includes(refs([record])[0]!))
+  expect(found.every(({ retrieved }) => retrieved === "agent")).toBe(true)
+  expect(found.map(({ opened, requested }) => [opened, requested])).toEqual([
+    ...Array(5).fill(["automatically", false]),
+    ["by the agent", true],
+    ...Array(3).fill(["no", false]),
+  ])
+  expect(stages.find(({ record }) => "source_id" in record)).toMatchObject({ retrieved: null, opened: "by the agent", adopted: true })
 })

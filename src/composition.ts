@@ -67,7 +67,8 @@ export const DEFAULT_SETTINGS: Settings = {
     tokensForManySeeds: 60_000,
     modelCalls: 10,
     timeoutMs: 180_000,
-    projectionWaitMs: 5_000,
+    // Ends as soon as the index is there. Leaves room for loading the local embedding model in the first sync.
+    projectionWaitMs: 15_000,
   },
   concurrentRuns: 3,
   attempts: 3,

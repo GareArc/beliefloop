@@ -14,10 +14,12 @@ import {
   type OutputPosition,
   ReadStatus,
   type ReviewDesk,
+  type ReviewPublication,
 } from "../../contracts"
 import { type Application, compose, type CognitiveServices, DEFAULT_SETTINGS, type Platform, type Settings } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createInvestigator, OUTCOME } from "../../src/modules/investigation"
+import { ControlledClock } from "../clock"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitLines, ask, callsIn, inference, keyOf, seedAnswer } from "../investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
@@ -47,9 +49,16 @@ afterEach(async () => {
   ends = []
 })
 
-type Options = { encoder?: EmbeddingModel; limits?: Partial<Settings["limits"]>; bind?: (platform: Platform) => Partial<CognitiveServices> }
+type Options = {
+  encoder?: EmbeddingModel
+  limits?: Partial<Settings["limits"]>
+  bind?: (platform: Platform) => Partial<CognitiveServices>
+  // With a clock that the test moves, the application runs with its default settings.
+  clock?: ControlledClock
+}
 
-async function start({ encoder = encoderA(), limits = {}, bind = () => ({}) }: Options = {}) {
+async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clock }: Options = {}) {
+  const fast = { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, projectionSyncMs: 20, limits: { ...DEFAULT_SETTINGS.limits, ...limits } }
   const database = await createEmptyDatabase()
   const desk = new RecordingReviewDesk()
   const logged: { event: string; fields: Record<string, unknown> }[] = []
@@ -57,7 +66,8 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}) }: O
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     {
       log: (event, fields = {}) => void logged.push({ event, fields }),
-      settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, projectionSyncMs: 20, limits: { ...DEFAULT_SETTINGS.limits, ...limits } },
+      clock,
+      settings: clock ? DEFAULT_SETTINGS : fast,
       modelConfig: simulatedModels(vendor.url),
       encoder,
       bindServices: platform => ({ desk, ...bind(platform) }),
@@ -204,16 +214,21 @@ test("an attempt that ends after its judgment was recorded is finished without a
   expect(runs.map(calls => calls.some(({ operation }) => operation === OUTCOME)).filter(Boolean)).toHaveLength(1)
 })
 
-test("an attempt that ends after its commit publishes the same questions once and commits nothing more", async () => {
-  let publications = 0
+test.each([
+  ["before the desk had it", false],
+  ["after the desk had it, so that only its answer was lost", true],
+])("a publication that fails %s is repeated exactly: the same questions once, and nothing committed twice", async (_, arrived) => {
+  const publications: ReviewPublication[] = []
   const inner = new RecordingReviewDesk()
   const desk: ReviewDesk = {
     get: id => inner.get(id),
     findByOperation: id => inner.findByOperation(id),
     async publish(publication) {
-      publications += 1
-      if (publications === 1) throw new OperationError(OperationErrorCode.Unavailable, "Simulated outage of the desk")
-      return inner.publish(publication)
+      publications.push(publication)
+      const isFirst = publications.length === 1
+      const reviews = isFirst && !arrived ? [] : await inner.publish(publication)
+      if (isFirst) throw new OperationError(OperationErrorCode.Unavailable, "Simulated outage of the desk")
+      return reviews
     },
   }
   const { app, drain } = await start({ bind: () => ({ desk }) })
@@ -227,7 +242,9 @@ test("an attempt that ends after its commit publishes the same questions once an
   ]))
   const asked = vendor.received.length
   expect(await drain()).toMatchObject({ completed: 1, failed: 0, pending: 0 })
-  expect(publications).toBe(2)
+  expect(publications).toHaveLength(2)
+  // Same operation, judgment and commit, which is all that a desk needs to recognize the retry.
+  expect(publications[1]).toEqual(publications[0]!)
   expect(vendor.received.length - asked).toBe(2)
   expect(await heads(app)).toHaveLength(1)
   const { commit } = (await app.core.read({ after: 0, limit: 10 })).at(-1)!
@@ -252,6 +269,76 @@ test("investigate and drain synchronize the index before they wait for it", asyn
   expect(await drain()).toMatchObject({ completed: 1, failed: 0 })
   const [dispatched] = await runsOf("investigate-3-1")
   expect(progress(dispatched)).toMatchObject({ checkpoint: 3, status: "ready" })
+})
+
+// Moves the time by one poll of the wait after another, until the run ends or `ms` have passed. Each poll is a real read
+// of the index.
+const POLL_MS = 25
+async function passTime(clock: ControlledClock, run: Promise<void>, ms = Infinity) {
+  const until = clock.now().getTime() + ms
+  let isOver = false
+  const end = run.catch(() => {}).then(() => void (isOver = true))
+  while (!isOver && clock.now().getTime() < until) {
+    await Promise.race([end, clock.untilWaitingFor(POLL_MS)])
+    if (clock.isWaitingFor(POLL_MS)) clock.advance(POLL_MS)
+  }
+}
+const waitOf = (calls: ReturnType<typeof callsIn>) => calls.find(({ operation }) => operation === "projection.wait")!
+
+test("by default, an index that is ready only after more than five seconds is still used", async () => {
+  const clock = new ControlledClock()
+  const encoder = new ControlledEncoder(encoderA())
+  const { app, investigate, runsOf, logged } = await start({ encoder, clock })
+  const { seeds } = await arrange(app)
+  encoder.hold()
+  vendor.reply(planned, finding)
+  const begun = clock.now().getTime()
+  const run = investigate("manual-8", [seeds[0]])
+  await passTime(clock, run, 6_000)
+  encoder.open()
+  // The time stands still until the sync that the wait started has built the index.
+  while (!logged.some(({ event }) => event === "projection_synced")) await Bun.sleep(1)
+  await passTime(clock, run)
+  await run
+  const [calls] = await runsOf("manual-8")
+  expect(waitOf(calls!)).toMatchObject({ input: { waitMs: 15_000 }, output: [{ checkpoint: 2, status: "ready" }, {}] })
+  expect(clock.now().getTime() - begun).toBeLessThan(15_000)
+  // The question rests on the rule, which only the search could find.
+  expect(await heads(app)).toHaveLength(1)
+})
+
+test("by default, an index that stays behind is waited for once, tried a bounded number of times and reported as it is", async () => {
+  const clock = new ControlledClock()
+  const encoder = new ControlledEncoder(encoderA())
+  let failures = 0
+  const counting: EmbeddingModel = {
+    space: encoder.space,
+    embed: (texts, scope) => encoder.embed(texts, scope).catch(error => ((failures += 1), Promise.reject(error))),
+  }
+  const { app, investigate, judgmentOf, runsOf } = await start({ encoder: counting, clock })
+  await arrange(app)
+  await app.memory.sync.catchUp()
+  encoder.failOn = /unreadable/
+  const [seed] = (await admitLines(app.core, "late", [{ claim: "Monthly job keeps export files" }, { claim: "An unreadable line" }])) as [BeliefRef]
+  vendor.reply(planned, nothing)
+  const begun = clock.now().getTime()
+  const run = investigate("manual-9", [seed])
+  await passTime(clock, run)
+  await run
+  expect(clock.now().getTime() - begun).toBe(15_000)
+  const [calls] = await runsOf("manual-9")
+  expect(calls!.filter(({ operation }) => operation === "projection.wait")).toHaveLength(1)
+  expect(waitOf(calls!)).toMatchObject({ input: { minWatermark: 3, waitMs: 15_000 }, output: [{ checkpoint: 2, status: "ready" }, {}] })
+  const [seen] = calls!.find(({ operation }) => operation === OUTCOME)!.output.seeds
+  expect(seen.limitations).toContain("The Belief Space has commits after 2 that this index does not cover yet.")
+  expect(await judgmentOf("manual-9")).toMatchObject({ results: [{ seed, status: "covered", outputs: [] }] })
+  // At most one try at the start and one per interval, and none after the wait.
+  expect(failures).toBeGreaterThan(0)
+  expect(failures).toBeLessThanOrEqual(1 + 15_000 / DEFAULT_SETTINGS.projectionSyncMs)
+  const tried = failures
+  clock.advance(60_000)
+  await Bun.sleep(50)
+  expect(failures).toBe(tried)
 })
 
 test("an index that cannot be synchronized is logged and leaves an honest result, not a failure", async () => {
