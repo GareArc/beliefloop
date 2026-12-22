@@ -8,7 +8,7 @@ Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). R
 
 ## POC engineering priorities
 
-- Start with the smallest working path from a real signal to a grounded question, a human answer and a later judgment that uses it. Protect evidence links, exact revisions, role boundaries, idempotent recovery and the agreed acceptance criteria.
+- Start with the smallest working path from a real signal to a grounded question, confirmed human feedback and a later judgment that uses it. Protect evidence links, exact revisions, role boundaries, idempotent recovery and the agreed acceptance criteria.
 - Keep roles replaceable through existing ports. Before adding a field, service or coordination mechanism, identify the concrete failure it prevents in that path. Prefer a local fix and a focused regression test.
 - **Deterministic construction.** Let code derive identifiers, locators, exact excerpts and fixed metadata from inputs and validated selections wherever possible. Use models for interpretation, selection, inference and judgment. Verify that references resolve and distinguish that check from whether the evidence supports the claim.
 - **End-to-end first, evidence-driven optimization.** Get the complete feedback loop running before tuning individual modules. Use end-to-end evaluations and traces to identify which failures most affect the outcome. Optimize those first and compare against the same baseline. Fix correctness, contract and integration blockers as they arise.
@@ -30,7 +30,7 @@ Read only what the task needs, in this order.
 | [contracts/](contracts/index.ts) | Executable shared contracts: the only definition of every shared shape and port. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 
-Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, board/feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
+Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, Alerts, Conversation, feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
 
 If you are new here, you should be able to answer the five questions in product design §12 before designing anything.
 
