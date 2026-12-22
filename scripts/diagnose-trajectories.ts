@@ -1,7 +1,7 @@
 // Writes reconstructions (the output of diagnose-indirect.ts) as chronological Markdown. Holds fixture names, queries and
 // the recorded answers of the Investigator. Holds no reasoning text and no provider response.
 //   bun scripts/diagnose-trajectories.ts <title> <reconstructions.json>
-import type { Reconstruction } from "../evals/investigator/diagnostics/trace"
+import type { Reconstruction } from "./diagnostics/trace"
 
 type Named = Reconstruction & { file: string; experiment: string | null; chain: { focal: string; link: string; rule: string } }
 const [title, path] = Bun.argv.slice(2)

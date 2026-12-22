@@ -1,4 +1,4 @@
-// Controlled experiments on indirect findings. Production code is only wrapped (evals/investigator/diagnostics/harness.ts).
+// Controlled experiments on indirect findings. Production code is only wrapped (scripts/diagnostics/harness.ts).
 //
 //   bun scripts/diagnose-run.ts freeze                        REAL MODEL. Admits diagnostics/inputs.json once, writes diagnostics/corpus.json
 //   bun scripts/diagnose-run.ts probe                         Experiments A and B. Local embeddings, no generation. Prints JSON
@@ -11,9 +11,9 @@ import {
   ActorKind, AdmissionStatus, type BeliefRef, beliefKey, type CognitiveRead, type EmbeddingModel, type Investigator, type JsonValue,
   OperationError, ReadStatus, type TraceEvent,
 } from "../contracts"
-import { AMBER } from "../evals/investigator/diagnostics/chains"
-import { materialOf } from "../evals/investigator/diagnostics/material"
-import { type Injection, surround, type Variant } from "../evals/investigator/diagnostics/harness"
+import { AMBER } from "./diagnostics/chains"
+import { materialOf } from "./diagnostics/material"
+import { type Injection, surround, type Variant } from "./diagnostics/harness"
 import { CorpusIndex, type FrozenCorpus, type FrozenHead, heldOutProblem, type RunRecord, type Scenario } from "../evals/investigator/evaluation"
 import { type Application, compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"

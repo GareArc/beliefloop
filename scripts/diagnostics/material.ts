@@ -1,6 +1,6 @@
-import { type FrozenCorpus, type FrozenHead, loadScenarios, type Scenario } from "../evaluation"
+import { type FrozenCorpus, type FrozenHead, loadScenarios, type Scenario } from "../../evals/investigator/evaluation"
 
-const HOME = new URL("../", import.meta.url).pathname
+const HOME = new URL("../../evals/investigator/", import.meta.url).pathname
 const load = async <T>(path: string) => (await Bun.file(path).json()) as T
 
 type Added = { known: string[]; incoming: string[] }

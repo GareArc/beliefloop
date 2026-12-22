@@ -1,7 +1,7 @@
 // Diagnostic variants of the Investigator's surroundings. Production code is not changed: a variant wraps the ports that
 // the Investigator is given, so that one thing differs and everything else is the production Harness.
-import { type BeliefRef, beliefKey, type CognitiveRead, type ModelGateway, ModelPurpose } from "../../../contracts"
-import { INSTRUCTIONS, PLAN_INSTRUCTIONS } from "../../../src/modules/investigation/prompts"
+import { type BeliefRef, beliefKey, type CognitiveRead, type ModelGateway, ModelPurpose } from "../../contracts"
+import { INSTRUCTIONS, PLAN_INSTRUCTIONS } from "../../src/modules/investigation/prompts"
 
 // E1. Generic, additive guidance: no sentence of the production instructions is removed or reworded. It names no fixture,
 // no evidence, no optional capability and no call order.

@@ -2,9 +2,9 @@
 //   bun scripts/diagnose-summary.ts <run.json>...         Prints JSON
 import { basename } from "node:path"
 import { type TraceEvent, TraceEventName } from "../contracts"
-import { chainOf } from "../evals/investigator/diagnostics/chains"
-import { materialOf } from "../evals/investigator/diagnostics/material"
-import { reconstruct } from "../evals/investigator/diagnostics/trace"
+import { chainOf } from "./diagnostics/chains"
+import { materialOf } from "./diagnostics/material"
+import { reconstruct } from "./diagnostics/trace"
 import { CorpusIndex, loadLabels, type RunRecord, scoreRun } from "../evals/investigator/evaluation"
 
 // Generation only. The local embedding model reports no tokens.

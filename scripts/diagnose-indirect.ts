@@ -1,9 +1,9 @@
 // Reconstructs recorded runs from their run files. Calls no model and no database.
 //   bun scripts/diagnose-indirect.ts <run.json>...        Prints JSON, one reconstruction per run that has a known chain
 import { basename } from "node:path"
-import { chainOf } from "../evals/investigator/diagnostics/chains"
-import { materialOf } from "../evals/investigator/diagnostics/material"
-import { reconstruct } from "../evals/investigator/diagnostics/trace"
+import { chainOf } from "./diagnostics/chains"
+import { materialOf } from "./diagnostics/material"
+import { reconstruct } from "./diagnostics/trace"
 import type { RunRecord } from "../evals/investigator/evaluation"
 
 const all = []

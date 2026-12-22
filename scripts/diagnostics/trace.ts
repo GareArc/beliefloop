@@ -1,8 +1,8 @@
 // Reconstructs what one recorded investigation observably did about one chain of evidence. It reads only recorded actions
 // (requests, tool calls, results, the Judgment) and never the reasoning of a model. What a request held is checked in the
 // recorded request itself, so "visible" is not inferred from "opened".
-import type { TraceEvent } from "../../../contracts"
-import { CorpusIndex, type FrozenCorpus, type RunRecord } from "../evaluation"
+import type { TraceEvent } from "../../contracts"
+import { CorpusIndex, type FrozenCorpus, type RunRecord } from "../../evals/investigator/evaluation"
 
 export type Chain = { focal: string; link: string; rule: string; context: string[]; hop: RegExp }
 
