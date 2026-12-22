@@ -135,7 +135,7 @@ The structure proves which records are cited and whether they were read. What a 
 ## Limits of this evaluation
 
 - Twenty small scenarios, 22 in version 2, with 9 to 72 Beliefs. A pass rate here is not an accuracy, and a repeat measures variation of the model, not more cases.
-- An agent wrote the inputs and the labels. No reviewer has confirmed them. Some labels are debatable, above all `uncertain`: a reasoned no-finding can be as honest as an unresolved seed.
+- An agent wrote the inputs and the labels. The project owner accepted them as provisional for the POC, with the corrections of version 2. Some labels are debatable, above all `uncertain`: a reasoned no-finding can be as honest as an unresolved seed.
 - One extraction per capture. Errors of the Providers are part of the corpus.
 - Citing a whole capture counts as adopting every Belief that cites it.
 - The statements enter as Teaches. Whether a feedback submission reaches a later judgment belongs to T11 and Gate 3.
