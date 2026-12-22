@@ -46,8 +46,13 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
       log: () => {},
       settings,
       encoder: encoderA(),
-      // M3's monitor is the default. The Investigator and the Review Desk are test doubles.
-      bindServices: () => ({ desk: new RecordingReviewDesk() as ReviewDesk, investigator: searchingInvestigator }),
+      // M3's own wait without the sync that the application starts beside it, so that the index really stays behind. The
+      // Investigator and the Review Desk are test doubles.
+      bindServices: ({ memory }) => ({
+        desk: new RecordingReviewDesk() as ReviewDesk,
+        monitor: memory.read,
+        investigator: searchingInvestigator,
+      }),
     },
   )
   await commitUntil(app.core, 99)

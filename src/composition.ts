@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url"
 import {
+  ActorKind,
   type BeliefRef,
   type CanonicalReader,
   type CommitFeed,
@@ -23,6 +24,7 @@ import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from ".
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createInvestigator } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
 import { createTraceReader, createTraceRecorder } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
@@ -33,7 +35,7 @@ import { createInvestigation, type InvestigationLimits } from "./runtime/investi
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
-import { type Clock, systemClock, within } from "./shared/clock"
+import { type Clock, pause, systemClock, within } from "./shared/clock"
 import type { Config } from "./shared/config"
 import type { Log } from "./shared/log"
 
@@ -61,9 +63,9 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   batch: { seeds: 100, maxAgeMs: 30_000, unitSize: 10 },
   limits: {
-    tokensForOneSeed: 5_000,
-    tokensForManySeeds: 15_000,
-    modelCalls: 7,
+    tokensForOneSeed: 60_000,
+    tokensForManySeeds: 60_000,
+    modelCalls: 10,
     timeoutMs: 180_000,
     projectionWaitMs: 5_000,
   },
@@ -93,13 +95,14 @@ export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 // `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.
 export type Platform = { clock: Clock; core: CognitiveCore; models: Models; memory: Memory }
 
-// What the application still needs from M4 and M6 before it can investigate.
+// What the application still needs from M6 before it can investigate, and what a test can replace.
 export type CognitiveServices = {
   desk: ReviewDesk
-  // The monitor of M3 unless a test binds another one.
+  // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
   monitor?: ProjectionMonitor
-  // It records a judgment and stops. Runtime commits and publishes it, so it needs no Lifecycle or Review Desk.
-  investigator: Investigator
+  // M4 unless another one is bound. It records a judgment and stops. Runtime commits and publishes it, so it needs no
+  // Lifecycle or Review Desk.
+  investigator?: Investigator
 }
 
 export type CompositionOptions = {
@@ -136,7 +139,7 @@ export type Application = Platform & {
   readiness(): Promise<Readiness>
   // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
   projections: PeriodicTrigger
-  // Null while no Investigator is bound. Evidence then waits in the feed, and nothing is lost.
+  // Null while no Review Desk is bound. Evidence then waits in the feed, and nothing is lost.
   investigations: Investigations | null
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
@@ -172,7 +175,24 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const platform: Platform = { clock, core, models, memory }
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
-  function connect({ desk, monitor = memory.read, investigator }: CognitiveServices): Investigations {
+  // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
+  // wait stays the one bounded wait of M3: it ends when the index is there or when its time is up, whatever the sync does.
+  const syncingMonitor: ProjectionMonitor = {
+    async waitFor(watermark, timeoutMs, signal) {
+      const waited = new AbortController()
+      void projections.syncUntil(waited.signal)
+      try {
+        return await memory.read.waitFor(watermark, timeoutMs, signal)
+      } finally {
+        waited.abort()
+      }
+    },
+  }
+
+  function connect(services: CognitiveServices): Investigations {
+    const { desk, monitor = syncingMonitor } = services
+    const investigator =
+      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
     const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -276,6 +296,7 @@ function maintainProjections(
   { projectionSyncMs, clusterMs }: Settings,
 ) {
   let stopping = new AbortController()
+  let running: Promise<void> | null = null
   let clusteredAt = -Infinity
   let failing: string | null = null
   let clusterFailing: string | null = null
@@ -304,9 +325,28 @@ function maintainProjections(
       clusterFailing = code
     }
   }
-  const trigger = createPeriodicTrigger(clock, projectionSyncMs, tick)
+  // The timer and an investigation can both ask for a sync. One at a time is enough for the process.
+  const sync = () => {
+    if (stopping.signal.aborted) return Promise.resolve()
+    running ??= tick().finally(() => {
+      running = null
+    })
+    return running
+  }
+  const trigger = createPeriodicTrigger(clock, projectionSyncMs, sync)
   let callOff = () => {}
   return {
+    // Syncs at once and again after every interval until `done` aborts, so that one failure does not leave a waiting run
+    // without an index. A sync that is already running may have read the Commit Log too early, so another one follows it.
+    // One that still runs at the end goes on, and later reads use what it brings. It never rejects: a failure is logged
+    // like that of any other tick.
+    async syncUntil(done: AbortSignal): Promise<void> {
+      await running
+      while (!done.aborted && !stopping.signal.aborted) {
+        await sync()
+        await pause(clock, projectionSyncMs, done)
+      }
+    },
     // The first tick comes one interval after the start, so a process that is stopped at once has nothing to settle.
     start() {
       stopping = new AbortController()
@@ -316,6 +356,7 @@ function maintainProjections(
       callOff()
       stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
       await trigger.stop()
+      await running
     },
   }
 }
