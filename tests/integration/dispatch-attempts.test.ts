@@ -79,8 +79,8 @@ test("a retry waits for its delay and spends only what is left, whatever the con
   expect(await drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
   expect(clock.now().getTime() - begun).toBeGreaterThanOrEqual(settings.retryDelayMs)
   expect(budgets(await second.runsOf(waiting!.taskId))).toEqual([
-    { maxTokens: 5_000, maxModelCalls: 7, timeoutMs: 180_000 },
-    { maxTokens: 4_985, maxModelCalls: 6, timeoutMs: 1_234 },
+    { maxTokens: 60_000, maxModelCalls: 10, timeoutMs: 180_000 },
+    { maxTokens: 59_985, maxModelCalls: 9, timeoutMs: 1_234 },
   ])
   expect(await second.tasks()).toMatchObject([{ state: "completed", attempts: 2, failure: null }])
 })

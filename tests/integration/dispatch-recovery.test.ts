@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { createsOf, type Investigator, MutationStatus, ReadStatus, type ReviewPublication } from "../../contracts"
+import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { DispatchState, type Settlement } from "../../src/runtime/dispatch-store"
 import { ControlledClock } from "../clock"
@@ -12,6 +13,7 @@ import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
 import { Cut, startProxy } from "./proxy"
 import { spawnApp } from "./support"
 
+const ONE_CALL_SPENT = DEFAULT_SETTINGS.limits.modelCalls - 1
 const DOCKER_GRACE_SECONDS = 20
 setDefaultTimeout(15_000)
 
@@ -235,11 +237,11 @@ describe("a commit whose answer was lost", () => {
   }
 
   test("does not lead to a second inference of a decision", async () => {
-    expect(await afterLosing("recordJudgment")).toEqual({ sentFirst: 1, sent: 1, callsLeft: 6 })
+    expect(await afterLosing("recordJudgment")).toEqual({ sentFirst: 1, sent: 1, callsLeft: ONE_CALL_SPENT })
   })
 
   test("sends no model call, and counts it as spent", async () => {
-    expect(await afterLosing("record")).toEqual({ sentFirst: 0, sent: 1, callsLeft: 6 })
+    expect(await afterLosing("record")).toEqual({ sentFirst: 0, sent: 1, callsLeft: ONE_CALL_SPENT })
   })
 })
 
@@ -370,7 +372,7 @@ describe("a process", () => {
     expect(await observer.tasks()).toMatchObject([{ state: "completed", attempts: 1 }])
     expect(requests() - before).toBe(2)
     const [, second] = await observer.runsOf("task-1")
-    expect((second![0]!.data as any).invocation.budget.maxModelCalls).toBe(6)
+    expect((second![0]!.data as any).invocation.budget.maxModelCalls).toBe(ONE_CALL_SPENT)
   }, 30_000)
 
   test("that dies in every attempt ends with a failed task instead of a loop", async () => {
