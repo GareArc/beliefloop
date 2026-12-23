@@ -54,7 +54,7 @@ test.each([
   ["src/modules/investigator/prompt.ts", `import { loadExpectations } from "../../../evals/expectations"`],
   ["tests/doubles/model.ts", `import { loadExpectations } from "../../evals/expectations"`],
   ["tests/doubles/model.ts", `export * from "../../src/infrastructure/models/gateway"`],
-  ["web/src/features/alerts/alerts-page.tsx", `import { createMemory } from "../../../../src/modules/memory"`],
+  ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
 ])("flags %s: %s", (file, statement) => {
   expect(violations(file, statement)).toHaveLength(1)
 })
@@ -64,8 +64,8 @@ test.each([
   ["src/modules/memory/search.ts", `import { rank } from "./ranking/fuse"`],
   ["src/modules/memory/search.ts", `import { createBeliefs } from "../belief"`],
   ["src/infrastructure/postgres/beliefs.ts", `import { sql } from "drizzle-orm"`],
-  ["web/src/router.tsx", `import { ReviewDelivery } from "@contracts"`],
-  ["web/src/router.tsx", `import { AlertsPage } from "@/features/alerts/alerts-page"`],
+  ["web/src/router.tsx", `import { Belief } from "@contracts"`],
+  ["web/src/router.tsx", `import { cn } from "@/lib/utils"`],
 ])("allows %s: %s", (file, statement) => {
   expect(violations(file, statement)).toEqual([])
 })
