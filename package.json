@@ -5,11 +5,14 @@
   "packageManager": "bun@1.3.11",
   "scripts": {
     "start": "bun src/main.ts",
+    "dev:web": "vite --config web/vite.config.ts",
     "ingest": "bun scripts/ingestion.ts",
     "eval:ingestion": "bun scripts/eval-ingestion.ts",
     "eval:provider-dify": "bun scripts/eval-provider-dify.ts",
-    "build": "bun build src/main.ts --target=bun --packages=external --outdir=dist",
-    "typecheck": "tsc --noEmit",
+    "build:server": "bun build src/main.ts --target=bun --packages=external --outdir=dist",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build": "bun run build:server && bun run build:web",
+    "typecheck": "tsc --noEmit && tsc --project web/tsconfig.json --noEmit",
     "test": "bun test tests/unit tests/contract",
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
     "db:generate": "drizzle-kit generate",
@@ -33,8 +36,24 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-router": "1.171.0",
     "@types/bun": "1.3.11",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "drizzle-kit": "0.31.11",
-    "typescript": "7.1.2"
+    "lucide-react": "1.96.0",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "zustand": "5.1.1"
   }
 }

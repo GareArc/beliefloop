@@ -63,6 +63,7 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 |---|---|
 | `docker compose up --build --wait` | Starts PostgreSQL and the app, which creates and migrates its Core and Memory databases. Returns once `http://127.0.0.1:3000/readyz` reports both ready. |
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` (`DATABASE_URL` for Core, required `MEMORY_DATABASE_URL` for Memory) and start `docker compose up -d --wait db` first. |
+| `bun run dev:web` | Runs the React/Vite workbench dev server on `127.0.0.1:5173`, proxying `/readyz`, `/api` and `/events` to `127.0.0.1:3000`. |
 | `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Review Desk is bound. |
 | `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
 | `bun run ingest <text\|pull-request\|teach> …` | Admits one authorized signal through its Provider with the real generation model. Needs `DATABASE_URL` and its key. See [scripts/ingestion.ts](scripts/ingestion.ts). |
