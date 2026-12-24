@@ -1,8 +1,9 @@
 // Turns recorded runs into Markdown: a summary, a review sheet for a person and one readable trajectory per run. Labels
 // appear in the summary and the sheet only. Model answers are never printed: a trajectory shows the calls, what the reads
 // returned by name, and the recorded Judgment.
-import { type Basis, evidenceOf, JudgmentRecord, type JudgmentOutput, OutputType, SeedStatus, type TraceEvent, TraceEventName } from "../contracts"
+import { type Basis, evidenceOf, type JudgmentOutput, OutputType, SeedStatus, type TraceEvent, TraceEventName } from "../contracts"
 import {
+  Absence,
   callsOf,
   candidatesIn,
   adoptedIn,
@@ -16,6 +17,7 @@ import {
   type FrozenCorpus,
   type Labels,
   Outcome,
+  parseJudgment,
   type RecordedCall,
   type ReadBudget,
   readsOf,
@@ -28,8 +30,9 @@ import {
 import { Influence, scorePair, type Trials } from "./eval-investigator-pairs"
 import { breakDownUsage, type UsageCounter } from "../src/modules/trace"
 
-// `discovery` and `rigor` are for a change with an association objective only.
-export type Verdicts = Record<string, { verdict: string; note?: string; discovery?: string; rigor?: string }>
+// `discovery` and `rigor` are for a change with an association objective only. `absence` says whether the text claims that
+// something does not exist or is not recorded, and whether its evidence carries that.
+export type Verdicts = Record<string, { verdict: string; note?: string; discovery?: string; rigor?: string; absence?: string }>
 // What a batch set out to run, written before its first run.
 export type Plan = Omit<RunRecord, "captures" | "refs" | "baselines" | "units" | "moved">[]
 
@@ -59,18 +62,18 @@ export function report(everything: RunRecord[], corpus: FrozenCorpus, labels: La
   const codes = new Map([...new Set([...records, ...plan].map(settingsOf))].sort().map((settings, position) => [settings, `C${position + 1}`]))
   const scored: Scored[] = records.map(record => ({ record, score: scoreRun(record, corpus, labels), group: codes.get(settingsOf(record))! }))
   const known = new Map(scored.flatMap(({ record, score }) => score.expectations.map(({ topic, association }) => [keyOf(record, topic), association !== null] as const)))
-  for (const [key, { verdict, discovery = "", rigor = "" }] of Object.entries(verdicts)) {
+  for (const [key, { verdict, discovery = "", rigor = "", absence = "" }] of Object.entries(verdicts)) {
     if (!known.has(key)) throw new Error(`A verdict names no run: ${key}`)
     if (!["", "correct", "partly", "incorrect"].includes(verdict)) throw new Error(`${key}: the verdict must be correct, partly or incorrect`)
     if (!["", "found", "partly", "missed"].includes(discovery)) throw new Error(`${key}: discovery must be found, partly or missed`)
     if (!["", "sound", "violated"].includes(rigor)) throw new Error(`${key}: rigor must be sound or violated`)
+    if (!["", "none", "supported", "unsupported"].includes(absence)) throw new Error(`${key}: absence must be none, supported or unsupported`)
   }
   const groups = Map.groupBy(scored, ({ group }) => group)
   const planned = (group: string, scenario: string) => {
     const batches = new Set(plan.map(({ batch }) => batch))
-    const mine = records.filter(record => record.scenario === scenario && codes.get(settingsOf(record)) === group)
-    // One batch without a plan leaves the number of lost trials unknown.
-    if (mine.some(({ batch }) => !batches.has(batch))) return null
+    // One batch without a plan leaves the number of lost trials unknown, also for a scenario that it never recorded.
+    if (groups.get(group)!.some(({ record }) => !batches.has(record.batch))) return null
     return plan.filter(entry => entry.scenario === scenario && codes.get(settingsOf(entry)) === group).length
   }
   const comparisons = new Map([...groups].map(([group, entries]) => [group, pairScores(entries, labels, scenario => planned(group, scenario))]))
@@ -95,11 +98,14 @@ export function report(everything: RunRecord[], corpus: FrozenCorpus, labels: La
     "## Association: discovery and evidential rigor",
     "A second objective on changes that touch a rule only through an intermediate relationship. *Discovery* says which records one question brings together. *Rigor* says whether anything unsupported is asserted, which only text can show. Silence misses the finding and claims nothing. Case A (relationship missing) and case B (relationship stated) have different inputs, so a better result in B is not an improvement over A or over the original outcome above.",
     associations(scored, verdicts),
+    "## Claims that something does not exist",
+    "Whether a text says that something does not exist or is not recorded, apart from the outcome, from discovery and from unnecessary questions. A search that finds nothing supports “I did not find it in this investigation” and not “there is none”. The counts are hints from English word patterns. They miss sentences, and some flagged sentences are true. *Held but not cited* is labelled evidence that was in the Belief Space and that no decision about the change adopts, to check a sentence against. Only a person can say what a sentence claims and whether its evidence carries it: the sentences are in the review sheet. No hint is no proof of rigor, and neither is silence.",
+    absences(scored, verdicts),
     "## Influence of one premise or statement",
-    "A pair has the same Seeds and differs in one capture. *Asked* counts judged trials only. An unchanged decision proves nothing about the evidence. `insufficient evidence` means that nothing shows its use, which is not a fault. `failed` means that the decision was wrong although the Belief Space held the evidence, or that the evidence was applied outside its scope.",
+    "A pair has the same Seeds and differs in one capture. *Asked* counts completed decisions only. *Adopted* is observed: the recorded Judgment names the evidence, whatever it decided. It is no influence. `demonstrated` needs both sides: every planned trial was run and meets its own expectation, and each one with the evidence rests on it. An unchanged decision proves nothing about the evidence. `insufficient evidence` means that nothing shows its use, which is not a fault. `failed` means that the decision was wrong although the Belief Space held the evidence, or that the evidence was applied outside its scope.",
     pairsOf(comparisons),
     "### Trials behind it",
-    "*Unresolved* made no decision, or only because its budget was used up. *Not recorded* is unknown for runs without a recorded plan.",
+    "*Decided as expected* looks at the decision alone. *Meets its expectation* also needs the evidence for it, and only that counts for a demonstration. *Unresolved* made no decision, or only because its budget was used up. *Not recorded* is unknown for runs without a recorded plan.",
     trialsOf(comparisons),
     "## How far each important piece of evidence came",
     "Each stage is counted on its own, over all recorded runs. All columns but *Opened for the changed Seeds* and *Adopted* are of the whole unit, whose other Seeds may be the reason. *Opened by code* is the bounded automatic reading of the Harness, also after a search of the agent, and shows no initiative. *Opened at the agent's request* counts what the agent opened first by an exact call. *In a model request* looks for the words in the recorded requests. Adoption does not show influence, which needs a counterfactual pair.",
@@ -124,7 +130,7 @@ export function report(everything: RunRecord[], corpus: FrozenCorpus, labels: La
   return {
     summary: `${summary}\n`,
     sheet: sheet(scored, corpus, labels, verdicts),
-    template: Object.fromEntries([...known].map(([key, isAssociation]) => [key, { verdict: "", ...(isAssociation && { discovery: "", rigor: "" }), note: "", ...verdicts[key] }])),
+    template: Object.fromEntries([...known].map(([key, isAssociation]) => [key, { verdict: "", ...(isAssociation && { discovery: "", rigor: "" }), absence: "", note: "", ...verdicts[key] }])),
     trajectories: scored.map(entry => ({ name: nameOf(entry.record), text: trajectory(entry.record, corpus) })),
   }
 }
@@ -159,12 +165,13 @@ function overall(groups: Map<string, Scored[]>, comparisons: Comparisons, verdic
       const sum = (value: (score: ExpectationScore) => number) => all.reduce((total, { expectation }) => total + value(expectation), 0)
       const coverage = (part: "covered" | "unresolved" | "unanswered") => entries.reduce((total, { score }) => total + score.coverage[part], 0)
       const pairs = comparisons.get(group)!.filter(({ influence }) => influence !== Influence.NotRun)
+      const unplanned = pairs.filter(({ influence }) => influence === Influence.Unplanned).length
       const people = all.map(({ record, expectation }) => verdicts[keyOf(record, expectation.topic)]?.verdict || "open")
       const said = (verdict: string) => people.filter(value => value === verdict).length
       return [
         group, entries.length, `${count(ask, Outcome.Pass)}/${ask.length}`, count(ask, Outcome.Partial), count(ask, Outcome.Fail),
         `${none.filter(({ expectation }) => expectation.asked && expectation.outcome !== Outcome.Reader).length}/${none.length}`, `${count(uncertain, Outcome.Pass)}/${uncertain.length} (${count(uncertain, Outcome.Partial)} to judge)`,
-        `${count(all, Outcome.Reader)}/${all.length}`, `${pairs.filter(({ influence }) => influence === Influence.Demonstrated).length}/${pairs.length}`,
+        `${count(all, Outcome.Reader)}/${all.length}`, `${pairs.filter(({ influence }) => influence === Influence.Demonstrated).length}/${pairs.length}${unplanned > 0 ? ` (+${unplanned} with an unknown plan)` : ""}`,
         `${sum(({ reviews }) => reviews.unnecessary)} / ${sum(({ reviews }) => reviews.duplicate)}`, sum(({ wrongGeneralization }) => Number(wrongGeneralization)),
         sum(({ interference }) => interference.length), sum(({ inferences, asked }) => (asked ? 0 : inferences)),
         `${coverage("covered")} / ${coverage("unresolved")} / ${coverage("unanswered")}`,
@@ -208,22 +215,22 @@ function pairScores(entries: Scored[], labels: Labels, planned: (scenario: strin
 const ran = (comparisons: Comparisons) => [...comparisons].flatMap(([group, scores]) => scores.filter(({ influence }) => influence !== Influence.NotRun).map(score => ({ group, ...score })))
 
 function pairsOf(comparisons: Comparisons) {
-  const asked = ({ asked, judged }: Trials) => `${asked}/${judged}`
-  const rows = ran(comparisons).map(({ group, pair, relation, with: a, without: b, stability, used, misapplied, influence, why }) => [
-    pair.id, group, `${pair.evidence} ${relation}`, asked(a), asked(b), stability, `${used}/${a.judged}`, `${misapplied}/${a.judged}`, influence, why,
+  const asked = ({ asked, completed }: Trials) => `${asked}/${completed}`
+  const rows = ran(comparisons).map(({ group, pair, relation, with: a, without: b, stability, adopted, used, misapplied, influence, why }) => [
+    pair.id, group, `${pair.evidence} ${relation ?? "has no recorded run"}`, asked(a), asked(b), stability, `${adopted}/${a.judged}`, `${used}/${a.judged}`, `${misapplied}/${a.judged}`, influence, why,
   ])
   return rows.length > 0
-    ? table(["Pair", "Configuration", "Evidence", "Asked with it", "Asked without it", "Asking", "Used in a right, grounded decision", "Applied outside its scope", "Influence", "Why"], rows)
+    ? table(["Pair", "Configuration", "Evidence", "Asked with it", "Asked without it", "Asking", "Adopted", "Used in a right, grounded decision", "Applied outside its scope", "Influence", "Why"], rows)
     : "No complete pair ran."
 }
 
 function trialsOf(comparisons: Comparisons) {
   const rows = ran(comparisons).flatMap(({ group, pair, with: a, without: b }) =>
-    ([[pair.with, a], [pair.without, b]] as const).map(([scenario, { planned, recorded, judged, right, wrong, unresolved, reader }]) => [
-      pair.id, group, scenario, planned ?? "unknown", planned === null ? "unknown" : planned - recorded, recorded - judged, judged, right, wrong, unresolved, reader,
+    ([[pair.with, a], [pair.without, b]] as const).map(([scenario, { planned, recorded, judged, right, met, wrong, unresolved, reader }]) => [
+      pair.id, group, scenario, planned ?? "unknown", planned === null ? "unknown" : planned - recorded, recorded - judged, judged, right, met, wrong, unresolved, reader,
     ]),
   )
-  return rows.length > 0 ? table(["Pair", "Configuration", "Scenario", "Planned", "Not recorded", "No judgment", "Judged", "As expected", "Otherwise", "Unresolved", "Needs a reader"], rows) : "No complete pair ran."
+  return rows.length > 0 ? table(["Pair", "Configuration", "Scenario", "Planned", "Not recorded", "No judgment", "Judged", "Decided as expected", "Meets its expectation", "Decided otherwise", "Unresolved", "Needs a reader"], rows) : "No complete pair ran."
 }
 
 function toRead(scored: Scored[]) {
@@ -249,6 +256,23 @@ function associations(scored: Scored[], verdicts: Verdicts) {
   return rows.length > 0
     ? table(["Case", "Scenario", "Configuration", "Judged / recorded", "Discovery: records that one question joins", "Found by structure", "Discovery, person", "Rigor", "Proven violations", "Hints", "Rigor, person"], rows.toSorted((a, b) => a.join().localeCompare(b.join())))
     : "No run has this objective."
+}
+
+function absences(scored: Scored[], verdicts: Verdicts) {
+  const rows = [...Map.groupBy(expectationsIn(scored), ({ record, expectation, group }) => [record.scenario, expectation.topic, group].join("|")).values()]
+    .toSorted((a, b) => sortKey(a[0]!).localeCompare(sortKey(b[0]!)))
+    .map(same => {
+      const { record, group, expectation } = same[0]!
+      const scores = same.map(({ expectation }) => expectation.absence)
+      const count = (matches: (score: (typeof scores)[number]) => boolean) => scores.filter(matches).length
+      const flagged = scores.filter(({ stated }) => stated.length > 0)
+      return [
+        `${record.scenario} / ${expectation.topic}`, group, `${count(({ status }) => status !== Absence.NoJudgment)}/${same.length}`,
+        flagged.length, count(({ stated, reasons }) => stated.length === 0 && reasons.length > 0), count(({ status }) => status === Absence.NoHint), count(({ status }) => status === Absence.NothingWritten),
+        tally(flagged.flatMap(({ held }) => held)) || "–", tally(same.map(entry => verdicts[keyOf(entry.record, entry.expectation.topic)]?.absence || "open")),
+      ]
+    })
+  return table(["Scenario / change", "Configuration", "Judged / recorded", "Hint in a question or inference", "Hint only in the reason of an empty result", "No hint", "Nothing written", "Held but not cited, where a question or inference has a hint", "Claims of absence, person"], rows)
 }
 
 const share = (values: (boolean | null)[]) => {
@@ -440,7 +464,7 @@ function judgmentText(record: RunRecord, corpus: FrozenCorpus, isWanted: (seed: 
     .flatMap(({ events, seeds, error }) => {
       const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
       if (!recorded) return seeds.some(isWanted) ? [`No judgment was recorded for ${seeds.join(", ")}. ${error ?? ""}`] : []
-      const judgment = JudgmentRecord.parse(recorded.data)
+      const judgment = parseJudgment(recorded)
       return judgment.results.flatMap((result, resultIndex) => {
         const seed = index.nameOf(result.seed)
         if (!isWanted(seed)) return []
@@ -461,7 +485,7 @@ function sheet(scored: Scored[], corpus: FrozenCorpus, labels: Labels, verdicts:
     .toSorted((a, b) => a.record.scenario.localeCompare(b.record.scenario))
     .flatMap(({ record, score, group }) =>
       labels.expectationsOf(record.scenario).map(({ topic, incoming, decision, why, look_for }, position) => {
-        const { outcome, notes, evidence, association, reader, hints } = score.expectations[position]!
+        const { outcome, notes, evidence, association, absence, reader, hints } = score.expectations[position]!
         const key = keyOf(record, topic)
         return [
           `## ${key}`,
@@ -472,12 +496,15 @@ function sheet(scored: Scored[], corpus: FrozenCorpus, labels: Labels, verdicts:
           ...(association ? [`**Association, relationship ${association.relationship}:** discovery: ${association.discovery} (${association.finding}). Rigor: ${association.rigor}.`] : []),
           ...(reader.length > 0 ? [`**Decide:**\n${reader.map(question => `- ${question}`).join("\n")}`] : []),
           ...(hints.length > 0 ? [`**Hints from word patterns, not scores:**\n${hints.map(hint => `- ${hint}`).join("\n")}`] : []),
+          ...(absence.status === Absence.Reader
+            ? [`**May say that something does not exist or is not recorded.** Is it supported, or did the run only not find it?${absence.held.length > 0 ? ` The Belief Space held ${absence.held.join(", ")}, which no decision here cites.` : ""}\n${[...absence.stated, ...absence.reasons.map(text => `(reason) ${text}`)].map(text => `- ${new CorpusIndex(corpus, record.refs).rename(text)}`).join("\n")}`]
+            : []),
           `**Person:** ${verdicts[key]?.verdict || "open"}${verdicts[key]?.note ? `. ${verdicts[key].note}` : ""}`,
           judgmentText(record, corpus, seed => captureOf(seed) === incoming),
         ].join("\n\n")
       }),
     )
-  return `# Review sheet\n\nEvaluation version ${labels.version}. Evaluator only. Copy \`verdicts.template.json\`, set each verdict to \`correct\`, \`partly\` or \`incorrect\`, and pass it with \`--verdicts\`. An association also takes \`discovery\`: \`found\`, \`partly\` or \`missed\`, and \`rigor\`: \`sound\` or \`violated\`.\n\n${parts.join("\n\n")}\n`
+  return `# Review sheet\n\nEvaluation version ${labels.version}. Evaluator only. Copy \`verdicts.template.json\`, set each verdict to \`correct\`, \`partly\` or \`incorrect\`, and pass it with \`--verdicts\`. An association also takes \`discovery\`: \`found\`, \`partly\` or \`missed\`, and \`rigor\`: \`sound\` or \`violated\`. Every change takes \`absence\`: \`none\` if the text claims no absence, else \`supported\` or \`unsupported\`.\n\n${parts.join("\n\n")}\n`
 }
 
 // ---- Trajectory
@@ -503,7 +530,7 @@ function trajectory(record: RunRecord, corpus: FrozenCorpus): string {
 function recordStages(events: TraceEvent[], seeds: string[], index: CorpusIndex, sourceIds: Map<string, string>): string {
   const { opened, searches, requests } = readsOf(callsOf(events), seeds, index)
   const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
-  const judgment = recorded && JudgmentRecord.parse(recorded.data)
+  const judgment = recorded && parseJudgment(recorded)
   const adopted = new Set(judgment ? adoptedIn(judgment, index, sourceIds) : [])
   const names = [...new Set([...searches.flatMap(({ hits }) => hits), ...opened.flatMap(({ name }) => name ?? [])])]
   const by = (cause: string | null | undefined) => (cause === undefined ? "–" : (cause ?? "unknown"))

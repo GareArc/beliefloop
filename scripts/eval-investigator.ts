@@ -466,10 +466,10 @@ async function selftest() {
       if ((await run(out)).lost > 0) throw new Error("A run was not recorded, so the test is incomplete. Run it again.")
     }
     const { checkStubs } = await import("./eval-investigator-stubs")
-    const records = await recordsOf(out)
+    const [records, plan] = [await recordsOf(out), await plansOf(out)]
     const lines = []
     // The same runs under every version, because the scores of version 1 are still compared.
-    for (const version of VERSIONS) lines.push(...checkStubs(records, await loadCorpus(version), await loadLabels(version)))
+    for (const version of VERSIONS) lines.push(...checkStubs(records, await loadCorpus(version), await loadLabels(version), plan))
     for (const { ok, text } of lines) console.log(`${ok ? "ok  " : "FAIL"} ${text}`)
     if (lines.some(({ ok }) => !ok)) process.exitCode = 1
   } finally {

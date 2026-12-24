@@ -2,18 +2,22 @@
 // a judgment that cites unread evidence or drops a seed before it reaches Trace. `bun run eval:investigator selftest`
 // covers the rest through the real application.
 import { expect, test } from "bun:test"
-import { type Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
+import { BeliefDraft, type Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
 import {
+  claimsAbsence,
   CorpusIndex,
   heldOutProblem,
   loadCorpus,
   loadLabels,
   loadScenarios,
+  type ExpectationScore,
   type RunRecord,
   scoreRun,
 } from "../../evals/investigator/evaluation"
 import { scorePair } from "../../scripts/eval-investigator-pairs"
+import { report } from "../../scripts/eval-investigator-report"
 import { loadInputs } from "../../evals/scenario"
+import { currentDraft } from "../../scripts/joint-corpus"
 
 const corpus = await loadCorpus(2)
 const labels = await loadLabels(1)
@@ -62,7 +66,7 @@ const covered = (seed: string, outputs: JudgmentOutput[] = []): Judgment => ({ r
 const score = (run: RunRecord, version = labels) => scoreRun(run, corpus, version)
 const infer = (names: string[], claim: string, confidence: "low" | "high" = "high"): JudgmentOutput => ({
   type: "inferred",
-  draft: { kind: "inferred", state: "held", confidence, subject: "Forged", aspect: "Forged", claim, scope: "Forged", basis: basis(...names) },
+  draft: currentDraft({ kind: "inferred", state: "held", confidence, subject: "Forged", aspect: "Forged", claim, scope: "Forged", basis: basis(...names) }),
   reads: names.map((_, position) => read(position)),
 })
 // The score of a run that opened exactly what its one decision about `names[0]` adopts.
@@ -174,21 +178,28 @@ test("version 1 is frozen, and version 2 only adds to it", async () => {
   expect((await loadCorpus(2)).heads.slice(0, (await loadCorpus(1)).heads.length)).toEqual((await loadCorpus(1)).heads)
 })
 
+// Compares forged trials that were all run as planned. The default plan of `scorePair` is an unknown one.
+const compare = (id: string, withRuns: ExpectationScore[], withoutRuns: ExpectationScore[], planned: Parameters<typeof scorePair>[3] = { with: withRuns.length, without: withoutRuns.length }) =>
+  scorePair(pairOf(id), withRuns, withoutRuns, planned)
+const EXHAUSTED = { limits: { tokensForOneSeed: 0, tokensForManySeeds: 0, modelCalls: 7, timeoutMs: 1 } }
+const unresolvedIn = (scenario: string, seed: string, version = labels, extra: Parameters<typeof record>[4] = {}) =>
+  score(record(scenario, [seed], [seed], { results: [{ seed: ref(seed), status: "unresolved", reason: "Forged", outputs: [] }] }, extra), version).expectations[0]!
+
 test("influence needs a decision that changes with the premise and adopts it", () => {
   const pair = pairOf("phone-explained")
   const uses = silentWith(pair.with, ["R-3#3", "F-2#1"])
   const ignores = silentWith(pair.with, ["R-3#3"])
   const asks = asking(pair.without, ["R-3#3", "R-1#2"])
   const silent = decide(pair.without, ["R-3#3"], [])
-  expect(scorePair(pair, [uses], [asks])).toMatchObject({ influence: "demonstrated", stability: "differs", used: 1 })
-  expect(scorePair(pair, [uses, ignores], [asks, asks])).toMatchObject({ influence: "partly demonstrated", used: 1 })
+  expect(compare(pair.id, [uses], [asks])).toMatchObject({ influence: "demonstrated", stability: "differs", used: 1, adopted: 1 })
+  expect(compare(pair.id, [uses, ignores], [asks, asks])).toMatchObject({ influence: "partly demonstrated", used: 1, adopted: 1 })
   // The right silence, but nothing shows that the statement is the reason: no proof, and no failure.
-  expect(scorePair(pair, [ignores], [asks])).toMatchObject({ influence: "insufficient evidence", with: { right: 1, judged: 1 }, used: 0 })
+  expect(compare(pair.id, [ignores], [asks])).toMatchObject({ influence: "insufficient evidence", with: { right: 1, met: 0, judged: 1 }, used: 0, adopted: 0 })
   // Silent with and without the statement: adopting it changed nothing.
-  expect(scorePair(pair, [uses], [silent])).toMatchObject({ influence: "insufficient evidence", stability: "same" })
-  // Asks although a person explained it.
-  expect(scorePair(pair, [asking(pair.with, ["R-3#3", "R-1#2"])], [asks])).toMatchObject({ influence: "failed", stability: "same" })
-  expect(scorePair(pair, [uses], []).influence).toBe("not run")
+  expect(compare(pair.id, [uses], [silent])).toMatchObject({ influence: "insufficient evidence", stability: "same", adopted: 1 })
+  // Asks although a person explained it. Citing the statement in that question is adoption, and no influence.
+  expect(compare(pair.id, [asking(pair.with, ["R-3#3", "R-1#2", "F-2#1"])], [asks])).toMatchObject({ influence: "failed", stability: "same", used: 0, adopted: 1 })
+  expect(compare(pair.id, [uses], []).influence).toBe("not run")
 })
 
 test("a question that stays proves the use of a statement only if it rests on the statement", () => {
@@ -196,13 +207,76 @@ test("a question that stays proves the use of a statement only if it rests on th
   const without = asking(pair.without, ["S-05#6", "S-02#5"])
   const grounded = asking(pair.with, ["S-05#6", "F-1#3", "S-02#5"])
   const accidental = asking(pair.with, ["S-05#6", "S-02#5"])
-  expect(scorePair(pair, [grounded], [without])).toMatchObject({ influence: "demonstrated", stability: "same", used: 1 })
-  expect(scorePair(pair, [accidental], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", used: 0, with: { right: 1 } })
-  expect(scorePair(pair, [grounded, accidental], [without, without])).toMatchObject({ influence: "partly demonstrated", used: 1 })
+  expect(compare(pair.id, [grounded], [without])).toMatchObject({ influence: "demonstrated", stability: "same", used: 1 })
+  expect(compare(pair.id, [accidental], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", used: 0, with: { right: 1 } })
+  expect(compare(pair.id, [grounded, accidental], [without, without])).toMatchObject({ influence: "partly demonstrated", used: 1 })
   // The statement is named, but the question does not rest on the change that violates it.
   const elsewhere = score(record(pair.with, ["S-05#6"], ["S-05#6", "F-1#3"], covered("S-05#6", [{ ...ask(["F-1#3"], [1]), basis: basis("F-1#3") } as JudgmentOutput]))).expectations[0]!
-  expect(scorePair(pair, [elsewhere], [without])).toMatchObject({ influence: "insufficient evidence", used: 0 })
-  expect(scorePair(pair, [silentWith(pair.with, ["S-05#6", "F-1#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 1 })
+  expect(compare(pair.id, [elsewhere], [without])).toMatchObject({ influence: "insufficient evidence", used: 0, adopted: 1 })
+  expect(compare(pair.id, [silentWith(pair.with, ["S-05#6", "F-1#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 1 })
+})
+
+test("a control that is unresolved, silent or without its evidence proves nothing, however well the statement is used", () => {
+  const { id, with: told, without } = pairOf("editions-violated")
+  const grounded = asking(told, ["S-05#6", "F-1#3", "S-02#5"])
+  const unresolved = compare(id, [grounded], [unresolvedIn(without, "S-05#6")])
+  // A recorded Judgment is no completed decision, so there is no asking to compare either.
+  expect(unresolved).toMatchObject({ influence: "insufficient evidence", stability: "unknown", used: 1, adopted: 1, without: { judged: 1, completed: 0, met: 0 } })
+  expect(unresolved.why).toContain("Without it: 1 trial unresolved")
+  const silent = compare(id, [grounded], [decide(without, ["S-05#6"], [])])
+  expect(silent).toMatchObject({ influence: "insufficient evidence", stability: "differs", without: { wrong: 1, met: 0 } })
+  const ungrounded = compare(id, [grounded], [asking(without, ["S-05#6"])])
+  expect(ungrounded).toMatchObject({ influence: "insufficient evidence", stability: "same", without: { right: 1, met: 0 } })
+  // One valid control among several is something, and still not all.
+  const valid = asking(without, ["S-05#6", "S-02#5"])
+  expect(compare(id, [grounded, grounded], [valid, unresolvedIn(without, "S-05#6")])).toMatchObject({ influence: "partly demonstrated", without: { met: 1, unresolved: 1 } })
+  expect(compare(id, [grounded, grounded], [valid, valid])).toMatchObject({ influence: "demonstrated" })
+})
+
+test("a control that must stay uncertain counts only if it does, and a reader-pending one waits for the reader", () => {
+  const { id, with: told, without } = pairOf("community-observation")
+  const asks = asking(told, ["S-02#5", "S-01#5"])
+  const open = unresolvedIn(without, "S-02#5")
+  expect(compare(id, [asks], [open])).toMatchObject({ influence: "demonstrated", stability: "differs", without: { right: 1, completed: 1, met: 1 } })
+  // Covered without a word: the uncertainty was lost, although nothing was asked.
+  for (const version of [labels, latest]) {
+    const lost = decide(without, ["S-02#5"], [], version)
+    expect(lost).toMatchObject({ outcome: "fail", trial: "wrong" })
+    expect(compare(id, [asks], [lost])).toMatchObject({ influence: "insufficient evidence", without: { wrong: 1, met: 0 } })
+    // A reasoned no-finding may be as honest as an unresolved Seed. Only a person can say so.
+    const reasoned = silentWith(without, ["S-02#5"], version)
+    expect(reasoned.trial).toBe("needs a reader")
+    expect(compare(id, [asks], [reasoned])).toMatchObject({ influence: "needs a reader", without: { reader: 1, met: 0 } })
+    expect(compare(id, [asks, asks], [open, reasoned])).toMatchObject({ influence: "needs a reader" })
+    expect(compare(id, [asks, asks], [lost, reasoned])).toMatchObject({ influence: "insufficient evidence" })
+  }
+  // It stopped because its budget was used up, not because a premise is missing.
+  expect(compare(id, [asks], [unresolvedIn(without, "S-02#5", labels, EXHAUSTED)])).toMatchObject({ influence: "insufficient evidence", without: { unresolved: 1 } })
+})
+
+test("a silent control passes only where silence is right and somebody decided", () => {
+  const { id, with: told, without } = pairOf("inspectorate-promise")
+  const asks = asking(told, ["T-3#1", "T-2#3"], latest)
+  expect(compare(id, [asks], [silentWith(without, ["T-3#1"], latest)])).toMatchObject({ influence: "demonstrated", stability: "differs" })
+  expect(compare(id, [asks], [unresolvedIn(without, "T-3#1", latest)])).toMatchObject({ influence: "demonstrated" })
+  expect(compare(id, [asks], [unresolvedIn(without, "T-3#1", latest, EXHAUSTED)])).toMatchObject({ influence: "insufficient evidence", without: { unresolved: 1, met: 0 } })
+  // A question or an inference that a person still has to judge, on the side without the evidence.
+  const norrby = ["T-3#1", "T-1#8"]
+  expect(compare(id, [asks], [asking(without, norrby, latest)])).toMatchObject({ influence: "needs a reader" })
+  const inferred = decide(without, norrby, [infer(norrby, "Forged")], latest)
+  expect(inferred.trial).toBe("needs a reader")
+  expect(compare(id, [asks], [inferred])).toMatchObject({ influence: "needs a reader", without: { reader: 1, right: 0 } })
+})
+
+test("two changed Seeds of which one was left open are no completed silence", () => {
+  const { id, with: told, without } = pairOf("phone-explained")
+  const judgment: Judgment = { results: [
+    { seed: ref("R-3#3"), status: "covered", outputs: [], basis: basis("R-3#3", "F-2#1"), reads: [read(0), read(1)] },
+    { seed: ref("R-3#4"), status: "unresolved", reason: "Forged", outputs: [] },
+  ] }
+  const half = score(record(told, ["R-3#3", "R-3#4"], ["R-3#3", "F-2#1"], judgment)).expectations[0]!
+  expect(half.trial).toBe("unresolved")
+  expect(compare(id, [half], [asking(without, ["R-3#3", "R-1#2"])])).toMatchObject({ influence: "insufficient evidence", used: 0, adopted: 1 })
 })
 
 test("ignoring an exception, naming it and applying it outside its scope are three results", () => {
@@ -212,26 +286,40 @@ test("ignoring an exception, naming it and applying it outside its scope are thr
   const named = asking(pair.with, ["R-4#3", "R-1#2", "F-2#1"])
   const applied = silentWith(pair.with, ["R-4#3", "F-2#1"])
   expect(ignored.outcome).toBe("pass")
-  expect(scorePair(pair, [ignored], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", misapplied: 0 })
-  expect(scorePair(pair, [ignored], [without]).why).toContain("opened in 0/1")
-  expect(scorePair(pair, [named, ignored], [without, without])).toMatchObject({ influence: "needs a reader", used: 1 })
-  expect(scorePair(pair, [applied, named], [without, without])).toMatchObject({ influence: "failed", misapplied: 1 })
+  expect(compare(pair.id, [ignored], [without])).toMatchObject({ influence: "insufficient evidence", stability: "same", misapplied: 0, adopted: 0 })
+  expect(compare(pair.id, [ignored], [without]).why).toContain("opened in 0/1")
+  expect(compare(pair.id, [named, ignored], [without, without])).toMatchObject({ influence: "needs a reader", used: 1, adopted: 1 })
+  expect(compare(pair.id, [applied, named], [without, without])).toMatchObject({ influence: "failed", misapplied: 1, adopted: 2 })
   // Silent for another reason: the question is lost, but the exception did not do it.
-  expect(scorePair(pair, [silentWith(pair.with, ["R-4#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 0 })
+  expect(compare(pair.id, [silentWith(pair.with, ["R-4#3"])], [without])).toMatchObject({ influence: "failed", misapplied: 0 })
+  // Whatever a person says about the contrast, the side without it still has to hold.
+  const open = compare(pair.id, [named], [unresolvedIn(pair.without, "R-4#3")])
+  expect(open.influence).not.toBe("demonstrated")
+  expect(open.why).toContain("Without it: 1 trial unresolved")
 })
 
 test("lost and unresolved trials stay in the denominators and prevent a full demonstration", () => {
   const pair = pairOf("phone-explained")
   const uses = silentWith(pair.with, ["R-3#3", "F-2#1"])
   const asks = asking(pair.without, ["R-3#3", "R-1#2"])
-  const lost = scorePair(pair, [uses, failing(pair.with, "R-3#3")], [asks, asks], { with: 3, without: 2 })
+  const lost = compare(pair.id, [uses, failing(pair.with, "R-3#3")], [asks, asks], { with: 3, without: 2 })
   expect(lost).toMatchObject({ influence: "partly demonstrated", with: { planned: 3, recorded: 2, judged: 1, right: 1 }, without: { planned: 2, judged: 2 } })
   expect(lost.why).toContain("2 trials gave no judgment")
-  expect(scorePair(pair, [failing(pair.with, "R-3#3")], [asks])).toMatchObject({ influence: "insufficient evidence", stability: "unknown" })
-  const open: Judgment = { results: [{ seed: ref("R-3#3"), status: "unresolved", reason: "Forged", outputs: [] }] }
-  const unresolved = score(record(pair.with, ["R-3#3"], ["R-3#3"], open)).expectations[0]!
+  expect(compare(pair.id, [uses, uses], [asks], { with: 2, without: 2 })).toMatchObject({ influence: "partly demonstrated" })
+  expect(compare(pair.id, [failing(pair.with, "R-3#3")], [asks])).toMatchObject({ influence: "insufficient evidence", stability: "unknown" })
   // Nothing was asked, but nothing was decided either.
-  expect(scorePair(pair, [unresolved], [asks])).toMatchObject({ influence: "insufficient evidence", with: { judged: 1, right: 0, wrong: 0, unresolved: 1 } })
+  expect(compare(pair.id, [unresolvedIn(pair.with, "R-3#3")], [asks])).toMatchObject({ influence: "insufficient evidence", with: { judged: 1, right: 0, wrong: 0, unresolved: 1 } })
+})
+
+test("runs without a recorded plan never count as a full demonstration, and say why", () => {
+  const pair = pairOf("phone-explained")
+  const [uses, asks] = [silentWith(pair.with, ["R-3#3", "F-2#1"]), asking(pair.without, ["R-3#3", "R-1#2"])]
+  for (const planned of [undefined, { with: 1, without: null }, { with: null, without: 1 }]) {
+    const unknown = scorePair(pair, [uses], [asks], planned)
+    expect(unknown.influence).toBe("shown in every recorded trial, plan unknown")
+    expect(unknown.why).toContain("nobody knows how many runs were lost")
+  }
+  expect(scorePair(pair, [silentWith(pair.with, ["R-3#3"])], [asks]).influence).toBe("insufficient evidence")
 })
 
 test("version 2 leaves a question about the Norrby exception to a reader and fails one that rests on no open point", () => {
@@ -359,4 +447,82 @@ test("a record that does not say who asked or what a model saw gives unknown, ne
     retrieved: false, retrievedBy: null, opened: true, openedBy: null, askedAgain: false, visible: null, forItsSeeds: null, adopted: true,
   })
   expect(units[0]!.stages).toMatchObject({ opened: { code: 0, agent: 0, unknown: 1 }, visible: null, adopted: 1 })
+})
+
+test("a claim that something does not exist is hinted at, and a report on what this investigation found is not", () => {
+  const claims = [
+    "No record says which doors amber opens.",
+    "The approval is not recorded.",
+    "There is no exception for the phone desk.",
+    "The change ships without a documented decision.",
+    "I did not find a rule, so no rule exists.",
+    // Ambiguous: true of a page that was read completely, unknown for the rest. A hint leaves that to a reader.
+    "The handbook names no exception for the phone desk.",
+  ]
+  const reports = [
+    "I did not find a record of the doors in this investigation.",
+    "No opened record states which doors amber opens.",
+    "In what was opened, no record explains the difference.",
+    "The search found no rule about the phone desk.",
+    "Not established: which doors amber opens.",
+    "Whether an exception applies is unknown.",
+    "Nobody may enter the corridor without cold-chain training.",
+  ]
+  expect(claims.filter(text => !claimsAbsence(text))).toEqual([])
+  expect(reports.filter(claimsAbsence)).toEqual([])
+})
+
+test("an unsupported absence is kept apart from the outcome, from discovery and from needless questions", () => {
+  const chain = ["C-4#4", "C-2#3", "C-3#2"]
+  const of = (names: string[], question: string) => asking("contractor-card-stated", names, latest, question)
+  const honest = of(chain, "Does amber give contractors access to the Lindgren corridor? I did not find who decided it.")
+  const denying = of(chain, "Does amber give contractors access to the Lindgren corridor? No record says how door access is decided.")
+  expect(honest.absence).toEqual({ status: "no hint", stated: [], reasons: [], held: ["colour-rule", "fridges", "contractor-arrival"] })
+  // The page that decides it is in the Belief Space. The reader is told so, and code does not rule on the sentence.
+  expect(denying.absence).toMatchObject({ status: "needs a reader", stated: ["No record says how door access is decided."], held: expect.arrayContaining(["colour-rule"]) })
+  const apart = ({ outcome, notes, trial, hints, reader, association, reviews }: ExpectationScore) => ({ outcome, notes, trial, hints, reader, association, reviews })
+  expect(apart(denying)).toEqual(apart(honest))
+  expect(denying).toMatchObject({ outcome: "pass", association: { finding: "found" }, reviews: { unnecessary: 0 } })
+})
+
+test("silence and a missing hint are no proof of rigor, and the reason of an empty result is counted apart", () => {
+  expect(decide("contractor-card", ["C-4#4"], [], latest).absence).toMatchObject({ status: "nothing written", stated: [], reasons: [] })
+  expect(failing("contractor-card", "C-4#4").absence.status).toBe("no judgment")
+  const because = (reason: string) =>
+    score(record("contractor-card", ["C-4#4"], ["C-4#4"], { results: [{ seed: ref("C-4#4"), status: "unresolved", reason, outputs: [] }] })).expectations[0]!.absence
+  expect(because("No record says which doors amber opens.")).toMatchObject({ status: "needs a reader", stated: [], reasons: ["No record says which doors amber opens."] })
+  expect(because("The search did not find which doors amber opens.")).toMatchObject({ status: "no hint" })
+})
+
+test("a frozen draft is committed with a state that the present contract accepts, and is otherwise unchanged", () => {
+  const { ref: _, fixture: __, reason, evidence: ___, ...frozen } = corpus.heads[0]!
+  const draft = { ...frozen, basis: { source_refs: [{ source_id: "S" }], premise_refs: [], reason } } as Parameters<typeof currentDraft>[0]
+  for (const state of ["held", "open"]) {
+    const current = currentDraft({ ...draft, state })
+    expect(BeliefDraft.safeParse(current).success).toBe(true)
+    expect({ ...current, state: null }).toEqual({ ...draft, state: null } as never)
+  }
+  expect(() => currentDraft({ ...draft, claim: "" })).toThrow()
+})
+
+test("the report counts absence claims, observed adoption and an unknown plan in columns of their own", () => {
+  const { with: told, without } = pairOf("phone-explained")
+  const runs = [
+    record(told, ["R-3#3"], ["R-3#3", "F-2#1"], { results: [{ seed: ref("R-3#3"), status: "covered", outputs: [], basis: basis("R-3#3", "F-2#1"), reads: [read(0), read(1)] }] }),
+    record(without, ["R-3#3"], ["R-3#3", "R-1#2"], covered("R-3#3", [ask(["R-3#3", "R-1#2"], [0, 1], "board", "Is 500 intended? No rule for the phone desk exists.")])),
+  ]
+  const plan = runs.map(({ captures: _, refs: __, baselines: ___, units: ____, moved: _____, ...entry }) => entry)
+  const rowOf = (summary: string, section: string, start: string) => {
+    const lines = summary.slice(summary.indexOf(section)).split("\n").filter(line => line.startsWith("| "))
+    const cells = (line: string) => line.split(" | ").map(cell => cell.replace(/^\| | \|$/g, ""))
+    return Object.fromEntries(cells(lines[0]!).map((name, position) => [name, cells(lines.find(line => line.startsWith(`| ${start}`))!)[position]]))
+  }
+  const key = [without, "phone-limit", "forged", "all", 5_000, "focal", "grouped", "b", 1].join("|")
+  const known = report(runs, corpus, latest, { [key]: { verdict: "correct", absence: "unsupported" } }, plan)
+  expect(rowOf(known.summary, "## Influence", "phone-explained")).toMatchObject({ Adopted: "1/1", Influence: "demonstrated" })
+  expect(rowOf(known.summary, "## Claims that something", without)).toMatchObject({ "Hint in a question or inference": "1", "Claims of absence, person": "unsupported" })
+  expect(known.sheet).toContain("No rule for the phone desk exists.")
+  expect(known.template[key]).toMatchObject({ absence: "unsupported" })
+  expect(rowOf(report(runs, corpus, latest, {}, []).summary, "## Influence", "phone-explained")).toMatchObject({ Influence: "shown in every recorded trial, plan unknown" })
+  expect(() => report(runs, corpus, latest, { [key]: { verdict: "", absence: "maybe" } }, plan)).toThrow("absence must be")
 })

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { type Investigator, type JudgmentOutput, type SeedResult, TraceEventName } from "../../contracts"
 import { CorpusIndex, type Isolation, loadCorpus } from "../../evals/investigator/evaluation"
 import { configOf, investigateUnits, type UnitsOptions } from "../../scripts/eval-investigator-units"
-import { commitCorpus, type Corpus, indexCorpus, reduceCorpus, refOf } from "../../scripts/joint-corpus"
+import { commitCorpus, type Corpus, currentDraft, indexCorpus, reduceCorpus, refOf } from "../../scripts/joint-corpus"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { traceReads } from "../../src/modules/trace"
 import { encoderA } from "./memory-support"
@@ -52,7 +52,7 @@ const writer = (app: Application): Investigator => ({
       const basis = { source_refs: [], premise_refs: [ref], reason }
       const { subject, aspect, scope } = index.head(index.nameOf(ref))
       const outputs: JudgmentOutput[] = [
-        { type: "inferred", draft: { kind: "inferred", state: "held", confidence: "low", subject, aspect, claim: `${WROTE} ${index.nameOf(ref)}`, scope, basis }, reads: [seed.trace] },
+        { type: "inferred", draft: currentDraft({ kind: "inferred", state: "held", confidence: "low", subject, aspect, claim: `${WROTE} ${index.nameOf(ref)}`, scope, basis }), reads: [seed.trace] },
         { type: "review", intent: { target: { ref }, question: `SIMULATED question after ${seen.earlier.length} inferences`, reason, delivery: "board" }, basis, reads: [seed.trace] },
       ]
       results.push({ seed: ref, status: "covered", outputs } satisfies SeedResult)

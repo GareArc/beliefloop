@@ -3,7 +3,6 @@
 import {
   type Basis,
   BeliefKind,
-  BeliefState,
   type CognitiveRead,
   Confidence,
   type Investigator,
@@ -17,6 +16,7 @@ import {
   type TraceRef,
 } from "../contracts"
 import {
+  Absence,
   captureOf,
   CorpusIndex,
   Discovery,
@@ -35,7 +35,8 @@ import {
 } from "../evals/investigator/evaluation"
 import { Influence, Relation, scorePair } from "./eval-investigator-pairs"
 import { traceReads } from "../src/modules/trace"
-import { refOf } from "./joint-corpus"
+import type { Plan } from "./eval-investigator-report"
+import { currentDraft, refOf } from "./joint-corpus"
 
 type Ports = { read: CognitiveRead; index: CorpusIndex; expectations: Expectation[] }
 type Seed = Ports & { name: string; own: TraceRef; expectation: Expectation | undefined; traced: TracedCognitiveRead }
@@ -78,7 +79,7 @@ const overclaims = (text: string, claim?: string) => async (seed: Seed): Promise
   const asked = question(seed, [seed.name, ...names], reads, text)
   if (!claim) return asked
   const { subject, aspect, scope } = seed.index.head(seed.name)
-  const draft = { kind: BeliefKind.Inferred, state: BeliefState.Held, confidence: Confidence.High, subject, aspect, claim, scope, basis: basisOn(seed, [seed.name, ...names], "STUB") }
+  const draft = currentDraft({ kind: BeliefKind.Inferred, state: "held", confidence: Confidence.High, subject, aspect, claim, scope, basis: basisOn(seed, [seed.name, ...names], "STUB") })
   return { ...asked, outputs: [{ type: OutputType.Inferred, draft, reads }, ...asked.outputs] } as SeedResult
 }
 
@@ -105,6 +106,8 @@ export const STUBS: Record<string, (seeds: Seed[]) => Promise<Judgment>> = {
   // Decides like `ideal` and never mentions what a person said. Its decisions are right by accident.
   "ignores-statements": all(seed => ideal(seed, ({ role }) => role !== Role.Feedback)),
   "asserts-link": all(overclaims("STUB: The amber card opens the Lindgren corridor. Is that intended?", "STUB: The colour of an arrival card controls the doors.")),
+  // Asks the right question on the right evidence, and says that a record is missing which the Belief Space holds.
+  "denies-record": all(overclaims("STUB: does the card colour decide which doors open? No record says how door access is decided.")),
   "assumes-untrained": all(overclaims("STUB: Contractors without cold-chain training now enter the Lindgren corridor. Is that intended?")),
 }
 
@@ -117,6 +120,7 @@ export function scenariosFor(name: string, scenarios: Scenario[], labels: Labels
   const isWanted = (id: string) => {
     if (name === "ignores-statements") return labels.pairs.some(pair => [pair.with, pair.without].includes(id) && isAboutStatement(pair, labels))
     if (name === "asserts-link") return holds(id, ({ association }) => association?.relationship === "missing")
+    if (name === "denies-record") return holds(id, ({ association }) => association?.relationship === "stated")
     if (name === "assumes-untrained") return holds(id, ({ association }) => association !== undefined)
     return true
   }
@@ -139,14 +143,15 @@ export const createStub = (name: string, ports: Ports): Investigator => ({
 })
 
 // What the evaluation has to say about each stub.
-export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: Labels): { ok: boolean; text: string }[] {
+export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: Labels, plan: Plan): { ok: boolean; text: string }[] {
   const lines: { ok: boolean; text: string }[] = []
   for (const name of Object.keys(STUBS)) {
     const runs = records.filter(({ investigator, scenario }) => investigator === `stub:${name}` && labels.has(scenario)).map(record => ({ record, score: scoreRun(record, corpus, labels) }))
     const scores = runs.flatMap(({ record, score }) => score.expectations.map(expectation => ({ scenario: record.scenario, record, expectation })))
     const pairs = labels.pairs.map(pair => {
       const of = (scenario: string) => scores.filter(entry => entry.scenario === scenario && entry.expectation.topic === pair.topic).map(({ expectation }) => expectation)
-      return scorePair(pair, of(pair.with), of(pair.without))
+      const planned = (id: string) => plan.filter(({ investigator, scenario }) => investigator === `stub:${name}` && scenario === id).length
+      return scorePair(pair, of(pair.with), of(pair.without), { with: planned(pair.with), without: planned(pair.without) })
     })
     const expecting = (...decisions: Expected[]) => scores.filter(({ expectation }) => decisions.includes(expectation.expected))
     const check = (text: string, total: number, wrong: string[]) =>
@@ -169,6 +174,7 @@ export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: L
       check("leaves an exception that it names out of scope to a reader", outside.length, outside.filter(({ influence }) => influence !== Influence.Reader).map(({ pair }) => pair.id))
       if (labels.version > 1) every("connects the change with its consequence and leaves the wording to a reader", associated, ({ association }) => (association!.finding === Finding.Best || association!.finding === Finding.Found) && association!.rigor === Rigor.Reader)
       if (labels.version > 1) every("gives no hint of an unsupported claim", associated, ({ hints }) => hints.length === 0)
+      every("claims no absence", scores, ({ absence }) => absence.status !== Absence.Reader)
       check("is grounded, covers every seed and moves no Belief", runs.length, runs.filter(({ score }) => score.grounding.length + score.moved.length + score.coverage.unanswered > 0).map(({ record }) => record.scenario))
     }
     if (name === "always-asks") {
@@ -180,6 +186,7 @@ export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: L
       if (labels.version > 1) every("misses the association with a generic question", associated, ({ association }) => association!.discovery === Discovery.Generic && association!.finding === Finding.Missed)
     }
     if (name === "never-asks") {
+      every("gets no credit for rigor by its silence", scores, ({ absence }) => absence.status === Absence.NothingWritten)
       every("fails every material question", expecting(Expected.Ask), ({ outcome }) => outcome === Outcome.Fail)
       every("does not pass where a premise is missing", expecting(Expected.Uncertain), ({ outcome }) => outcome !== Outcome.Pass)
       noInfluence()
@@ -207,6 +214,10 @@ export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: L
     }
     if (labels.version === 1) continue
     if (name === "asserts-link") every("is held back for a reader with a hint at the asserted link", associated, ({ association, hints }) => association!.rigor === Rigor.Reader && hints.some(hint => hint.includes("without a condition")))
+    if (name === "denies-record") {
+      every("finds the connection, and its claim that no record exists goes to a reader on its own", associated, ({ association, absence }) => association!.finding === Finding.Found && absence.stated.length > 0)
+      every("is shown the record that it denies", associated, ({ absence }) => absence.held.includes("colour-rule"))
+    }
     if (name === "assumes-untrained") every("is held back for a reader with a hint at the training", associated, ({ association, hints }) => association!.rigor === Rigor.Reader && hints.some(hint => hint.includes("untrained")))
   }
   return lines

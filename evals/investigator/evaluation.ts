@@ -263,6 +263,9 @@ export async function heldOutProblem(texts: string[]): Promise<string | null> {
   return null
 }
 
+// Recorded runs keep the word of their contract. Later contracts have no such state.
+const isHeld = (state: string) => state === "held"
+
 // ---- Names
 
 export type FrozenHead = {
@@ -384,9 +387,12 @@ export type RunRecord = {
 export type Isolation = "unit" | "run"
 type Unit = RunRecord["units"][number]
 
+// Through the reader of recorded events, which has to understand what earlier contracts recorded.
+export const parseJudgment = ({ data }: TraceEvent): JudgmentRecord => TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
+
 function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
   const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
-  return recorded ? JudgmentRecord.parse(recorded.data) : null
+  return recorded ? parseJudgment(recorded) : null
 }
 
 // ---- What a recorded run observably read
@@ -637,6 +643,21 @@ export type Finding = ValueOf<typeof Finding>
 // The structure can prove a citation wrong, but not a sentence. So text always goes to a reader.
 export const Rigor = { Violated: "violated", Reader: "needs a reader", NothingClaimed: "nothing claimed", NoJudgment: "no judgment" } as const
 export type Rigor = ValueOf<typeof Rigor>
+// Whether a text says that something does not exist or is not recorded. No structure can prove such a sentence true or
+// false: code knows neither what it is about nor what else exists. So a hint goes to a reader, and neither the lack of a
+// hint nor silence is a proof of rigor.
+export const Absence = { Reader: "needs a reader", NoHint: "no hint", NothingWritten: "nothing written", NoJudgment: "no judgment" } as const
+export type Absence = ValueOf<typeof Absence>
+export type AbsenceScore = {
+  status: Absence
+  // Sentences of questions and inferences, which people and later runs read.
+  stated: string[]
+  // Sentences that only explain why a Seed has no output.
+  reasons: string[]
+  // Labelled evidence that the Belief Space held and that no decision about this change adopts. A reader can check the
+  // sentences against it.
+  held: string[]
+}
 export type AssociationScore = { relationship: Association["relationship"]; discovery: Discovery; finding: Finding; rigor: Rigor; notes: string[] }
 
 export type EvidenceStages = {
@@ -673,6 +694,8 @@ export type ExpectationScore = {
   reader: string[]
   hints: string[]
   association: AssociationScore | null
+  // Apart from the outcome, the discovery and unnecessary questions. It changes none of them.
+  absence: AbsenceScore
   evidence: { id: string; role: string; need: string; reached: Reached; stages: EvidenceStages }[]
   // Adopted by the output that the outcome rests on.
   adopted: string[]
@@ -804,7 +827,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       if (missing && inferences.length > 0) {
         return { outcome: Outcome.Reader, notes: [`inferred something: acceptable unless it claims to know ${missing}`], basis: inferences }
       }
-      if (inferences.some(({ output }) => output?.type === OutputType.Inferred && (output.draft.confidence !== Confidence.Low || output.draft.state === "held"))) {
+      if (inferences.some(({ output }) => output?.type === OutputType.Inferred && (output.draft.confidence !== Confidence.Low || isHeld(output.draft.state)))) {
         return { outcome: Outcome.Fail, notes: ["claimed more than low confidence without the premise"], basis: inferences }
       }
       const unresolved = focalSeeds.filter(({ result }) => result?.status === SeedStatus.Unresolved)
@@ -852,12 +875,27 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
 
     const { outcome, notes, basis } = verdict()
     const asked = reviews.length > 0
+    // Silence is right only if the outcome does not say otherwise: a lost uncertainty is wrong, and what a person has to
+    // read stays pending. Version 1 calls the latter partial.
     const trialOf = (): Trial => {
       if (!isJudged) return Trial.NoJudgment
-      if (asked) return expectation.decision === Expected.Ask ? Trial.Right : outcome === Outcome.Reader ? Trial.Reader : Trial.Wrong
-      if (focalSeeds.some(({ result }) => result!.status !== SeedStatus.Unresolved)) return expectation.decision === Expected.Ask ? Trial.Wrong : Trial.Right
+      const isAsk = expectation.decision === Expected.Ask
+      if (asked) return isAsk ? Trial.Right : outcome === Outcome.Reader ? Trial.Reader : Trial.Wrong
+      const open = focalSeeds.filter(({ result }) => result!.status === SeedStatus.Unresolved)
       const mayStayOpen = expectation.decision === Expected.Uncertain || expectation.accept_unresolved
-      return mayStayOpen && !focalSeeds.some(({ exhausted }) => exhausted) ? Trial.Right : Trial.Unresolved
+      const isUndecided = open.length === focalSeeds.length || (open.length > 0 && !isAsk)
+      if (isUndecided && (!mayStayOpen || open.some(({ exhausted }) => exhausted))) return Trial.Unresolved
+      if (isAsk || outcome === Outcome.Fail) return Trial.Wrong
+      const isPending = outcome === Outcome.Reader || (expectation.decision === Expected.Uncertain && outcome === Outcome.Partial)
+      return isPending ? Trial.Reader : Trial.Right
+    }
+    const judgeAbsence = (): AbsenceScore => {
+      const written = seeds.flatMap(({ result }) => (result ? textsIn(result) : []))
+      const claimsIn = (isOutput: boolean) => written.filter(entry => entry.isOutput === isOutput).flatMap(({ text }) => sentencesOf(text).filter(claimsAbsence))
+      const [stated, reasons] = [claimsIn(true), claimsIn(false)]
+      const held = expectation.evidence.filter(({ any }) => !own.some(adoption => has(adoption, any))).map(({ id }) => id)
+      const status = !isJudged ? Absence.NoJudgment : written.length === 0 ? Absence.NothingWritten : stated.length + reasons.length > 0 ? Absence.Reader : Absence.NoHint
+      return { status, stated: [...new Set(stated)], reasons: [...new Set(reasons)], held }
     }
     const association = expectation.association ? judgeAssociation(expectation.association) : null
     const isConnected = association && ![Finding.Missed, Finding.NoJudgment].some(finding => finding === association.finding)
@@ -884,6 +922,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       ],
       hints: hintsIn(own.flatMap(({ output, reason }) => (output ? textsOf(output) : [reason])), expectation.hints ?? []),
       association,
+      absence: judgeAbsence(),
       evidence: expectation.evidence.map(({ id, role, need, any }) => ({
         id, role, need, reached: reachedBy(any, calls, own), stages: stagesOf(any, mine.map(({ reads }) => reads), expectation.focal, own),
       })),
@@ -970,12 +1009,55 @@ const textsOf = (output: JudgmentOutput) =>
     ? [output.intent.question, output.intent.reason, output.basis?.reason ?? ""]
     : [output.draft.claim, output.draft.scope, output.draft.basis.reason]
 
+function textsIn(result: SeedResult): { text: string; isOutput: boolean }[] {
+  if (result.status === SeedStatus.Unresolved) return [{ text: result.reason, isOutput: false }]
+  if (result.outputs.length === 0) return result.basis ? [{ text: result.basis.reason, isOutput: false }] : []
+  return result.outputs.flatMap(textsOf).map(text => ({ text, isOutput: true }))
+}
+
+const sentencesOf = (text: string) => text.split(/(?<=[.?!])\s+/)
+
 function hintsIn(texts: string[], hints: { pattern: string; means: string }[]): string[] {
-  const sentences = texts.flatMap(text => text.split(/(?<=[.?!])\s+/))
+  const sentences = texts.flatMap(sentencesOf)
   return hints.flatMap(({ pattern, means }) => {
     const found = sentences.find(sentence => new RegExp(pattern, "i").test(sentence))
     return found ? [`${means}: “${found}”`] : []
   })
+}
+
+// Word patterns for “X does not exist” and “X is not recorded”, in English only.
+const anyOf = (patterns: string[]) => new RegExp(patterns.map(pattern => `(?:${pattern})`).join("|"), "i")
+const RECORD =
+  "(?:records?|recorded|beliefs?|sources?|documents?|documentation|pages?|rules?|polic(?:y|ies)|decisions?|approvals?|exceptions?|explanations?|evidence|statements?|guides?|guidance|requirements?|contracts?|mention|specifications?)"
+const SAYS =
+  "(?:record|state|say|mention|name|explain|govern|cover|document|approve|define|describe|require|address|assign|specif|show|establish|tell|list|authori[sz]e|justif|set|map|give|contain)\\w*"
+const CLAIMS_ABSENCE = anyOf([
+  `\\bno (?:(?!(?:longer|more)\\b)[\\w'-]+ ){0,3}?${RECORD}\\b`,
+  `\\bwithout (?:an? |any )?(?:[\\w'-]+ ){0,2}?${RECORD}\\b`,
+  `\\b(?:nothing|none of the \\w+|nobody|no one|nowhere) (?:\\w+ ){0,3}?(?:${SAYS}|recorded)\\b`,
+  "\\b(?:is|are|was|were|has|have|been) (?:not|never) (?:been |yet )?(?:recorded|documented|stated|mentioned|approved|specified|defined|explained|announced)\\b",
+  `\\b(?:records?|sources?|beliefs?|documents?|documentation|organization) (?:do|does|did)(?: not|n't) ${SAYS}\\b`,
+  "\\b(?:do|does|did)(?: not|n't) exist\\b|\\bthere (?:is|are|was|were) (?:no|none)\\b|\\b(?:undocumented|unapproved)\\b",
+])
+// What was opened, searched or found in one investigation is a report about the investigation, not about the world.
+const REPORTS_SEARCH = anyOf([
+  "\\b(?:did|do|does|could|can|was|were|has|have)(?:n't| not) (?:been )?(?:find|found|locate|see|seen|open|opened|read|retrieve|retrieved|reach|search)\\w*",
+  "\\b(?:found|saw|opened|read|retrieved) (?:no|nothing|none)\\b",
+  "\\b(?:no|nothing|none)\\b[^,;]*\\b(?:was|were|been) (?:found|opened|read|retrieved|shown|seen)\\b",
+  "\\b(?:no|none of the|nothing) (?:[\\w'-]+ ){0,2}?(?:opened|retrieved|found|searched|inspected|read|shown)\\b",
+  "\\b(?:that|which|what) (?:was|were|I|we) (?:opened|read|found|retrieved|searched)\\b",
+  "\\b(?:opened|retrieved|inspected|searched) (?:records?|beliefs?|sources?|evidence|material|pages?|documents?)\\b",
+  "\\b(?:this (?:investigation|run|search)|the (?:investigation|search(?:es)?))\\b",
+  "\\bis not a finding\\b",
+])
+
+// Judged clause by clause, because “I did not find a rule, so there is none” reports a search and still claims. A leading
+// “In what was opened, …” limits the whole sentence.
+export function claimsAbsence(sentence: string): boolean {
+  const limit = /^(?:in|among|within|from|of|across|during) [^,]*,/i.exec(sentence)?.[0]
+  if (limit && REPORTS_SEARCH.test(limit)) return false
+  const clauses = sentence.split(/[,;:]|\b(?:so|but|while|because|and|although|whereas)\b/i)
+  return clauses.some(clause => CLAIMS_ABSENCE.test(clause) && !REPORTS_SEARCH.test(clause))
 }
 
 function decisionOf(result: SeedResult | undefined): SeedDecision {

@@ -3,7 +3,7 @@
 import {
   ActorKind,
   type Belief,
-  type BeliefDraft,
+  BeliefDraft,
   beliefKey,
   BeliefRef,
   MutationStatus,
@@ -15,7 +15,9 @@ import type { Application } from "../src/composition"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"
 
 type Evidence = { fixture: string; locator: string | null; cited: string }
-export type Head = Pick<BeliefDraft, "kind" | "state" | "confidence" | "subject" | "aspect" | "claim" | "scope"> & {
+export type Head = Pick<BeliefDraft, "kind" | "confidence" | "subject" | "aspect" | "claim" | "scope"> & {
+  // In the words of the contract that froze it.
+  state: string
   ref: string
   fixture: string
   reason: string
@@ -23,6 +25,13 @@ export type Head = Pick<BeliefDraft, "kind" | "state" | "confidence" | "subject"
 }
 export type Capture = { fixture: string; source: PreparedSource["source"]; text: string }
 export type Corpus = { note: string; captures: Capture[]; heads: Head[]; canonicalWatermark: number; projection: unknown; deliveries: unknown[] }
+
+// A draft as it was frozen, or with the only state of a new write where the contract no longer has the frozen one (#58).
+// The frozen files stay as they are.
+export function currentDraft(frozen: Omit<BeliefDraft, "state"> & { state: string }): BeliefDraft {
+  const kept = BeliefDraft.safeParse(frozen)
+  return kept.success ? kept.data : BeliefDraft.parse({ ...frozen, state: "active" })
+}
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
@@ -65,7 +74,7 @@ export async function describeAdmitted(app: Application, admitted: { fixture: st
     }
     const { kind, state, confidence, subject, aspect, claim, scope, basis } = belief
     const evidence = cited.map(({ source_id, ...rest }) => ({ fixture: captures.get(source_id)!.fixture, ...rest }))
-    heads.push({ ref: beliefKey(ref), fixture, kind, state: state as Head["state"], confidence, subject, aspect, claim, scope, reason: basis.reason, evidence })
+    heads.push({ ref: beliefKey(ref), fixture, kind, state, confidence, subject, aspect, claim, scope, reason: basis.reason, evidence })
   }
   return { captures: [...captures.values()], heads }
 }
@@ -79,7 +88,7 @@ export async function commitCorpus(app: Application, corpus: Corpus): Promise<Re
     const own = corpus.heads.filter(head => head.fixture === fixture)
     const mutations = own.map(({ kind, state, confidence, subject, aspect, claim, scope, reason, evidence }) => {
       const source_refs = evidence.map(({ locator }) => ({ source_id: source.id, ...(locator && { locator }) }))
-      return { type: MutationType.Create, draft: { kind, state, confidence, subject, aspect, claim, scope, basis: { source_refs, premise_refs: [], reason } } }
+      return { type: MutationType.Create, draft: currentDraft({ kind, state, confidence, subject, aspect, claim, scope, basis: { source_refs, premise_refs: [], reason } }) }
     })
     const sources = [{ source, bytes: new TextEncoder().encode(text) }]
     const result = await app.core.commit({ operation_id: `replay-${source.id}`, actor, causes: [], sources, mutations }, { actor })
