@@ -2,19 +2,20 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1), Ingestion Providers (M2), Memory projections with the Cognitive Interface (M3), Runtime and Runner with model access (M7) and the trace module (M8) exist. The Investigator (M4), Dream (M5) and Interaction (M6) do not exist yet, so no investigation or Review workflow runs. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator, optional Skeptic, Dream and Distiller boundaries, trace boundary, ownership and next decisions.
+**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). Existing M1–M4, M7, M8 and executable v0.5 contracts are the starting point. The demo uses a recording desk. M5, M6 and Skeptic are pending.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
 ## POC engineering priorities
 
-- Start with the smallest working path from a real signal to a grounded question, a human answer and a later judgment that uses it. Protect evidence links, exact revisions, role boundaries, idempotent recovery and the agreed acceptance criteria.
+- Start with the smallest working path from a real signal to a grounded question, confirmed human feedback and a later judgment that uses it. Protect evidence links, exact revisions, role boundaries, idempotent recovery and the agreed acceptance criteria.
 - Keep roles replaceable through existing ports. Before adding a field, service or coordination mechanism, identify the concrete failure it prevents in that path. Prefer a local fix and a focused regression test.
 - **Deterministic construction.** Let code derive identifiers, locators, exact excerpts and fixed metadata from inputs and validated selections wherever possible. Use models for interpretation, selection, inference and judgment. Verify that references resolve and distinguish that check from whether the evidence supports the claim.
 - **End-to-end first, evidence-driven optimization.** Get the complete feedback loop running before tuning individual modules. Use end-to-end evaluations and traces to identify which failures most affect the outcome. Optimize those first and compare against the same baseline. Fix correctness, contract and integration blockers as they arise.
 - Keep model calls bounded and usage visible by model, including unknown token counts. Respect hard call caps and treat token limits as soft. Document accepted edge cases such as concurrent manual starts with different settings instead of building production infrastructure for them.
 - During review, distinguish blockers from follow-ups. Block on broken acceptance, data integrity, role boundaries or a failed demo path. Record peripheral limitations with their impact. Defer high availability, dynamic configuration and speculative tuning until a concrete need arises.
-- [Skeptic](docs/architecture.md#optional-skeptic-policy) and [Distiller](docs/architecture.md#distiller) are optional. The core feedback loop must work with both disabled.
+- Zero outputs are valid. Absence of a search hit proves neither absence nor alignment. Tag and read state never drive cognition.
+- [Skeptic](docs/architecture.md#skeptic-policy) reviews publication. Defer Distiller. Keep Providers built in. One default Workspace, one global Space.
 
 ## Governing documents
 
@@ -22,7 +23,7 @@ Read only what the task needs, in this order.
 
 | Document | What it holds | Who may change it |
 |---|---|---|
-| [docs/product.md](docs/product.md) | Product Vision & Design Rationale v0.5 (Chinese). Design journey, current intent and POC acceptance C1–C16; not an executable tech spec. | Human approval |
+| [docs/product.md](docs/product.md) | Product v0.6 and C1–C16. [Interaction](docs/interaction.md) describes product behavior. | Human approval |
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
@@ -30,7 +31,7 @@ Read only what the task needs, in this order.
 | [contracts/](contracts/index.ts) | Executable shared contracts: the only definition of every shared shape and port. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 
-Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, board/feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
+Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, Ticket publication, resolution, feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
 
 If you are new here, you should be able to answer the five questions in product design §12 before designing anything.
 
@@ -63,11 +64,12 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 |---|---|
 | `docker compose up --build --wait` | Starts PostgreSQL and the app, which creates and migrates its Core and Memory databases. Returns once `http://127.0.0.1:3000/readyz` reports both ready. |
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` (`DATABASE_URL` for Core, required `MEMORY_DATABASE_URL` for Memory) and start `docker compose up -d --wait db` first. |
-| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Investigator is bound. |
+| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Review Desk is bound. |
 | `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
 | `bun run ingest <text\|pull-request\|teach> …` | Admits one authorized signal through its Provider with the real generation model. Needs `DATABASE_URL` and its key. See [scripts/ingestion.ts](scripts/ingestion.ts). |
 | `bun run eval:ingestion` | Paid real-model evaluation of the Providers over the sanitized scenario, on a database of its own. Exits with 2 without the key. |
 | `bun run eval:provider-dify [--set complete]` | Paid real-model evaluation of the Pull Request Provider on pinned public pull request excerpts, or with `--set complete` on whole pull request diffs checked against their changed-file inventory; at most 4 calls per sample. Exits with 2 without the key. |
+| `bun run investigate:demo` | One invented scenario through the real Providers, embeddings and Investigator, with a simulated Review Desk, on a database of its own. Makes about ten paid calls. Needs the key in `models.yaml` and exits with 2 without it. Needs `docker compose up -d --wait db`. |
 | `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |

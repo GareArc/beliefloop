@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-This repository is an internal Hackfest proof of concept. **Implemented today** — the cognitive core, Runtime and Runner with model access, Trace, and the shared contracts. The app can start and report readiness. The investigation path runs with a simulated Investigator in `bun run simulate:dispatch`. The live cognitive roles and Board are still planned.
+**Current implementation.** Bun runs the cognitive core, built-in capture and interpretation, Memory, Investigator, Runtime, model gateway and Trace. The demo uses a recording desk. The [target interaction](docs/interaction.md), Skeptic and Dream still need implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
 
 ## How it works
 
@@ -29,13 +29,26 @@ This repository is an internal Hackfest proof of concept. **Implemented today** 
 
 - **Observed World:** what has actually been checked in PRs, code and docs.
 - **Believed World:** what the organization understands and intends, stored as small, sourced statements called *Beliefs*.
-- When the two don't match, BeliefLoop **asks a person**. Their answer updates the Beliefs, and the next check uses it.
+- When the two don't match, BeliefLoop **asks a person**. What they confirm is saved as new Beliefs, and the next check uses it.
 
 ## Architecture
 
-<p align="center">
-  <img src="./assets/brand/architecture.svg" alt="Providers submit snapshots and drafts through Lifecycle to Belief Space. Projections serve the Cognitive Interface. Investigator and optional Skeptic propose Board questions. Dream maintains Beliefs. Optional Distiller produces Briefs. Human feedback returns through a Provider." width="680">
-</p>
+```mermaid
+flowchart TD
+  D["Guidance and merged PRs"] --> P[Providers]
+  P --> L[Lifecycle]
+  L --> B[Belief Space]
+  B --> M[Memory]
+  M --> I[Investigator]
+  M --> S[Skeptic]
+  M --> E[Dream]
+  E --> L
+  I -->|Inference| L
+  I --> C[Candidate]
+  S --> C
+  C -->|Final check| T[Published Ticket]
+  T -->|One confirmed resolution| P
+```
 
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
 - **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
@@ -45,14 +58,16 @@ This repository is an internal Hackfest proof of concept. **Implemented today** 
 
 | Role | Starting point | Result |
 |---|---|---|
-| [Investigator](docs/architecture.md#investigator) | A new change, feedback or an explicit target. Each Seed is independent, even in a batch. | An inference, a question for the Cognitive Board, or a recorded result with no finding. A question can warrant proactive delivery. |
-| [Skeptic](docs/architecture.md#optional-skeptic-policy) | An occasional sample of existing observations and assertions, even with no new PR. Optional and off by default. | A Board question grounded in at least two distinct Beliefs it read, or no question. Any new open inference must be the target of a question. No proactive delivery. |
-| [Dream](docs/architecture.md#dream-best-effort) | Recent changes and related Beliefs. | Maintains existing Beliefs. Only Inferred Beliefs can be revised or semantically merged. Superseded observations and assertions retain their history. |
+| [Investigator](docs/architecture.md#investigator) | Independent Seeds, including timed exploration | New inference, grounded Ticket proposal or no finding |
+| [Skeptic](docs/architecture.md#skeptic-policy) | Related claims and pending proposals | Primary conflict discovery and final review before publication |
+| [Dream](docs/architecture.md#dream-best-effort) | Random coverage, guidance updates and retired premises | Retire superseded claims, preserve history and re-evaluate affected inferences |
 | [Distiller](docs/architecture.md#distiller) | A sample of related Beliefs. Optional and read-only. | Cited Briefs for inspection. Using Briefs as Provider context is [experimental](evals/tracer-bullets.md#distiller-pilot) and off by default. |
 
-For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask on the Board, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
+For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
 
-**How a question reaches a person.** Investigator and Skeptic record a [Judgment](docs/architecture.md#judgment-and-review-handoff). Runtime submits any proposed Beliefs through Lifecycle, then asks the Review Desk to publish the questions. If publication is interrupted, Runtime can resume from the recorded Judgment without asking the model again. A substantive answer returns through the Human Provider and informs the next check.
+**Publication.** Runtime records each Judgment before effects. Beliefs are immediately eligible for investigation. Only Ticket candidates wait for stability and a final Skeptic check. Publication locks the evidence and Tag references.
+
+**Feedback.** Discuss a Ticket, then resolve it once with a conclusion. The complete attributed snapshot goes to the Human Provider. Later checks can cite a new scoped assertion. Read status is personal. A read-only query never writes cognition.
 
 ## Getting started
 
@@ -72,4 +87,3 @@ To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:300
   <img src="./assets/brand/logo.svg" alt="" width="36"><br>
   <sub>Internal Hackfest project · <a href="https://context-radar-lab.naturaltruffle9.chatgpt.site/">Concept site</a></sub>
 </p>
-

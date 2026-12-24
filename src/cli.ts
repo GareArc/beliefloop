@@ -139,7 +139,8 @@ function withInvestigations(
   }
 }
 
-const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No Investigator is bound. New evidence waits." })
+// The Investigator exists, but nothing could take its questions to a person before M6 does.
+const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No Review Desk is bound. New evidence waits." })
 
 function parseInvestigation(argv: string[]) {
   const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const

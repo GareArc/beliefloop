@@ -9,11 +9,11 @@ Agree on shared schemas, a sanitized scenario and contract-compatible test doubl
 | Module | Start independently with | First real integration |
 |---|---|---|
 | [M1 Cognitive Core](#m1-cognitive-core) | PostgreSQL, binary capture and competing writers | M2 admission and M3 ordered replay |
-| [M2 Ingestion](#m2-ingestion) | Recorded PR, document and reply, fake Gateway and Lifecycle | M1 writes, M7 model calls, M6 answers |
+| [M2 Ingestion](#m2-ingestion) | Recorded PR, document and human feedback, fake Gateway and Lifecycle | M1 writes, M7 model calls, M6 feedback submissions |
 | [M3 Memory & Read](#m3-memory-and-read) | Snapshot and commit stream, delayed test index | M1 history and M4 retrieval |
 | [M4 Investigator](#m4-investigator) | Fixture reads, real model, recording writer | M3 search, M8 trace; M7 completes through M1 commit and M6 Review |
 | [M5 Dream](#m5-dream) | Dirty refs, scoped duplicates and replacements | M7 timer, M3 reads and M1 writes |
-| [M6 Interaction](#m6-interaction) | Stub Review, evidence tree and reply API | M4 intents, M8 evidence, M2 feedback, M3 Ask |
+| [M6 Interaction](#m6-interaction) | Stub Reviews, evidence tree and a fake feedback intake | M4 Reviews, M8 evidence, M2 admission, M3 reads |
 | [M7 Platform](#m7-platform) | Fake clock, fake services and a failing model | Real dispatch from M1, M4 and M5 execution |
 | [M8 Trace](#m8-trace) | Interleaved run events and historical refs | Instrument M7 calls and M3 reads, link M1 commits to M6 |
 
@@ -23,7 +23,7 @@ Every module must run independently through the same public service entry used b
 
 **Own** Belief Space, Lifecycle Manager, SourceStore, canonical persistence, migrations and Unit of Work. Producers propose mutations. Only M1 writes canonical data. M1 does not decide product intent. **C1, C2, C5, C10, C13.**
 
-- Round-trip all three kinds and arbitrary captured bytes. Reject missing, invalid and cyclic evidence. Exercise the role matrix: Provider creates Observed/Asserted, Investigator creates Inferred only, Dream revises Inferred and retires supported superseded beliefs. Reject Observed/Asserted revise and Investigator edits; fetch original exact refs and bytes.
+- Round-trip all kinds and bytes. Reject cyclic evidence, semantic edits and role violations. Demonstrate atomic replacement and exact legacy history.
 - Inject failure after capture and after a revision. Verify no orphan, head advance, deduplication entry or log change. Successful batches return one ordered commit.
 - Race two edits against one head. One wins and one reports conflict. A changed historical premise alone cannot veto a write. Repeat an operation and recover the original result. Change its payload and observe rejection.
 - Run the consistency suite against a freshly migrated PostgreSQL database with independent connections. Fakes may isolate consumers but cannot verify locks or rollback.
@@ -32,13 +32,13 @@ Every module must run independently through the same public service entry used b
 
 **Own** Provider triggers, collection, interpretation, role prompts and conversion to create-only batches. M7 supplies model infrastructure. M1 commits. No semantic cleanup or Space search on admission. **C1, C2, C8, C12, C13.**
 
-- Import a real authorized PR, initialize from background material and process Teach and Review answers. Show the captured scope and verifiable locator for each atomic draft.
-- Demonstrate zero, one and multiple drafts. Empty success leaves nothing. Refusal, truncation and malformed output fail visibly. Missing coverage cannot become a claim of absence.
+- Import authorized merged-main PRs, ordinary and guidance document versions and a confirmed Ticket snapshot. Test disabled sources, duplicate polling and verifiable locators.
+- Exercise zero, one and multiple drafts. Empty ingestion creates no Belief. Preserve the M6 resolution. Expose model failures separately.
 - Leave one Belief of a pull request misquoted after the repair. Admit the others with the whole Source in one commit and name the omission in Trace. Fail when none is grounded, and when the repair is cut off or incomplete. Text and Human deliveries fail as a whole.
 - Redeliver a signal without a second commit. Admit an updated upstream version as a distinct snapshot. Simulate lost acknowledgment and recover the original operation.
 - Stop transient retries after three total attempts by default. Fail permanent errors immediately. A failed signal leaves no partial admission and does not block independent signals.
 
-Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms; the M6 handoff is in [Human interaction](architecture.md#human-interaction). Still missing: M6 Discussion, Final Resolution and Review links (T11).
+Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms; the M6 handoff is in [Human interaction](architecture.md#human-interaction). Still missing: the M6 Conversation, its confirmation and references to several Alerts (T11).
 
 ## M3 Memory and Read
 
@@ -63,37 +63,46 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Exercise a Seed with several similar Beliefs from one Source and relevant evidence elsewhere. Compare the initial search with the bounded Harness run on the same frozen corpus and settings, using the [T08/T09 joint baseline](https://github.com/GareArc/beliefloop/pull/50) as the starting comparison. Show in Trace which contract or feedback revisions were retrieved, inspected and adopted or left out, and why. Keep a useful same-source exception in the fixture. Report misses and actual usage without feeding expected answers into the plan.
 - Run the same Seed under different capability sets: stable operations only, plus each optional capability, all, and one optional capability unavailable. The Harness must not change. Missing or degraded capabilities must lead to honest coverage, never to a failure or a fabricated result. Sync projections before the wait in `drain` and `investigate`.
 - Pair solo and grouped runs on identical inputs. Inject an extra plan key, duplicate result and omitted seed. Verify selective repair, explicit unresolved coverage on exhaustion and no cross-seed citation without an actual read for that Seed. Runtime rejects incomplete/extra/duplicate Result coverage before recording and accepts explicit unresolved or covered-with-no-finding. Output and evidence bindings are nested per Seed. See [pilot evidence](../evals/tracer-bullets.md#paired-batch-pilot).
-- Show no finding, a silent inference, a board question and an urgent notification. Missing coverage remains unknown. Do not label a policy difference a defect without support.
+- Show no finding, a silent inference, a feed-only and a notified Alert. Missing coverage remains unknown. Do not label a policy difference a defect without support.
 - Produce two outputs with different adopted premises. Resolve their individual read bindings and exact targets, including two questions without a new mutation. Reject invalid target indices and evidence before recording. Reject all revise/retire attempts.
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
-- If [Skeptic](architecture.md#optional-skeptic-policy) is enabled, test a valid board question, an unsupported claim, an unpaired create and an attempted notification. Reject invalid outputs before writing. A tick must drain without scheduling itself.
+- Test Skeptic discovery and final review, including absent evidence, unrelated counterevidence and suppression without recursive proposals.
+
+**Status.** The Investigator is [implemented](../src/modules/investigation/index.ts); see [how it works](architecture.md#investigator). The Skeptic is not. Independent entry: `createInvestigator({ read, gateway })` with any `CognitiveRead` and `ModelGateway`. Fixtures: the [unit tests](../tests/unit/investigation/investigator.test.ts) with a scripted model, the [integration tests](../tests/integration/investigation.test.ts) with a simulated vendor, and `bun run investigate:demo` with the real model. Whether it finds the right things is decided by the cognitive evaluation, not by these.
+
+**T11 handoff (M4 → M7 → M6).** M4 never calls M6. A Review is an output of the Judgment: what was worth human attention at the time of the investigation, with its evidence. It is no Belief, and nothing updates it later. Runtime publishes the recorded judgment through `ReviewDesk`, and `bindServices: () => ({ desk })` is all that M6 has to provide to switch investigations on in `serve`, `drain` and `investigate`. M6 does not exist yet. Until then only a recording test double receives Reviews.
+
+- *Input.* A `ReviewPublication`: the judgment's TraceRef, the JudgmentRecord and its commit, or `null` if nothing was created. Each Review output is identified by `(operationId, output)`. `reviewTarget(record, position, commit)` gives its exact target and `evidenceOf(record, position)` its evidence. The question, the reason and the delivery stand in the output.
+- *Target.* Keep private candidates until the stability check. Freeze approved content, delivery and Tag IDs once. Test an updated dependency and independent new counterevidence.
+- *Retries.* A retry publishes the same operation, judgment and commit again. M6 must return the same Reviews and deliver nothing twice. `findByOperation` must answer for Trace.
+- *Similar Reviews.* Several Seeds of one change can lead to similar Reviews. Nothing upstream removes them, and the POC accepts that.
+- *Feedback.* It comes back as a new commit of the Human Provider and becomes an ordinary Seed. Nothing else has to notify M4.
+- *Transitional contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) still carry a workflow state and replies from the earlier design. M4 and M7 use neither. T11 settles this: see [contract gaps](architecture.md#contract-gaps-for-t11).
 
 ## M5 Dream
 
 **Own** Deduplicator, Curator and Synthesizer strategies. Reuse the shared work unit, retrieval and mutation ports. No hard deletion or full-space audit. **C5, C7, C15.**
 
-- Exercise each strategy manually and on its configured timer. Advance separate cursors through bounded increments. Skip overlaps and empty work without a model call.
+- Exercise periodic random coverage and direct dependency checks. Reset only after coverage. A guidance document targets new Seeds. Regular admission does not enqueue dedicated Dream work.
 - Consolidate equivalent Inferred claims with source coverage intact; keep equivalent Observed/Asserted as independent historical claims. Preserve distinct scopes and concrete claims when synthesizing a higher-level inference.
 - Retire an explicitly superseded claim without modifying its original scope or basis. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
-- Simulate a concurrent revision. Skip the conflicting edit without overwriting it or recursively scheduling maintenance.
+- Simulate a competing retirement, skip stale writes and reconsider only direct dependents. Verify that an independently supported conclusion can survive.
 
 ## M6 Interaction
 
-**Own** Review workflow, Board, notification, Ask and Teach entry points, Belief inspection and Trace presentation. Delegate interpretation to M2 and evidence traversal to M8. **C5–C7, C9, C10, C16.**
+**Own** the [two freezes and Topic lifecycle](interaction.md). **C5, C6, C9, C16.**
 
-- Search and filter a board-only question and a notified question. Both reach the exact judgment, version and source. Retrying delivery creates no second ticket. Separate investigations may repeat questions; defer semantic Review matching until demonstrated need.
-- Keep Discussion on the Open Review without a Provider call, Source, Belief, commit or investigation. On Final Resolution submit one immutable transcript with typed Turns once: the original question, attributed Discussion in order, and the confirming author's final Turn. Show that only the confirmed claims become scoped assertions, that earlier disagreements stay context and that observations are unchanged. Reject a mismatched target.
-- Interrupt after admission, retry with the same submission ID and restore links and Answered, then Resolved, once. A failed admission stays visible and retryable and is never marked Resolved. No persistent Investigator conversation is needed.
-- Keep an uncertain response on the Open Review. Dismiss another. Neither changes cognition. Ask returns cited answers without writing. Teach admits a new decision without a Review.
-- Demonstrate the Board, Belief detail, evidence and execution views, then ask about differences after feedback.
-
+- Publish ordinary and priority findings exactly once. Keep read receipts personal. Retry after interruption and expose every adopted evidence branch.
+- Race a comment against resolution. Verify one frozen transcript with explicit conclusion, failed retry, empty admission and no reopen. Show actual subsequent adoption, distinct from retrieval.
+- Exercise searchable candidates, duplicate proposals, unpublished suppression, activation by distinct Tickets, unchanged earlier references, stable pins and retired Tag history after projection rebuild.
+- Confirm a single Workspace and unchanged cognitive access across personnel Groups.
 ## M7 Platform
 
 **Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
 - Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Batch is execution-only: preserve each independent Seed result, no standalone Work Unit records. Bound concurrent runs independently of unit size.
-- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections without self-investigation. Runtime alone completes a recorded Judgment: commit through M1, then publication through M6. Resume unfinished Review publication without repeating inference, and publish nothing after a rejected commit.
+- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections and may trigger bounded work. Test periodic Seed accounting across restarts. Runtime alone completes a recorded Judgment: commit through M1, then candidate checks and publication through M6. Resume unfinished Review publication without repeating inference, and publish nothing after a rejected commit.
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
@@ -115,7 +124,7 @@ Can run in parallel using M3 read fixtures and M7 model usage accounting. [Disti
 Use authorized sanitized inputs and fixed expectations. Test I/O deterministically with doubles, then exercise real retrieval and model calls. Record input/version, model configuration, observed refs, failures and unknowns. Never hardcode matches or judgments.
 
 1. **Discover.** Import independent observations of community and enterprise publication defaults and evidence of shared publishing capability. Ask whether the divergence is intended. A missing enterprise observation in a separate variant must remain unknown.
-2. **Learn.** Answer that community should default to public and enterprise to restricted. Trace both concrete assertions to the answer. Observed behavior stays unchanged.
-3. **Reuse.** Run the same held-out enterprise publishing entry point in three isolated evaluation states from identical initial cognition. Control has no feedback; World A says enterprise must default to restricted; World B says enterprise must default to public. Admit each world's feedback through the same Provider. Hold input, tools, prompt, model and configuration fixed. Verify Formation, Retrieval, Adoption of exact revisions, and the corresponding Decision; expose unresolved results and actual failures. This is the one fixed Counterfactual Evaluation group (product §9.5); Review status alone cannot pass.
+2. **Learn.** Resolve the published Ticket once with scoped feedback. Trace both concrete assertions to the frozen transcript. Observed behavior and published evidence stay unchanged.
+3. **Reuse.** Run the same held-out enterprise publishing entry point in three isolated evaluation states from identical initial cognition. Control has no feedback; World A says enterprise must default to restricted; World B says enterprise must default to public. Admit each world's feedback through the same Provider. Hold input, tools, prompt, model and configuration fixed. Verify Formation, Retrieval, Adoption of exact revisions, and the corresponding Decision; expose unresolved results and actual failures. This is the one fixed Counterfactual Evaluation group (product §9.5). A read Alert, a closed Ticket or a successful submission alone cannot pass.
 4. **Challenge.** Use a scope-outside counterexample to ensure a learned exception does not suppress unrelated findings, and a single-product intent change. No global suppression or special domain engine.
 5. **Recover.** Repeat with a lagging index, a competing edit, duplicate delivery and interrupted publication. After Dream consolidation, show both historical evidence and current scoped answers.
