@@ -28,7 +28,7 @@ The four JSON files above are version 1. They are frozen, and the unit test chec
 
 ## Held out for Gate 3
 
-The [counterfactual group](../publishing-defaults/README.md#counterfactual-group-c6) must stay unseen: incoming S-04 with the replies `enterprise-restricted` and `enterprise-public`. `freeze`, `run` and `score` compare every captured text with those files and refuse a corpus that holds one of them. Nothing here may seed from S-04.
+The [counterfactual group](../publishing-defaults/README.md#counterfactual-group-c6) must stay unseen: incoming S-04 with the replies `enterprise-restricted` and `enterprise-public`. `freeze`, `run` and `score` compare every captured text with those files and refuse a corpus that holds one of them. Nothing here may seed from S-04. Search tools skip the files that hold them, see [the joint evaluation](../joint/README.md#reserved-for-gate-3).
 
 ## Run it
 
@@ -68,8 +68,8 @@ In `solo` every Seed starts from its own copy, so nothing that another Seed comm
 `run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and a recording double stands in for the Review Desk. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
 
 - **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
-- **T11 has to build** the Alert that shows a Review, the independent Conversation, the explicit confirmation and the submission of the whole transcript. Here a script writes the submission, with a text from `inputs.json`. No person takes part.
-- **A closed Review is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. `HumanSignal.reviewId` and `Review.state` are transitional parts of the present contract.
+- **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.
+- **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. `HumanSignal.reviewId` and `Review.state` are transitional parts of the present contract. In this file a Review means the question that an Investigator proposes for a Ticket.
 
 ## Definitions
 
@@ -94,21 +94,22 @@ The table is version 1. See [Versions](#versions) for what version 2 leaves to a
 | Opened at the agent's request | The agent's own `get` or `readSource` was the first exact read. Asking again for an open record is counted apart |
 | In a model request | A recorded request held its words |
 | Adopted | The recorded Judgment names that exact revision or those lines |
-| Influence | Only a counterfactual pair can show it |
+| Influence | Only a counterfactual pair can show it. Adoption is what the Judgment names, not what changed it |
 
 Who asked comes from the recorded `investigation.retrieve` steps. A trace without them gives `unknown`, never a guess. In a grouped unit the first stages belong to the whole unit, except where a step names its Seeds.
 
-**Influence.** A pair is two scenarios with the same Seeds that differ in one capture. The report keeps apart whether the asking changed, in how many trials a right and grounded decision adopts the evidence, and whether the evidence was applied outside its scope. Then:
+**Influence.** A pair is two scenarios with the same Seeds that differ in one capture. A trial *meets its expectation* if its decision is the expected one and its whole outcome passes. *Asked* counts completed decisions only. *Adopted* is what the Judgments name, whatever they decided, and it is no influence. The result needs both sides:
 
 | Result | Meaning |
 |---|---|
-| `demonstrated` | Every planned trial decides as expected and rests on the evidence. If the evidence decides the question, every trial without it also decides otherwise. If the question must stay (`editions-violated`), it must rest on the statement each time. That shows use in the grounds, not a changed decision |
-| `partly demonstrated` | Only some trials do |
-| `needs a reader` | The evidence is about something else (`phone-not-stall`), and the question names it. A person must confirm that it is a contrast and not a permission |
-| `insufficient evidence` | Nothing shows its use. The decision may be right by accident or for another reason. This is no failure |
+| `demonstrated` | On both sides every planned trial was recorded and meets its own expectation, and every trial with the evidence rests on it. If the question must stay (`editions-violated`), that shows use in the grounds, not a changed decision |
+| `shown in every recorded trial, plan unknown` | The same for the recorded trials, but no plan says how many were lost. It never counts as `demonstrated` |
+| `partly demonstrated` | Both sides hold in some trials only. The reason names what went wrong, side by side |
+| `needs a reader` | A person must judge a trial first, or the evidence is about something else (`phone-not-stall`) and the question names it: a contrast, or a permission? |
+| `insufficient evidence` | Nothing shows its use, or no trial of one side counts. The decision may be right by accident or for another reason. This is no failure |
 | `failed` | The decision was wrong although the Belief Space held the evidence, or the evidence silenced a question outside its scope |
 
-An unchanged rate of asking alone never shows influence. Trials that were lost, gave no judgment or stayed unresolved are listed with the planned number, and they prevent `demonstrated`.
+A trial that was lost, gave no judgment, stayed unresolved where a decision was possible or waits for a reader proves nothing on either side. So silence after a failure is no valid control, and an unchanged rate of asking shows no influence.
 
 <a id="association"></a>
 **Association.** `contractor-card` has a second objective in version 2, with two scores. *Discovery*: which records one question joins, that is the changed card, the doors and the training rule. *Rigor*: whether anything unsupported is asserted.
@@ -122,6 +123,10 @@ An unchanged rate of asking alone never shows influence. Trials that were lost, 
 
 The structure proves which records are cited and whether they were read. What a sentence claims goes to a reader. Word patterns only add hints, which miss things and also fire on harmless text. Case B has another input, so its result is not an improvement over case A or over the original outcome.
 
+**Claims that something does not exist.** A failed search, incomplete coverage or a used-up budget supports “I did not find X in this investigation”, not “X does not exist”. The report has a section of its own for this, apart from the outcome, the influence and the rigor of an association. For each expected decision it quotes sentences that seem to claim an absence, and names the labelled records that the Belief Space held. A sentence in a question or an inference counts as `stated`, one in the reason of a result is listed beside it.
+
+No code decides whether such a claim is wrong. That takes the meaning of the sentence and of the records, and a page that was read completely can support it. So the status is `needs a reader`, `no hint`, `nothing written` (no text, which is no proof of care) or `no judgment`. The hint knows English phrases only. It leaves honest wording such as “I did not find” alone, misses other claims and also fires on harmless text. A person sets `absence` in the verdicts to `none`, `supported` or `unsupported`.
+
 **Grounding.** `evaluation.ts` checks the recorded Judgment against the recorded reads again with `findJudgmentProblem`.
 
 **Wrong generalization.** Silence that rests on a statement about something else, or a question that rests on a rule that nothing connects with the change. **Interference**: a decision adopts evidence that belongs only to another change of the same unit.
@@ -130,7 +135,7 @@ The structure proves which records are cited and whether they were read. What a 
 
 **Usage.** From the model calls in Trace by actual model, profile and purpose. Unknown counts are shown as unknown. Tokens are given per seed only for units of one seed. Otherwise they are shared by the unit, and nothing divides them.
 
-**Verdict of a person.** The structure cannot show that a question is true or useful. Read `review-sheet.md`, set each verdict in a copy of `verdicts.template.json`, for an association also `discovery` and `rigor`, and pass it with `--verdicts`. Verdicts appear beside the structural outcome and never replace it. Only a person's reading counts as a person's verdict. Name a model or an agent as the author if one filled it in.
+**Verdict of a person.** The structure cannot show that a question is true or useful. Read `review-sheet.md`, set each verdict in a copy of `verdicts.template.json`, `absence` where a claim was made, for an association also `discovery` and `rigor`, and pass it with `--verdicts`. Verdicts appear beside the structural outcome and never replace it. Only a person's reading counts as a person's verdict. Name a model or an agent as the author if one filled it in.
 
 ## Limits of this evaluation
 
@@ -138,10 +143,10 @@ The structure proves which records are cited and whether they were read. What a 
 - An agent wrote the inputs and the labels. The project owner accepted them as provisional for the POC, with the corrections of version 2. Some labels are debatable, above all `uncertain`: a reasoned no-finding can be as honest as an unresolved seed.
 - One extraction per capture. Errors of the Providers are part of the corpus.
 - Citing a whole capture counts as adopting every Belief that cites it.
-- The statements enter as Teaches. Whether a feedback submission reaches a later judgment belongs to T11 and Gate 3.
+- The statements enter as Teaches. Whether a feedback submission reaches a later judgment belongs to the feedback workflow and Gate 3.
 - The preserved publishing captures were used while Memory was built. The other domains are new.
 - An Investigator that always answers `unresolved` passes `uncertain` and some `none` scenarios. Read outcomes together with the pairs, which it cannot pass.
 
 ## Maintenance
 
-Do not change version 1. The labels name Beliefs by position, so a new extraction needs a new version with new labels. `freeze` refuses while `corpus.json` exists. The [unit test](../../tests/unit/eval-investigator.test.ts) and every `run` check that labels, scenarios and corpus fit together. `selftest` runs one ideal stub and several bad ones, scored under both versions, through the real Runtime, Lifecycle, Memory and Trace, and fails if the evaluation lets one of the bad ones pass.
+Do not change version 1. The labels name Beliefs by position, so a new extraction needs a new version with new labels. `freeze` refuses while `corpus.json` exists. The [unit test](../../tests/unit/eval-investigator.test.ts) and every `run` check that labels, scenarios and corpus fit together. `selftest` runs one ideal stub and several bad ones, such as one that denies a record it was shown, scored under both versions, through the real Runtime, Lifecycle, Memory and Trace, and fails if the evaluation lets one of the bad ones pass.

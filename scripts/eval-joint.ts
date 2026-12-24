@@ -4,6 +4,7 @@
 //
 //   bun run eval:joint freeze|feedback --out <dir>            REAL MODEL, needs the key of the generation profile
 //   bun run eval:joint replay --corpus <corpus.json> --out <dir> [--without <fixture,...>] [--seed <fixture>]
+//       Leaves out what Gate 3 reserves, and so do all steps after it. See --include-gate3-reserved in the README.
 //   bun run eval:joint query|clusters|combinations|rebuild --out <dir>
 //   bun run eval:joint drop --out <dir>                       drops the databases of <dir>
 import { mkdir } from "node:fs/promises"
@@ -30,13 +31,27 @@ import { createCognitiveInterface, createMemory, MEMORY_CAPABILITIES } from "../
 import { contentsOf } from "../tests/integration/canonical"
 import { administer, createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"
-import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, readBack, reduceCorpus, refOf } from "./joint-corpus"
+import {
+  commitCorpus,
+  type Corpus,
+  DEFAULT_SEED,
+  describeAdmitted,
+  FULL_REPLAY_OPTION,
+  FULL_REPLAY_WARNING,
+  type Head,
+  indexCorpus,
+  readBack,
+  reduceCorpus,
+  refOf,
+  refuseReserved,
+  RESERVED_CAPTURES,
+  selectReplay,
+} from "./joint-corpus"
 
 const OUTSIDE = { outsideRun: true } as const
 const SCENARIO = "publishing-defaults"
 const ORDER = ["S-03", "S-01", "S-02", "S-07", "S-05", "S-06", "S-08", "S-04"]
 const TEACH = "enterprise-restricted"
-const DEFAULT_SEED = "S-04"
 const LIMITS = [5, 10, 20]
 const SEMANTIC = "memory.semantic_search"
 const LEXICAL = "memory.lexical_search"
@@ -47,10 +62,12 @@ type Run = { databaseUrl: string; corpus: string; seed: string; without: string[
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: "string" }, corpus: { type: "string" }, without: { type: "string" }, seed: { type: "string" } },
+  options: { out: { type: "string" }, corpus: { type: "string" }, without: { type: "string" }, seed: { type: "string" }, [FULL_REPLAY_OPTION]: { type: "boolean", default: false } },
 })
 if (!values.out) throw new Error("--out <dir> is required")
 const out = values.out
+const isFull = values[FULL_REPLAY_OPTION] === true
+if (isFull) console.error(FULL_REPLAY_WARNING)
 await mkdir(out, { recursive: true })
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
@@ -91,7 +108,7 @@ async function freeze() {
       deliveries.push({ fixture, status: result.status, beliefs: result.commit.changes.length, ms, calls: await callsOf(taskId), usage: await usageOf(taskId) })
       console.error(`${fixture}: ${result.commit.changes.length} Beliefs in ${Math.round(ms / 1000)} s`)
     }
-    for (const id of ORDER) {
+    for (const id of ORDER.filter(id => isFull || !RESERVED_CAPTURES.includes(id))) {
       const { source, bytes } = inputs.captures.find(capture => capture.source.id === id)!
       const { location, version } = source.origin
       if (source.media_type === "text/x-diff") {
@@ -105,7 +122,7 @@ async function freeze() {
     }
     const author = { kind: ActorKind.Human, id: "product-owner" }
     const teach: HumanSignal = { submissionId: `joint-${TEACH}`, author, turns: [{ speaker: author, text: inputs.replies[TEACH]! }] }
-    await record("human", await ingestion.human.taskIdOf(teach), () => ingestion.human.deliver(teach))
+    if (isFull) await record("human", await ingestion.human.taskIdOf(teach), () => ingestion.human.deliver(teach))
 
     const { captures, heads } = await describeAdmitted(app, admitted)
     const projection = await indexCorpus(app)
@@ -129,10 +146,7 @@ async function freeze() {
 async function replay() {
   if (!values.corpus) throw new Error("--corpus <corpus.json> is required")
   const whole = await load<Corpus>(values.corpus)
-  const without = values.without?.split(",") ?? []
-  const seed = values.seed ?? DEFAULT_SEED
-  const absent = without.filter(fixture => !whole.captures.some(capture => capture.fixture === fixture))
-  if (absent.length > 0) throw new Error(`The corpus has no ${absent.join(", ")}`)
+  const { seed, without } = selectReplay(whole, { seed: values.seed, without: values.without?.split(","), isFull })
   const corpus = reduceCorpus(whole, without)
   if (!corpus.heads.some(head => head.fixture === seed)) throw new Error(`No Belief of ${seed} is left to seed from`)
   const { url } = await createEmptyDatabase()
@@ -149,6 +163,7 @@ async function replay() {
 async function open() {
   const run = await load<Run>(`${out}/run.json`)
   const corpus = reduceCorpus(await load<Corpus>(run.corpus), run.without)
+  refuseReserved(corpus, run.seed, isFull)
   const app = await compose(configOf(run.databaseUrl), { log })
   const canonical = (await app.core.snapshot()).watermark
   if (canonical !== corpus.captures.length) throw new Error("The frozen corpus has changed")
@@ -424,7 +439,8 @@ async function feedback() {
       ["C changed replay after admission", changed],
       ["B uncertain reply", uncertain],
       ["B uncertain reply again", uncertain],
-      ["D standalone Teach", teach],
+      // Its text is one of the replies that Gate 3 reserves.
+      ...(isFull ? ([["D standalone Teach", teach]] satisfies [string, HumanSignal][]) : []),
       ["E short confirmation of a question", yes],
     ]
     const results = []

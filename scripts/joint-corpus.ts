@@ -33,6 +33,38 @@ export function currentDraft(frozen: Omit<BeliefDraft, "state"> & { state: strin
   return kept.success ? kept.data : BeliefDraft.parse({ ...frozen, state: "active" })
 }
 
+// ---- What Gate 3 reserves
+//
+// The incoming change and the statement that a preserved corpus holds beside it. Every step leaves them out unless its
+// caller names this option, which only a historical comparison needs.
+export const RESERVED_CAPTURES = ["S-04", "human"]
+export const FULL_REPLAY_OPTION = "include-gate3-reserved"
+export const DEFAULT_SEED = "S-05"
+export const FULL_REPLAY_WARNING =
+  `WARNING: --${FULL_REPLAY_OPTION} is a full historical replay. It uses the captures ${RESERVED_CAPTURES.join(" and ")}, which are reserved for Gate 3. ` +
+  "Show neither them nor these results to an Investigator or to anybody who tunes one, and record in issue #34 that you ran it."
+
+type Fixtures = { captures: { fixture: string }[] }
+type Selection = { seed?: string; without?: string[]; isFull?: boolean }
+
+// What a replay commits and seeds from: without the reserved captures by default.
+export function selectReplay({ captures }: Fixtures, { seed = DEFAULT_SEED, without = [], isFull = false }: Selection): { seed: string; without: string[] } {
+  const present = captures.map(({ fixture }) => fixture)
+  const absent = without.filter(fixture => !present.includes(fixture))
+  if (absent.length > 0) throw new Error(`The corpus has no ${absent.join(", ")}`)
+  const reserved = isFull ? [] : RESERVED_CAPTURES.filter(fixture => present.includes(fixture))
+  const selected = { seed, without: [...new Set([...without, ...reserved])] }
+  refuseReserved({ captures: captures.filter(({ fixture }) => !selected.without.includes(fixture)) }, seed, isFull)
+  return selected
+}
+
+// Later steps check it again, because a directory can come from an earlier version that replayed everything.
+export function refuseReserved({ captures }: Fixtures, seed: string, isFull: boolean): void {
+  if (isFull) return
+  const used = RESERVED_CAPTURES.filter(fixture => fixture === seed || captures.some(capture => capture.fixture === fixture))
+  if (used.length > 0) throw new Error(`Refused: ${used.join(" and ")} is reserved for Gate 3. Replay without it. Only a historical comparison may pass --${FULL_REPLAY_OPTION}.`)
+}
+
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 export const refOf = (key: string) => {

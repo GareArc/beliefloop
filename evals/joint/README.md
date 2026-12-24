@@ -6,14 +6,16 @@ Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log �
 
 | Step | Model calls | What it does |
 |---|---|---|
-| `freeze` | 9 or more, paid | Admits the [publishing-defaults](../publishing-defaults/README.md) inputs in a fixed order and one standalone Teach, syncs Memory, and writes `corpus.json` |
-| `replay --corpus <corpus.json>` | none | Commits a preserved corpus through Lifecycle again. Use it to compare retrieval code on the same Beliefs. It is not evidence of live extraction. `--without S-04,human` leaves captures and their Beliefs out, and `--seed S-05` seeds from another capture |
-| `query` | none | Queries A, B and C for every Belief of the seed capture, S-04 by default, through search, semantic search and lexical search, each limit as a call of its own. Reads every distinct hit back to its bytes |
+| `freeze` | 7 or more, paid | Admits the [publishing-defaults](../publishing-defaults/README.md) inputs in a fixed order, syncs Memory, and writes `corpus.json` |
+| `replay --corpus <corpus.json>` | none | Commits a preserved corpus through Lifecycle again. Use it to compare retrieval code on the same Beliefs. It is not evidence of live extraction. `--without <fixture,...>` leaves further captures and their Beliefs out, and `--seed <fixture>` seeds from another capture than S-05 |
+| `query` | none | Queries A, B and C for every Belief of the seed capture through search, semantic search and lexical search, each limit as a call of its own. Reads every distinct hit back to its bytes |
 | `clusters` | none | Expands every seed with clusters and neighbors, and one revision that the index does not hold |
 | `combinations` | none | One caller that knows no capability by name, against six sets of capabilities and a test double |
 | `rebuild` | none | Drops only the Memory database, rebuilds it from Core and compares Core, the indexed revisions and the results |
-| `feedback` | 7 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply, a Teach and a bare "Yes". The replies and Review IDs are the transitional Answer form of the present contract. M6 does not exist, so the IDs are fixtures |
+| `feedback` | 6 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply and a bare "Yes". The replies and Review IDs are the transitional Answer form of the present contract, before Tickets. M6 does not exist, so the IDs are fixtures |
 | `drop` | none | Drops the databases of `<dir>` |
+
+Every step leaves out what [Gate 3 reserves](#reserved-for-gate-3).
 
 Queries: **A** is the claim, **B** is subject, aspect, claim and scope, **C** is subject, aspect and claim.
 
@@ -30,17 +32,21 @@ bun run eval:joint feedback --out .joint
 bun run eval:joint drop --out .joint
 ```
 
-Without a key, start from a preserved corpus: `bun run eval:joint replay --corpus evals/joint/corpora/bedb3d7/corpus.json --out .joint`, then use the labels next to it.
-
-A reduced replay measures the same retrieval on a corpus without some captures. It needs labels for its seeds. The scorer ignores labels of captures that were left out:
+Without a key, start from a preserved corpus. The replay leaves out the reserved captures and seeds from S-05, and the scorer finds the labels beside the corpus:
 
 ```sh
-bun run eval:joint replay --corpus evals/joint/corpora/3b2dcee/corpus.json --without S-04,human --seed S-05 --out .joint
+bun run eval:joint replay --corpus evals/joint/corpora/3b2dcee/corpus.json --out .joint
 bun run eval:joint query --out .joint
-bun run score:joint --out .joint --labels evals/joint/corpora/3b2dcee/relevance-S-05.json
+bun run score:joint --out .joint
 ```
 
-S-04 and the statement `enterprise-restricted` (capture `human`) belong to the [held-out counterfactual group](../publishing-defaults/README.md#counterfactual-group-c6). Leave both out of any corpus that an Investigator reads before Gate 3.
+## Reserved for Gate 3
+
+The capture S-04 and the statement `enterprise-restricted` (capture `human`) belong to the [held-out counterfactual group](../publishing-defaults/README.md#counterfactual-group-c6), with the reply `enterprise-public`. [Issue #34](https://github.com/GareArc/beliefloop/issues/34) runs them once. An Investigator that was tuned on them proves nothing there, so:
+
+- `replay` and `freeze` leave both captures out. Every later step and `score:joint` refuse a directory that holds one of them or seeds from one, also when an older version made it.
+- `--include-gate3-reserved` turns this off for one command, and must be repeated on every step. It exists only to compare with the historical `scores.md`, prints a warning, and leaves S-05 as the seed unless `--seed` says otherwise. Record in issue #34 that you used it.
+- The corpora and labels stay in git, and the tests read them. `.ignore` files keep ripgrep, fd and editors that respect them out of `evals/publishing-defaults` and `evals/joint/corpora`. **This is a reminder, not a lock.** `grep -r`, `git grep`, `rg --no-ignore` and a file named directly still show them. With those, leave both directories out yourself, for example `git grep <text> -- ':!evals/publishing-defaults' ':!evals/joint/corpora'`.
 
 ## Labels
 
@@ -71,4 +77,4 @@ Each directory holds `corpus.json`, the labels and the recorded `scores.md`.
 | `corpora/3b2dcee` | #50 at `3b2dcee`, typed turns and full-context extraction | 42 | 7 | 30 |
 | `corpora/bedb3d7` | #50 at `bedb3d7`, the earlier joint run | 43 | 6 | 34 |
 
-`corpora/3b2dcee` also holds the reduced replay above: `relevance-S-05.json` with 6 seeds and 19 references among 34 heads, and `scores-S-05.md`.
+`scores.md` and the S-04 columns come from full replays, before that needed an option. `corpora/3b2dcee` also holds the reduced replay above: `relevance-S-05.json` with 6 seeds and 19 references among 34 heads, and `scores-S-05.md`.

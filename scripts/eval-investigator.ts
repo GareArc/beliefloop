@@ -54,12 +54,10 @@ import { type Plan, report, type Verdicts } from "./eval-investigator-report"
 import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
 import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
 import { wireIngestion } from "./ingestion"
-import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, refOf } from "./joint-corpus"
+import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, refOf, RESERVED_CAPTURES } from "./joint-corpus"
 
 const HOME = new URL("../evals/investigator/", import.meta.url).pathname
 const PUBLISHING = new URL("../evals/joint/corpora/3b2dcee/corpus.json", import.meta.url).pathname
-// The held-out change and the statement that the preserved corpus holds beside it.
-const HELD_OUT_CAPTURES = ["S-04", "human"]
 // T10 adds it. The path is computed so that this file also compiles without it.
 const INVESTIGATION_MODULE = ["..", "src", "modules", "investigation", "index.ts"].join("/")
 const OUTSIDE = { outsideRun: true } as const
@@ -153,7 +151,7 @@ async function freeze() {
       console.error(`${input.id}: ${result.commit.changes.length} Beliefs`)
     })
     const own = await describeAdmitted(app, inputs.flatMap(({ id }) => admitted.get(id)!.map(ref => ({ fixture: id, ref }))))
-    const publishing = reduceCorpus(await load<Corpus>(PUBLISHING), HELD_OUT_CAPTURES)
+    const publishing = reduceCorpus(await load<Corpus>(PUBLISHING), RESERVED_CAPTURES)
     const corpus = {
       note: "Generated once by the real Providers. The S- captures come from evals/joint/corpora/3b2dcee without the held-out ones. Do not regenerate it between comparisons: the labels name its Beliefs by position.",
       captures: [...publishing.captures, ...own.captures],

@@ -1,22 +1,29 @@
 // Scores one directory of `bun run eval:joint` against relevance labels that were written before any retrieval ran.
 //
-//   bun run score:joint --out <dir> --labels <relevance.json>
+//   bun run score:joint --out <dir> [--labels <relevance.json>]
 //
+// The labels are those beside the corpus for the seeds of the run, unless --labels names a file. Like eval:joint, it
+// refuses a run that holds what Gate 3 reserves.
 // Prints Markdown. Only this file reads labels: they never reach a prompt, a Belief or a query.
+import { dirname } from "node:path"
 import { parseArgs } from "node:util"
+import { FULL_REPLAY_OPTION, FULL_REPLAY_WARNING, refuseReserved } from "./joint-corpus"
 
 type Labels = { topic: string; direct: string[]; useful: string[]; scoped: string[]; misleading: string[] }
 type Head = { ref: string; fixture: string; claim: string }
 type Call = { seed: string; query: string; method: string; limit: number | null; ms: number; status: string; checkpoint: number; hits: string[] }
 type Expansion = { seed: string; ms: number; status: string; checkpoint: number; limitations: string[]; hits: string[] }
 
-const { values } = parseArgs({ options: { out: { type: "string" }, labels: { type: "string" } } })
-if (!values.out || !values.labels) throw new Error("--out <dir> and --labels <relevance.json> are required")
+const { values } = parseArgs({ options: { out: { type: "string" }, labels: { type: "string" }, [FULL_REPLAY_OPTION]: { type: "boolean", default: false } } })
+if (!values.out) throw new Error("--out <dir> is required")
+const isFull = values[FULL_REPLAY_OPTION] === true
+if (isFull) console.error(FULL_REPLAY_WARNING)
 const read = async <T>(path: string) => (await Bun.file(path).json()) as T
 const run = await read<{ corpus: string; seed: string; without: string[] }>(`${values.out}/run.json`)
 const whole = (await read<{ heads: Head[] }>(run.corpus)).heads
 const heads = whole.filter(({ fixture }) => !run.without.includes(fixture))
-const written = (await read<{ seeds: Record<string, Labels> }>(values.labels)).seeds
+refuseReserved({ captures: heads }, run.seed, isFull)
+const written = (await read<{ seeds: Record<string, Labels> }>(values.labels ?? `${dirname(run.corpus)}/relevance-${run.seed}.json`)).seeds
 const { calls } = await read<{ calls: Call[] }>(`${values.out}/queries.json`)
 
 const fixtureOf = new Map(heads.map(({ ref, fixture }) => [ref, fixture]))
