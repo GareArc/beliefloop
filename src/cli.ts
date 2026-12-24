@@ -5,6 +5,7 @@ import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
 import { type Config, loadConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
+import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
 // `Unavailable` means that nothing was done, because a part of the application does not exist yet.
 const ExitCode = { Done: 0, Failed: 1, Unavailable: 2 } as const
@@ -48,12 +49,13 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     const http = createHttpApp(() => app.readiness())
     const server = listen(config, http.fetch)
     app.projections.start()
+    app.collection.start()
     if (app.investigations) app.investigations.runtime.start()
     else reportUnbound(log)
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await app.investigations?.runtime.stop()
+    await Promise.all([app.investigations?.runtime.stop(), app.collection.stop()])
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
@@ -99,6 +101,24 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       const result = await app.memory.read.search(query, { outsideRun: true, signal: stop })
       log("searched", { query, ...result })
       return ExitCode.Done
+    }
+  },
+
+  // Configures and runs the built-in sources: see `SOURCES_USAGE`.
+  sources(argv) {
+    const run = parseSourcesCommand(argv)
+    if (!run) throw new StartupError(SOURCES_USAGE)
+    return async ({ app, log, stop }) => {
+      const stopped = aborted(stop).then(() => app.collection.stop())
+      try {
+        const succeeded = await run(app.sources, log)
+        if (stop.aborted) await stopped
+        return succeeded ? ExitCode.Done : ExitCode.Failed
+      } catch (error) {
+        if (!(error instanceof OperationError)) throw error
+        log("sources_failed", { code: error.code, message: error.message })
+        return ExitCode.Failed
+      }
     }
   },
 

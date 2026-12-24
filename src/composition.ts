@@ -16,10 +16,12 @@ import {
   ReadStatus,
   type ReviewDesk,
 } from "../contracts"
+import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
@@ -27,6 +29,7 @@ import { createCognitiveCore } from "./modules/cognitive-core"
 import { createIngestion, type Ingestion } from "./modules/ingestion"
 import { createInvestigator } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
+import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
@@ -83,6 +86,9 @@ export const DEFAULT_SETTINGS: Settings = {
   clusterMs: 60_000,
 }
 
+// How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
+const SOURCES_POLL_MS = 5_000
+
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
 // settling its claim after it. If that takes longer, a second attempt can overlap with the first. It changes no result:
 // the claim fences the task, its model calls that cost and its decision, and the operation ID fences its commit. A single
@@ -90,7 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
 // fenced.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
-// A stop takes at most the time above, one grace period for the models and `databaseCloseMs` for the pool. Keep
+// A stop takes at most the time above, in which the runs and collection stop, one grace period for the models and `databaseCloseMs` for the pool. Keep
 // `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
@@ -116,6 +122,9 @@ export type CompositionOptions = {
   bindServices?: (platform: Platform) => CognitiveServices
   // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
   encoder?: EmbeddingModel
+  // Replaces the REST API of GitHub.
+  github?: GitHubReader
+  sourcesPolicy?: Partial<SourcesPolicy>
 }
 
 export type Investigations = {
@@ -136,6 +145,10 @@ export type Readiness = {
 export type Application = Platform & {
   // The Providers of M2. Each delivery is a run of its own.
   ingestion: Ingestion
+  // Built-in collection of merged pull requests and of documents, which it delivers through `ingestion`.
+  sources: Sources
+  // Polls `sources`. Started by the command that serves.
+  collection: PeriodicTrigger
   // The Core database.
   database: Database
   // The Memory database of M3, with its own pool, migrations and lifetime.
@@ -184,6 +197,26 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
     now,
   })
+  const sources = createSources({
+    store: createIntakeStore(database),
+    github: options.github ?? createGitHubReader({ token: process.env.GITHUB_TOKEN, now }),
+    ingestion,
+    canonical: core,
+    clock,
+    log,
+    policy: options.sourcesPolicy,
+  })
+  const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
+  let collectionStopped: Promise<void> | null = null
+  const collection: PeriodicTrigger = {
+    start: () => polling.start(),
+    // Ends in bounded time and once for all, so that `serve` can stop it beside the runs and `close` again.
+    stop() {
+      const late = new OperationError(OperationErrorCode.Timeout, "Collection did not stop in time")
+      const stopped = Promise.all([sources.stop(), polling.stop()]).then(() => {})
+      return (collectionStopped ??= within(clock, stopTimeOf(settings), stopped, late).catch(() => log("collection_not_stopped")))
+    },
+  }
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
   // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
@@ -271,6 +304,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   return {
     ...platform,
     ingestion,
+    sources,
+    collection,
     database,
     memoryStorage,
     async readiness() {
@@ -285,7 +320,10 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
-      await within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped"))
+      await Promise.all([
+        within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped")),
+        collection.stop(),
+      ])
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
       // whatever the clock says.

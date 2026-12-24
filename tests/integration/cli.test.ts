@@ -1,4 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { compose } from "../../src/composition"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { ConfigurationError } from "../../src/shared/config"
@@ -104,3 +107,27 @@ test("the server dispatches on its own, and a manual task uses the same services
   const failed = await simulated("investigate", "--task", "manual-2", "--seed", `${belief_id}@${revision}`).exit()
   expect(failed).toMatchObject({ code: 1, output: expect.stringContaining(`"event":"investigation_failed"`) })
 }, 30_000)
+
+test("the sources command configures repositories and documents, and says what it cannot do", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "sources-"))
+  const file = (name: string, text: string) => Bun.write(join(directory, name), text).then(() => join(directory, name))
+  try {
+    const rules = await file("rules.md", "# Rules\n")
+    const run = (...command: string[]) => real("sources", ...command).exit()
+    expect(await run("add", "Example/Harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"repository":"example/harbor"`) })
+    expect(await run("disable", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false`) })
+    expect(await run("sync", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("is disabled") })
+    expect(await run("preview", rules)).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"document_preview"`) })
+    expect(await run("preview", await file("rules.pdf", "%PDF"))).toMatchObject({ code: 1, output: expect.stringContaining(`"code":"unsupported_capability"`) })
+    // Without a model key the document waits.
+    expect(await run("upload", rules, "--guidance")).toMatchObject({ code: 1, output: expect.stringContaining(`"pending":1,"halted":true`) })
+    const { output } = await run("list")
+    expect(output).toContain(`"webhooks":false`)
+    expect(output).toContain(`"name":"rules.md","guidance":true`)
+    for (const command of [[], ["constructor"], ["add"], ["sync", "example/harbor", "--guidance"], ["retry", "rules.md"]]) {
+      expect(await run(...command)).toMatchObject({ code: 1, output: expect.stringContaining("Usage: sources") })
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 60_000)
