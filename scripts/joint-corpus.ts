@@ -1,13 +1,16 @@
 // The frozen corpus format of the joint evaluation: what the Providers admitted once, with the captured text and every
 // citation. A corpus can be committed again through Lifecycle, whole or without some captures.
+import * as contracts from "../contracts"
 import {
   ActorKind,
   type Belief,
   BeliefDraft,
   beliefKey,
   BeliefRef,
+  type JudgmentOutput,
   MutationStatus,
   MutationType,
+  type OutputType,
   type PreparedSource,
   ReadStatus,
 } from "../contracts"
@@ -32,6 +35,14 @@ export function currentDraft(frozen: Omit<BeliefDraft, "state"> & { state: strin
   const kept = BeliefDraft.safeParse(frozen)
   return kept.success ? kept.data : BeliefDraft.parse({ ...frozen, state: "active" })
 }
+
+// The question of a stub, with the classification that the contract requires since #58 and refuses before it. Write the
+// field in place once #58 is merged.
+type Question = Extract<JudgmentOutput, { type: typeof OutputType.Review }>
+export const currentQuestion = (question: Question): Question => ({
+  ...question,
+  ...("Classification" in contracts && { classification: "open_question" as const }),
+})
 
 // ---- What Gate 3 reserves
 //

@@ -2,7 +2,7 @@
 // a judgment that cites unread evidence or drops a seed before it reaches Trace. `bun run eval:investigator selftest`
 // covers the rest through the real application.
 import { expect, test } from "bun:test"
-import { BeliefDraft, type Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
+import { BeliefDraft, Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
 import {
   claimsAbsence,
   CorpusIndex,
@@ -17,7 +17,7 @@ import {
 import { scorePair } from "../../scripts/eval-investigator-pairs"
 import { report } from "../../scripts/eval-investigator-report"
 import { loadInputs } from "../../evals/scenario"
-import { currentDraft } from "../../scripts/joint-corpus"
+import { currentDraft, currentQuestion } from "../../scripts/joint-corpus"
 
 const corpus = await loadCorpus(2)
 const labels = await loadLabels(1)
@@ -56,12 +56,12 @@ function record(scenario: string, seeds: string[], opened: string[], judgment: J
 
 const read = (position: number) => ({ runId: RUN, sequence: 2 * position + 2 })
 const basis = (...names: string[]) => ({ source_refs: [], premise_refs: names.map(ref), reason: "Forged" })
-const ask = (names: string[], reads: number[], delivery: "board" | "notify" = "board", question = "Forged?"): JudgmentOutput => ({
+const ask = (names: string[], reads: number[], delivery: "board" | "notify" = "board", question = "Forged?") => ({
   type: "review",
   intent: { target: { ref: ref(names[0]!) }, question, reason: "Forged", delivery },
   basis: basis(...names),
   reads: reads.map(read),
-})
+}) satisfies JudgmentOutput
 const covered = (seed: string, outputs: JudgmentOutput[] = []): Judgment => ({ results: [{ seed: ref(seed), status: "covered", outputs }] })
 const score = (run: RunRecord, version = labels) => scoreRun(run, corpus, version)
 const infer = (names: string[], claim: string, confidence: "low" | "high" = "high"): JudgmentOutput => ({
@@ -525,4 +525,9 @@ test("the report counts absence claims, observed adoption and an unknown plan in
   expect(known.template[key]).toMatchObject({ absence: "unsupported" })
   expect(rowOf(report(runs, corpus, latest, {}, []).summary, "## Influence", "phone-explained")).toMatchObject({ Influence: "shown in every recorded trial, plan unknown" })
   expect(() => report(runs, corpus, latest, { [key]: { verdict: "", absence: "maybe" } }, plan)).toThrow("absence must be")
+})
+
+test("the question of a stub is one that the present contract lets an Investigator record", () => {
+  const { results } = covered("C-4#4", [currentQuestion(ask(["C-4#4"], [0]))])
+  expect(() => Judgment.parse({ results })).not.toThrow()
 })

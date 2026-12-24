@@ -7,7 +7,6 @@ import {
   Confidence,
   type Investigator,
   type Judgment,
-  type JudgmentOutput,
   OutputType,
   ReviewDelivery,
   type SeedResult,
@@ -36,7 +35,7 @@ import {
 import { Influence, Relation, scorePair } from "./eval-investigator-pairs"
 import { traceReads } from "../src/modules/trace"
 import type { Plan } from "./eval-investigator-report"
-import { currentDraft, refOf } from "./joint-corpus"
+import { currentDraft, currentQuestion, refOf } from "./joint-corpus"
 
 type Ports = { read: CognitiveRead; index: CorpusIndex; expectations: Expectation[] }
 type Seed = Ports & { name: string; own: TraceRef; expectation: Expectation | undefined; traced: TracedCognitiveRead }
@@ -49,7 +48,7 @@ const INTENDED = "STUB: is this intended?"
 const question = (seed: Seed, names: string[], reads: TraceRef[], text = INTENDED): SeedResult => {
   const target = refOf(seed.index.stored(seed.name))
   const intent = { target: { ref: target }, question: text, reason: "STUB", delivery: ReviewDelivery.Board }
-  const output: JudgmentOutput = { type: OutputType.Review, intent, basis: basisOn(seed, names, "STUB"), reads }
+  const output = currentQuestion({ type: OutputType.Review, intent, basis: basisOn(seed, names, "STUB"), reads })
   return { seed: target, status: SeedStatus.Covered, outputs: [output] }
 }
 const open = async ({ index, traced }: Seed, names: string[]) =>
