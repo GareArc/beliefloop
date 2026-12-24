@@ -54,6 +54,14 @@ export const SeedAnswer = z.object({
   comparison: z.enum(Comparison),
   rationale: Text.describe("Two sentences at most: which scope applies, and what agrees, differs or explains"),
   evidence: Cited,
+  // Anything that is no key counts as null, so that this field alone never costs a repair.
+  rule: z
+    .string()
+    .nullish()
+    .catch(null)
+    .describe(
+      "Key of the cited record, other than the Seed, that states the rule, requirement or decision which this Seed was checked against and complies with. Null if the Seed only resembles something else, such as another implementation, or if no such record was read",
+    ),
   unknown: z.string().nullish().describe("What could not be established"),
   inferences: z.array(Inference).max(MAX_OUTPUTS).default([]),
   questions: z
@@ -167,10 +175,15 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   const { problems: unbound, reads, ...refs } = evidence.cite(answer.evidence, seed)
   const dropped = settles(answer) ? [] : unbound
   if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
-  // Agreement alone is no compliance: a current recorded rule has to be among what agrees. An explained difference never is.
-  const isAligned = () =>
+  // Agreement alone is no compliance, and neither is an asserted record that is only cited beside it. The model has to name
+  // the rule that the Seed complies with, and code checks that it is a cited and current asserted record. Whether that
+  // record really states a rule is the judgment of the model. Otherwise the result stands without an assessment.
+  const complied = answer.rule && answer.rule !== seed && answer.evidence.includes(answer.rule) ? evidence.refOf(answer.rule) : undefined
+  const isAligned =
     answer.comparison === Comparison.Consistent &&
     isSearched &&
+    complied !== undefined &&
+    evidence.isRule(complied) &&
     adoptsRule(ref, refs.premise_refs, evidence.isRule)
   const draft = (): unknown => {
     if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
@@ -181,7 +194,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
       return unresolved(ref, "No search could answer in this run, so nothing is known about related Beliefs.")
     }
     const basis = countOf(refs) > 0 && { basis: { ...refs, reason }, reads }
-    return { seed: ref, status: SeedStatus.Covered, outputs, ...(isAligned() && { assessment: Assessment.Aligned }), ...basis }
+    return { seed: ref, status: SeedStatus.Covered, outputs, ...(isAligned && { assessment: Assessment.Aligned }), ...basis }
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {

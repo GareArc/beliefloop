@@ -214,25 +214,48 @@ describe("outputs", () => {
 
   describe("a Seed that agrees with what it cites", () => {
     const COMPLIES = "Cleanup job deletes export files after 30 days"
-    const agreeing = async (evidence: string, seeds = 1) => {
+    const OBSERVED = "Nightly job keeps export files for 60 days"
+    const agreeing = async (cited: string[], ruleOf: (messages: ModelMessage[]) => unknown, seeds = 1) => {
       const [cleanup] = (await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])) as [BeliefRef]
       return harness.investigate([cleanup, login].slice(0, seeds), [
         plan(),
-        answering(messages => [seedAnswer("S1", { comparison: "consistent", evidence: ["S1", keyOf(messages, evidence)] }), ...(seeds > 1 ? [seedAnswer("S2")] : [])]),
+        answering(messages => {
+          const evidence = ["S1", ...cited.map(text => keyOf(messages, text))]
+          const answer = seedAnswer("S1", { comparison: "consistent", evidence, rule: ruleOf(messages) })
+          return [answer, ...(seeds > 1 ? [seedAnswer("S2")] : [])]
+        }),
       ])
     }
+    const expectUnassessed = (run: Awaited<ReturnType<typeof agreeing>>, ...premises: BeliefRef[]) => {
+      expect(run.results[0]).toMatchObject({ status: "covered", outputs: [], basis: { premise_refs: [expect.anything(), ...premises] } })
+      expect(run.results[0]).not.toHaveProperty("assessment")
+      expect(run.requests.map(({ purpose }) => purpose)).not.toContain("repair")
+    }
 
-    test("is aligned if it was compared with a recorded rule, and nothing comparable is not", async () => {
-      const [aligned, nothing] = (await agreeing(RULE, 2)).results
+    test("is aligned if it names the recorded rule that it complies with, and nothing comparable is not", async () => {
+      const run = await agreeing([RULE], messages => keyOf(messages, RULE), 2)
+      const [aligned, nothing] = run.results
       expect(aligned).toMatchObject({ status: "covered", outputs: [], assessment: "aligned", basis: { premise_refs: [expect.anything(), rule] } })
       expect(nothing).toMatchObject({ status: "covered", outputs: [] })
       expect(nothing).not.toHaveProperty("assessment")
+      const [named, unnamed] = outcomeOf(run).output.seeds
+      expect(named.evidence).toContainEqual({ key: named.rule, belief: rule, use: "adopted" })
+      expect(unnamed.rule).toBeNull()
     })
 
-    test("is not assessed if it only agrees with another observation", async () => {
-      const [result] = (await agreeing("Nightly job keeps export files for 60 days")).results
-      expect(result).toMatchObject({ status: "covered", outputs: [], basis: { premise_refs: [expect.anything(), job] } })
-      expect(result).not.toHaveProperty("assessment")
+    test("is not assessed if it matches another implementation and only cites an asserted record beside it", async () => {
+      expectUnassessed(await agreeing([OBSERVED, RULE], () => null), job, rule)
+    })
+
+    test.each<[string, (messages: ModelMessage[]) => unknown]>([
+      ["an observed record", messages => keyOf(messages, OBSERVED)],
+      ["an asserted record that it does not cite", messages => keyOf(messages, EXCEPTION)],
+      ["the Seed itself", () => "S1"],
+      ["a key nobody assigned", () => "B99"],
+      ["something that is no key", () => 7],
+      ["nothing at all", () => undefined],
+    ])("is not assessed, and not repaired, if the rule it names is %s", async (_, ruleOf) => {
+      expectUnassessed(await agreeing([OBSERVED, RULE], ruleOf), job, rule)
     })
 
     // An index that lags still names the revision from before the retirement, which reads as Active.
@@ -243,9 +266,7 @@ describe("outputs", () => {
       const retired = await harness.core.commit({ operation_id: "op-drop", ...as(ActorKind.Dream), causes: [], mutations: [retire] }, as(ActorKind.Dream))
       expect(retired.status).toBe(MutationStatus.Committed)
       harness.simulated.holdAt(watermark)
-      const run = await agreeing(RULE)
-      expect(run.results[0]).toMatchObject({ status: "covered", outputs: [], basis: { premise_refs: [expect.anything(), rule] } })
-      expect(run.results[0]).not.toHaveProperty("assessment")
+      expectUnassessed(await agreeing([RULE], messages => keyOf(messages, RULE)), rule)
     })
   })
 
@@ -735,6 +756,7 @@ test("the trace alone tells how each piece of evidence was used, what limited th
       status: "covered",
       comparison: "explained",
       rationale: "The auditors' exception covers the job",
+      rule: null,
       dropped: [],
       evidence: expect.arrayContaining([
         { key: expect.any(String), belief: exception, use: "adopted" },
