@@ -45,6 +45,10 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Work Unit.** A transient value object containing exact Seed revisions and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
 
+**Delivery.** One merged pull request or one document version on its way through its Provider: pending, admitted, empty or failed. It is processing history, never evidence.
+
+**Guidance.** A setting of a document that a person provides, off by default. It asks Dream for maintenance around the Beliefs of each admitted version. It is no property of a Belief.
+
 **Interpreter.** Source-driven formation of atomic Beliefs inside a Provider. Never confuses an observed fragment with a whole-system fact. (§6.2)
 
 **SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)

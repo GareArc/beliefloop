@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { DOCUMENTS } from "../../evals/development/scenario"
 import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
+import { compose } from "../../src/composition"
 import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import {
@@ -21,7 +22,7 @@ import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { FakeGitHub, type FakePullRequest, fromScenario } from "../github"
 import { answer, extracted, ingestionHarness, type Lifecycle, routedModel } from "../ingestion-harness"
 import { contentsOf, createStoredCore, emptyBeliefSpace } from "./canonical"
-import { createMigratedDatabase } from "./support"
+import { createMigratedDatabase, memoryUrlOf } from "./support"
 
 const REPOSITORY = "example/harbor"
 const START = Date.parse("2026-03-04T00:00:00.000Z")
@@ -491,4 +492,19 @@ test("a stop gives running work back without spending an attempt", async () => {
   expect(processing).toMatchObject({ state: DeliveryState.Pending, attempts: 0, failure: null })
   const next = startProcess(new FakeGitHub([]), [stated()])
   expect(await next.sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
+})
+
+test("the composed application collects on its own once it is started, and stops with the application", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  const config = { databaseUrl: migrated.url, memoryDatabaseUrl: memoryUrlOf(migrated.url), host: "127.0.0.1", port: 0 }
+  // Without delivery, so that no model is asked.
+  const app = await compose(config, { log: () => {}, github, sourcesPolicy: { concurrentDeliveries: 0 } })
+  await app.sources.addRepository(REPOSITORY)
+  await app.sources.backfill(REPOSITORY)
+  expect(github.calls).toEqual([])
+  app.collection.start()
+  while (!(await app.sources.repositories())[0]!.lastSyncedAt) await Bun.sleep(5)
+  expect((await app.sources.repositories())[0]!.pullRequests).toMatchObject({ pending: 1 })
+  await app.close()
+  expect(github.calls).toEqual(["list 1", "list 1"])
 })
