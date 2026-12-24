@@ -45,6 +45,9 @@ export function createCanonicalStores(database: Database) {
   return { ...bindReads(database.db, translated), unitOfWork }
 }
 
+// The Beliefs as one transaction of another store sees them.
+export const beliefsIn = (queries: Queries): BeliefStore => bindReads(queries, translated).beliefs
+
 function bindReads(queries: Queries, call: Call) {
   const beliefs: BeliefStore = {
     get: ref =>
@@ -170,8 +173,9 @@ function trackCalls() {
   }
 }
 
-// Holding this row until the commit is what makes watermarks gapless and visible in order.
-async function lockSpace(queries: Queries): Promise<Watermark> {
+// Holding this row until the commit is what makes watermarks gapless and visible in order. Another store that holds it
+// keeps every canonical write out meanwhile.
+export async function lockSpace(queries: Queries): Promise<Watermark> {
   return watermarkOf(await queries.select().from(beliefSpace).for("update"))
 }
 
