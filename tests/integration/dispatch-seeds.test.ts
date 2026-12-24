@@ -161,7 +161,10 @@ test("each Seed goes to both roles and counts for each, and a setting leaves the
     ["investigate-1-1", ActorKind.Investigator, 3],
   ])
   const [run] = await arranged.runsOf("challenge-1-1")
-  expect((run![0]!.data as any).invocation.actor).toEqual({ kind: ActorKind.Skeptic, id: "skeptic" })
+  expect((run![0]!.data as any).invocation).toMatchObject({
+    actor: { kind: ActorKind.Skeptic, id: "skeptic" },
+    budget: { maxModelCalls: arranged.settings.skepticModelCalls },
+  })
 
   const without = await start({ around: silent, skeptic: true, settings: { skepticDiscovery: false } })
   await admitEvidence(without.core, "many", 3)

@@ -156,7 +156,7 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     log("attempt_started", { taskId, attempt: attempts })
     try {
       const options = { stop: stopping.signal, closing: surplus === 1 ? { lastFailure } : undefined }
-      const { review: round, unit } = task
+      const { review: round } = task
       if (round) await review({ ...task, review: round }, options)
       else await investigation(task, options)
       return { state: DispatchState.Completed }

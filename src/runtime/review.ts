@@ -5,6 +5,7 @@ import {
   beliefKey,
   type Candidate,
   type CandidateReviewer,
+  type CommitFeed,
   type CanonicalReader,
   Decision,
   type ExecutionContext,
@@ -40,7 +41,7 @@ export type ReviewPorts = AttemptPorts & {
   reviewer: CandidateReviewer
   publisher: TicketPublisher
   candidates: Pick<CandidateStore, "find" | "conclude">
-  beliefs: Pick<CanonicalReader, "get" | "snapshot">
+  beliefs: Pick<CanonicalReader, "get"> & Pick<CommitFeed, "snapshot">
   commits: Pick<LifecycleManager, "findCommit">
   reader: Pick<TraceReader, "findJudgment">
   monitor: ProjectionMonitor

@@ -87,6 +87,9 @@ test("a question stays private through its quiet window, and is then reviewed on
   expect(others).toEqual([])
   expect(published!.ticket.approval.runId).toBe(run![0]!.runId)
   expect((run![0]!.data as any).invocation).toMatchObject({ actor: { kind: ActorKind.Skeptic }, causes: [operationId], budget: { maxModelCalls: settings.reviewLimits.modelCalls } })
+  // It searches for what was committed in the window too, so it waits for the index like an investigation.
+  const waited = run!.find(({ data }) => (data as any).operation === "projection.wait")!.data as any
+  expect(waited.input).toMatchObject({ minWatermark: committed, waitMs: settings.limits.projectionWaitMs })
 
   // A review creates no Belief, no Seed and no candidate, so nothing reviews it again.
   expect(await commits()).toHaveLength(committed)
