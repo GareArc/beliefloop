@@ -13,14 +13,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - **Asserted:** stated by a design doc, a person, or another trusted source.
 - **Inferred:** derived from other Beliefs or sources.
 
-**State.** How the system currently uses a Belief. Not a truth value. (§5.1)
-- **Open:** candidate, unverified, or disputed. Usable only as an explicitly uncertain premise.
-- **Held:** used by later judgments within its scope. Still revisable.
-- **Retired:** out of current use. History stays queryable.
+**State.** Active or terminal Retired. Uncertainty is separate. No semantic edits. Legacy Open/Held and exact @revision references remain readable during migration.
 
-**Revision.** One immutable version of a Belief. A reference to an exact revision is written `B-014@2`. Records of past analysis keep the revision they used. (§2.4)
-
-**BeliefDraft.** The derived input shape for a proposed Belief, omitting system-assigned ID, revision and recorded time. It is Open or Held, never Retired. Not a second cognitive model; only Lifecycle commits it.
+**BeliefDraft.** Proposed content. Lifecycle assigns identity, timestamps and concurrency metadata.
 
 **Reference.** Embedded value object, not a persistent entity: BeliefRef identifies an exact Belief revision; SourceRef identifies an immutable source snapshot with optional internal locator. A shorthand like `B-014@2` is a display representation, not a moving head. No generic relation model is required.
 
@@ -56,15 +51,15 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Revise or Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
 
-**Skeptic.** Optional M4 Harness, off by default. Samples existing Observed and Asserted Beliefs independently of new changes. May ask a grounded question as a feed-only Alert, or abstain. Any new Open Inferred Belief must be paired with a question targeting it. See [policy](docs/architecture.md#optional-skeptic-policy).
+**Skeptic.** M4 role for grounded conflict discovery and a separate final check of Ticket candidates.
 
 **Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
 
 **Brief.** A disposable summary of selected Beliefs with references per claim. It may omit details. It has no authority as evidence and never enters Belief Space as a new observation.
 
-**Dream.** Asynchronous, incremental cognitive consolidation: best-effort timer/manual maintenance of bounded changed neighborhoods via independently replaceable Deduplicator, Curator and Synthesizer strategies; sole role that maintains existing beliefs; only Inferred can be revised or semantically merged. Observed/Asserted remain immutable historical claims and may be retired on supported supersession. (§8.4)
+**Dream.** Bounded maintenance from periodic random coverage, explicit guidance and retired dependencies.
 
-**Belief Mutation.** Create, Revise, Retire; Reinforce is a Revise, Merge a batch of operations (both limited to Inferred under Dream), Keep no operation. Producers request batches; only Lifecycle Manager commits. (§5)
+**Belief Mutation.** Create or Retire. Replacement links new and old IDs. Equivalent Inferred claims may consolidate without losing their evidence.
 
 **Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
@@ -94,25 +89,23 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
-**Review.** The output of a Judgment that something deserves human attention: a question or finding with its reason, exact Belief revision and evidence. It holds for the moment of the judgment. It is not a Belief, not a ticket, and is never changed or withdrawn. (§3.3, §8.3)
+**ReviewIntent.** Current contract for a proposed finding. Runtime hands it off by operation and output position. A candidate is private pending the stability check.
 
-**Alert.** A Review as people see it, with its investigation time and evidence; not a separate stored entity. Every Alert is in the searchable feed (feed-only), and a few also notify a person (notified). People can inspect it, follow its references, reference it from a Conversation and mark it read or unread, which is personal presentation state. (§8.3)
+**Ticket / Finding.** Published question with immutable rationale, evidence and Tag references. An Alert is its priority presentation. Read status belongs to the person.
 
-**Conversation.** Independent human interaction capability inside M6. It can reference any number of Alerts and Beliefs, or none. It reads through existing capabilities and never writes cognition. (§8.3)
+**Tag / Topic.** One stable classification in the product catalog. Topic Lifecycle aggregates distinct published Tickets. Clusters are replaceable search aids.
 
-**Ask / Teach.** What a person does in a Conversation. Ask is a read-only question with a cited answer. Teach gives new knowledge, with or without an Alert, and takes effect only as a feedback submission. See [Human interaction](docs/architecture.md#human-interaction).
+**Resolution.** One explicit conclusion freezes the original question and all attributed turns as one input. No reopening. See [interaction](docs/interaction.md).
 
-**Turn.** One attributed, ordered message in a Conversation or HumanSignal: a speaker and the original text. (§8.3)
-
-**Feedback submission.** The complete typed transcript that a person explicitly confirms, sent once as one immutable HumanSignal through the Human Provider: the original question and other referenced context, the attributed Turns in order, and the final Turn by the confirming person. The Human Provider captures it as a Source. Only claims that the final Turn states or confirms become scoped Asserted Beliefs; earlier Turns are context. It changes neither observations nor the referenced Alerts. (§4.3, §8.3)
+**Turn.** Ordered original text with speaker. Only a confirmed conclusion can supply new assertions. Standalone queries are read-only.
 
 **Counterfactual Evaluation.** The core POC proof. Run the same unseen event from the same initial inputs, model and Harness in Control (no feedback), World A and World B (different feedback). Demonstrate formation, retrieval, adoption and resulting decision with actual trace, retaining scope and uncertainty. (§9.5, C6, C7)
 
 ## Words to avoid
 
-- "Fact" for a Belief. Use "held Belief".
+- Avoid calling an Active Belief an established fact.
 - "Gap", "Issue", "Insight" or "Risk" as stored entity types. They are Beliefs or output interactions.
 - "Learning" meaning model training. In this project it means persisted Belief change that later runs use.
 - "Delete" for ordinary Belief maintenance. Use "retire"; no hard delete in POC.
 - "Issue" as a new cognition type. Cognitive content stays Beliefs.
-- "Ticket", "Review Request" or "Board", and "reply to", "resolve" or "dismiss" for an Alert. That workflow is retired. Contracts still carry some of its names; see [contract gaps](docs/architecture.md#contract-gaps-for-t11).
+- Avoid treating resolution as proof that a fix shipped.

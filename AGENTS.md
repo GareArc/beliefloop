@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Current status: POC product baseline v0.5; approved contract-first architecture baseline.** TypeScript + Bun, pragmatic DDD modular monolith, contract-first development. The app starts, migrates PostgreSQL and reports readiness. Shared contracts are executable. The cognitive core (M1), Ingestion Providers (M2), Memory projections with the Cognitive Interface (M3), the Investigator (M4), Runtime and Runner with model access (M7) and the trace module (M8) exist. Dream (M5) and Interaction (M6) do not exist yet. Without M6 there is no Review Desk, so the application starts no investigation by itself; `bun run investigate:demo` runs one with a recording double. See [docs/architecture.md](docs/architecture.md) for approved cognitive data/mutation/read contracts, Runtime/Runner, dependency lifetimes, Provider, Investigator, optional Skeptic, Dream and Distiller boundaries, trace boundary, ownership and next decisions.
+**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). Existing M1–M4, M7, M8 and executable v0.5 contracts are the starting point. The demo uses a recording desk. M5, M6 and Skeptic are pending.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
@@ -14,7 +14,8 @@ Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). R
 - **End-to-end first, evidence-driven optimization.** Get the complete feedback loop running before tuning individual modules. Use end-to-end evaluations and traces to identify which failures most affect the outcome. Optimize those first and compare against the same baseline. Fix correctness, contract and integration blockers as they arise.
 - Keep model calls bounded and usage visible by model, including unknown token counts. Respect hard call caps and treat token limits as soft. Document accepted edge cases such as concurrent manual starts with different settings instead of building production infrastructure for them.
 - During review, distinguish blockers from follow-ups. Block on broken acceptance, data integrity, role boundaries or a failed demo path. Record peripheral limitations with their impact. Defer high availability, dynamic configuration and speculative tuning until a concrete need arises.
-- [Skeptic](docs/architecture.md#optional-skeptic-policy) and [Distiller](docs/architecture.md#distiller) are optional. The core feedback loop must work with both disabled.
+- Zero outputs are valid. Absence of a search hit proves neither absence nor alignment. Tag and read state never drive cognition.
+- [Skeptic](docs/architecture.md#skeptic-policy) reviews publication. Defer Distiller. Keep Providers built in. One default Workspace, one global Space.
 
 ## Governing documents
 
@@ -22,7 +23,7 @@ Read only what the task needs, in this order.
 
 | Document | What it holds | Who may change it |
 |---|---|---|
-| [docs/product.md](docs/product.md) | Product Vision & Design Rationale v0.5 (Chinese). Design journey, current intent and POC acceptance C1–C16; not an executable tech spec. | Human approval |
+| [docs/product.md](docs/product.md) | Product v0.6 and C1–C16. [Interaction](docs/interaction.md) describes product behavior. | Human approval |
 | [docs/constitution.md](docs/constitution.md) | Product invariants, engineering principles, change and decision policy. | Human approval |
 | [CONTEXT.md](CONTEXT.md) | Domain vocabulary. Use these terms exactly. | Any PR, reviewed |
 | [docs/architecture.md](docs/architecture.md) | Implemented vs proposed architecture, dependency rules, open decisions. | Any PR, reviewed |
@@ -30,7 +31,7 @@ Read only what the task needs, in this order.
 | [contracts/](contracts/index.ts) | Executable shared contracts: the only definition of every shared shape and port. | Contract owner review |
 | `docs/decisions/` (created when first needed) | Active architectural decisions. | Human approval |
 
-Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, Alerts, Conversation, feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
+Design map for quick lookup: §1 motivation, decision origins and the five-step test, §2 Belief model, §3 inference, §4 dual loop and feedback, §5 lifecycle, §6 roles, §7 projections and Cognitive Interface, §8 batch, investigation, Ticket publication, resolution, feedback and Dream, §9 demo scenarios, §10 trace and UI, §11 POC scope and acceptance, §12 agent context and later implementation specs.
 
 If you are new here, you should be able to answer the five questions in product design §12 before designing anything.
 

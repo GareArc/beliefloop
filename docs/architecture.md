@@ -1,6 +1,19 @@
 # Architecture
 
-**Status: POC product baseline v0.5; approved contract-first architecture baseline. Startup, migrations, readiness, the [shared contracts](../contracts/index.ts), the [cognitive core](../src/modules/cognitive-core/index.ts) (M1), [Providers](#provider-contract) (M2), the [Memory projection and Cognitive Interface](#cognitive-read-contract) (M3), the [Investigator](#investigator) (M4), [Runtime and Runner](#runtime-and-runner) with model access (M7) and the [trace module](../src/modules/trace/index.ts) (M8) are implemented. Dream (M5), Interaction (M6, T11) and the optional Skeptic are not. Without M6 there is no Review Desk, so the application starts no investigation by itself yet.** The rationale and product acceptance are canonical in [product.md](product.md) §2–11; this file owns the engineering boundary map and agreed design before code lands. The files in `contracts/` define every shared shape and port. This file keeps their meaning and reasons, and does not repeat them. Product journey, rationale and C1–C16 stay in product.md; See [module responsibilities and acceptance](modules.md) for independently verifiable handoffs.
+## Target and implementation
+
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. Shared code still uses the earlier Review, Belief and external dispatch contracts. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk. Production of real Tickets, Skeptic and M5 remain pending. In this document descriptions of executable v0.5 types, persistence and dispatch are migration inputs. Apply the following changes before using them as target behavior.
+
+| Boundary | Keep | Change and migration test |
+|---|---|---|
+| M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Map legacy Open and Held to Active for current reads, Retired remains terminal. Preserve original @revision resolution, including prior versions in judgments. No new Revise writes. Create a fresh ID for replacements and link retired IDs where applicable. Keep storage versions internal. Rebuild projections and compare old evidence before and after migration. |
+| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. |
+| M4, M7 | One result per Seed, recorded decisions, replayable effects | Covered with no outputs can include an evidenced assessment. Classify each Ticket output independently. Bound investigation by period and Seed. Add candidate checks before public delivery. |
+| M6 | Existing operation, result and output identity | Separate personal read state, publication, discussion, resolution and intake outcome. Topic Lifecycle owns persistent classifications. See [behavior and cases](interaction.md). |
+
+No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
+
+Earlier executable baseline (the interaction path changes above supersede this diagram):
 
 ![Architecture](../assets/brand/architecture.svg)
 
@@ -16,11 +29,11 @@
 | Runtime | Committed external deltas, optional Provider dispatch, scheduled/manual cognitive triggers | Batch, persistent dispatch, concurrency, retry and freshness policy |
 | Runner (inside Runtime) | Execution context and module operation | A single Run; cancellation, budget and execution instrumentation |
 | Investigator | Changed seeds, Cognitive Interface | Bounded independent Seed discovery and create-only Inferred proposals; review-worthy findings |
-| Skeptic (optional M4 policy) | Small independent sample and related reads | Feed-only questions, through the same Judgment handoff |
-| Dream | Bounded incrementally changed seeds and Cognitive Interface | Independent Deduplicator / Curator / Synthesizer strategies; best-effort maintenance |
+| Skeptic (M4) | Scoped investigation and pending candidates | Grounded questions or final dispositions |
+| Dream | Sampled Active IDs, guidance and retired dependencies | Evidence-preserving maintenance |
 | Distiller (optional) | Scoped Cognitive Interface reads | Rebuildable [Briefs](#distiller) for inspection and optional context |
 | Instrumentation | Actual calls, inputs, results and judgments | Immutable linked Run traces and recorded read snapshots |
-| [Interaction](#human-interaction) (M6) | Committed finding, exact revision, trace; what people write | Alerts in a searchable feed, some notified; an independent Conversation; confirmed transcripts submitted through the Human Provider |
+| [Interaction](#human-interaction) (M6) | Checked finding and attributed discussion | Frozen Ticket and one resolution snapshot, topic catalog and user views |
 
 Only Lifecycle writes canonical cognition; role modules use public ports, not another module's tables. New source bytes and their first Belief drafts become durable in the same admission transaction. Projections are derived; read candidates are not automatically premises. A Review is a point-in-time output, not a cognitive entity.
 
@@ -37,7 +50,7 @@ Only Lifecycle writes canonical cognition; role modules use public ports, not an
 | Models | Vercel AI SDK Core behind M7, configurable DeepSeek adapter first | The role controls each step. No graph runtime or second orchestration layer |
 | Verification | Bun tests, TypeScript typecheck, real PostgreSQL integration fixtures | Exercise the same transaction and extension semantics locally and in CI |
 
-**Delivery order.** Start with user-supplied material through Text, replayable PR and Human Providers. No autonomous bootstrap crawler. Prove capture → search → judgment → Alert → confirmed feedback → a different decision on a held-out change first. Then exercise maintenance, lag, recovery and provenance against [module acceptance](modules.md). This sequence leaves C1–C16 intact. Optional sampling, Brief injection and 3D rendering are outside the critical path.
+**Delivery order.** Establish contract compatibility, exercise discovery, stable publication, resolution and actual reuse, then verify maintenance and recovery against [module acceptance](modules.md).
 
 ### Executable contracts
 
@@ -74,7 +87,7 @@ Apply the [engineering principles](constitution.md#engineering-principles), not 
 | Search, inspect, projection tools | memory / Cognitive Interface (canonical inspect delegates to belief, source read to source) | Investigator, Dream, UI |
 | Task admission, batching, scheduling | runtime / internal scheduling and direct service invocation | providers requesting reliable dispatch, investigation, maintenance |
 | Execution trace capture and lookup | trace / shared recording and query capability | Investigator, Dream, runtime, review and UI |
-| Alerts and Conversation | interaction / Review Desk and Conversation; feedback delegates to the Human Provider | Runtime publishes, trace looks up, UI and people use both |
+| Ticket and Tag lifecycle | interaction / Ticket desk, Topic Lifecycle | M7 hands off checked proposals. M2 admits resolutions. M8 reads recorded links. |
 | Model Gateway, tool execution utilities, clock, ID, logging | shared technical ports and adapters | any role needing the same capability |
 
 Expose narrow functions/services via a public `index.ts` or equivalent. Modules do not import each other's domain internals, SQL tables or adapter implementations. The composition root binds dependencies and concrete adapters; domain code is independent of Bun, database drivers, HTTP and AI vendor SDKs. Use direct calls for synchronous collaboration and the durable commit/dispatch records for asynchronous work. Reuse identical business behavior through its owner; use `shared/` only for stable cross-cutting utilities/ports, not as an ownerless business-services folder. Separate role implementations may compose the same capabilities differently. Do not merge coincidentally similar logic with different intent.
@@ -116,7 +129,7 @@ The application then needs only to create a schema and tables there, and applies
 
 ## Cognitive Data Contract
 
-Defined in [belief.ts](../contracts/cognition/belief.ts) and [source.ts](../contracts/cognition/source.ts). Product semantics: [product.md](product.md) §2–5. This is not a storage schema.
+**Executable v0.5 reference.** Retain these shapes for replay. Apply [target changes](#target-and-implementation) to new writes.
 
 - `Belief` is one complete immutable revision; identity and head are managed by Lifecycle. `BeliefDraft` is a derived input shape, not another domain entity. Role outputs request mutations; only Lifecycle assigns committed ID/revision/time. State-transition and batch rules are in the Mutation Contract below.
 - Four nonempty natural-language dimensions; unknown scope stated explicitly. Kind is fixed across an identity's revisions. Human confirmation of an inference produces a separate concrete assertion, retaining the original inference; new checked evidence creates a new Observed identity; a new assertion creates a new Asserted identity. Their four dimensions and original basis are immutable in the POC. Dream may retire explicitly superseded items. Correct a misclassified kind with a new identity and a traceable retirement, not a rewritten history.
@@ -144,6 +157,8 @@ These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weak
 <a id="mutation-contract-approved-executable-contract-pending"></a>
 
 ## Mutation Contract
+
+**Executable v0.5 reference.** Existing mutation types below describe the starting point. The target disables semantic Revise and uses atomic retire/create batches. Keep expected versions for race detection.
 
 Defined in [mutation.ts](../contracts/mutation.ts). The sole public write boundary is `LifecycleManager.commit(batch, context)`. The trusted execution context binds the actor, and the Lifecycle Manager owns validation, state changes, IDs, transactional ordering and persistence. `ActorRef` comprises a kind and ID: Provider, Investigator, Dream, Skeptic, Distiller or human/external attribution. Human/external input writes only through Provider.
 
@@ -232,20 +247,21 @@ Defined in [execution.ts](../contracts/execution.ts). Runtime is a deterministic
 **Why.** A PR listener knows which upstream change matters and which revision to capture. Moving that choice into Runtime would require editing the scheduler for each new source. Scheduling investigation from committed changes gives all Providers a common starting point, at the cost of waiting for admission to finish.
 
 1. Receive provider dispatch request, committed external delta, or internal manual/scheduled cognitive trigger.
-2. Decide eligibility using deterministic policy (not semantic judgment); batch eligible committed external seeds by count OR time.
+2. Batch eligible Seeds by count or time. Meter each independent investigation start, including each Seed inside a batch.
 3. Persist dispatch with target service, its existing typed input/reference, causal events, remaining budget, stable identity, state and retry progress. A Work Unit contains its own minWatermark; the private dispatch payload can retain inputs for recovery without a separate Work Unit entity.
 4. When eligible, respect concurrency and the bounded freshness wait and invoke a module service through Runner; wait for actual completion, not mere request acceptance.
 5. Record result; committed mutations independently enter projection sync and later scheduling. Do not route cognitive payloads from one module's return value to the next.
 
-| Signal / origin | Investigator | Dream |
+| Signal | Investigation | Maintenance |
 |---|---|---|
-| Provider commit (including concrete feedback and initialization) | Batch changed refs; confirmed feedback is an ordinary change without a trigger of its own | Eligible maintenance candidates |
-| Investigator or Skeptic commit | No immediate automatic re-investigation | Eligible maintenance candidates |
-| Dream commit | No automatic re-investigation | No immediate self-trigger |
-| Scheduled or manual maintenance | No | Bounded work |
-| Manual investigation | Explicit seeds | No |
+| Newly active Belief of any kind | Eligible, including internal inference | Guidance document admission also queues a focused check |
+| Periodic tick | Sample Active Seeds without external input | Random selection without replacement |
+| Retirement | Recheck pending candidates that used this premise | Queue direct dependent inferences |
+| Candidate window expires | Skeptic checks latest evidence | No recursive review |
 
-All commits synchronize projections. Maintenance chooses bounded dirty/sampled candidates from prior progress, not all beliefs. For durable external investigation dispatch, commit consumption progress and admission preserve causal inputs and restart recovery. Dream is best-effort: a simple per-strategy in-memory cursor and bounded re-read after restart are acceptable; no separate durable Dream queue/checkpoint recovery protocol. Internal dispatch data is not a shared Task contract. Recover pending/interrupted activity with bounded retries with the remaining allowance (including zero) and stable mutation operation IDs. At-least-once attempts, idempotent effects, not exactly-once execution. If a prior attempt already committed, recover its result instead of blindly recomputing under the same ID. Prefer a single final atomic batch per bounded cognitive run in POC.
+Runtime owns scheduling state outside cognition. Persist queue, deduplication keys and period consumption. Only the clock replenishes the configurable Seed allowance. Defer excess work fairly, retain hard per-attempt limits and separate accounting by model. No lineage depth or cycle identifier on a Belief. Test idle queues, concurrent claims, restart and fan-out. A rate cap alone cannot prove semantic convergence.
+
+**Current external-only dispatch below** describes the pre-migration implementation.
 
 **Dispatch implementation.** [runtime.ts](../src/runtime/runtime.ts) runs in the application process. There is no queue server.
 
@@ -293,7 +309,7 @@ Inject instance for long-lived shared resource; inject factory for per-call reso
 
 Every cognitive module must be independently executable, testable and replaceable without requiring the full Runtime or unrelated cognitive modules to run. Application ports are the same for automatic, manual/CLI and test invocation. Compose real or test adapters through the same root; do not bypass the canonical boundary. Deliver at least one runnable acceptance fixture per module. Provide a one-command local environment startup (and per-module run entry) when code lands; starting the system makes services ready, it does not fabricate investigations. Listeners and sync background loops start where needed.
 
-**Verification (C13,C14; module acceptance):** quantity OR time, no lost dispatch after restart, no self-trigger, concurrent runs with isolated state, bounded retries/cancellation, bounded freshness wait and actual checkpoint, real mutation idempotency, same service entry via CLI/test/Runtime, one independently runnable fixture per module, end-to-end causal trace. No exactly-once Dream execution requirement. The [dispatch tests](../tests/integration/dispatch-recovery.test.ts) cover the dispatch part with a real PostgreSQL and killed processes, but with a simulated Investigator. The [investigation tests](../tests/integration/investigation.test.ts) cover the real one with a simulated vendor.
+**Verification (C13,C14).** Exercise count and time triggers, deferred work, internal fan-out, restart, mixed projection watermarks and an exhausted budget with work remaining.
 
 <a id="provider-contract-approved-executable-contract-pending"></a>
 
@@ -435,25 +451,15 @@ Exploration may start another round only in the first 90 s after the wait. So af
 **Why.** The [tracer bullets](../evals/tracer-bullets.md) found indirect evidence beyond the first search, repeated context and invented task IDs. Sharing retrieval saves input at the cost of possible evidence leakage across decisions. Per-seed validation makes that trade-off testable. Independent runs can still propose semantic duplicates for Dream. Writes remain idempotent without requiring latest-premise checks.
 
 ### Dream (best-effort)
+Runtime supplies bounded Seeds to Dream. During one sweep select a random subset from remaining Active identities. Store coverage in scheduler state. A bitmap or shuffled set is an implementation choice. Count completed Seeds once, including successful abstention. Skip retired ones, retry interrupted work, avoid counting incidental reads. A bounded cohort can admit newcomers on the next sweep. Reset after coverage. Keep periodic service available even under targeted load.
 
-One module, independent replaceable strategies (prompts, agents or deterministic code):
-| Strategy | Default timer | Goal |
-|---|---:|---|
-| Deduplicator | 2 min | Merge equivalent Inferred claim + scope and basis; retire redundant Inferred items. Observed/Asserted duplicates may coexist |
-| Curator | 5 min | Check scoped supersession/obsolescence; revise Inferred or retire clearly superseded existing Beliefs; preserve Observed/Asserted content and basis |
-| Synthesizer | 20 min | Create a useful independently checkable Inferred abstraction; preserve concrete distinct claims |
+A guidance upload targets the new document’s admitted IDs. A retirement targets direct dependents. Neither limits what Dream can inspect. Ordinary PRs, documents and resolutions do not schedule dedicated maintenance on admission. Manual targeting is deferred. Preserve unmodified claims under uncertainty. Only propagate if a dependent actually retires. Local corrections create new identities. Consolidate only scoped equivalent Inferred claims with all evidence intact. Never rewrite human assertions, erase history or retire by age alone.
 
-Each timer/manual call reads a limited increment of eligible changed refs from the existing Commit Log, deduplicates seed refs, quantity-splits using the same work unit/Runner, and uses normal Cognitive Read to find local candidates. Eligible seeds: external and M4 writes; Dream writes do not immediately trigger a new maintenance cycle and may be discovered via later local queries. No global scan, semantic task planner, per-runner offsets, separate maintenance records, durable Dream barrier or coordination service. Each strategy has one simple cursor (in-memory acceptable); no work means no LLM call, skip timer when same strategy already running. Independent strategies and units may run concurrently. Observe/log failures; on target revision conflict skip until later maintenance rather than automatic reinference. Best effort: a bounded recent re-read on restart and occasional skipped/duplicated maintenance are acceptable; no claim every change is processed. Explicit manual runs may select seeds. Keep exact revisions and retire reasons, no hard delete or blind age/low-confidence retirement. No automatic merge across scopes. POC config is editable, not a fixed business invariant.
+<a id="optional-skeptic-policy"></a>
 
-**Convergence check (C13,C15):** stop external input; finite investigation work drains; Dream ticks without eligible changes no-op, no self-generated recursive investigation/maintenance chain; repeated inference is not independent evidence or reinforced confidence. Measure active count, redundant findings, actual calls and coverage, not a guarantee of semantic convergence. Historical recall is explicit. Test independent bounded runs, no entire-space scan, Inferred duplicates consolidated with ancestry preserved and Observed/Asserted duplicates retained, distinct scopes retained, held-out reuse and trace.
+### Skeptic policy
 
-### Optional Skeptic policy
-
-Skeptic is an optional M4 Harness. The [Judgment checks](../contracts/judgment.ts) exist today. Sampling and the Harness are planned and off by default. When enabled, sample at most ten active Observed or Asserted seeds every six hours via bounded indexed seeks. Skip overlapping ticks and empty samples. Reuse CognitiveWorkUnit, Runner, M3, Judgment and M6. Sampling is approximate and gives no coverage guarantee. A timer starts one bounded run. As with Investigator, the role ends at the recorded Judgment. [Runtime](#judgment-and-review-handoff) submits any paired creation through Lifecycle and publishes the question through the Review Desk. Disable independent ticks when testing drain. No internal output schedules another investigation.
-
-**Enforce in code.** Bind the role from trusted wiring. Both M4 roles may create only Inferred Beliefs, with no ability to revise or retire. Investigator may keep an inference internal, ask for review or propose notification. Skeptic can abstain or ask a feed-only question (`board`). It may reference an existing result or propose an open inference only when directly targeted by such a question in the same durable judgment. Each Skeptic output must cite at least two distinct Observed or Asserted Beliefs it actually read. Two revisions of one Belief count only once. `findSkepticProblem` holds these rules, and `recordJudgment` applies them to every Skeptic judgment, so an unpaired create or a notification is rejected before it is recorded. A Judgment cannot express an edit or a retirement, and Lifecycle rejects both. Same-operation replay is idempotent; independent semantic duplicates are acceptable in the POC. Do not add a complex Review matching layer.
-
-**Leave semantics to the Harness.** Compare scope, time, intent and exceptions. A question can concern risk or ambiguity without a proven contradiction. No fourth kind, finding taxonomy or model-assigned authority. Structural checks cannot certify a real conflict. Evaluate false alarms, misses and incomplete coverage separately.
+Skeptic is the primary conflict investigator. Investigator can still raise findings. Reuse M4 evidence validation and trusted actor wiring. Current Skeptic guards restrict output to board questions with two independent Observed or Asserted premises and paired inferences. Preserve safety checks during migration. Review delivery changes explicitly with the contract owner. A final disposition can approve an existing notification without generating a new question. Record approval, suppression or recheck against the original candidate. Never feed a disposition back into proposal generation.
 
 ## Distiller
 
@@ -464,6 +470,8 @@ Keep the latest result as a disposable derived view in existing storage. A read 
 Start with manual Distiller refresh. The only optional background for Provider interpretation is a Brief. Never inject projection tools or Cognitive Read into Provider. Brief use is opt-in for experiments. Missing or unavailable Briefs leave ingestion unchanged. Background can guide attention but cannot substantiate a draft. The [pilot](../evals/tracer-bullets.md#distiller-pilot) tested a snapshot and downstream judgments only. Production refresh, serving and Provider fidelity remain unverified.
 
 ## Judgment and Review handoff
+
+**Current recorded handoff.** Steps below describe the existing desk seam. In the target, step 4 stages private candidates. Public delivery follows the separate stability check. Record a successful no-output assessment only with adopted evidence.
 
 Defined in [judgment.ts](../contracts/judgment.ts) and [review.ts](../contracts/review.ts). M4 discovers per Seed, proposes questions and records its Judgment, M7 Runtime alone completes the recorded Judgment, Lifecycle remains the sole Belief writer, M6 owns Review publication and delivery, and M8 durably records the accepted decision. A Review states what was grounded when its Judgment was recorded, and nothing later changes it. Runtime validates completeness before recording: the recorder it binds to each run accepts a Judgment only through `recordJudgment`, which applies `findJudgmentProblem` for the run's actor first. These application messages and trace payloads are never new cognitive atoms (C4, C9, C13, C16).
 
@@ -479,54 +487,14 @@ One check covers every binding. The listed reads must have opened each cited rev
 
 ## Human interaction
 
-**Status.** Approved design for M6 (T11), not implemented. What exists is the intake it submits to, the [Human Provider](#provider-contract) (M2). Reasons are in [product §8.3](product.md).
-
-```text
-Judgment → Review → Alert
-                      ⇣ may be referenced, many to many
-                Conversation → explicit confirmation → Human Provider → Asserted Belief → later investigation
-```
-
-M6 holds two logically independent capabilities in the same process, without a new service or a separate database.
-
-| Capability | Owns | Leaves to others |
-|---|---|---|
-| Alerts | Publication of Reviews, the feed, local notification, each person's read state | Findings (M4), evidence traversal (M8) |
-| Conversation | Turns, references, read-only answers, confirmation, the submission and its retry | Search and exact reads (M3, M1), interpretation and admission (M2), maintenance of existing Beliefs (Dream) |
-
-- **Alert.** Shows one published Review: question, reason, exact target, the time its Judgment was recorded (not when it was delivered) and the evidence in Trace. Feed-only and notified Alerts share the feed; `notify` adds a local notification. An Alert cannot be answered, edited, closed or withdrawn. There is no hold window, validity scan or merging of similar Alerts. Marking it read changes only that person's view.
-- **Ask.** Answers from the [Cognitive Interface](#cognitive-read-contract) and Trace with exact citations, and may use the Gateway. It works with the stable read operations alone and discovers optional capabilities at runtime. Its run acts as `agent`, which the role matrix gives no write. No admission, mutation, Review or investigation.
-- **References.** A Conversation can reference any number of Alerts and exact Belief revisions, or none. M6 resolves each reference before it submits and refuses one that does not resolve.
-- **Confirmation.** Until a person confirms, nothing leaves M6 for cognition: no Provider call, Source, Belief, commit or investigation. On confirmation M6 freezes **one** `HumanSignal` with the whole conversation so far: the question of each referenced Alert and other needed context as earlier turns, every turn in order with its speaker, and the person's own confirming words as the final turn. A Teach without an Alert takes the same path and can be a single turn. A person who continues and confirms again makes a new submission with its own capture.
-- **Interpretation (M2, implemented).** The Human Provider captures one `text/plain` Source per submission: metadata lines (submission, author, Review and target if given, turn count), then each turn under a `Turn i of n, by kind/id` line, every line of the turn prefixed by `>`. Only `>` lines can be cited, so a turn cannot forge or cite metadata, and a turn's text is never parsed. Every Belief must cite the final turn (enforced in code). It records only what the final turn states or confirms. Opinions, disagreements, hypotheses and agent statements of earlier turns are context, never claims, however many speakers share them. A short final turn such as "Yes" must also cite the turn it answers, and the claim is written out in full; this is enforced by the prompt and checked by the [fixtures](../evals/ingestion/human-signals.json), not by code. A target is context only: never cited and never a source of missing words. Claims are concrete, scoped Asserted drafts admitted atomically: community defaults to public and enterprise defaults to restricted become two claims.
-
-**Submission, retry and recovery.** M6 stores the exact signal under a new `submissionId` before it calls M2, so every retry sends identical content. It calls `HumanSignalIntake.submit(signal, context)` inside a run whose `taskId` is `human-<submissionId>` (the Human Provider's `taskIdOf`) and whose actor is the Human Provider, or `deliver(signal, { causes })`, which sets up that run itself. M6 keeps the last result beside the signal. That is all the state there is: a signal without a result is sent again.
-
-- `admitted`: keep the returned Source and the commit's exact `changes[i].after` refs. The commit is an ordinary external change and is investigated like any other; there is no separate feedback trigger. The referenced Alerts stay as they are.
-- `empty`: the final turn made no claim, for example because it was uncertain. Nothing was written. Say so. The person can continue the Conversation.
-- `failed`: nothing is known to be admitted. Show the failure and offer a retry of the same signal when it is `retryable`. A failed interpretation is a visible error, never an uncertain answer.
-- `rejected`: show it. The same submission ID with other content, including a changed earlier turn, is `idempotency_mismatch` once the first content was admitted. Before that M2 cannot detect the change, so M6 itself must never change a stored signal.
-
-After a crash M6 sends the stored signal again. If it was admitted, M2 returns the same commit without a second write or model call (C5–C7, C9, C10, C13, C16).
+M6 owns the product records described in [Finding, feedback and topic contracts](interaction.md). A read-only assistant has no write tools. There is no requirement for an independent conversation to resolve a Ticket.
 
 ### Contract gaps for T11
 
-[review.ts](../contracts/review.ts) and `HumanSignal` still describe the retired workflow, in which a Review was answered, resolved or dismissed. Changing them is T11 work with owner review. Until then, use them as the second column says and build nothing new on the retired parts.
-
-| Gap in the contract today | Use until the change | Recommended smallest change |
-|---|---|---|
-| `Review.state` and `Review.replies` (`ReviewState`, `ReviewReply`) make a Review a ticket. | Publish with `state: "open"` and `replies: []`, and never update them. | Remove both, so that a Review is immutable. |
-| [Trace](../src/modules/trace/resolve.ts) uses `replies` for the exact link between feedback and a Review. | Name the operations that asked in the `causes` of the submission's run. A Belief then resolves to these operations and all their Reviews, but not to the exact one, and an Alert does not lead to its feedback. | Give Trace a lookup of M6's submissions, by operation ID and by referenced Alert, in place of `replies`. |
-| `HumanSignal.reviewId` names one Review and requires `target`, its one Belief. Such an Answer cannot reference several Alerts or Beliefs, and the Human Provider still calls its final turn the "Final Resolution" in the capture and the prompt. | Send a Teach without `reviewId`. Its ordered turns can quote the ID and question of every Alert. But IDs in a turn are plain text that nobody checks, `target` still names one Belief, and `causes` are not part of the captured content, so a replay that changes only them is not rejected. | Replace `reviewId` and `target` by one list of references, Alert IDs and exact BeliefRefs, which may be empty. The Human Provider writes them into the metadata lines. They are then part of the immutable Source, and a replay with another list is rejected. |
-| `HumanSignal.author` may be an `agent`, so an agent could confirm its own claims. | M6 submits only what a `human` author confirmed. | Accept only `human` as the author. Earlier turns keep any speaker. |
-| `ReviewDelivery.board` is named after the retired Board. | Read it as feed-only. | Keep the value, because recorded Judgments hold it. |
-| No contract describes read state. | — | None. Keep it private to M6: one row per person and Alert (C16). The person is the attributed participant, not an account. |
-| No contract describes a Conversation or a submission before admission. | — | None beyond the Trace lookup above. Keep turns, references, and each confirmed signal with its last result private to M6 (C9, C13, C16). |
-
-The last two rows add persistence to M6, so they need owner approval in T11 as well.
-
-<a id="instrumentation-and-trace-approved-boundary-concrete-storageadapter-pending"></a>
-
+- Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
+- Replace the desk’s immediate-publication assumption with a durable private handoff and separately idempotent publish. Do not hold an execution lease through the stabilization window.
+- Separate typed comments, one terminal resolution and asynchronous admission. The complete transcript belongs to the frozen resolution even on empty extraction. Preserve submission identity on retry.
+- Offer bounded Topic search, detail and proposal by capability. Proposals are requests to Lifecycle. Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
 ## Instrumentation and Trace
 
 Execution instrumentation is a horizontal shared capability, not a new cognitive role or a second knowledge system. Distinguish Belief provenance (basis DAG) from Run history (what actually happened). One user-visible trace must span multiple runs, batches, reads, commits and feedback; an Alert anchors an exact committed Belief and judgment trace.
