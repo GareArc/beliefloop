@@ -3,6 +3,7 @@ import {
   beliefKey,
   BeliefKind,
   type BeliefRef,
+  covers,
   isCurrent,
   type JsonValue,
   parseLocator,
@@ -34,15 +35,17 @@ type FragmentEntry = { key: Key; ref: SourceRef; source: Source; text: string; r
 export type Citation = { source_refs: SourceRef[]; premise_refs: BeliefRef[]; reads: TraceRef[]; problems: string[] }
 export type SourceReading = { fragment: Key; isNew: boolean; note?: string } | { problem: string }
 
-const traceKey = ({ runId, sequence }: TraceRef) => `${runId}:${sequence}`
 const fragmentId = ({ source_id, locator }: SourceRef) => `${source_id} ${locator ?? ""}`
+const idOf = (ref: BeliefRef | SourceRef) => ("belief_id" in ref ? beliefKey(ref) : fragmentId(ref))
+const traceKey = ({ runId, sequence }: TraceRef) => `${runId}:${sequence}`
 const clip = (text: string) => (text.length > FIELD_CHARS ? `${text.slice(0, FIELD_CHARS)} [cut]` : text)
 const append = <T>(list: T[], item: T) => (list.includes(item) ? list : [...list, item])
 
 // What one run found, opened and for which Seed. It lives as long as the run and starts empty.
 // A search hit is only a name here. Evidence is what an exact read of this run opened for the Seed that cites it, and
 // the ledger keeps that read, so that an output can bind it.
-export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSource">, seeds: BeliefRef[]) {
+// With `isDated` the model also sees when each Belief was recorded.
+export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSource">, seeds: BeliefRef[], { isDated }: { isDated: boolean }) {
   const beliefs = new Map<Key, BeliefEntry>()
   const keys = new Map<string, Key>()
   const captures = new Map<Key, string>()
@@ -131,6 +134,12 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return found
   }
 
+  // Opens exactly what a citation names, for these Seeds. Null if it does not exist or cannot be shown as a whole.
+  async function openCitation(ref: SourceRef, forSeeds: Key[]): Promise<Key | null> {
+    const reading = await openSource(captureKey(ref.source_id), ref.locator, forSeeds)
+    return "fragment" in reading && covers(fragments.get(reading.fragment)!.ref, ref) ? reading.fragment : null
+  }
+
   function nameOf(key: Key): string | undefined {
     const fragment = fragments.get(key)
     if (fragment) return [fragment.source.origin.location, fragment.ref.locator].filter(Boolean).join(" ")
@@ -165,6 +174,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
       aspect: clip(belief.aspect),
       claim: clip(belief.claim),
       scope: clip(belief.scope),
+      ...(isDated && { recorded: belief.recorded_at }),
       ...(source_refs.length > 0 && {
         sources: source_refs.map(({ source_id, locator }) => [captureKey(source_id), locator].filter(Boolean).join(" ")),
       }),
@@ -199,6 +209,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     seedKeys,
     open,
     openSource,
+    openCitation,
     cite,
     withNames,
     keyOf,
@@ -215,6 +226,14 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
       const opened = beliefs.get(keyOf(ref))?.opened
       return opened != null && opened.belief.kind === BeliefKind.Asserted && isCurrent(opened)
     },
+    // The Active head of its Belief when it was opened.
+    isCurrent(key: Key): boolean {
+      const opened = beliefs.get(key)?.opened
+      return opened != null && isCurrent(opened)
+    },
+    // Observed or asserted, so not a conclusion that nobody has confirmed.
+    isFactual: (key: Key): boolean => (beliefs.get(key)?.opened?.belief.kind ?? BeliefKind.Inferred) !== BeliefKind.Inferred,
+    headOf: (key: Key): BeliefRef | undefined => beliefs.get(key)?.opened?.head,
     // A Belief with this key was opened, for any Seed, so the model has seen its text.
     isShown: (key: Key): boolean => beliefs.get(key)?.opened != null,
     isKnown: (key: Key): boolean => beliefs.has(key),
@@ -232,13 +251,18 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
       const others = [...beliefs.values()].filter(entry => isOpened(entry) && concerns(entry, wanted) && !wanted.includes(entry.key))
       return [...others, ...[...fragments.values()].filter(entry => concerns(entry, wanted))].map(({ key }) => key)
     },
-    // What this Seed's investigation met and how far each piece got, with exact references, for the trace.
-    accountFor(seed: Key) {
+    // What this Seed's investigation met and what became of each piece, with exact references, for the trace. `adopted` is
+    // what the recorded result rests on.
+    accountFor(seed: Key, adopted: (BeliefRef | SourceRef)[], setAside: { key: Key; why: string }[]) {
       const met = [...beliefs.values()]
         .filter(({ key, retrievedFor, reads }) => key !== seed && (retrievedFor.has(seed) || reads.has(seed)))
         .map(({ key, ref, reads }) => ({ key, belief: ref, opened: reads.has(seed) }))
       const read = [...fragments.values()].filter(({ reads }) => reads.has(seed)).map(({ key, ref }) => ({ key, source: ref, opened: true }))
-      return [...met, ...read]
+      const used = new Set(adopted.map(idOf))
+      return [...met, ...read].map(({ opened, ...found }) => {
+        if (used.has(idOf("belief" in found ? found.belief : found.source))) return { ...found, use: "adopted" }
+        return { ...found, use: opened ? "omitted" : "not_opened", why: setAside.find(({ key }) => key === found.key)?.why ?? null }
+      })
     },
     // What a read of this run returned, for the shared evidence check of the contract.
     returned: (read: TraceRef): ReturnedReferences | null => returned.get(traceKey(read)) ?? null,
