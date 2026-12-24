@@ -1,5 +1,5 @@
 {
-  "id": "9ea9ebb0-e74a-47da-a7cd-dbabc60a94e7",
+  "id": "bdf1b1ce-ed36-44a1-a7ed-4afcf593a146",
   "prevId": "80abaf95-4b81-46c1-a0d6-9d42eb362169",
   "version": "7",
   "dialect": "postgresql",
@@ -424,27 +424,86 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.intake_deliveries": {
-      "name": "intake_deliveries",
+    "public.ticket_receipts": {
+      "name": "ticket_receipts",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ticket_receipts_ticket_fk": {
+          "name": "ticket_receipts_ticket_fk",
+          "tableFrom": "ticket_receipts",
+          "tableTo": "tickets",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ticket_receipts_pk": {
+          "name": "ticket_receipts_pk",
+          "columns": [
+            "ticket_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ticket_resolutions": {
+      "name": "ticket_resolutions",
+      "schema": "",
+      "columns": {
+        "ticket_id": {
+          "name": "ticket_id",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "state": {
-          "name": "state",
-          "type": "text",
+        "snapshot": {
+          "name": "snapshot",
+          "type": "json",
           "primaryKey": false,
           "notNull": true
+        },
+        "admission": {
+          "name": "admission",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "attempts": {
           "name": "attempts",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "last_failure": {
+          "name": "last_failure",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "claim": {
           "name": "claim",
@@ -457,372 +516,198 @@
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ticket_resolutions_ticket_fk": {
+          "name": "ticket_resolutions_ticket_fk",
+          "tableFrom": "ticket_resolutions",
+          "tableTo": "tickets",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ticket_turns": {
+      "name": "ticket_turns",
+      "schema": "",
+      "columns": {
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turn": {
+          "name": "turn",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ticket_turns_ticket_fk": {
+          "name": "ticket_turns_ticket_fk",
+          "tableFrom": "ticket_turns",
+          "tableTo": "tickets",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ticket_turns_pk": {
+          "name": "ticket_turns_pk",
+          "columns": [
+            "ticket_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.tickets": {
+      "name": "tickets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
         },
         "operation_id": {
           "name": "operation_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "failure": {
-          "name": "failure",
+        "result_index": {
+          "name": "result_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_index": {
+          "name": "output_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposer_kind": {
+          "name": "proposer_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposer_id": {
+          "name": "proposer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "settled_at": {
-          "name": "settled_at",
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "classification": {
+          "name": "classification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery": {
+          "name": "delivery",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reads": {
+          "name": "reads",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval": {
+          "name": "approval",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intake_document_versions": {
-      "name": "intake_document_versions",
-      "schema": "",
-      "columns": {
-        "document": {
-          "name": "document",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "delivery_id": {
-          "name": "delivery_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "media_type": {
-          "name": "media_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_hash": {
-          "name": "content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lines": {
-          "name": "lines",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coverage": {
-          "name": "coverage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_at": {
-          "name": "added_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "maintained_at": {
-          "name": "maintained_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "intake_document_versions_document_fk": {
-          "name": "intake_document_versions_document_fk",
-          "tableFrom": "intake_document_versions",
-          "tableTo": "intake_documents",
-          "columnsFrom": [
-            "document"
-          ],
-          "columnsTo": [
-            "name"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "intake_document_versions_delivery_fk": {
-          "name": "intake_document_versions_delivery_fk",
-          "tableFrom": "intake_document_versions",
-          "tableTo": "intake_deliveries",
-          "columnsFrom": [
-            "delivery_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "intake_document_versions_pk": {
-          "name": "intake_document_versions_pk",
-          "columns": [
-            "document",
-            "version"
-          ]
-        }
-      },
       "uniqueConstraints": {
-        "intake_document_versions_delivery_unique": {
-          "name": "intake_document_versions_delivery_unique",
+        "tickets_candidate_unique": {
+          "name": "tickets_candidate_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "delivery_id"
+            "operation_id",
+            "result_index",
+            "output_index"
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intake_documents": {
-      "name": "intake_documents",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "guidance": {
-          "name": "guidance",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_at": {
-          "name": "added_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intake_pull_requests": {
-      "name": "intake_pull_requests",
-      "schema": "",
-      "columns": {
-        "repository": {
-          "name": "repository",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "delivery_id": {
-          "name": "delivery_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "head_revision": {
-          "name": "head_revision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "merged_at": {
-          "name": "merged_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "found_at": {
-          "name": "found_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "intake_pull_requests_repository_fk": {
-          "name": "intake_pull_requests_repository_fk",
-          "tableFrom": "intake_pull_requests",
-          "tableTo": "intake_repositories",
-          "columnsFrom": [
-            "repository"
-          ],
-          "columnsTo": [
-            "repository"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "intake_pull_requests_delivery_fk": {
-          "name": "intake_pull_requests_delivery_fk",
-          "tableFrom": "intake_pull_requests",
-          "tableTo": "intake_deliveries",
-          "columnsFrom": [
-            "delivery_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "intake_pull_requests_pk": {
-          "name": "intake_pull_requests_pk",
-          "columns": [
-            "repository",
-            "number"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "intake_pull_requests_delivery_unique": {
-          "name": "intake_pull_requests_delivery_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "delivery_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intake_repositories": {
-      "name": "intake_repositories",
-      "schema": "",
-      "columns": {
-        "repository": {
-          "name": "repository",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "access_status": {
-          "name": "access_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "access_checked_at": {
-          "name": "access_checked_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "collect_from": {
-          "name": "collect_from",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "synced_to": {
-          "name": "synced_to",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_sync_at": {
-          "name": "next_sync_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "paused_until": {
-          "name": "paused_until",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "claim": {
-          "name": "claim",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure": {
-          "name": "failure",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "backfill": {
-          "name": "backfill",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

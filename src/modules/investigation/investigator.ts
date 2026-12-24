@@ -1,8 +1,10 @@
 import {
-  beliefKey,
+  type ActorKind,
   type BeliefRef,
+  type ExecutionContext,
   type Investigator,
   ModelPurpose,
+  OperationError,
   OperationErrorCode,
   OutputType,
   type SeedResult,
@@ -10,18 +12,15 @@ import {
   type SourceRef,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
-import { type Answer, checkAnswer, type Rejected, type Settled, unresolved } from "./answer"
+import { Answer, checkAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"
 import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
 import { makePlan } from "./plan"
-import { repairRequest } from "./prompts"
-import { codeOf, type InvestigatorPorts, isUnusable, openSession, type Session } from "./session"
+import { INVESTIGATOR, repairRequest, type Role, SKEPTIC } from "./prompts"
+import { type InvestigatorPorts, openSession, type Session, type Termination, terminationOf, unusableProblem } from "./session"
 
 export const OUTCOME = "investigation.outcome"
-
-// How the run ended. "answered" says that the model answered, not that every Seed is covered.
-export type Termination = "answered" | "nothing_to_investigate" | "budget_exhausted" | "refused" | "unusable_answer"
 
 const ENDED: Record<Termination, string | null> = {
   answered: null,
@@ -30,8 +29,6 @@ const ENDED: Record<Termination, string | null> = {
   refused: "The model refused to answer.",
   unusable_answer: "The model gave no usable answer, not even in the one repair.",
 }
-
-const REPAIR_OPENS = 10
 
 type Progress = {
   settled: Map<Key, Settled>
@@ -45,18 +42,35 @@ type Progress = {
 // M4. One run plans, retrieves, compares, validates, repairs at most once, records one Judgment and ends there. Runtime
 // commits and publishes it. A Seed that could not be settled gets an explicit unresolved result. What a retry could
 // fix, such as an outage or a deadline, rejects instead, because "no finding" would be false.
-export function createInvestigator(ports: InvestigatorPorts): Investigator {
+const createRole = (role: Role, ports: InvestigatorPorts): Investigator => ({
+  async investigate(unit, context) {
+    const session = await openSession(ports, role, unit, context)
+    const progress: Progress = { settled: new Map(), failed: new Map(), rounds: 0, limit: null, repaired: null }
+    const termination = await decide(session, progress)
+    context.signal.throwIfAborted()
+    const results = resultsOf(session, progress, termination)
+    await recordOutcome(session, progress, termination, results)
+    return (await context.trace.recordJudgment(unit, { results })).record
+  },
+})
+
+export const createInvestigator = (ports: InvestigatorPorts): Investigator => createRole(INVESTIGATOR, ports)
+
+// The same harness, told to look for conflicts between grounded records. It works only in a run of a Skeptic, because the
+// recorder checks a judgment by the actor of its run.
+export function createSkeptic(ports: InvestigatorPorts): Investigator {
+  const skeptic = createRole(SKEPTIC, ports)
   return {
     async investigate(unit, context) {
-      const session = await openSession(ports, unit, context)
-      const progress: Progress = { settled: new Map(), failed: new Map(), rounds: 0, limit: null, repaired: null }
-      const termination = await decide(session, progress)
-      context.signal.throwIfAborted()
-      const results = resultsOf(session, progress, termination)
-      await recordOutcome(session, progress, termination, results)
-      return (await context.trace.recordJudgment(unit, { results })).record
+      requireActor(context, SKEPTIC.actor)
+      return skeptic.investigate(unit, context)
     },
   }
+}
+
+// Asked before the first read, so that a wrong binding costs nothing.
+export function requireActor({ actor }: Pick<ExecutionContext, "actor">, kind: ActorKind): void {
+  if (actor.kind !== kind) throw new OperationError(OperationErrorCode.Forbidden, `This needs a run of ${kind}, not of ${actor.kind}`)
 }
 
 async function decide(session: Session, progress: Progress): Promise<Termination> {
@@ -79,11 +93,7 @@ async function decide(session: Session, progress: Progress): Promise<Termination
     if (rejected.size > 0) await repair(session, progress, rejected)
     return "answered"
   } catch (error) {
-    const code = codeOf(error)
-    if (code === OperationErrorCode.Refused) return "refused"
-    if (code === OperationErrorCode.BudgetExhausted) return "budget_exhausted"
-    if (isUnusable(code)) return "unusable_answer"
-    throw error
+    return terminationOf(error)
   }
 }
 
@@ -93,8 +103,8 @@ function ownWords({ evidence }: Session, seed: Key): string {
 }
 
 // Keeps what is valid in this answer and returns the rest.
-function accept({ evidence, retrieval }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
-  const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched)
+function accept({ evidence, retrieval, role }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
+  const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched, role.actor)
   for (const [seed, result] of settled) progress.settled.set(seed, result)
   for (const [seed, { problems }] of rejected) progress.failed.set(seed, `No valid result: ${problems.join("; ")}`)
   return rejected
@@ -102,28 +112,24 @@ function accept({ evidence, retrieval }: Session, progress: Progress, answer: An
 
 async function judge(session: Session, progress: Progress): Promise<Map<Key, Rejected>> {
   try {
-    return accept(session, progress, await explore(session, session.seeds, progress), session.seeds)
+    return accept(session, progress, await explore(session, session.seeds, progress, Answer), session.seeds)
   } catch (error) {
-    const code = codeOf(error)
-    if (!isUnusable(code)) throw error
-    const problem = code === OperationErrorCode.TruncatedOutput ? "the answer was cut off, so be shorter" : "the answer did not have the required form"
-    return new Map(session.seeds.map(seed => [seed, { problems: [problem], entry: null, cited: [] }]))
+    const problems = [unusableProblem(error)]
+    return new Map(session.seeds.map(seed => [seed, { problems, entry: null, cited: [] }]))
   }
 }
 
 // One call that is shown only the Seeds without a valid result, their evidence and what was wrong. The others stay
 // exactly as they were. What a rejected result cited without a read for its Seed is opened for it first.
 async function repair(session: Session, progress: Progress, rejected: Map<Key, Rejected>): Promise<void> {
-  const { evidence, retrieval } = session
+  const { retrieval } = session
   progress.repaired = Object.fromEntries([...rejected].map(([seed, { problems }]) => [seed, problems]))
   for (const [seed, { cited }] of rejected) {
-    const opened = evidence.openedFor([seed])
-    const unread = cited.filter(key => evidence.isKnown(key) && key !== seed && !opened.includes(key))
-    if (unread.length > 0) await retrieval.openCited(seed, unread.slice(0, REPAIR_OPENS), progress.rounds)
+    await retrieval.openCited(seed, cited, progress.rounds)
   }
   const seeds = [...rejected.keys()]
   const request = repairRequest([...rejected].map(([seed, { problems, entry }]) => ({ seed, problems, entry })))
-  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair), seeds)
+  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair, Answer), seeds)
 }
 
 function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, termination: Termination): SeedResult[] {
@@ -136,14 +142,12 @@ function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, 
   })
 }
 
-const idOf = (ref: BeliefRef | SourceRef) => ("belief_id" in ref ? beliefKey(ref) : `${ref.source_id} ${ref.locator ?? ""}`)
-
 // What the recorded result rests on or asks about. An unresolved one adopts nothing, whatever the model cited.
-function adoptedBy(result: SeedResult): Set<string> {
-  if (result.status === SeedStatus.Unresolved) return new Set()
+function adoptedBy(result: SeedResult): (BeliefRef | SourceRef)[] {
+  if (result.status === SeedStatus.Unresolved) return []
   const bases = [result.basis, ...result.outputs.map(output => (output.type === OutputType.Inferred ? output.draft.basis : output.basis))]
   const targets = result.outputs.flatMap(output => (output.type === OutputType.Review && "ref" in output.intent.target ? [output.intent.target.ref] : []))
-  return new Set([...bases.flatMap(basis => [...(basis?.premise_refs ?? []), ...(basis?.source_refs ?? [])]), ...targets].map(idOf))
+  return [...bases.flatMap(basis => [...(basis?.premise_refs ?? []), ...(basis?.source_refs ?? [])]), ...targets]
 }
 
 // What the Judgment itself does not hold: how each Seed's evidence was used, what limited it and why the run ended.
@@ -152,8 +156,6 @@ async function recordOutcome(session: Session, progress: Progress, termination: 
   const { rounds, limit, repaired, settled } = progress
   const seeds = evidence.seedKeys.map((key, index) => {
     const answer = settled.get(key)?.answer
-    const adopted = adoptedBy(results[index]!)
-    const setAside = new Map(answer?.set_aside.map(({ key, why }) => [key, why]))
     return {
       key,
       ref: evidence.refOf(key),
@@ -162,10 +164,7 @@ async function recordOutcome(session: Session, progress: Progress, termination: 
       rationale: answer?.rationale ?? null,
       rule: answer?.rule ?? null,
       dropped: settled.get(key)?.dropped ?? [],
-      evidence: evidence.accountFor(key).map(({ opened, ...found }) => {
-        if (adopted.has(idOf("belief" in found ? found.belief : found.source))) return { ...found, use: "adopted" }
-        return { ...found, use: opened ? "omitted" : "not_opened", why: setAside.get(found.key) ?? null }
-      }),
+      evidence: evidence.accountFor(key, adoptedBy(results[index]!), answer?.set_aside ?? []),
       limitations: retrieval.limitationsOf(key),
     }
   })

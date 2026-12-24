@@ -22,11 +22,13 @@ import { createCanonicalStores } from "./infrastructure/postgres/canonical-store
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
+import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createIngestion, type Ingestion } from "./modules/ingestion"
+import { createInteraction, type Interaction } from "./modules/interaction"
 import { createInvestigator } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
@@ -61,6 +63,8 @@ export type Settings = {
   // How often the projection catches up with the Commit Log, and how often cluster membership is recomputed at most.
   projectionSyncMs: number
   clusterMs: number
+  // How long a resolution waits for another process if the one that hands it over has died.
+  handoffLeaseMs: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -84,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   databaseCloseMs: 6_000,
   projectionSyncMs: 1_000,
   clusterMs: 60_000,
+  handoffLeaseMs: 60_000,
 }
 
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
@@ -150,6 +155,8 @@ export type Application = Platform & {
   sources: Sources
   // Polls `sources`. Started by the command that serves.
   collection: PeriodicTrigger
+  // M6: Tickets, their discussion and resolution, and what a feed or an inbox reads.
+  interaction: Interaction
   // The Core database.
   database: Database
   // The Memory database of M3, with its own pool, migrations and lifetime.
@@ -157,6 +164,8 @@ export type Application = Platform & {
   readiness(): Promise<Readiness>
   // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
   projections: PeriodicTrigger
+  // Hands resolutions to the Human Provider in the background. Started by the command that serves.
+  resolutions: PeriodicTrigger
   // Null while no Review Desk is bound. Evidence then waits in the feed, and nothing is lost.
   investigations: Investigations | null
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
@@ -198,6 +207,15 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
     now,
   })
+  const interaction = createInteraction({
+    store: createInteractionStore(database),
+    beliefs: core,
+    deliver: ingestion.human.deliver,
+    clock,
+    attempts: settings.attempts,
+    retryDelayMs: settings.retryDelayMs,
+    leaseMs: settings.handoffLeaseMs,
+  })
   const sources = createSources({
     store: createIntakeStore(database),
     github: options.github ?? createGitHubReader({ token: process.env.GITHUB_TOKEN, now }),
@@ -206,6 +224,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     clock,
     log,
     policy: options.sourcesPolicy,
+    findings: interaction,
   })
   const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
   let collectionStopped: Promise<void> | null = null
@@ -219,6 +238,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     },
   }
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
+  const resolutions = handResolutionsOver(interaction, clock, log, settings)
 
   // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
   // wait stays the one bounded wait of M3: it ends when the index is there or when its time is up, whatever the sync does.
@@ -307,6 +327,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     ingestion,
     sources,
     collection,
+    interaction,
     database,
     memoryStorage,
     async readiness() {
@@ -318,12 +339,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     },
     projections,
+    resolutions,
     investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
       await Promise.all([
         within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped")),
         collection.stop(),
+        within(clock, settings.graceMs, resolutions.stop(), late).catch(() => log("resolutions_not_stopped")),
       ])
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
@@ -408,6 +431,34 @@ function maintainProjections(
       stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
       await trigger.stop()
       await running
+    },
+  }
+}
+
+// A failure is logged once per run of failures. What it left behind is due again when its lease runs out.
+function handResolutionsOver(interaction: Interaction, clock: Clock, log: Log, { pollMs }: Settings): PeriodicTrigger {
+  let stopping = new AbortController()
+  let failing: string | null = null
+  const trigger = createPeriodicTrigger(clock, pollMs, async () => {
+    try {
+      for (const { ticketId, admission } of await interaction.processResolutions(stopping.signal)) {
+        log("resolution_processed", { ticketId, status: admission?.status ?? "pending" })
+      }
+      failing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      if (failing !== code && !stopping.signal.aborted) log("resolutions_not_processed", { code })
+      failing = code
+    }
+  })
+  return {
+    start() {
+      stopping = new AbortController()
+      trigger.start()
+    },
+    async stop() {
+      stopping.abort()
+      await trigger.stop()
     },
   }
 }

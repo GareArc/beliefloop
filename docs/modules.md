@@ -40,7 +40,7 @@ Every module must run independently through the same public service entry used b
 - Redeliver a signal without a second commit. Admit an updated upstream version as a distinct snapshot. Simulate lost acknowledgment and recover the original operation.
 - Stop transient retries after three total attempts by default. Fail permanent errors immediately. A failed signal leaves no partial admission and does not block independent signals.
 
-Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms; the M6 handoff is in [Human interaction](architecture.md#human-interaction). [Built-in sources](architecture.md#built-in-sources) collect merged pull requests and keep document versions, checked with a simulated GitHub and model on [PostgreSQL](../tests/integration/sources.test.ts). Still missing: the M6 Conversation, its confirmation and references to several Alerts (T11).
+Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms. [M6](architecture.md#tickets-in-m6) hands it one frozen resolution per Ticket. [Built-in sources](architecture.md#built-in-sources) collect merged pull requests and keep document versions, checked with a simulated GitHub and model on [PostgreSQL](../tests/integration/sources.test.ts).
 
 ## M3 Memory and Read
 
@@ -71,7 +71,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Pass the held-out and counterexample checks below with a real model and no private session memory.
 - Test Skeptic discovery and final review, including absent evidence, unrelated counterevidence and suppression without recursive proposals.
 
-**Status.** The Investigator is [implemented](../src/modules/investigation/index.ts); see [how it works](architecture.md#investigator). The Skeptic is not. Independent entry: `createInvestigator({ read, gateway })` with any `CognitiveRead` and `ModelGateway`. Fixtures: the [unit tests](../tests/unit/investigation/investigator.test.ts) with a scripted model, the [integration tests](../tests/integration/investigation.test.ts) with a simulated vendor, and `bun run investigate:demo` with the real model. Whether it finds the right things is decided by the cognitive evaluation, not by these.
+**Status.** The Investigator is [implemented](../src/modules/investigation/index.ts); see [how it works](architecture.md#investigator). So is the [Skeptic](architecture.md#skeptic-policy), both its conflict investigation and its final review, but Runtime does not schedule it yet. Independent entries: `createInvestigator`, `createSkeptic` and `createCandidateReviewer`, each with `{ read, gateway }` for any `CognitiveRead` and `ModelGateway`. Fixtures: the [unit tests](../tests/unit/investigation/investigator.test.ts) with a scripted model, the integration tests of the [Investigator](../tests/integration/investigation.test.ts) and the [Skeptic](../tests/integration/skeptic.test.ts) with a simulated vendor, and `bun run investigate:demo` and `bun run eval:skeptic` with the real model. Whether it finds the right things is decided by the cognitive evaluation, not by these.
 
 **T11 handoff (M4 → M7 → M6).** M4 never calls M6. A Review is an output of the Judgment: what was worth human attention at the time of the investigation, with its evidence. It is no Belief, and nothing updates it later. Runtime publishes the recorded judgment through `ReviewDesk`, and `bindServices: () => ({ desk })` is all that M6 has to provide to switch investigations on in `serve`, `drain` and `investigate`. M6 does not exist yet. Until then only a recording test double receives Reviews.
 
@@ -80,7 +80,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - *Retries.* A retry publishes the same operation, judgment and commit again. M6 must return the same Reviews and deliver nothing twice. `findByOperation` must answer for Trace.
 - *Similar Reviews.* Several Seeds of one change can lead to similar Reviews. Nothing upstream removes them, and the POC accepts that.
 - *Feedback.* It comes back as a new commit of the Human Provider and becomes an ordinary Seed. Nothing else has to notify M4.
-- *Transitional contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) still carry a workflow state and replies from the earlier design. M4 and M7 use neither. T11 settles this: see [contract gaps](architecture.md#contract-gaps-for-t11).
+- *Transitional contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) still carry a workflow state and replies from the earlier design. M4 and M7 use neither. T11 settles this: see [contract gaps](architecture.md#contract-gaps-after-t11).
 
 ## M5 Dream
 
@@ -100,7 +100,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Exercise searchable candidates, duplicate proposals, unpublished suppression, activation by distinct Tickets, unchanged earlier references, stable pins and retired Tag history after projection rebuild.
 - Confirm a single Workspace and unchanged cognitive access across personnel Groups.
 
-**Status.** Pending. The [contracts](architecture.md#contracts-of-the-ticket-path) of Tickets and resolutions are executable, with [consumer examples](../tests/contract/findings.ts). No store or service exists.
+**Status.** Publication, personal read state, discussion, resolution, its processing and the reads for a feed and an inbox are [implemented](architecture.md#tickets-in-m6). Run `bun test tests/integration/interaction.test.ts` with the database started. It takes an approved finding of the [development scenario](../evals/development/scenario.ts) through the real stores and the real Human Provider, with races between two connection pools and a simulated model. [Another test](../tests/integration/interaction-serving.test.ts) runs it in the composed application. Pending: Topic Lifecycle (every Ticket has an empty Tag set unless the composition supplies IDs), HTTP routes and the user interface.
 
 ## M7 Platform
 

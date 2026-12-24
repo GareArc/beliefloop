@@ -50,6 +50,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     const server = listen(config, http.fetch)
     app.projections.start()
     app.collection.start()
+    app.resolutions.start()
     if (app.investigations) app.investigations.runtime.start()
     else reportUnbound(log)
     // Last, because whoever waits for this line may stop the process right after it.

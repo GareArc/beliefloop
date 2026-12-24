@@ -1,4 +1,5 @@
-export { createInvestigator, OUTCOME, type Termination } from "./investigator"
+export { createInvestigator, createSkeptic, OUTCOME } from "./investigator"
 export { PLAN } from "./plan"
 export { RETRIEVE } from "./retrieval"
-export type { InvestigatorPorts } from "./session"
+export { createCandidateReviewer, REVIEW, Verdict } from "./review"
+export type { InvestigatorPorts, Termination } from "./session"

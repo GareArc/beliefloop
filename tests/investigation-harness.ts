@@ -3,19 +3,27 @@ import {
   type BeliefDraft,
   beliefKey,
   type BeliefRef,
+  type CandidateReview,
   type CapabilityDescriptor,
   type CognitiveRead,
+  type Commit,
+  createsOf,
+  type ExecutionContext,
   type GenerationRequest,
+  type JudgmentRecord,
   type LifecycleManager,
   type ModelGateway,
   type ModelMessage,
   MutationStatus,
   MutationType,
+  outputsOf,
+  OutputType,
+  ReadStatus,
   type RunBudget,
   type TraceEvent,
   TraceEventName,
 } from "../contracts"
-import { createInvestigator } from "../src/modules/investigation"
+import { createCandidateReviewer, createInvestigator, createSkeptic, type InvestigatorPorts } from "../src/modules/investigation"
 import { as, draft, prepared } from "./contract/examples"
 import { SimulatedCore } from "./doubles/cognitive-core"
 import { SimulatedRead } from "./doubles/cognitive-read"
@@ -109,13 +117,13 @@ type Options = {
   signal?: AbortSignal
 }
 
-// The real Investigator over simulated reads, a simulated trace and a scripted model that keeps what it was asked.
+// The real roles of M4 over simulated reads, a simulated trace and a scripted model that keeps what it was asked.
 export function investigationHarness(core = new SimulatedCore()) {
   const simulated = new SimulatedRead(core)
   const trace = new SimulatedTrace()
   let task = 0
 
-  async function investigate(seeds: BeliefRef[], steps: ScriptedStep[] | ModelGateway, options: Options = {}) {
+  async function run<T>(actor: ActorKind, work: (ports: InvestigatorPorts, context: ExecutionContext) => Promise<T>, steps: ScriptedStep[] | ModelGateway, options: Options) {
     const { budget, capabilities = [], read = (own: CognitiveRead) => own, now, signal } = options
     const own: CognitiveRead = {
       search: query => simulated.search(query),
@@ -134,14 +142,44 @@ export function investigationHarness(core = new SimulatedCore()) {
       },
     }
     const taskId = `task-${++task}`
-    const context = simulatedExecution({ taskId, ...as(ActorKind.Investigator), trace, budget: { maxTokens: 1_000_000, ...budget }, signal })
-    const unit = { seeds, minWatermark: 0 }
-    const work = createInvestigator({ read: read(own), gateway, now }).investigate(unit, context)
+    const context = simulatedExecution({ taskId, ...as(actor), trace, budget: { maxTokens: 1_000_000, ...budget }, signal })
     const events = () => trace.eventsOf(context.runId)
-    const record = await work.catch(error => Promise.reject(Object.assign(error, { requests, events: events() })))
-    return { record, results: record.results, requests, context, events: events(), calls: callsIn(events()) }
+    const result = await work({ read: read(own), gateway, now }, context).catch(error => Promise.reject(Object.assign(error, { requests, events: events() })))
+    return { result, requests, context, events: events(), calls: callsIn(events()) }
   }
-  return { core, simulated, trace, investigate }
+
+  // As Runtime does. Null if the judgment creates nothing.
+  async function commitJudgment(record: JudgmentRecord, kind: ActorKind = ActorKind.Investigator): Promise<Commit | null> {
+    const mutations = createsOf(record)
+    if (mutations.length === 0) return null
+    const result = await core.commit({ operation_id: record.operationId, ...as(kind), causes: [], mutations }, as(kind))
+    if (result.status !== MutationStatus.Committed) throw new Error(`The commit was ${result.status}`)
+    return result.commit
+  }
+
+  const judging = (actor: ActorKind, create: typeof createInvestigator) =>
+    async function investigate(seeds: BeliefRef[], steps: ScriptedStep[] | ModelGateway, options: Options = {}) {
+      const { result: record, ...ran } = await run(actor, (ports, context) => create(ports).investigate({ seeds, minWatermark: 0 }, context), steps, options)
+      return { record, results: record.results, ...ran }
+    }
+  return {
+    core,
+    simulated,
+    trace,
+    commitJudgment,
+    // What a run recorded and committed, with its first question as the candidate.
+    async candidateOf(record: JudgmentRecord, kind: ActorKind = ActorKind.Investigator): Promise<CandidateReview> {
+      const { operationId } = record
+      const recorded = await trace.findJudgment(operationId)
+      const [question] = outputsOf(record, OutputType.Review)
+      if (recorded.status !== ReadStatus.Ok || !question) throw new Error("The run recorded no question")
+      return { candidate: { operationId, output: question.position }, recorded: recorded.value, commit: await commitJudgment(record, kind) }
+    },
+    investigate: judging(ActorKind.Investigator, createInvestigator),
+    seekConflicts: judging(ActorKind.Skeptic, createSkeptic),
+    review: (input: CandidateReview, steps: ScriptedStep[] | ModelGateway, { actor = ActorKind.Skeptic, ...options }: Options & { actor?: ActorKind } = {}) =>
+      run(actor, (ports, context) => createCandidateReviewer(ports).review(input, context), steps, options),
+  }
 }
 
 export type RecordedCall = { operation: string; input: any; output: any; failure: any }

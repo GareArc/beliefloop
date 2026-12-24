@@ -2,7 +2,7 @@ import { z } from "zod"
 import { ModelPurpose, OperationErrorCode } from "../../../contracts"
 import { tracedCall } from "../trace"
 import { finalSize } from "./judge"
-import { PLAN_INSTRUCTIONS, planPrompt } from "./prompts"
+import { planPrompt } from "./prompts"
 import { codeOf, isUnusable, type Session, sizeOf } from "./session"
 
 export const PLAN = "investigation.plan"
@@ -21,9 +21,9 @@ const usable = (texts: string[], limit: number) => [...new Set(texts.filter(text
 // One call that proposes complementary questions and queries per Seed. Its keys come from code, and an entry for any
 // other key is ignored. Without a usable plan the search from the Seed's own words stands, and the model still explores.
 export async function makePlan(session: Session): Promise<void> {
-  const { context, evidence, plan, retrieval, seeds, toolbox } = session
+  const { context, evidence, plan, seeds, toolbox } = session
   const queriesPerSeed = seeds.length === 1 ? 4 : seeds.length <= 4 ? 3 : 2
-  const { proposed, skipped } = await propose(session, planPrompt(evidence, retrieval, seeds, queriesPerSeed))
+  const { proposed, skipped } = await propose(session, planPrompt(session, seeds, queriesPerSeed))
   for (const seed of seeds) {
     const entries = proposed.filter(entry => entry.seed === seed)
     if (entries.length === 0) continue
@@ -51,7 +51,7 @@ export async function makePlan(session: Session): Promise<void> {
 
 // `skipped` says why there is no plan: a limit before the call or the failure of the call.
 async function propose(session: Session, prompt: string): Promise<{ proposed: Proposed; skipped: string | null }> {
-  const request = { instructions: PLAN_INSTRUCTIONS, messages: [{ role: "user" as const, content: prompt }] }
+  const request = { instructions: session.role.plan, messages: [{ role: "user" as const, content: prompt }] }
   const size = { chars: sizeOf(request), seeds: session.seeds.length }
   const limit = session.pacing.limitBeforePlan(size, finalSize(session, session.seeds))
   if (limit) return { proposed: [], skipped: limit }

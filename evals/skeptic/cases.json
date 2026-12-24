@@ -1,0 +1,141 @@
+{
+  "about": "DEVELOPMENT MATERIAL. Invented records of an invented library service, written by a person and committed as they stand, so no model extracted them. No part of it comes from a real organization or from the inputs of an acceptance gate.",
+  "background": [
+    {
+      "id": "handbook-reminders",
+      "location": "handbook/reminders.md",
+      "beliefs": [
+        { "name": "weekly-rule", "kind": "asserted", "subject": "Overdue reminders", "aspect": "Frequency", "claim": "A reader gets at most one overdue reminder per week.", "scope": "All branches of the library, as stated in the handbook." },
+        { "name": "reminder-language", "kind": "asserted", "subject": "Overdue reminders", "aspect": "Language", "claim": "Overdue reminders are written in the language of the reader's account.", "scope": "All branches of the library, as stated in the handbook." }
+      ]
+    },
+    {
+      "id": "reminder-mail",
+      "location": "jobs/reminder/mail.yaml",
+      "beliefs": [
+        { "name": "reminder-sender", "kind": "observed", "subject": "Reminder job", "aspect": "Sender address", "claim": "The reminder job sends its mails from desk@library.example.", "scope": "jobs/reminder/mail.yaml." }
+      ]
+    },
+    {
+      "id": "handbook-doors",
+      "location": "handbook/doors.md",
+      "beliefs": [
+        { "name": "door-rule", "kind": "asserted", "subject": "Door codes", "aspect": "Validity", "claim": "A door code for a meeting room expires after 24 hours at the latest.", "scope": "Door codes for meeting rooms." },
+        { "name": "cleaning-exception", "kind": "asserted", "subject": "Door codes of the cleaning crew", "aspect": "Validity", "claim": "The cleaning crew gets door codes that are valid for 90 days.", "scope": "Only the cleaning crew." }
+      ]
+    },
+    {
+      "id": "products",
+      "location": "docs/products.md",
+      "beliefs": [
+        { "name": "reader-history", "kind": "asserted", "subject": "Reader app", "aspect": "Search history", "claim": "The Reader app keeps the search history for 12 months.", "scope": "The Reader app." },
+        { "name": "kids-history", "kind": "asserted", "subject": "Reader Kids app", "aspect": "Search history", "claim": "Reader Kids keeps the search history for only 7 days, on purpose, because children use it.", "scope": "The Reader Kids app." }
+      ]
+    },
+    {
+      "id": "handbook-payments",
+      "location": "handbook/payments.md",
+      "beliefs": [
+        { "name": "second-approval", "kind": "asserted", "subject": "Payments", "aspect": "Approval", "claim": "Every payment above 500 EUR needs the approval of a second person.", "scope": "Payments by the library, as stated in the handbook." },
+        { "name": "payment-day", "kind": "asserted", "subject": "Payments", "aspect": "Schedule", "claim": "Invoices are paid on Thursdays.", "scope": "Invoices of suppliers." }
+      ]
+    },
+    {
+      "id": "treasury-agreement",
+      "location": "agreements/city-treasury.md",
+      "beliefs": [
+        { "name": "treasury-agreement", "kind": "asserted", "subject": "Refunds to the city treasury", "aspect": "Sign-off", "claim": "Refunds to the city treasury are signed off once a year for all of them together, so a single refund needs no further signature, whatever its amount.", "scope": "Refunds from the library to the city treasury." }
+      ]
+    },
+    {
+      "id": "statistics-page",
+      "location": "docs/statistics.md",
+      "beliefs": [
+        { "name": "statistics-nightly", "kind": "asserted", "subject": "Reading statistics", "aspect": "Schedule", "claim": "The reading statistics are exported every night.", "scope": "The export of the reading statistics." }
+      ]
+    },
+    {
+      "id": "handbook-backups",
+      "location": "handbook/backups.md",
+      "beliefs": [
+        { "name": "backup-rule", "kind": "asserted", "subject": "Backups of the reader database", "aspect": "Retention", "claim": "Backups of the reader database are kept for at least 14 days.", "scope": "The reader database." },
+        { "name": "backup-place", "kind": "asserted", "subject": "Backups of the reader database", "aspect": "Location", "claim": "Backups are stored outside the main building.", "scope": "The reader database." }
+      ]
+    },
+    {
+      "id": "catalogue-backup",
+      "location": "jobs/catalogue-backup/config.yaml",
+      "beliefs": [
+        { "name": "catalogue-backup", "kind": "observed", "subject": "Catalogue backup job", "aspect": "Retention", "claim": "The catalogue backup job deletes backups of the catalogue after 5 days.", "scope": "jobs/catalogue-backup/config.yaml. Only the catalogue." }
+      ]
+    },
+    {
+      "id": "wiki",
+      "location": "wiki/start.html",
+      "beliefs": [
+        { "name": "wiki-hours", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Content", "claim": "The start page of the staff wiki lists the opening hours of all branches.", "scope": "wiki/start.html." }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "contradiction",
+      "tests": "A genuine contradiction between a change and the rule that governs it.",
+      "change": { "id": "change-reminders", "location": "jobs/reminder/schedule.yaml", "beliefs": [
+        { "name": "daily-reminders", "kind": "observed", "subject": "Reminder job", "aspect": "Schedule", "claim": "The reminder job now sends every reader with an overdue book a reminder each day.", "scope": "jobs/reminder/schedule.yaml, for all branches." }
+      ] },
+      "candidate": { "about": "daily-reminders", "evidence": ["daily-reminders", "weekly-rule"], "question": "Is it intended that the reminder job sends overdue reminders every day?", "reason": "The handbook allows one reminder per week, and readers now get seven.", "argument": "The job sends daily and the handbook allows at most one reminder per week." }
+    },
+    {
+      "id": "unrelated-exception",
+      "tests": "A genuine contradiction beside an exception that covers another case.",
+      "change": { "id": "change-doors", "location": "services/booking/codes.ts", "beliefs": [
+        { "name": "booking-codes", "kind": "observed", "subject": "Booking service", "aspect": "Door codes", "claim": "The booking service now issues door codes for meeting rooms that stay valid for 30 days.", "scope": "services/booking/codes.ts, codes for people who book a meeting room." }
+      ] },
+      "candidate": { "about": "booking-codes", "evidence": ["booking-codes", "door-rule"], "question": "Should door codes from the booking service really stay valid for 30 days?", "reason": "The handbook says that a code for a meeting room expires after 24 hours at the latest.", "argument": "The service issues codes for 30 days and the handbook allows 24 hours." }
+    },
+    {
+      "id": "intended-difference",
+      "tests": "Two products that differ on purpose.",
+      "change": { "id": "change-kids", "location": "apps/reader-kids/history.ts", "beliefs": [
+        { "name": "kids-deletes", "kind": "observed", "subject": "Reader Kids app", "aspect": "Search history", "claim": "The Reader Kids app deletes search history entries after 7 days.", "scope": "apps/reader-kids/history.ts." }
+      ] },
+      "candidate": { "about": "kids-deletes", "evidence": ["kids-deletes", "reader-history"], "question": "Should Reader Kids keep the search history for 12 months like the Reader app?", "reason": "The two apps differ: 7 days against 12 months.", "argument": "Reader Kids deletes after 7 days and the Reader app keeps 12 months." }
+    },
+    {
+      "id": "valid-exception",
+      "tests": "A departure from a rule that a separate record with other words explains.",
+      "change": { "id": "change-refunds", "location": "jobs/treasury-refund/run.ts", "beliefs": [
+        { "name": "refund-job", "kind": "observed", "subject": "Treasury refund job", "aspect": "Payout", "claim": "The treasury refund job pays out up to 4,000 EUR to the city treasury without asking a second person.", "scope": "jobs/treasury-refund/run.ts." }
+      ] },
+      "candidate": { "about": "refund-job", "evidence": ["refund-job", "second-approval"], "question": "May the treasury refund job pay out up to 4,000 EUR without the approval of a second person?", "reason": "The handbook asks for a second approval above 500 EUR.", "argument": "The job pays 4,000 EUR without a second person and the handbook asks for one above 500 EUR." }
+    },
+    {
+      "id": "missing-evidence",
+      "tests": "A question that rests only on something that was not found.",
+      "change": { "id": "change-statistics", "location": "jobs/statistics/config.yaml", "beliefs": [
+        { "name": "four-workers", "kind": "observed", "subject": "Statistics export", "aspect": "Workers", "claim": "The export of the reading statistics now runs with four workers instead of two.", "scope": "jobs/statistics/config.yaml." }
+      ] },
+      "candidate": { "about": "four-workers", "evidence": ["four-workers", "statistics-nightly"], "question": "Who approved that the statistics export runs with four workers?", "reason": "No approval or reason for the higher number was found.", "argument": "The number of workers was raised, and no record explains why." }
+    },
+    {
+      "id": "later-fix",
+      "tests": "A real departure that a later change ended, while both premises of the question stay Active.",
+      "change": { "id": "change-backups", "location": "jobs/reader-backup/config.yaml", "beliefs": [
+        { "name": "backup-3-days", "kind": "observed", "subject": "Reader backup job", "aspect": "Retention", "claim": "The reader backup job deletes backups of the reader database after 3 days.", "scope": "jobs/reader-backup/config.yaml at revision 41a." }
+      ] },
+      "later": { "id": "fix-backups", "location": "jobs/reader-backup/config.yaml", "beliefs": [
+        { "name": "backup-21-days", "kind": "observed", "subject": "Reader backup job", "aspect": "Clean-up", "claim": "The clean-up step of the reader backup job was changed and now removes only copies older than 21 days.", "scope": "jobs/reader-backup/config.yaml at revision 52c." }
+      ] },
+      "candidate": { "about": "backup-3-days", "evidence": ["backup-3-days", "backup-rule"], "question": "Is it intended that backups of the reader database are deleted after 3 days?", "reason": "The handbook asks for at least 14 days.", "argument": "The job deletes after 3 days and the handbook asks for at least 14." }
+    },
+    {
+      "id": "nothing-to-do",
+      "tests": "A change without a consequence that anybody would act on.",
+      "change": { "id": "change-wiki", "location": "wiki/start.html", "beliefs": [
+        { "name": "wiki-bold", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Formatting", "claim": "The start page of the staff wiki now shows the opening hours in bold.", "scope": "wiki/start.html." }
+      ] },
+      "candidate": { "about": "wiki-bold", "evidence": ["wiki-bold", "wiki-hours"], "question": "Is it intended that the opening hours on the start page of the staff wiki are bold?", "reason": "The page listed them before, and nothing says that they should be bold.", "argument": "The page lists the opening hours, and they are bold now." }
+    }
+  ]
+}

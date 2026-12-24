@@ -93,7 +93,7 @@ const seedOf = (entry: unknown): unknown => (typeof entry === "object" && entry 
 
 // Splits an answer into what can be recorded and what needs a repair, one entry per asked Seed. A Seed without an answer
 // is rejected, and so is one with two. An entry for anything else is ignored: an answer cannot add a Seed.
-export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidence, isSearched: (seed: Key) => boolean): Checked {
+export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidence, isSearched: (seed: Key) => boolean, actor: ActorKind): Checked {
   const checked: Checked = {
     settled: new Map(),
     rejected: new Map(),
@@ -114,7 +114,7 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
       continue
     }
     const answer = parsed.data
-    const { result, problems, dropped } = toResult(answer, seed, evidence, isSearched(seed))
+    const { result, problems, dropped } = toResult(answer, seed, evidence, isSearched(seed), actor)
     if (result && problems.length === 0) checked.settled.set(seed, { result, answer, dropped })
     else checked.rejected.set(seed, { problems, entry, cited: citedBy(answer) })
   }
@@ -132,7 +132,7 @@ const withUnknown = (reason: string, unknown: string) =>
 
 // Turns the model's selection into one SeedResult: exact references, the reads behind them, output positions and every
 // field that has only one right value.
-function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched: boolean): { result: SeedResult | null; problems: string[]; dropped: string[] } {
+function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched: boolean, actor: ActorKind): { result: SeedResult | null; problems: string[]; dropped: string[] } {
   const ref = evidence.refOf(seed)!
   const problems = findContradictions(answer, seed)
   const cite = (where: string, keys: Key[]) => {
@@ -142,6 +142,9 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   }
   const named = evidence.withNames
   const unknown = named(answer.unknown ?? "", answer.evidence)
+  // A Skeptic asks only on the board, and its question names what it is about as one side of the conflict.
+  const isSkeptic = actor === ActorKind.Skeptic
+  const deliver = (delivery: ReviewDelivery) => (isSkeptic ? ReviewDelivery.Board : delivery)
   const outputs: JudgmentOutput[] = []
   for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
     const { reads, ...refs } = cite("inference evidence", keys)
@@ -154,18 +157,18 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
     const asked = [...keys, ...answer.evidence]
     const { problems: _, reads: askedReads, ...askedRefs } = evidence.cite(asked, seed)
     const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: named(answer.rationale, asked) } }
-    const intent = { target: { outputIndex }, ...ask, question: named(ask.question, asked), reason: named(ask.reason, asked) }
+    const intent = { target: { outputIndex }, delivery: deliver(ask.delivery), question: named(ask.question, asked), reason: named(ask.reason, asked) }
     outputs.push({ type: OutputType.Review, intent, ...own, reads: own ? askedReads : [] })
   }
   for (const { about, evidence: keys, question, reason, delivery } of answer.questions) {
     const target = evidence.refOf(about)
-    const { reads, ...refs } = cite("question evidence", keys)
+    const { reads, ...refs } = cite("question evidence", isSkeptic ? [about, ...keys] : keys)
     const { reads: opened } = cite("question about", [about])
     if (!target) continue
     const asked = [about, ...keys]
     outputs.push({
       type: OutputType.Review,
-      intent: { target: { ref: target }, question: named(question, asked), reason: named(reason, asked), delivery },
+      intent: { target: { ref: target }, question: named(question, asked), reason: named(reason, asked), delivery: deliver(delivery) },
       basis: { ...refs, reason: named(answer.rationale, [...asked, ...answer.evidence]) },
       reads: [...reads, ...opened.filter(read => !reads.includes(read))],
     })
@@ -206,7 +209,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   const problem = findJudgmentProblem(
     { seeds: [ref], minWatermark: 0 },
     { results: [parsed.data] },
-    { actor: ActorKind.Investigator, returned: evidence.returned },
+    { actor, returned: evidence.returned },
   )
   // The contract names what the ledger already found, so its words add nothing then.
   return { result: parsed.data, dropped, problems: problem && problems.length === 0 ? [problem] : problems }

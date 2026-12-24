@@ -262,7 +262,7 @@ export interface IntakeStore {
   acknowledge(key: VersionKey, now: Date): Promise<boolean>
 }
 
-// The published findings whose evidence cites any of these Beliefs, as Ticket IDs. M6 can answer this.
+// The published findings whose evidence cites any of these Beliefs, as Ticket IDs. M6 answers this.
 export interface FindingLookup {
   citing(beliefs: BeliefRef[]): Promise<Id[]>
 }

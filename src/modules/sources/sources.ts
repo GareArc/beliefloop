@@ -75,7 +75,7 @@ export type SourcesPorts = {
   clock: Clock
   log: Log
   policy?: Partial<SourcesPolicy>
-  // Unbound until M6 can answer.
+  // Without it, findings are unknown.
   findings?: FindingLookup
 }
 
