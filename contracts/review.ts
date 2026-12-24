@@ -8,7 +8,8 @@ import { Id, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import type { ReadOutcome } from "./read"
 
 // One contribution to a conversation, by one speaker. The text is the speaker's words as shown, never parsed.
-export const Turn = z.strictObject({ speaker: ActorRef, text: Text })
+// `references` are the exact Beliefs that the speaker cited. The captured Source names them beside the turn.
+export const Turn = z.strictObject({ speaker: ActorRef, text: Text, references: z.array(BeliefRef).optional() })
 export type Turn = z.infer<typeof Turn>
 
 // Every turn supplied with one submission, earliest first. The final turn is the author's own contribution.

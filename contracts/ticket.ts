@@ -149,19 +149,32 @@ export function ticketContent({ record, proposer, commit, approval }: Approved):
   }
 }
 
-// One contribution to the discussion of a Ticket, with the Beliefs that its speaker cited.
-export const DiscussionTurn = Turn.extend({ references: z.array(BeliefRef).optional() })
+const Person = ActorRef.refine(({ kind }) => kind === ActorKind.Human, "must be a person")
+
+// One contribution to the discussion of a Ticket. The time and the members it mentions are kept for its readers, and
+// `resolutionSignal` does not hand them on.
+export const DiscussionTurn = Turn.extend({ createdAt: Timestamp, mentions: z.array(Person).optional() })
 export type DiscussionTurn = z.infer<typeof DiscussionTurn>
 
-// The one resolution of a Ticket, frozen in one step with the end of its discussion. `discussion` holds every turn, in
-// order, and can be empty. Whether the conclusion could be processed is no part of it: see `ResolutionIntake`.
-export const Resolution = z.strictObject({
-  ticketId: Id,
-  resolver: ActorRef.refine(({ kind }) => kind === ActorKind.Human, "must be a person"),
-  conclusion: Text,
-  discussion: z.array(DiscussionTurn),
-  resolvedAt: Timestamp,
-})
+// Timestamps have one fixed format, so their text sorts by time.
+const isOrdered = (times: Timestamp[]) => times.every((time, index) => index === 0 || times[index - 1]! <= time)
+
+// The one resolution of a Ticket, frozen in one step with the end of its discussion. `discussion` holds every turn,
+// earliest first, and can be empty. `resolvedAt` is its cutoff: a later turn is refused, not left out. This snapshot is
+// the authoritative record, whatever the Human Provider gets of it. Whether the conclusion could be processed is no part
+// of it: see `ResolutionIntake`.
+export const Resolution = z
+  .strictObject({
+    ticketId: Id,
+    resolver: Person,
+    conclusion: Text,
+    discussion: z.array(DiscussionTurn),
+    resolvedAt: Timestamp,
+  })
+  .refine(({ discussion, resolvedAt }) => isOrdered([...discussion.map(({ createdAt }) => createdAt), resolvedAt]), {
+    path: ["discussion"],
+    error: "must hold its turns in order, none after the resolution",
+  })
 export type Resolution = z.infer<typeof Resolution>
 
 // How far M2 got with a resolution. `admission` is null while nothing is known. A retry can replace a failure, and none
@@ -172,8 +185,8 @@ export type ResolutionIntake = z.infer<typeof ResolutionIntake>
 // The one submission of a resolution to the Human Provider: the question, the discussion and the conclusion as the final
 // turn, which alone authorizes assertions. The submission ID follows from the Ticket, so a retry of the same snapshot is
 // the same submission, and a second resolution cannot become another one.
-// Known gap: a turn of a submission has no field for references, so what a speaker cited stays in the Resolution and does
-// not reach the Human Provider. #33 and M2 have to decide whether the interpretation needs it.
+// It is a copy for interpretation and replaces nothing in the resolution. Speaker, text and cited Beliefs of each turn go
+// along, so turn `i + 1` is `discussion[i]`. Times and mentions stay behind.
 export function resolutionSignal(ticket: Ticket, resolution: Resolution): HumanSignal {
   if (resolution.ticketId !== ticket.id) throw new RangeError("The resolution is of another Ticket")
   return {
@@ -181,7 +194,7 @@ export function resolutionSignal(ticket: Ticket, resolution: Resolution): HumanS
     author: resolution.resolver,
     turns: [
       { speaker: ticket.proposer, text: ticket.question },
-      ...resolution.discussion.map(({ speaker, text }) => ({ speaker, text })),
+      ...resolution.discussion.map(({ speaker, text, references }) => ({ speaker, text, ...(references && { references }) })),
       { speaker: resolution.resolver, text: resolution.conclusion },
     ],
     reviewId: ticket.id,

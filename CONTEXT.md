@@ -83,7 +83,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Judgment and feedback
 
-**Judgment.** The investigation record: what one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief, and is an assessment (aligned) only if it adopts a recorded rule. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
+**Judgment.** The investigation record: what one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief, and is an assessment (aligned) only if it adopts the Seed itself and a recorded rule. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
 
 **Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 

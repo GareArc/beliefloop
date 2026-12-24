@@ -93,7 +93,7 @@ export async function createFindings() {
 
     // One judgment with every kind of Seed result:
     // 0. an inference with a question about it, and a question of another class about an existing rule,
-    // 1. aligned: the Seed complies with a recorded rule that the result adopts,
+    // 1. aligned: the Seed complies with a recorded rule, and the result adopts both,
     // 2. covered with nothing to report, which is no statement of compliance,
     // 3. unresolved, because the check could not be completed.
     async judged(): Promise<{ recorded: RecordedJudgment; commit: Commit }> {
@@ -200,13 +200,20 @@ const tracesOf = async (reads: TracedCognitiveRead, ...refs: BeliefRef[]): Promi
 
 const person = (id: string) => ({ kind: ActorKind.Human, id })
 
+// The snapshot of a discussion between three people. The cited Beliefs are `admitted.gateway` and `admitted.limit`.
 export const RESOLUTION: Resolution = {
   ticketId: "T-1",
   resolver: person("ana"),
   conclusion: "The gateway limit of 500 applies to internal clients only. External clients keep 100.",
   discussion: [
-    { speaker: person("ben"), text: "I think 500 was a load test." },
-    { speaker: person("ana"), text: "No, it is for our own services.", references: [{ belief_id: "simulated-B-3", revision: 1 }] },
+    { speaker: person("ben"), text: "I think 500 was a load test. @ana, @chloe, do you know?", createdAt: "2026-02-02T11:05:00.000Z", mentions: [person("ana"), person("chloe")] },
+    {
+      speaker: person("chloe"),
+      text: "No. This setting is for our own services, and the handbook speaks of clients outside.",
+      createdAt: "2026-02-02T11:20:30.250Z",
+      references: [{ belief_id: "simulated-B-3", revision: 1 }, { belief_id: "simulated-B-1", revision: 1 }],
+    },
+    { speaker: person("ben"), text: "Then both are right.", createdAt: "2026-02-03T08:58:00.000Z" },
   ],
   resolvedAt: "2026-02-03T09:00:00.000Z",
 }

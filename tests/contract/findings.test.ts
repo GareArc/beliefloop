@@ -5,6 +5,7 @@ import {
   type BeliefDraft,
   type BeliefRef,
   type Candidate,
+  type DiscussionTurn,
   type Disposition,
   HumanSignal,
   Judgment,
@@ -58,7 +59,11 @@ describe("a judgment", () => {
   })
 
   test.each<[string, (admitted: Findings["admitted"]) => { seed: BeliefRef; premises: BeliefRef[]; open?: BeliefRef[] }, string]>([
-    ["rests on the Seed alone", ({ limit }) => ({ seed: limit, premises: [limit] }), "asserted rule"],
+    ["rests on the Seed alone", ({ exports }) => ({ seed: exports, premises: [exports] }), "asserted rule"],
+    ["rests on the Seed alone, itself a rule", ({ limit }) => ({ seed: limit, premises: [limit] }), "asserted rule"],
+    ["adopts the rule but not the Seed", ({ exports, retention }) => ({ seed: exports, premises: [retention] }), "that exact seed"],
+    ["adopts only records other than the Seed", ({ exports, banner, retention }) => ({ seed: exports, premises: [banner, retention] }), "that exact seed"],
+    ["adopts a Seed that was not read", ({ exports, retention }) => ({ seed: exports, premises: [exports, retention], open: [retention] }), "which none of its reads opened"],
     ["adopts no rule", ({ exports, banner }) => ({ seed: exports, premises: [exports, banner] }), "asserted rule"],
     ["adopts a rule that was only found", ({ exports, retention }) => ({ seed: exports, premises: [retention], open: [exports] }), "which none of its reads opened"],
   ])("cannot assess a Seed as aligned if it %s", async (_, of, problem) => {
@@ -70,6 +75,34 @@ describe("a judgment", () => {
     expect(await findings.trace.findJudgment("investigate-2")).toEqual({ status: ReadStatus.NotFound })
   })
 
+  test("can assess a Seed as aligned if it adopts the Seed and a current rule, each with its read", async () => {
+    const { exports, retention } = findings.admitted
+    const { context, reads } = findings.run(ActorKind.Investigator, "investigate-2")
+    const traces = await Promise.all([exports, retention].map(async ref => (await reads.get(ref)).trace))
+    const result = { seed: exports, status: "covered" as const, assessment: "aligned" as const, outputs: [], basis: basisOn(exports, retention), reads: traces }
+    expect((await context.trace.recordJudgment({ seeds: [exports], minWatermark: 0 }, { results: [result] })).record.results).toEqual([result])
+  })
+
+  test("cannot assess a Seed as aligned with another revision of that Seed in its place", async () => {
+    const { limit, retention } = findings.admitted
+    const { retired } = await findings.updateGuidance()
+    const { context, reads } = findings.run(ActorKind.Investigator, "investigate-2")
+    const traces = await Promise.all([limit, retention].map(async ref => (await reads.get(ref)).trace))
+    const results = [{ seed: retired, status: "covered" as const, assessment: "aligned" as const, outputs: [], basis: basisOn(limit, retention), reads: traces }]
+    await expect(context.trace.recordJudgment({ seeds: [retired], minWatermark: 0 }, { results })).rejects.toMatchObject(invalidInput("that exact seed"))
+  })
+
+  // No assessment claims no comparison, so any opened evidence will do, and none is needed.
+  test("needs neither the Seed nor a rule for an ordinary covered result", async () => {
+    const { exports, banner, retention } = findings.admitted
+    for (const [index, premises] of [[retention], [banner], [exports], []].entries()) {
+      const { context, reads } = findings.run(ActorKind.Investigator, `investigate-covered-${index}`)
+      const traces = await Promise.all(premises.map(async ref => (await reads.get(ref)).trace))
+      const result = { seed: exports, status: "covered" as const, outputs: [], ...(premises.length > 0 && { basis: basisOn(...premises), reads: traces }) }
+      expect((await context.trace.recordJudgment({ seeds: [exports], minWatermark: 0 }, { results: [result] })).record.results).toEqual([result])
+    }
+  })
+
   test.each(["the rule as it was before its retirement", "its retired revision"])("cannot assess a Seed as aligned with %s", async which => {
     const { gateway, limit } = findings.admitted
     const { retired } = await findings.updateGuidance()
@@ -79,7 +112,7 @@ describe("a judgment", () => {
     const result = { seed: gateway, status: "covered" as const, outputs: [], basis: basisOn(gateway, rule), reads: traces }
     const record = (extra: { assessment?: "aligned" }) =>
       context.trace.recordJudgment({ seeds: [gateway], minWatermark: 0 }, { results: [{ ...result, ...extra }] })
-    await expect(record({ assessment: "aligned" })).rejects.toMatchObject(invalidInput("current asserted rule"))
+    await expect(record({ assessment: "aligned" })).rejects.toMatchObject(invalidInput("another, current asserted rule"))
     // Without the assessment it may still be cited.
     expect((await record({})).record.results).toHaveLength(1)
   })
@@ -236,15 +269,39 @@ describe("a resolution", () => {
     ticket = findings.publish(judged, await approved())
   })
 
-  test("becomes one submission: the question, every turn in order and the conclusion as the final turn", () => {
+  test("preserves the whole discussion: order, speakers, times, mentions and exact citations", async () => {
     roundTrip(Resolution, RESOLUTION)
+    const { discussion } = Resolution.parse(JSON.parse(JSON.stringify(RESOLUTION)))
+    expect(discussion.map(({ speaker, createdAt }) => [speaker.id, createdAt])).toEqual([
+      ["ben", "2026-02-02T11:05:00.000Z"],
+      ["chloe", "2026-02-02T11:20:30.250Z"],
+      ["ben", "2026-02-03T08:58:00.000Z"],
+    ])
+    expect(discussion.map(({ mentions = [] }) => mentions.map(({ id }) => id))).toEqual([["ana", "chloe"], [], []])
+    const { gateway, limit } = findings.admitted
+    expect(discussion[1]!.references).toEqual([gateway, limit])
+    // The citation stays exact when the Belief is retired later.
+    const { retired } = await findings.updateGuidance()
+    expect(await findings.core.get(discussion[1]!.references![1]!)).toMatchObject({ value: { belief: { revision: 1, state: "active" }, head: retired } })
+  })
+
+  test("hands on speakers, texts and citations, and leaves times and mentions in the snapshot", () => {
+    const before = structuredClone(RESOLUTION)
+    const { turns } = resolutionSignal(ticket, RESOLUTION)
+    expect(turns.slice(1, -1)).toEqual(RESOLUTION.discussion.map(({ createdAt: _, mentions: __, ...turn }) => turn))
+    expect(turns[2]!.references).toEqual([findings.admitted.gateway, findings.admitted.limit])
+    expect(RESOLUTION).toEqual(before)
+  })
+
+  test("becomes one submission: the question, every turn in order and the conclusion as the final turn", () => {
     const signal = resolutionSignal(ticket, RESOLUTION)
     roundTrip(HumanSignal, signal)
     expect(signal).toMatchObject({ author: RESOLUTION.resolver, reviewId: ticket.id, target: ticket.target })
     expect(signal.turns.map(({ speaker, text }) => [speaker.id, text])).toEqual([
       ["investigator-1", ticket.question],
       ["ben", RESOLUTION.discussion[0]!.text],
-      ["ana", RESOLUTION.discussion[1]!.text],
+      ["chloe", RESOLUTION.discussion[1]!.text],
+      ["ben", RESOLUTION.discussion[2]!.text],
       ["ana", RESOLUTION.conclusion],
     ])
     expect(resolutionSignal(ticket, { ...RESOLUTION, discussion: [] }).turns).toHaveLength(2)
@@ -265,9 +322,24 @@ describe("a resolution", () => {
     for (const intake of Object.values(INTAKES)) roundTrip(ResolutionIntake, intake)
   })
 
-  test("needs a conclusion and a person", () => {
+  test("needs a conclusion and a person, and has no state that could reopen it", () => {
     for (const changed of [{ conclusion: " " }, { resolver: { kind: "agent", id: "helper" } }, { reopened: true }]) {
       expect(Resolution.safeParse({ ...RESOLUTION, ...changed }).success).toBe(false)
     }
+  })
+
+  const [first, second, third] = RESOLUTION.discussion as [DiscussionTurn, DiscussionTurn, DiscussionTurn]
+  test.each<[string, unknown[], boolean]>([
+    ["no discussion", [], true],
+    ["a turn at the very time of the resolution", [{ ...first, createdAt: RESOLUTION.resolvedAt }], true],
+    ["an agent among the speakers", [{ ...first, speaker: { kind: "agent", id: "helper" } }], true],
+    ["turns out of order", [second, first, third], false],
+    ["a turn after the resolution", [first, { ...third, createdAt: "2026-02-03T09:00:00.001Z" }], false],
+    ["a turn without a time", [{ speaker: first.speaker, text: first.text }], false],
+    ["a mention that is only a name", [{ ...first, mentions: ["ana"] }], false],
+    ["a mention of a role", [{ ...first, mentions: [{ kind: "skeptic", id: "skeptic" }] }], false],
+    ["a citation without a revision", [{ ...first, references: [{ belief_id: "simulated-B-3" }] }], false],
+  ])("is checked with %s", (_, discussion, accepted) => {
+    expect(Resolution.safeParse({ ...RESOLUTION, discussion }).success).toBe(accepted)
   })
 })

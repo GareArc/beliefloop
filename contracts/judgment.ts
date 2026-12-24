@@ -73,8 +73,8 @@ export type Assessment = ValueOf<typeof Assessment>
 
 // Covered without outputs means "no finding". If that decision rests on evidence, the result carries its Basis and reads
 // itself. Outputs always carry their own. Unresolved means the run never reached an answer.
-// `assessment` says more: the Seed was checked against a recorded rule, which the Basis adopts, and complies. A result
-// without it is never shown as compliance, whatever it cites.
+// `assessment` says more: the Seed was checked against a recorded rule and complies. The Basis then adopts both of them. A
+// result without it is never shown as compliance, whatever it cites.
 export const SeedResult = z.discriminatedUnion("status", [
   z
     .strictObject({
@@ -286,19 +286,20 @@ function findDifferenceProblem(judgment: Judgment): string | null {
   return unproven ? "claims a difference without a record for each side" : null
 }
 
-// Whether a Seed can be assessed as aligned on these premises: one of them is a rule, which is an Asserted Belief that
-// was still current when it was read, and one is not the Seed itself, so that two records were compared.
-export const adoptsRule = (seed: BeliefRef, premises: BeliefRef[], isRule: (ref: BeliefRef) => boolean): boolean =>
-  premises.some(isRule) && premises.some(({ belief_id }) => belief_id !== seed.belief_id)
+// Whether these premises show what an assessment as aligned compared: the exact Seed, and a rule. A rule is an Asserted
+// Belief that was still current when it was read, and another Belief than the Seed.
+export const adoptsComparison = (seed: BeliefRef, premises: BeliefRef[], isRule: (ref: BeliefRef) => boolean): boolean =>
+  premises.some(ref => beliefKey(ref) === beliefKey(seed)) &&
+  premises.some(ref => ref.belief_id !== seed.belief_id && isRule(ref))
 
 function findAssessmentProblem({ results }: Judgment, isRule: (ref: BeliefRef) => boolean): string | null {
   const unproven = results.some(
     result =>
       result.status === SeedStatus.Covered &&
       result.assessment !== undefined &&
-      !adoptsRule(result.seed, result.basis?.premise_refs ?? [], isRule),
+      !adoptsComparison(result.seed, result.basis?.premise_refs ?? [], isRule),
   )
-  return unproven ? "assesses a seed without adopting a current asserted rule that it was compared with" : null
+  return unproven ? "assesses a seed without adopting both that exact seed and another, current asserted rule" : null
 }
 
 const SKEPTIC_PREMISES = 2

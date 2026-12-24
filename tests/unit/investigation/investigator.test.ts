@@ -243,6 +243,28 @@ describe("outputs", () => {
       expect(unnamed.rule).toBeNull()
     })
 
+    test("adopts the Seed as well if the model cites only the rule", async () => {
+      const [cleanup] = (await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])) as [BeliefRef]
+      const run = await harness.investigate([cleanup], [
+        plan(),
+        answering(messages => [seedAnswer("S1", { comparison: "consistent", evidence: [keyOf(messages, RULE)], rule: keyOf(messages, RULE) })]),
+      ])
+      expect(run.results).toMatchObject([{ assessment: "aligned", basis: { premise_refs: [cleanup, rule] }, reads: [expect.anything(), expect.anything()] }])
+      expect(run.requests.map(({ purpose }) => purpose)).not.toContain("repair")
+    })
+
+    // What the model cited stands as it is if nothing is assessed.
+    test("is a plain covered result if the model cites only a record that is no rule", async () => {
+      const [cleanup] = (await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])) as [BeliefRef]
+      const run = await harness.investigate([cleanup], [
+        plan(),
+        answering(messages => [seedAnswer("S1", { comparison: "consistent", evidence: [keyOf(messages, OBSERVED)], rule: keyOf(messages, OBSERVED) })]),
+      ])
+      expect(run.results).toMatchObject([{ status: "covered", outputs: [], basis: { premise_refs: [job] } }])
+      expect(run.results[0]).not.toHaveProperty("assessment")
+      expect(run.requests.map(({ purpose }) => purpose)).not.toContain("repair")
+    })
+
     test("is not assessed if it matches another implementation and only cites an asserted record beside it", async () => {
       expectUnassessed(await agreeing([OBSERVED, RULE], () => null), job, rule)
     })

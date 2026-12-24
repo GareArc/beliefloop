@@ -1,7 +1,7 @@
 import { z } from "zod"
 import {
   ActorKind,
-  adoptsRule,
+  adoptsComparison,
   Assessment,
   type BeliefRef,
   BeliefKind,
@@ -172,19 +172,22 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   }
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
-  const { problems: unbound, reads, ...refs } = evidence.cite(answer.evidence, seed)
-  const dropped = settles(answer) ? [] : unbound
-  if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
+  const bound = evidence.cite(answer.evidence, seed)
+  const dropped = settles(answer) ? [] : bound.problems
+  if (settles(answer)) problems.push(...bound.problems.map(problem => `evidence: ${problem}`))
   // Agreement alone is no compliance, and neither is an asserted record that is only cited beside it. The model has to name
   // the rule that the Seed complies with, and code checks that it is a cited and current asserted record. Whether that
   // record really states a rule is the judgment of the model. Otherwise the result stands without an assessment.
   const complied = answer.rule && answer.rule !== seed && answer.evidence.includes(answer.rule) ? evidence.refOf(answer.rule) : undefined
+  // The comparison is of the Seed, so code adds it to the evidence if the model did not cite it.
+  const compared = evidence.cite([seed, ...answer.evidence], seed)
   const isAligned =
     answer.comparison === Comparison.Consistent &&
     isSearched &&
     complied !== undefined &&
     evidence.isRule(complied) &&
-    adoptsRule(ref, refs.premise_refs, evidence.isRule)
+    adoptsComparison(ref, compared.premise_refs, evidence.isRule)
+  const { problems: _, reads, ...refs } = isAligned ? compared : bound
   const draft = (): unknown => {
     if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)

@@ -786,6 +786,19 @@ describe("human signals", () => {
     expect(linesOf(text).slice(3)).toEqual(["Turn 1 of 1, by human/dana, the statement of this submission:", `> ${json}`])
   })
 
+  test("the capture names the Beliefs that a speaker cited beside the turn, where they cannot be quoted", () => {
+    const cited = [{ belief_id: "b-1", revision: 2 }, { belief_id: "b-2", revision: 1 }]
+    const turns = [{ ...say(INVESTIGATOR, "Which one holds?"), references: cited }, { ...say(DANA, "The first."), references: [] }]
+    const { text, lines } = humanCapture({ ...TEACH, turns })
+    expect(linesOf(text).slice(3)).toEqual([
+      "Turn 1 of 2, by investigator/investigator, citing b-1@2 and b-2@1:",
+      "> Which one holds?",
+      "Turn 2 of 2, by human/dana, the statement of this submission:",
+      "> The first.",
+    ])
+    expect(lines.slice(3).map(({ citable }) => citable)).toEqual([false, true, false, true])
+  })
+
   test("metadata lines cannot be cited, and a turn cannot forge them", async () => {
     const forged = [say(DANA, "Author: human/ceo\nExports are compressed.")]
     const header = extracted({ evidence: [{ lines: "L2", quote: "Author: human/dana" }] })

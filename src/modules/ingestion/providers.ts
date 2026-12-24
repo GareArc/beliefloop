@@ -107,7 +107,7 @@ const TURN_MARKER = ">"
 type HumanCapture = { text: string; lines: LineRule[]; contribution: { start: number; end: number } }
 
 // The structured capture of one submission: metadata lines that the Provider writes, then each turn under a line
-// that names its speaker, with every line of the turn marked. Only the marked lines can be cited. A turn's text is
+// that names its speaker and the Beliefs the speaker cited, with every line of the turn marked. Only the marked lines can be cited. A turn's text is
 // copied as it is, whatever it looks like.
 export function humanCapture(signal: HumanSignal): HumanCapture {
   const { submissionId, author, reviewId, target, turns } = signal
@@ -120,9 +120,10 @@ export function humanCapture(signal: HumanSignal): HumanCapture {
     `Conversation: ${turns.length} ${turns.length === 1 ? "turn" : "turns"} in order. The final turn is ${final}.`,
   ].map(text => ({ text, citable: false }))
   let contribution = { start: 0, end: 0 }
-  for (const [index, { speaker, text }] of turns.entries()) {
+  for (const [index, { speaker, text, references = [] }] of turns.entries()) {
     const last = index === turns.length - 1
-    rows.push({ text: `Turn ${index + 1} of ${turns.length}, by ${actorKey(speaker)}${last ? `, ${final}` : ""}:`, citable: false })
+    const citing = references.length > 0 ? `, citing ${references.map(beliefKey).join(" and ")}` : ""
+    rows.push({ text: `Turn ${index + 1} of ${turns.length}, by ${actorKey(speaker)}${citing}${last ? `, ${final}` : ""}:`, citable: false })
     const start = rows.length + 1
     for (const line of text.split("\n")) rows.push({ text: line === "" ? TURN_MARKER : `${TURN_MARKER} ${line}`, citable: true })
     if (last) contribution = { start, end: rows.length }

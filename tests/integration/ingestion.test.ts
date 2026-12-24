@@ -1,7 +1,21 @@
 // The Ingestion module, Lifecycle, Runner, trace recorder and PostgreSQL are real. The model is SIMULATED by a
 // ScriptedModel, so these tests prove admission and recovery, not extraction quality.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
-import { ActorKind, AdmissionStatus, type AdmissionResult, MutationStatus, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
+import {
+  ActorKind,
+  type ActorRef,
+  AdmissionStatus,
+  type AdmissionResult,
+  beliefKey,
+  type BeliefRef,
+  MutationStatus,
+  OperationError,
+  OperationErrorCode,
+  ReadStatus,
+  Resolution,
+  resolutionSignal,
+  type Ticket,
+} from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceReader } from "../../src/modules/trace"
@@ -202,6 +216,60 @@ test("an Answer stores its whole conversation once, replays it, and rejects chan
   })
   const { commits, sources } = await contents()
   expect([commits!.length, sources!.length]).toEqual([2, 2])
+})
+
+// The path of a frozen resolution, without the store that will keep it (#33).
+test("a resolution survives a failed and an empty admission, and its citations lead from the stored Source to the exact Beliefs", async () => {
+  const conclusion = extracted({ claim: "Only large exports stay uncompressed", evidence: [{ lines: "L13", quote: "Only large exports stay uncompressed." }] })
+  const steps: ScriptedStep[] = [answer(extracted(), NEGATION), { error: OperationErrorCode.Refused }, answer(), answer(conclusion)]
+  const { core, ingestion } = setUp(steps)
+  const [csv, plain] = admittedOf(await ingestion.text.deliver(DOC)).commit.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
+  const [ana, ben] = ["ana", "ben"].map(id => ({ kind: ActorKind.Human, id })) as [ActorRef, ActorRef]
+  const ticket: Ticket = {
+    id: "T-1",
+    candidate: { operationId: "investigate-1", output: { resultIndex: 0, outputIndex: 0 } },
+    proposer: INVESTIGATOR,
+    target: plain,
+    question: "Should large exports be compressed?",
+    reason: "They are slow to load",
+    classification: "open_question",
+    delivery: "board",
+    basis: { source_refs: [], premise_refs: [plain], reason: "The page says so" },
+    reads: [],
+    approval: { runId: "review-1", sequence: 3 },
+    tags: [],
+    publishedAt: "2026-02-02T10:00:00.000Z",
+  }
+  const snapshot = JSON.stringify({
+    ticketId: "T-1",
+    resolver: ana,
+    conclusion: "Only large exports stay uncompressed.",
+    discussion: [
+      { speaker: ben, text: "@ana, both of these hold?", createdAt: "2026-02-02T11:00:00.000Z", mentions: [ana], references: [csv, plain] },
+      { speaker: ana, text: "Yes, on purpose.", createdAt: "2026-02-02T11:05:00.000Z" },
+    ],
+    resolvedAt: "2026-02-02T12:00:00.000Z",
+  })
+  // Every attempt starts from the stored snapshot, as after a restart.
+  const attempt = () => ingestion.human.deliver(resolutionSignal(ticket, Resolution.parse(JSON.parse(snapshot))))
+  const before = await contents()
+  expect(await attempt()).toMatchObject({ status: AdmissionStatus.Failed })
+  expect(await attempt()).toEqual({ status: AdmissionStatus.Empty })
+  expect(await contents()).toEqual(before)
+
+  const admitted = admittedOf(await attempt())
+  expect(admitted.commit.operation_id).toBe("human-resolution-T-1")
+  expect(await attempt()).toEqual(admitted)
+  expect((await contents()).sources).toHaveLength(2)
+  expect(JSON.stringify(Resolution.parse(JSON.parse(snapshot)))).toBe(snapshot)
+
+  const read = await core.readSource({ source_id: admitted.sources[0]!.source_id })
+  const text = read.status === ReadStatus.Ok ? new TextDecoder().decode(read.value.bytes) : ""
+  expect(text).toContain(`Turn 2 of 4, by human/ben, citing ${beliefKey(csv)} and ${beliefKey(plain)}:\n> @ana, both of these hold?\n`)
+  expect(text).not.toContain("2026-02-02")
+  for (const [, id, revision] of text.matchAll(/(\S+)@(\d+)(?= and |:)/g)) {
+    expect(await core.get({ belief_id: id!, revision: Number(revision) })).toMatchObject({ status: ReadStatus.Ok })
+  }
 })
 
 test("an uncertain Final Resolution through the intake leaves every table unchanged", async () => {
