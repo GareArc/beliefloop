@@ -282,6 +282,26 @@ describe("failures of the store", () => {
     committed(await core.commit(batch(), PROVIDER))
   })
 
+  test("a correction that fails in its last step leaves neither the new Belief nor the retirement", async () => {
+    const target = await inferred()
+    const before = await contents()
+    await migrated.database.db.execute(sql`
+      create function refuse() returns trigger language plpgsql as $$
+      begin raise exception 'cancelled' using errcode = 'query_canceled'; end $$`)
+    // The heads move after both revisions were inserted, and the retired one last.
+    await migrated.database.db.execute(sql`create trigger refuse before update on belief_heads for each row execute function refuse()`)
+    const correction = dreaming("correct", ...correcting(target, "Narrower"))
+    try {
+      expect((await core.commit(correction, DREAM)).status).toBe(MutationStatus.Unavailable)
+    } finally {
+      await migrated.database.db.execute(sql`drop function refuse cascade`)
+    }
+    expect(await contents()).toEqual(before)
+    const { changes } = committed(await core.commit(correction, DREAM))
+    expect(changes.map(change => change.before)).toEqual([null, target])
+    expect(await core.get(target)).toMatchObject({ value: { belief: { state: "active" }, head: changes[1]!.after } })
+  })
+
   // A caller that saw `unavailable` here would retry for nothing.
   test("a defect rejects instead of looking like an outage, and says nothing about the content", async () => {
     const secret = batch({ mutations: [create({ claim: SECRET }), create({ claim: SECRET })] })
