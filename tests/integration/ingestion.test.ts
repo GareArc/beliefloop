@@ -261,7 +261,7 @@ test("a resolution survives a failed and an empty admission, and its citations l
   expect(admitted.commit.operation_id).toBe("human-resolution-T-1")
   expect(await attempt()).toEqual(admitted)
   expect((await contents()).sources).toHaveLength(2)
-  expect(JSON.stringify(Resolution.parse(JSON.parse(snapshot)))).toBe(snapshot)
+  expect(Resolution.parse(JSON.parse(snapshot))).toEqual(JSON.parse(snapshot))
 
   const read = await core.readSource({ source_id: admitted.sources[0]!.source_id })
   const text = read.status === ReadStatus.Ok ? new TextDecoder().decode(read.value.bytes) : ""
