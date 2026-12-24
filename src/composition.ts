@@ -96,8 +96,9 @@ const SOURCES_POLL_MS = 5_000
 // fenced.
 const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
-// A stop takes at most the time above, in which the runs and collection stop, one grace period for the models and `databaseCloseMs` for the pool. Keep
-// `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
+// A stop takes at most the time above, in which the runs and collection stop beside each other, one grace period for the
+// models and `databaseCloseMs` for the pool. Keep `stop_grace_period` in compose.yaml longer than that, or Docker kills
+// the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 // `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.

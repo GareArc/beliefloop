@@ -26,6 +26,7 @@ import { contentHash } from "../doubles/cognitive-core"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { SimulatedEmbedding } from "../doubles/model"
 import { fakeVendor } from "../unit/models/support"
+import { readMigrations } from "../migrations"
 import { contentsOf } from "./canonical"
 import { arrange } from "./dispatch-support"
 import { createLegacyDatabases, type LegacyStore, readLegacyStore, refOfKey } from "./legacy"
@@ -230,7 +231,7 @@ test("the upgrade and every later start change no stored row, and the old state 
       expect((await traceOf()).filter(row => trace.some(old => Bun.deepEquals(old, row)))).toHaveLength(trace.length)
     }
     const applied = await db.execute(sql`select count(*)::int as count from drizzle.__drizzle_migrations`)
-    expect(applied[0]).toEqual({ count: 5 })
+    expect(applied[0]).toEqual({ count: (await readMigrations()).entries.length })
   } finally {
     await close()
     await upgraded.drop()
