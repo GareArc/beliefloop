@@ -16,9 +16,12 @@ import {
   ReviewDelivery,
   reviewTarget,
 } from "./judgment"
+import type { ExecutionContext } from "./execution"
 import type { Commit } from "./mutation"
 import { hasDuplicates, Id, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
+import type { ReadOutcome } from "./read"
 import { type HumanSignal, Turn } from "./review"
+import type { RecordedJudgment } from "./trace"
 
 // The path of one finding after its judgment: a private candidate, the disposition of its reviewer, a published Ticket
 // and one resolution. These are shapes and pure steps only. M7 schedules them and M6 stores them.
@@ -95,6 +98,17 @@ export function findDispositionProblem(
   return reads.some(searched) ? null : "approves without a search that was answered"
 }
 
+export type RecordedDisposition = { trace: TraceRef; disposition: Disposition }
+
+// One candidate to check before it is published, with what its operation recorded and committed.
+export type CandidateReview = { candidate: Candidate; recorded: RecordedJudgment; commit: Commit | null }
+
+// M4's final reviewer. It records one disposition in the run of `context` and returns it. It never proposes, publishes or
+// schedules anything. `recheck` says that the check was incomplete. An outage rejects, so that Runtime can retry.
+export interface CandidateReviewer {
+  review(input: CandidateReview, context: ExecutionContext): Promise<RecordedDisposition>
+}
+
 // The public record of one finding, frozen when it is published. It copies what the judgment and the commit fixed, so
 // that nothing written later can change it. What does change stands elsewhere: the discussion, who has read it, and
 // whether a Belief it cites is still Active. `tags` are the IDs bound at publication. A person never creates a Ticket.
@@ -122,7 +136,7 @@ export type Approved = {
   proposer: ActorRef
   // The commit of the judgment, or null if it created nothing.
   commit: Commit | null
-  approval: { trace: TraceRef; disposition: Disposition }
+  approval: RecordedDisposition
 }
 
 // Everything in a Ticket that the records already decide. The publisher adds the ID, the Tags and the time. Throws if
@@ -147,6 +161,23 @@ export function ticketContent({ record, proposer, commit, approval }: Approved):
     ...evidenceOf(record, candidate.output),
     approval: approval.trace,
   }
+}
+
+export const PublicationStatus = { Published: "published", Outdated: "outdated" } as const
+export type PublicationStatus = ValueOf<typeof PublicationStatus>
+
+// `outdated` names the Beliefs that are no longer the Active head: a premise or the target of the candidate, or a premise
+// of its approval. Nothing was stored then.
+export type PublicationResult =
+  | { status: typeof PublicationStatus.Published; ticket: Ticket }
+  | { status: typeof PublicationStatus.Outdated; outdated: BeliefRef[] }
+
+// M6's side of the handoff from Runtime. It checks the premises and stores the Ticket in one step that no retirement can
+// come between. The candidate is the retry key: once it has a Ticket, every later call returns that Ticket, also if a
+// premise was retired since or another disposition approved it again. Only an approved candidate can be handed over, so
+// Runtime calls it for no other.
+export interface TicketPublisher {
+  publish(approved: Approved): Promise<PublicationResult>
 }
 
 const Person = ActorRef.refine(({ kind }) => kind === ActorKind.Human, "must be a person")
@@ -181,6 +212,16 @@ export type Resolution = z.infer<typeof Resolution>
 // of it reopens the Ticket.
 export const ResolutionIntake = z.strictObject({ ticketId: Id, admission: AdmissionResult.nullable() })
 export type ResolutionIntake = z.infer<typeof ResolutionIntake>
+
+// A Ticket as it stands. `resolution` and `intake` are null while it is open.
+export type TicketRecord = { ticket: Ticket; resolution: Resolution | null; intake: ResolutionIntake | null }
+
+// What M6 offers to Trace, which links a finding with the records behind it and with what its resolution led to.
+export interface TicketReader {
+  get(ticketId: Id): Promise<ReadOutcome<TicketRecord>>
+  // The published Tickets of one judgment, in output order. Empty if none was published.
+  findByOperation(operationId: Id): Promise<TicketRecord[]>
+}
 
 // The one submission of a resolution to the Human Provider: the question, the discussion and the conclusion as the final
 // turn, which alone authorizes assertions. The submission ID follows from the Ticket, so a retry of the same snapshot is

@@ -253,10 +253,17 @@ describe("a Ticket", () => {
     expect(() => ticketContent({ record, commit: null, proposer, approval })).toThrow("not committed")
   })
 
+  test.each([[[]], [["tag-request-limits", "tag-gateway", "tag-documentation"]]])("keeps the Tag IDs %j and their order in a round trip", async tags => {
+    const ticket: Ticket = { ...findings.publish(judged, await approved()), tags }
+    roundTrip(Ticket, ticket)
+    expect(Ticket.parse(ticket).tags).toEqual(tags)
+  })
+
   test("cannot be proposed by a person or repeat a Tag", async () => {
     const ticket = findings.publish(judged, await approved())
     expect(Ticket.safeParse({ ...ticket, proposer: { kind: "human", id: "ana" } }).success).toBe(false)
     expect(Ticket.safeParse({ ...ticket, tags: ["a", "a"] }).success).toBe(false)
+    expect(Ticket.safeParse({ ...ticket, tags: ["a", "b", "a"] }).success).toBe(false)
   })
 })
 
