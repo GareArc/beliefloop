@@ -115,8 +115,10 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     if (now < exploreAt) return
     const { heads } = await feed.snapshot()
     const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
-    report("exploration_started", await store.explore(shuffled(active), { ...startOptions(), exploration }))
-    exploreAt = now + exploration.everyMs
+    const started = await store.explore(shuffled(active), { ...startOptions(), exploration })
+    report("exploration_started", started)
+    // A Seed that waits, or a used-up allowance, only puts it off.
+    exploreAt = now + (started.tasks > 0 ? exploration.everyMs : batch.maxAgeMs)
   }
 
   // One line when the storage starts to fail and one when every step works again, instead of one per poll.
