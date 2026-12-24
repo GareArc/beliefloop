@@ -214,7 +214,12 @@ export const ResolutionIntake = z.strictObject({ ticketId: Id, admission: Admiss
 export type ResolutionIntake = z.infer<typeof ResolutionIntake>
 
 // A Ticket as it stands. `resolution` and `intake` are null while it is open.
-export type TicketRecord = { ticket: Ticket; resolution: Resolution | null; intake: ResolutionIntake | null }
+export const TicketRecord = z.strictObject({
+  ticket: Ticket,
+  resolution: Resolution.nullable(),
+  intake: ResolutionIntake.nullable(),
+})
+export type TicketRecord = z.infer<typeof TicketRecord>
 
 // What M6 offers to Trace, which links a finding with the records behind it and with what its resolution led to.
 export interface TicketReader {

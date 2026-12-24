@@ -1,4 +1,4 @@
-import { asc, eq, min, sql } from "drizzle-orm"
+import { and, asc, eq, isNotNull, min, or, sql } from "drizzle-orm"
 import { type Id, OperationError, OperationErrorCode, type TraceEvent, type TraceRef } from "../../../contracts"
 import type { NewTraceEvent, TraceRun, TraceStore } from "../../modules/trace"
 import type { Database } from "./database"
@@ -88,6 +88,20 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
         db.select(EVENT).from(traceEvents).where(eq(traceEvents.decidesOperation, operationId)),
       )
       return event ?? null
+    },
+
+    // The payload is stored as `JSON.stringify` wrote it, so an ID can be found in its text. It reads every judgment, which
+    // is enough for the POC.
+    async findJudgmentsNaming(beliefIds): Promise<TraceEvent[]> {
+      if (beliefIds.length === 0) return []
+      const names = beliefIds.map(id => sql`strpos(${traceEvents.data}::text, ${`"belief_id":${JSON.stringify(id)}`}::text) > 0`)
+      return translated(() =>
+        db
+          .select(EVENT)
+          .from(traceEvents)
+          .where(and(isNotNull(traceEvents.decidesOperation), or(...names)))
+          .orderBy(asc(traceEvents.timestamp), asc(traceEvents.runId), asc(traceEvents.sequence)),
+      )
     },
   }
 }

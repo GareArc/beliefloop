@@ -27,6 +27,11 @@ export function createMemoryTraceStore(): TraceStore & { lose(event: TraceRef): 
     findRun: async runId => structuredClone(runs.get(runId) ?? null),
     runsOf: async operationId => attemptsOf(operationId).map(({ runId }) => runId),
     findJudgment: async operationId => structuredClone(judgmentOf(operationId)),
+    async findJudgmentsNaming(beliefIds) {
+      const names = beliefIds.map(id => `"belief_id":${JSON.stringify(id)}`)
+      const judgments = [...runs.values()].flatMap(({ events }) => events).filter(({ name }) => name === TraceEventName.JudgmentRecorded)
+      return structuredClone(judgments.filter(({ data }) => names.some(name => JSON.stringify(data).includes(name))))
+    },
     async lose({ runId, sequence }) {
       const run = runs.get(runId)!
       run.events = run.events.filter(event => event.sequence !== sequence)

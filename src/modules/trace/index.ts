@@ -1,4 +1,5 @@
 export { findUnfinishedCalls } from "./calls"
+export { type EvidenceAttribution, EvidenceStage, type EvidenceSubject, type EvidenceUse, evidenceUses } from "./evidence"
 export { explain, type Explanation } from "./explain"
 export { toJson, tracedCall, traceReads } from "./instrument"
 export { findMissingLinks, type MissingLink, MissingPart } from "./links"

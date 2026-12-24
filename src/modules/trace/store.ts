@@ -32,6 +32,9 @@ export interface TraceStore {
   // Every attempt of one operation, in the order in which they began. A lost event never hides its run.
   runsOf(operationId: Id): Promise<Id[]>
   findJudgment(operationId: Id): Promise<TraceEvent | null>
+  // Every recorded judgment that names one of these Beliefs anywhere, in the order in which they were recorded. Whether it
+  // adopted the Belief is for the caller to see.
+  findJudgmentsNaming(beliefIds: Id[]): Promise<TraceEvent[]>
 }
 
 // The canonical records that a trace refers to. Exact lookups only, so that history never depends on a head or an index.
