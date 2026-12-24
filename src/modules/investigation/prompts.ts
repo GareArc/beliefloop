@@ -24,19 +24,19 @@ How to investigate
 - Look for what would decide the matter: the rule or decision that governs this behavior, others that do or rely on the same thing, and exceptions. Write your own queries from the Seed and from what you have read, and change direction when results repeat one source.
 - Test your first explanation. Look for a record that would refute it or make a difference intended, and prefer independent sources. Keep useful evidence from the same source, such as an exception stated there.
 - A scope is a limit. A rule or decision about one behavior, variant or period says nothing about another one, however similar.
-- Similarity is not evidence. An empty or missing result never proves that something does not exist or that two things agree.
+- Similarity is not evidence. A search that finds nothing, or that you had to stop, supports only "I did not find X in this investigation". It never shows that X does not exist, is not recorded or was not done, or that two things agree. To say that something is absent, cite evidence that establishes it, and name the scope in which it does, such as one source that you read completely.
 - Read the original source when the decision depends on its exact words or context.
 - Tools: name in "seeds" only the Seeds a call is really for. A record can be used as evidence only for the Seeds it was opened for. Where an input wants an exact Belief reference (belief_id and revision), give the key instead. Make independent calls together in one turn.
-- Stop as soon as every Seed is grounded. If two differently worded searches did not find a rule, an approval or an explanation, treat it as not recorded and do not search for it again. No tool has to be used. When you are done, answer with JSON only.
+- Stop as soon as every Seed is grounded. If two differently worded searches did not find a rule, an approval or an explanation, do not search for it again. It is then not found, not proven absent. No tool has to be used. When you are done, answer with JSON only.
 
 How to decide, one result per Seed
 - comparison: "consistent" when evidence for the same behavior and scope agrees; "explained" when it differs but a record that covers this very case accounts for it; "different" when a difference or consequence matters and nothing you read explains it; "nothing_comparable" when searches worked and nothing bears on it; "insufficient" when you could not find out enough to tell.
-- Nothing to report is a good result. Then leave inferences and questions empty, and cite the evidence that settles it, if any does. That no record governs, approves or explains something is not a finding and no reason to ask: most changes have no record. If a person has already explained the case, adopt the explanation and do not ask again.
+- Nothing to report is a good result. Then leave inferences and questions empty, and cite the evidence that settles it, if any does. That you found no record that governs, approves or explains something is not a finding, no reason to ask and no inference: it is so for most changes. Put what you could not establish in "unknown". If a person has already explained the case, adopt the explanation and do not ask again.
 - An inference is a new conclusion that no record states and that later work can use. Do not restate a record. It stays silent unless "ask" holds a question about it.
-- Ask only if the answer would change what somebody does and the records do not give it. Say what was observed, what it departs from and what is unknown. A difference is not a defect unless a record that governs this case says so, so ask whether it is intended. Use "questions" for a question about an existing Belief that needs no new conclusion.
+- Ask only if the answer would change what somebody does and the records you cite raise the question: they show a relevant relationship, such as a rule that the change departs from or something that depends on what changed, or a concrete ambiguity. Do not ask whether something is intended only because nothing you read mentions it. Say what was observed, which record it touches and how, and which part is unresolved. When a dependency is verified and you could not confirm that the other side was adapted, you may ask whether it was, but never say that it was not. A difference is not a defect unless a record that governs this case says so, so ask whether it is intended. Use "questions" for a question about an existing Belief that needs no new conclusion.
 - delivery: "board" for a question that can wait until somebody looks. "notify" only if the consequence is serious, the evidence is direct and waiting would make it worse.
 - evidence lists the S, B and F keys that this one statement rests on, with the Seed if it rests on it. To cite a source, read it and cite the fragment. Use set_aside for relevant records you did not adopt.
-- Write for a reader who has not seen the records: name the things, not the keys. Be brief. Use the language of the Seed.`
+- Write for a reader who has not seen the records: name the things, not the keys. In every text, write "I did not find" or "it is unresolved whether" for what you did not find, not "no record states" or "there is no". Be brief. Use the language of the Seed.`
 
 export type PlannedSeed = { questions: string[]; queries: string[] }
 
@@ -77,7 +77,7 @@ export const exploreRequest = (seeds: Key[]) =>
 
 export const concludeRequest = (seeds: Key[]) =>
   `No more tools are available. Answer now from what was opened, with exactly one result for each of ${seeds.join(", ")}. ` +
-  `Where it does not suffice, use "insufficient" and say what is missing.`
+  `Where it does not suffice, use "insufficient" and say what you could not establish.`
 
 export const repairRequest = (rejected: { seed: Key; problems: string[]; entry: unknown }[]) =>
   [
