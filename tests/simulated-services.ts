@@ -2,6 +2,7 @@ import { z } from "zod"
 import {
   ActorKind,
   type BeliefRef,
+  type CandidateReviewer,
   type Commit,
   type ExecutionContext,
   type Investigator,
@@ -9,7 +10,6 @@ import {
   type LifecycleManager,
   MutationStatus,
   MutationType,
-  type ReviewDesk,
   SeedStatus,
   type TraceRef,
 } from "../contracts"
@@ -17,6 +17,7 @@ import type { CognitiveServices, Platform } from "../src/composition"
 import { traceReads } from "../src/modules/trace"
 import { as, draft, prepared } from "./contract/examples"
 import { SimulatedRead } from "./doubles/cognitive-read"
+import { type RecordingTickets, type ReviewerOptions, simulatedReviewer } from "./doubles/tickets"
 
 export const SIMULATED_KEY = "SIMULATED_MODEL_KEY"
 export const simulatedModels = (vendorUrl: string) => `
@@ -54,15 +55,21 @@ const judge = (seeds: { seed: BeliefRef; read: TraceRef }[]): Judgment => ({
   })),
 })
 
+export type SimulationOptions = ReviewerOptions & {
+  around?: (investigator: Investigator) => Investigator
+  aroundReviewer?: (reviewer: CandidateReviewer) => CandidateReviewer
+  // Binds a Skeptic that investigates too.
+  skeptic?: boolean
+}
+
 export function simulatedServices(
   { core, models }: Platform,
-  desk: ReviewDesk,
-  around: (investigator: Investigator) => Investigator = investigator => investigator,
+  tickets: Pick<RecordingTickets, "publish" | "get" | "findByOperation">,
+  { around = investigator => investigator, aroundReviewer = reviewer => reviewer, skeptic = false, ...reviewing }: SimulationOptions = {},
 ): CognitiveServices {
   const reads = new SimulatedRead(core)
-  const model = models.generation(ActorKind.Investigator)
   const ask = (context: ExecutionContext) =>
-    model.generate(
+    models.generation(context.actor.kind).generate(
       {
         instructions: "Answer in JSON",
         messages: [{ role: "user", content: "Simulated" }],
@@ -72,19 +79,32 @@ export function simulatedServices(
       },
       context,
     )
+  const investigator = around({
+    async investigate(unit, context) {
+      const traced = traceReads(reads, context)
+      const opened = await Promise.all(unit.seeds.map(async seed => ({ seed, read: (await traced.get(seed)).trace })))
+      await ask(context)
+      return (await context.trace.recordJudgment(unit, judge(opened))).record
+    },
+  })
   return {
-    desk,
+    reviewer: aroundReviewer(simulatedReviewer(reads, { ...reviewing, ask })),
+    publisher: tickets,
+    tickets,
     monitor: reads,
-    investigator: around({
-      async investigate(unit, context) {
-        const traced = traceReads(reads, context)
-        const opened = await Promise.all(unit.seeds.map(async seed => ({ seed, read: (await traced.get(seed)).trace })))
-        await ask(context)
-        return (await context.trace.recordJudgment(unit, judge(opened))).record
-      },
-    }),
+    investigator,
+    // It finds nothing. Its guards ask for two independent premises, which one Seed does not have.
+    ...(skeptic && { skeptic: silentSkeptic(ask) }),
   }
 }
+
+const silentSkeptic = (ask: (context: ExecutionContext) => Promise<unknown>): Investigator => ({
+  async investigate(unit, context) {
+    await ask(context)
+    const results = unit.seeds.map(seed => ({ seed, status: SeedStatus.Covered, outputs: [] }))
+    return (await context.trace.recordJudgment(unit, { results })).record
+  },
+})
 
 // SIMULATED evidence: one capture with `count` Observed Beliefs, admitted by the real Lifecycle.
 export async function admitEvidence(core: LifecycleManager, operationId: string, count = 1): Promise<Commit> {
@@ -112,5 +132,14 @@ export async function commitInternally(core: LifecycleManager, kind: ActorKind, 
   const mutations = [{ type: MutationType.Create, draft: created }]
   const result = await core.commit({ operation_id: operationId, ...as(kind), causes: [], mutations }, as(kind))
   if (result.status !== MutationStatus.Committed) throw new Error(`The inference was ${result.status}`)
+  return result.commit
+}
+
+// Dream retires a Belief, with or without another one in its place.
+export async function retire(core: LifecycleManager, operationId: string, target: BeliefRef, replacement?: BeliefRef) {
+  const reason = "Simulated: it no longer holds"
+  const mutations = [{ type: MutationType.Retire, target, reason, ...(replacement && { replacement: { ref: replacement } }) }]
+  const result = await core.commit({ operation_id: operationId, ...as(ActorKind.Dream), causes: [], mutations }, as(ActorKind.Dream))
+  if (result.status !== MutationStatus.Committed) throw new Error(`The retirement was ${JSON.stringify(result)}`)
   return result.commit
 }

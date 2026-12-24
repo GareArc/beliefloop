@@ -10,7 +10,7 @@ import { ControlledClock } from "../clock"
 import { as } from "../contract/examples"
 import { admitEvidence } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
-import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+import { arrange, type Arranged, storeTask, whileTimePasses } from "./dispatch-support"
 
 setDefaultTimeout(15_000)
 
@@ -94,10 +94,10 @@ const decidingRuns = (runs: Runs) => runs.filter(events => events.some(({ name }
 
 // A second process, whose clock is past the lease of the first one.
 async function takeOver(first: Arranged, options: Partial<Parameters<typeof arrange>[0]> = {}) {
-  const { databaseUrl, desk, settings } = first
+  const { databaseUrl, tickets, settings } = first
   const clock = new ControlledClock()
   clock.advance(settings.limits.timeoutMs * 2)
-  return start({ databaseUrl, desk, clock, ...options })
+  return start({ databaseUrl, tickets, clock, ...options })
 }
 
 const dispatchOne = (arranged: Arranged) => admitEvidence(arranged.core, "evidence").then(() => arranged.runtime.drain())
@@ -170,7 +170,7 @@ test("a person who takes over a suspended worker's task with one call left spend
 async function twoPeople(settings: Partial<typeof DEFAULT_SETTINGS> = {}) {
   const gate = new Gate()
   const first = await start({ around: beforeInvestigating(gate), settings })
-  const second = await start({ around: beforeInvestigating(gate), settings, databaseUrl: first.databaseUrl, clock: first.clock, desk: first.desk })
+  const second = await start({ around: beforeInvestigating(gate), settings, databaseUrl: first.databaseUrl, clock: first.clock, tickets: first.tickets })
   const { changes } = await admitEvidence(first.core, "evidence", 2)
   const [one, other] = changes.map(({ after }) => [after!]) as [BeliefRef[], BeliefRef[]]
   replies(2)
@@ -238,7 +238,9 @@ async function storeOne({ core, database, clock }: Arranged): Promise<BeliefRef[
   const { changes } = await admitEvidence(core, "evidence")
   const seeds = [changes[0]!.after!]
   const task = { taskId: "task-1", unit: { seeds, minWatermark: 1 }, causes: ["evidence"] }
-  await createDispatchStore(database).advance({ from: 0, to: 1, tasks: [task], now: clock.now() })
+  // As if Runtime had read the feed and started the Seed.
+  await createDispatchStore(database).advance({ from: 0, to: 1, seeds: [], roles: [], outdated: [] })
+  await storeTask(database, task, clock.now())
   return seeds
 }
 
@@ -312,7 +314,7 @@ test("a model call and a judgment that arrive during a takeover are refused once
 })
 
 test("the original run fixes how many calls may cost, and only the holder of a task may make them or decide", async () => {
-  const { store, tracesOf, times, begin, holder, startOf, judgment } = await claimOne()
+  const { database, tracesOf, times, begin, holder, startOf, judgment } = await claimOne()
   await holder.append(run("run-1"), startOf("1", LOCAL))
   await holder.append(run("run-1"), startOf("2", PAID))
   // The retry starts with the one call that is left, as `resume` gives it.
@@ -332,6 +334,6 @@ test("the original run fixes how many calls may cost, and only the holder of a t
   await begin("run-4", 1, "manual-1")
   await person.append(run("run-4", "manual-1"), startOf("1", PAID))
   const unit = { seeds: [{ belief_id: "B-1", revision: 1 }], minWatermark: 1 }
-  await store.advance({ from: 1, to: 2, tasks: [{ taskId: "manual-1", unit, causes: [] }], now: times().now })
+  await storeTask(database, { taskId: "manual-1", unit, causes: [] }, times().now)
   await expect(person.appendJudgment(run("run-4", "manual-1"), judgment)).rejects.toMatchObject(cancelled)
 })

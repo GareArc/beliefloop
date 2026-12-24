@@ -1,7 +1,8 @@
-// REAL MODEL, SIMULATED REVIEW DESK. One small invented scenario from end to end on a database of its own: the real
+// REAL MODEL, NO REVIEW. One small invented scenario from end to end on a database of its own: the real
 // Providers admit a handbook page, a person's decision and earlier code, then one change arrives and the real
-// Investigator looks into it. The Review Desk is the recording double of M6 (T11), so nobody is notified. It judges
-// nothing and proves nothing: read what it prints. Not part of any evaluation.
+// Investigator looks into it. Its questions stay private candidates, because nothing here waits for their quiet
+// window, so the reviewer and the Tickets are doubles that are never reached. It judges nothing and proves nothing: read
+// what it prints. Not part of any evaluation.
 //
 //   bun run investigate:demo [--tokens <n>] [--calls <n>]
 //
@@ -14,7 +15,7 @@ import { OUTCOME, PLAN } from "../src/modules/investigation"
 import { breakDownUsage, createTraceReader } from "../src/modules/trace"
 import { createCanonicalStores } from "../src/infrastructure/postgres/canonical-stores"
 import { logToConsole } from "../src/shared/log"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
+import { RecordingTickets, simulatedReviewer } from "../tests/doubles/tickets"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"
 
@@ -57,10 +58,10 @@ const settings = {
 }
 
 const database = await createEmptyDatabase()
-const desk = new RecordingReviewDesk()
+const tickets = new RecordingTickets()
 const app = await compose(
   { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-  { log: logToConsole, settings, bindServices: () => ({ desk }) },
+  { log: logToConsole, settings, bindServices: ({ memory }) => ({ reviewer: simulatedReviewer(memory.read), publisher: tickets, tickets }) },
 )
 try {
   if (app.models.missingSecrets.length > 0) {
@@ -94,14 +95,14 @@ async function run() {
     const start = events.map(({ data }) => data as any).find(data => data.operation === operation)
     return { input: start?.input, output: events.map(({ data }) => data as any).find(data => data.callId === start?.callId && "output" in data)?.output }
   }
-  const reader = createTraceReader({ store, facts: createCanonicalStores(app.database), reviews: desk })
+  const reader = createTraceReader({ store, facts: createCanonicalStores(app.database), tickets })
   const judgment = await reader.findJudgment(TASK)
   if (judgment.status !== ReadStatus.Ok) throw new Error("No judgment was recorded")
   const { record } = judgment.value
   console.log(JSON.stringify({ plan: recorded(PLAN).output, outcome: recorded(OUTCOME) }, null, 2))
   console.log(JSON.stringify({ results: record.results }, null, 2))
   logToConsole("investigate_demo_ended", {
-    simulated: ["Review Desk (M6)"],
+    simulated: ["Reviewer (M5)", "Tickets (M6)"],
     seeds: seeds.length,
     inferences: outputsOf(record, OutputType.Inferred).length,
     questions: outputsOf(record, OutputType.Review).map(({ output }) => ({ delivery: output.intent.delivery, question: output.intent.question })),

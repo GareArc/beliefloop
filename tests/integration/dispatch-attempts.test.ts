@@ -5,17 +5,15 @@ import {
   type Investigator,
   OperationError,
   OperationErrorCode,
-  type ReviewDesk,
   TraceEventName,
 } from "../../contracts"
 import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceRecorder } from "../../src/modules/trace"
 import { as } from "../contract/examples"
-import { RecordingReviewDesk } from "../doubles/interaction"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor, status } from "../unit/models/support"
-import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+import { arrange, type Arranged, failStaging, whileTimePasses } from "./dispatch-support"
 
 setDefaultTimeout(15_000)
 
@@ -34,6 +32,8 @@ afterEach(async () => {
   current = []
 })
 
+// Each Seed that was answered left one inference, which may not start here, and one private question.
+const leftWaiting = (answered: number) => ({ waitingSeeds: answered, waitingCandidates: answered })
 const failing = (code: OperationErrorCode) => new OperationError(code, `Simulated ${code}`)
 // Fails after the model was asked, as often as there are errors.
 const failingAfterwards = (errors: OperationError[]) => (investigator: Investigator): Investigator => ({
@@ -43,15 +43,6 @@ const failingAfterwards = (errors: OperationError[]) => (investigator: Investiga
     return investigator.investigate(unit, error ? { ...context, trace: { ...context.trace, recordJudgment } } : context)
   },
 })
-class FailingDesk extends RecordingReviewDesk {
-  constructor(private failures: number) {
-    super()
-  }
-  override async publish(...input: Parameters<ReviewDesk["publish"]>) {
-    if (this.failures-- > 0) throw failing(OperationErrorCode.Unavailable)
-    return super.publish(...input)
-  }
-}
 
 const budgets = (runs: Awaited<ReturnType<Arranged["runsOf"]>>) =>
   runs.map(events => (events[0]!.data as any).invocation.budget)
@@ -76,7 +67,7 @@ test("a retry waits for its delay and spends only what is left, whatever the con
   const second = await start({ databaseUrl, clock, settings: { limits } })
   const begun = clock.now().getTime()
   const drained = whileTimePasses(second, second.runtime.drain())
-  expect(await drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
+  expect(await drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false, ...leftWaiting(1) })
   expect(clock.now().getTime() - begun).toBeGreaterThanOrEqual(settings.retryDelayMs)
   expect(budgets(await second.runsOf(waiting!.taskId))).toEqual([
     { maxTokens: 60_000, maxModelCalls: 10, timeoutMs: 180_000 },
@@ -92,7 +83,7 @@ test("a task without a decision after its last attempt fails with its reason in 
   replies(5)
   const before = requests()
   const drained = await whileTimePasses(arranged, arranged.runtime.drain())
-  expect(drained).toEqual({ completed: 0, failed: 1, pending: 0, halted: false })
+  expect(drained).toEqual({ completed: 0, failed: 1, pending: 0, halted: false, ...leftWaiting(0) })
   expect(requests() - before).toBe(3)
   const [task] = await arranged.tasks()
   const failure = {
@@ -111,13 +102,14 @@ test("a failure that no retry can cure ends the task at once and leaves the othe
   const { core, runtime, tasks } = await start({ around: failingAfterwards([failing(OperationErrorCode.Refused)]) })
   await admitEvidence(core, "many", 20)
   replies(2)
-  expect(await runtime.drain()).toEqual({ completed: 1, failed: 1, pending: 0, halted: false })
+  expect(await runtime.drain()).toEqual({ completed: 1, failed: 1, pending: 0, halted: false, ...leftWaiting(10) })
   const failed = (await tasks()).filter(({ state }) => state === "failed")
   expect(failed).toMatchObject([{ attempts: 1, failure: { code: "refused", retryable: false } }])
 })
 
 test("a recorded decision is finished without another model call, also by the closing attempt", async () => {
-  const arranged = await start({ desk: new FailingDesk(3) })
+  const arranged = await start()
+  await failStaging(arranged.database, 3)
   await admitEvidence(arranged.core, "evidence")
   replies(5)
   const before = requests()
@@ -127,7 +119,7 @@ test("a recorded decision is finished without another model call, also by the cl
   const [task] = await arranged.tasks()
   expect(task).toMatchObject({ state: "completed", attempts: 4 })
   expect(await arranged.commits()).toHaveLength(2)
-  expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: [{ operationId: task!.taskId }] })
+  expect(await arranged.candidates()).toMatchObject([{ operationId: task!.taskId, state: "waiting" }])
 })
 
 test("a person who does not complete a waiting task leaves its row as it was", async () => {
@@ -156,7 +148,8 @@ test("a person who does not complete a waiting task leaves its row as it was", a
 
 test("a recorded decision is finished with no call left", async () => {
   const limits = { ...DEFAULT_SETTINGS.limits, modelCalls: 1 }
-  const arranged = await start({ desk: new FailingDesk(1), settings: { limits } })
+  const arranged = await start({ settings: { limits } })
+  await failStaging(arranged.database, 1)
   await admitEvidence(arranged.core, "evidence")
   replies(2)
   const before = requests()
@@ -165,11 +158,12 @@ test("a recorded decision is finished with no call left", async () => {
   expect(budgets(await arranged.runsOf(task!.taskId)).map(({ maxModelCalls }) => maxModelCalls)).toEqual([1, 0])
   expect(requests() - before).toBe(1)
   expect(await arranged.commits()).toHaveLength(2)
-  expect(await arranged.desk.findByOperation(task!.taskId)).toMatchObject({ value: { length: 1 } })
+  expect(await arranged.candidates()).toMatchObject([{ operationId: task!.taskId }])
 })
 
 test("a decision that even the closing attempt cannot finish fails visibly, and a person can finish it later", async () => {
-  const arranged = await start({ desk: new FailingDesk(4) })
+  const arranged = await start()
+  await failStaging(arranged.database, 4)
   await admitEvidence(arranged.core, "evidence")
   replies(5)
   const before = requests()
@@ -183,7 +177,7 @@ test("a decision that even the closing attempt cannot finish fails visibly, and 
   expect(requests() - before).toBe(1)
   expect(await arranged.tasks()).toMatchObject([{ state: "completed", claim: null, failure: null }])
   expect(await arranged.commits()).toHaveLength(2)
-  expect(await arranged.desk.findByOperation(taskId)).toMatchObject({ value: [{ operationId: taskId }] })
+  expect(await arranged.candidates()).toMatchObject([{ operationId: taskId, state: "waiting" }])
 })
 
 test("a manual task continues under its ID, and refuses other seeds and tasks of other roles", async () => {
@@ -245,7 +239,7 @@ test("a missing model key stops the claiming, loses no attempt, and the next sta
   const { databaseUrl, clock } = first
   expect(first.events("missing_secrets")).toEqual([{ variables: [SIMULATED_KEY] }])
   await admitEvidence(first.core, "many", 30)
-  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true })
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true, ...leftWaiting(0) })
   expect(first.events("dispatch_halted")).toEqual([
     { ...SIMULATED_PROFILE, category: "model_configuration", code: "misconfigured", reason: `${SIMULATED_KEY} is not set`, action: RESTART },
   ])
@@ -266,7 +260,7 @@ test("rejected credentials pause this instance until a restart, while evidence s
   const { databaseUrl, clock } = first
   await admitEvidence(first.core, "many", 30)
   vendor.reply(status(401, { error: { message: `Incorrect API key ${leak}` } }))
-  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true })
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true, ...leftWaiting(0) })
   expect(first.events("dispatch_halted")).toEqual([
     {
       ...SIMULATED_PROFILE,
@@ -282,7 +276,7 @@ test("rejected credentials pause this instance until a restart, while evidence s
 
   // Ingestion goes on. The new evidence waits as a pending task, and no task is claimed or loses an attempt.
   await admitEvidence(first.core, "more", 10)
-  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 4, halted: true })
+  expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 4, halted: true, ...leftWaiting(0) })
   expect(first.events("attempt_started")).toHaveLength(1)
   expect(await first.tasks()).toHaveLength(4)
   expect((await first.tasks()).every(({ state, attempts, claim }) => state === "pending" && attempts === 0 && !claim)).toBe(true)
@@ -291,7 +285,7 @@ test("rejected credentials pause this instance until a restart, while evidence s
   // An operator corrects the configuration and restarts. Nothing resumes by itself before that.
   const second = await start({ databaseUrl, clock })
   replies(4)
-  expect(await second.runtime.drain()).toEqual({ completed: 4, failed: 0, pending: 0, halted: false })
+  expect(await second.runtime.drain()).toEqual({ completed: 4, failed: 0, pending: 0, halted: false, ...leftWaiting(40) })
   expect((await second.tasks()).every(({ attempts }) => attempts === 1)).toBe(true)
 })
 
@@ -304,7 +298,7 @@ test.each([
   // The gateway tries three times within one attempt, then the attempt fails and waits for its retry.
   vendor.reply(status(code), status(code), status(code), accepted())
   const drained = await whileTimePasses(arranged, arranged.runtime.drain())
-  expect(drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
+  expect(drained).toEqual({ completed: 1, failed: 0, pending: 0, halted: false, ...leftWaiting(1) })
   expect(arranged.events("dispatch_halted")).toEqual([])
   expect(arranged.events("attempt_settled")).toMatchObject([{ state: "pending", code: "unavailable" }, { state: "completed" }])
   expect(await arranged.tasks()).toMatchObject([{ state: "completed", attempts: 2 }])

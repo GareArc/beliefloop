@@ -1,17 +1,22 @@
-import { type CommitFeed, type CommitFeedEntry, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { ModelConfigurationError } from "../shared/model-configuration"
-import { type BatchPolicy, holdsSeeds, isFull, planMove } from "./batches"
-import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement } from "./dispatch-store"
+import { type BatchPolicy, type ExplorationPolicy, type InvestigatingRole, periodOf, readFeed, type SeedAllowance } from "./batches"
+import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement, type StartedBatch } from "./dispatch-store"
 import { toFailure, toOperationError } from "./failure"
 import type { Investigation } from "./investigation"
 import { createPeriodicTrigger } from "./periodic"
+import type { Review } from "./review"
 
 const FEED_PAGE = 100
 
 export type RuntimePolicy = {
+  // Who investigates each Seed.
+  roles: InvestigatingRole[]
   batch: BatchPolicy
+  allowance: SeedAllowance
+  exploration: ExplorationPolicy
   concurrentRuns: number
   // Attempts that may infer. One more can finish a recorded decision.
   attempts: number
@@ -23,21 +28,32 @@ export type RuntimePolicy = {
 }
 
 export type RuntimePorts = {
-  feed: Pick<CommitFeed, "read">
+  feed: CommitFeed
   store: DispatchStore
   investigation: Investigation
+  review: Review
   clock: Clock
   log: Log
   policy: RuntimePolicy
 }
 
-export type Drained = { completed: number; failed: number; pending: number; halted: boolean }
+// `waitingSeeds` wait for a later period and `waitingCandidates` for the end of their quiet window. Neither is a failure.
+export type Drained = {
+  completed: number
+  failed: number
+  pending: number
+  halted: boolean
+  waitingSeeds: number
+  waitingCandidates: number
+}
 
 export type Runtime = {
-  // Dispatches new outside evidence until `stop`.
+  // Dispatches new Seeds, explores and reviews candidates until `stop`.
   start(): void
-  // Dispatches everything that waits now, without waiting for a batch to fill, and ends when no task is pending or when
-  // claiming has halted. Rejects if the storage fails. No timer of `start` is involved.
+  // Dispatches everything that may start now, without waiting for a batch to fill, and ends when no task is pending or
+  // when claiming has halted. It starts Seeds in the present period only and reviews only what has waited long enough, so
+  // it ends although every investigation can give new Seeds. What still waits is stored, and a later start or drain goes
+  // on with it. Rejects if the storage fails. No timer of `start` is involved, so nothing is explored.
   drain(): Promise<Drained>
   // Cancels the runs and gives their tasks back. Ends in bounded time, whatever a run does.
   stop(): Promise<void>
@@ -45,7 +61,7 @@ export type Runtime = {
 
 type Step = "flush" | "work"
 
-export function createRuntime({ feed, store, investigation, clock, log, policy }: RuntimePorts): Runtime {
+export function createRuntime({ feed, store, investigation, review, clock, log, policy }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
@@ -54,27 +70,53 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
-  // Reads until a batch is full or the feed ends. The feed itself is the queue of waiting seeds, so nothing is kept in
-  // memory between two polls.
-  async function readWaiting(from: number): Promise<CommitFeedEntry[]> {
-    const entries: CommitFeedEntry[] = []
-    for (;;) {
-      const after = entries.at(-1)?.commit.watermark ?? from
-      const page = await feed.read({ after, limit: FEED_PAGE })
-      entries.push(...page)
-      if (page.length < FEED_PAGE || !holdsSeeds(entries) || isFull(entries, policy.batch)) return entries
+  // Takes in what was committed since the last poll. The cursor and what follows from the commits are stored together.
+  async function readNews(): Promise<void> {
+    while (!stopping.signal.aborted) {
+      const from = await store.cursor()
+      const entries = await feed.read({ after: from, limit: FEED_PAGE })
+      const last = entries.at(-1)
+      if (!last) return
+      await store.advance({ from, to: last.commit.watermark, roles: policy.roles, ...readFeed(entries) })
     }
   }
 
-  async function flush(flushNow: boolean): Promise<void> {
-    while (!stopping.signal.aborted) {
-      const from = await store.cursor()
-      const entries = await readWaiting(from)
-      const move = planMove({ entries, from, now: clock.now(), policy: policy.batch, flushNow })
-      if (!move) return
-      const moved = await store.advance(move)
-      if (moved && move.tasks.length > 0) log("batch_flushed", { watermark: move.to, tasks: move.tasks.length })
+  const { roles, batch, allowance, exploration } = policy
+  const startOptions = () => ({ now: clock.now(), roles, batch, allowance })
+  const present = () => periodOf(clock.now(), allowance.periodMs).getTime()
+
+  let heldIn: number | null = null
+  function report(event: string, { tasks, seeds, held }: StartedBatch): void {
+    if (tasks > 0) log(event, { tasks, seeds })
+    // Once per period, not once per poll.
+    if (!held || heldIn === present()) return
+    heldIn = present()
+    log("seeds_held", { until: new Date(heldIn + allowance.periodMs).toISOString() })
+  }
+
+  // `period` limits a drain to the period in which it began.
+  async function flush(flushNow: boolean, period?: number): Promise<void> {
+    await readNews()
+    while (!stopping.signal.aborted && (period ?? present()) === present()) {
+      const started = await store.start({ ...startOptions(), flushNow })
+      report("batch_flushed", started)
+      if (started.tasks === 0) break
     }
+    if (stopping.signal.aborted) return
+    const reviews = await store.startReviews(clock.now())
+    if (reviews > 0) log("reviews_started", { reviews })
+  }
+
+  // The time of the last exploration is stored, so neither a restart nor a second process explores more often.
+  let exploreAt: number | null = null
+  async function explore(): Promise<void> {
+    const now = clock.now().getTime()
+    exploreAt ??= ((await store.lastExploration())?.getTime() ?? now) + exploration.everyMs
+    if (now < exploreAt) return
+    const { heads } = await feed.snapshot()
+    const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
+    report("exploration_started", await store.explore(shuffled(active), { ...startOptions(), exploration }))
+    exploreAt = now + exploration.everyMs
   }
 
   // One line when the storage starts to fail and one when every step works again, instead of one per poll.
@@ -113,7 +155,10 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
     if (surplus > 1) return { state: DispatchState.Failed, failure: toFailure(silentEnd()) }
     log("attempt_started", { taskId, attempt: attempts })
     try {
-      await investigation(task, { stop: stopping.signal, closing: surplus === 1 ? { lastFailure } : undefined })
+      const options = { stop: stopping.signal, closing: surplus === 1 ? { lastFailure } : undefined }
+      const { review: round, unit } = task
+      if (round) await review({ ...task, review: round }, options)
+      else await investigation(task, options)
       return { state: DispatchState.Completed }
     } catch (error) {
       return settlementOf(toOperationError(error), task)
@@ -149,7 +194,10 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
   }
 
   async function poll(): Promise<void> {
-    await watchStorage("flush", () => flush(false))
+    await watchStorage("flush", async () => {
+      await flush(false)
+      await explore()
+    })
     hire()
   }
   const timer = createPeriodicTrigger(clock, policy.pollMs, poll)
@@ -158,10 +206,14 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
     start: () => timer.start(),
 
     async drain() {
+      const period = present()
       for (;;) {
-        await flush(true)
+        await flush(true, period)
         const pending = await store.countPending()
-        if (pending === 0 || halted || stopping.signal.aborted) return { ...ended, pending, halted }
+        if (pending === 0 || halted || stopping.signal.aborted) {
+          const { seeds: waitingSeeds, candidates: waitingCandidates } = await store.countWaiting()
+          return { ...ended, pending, halted, waitingSeeds, waitingCandidates }
+        }
         hire()
         while (workers.size > 0) await Promise.all(workers)
         // What is left waits for its retry, or another process works on it.
@@ -177,6 +229,13 @@ export function createRuntime({ feed, store, investigation, clock, log, policy }
       await within(clock, policy.stopMs, idle, late).catch(() => log("stop_incomplete", { runs: workers.size }))
     },
   }
+}
+
+function shuffled<T>(items: T[]): T[] {
+  return items
+    .map(item => ({ item, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item)
 }
 
 const silentEnd = () =>

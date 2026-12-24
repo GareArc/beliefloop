@@ -1,44 +1,56 @@
 // Run by dispatch-recovery.test.ts as a process of its own: the real CLI with SIMULATED cognitive services. It can kill
 // itself at one boundary of an attempt, its clock can run ahead, and its Investigator can ignore a stop.
-import { type ReviewDesk, type ValueOf } from "../../contracts"
-import type { Platform } from "../../src/composition"
+import { ActorKind, OperationError, OperationErrorCode, type PublicationResult, TraceEventName, type ValueOf } from "../../contracts"
+import { DEFAULT_SETTINGS, type Platform } from "../../src/composition"
 import { runCli } from "../../src/cli"
 import { systemClock } from "../../src/shared/clock"
 import { logToConsole } from "../../src/shared/log"
+import { RecordingTickets } from "../doubles/tickets"
 import { simulatedModels, simulatedServices } from "../simulated-services"
+import { OUTSIDE_ONLY } from "./dispatch-support"
 
 export const Boundary = {
   Claim: "claim",
   ModelCall: "model call",
   Judgment: "judgment",
   Commit: "commit",
+  // Of a review.
+  ReviewCall: "model call of the review",
+  Disposition: "disposition",
   Publication: "publication",
 } as const
 export type Boundary = ValueOf<typeof Boundary>
 export type ProcessOptions = {
   vendorUrl: string
-  deskUrl: string
+  ticketUrl: string
   diesAfter?: Boundary
   clockAheadMs?: number
   ignoresStop?: boolean
 }
 
 if (import.meta.main) {
-  const { vendorUrl, deskUrl, diesAfter, clockAheadMs = 0, ignoresStop } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
+  const { vendorUrl, ticketUrl, diesAfter, clockAheadMs = 0, ignoresStop } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
   const reached = (boundary: Boundary) => {
     if (boundary === diesAfter) process.kill(process.pid, "SIGKILL")
   }
-  // Lives in the process of the test, so it survives a kill.
-  const desk = {
-    async publish(publication) {
-      reached(Boundary.Commit)
-      const reviews = await (await fetch(deskUrl, { method: "POST", body: JSON.stringify(publication) })).json()
+  // The Tickets live in the process of the test, so they survive a kill.
+  class RemoteTickets extends RecordingTickets {
+    override async publish(...input: Parameters<RecordingTickets["publish"]>) {
+      const answer = await fetch(ticketUrl, { method: "POST", body: JSON.stringify(input[0]) })
+      if (!answer.ok) throw new OperationError(OperationErrorCode.Unavailable, "Simulated outage of the Tickets")
+      const result = (await answer.json()) as PublicationResult
       reached(Boundary.Publication)
-      return reviews
-    },
-  } as ReviewDesk
-  const bindServices = (platform: Platform) =>
-    simulatedServices(platform, desk, investigator => ({
+      return result
+    }
+  }
+  const bindServices = (platform: Platform) => {
+    const { commit } = platform.core
+    platform.core.commit = async (...input) => {
+      const result = await commit(...input)
+      if (input[1].actor.kind === ActorKind.Investigator) reached(Boundary.Commit)
+      return result
+    }
+    const services = simulatedServices(platform, new RemoteTickets(), { around: investigator => ({
       async investigate(unit, context) {
         const { trace } = context
         return investigator.investigate(unit, {
@@ -55,10 +67,28 @@ if (import.meta.main) {
           },
         })
       },
-    }))
+    }) })
+    const { review } = services.reviewer
+    services.reviewer.review = (input, context) =>
+      review(input, {
+        ...context,
+        trace: {
+          ...context.trace,
+          async record(event) {
+            const decides = event.name === TraceEventName.DispositionRecorded
+            if (decides) reached(Boundary.ReviewCall)
+            const recorded = await context.trace.record(event)
+            if (decides) reached(Boundary.Disposition)
+            return recorded
+          },
+        },
+      })
+    return services
+  }
   await runCli(process.argv.slice(2), {
     clock: { ...systemClock, now: () => new Date(Date.now() + clockAheadMs) },
     modelConfig: simulatedModels(vendorUrl),
+    settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY },
     bindServices,
     log(event, fields) {
       logToConsole(event, fields)

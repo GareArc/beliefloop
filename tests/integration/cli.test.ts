@@ -11,8 +11,9 @@ import { createMigratedDatabase, spawnApp } from "./support"
 setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()
-const deskServer = Bun.serve({ port: 0, fetch: () => Response.json([]) })
-afterAll(() => deskServer.stop(true))
+// No candidate is due in these tests, so nothing is handed over.
+const ticketServer = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 500 }) })
+afterAll(() => ticketServer.stop(true))
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 beforeEach(async () => {
@@ -22,7 +23,7 @@ afterEach(() => migrated.drop())
 
 const real = (...command: string[]) => spawnApp({ DATABASE_URL: migrated.url }, ["src/main.ts", ...command])
 const simulated = (...command: string[]) => {
-  const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href }
+  const simulation: ProcessOptions = { vendorUrl: vendor.url, ticketUrl: ticketServer.url.href }
   const environment = { DATABASE_URL: migrated.url, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
   return spawnApp(environment, ["tests/integration/dispatch-process.ts", ...command])
 }
@@ -31,7 +32,7 @@ const dispatched = async () => ({
   tasks: (await migrated.database.db.select().from(dispatches)).map(({ state }) => state),
 })
 
-test("without an Investigator every command says so, and the evidence keeps waiting", async () => {
+test("without a reviewer and Tickets every command says so, and the evidence keeps waiting", async () => {
   const { changes } = await admitEvidence(createStoredCore(migrated.database), "evidence", 100)
   const { belief_id, revision } = changes[0]!.after
 

@@ -1,9 +1,10 @@
 // Sends 100 pieces of SIMULATED evidence through the real Lifecycle, Runtime, Runner, gateway and Trace, on an empty
-// database of its own that it drops again. The Investigator, its model vendor, the projection and the Review Desk are
-// SIMULATED. It proves dispatch, not cognition.
-import { compose } from "../src/composition"
+// database of its own that it drops again. The Investigator, its model vendor, the reviewer, the projection and the Tickets
+// are SIMULATED. Only the evidence is investigated, and every question ends as a private candidate. It proves dispatch, not
+// cognition.
+import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { logToConsole } from "../src/shared/log"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
+import { RecordingTickets } from "../tests/doubles/tickets"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { admitEvidence, SIMULATED_KEY, simulatedModels, simulatedServices } from "../tests/simulated-services"
 
@@ -22,8 +23,10 @@ const app = await compose(
   { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
   {
     log: (event, fields) => logToConsole(event, { simulated: true, ...fields }),
+    // The simulated Investigator infers something from everything, so inferences would go on until the allowance ends.
+    settings: { ...DEFAULT_SETTINGS, allowance: { ...DEFAULT_SETTINGS.allowance, internalSeeds: 0 } },
     modelConfig: simulatedModels(vendor.url.href),
-    bindServices: platform => simulatedServices(platform, new RecordingReviewDesk()),
+    bindServices: platform => simulatedServices(platform, new RecordingTickets(platform.core)),
   },
 )
 await admitEvidence(app.core, "simulated-evidence", 100)

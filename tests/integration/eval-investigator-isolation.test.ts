@@ -72,12 +72,12 @@ async function resultsOf(order: string[], isolation: Isolation, options: Partial
   })
   expect(moved).toEqual([])
   return Object.fromEntries(
-    units.map(({ seeds, error, events, reviews }) => {
+    units.map(({ seeds, error, events }) => {
       expect(error).toBeNull()
       const { results } = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)!.data as { results: SeedResult[] }
       const outputs = results.flatMap(result => (result.status === "covered" ? result.outputs : []))
       const inference = outputs.find(output => output.type === "inferred")!
-      return [seeds.join(), { saw: JSON.parse(inference.draft.basis.reason), claim: inference.draft.claim, questions: reviews.map(({ question }) => question) }]
+      return [seeds.join(), { saw: JSON.parse(inference.draft.basis.reason), claim: inference.draft.claim, questions: outputs.flatMap(output => (output.type === "review" ? [output.intent.question] : [])) }]
     }),
   )
 }

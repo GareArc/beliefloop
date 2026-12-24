@@ -1,15 +1,15 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { createsOf, type Investigator, MutationStatus, ReadStatus, type ReviewPublication } from "../../contracts"
+import { type Approved, createsOf, type Investigator, MutationStatus, ReadStatus } from "../../contracts"
 import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { DispatchState, type Settlement } from "../../src/runtime/dispatch-store"
 import { ControlledClock } from "../clock"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets } from "../doubles/tickets"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
 import { Boundary, type ProcessOptions } from "./dispatch-process"
-import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
+import { arrange, type Arranged, storeTask, whileTimePasses } from "./dispatch-support"
 import { Cut, startProxy } from "./proxy"
 import { spawnApp } from "./support"
 
@@ -44,7 +44,7 @@ describe("a claim", () => {
     const store = createDispatchStore(database)
     const { changes } = await admitEvidence(core, "evidence")
     const unit = { seeds: [changes[0]!.after], minWatermark: 1 }
-    await store.advance({ from: 0, to: 1, tasks: [{ taskId: "task-1", unit, causes: ["evidence"] }], now: clock.now() })
+    await storeTask(database, { taskId: "task-1", unit, causes: ["evidence"] }, clock.now())
     const claim = () => store.claim({ now: clock.now(), leaseEnd: new Date(clock.now().getTime() + 1_000) })
     const first = await claim()
     clock.advance(999)
@@ -70,8 +70,8 @@ describe("a claim", () => {
 
 test("two processes that flush and claim together create and run each task once", async () => {
   const first = await start()
-  const { databaseUrl, clock, desk } = first
-  const second = await start({ databaseUrl, clock, desk })
+  const { databaseUrl, clock, tickets } = first
+  const second = await start({ databaseUrl, clock, tickets })
   await admitEvidence(first.core, "many", 100)
   replies(10)
   const before = requests()
@@ -106,7 +106,7 @@ test("an owner that wakes up after its lease can neither settle the task nor cha
       }),
   })
   const first = await start({ around })
-  const { databaseUrl, desk, settings } = first
+  const { databaseUrl, tickets, settings } = first
   await admitEvidence(first.core, "evidence")
   replies(1)
   const before = requests()
@@ -118,7 +118,7 @@ test("an owner that wakes up after its lease can neither settle the task nor cha
 
   const clock = new ControlledClock()
   clock.advance(settings.limits.timeoutMs * 2)
-  const second = await start({ databaseUrl, desk, clock })
+  const second = await start({ databaseUrl, tickets, clock })
   expect(await second.runtime.drain()).toMatchObject({ completed: 1 })
   const settled = { tasks: await second.tasks(), commits: await second.commits() }
   expect(settled.tasks).toMatchObject([{ state: "completed", attempts: 2 }])
@@ -135,14 +135,16 @@ describe("an outage", () => {
   const steps: [string, RegExp][] = [
     ["reading the cursor", /from "dispatch_cursor"/],
     ["reading the feed", /from "commits"/],
-    ["flushing", /update "dispatch_cursor"/],
-    ["committing a flush", /\bcommit\b/],
+    ["reading the news in", /update "dispatch_cursor"/],
+    ["committing the news", /\bcommit\b/],
+    ["starting Seeds", /insert into "dispatches"/],
     ["claiming", /update "dispatches" set "claim|for update skip locked/],
     ["reading earlier runs", /from "trace_runs"/],
     ["recording the start of the run", /run\.started/],
     ["starting the model call", /pg_advisory_xact_lock/],
     ["recording the judgment", /judgment\.recorded/],
     ["committing", /insert into "commits"/],
+    ["storing the candidates", /insert into "candidates"/],
     ["recording the end of the run", /run\.ended/],
     ["completing", /update "dispatches" set "state"/],
   ]
@@ -151,10 +153,10 @@ describe("an outage", () => {
   test.each(cases)("while %s (lost %s) loses nothing and repeats no effect", async (_, cut, message) => {
     const direct = await start()
     const proxy = await startProxy(direct.databaseUrl)
-    const { clock, desk, settings } = direct
+    const { clock, tickets, settings } = direct
     await admitEvidence(direct.core, "evidence")
     clock.advance(settings.batch.maxAgeMs)
-    const { runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk })
+    const { runtime, until, events } = await start({ databaseUrl: proxy.url, clock, tickets })
     replies(4)
     const before = requests()
     proxy.break(cut, message)
@@ -180,7 +182,9 @@ describe("an outage", () => {
     expect(await direct.cursor()).toBeGreaterThanOrEqual(1)
     expect(await direct.commits()).toHaveLength(2)
     expect(await direct.core.findCommit(taskId)).toMatchObject({ status: ReadStatus.Ok })
-    expect(await desk.findByOperation(taskId)).toMatchObject({ value: { length: 1 } })
+    expect(await direct.candidates()).toMatchObject([{ operationId: taskId, state: "waiting" }])
+    // What the attempt took from the allowance is stored with the task, so an outage never counts it twice.
+    expect((await direct.seeds()).filter(({ startedAt }) => startedAt)).toMatchObject([{ taskId }])
     // Only a decision that was not recorded is inferred again. A cut before the commit of its transaction undoes it.
     const judgmentLost = message.source.includes("judgment")
     expect(requests() - before).toBe(judgmentLost ? 2 : 1)
@@ -195,7 +199,7 @@ describe("a commit whose answer was lost", () => {
   async function afterLosing(cutDuring: "record" | "recordJudgment") {
     const direct = await start()
     const proxy = await startProxy(direct.databaseUrl)
-    const { clock, desk, settings } = direct
+    const { clock, tickets, settings } = direct
     let cuts = 1
     const losing = <T>(work: () => Promise<T>): Promise<T> => {
       if (cuts-- <= 0) return work()
@@ -217,7 +221,7 @@ describe("a commit whose answer was lost", () => {
         })
       },
     })
-    const { runtime, until } = await start({ databaseUrl: proxy.url, clock, desk, around })
+    const { runtime, until } = await start({ databaseUrl: proxy.url, clock, tickets, around })
     await admitEvidence(direct.core, "evidence")
     replies(2)
     const before = requests()
@@ -249,11 +253,11 @@ describe("a commit whose answer was lost", () => {
 test("a database that goes silent during a poll stops nothing for good", async () => {
   const direct = await start()
   const proxy = await startProxy(direct.databaseUrl)
-  const { clock, desk } = direct
+  const { clock, tickets } = direct
   await admitEvidence(direct.core, "evidence", 100)
   // Long enough for a normal call through the proxy on a slow machine, or the first snapshot alone runs out of time.
   const settings = { databaseCallMs: 1_000 }
-  const { core, runtime, until, events } = await start({ databaseUrl: proxy.url, clock, desk, settings })
+  const { core, runtime, until, events } = await start({ databaseUrl: proxy.url, clock, tickets, settings })
   // Opens a connection. One that falls silent while it connects would end by the timeout of the driver instead.
   await core.snapshot()
   replies(10)
@@ -309,35 +313,62 @@ test("an outage of one step is logged once, although the other step works", asyn
 })
 
 describe("a process", () => {
-  const desk = new RecordingReviewDesk()
-  let published = 0
-  const deskServer = Bun.serve({
+  const tickets = new RecordingTickets()
+  const ticketServer = Bun.serve({
     port: 0,
-    async fetch(request) {
-      published += 1
-      return Response.json(await desk.publish((await request.json()) as ReviewPublication))
-    },
+    fetch: async request => Response.json(await tickets.publish((await request.json()) as Approved)),
   })
-  afterAll(() => deskServer.stop(true))
+  afterAll(() => ticketServer.stop(true))
   const spawn = (databaseUrl: string, command: string | string[], options: Partial<ProcessOptions> = {}) => {
-    const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href, ...options }
+    const simulation: ProcessOptions = { vendorUrl: vendor.url, ticketUrl: ticketServer.url.href, ...options }
     const environment = { DATABASE_URL: databaseUrl, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
     return spawnApp(environment, ["tests/integration/dispatch-process.ts", ...[command].flat()])
   }
   const AFTER_LEASE_MS = 60 * 60 * 1000
+  const { quietMs } = DEFAULT_SETTINGS.candidates
 
+  // The quiet window of the one candidate ends between the first process and the others.
   test.each([
     [Boundary.Claim, 1, 1],
-    [Boundary.ModelCall, 2, 1],
-    [Boundary.Judgment, 1, 1],
-    [Boundary.Commit, 1, 1],
+    [Boundary.ReviewCall, 2, 1],
+    [Boundary.Disposition, 1, 1],
     [Boundary.Publication, 1, 2],
-  ])("killed after the %s continues after a restart", async (diesAfter, calls, publications) => {
+  ])("killed after the %s of a final review publishes one Ticket after a restart", async (diesAfter, calls, handed) => {
+    const observer = await start()
+    const { databaseUrl } = observer
+    tickets.beliefs = observer.core
+    await admitEvidence(observer.core, `reviewed-${diesAfter}`.replaceAll(" ", "-"))
+    replies(4)
+    expect((await spawn(databaseUrl, "drain").exit()).code).toBe(0)
+    const [candidate] = await observer.candidates()
+    expect(candidate).toMatchObject({ state: "waiting" })
+    const before = { requests: requests(), handed: tickets.handed.length }
+
+    await spawn(databaseUrl, "drain", { diesAfter, clockAheadMs: quietMs }).exit()
+    expect(await observer.candidates()).toMatchObject([{ state: "reviewing", round: 1, ticketId: null }])
+    const { code } = await spawn(databaseUrl, "drain", { clockAheadMs: quietMs + AFTER_LEASE_MS }).exit()
+    expect(code).toBe(0)
+    const { operationId } = candidate!
+    const published = await tickets.findByOperation(operationId)
+    expect(published).toHaveLength(1)
+    expect(await observer.candidates()).toMatchObject([{ state: "published", round: 1, ticketId: published[0]!.ticket.id }])
+    expect(requests() - before.requests).toBe(calls)
+    expect(tickets.handed.length - before.handed).toBe(handed)
+    const runs = await observer.runsOf(`review-${operationId}-0-1-1`)
+    expect(runs.flat().filter(({ name }) => name === "disposition.recorded")).toHaveLength(1)
+  }, 30_000)
+
+  test.each([
+    [Boundary.Claim, 1],
+    [Boundary.ModelCall, 2],
+    [Boundary.Judgment, 1],
+    [Boundary.Commit, 1],
+  ])("killed after the %s continues after a restart", async (diesAfter, calls) => {
     const observer = await start()
     const { databaseUrl } = observer
     await admitEvidence(observer.core, `evidence-${diesAfter}`.replace(" ", "-"), 3)
     replies(2)
-    const before = { requests: requests(), published }
+    const before = requests()
     const killed = await spawn(databaseUrl, "drain", { diesAfter }).exit()
     expect(killed.output).not.toContain("attempt_settled")
     expect(await observer.tasks()).toMatchObject([{ state: "pending", attempts: 1, claim: expect.any(String) }])
@@ -346,8 +377,8 @@ describe("a process", () => {
     expect(restarted).toMatchObject({ code: 0 })
     const [task] = await observer.tasks()
     expect(task).toMatchObject({ state: "completed", attempts: 2 })
-    expect(requests() - before.requests).toBe(calls)
-    expect(published - before.published).toBe(publications)
+    expect(requests() - before).toBe(calls)
+    expect(await observer.candidates()).toMatchObject(Array(3).fill({ operationId: task!.taskId, state: "waiting", round: 0 }))
     expect(await observer.commits()).toHaveLength(2)
     const runs = await observer.runsOf(task!.taskId)
     const judgments = runs.flat().filter(({ name }) => name === "judgment.recorded")
@@ -361,8 +392,8 @@ describe("a process", () => {
     const { changes } = await admitEvidence(core, "evidence")
     const { belief_id, revision } = changes[0]!.after!
     const unit = { seeds: [{ belief_id, revision }], minWatermark: 1 }
-    const tasks = [{ taskId: "task-1", unit, causes: ["evidence"] }]
-    await createDispatchStore(database).advance({ from: 0, to: 1, tasks, now: clock.now() })
+    await createDispatchStore(database).advance({ from: 0, to: 1, seeds: [], roles: [], outdated: [] })
+    await storeTask(database, { taskId: "task-1", unit, causes: ["evidence"] }, clock.now())
     replies(2)
     const before = requests()
     const command = ["investigate", "--task", "task-1", "--seed", `${belief_id}@${revision}`]

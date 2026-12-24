@@ -4,6 +4,7 @@ import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { allowanceOf, createCallAdmission, historyOf } from "../../src/runtime/budget"
 import { as } from "../contract/examples"
+import { storeTask } from "./dispatch-support"
 import { createMigratedDatabase } from "./support"
 
 // Item 5 of the second T06 review. The first run of a task may spend 7 calls and spends 4. Its retry starts with the 3
@@ -33,7 +34,7 @@ async function arrangeRetry({ originalAt, retryAt }: { originalAt: string; retry
   const store = createDispatchStore(database)
   const traces = createPostgresTraceStore(database)
   const unit = { seeds: [{ belief_id: "B-1", revision: 1 }], minWatermark: 1 }
-  await store.advance({ from: 0, to: 1, tasks: [{ taskId: "task-1", unit, causes: ["evidence"] }], now: new Date(at(0)) })
+  await storeTask(database, { taskId: "task-1", unit, causes: ["evidence"] }, new Date(at(0)))
   const { claim } = (await store.claim({ now: new Date(at(0)), leaseEnd: new Date(at(59)) }))!
   const holder = store.tracesOf({ taskId: "task-1", claim }, createCallAdmission(isCharged))
 

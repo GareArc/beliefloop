@@ -1,9 +1,9 @@
 // The application composes itself here: the real Investigator, M3, Runtime, gateway, Lifecycle, Trace and PostgreSQL.
-// The model vendor is a local server that plays back SIMULATED answers, the encoder hashes words and the Review Desk is
-// the recording double of M6. So these tests show wiring, evidence bindings and recovery, not cognition.
+// The model vendor is a local server that plays back SIMULATED answers, the encoder hashes words, and the reviewer and
+// the Tickets are doubles that nothing here reaches. So these tests show wiring, evidence bindings and recovery, not cognition.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { eq } from "drizzle-orm"
 import {
-  beliefKey,
   type BeliefRef,
   type EmbeddingModel,
   evidenceOf,
@@ -12,19 +12,18 @@ import {
   OperationError,
   OperationErrorCode,
   type OutputPosition,
-  ReadStatus,
-  type ReviewDesk,
-  type ReviewPublication,
 } from "../../contracts"
 import { type Application, compose, type CognitiveServices, DEFAULT_SETTINGS, type Platform, type Settings } from "../../src/composition"
+import { candidates } from "../../src/infrastructure/postgres/schema/scheduling"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createInvestigator, OUTCOME } from "../../src/modules/investigation"
 import { ControlledClock } from "../clock"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets, simulatedReviewer } from "../doubles/tickets"
 import { admitLines, ask, callsIn, inference, keyOf, seedAnswer } from "../investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { completion, fakeVendor } from "../unit/models/support"
 import { ControlledEncoder, encoderA } from "./memory-support"
+import { failStaging, OUTSIDE_ONLY } from "./dispatch-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 setDefaultTimeout(60_000)
@@ -58,9 +57,10 @@ type Options = {
 }
 
 async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clock }: Options = {}) {
-  const fast = { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, projectionSyncMs: 20, limits: { ...DEFAULT_SETTINGS.limits, ...limits } }
+  // Only what is admitted is investigated, so one drain is one investigation.
+  const fast = { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 10, projectionSyncMs: 20, allowance: OUTSIDE_ONLY, limits: { ...DEFAULT_SETTINGS.limits, ...limits } }
   const database = await createEmptyDatabase()
-  const desk = new RecordingReviewDesk()
+  const tickets = new RecordingTickets()
   const logged: { event: string; fields: Record<string, unknown> }[] = []
   const app: Application = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
@@ -70,7 +70,7 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clo
       settings: clock ? DEFAULT_SETTINGS : fast,
       modelConfig: simulatedModels(vendor.url),
       encoder,
-      bindServices: platform => ({ desk, ...bind(platform) }),
+      bindServices: platform => ({ reviewer: simulatedReviewer(platform.memory.read), publisher: tickets, tickets, ...bind(platform) }),
     },
   )
   ends.push(async () => {
@@ -80,7 +80,6 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clo
   const traces = createPostgresTraceStore(app.database)
   return {
     app,
-    desk,
     logged,
     investigate: app.investigations!.investigate,
     drain: () => app.investigations!.runtime.drain(),
@@ -93,10 +92,9 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clo
       const found = await traces.findJudgment(taskId)
       return found?.data as any
     },
-    async reviewsOf(operationId: string) {
-      const found = await desk.findByOperation(operationId)
-      return found.status === ReadStatus.Ok ? found.value : []
-    },
+    // The questions as private candidates: the evidence of each, and then its target.
+    candidatesOf: (operationId: string) =>
+      app.database.db.select().from(candidates).where(eq(candidates.operationId, operationId)).orderBy(candidates.resultIndex, candidates.outputIndex),
   }
 }
 
@@ -115,8 +113,8 @@ async function arrange(app: Application) {
 
 const heads = async (app: Application) => (await app.core.snapshot()).heads.filter(({ kind }) => kind === "inferred")
 
-test("one unit gives a silent inference, a board question and a notification, each bound to its own evidence", async () => {
-  const { app, investigate, reviewsOf, judgmentOf, runsOf } = await start()
+test("one unit gives a silent inference, a board question and a notification as private candidates, each bound to its own evidence", async () => {
+  const { app, investigate, candidatesOf, judgmentOf, runsOf } = await start()
   const { rule, limit, seeds } = await arrange(app)
   vendor.reply(
     planned,
@@ -144,10 +142,12 @@ test("one unit gives a silent inference, a board question and a notification, ea
     ["Two jobs delete exports at different ages", [seeds[0], seeds[2]]],
     ["Report mails break the limit", [seeds[1], limit]],
   ])
-  const reviews = await reviewsOf("manual-1")
-  expect(reviews.map(({ delivery, target, output }) => [delivery, beliefKey(target), output])).toEqual([
-    ["board", `${inferred[0]!.id}@1`, { resultIndex: 0, outputIndex: 1 }],
-    ["notify", `${inferred[2]!.id}@1`, { resultIndex: 1, outputIndex: 1 }],
+  const asked = await candidatesOf("manual-1")
+  const deliveryOf = async ({ resultIndex, outputIndex }: (typeof asked)[number]) =>
+    (await judgmentOf("manual-1")).results[resultIndex].outputs[outputIndex].intent.delivery
+  expect(await Promise.all(asked.map(async row => [await deliveryOf(row), row.state, row.dependencies, row.resultIndex, row.outputIndex]))).toEqual([
+    ["board", "waiting", [seeds[0], rule, { belief_id: inferred[0]!.id, revision: 1 }], 0, 1],
+    ["notify", "waiting", [seeds[1], limit, { belief_id: inferred[2]!.id, revision: 1 }], 1, 1],
   ])
   // Each piece of evidence is one exact read of this run, and no output names the reads of another Seed.
   const judgment = await judgmentOf("manual-1")
@@ -160,8 +160,8 @@ test("one unit gives a silent inference, a board question and a notification, ea
   expect(calls!.find(({ operation }) => operation === OUTCOME)!.input).toMatchObject({ termination: "answered", rounds: 0 })
 })
 
-test("two questions about existing Beliefs are published without a commit", async () => {
-  const { app, investigate, reviewsOf } = await start()
+test("two questions about existing Beliefs become candidates without a commit", async () => {
+  const { app, investigate, candidatesOf } = await start()
   const { rule, seeds } = await arrange(app)
   const before = (await app.core.snapshot()).watermark
   vendor.reply(
@@ -177,7 +177,7 @@ test("two questions about existing Beliefs are published without a commit", asyn
     ]),
   )
   await investigate("manual-2", [seeds[0]])
-  expect((await reviewsOf("manual-2")).map(({ target }) => target)).toEqual([seeds[0], rule])
+  expect((await candidatesOf("manual-2")).map(({ dependencies }) => dependencies)).toEqual([[seeds[0], rule], [seeds[0], rule]])
   expect((await app.core.snapshot()).watermark).toBe(before)
 })
 
@@ -187,7 +187,7 @@ const finding = judged(messages => [
 
 test("an attempt that ends after its judgment was recorded is finished without another inference", async () => {
   let dies = true
-  const { app, investigate, reviewsOf, runsOf } = await start({
+  const { app, investigate, candidatesOf, runsOf } = await start({
     bind: ({ memory, models }) => {
       const real = createInvestigator({ read: memory.read, gateway: models.generation("investigator") })
       const investigator: Investigator = {
@@ -210,29 +210,14 @@ test("an attempt that ends after its judgment was recorded is finished without a
   await investigate("manual-3", [seeds[0]])
   expect(vendor.received.length).toBe(asked)
   expect(await heads(app)).toHaveLength(1)
-  expect(await reviewsOf("manual-3")).toHaveLength(1)
+  expect(await candidatesOf("manual-3")).toHaveLength(1)
   const runs = await runsOf("manual-3")
   expect(runs.map(calls => calls.some(({ operation }) => operation === OUTCOME)).filter(Boolean)).toHaveLength(1)
 })
 
-test.each([
-  ["before the desk had it", false],
-  ["after the desk had it, so that only its answer was lost", true],
-])("a publication that fails %s is repeated exactly: the same questions once, and nothing committed twice", async (_, arrived) => {
-  const publications: ReviewPublication[] = []
-  const inner = new RecordingReviewDesk()
-  const desk: ReviewDesk = {
-    get: id => inner.get(id),
-    findByOperation: id => inner.findByOperation(id),
-    async publish(publication) {
-      publications.push(publication)
-      const isFirst = publications.length === 1
-      const reviews = isFirst && !arrived ? [] : await inner.publish(publication)
-      if (isFirst) throw new OperationError(OperationErrorCode.Unavailable, "Simulated outage of the desk")
-      return reviews
-    },
-  }
-  const { app, drain } = await start({ bind: () => ({ desk }) })
+test("candidates that could not be stored are stored by the next attempt: the same questions once, and nothing committed twice", async () => {
+  const { app, drain, candidatesOf } = await start()
+  await failStaging(app.database, 1)
   await admitLines(app.core, "handbook", [{ claim: RULE, kind: "asserted" }])
   await app.memory.sync.catchUp()
   // Two Seeds wait now: the rule and the job.
@@ -242,15 +227,13 @@ test.each([
     seedAnswer("S2", { comparison: "different", inferences: [inference(["S2", "S1"], { ask: ask() })] }),
   ]))
   const asked = vendor.received.length
-  expect(await drain()).toMatchObject({ completed: 1, failed: 0, pending: 0 })
-  expect(publications).toHaveLength(2)
-  // Same operation, judgment and commit, which is all that a desk needs to recognize the retry.
-  expect(publications[1]).toEqual(publications[0]!)
+  expect(await drain()).toMatchObject({ completed: 1, failed: 0, pending: 0, waitingCandidates: 1 })
   expect(vendor.received.length - asked).toBe(2)
   expect(await heads(app)).toHaveLength(1)
   const { commit } = (await app.core.read({ after: 0, limit: 10 })).at(-1)!
-  const reviews = await inner.findByOperation(commit.operation_id)
-  expect(reviews).toMatchObject({ status: "ok", value: [{ target: commit.changes[0]!.after }] })
+  const [candidate, ...others] = await candidatesOf(commit.operation_id)
+  expect(others).toEqual([])
+  expect(candidate!.dependencies).toContainEqual(commit.changes[0]!.after)
 })
 
 const nothing = judged(() => [seedAnswer("S1")])
@@ -268,7 +251,7 @@ test("investigate and drain synchronize the index before they wait for it", asyn
   await admitLines(app.core, "later", [{ claim: "Monthly job keeps export files for 60 days" }])
   vendor.reply(planned, judged(() => Array.from({ length: 6 }, (_, index) => seedAnswer(`S${index + 1}`))))
   expect(await drain()).toMatchObject({ completed: 1, failed: 0 })
-  const [dispatched] = await runsOf("investigate-3-1")
+  const [dispatched] = await runsOf("investigate-1-1")
   expect(progress(dispatched)).toMatchObject({ checkpoint: 3, status: "ready" })
 })
 

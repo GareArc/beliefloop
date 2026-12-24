@@ -8,9 +8,10 @@ import {
   OperationError,
   OperationErrorCode,
   type RecordedJudgment,
-  type ReviewDesk,
 } from "../../contracts"
 import { tracedCall } from "../modules/trace"
+import type { Clock } from "../shared/clock"
+import { candidatesOf, type CandidateStore } from "./candidates"
 
 export type FinishJudgment = (recorded: RecordedJudgment, context: ExecutionContext) => Promise<Commit | null>
 
@@ -23,12 +24,14 @@ const CODE_OF_REJECTION: Readonly<Record<MutationRejection["status"], OperationE
 }
 
 // Carries out a recorded judgment for Runtime, which alone completes judgments: one commit through Lifecycle of what it
-// creates, if it creates anything, under the original actor, causes and operation ID, and then its questions through the
-// Review Desk. It infers nothing. Doing it again, in this run or a later one, gives the same commit and the same Reviews, because both
-// go by the operation ID. A rejected write publishes nothing.
+// creates, if it creates anything, under the original actor, causes and operation ID, and then one private candidate per
+// question. It infers and publishes nothing. Doing it again, in this run or a later one, gives the same commit and the
+// same candidates, because both go by the operation ID. A rejected write leaves no candidate.
 export function createFinishJudgment(ports: {
   lifecycle: Pick<LifecycleManager, "commit">
-  desk: Pick<ReviewDesk, "publish">
+  candidates: Pick<CandidateStore, "stage">
+  clock: Pick<Clock, "now">
+  quietMs: number
 }): FinishJudgment {
   async function write({ record }: RecordedJudgment, context: ExecutionContext): Promise<Commit | null> {
     const mutations = createsOf(record)
@@ -46,10 +49,9 @@ export function createFinishJudgment(ports: {
     context.signal.throwIfAborted()
     const commit = await write(recorded, context)
     context.signal.throwIfAborted()
-    const { trace: judgment, record } = recorded
-    await tracedCall(context.trace, "review.publish", { operationId: record.operationId }, () =>
-      ports.desk.publish({ judgment, record, commit }),
-    )
+    const candidates = candidatesOf(recorded.record, commit, new Date(ports.clock.now().getTime() + ports.quietMs))
+    if (candidates.length === 0) return commit
+    await tracedCall(context.trace, "candidates.stage", { candidates }, () => ports.candidates.stage(candidates))
     return commit
   }
 }

@@ -20,7 +20,6 @@ import {
   parseLocator,
   referencesIn,
   type ReturnedReferences,
-  type Review,
   ReviewDelivery,
   SEARCH_LIMIT,
   type SeedResult,
@@ -376,7 +375,7 @@ export type RunRecord = {
   captures: string[]
   refs: Record<string, string>
   baselines: Baseline[]
-  units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[]; reviews: Review[] }[]
+  units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[] }[]
   // Existing Beliefs whose head moved. An Investigator may not maintain cognition, so this must be empty.
   moved: string[]
   provenance?: Provenance

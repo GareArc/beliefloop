@@ -3,9 +3,9 @@
 // later one. With isolation `run`, the units follow each other on one copy, as in production.
 import { beliefKey, type BeliefRef, type EmbeddingModel, type Investigator, OperationError, ReadStatus } from "../contracts"
 import type { Isolation, RunRecord } from "../evals/investigator/evaluation"
-import { type Application, compose, type Settings } from "../src/composition"
+import { type Application, compose, type Platform, type Settings } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
+import { RecordingTickets, simulatedReviewer } from "../tests/doubles/tickets"
 import { administer, createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 
 export const configOf = (databaseUrl: string) => ({ databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 })
@@ -64,13 +64,14 @@ export async function investigateUnits(options: UnitsOptions): Promise<{ units: 
 }
 
 async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder, log, investigatorFor, heads }: UnitsOptions) {
-  const desk = new RecordingReviewDesk()
   let investigator: Investigator | null = null
   const { app, database } = await patiently(what, async () => {
     const database = await copyOf(databaseUrl)
     try {
+      // Nothing drains here, so no question leaves its judgment and the reviewer and the Tickets are never reached.
       // The read that the Investigator gets needs the open application, so it is bound after `compose`.
-      const bindServices = () => ({ desk, investigator: { investigate: (...args: Parameters<Investigator["investigate"]>) => investigator!.investigate(...args) } })
+      const tickets = new RecordingTickets()
+      const bindServices = ({ memory }: Platform) => ({ reviewer: simulatedReviewer(memory.read), publisher: tickets, tickets, investigator: { investigate: (...args: Parameters<Investigator["investigate"]>) => investigator!.investigate(...args) } })
       return { app: await compose(configOf(database.url), { log, encoder, settings, bindServices }), database }
     } catch (error) {
       await database.drop()
@@ -92,11 +93,9 @@ async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder,
       const ms = Math.round(performance.now() - started)
       // The run may have cost money, so its trace is read with patience.
       const recorded = await patiently(`${what} trace`, async () => Promise.all((await traces.runsOf(taskId)).map(runId => traces.findRun(runId))))
-      const reviews = await desk.findByOperation(taskId)
       units.push({
         taskId, seeds: seeds.map(({ name }) => name), ms, error,
         events: recorded.flatMap(found => found?.events ?? []),
-        reviews: reviews.status === ReadStatus.Ok ? reviews.value : [],
       })
     }
     const moved: BeliefRef[] = []

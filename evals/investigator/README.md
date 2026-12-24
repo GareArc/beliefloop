@@ -65,7 +65,7 @@ In `solo` every Seed starts from its own copy, so nothing that another Seed comm
 
 ## The live path
 
-`run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and a recording double stands in for the Review Desk. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
+`run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and doubles stand in for the final review and the Tickets. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
 
 - **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
 - **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.

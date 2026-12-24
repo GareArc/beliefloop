@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url"
 import {
   ActorKind,
   type BeliefRef,
+  type CandidateReviewer,
   type CanonicalReader,
   type CommitFeed,
   type EmbeddingModel,
@@ -14,9 +15,12 @@ import {
   type ProjectionMonitor,
   ProjectionStatus,
   ReadStatus,
-  type ReviewDesk,
+  type TicketPublisher,
+  type TicketReader,
+  type TraceReader,
 } from "../contracts"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
+import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
@@ -24,16 +28,19 @@ import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from ".
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
-import { createIngestion, type Ingestion } from "./modules/ingestion"
+import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInvestigator } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
-import type { BatchPolicy } from "./runtime/batches"
+import type { AttemptPorts } from "./runtime/attempt"
+import type { BatchPolicy, ExplorationPolicy, InvestigatingRole, SeedAllowance } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
+import type { CandidatePolicy } from "./runtime/candidates"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
+import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
@@ -47,7 +54,15 @@ const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 
 export type Settings = {
   batch: BatchPolicy
+  allowance: SeedAllowance
+  exploration: ExplorationPolicy
+  // Whether the Skeptic investigates each Seed too, if one is bound. The final review does not depend on it.
+  skepticDiscovery: boolean
+  candidates: CandidatePolicy
   limits: InvestigationLimits
+  // The discovery of the Skeptic has the limits above, with this many model calls.
+  skepticModelCalls: number
+  reviewLimits: Omit<ReviewLimits, "projectionWaitMs">
   concurrentRuns: number
   attempts: number
   retryDelayMs: number
@@ -63,6 +78,15 @@ export type Settings = {
 // Starting values. See "Provisional tuning" in docs/architecture.md.
 export const DEFAULT_SETTINGS: Settings = {
   batch: { seeds: 100, maxAgeMs: 30_000, unitSize: 10 },
+  // Room for a large document in both roles. An inference can lead to another one without end, so this is what bounds the
+  // cost: at ten Seeds and ten calls per unit, not more than about 200 calls per hour.
+  allowance: { periodMs: 60 * 60_000, seeds: 200, internalSeeds: 80 },
+  // Slow and small, because it looks again at what was investigated already.
+  exploration: { everyMs: 6 * 60 * 60_000, seeds: 5 },
+  skepticDiscovery: true,
+  // Longer than the investigation of a document that arrives together with the finding. A recheck repeats a paid review,
+  // so a candidate that three reviews could not settle ends.
+  candidates: { quietMs: 10 * 60_000, reviews: 3 },
   limits: {
     tokensForOneSeed: 60_000,
     tokensForManySeeds: 60_000,
@@ -71,6 +95,9 @@ export const DEFAULT_SETTINGS: Settings = {
     // Ends as soon as the index is there. Leaves room for loading the local embedding model in the first sync.
     projectionWaitMs: 15_000,
   },
+  skepticModelCalls: 8,
+  // One question with its evidence and a search against it, so less than an investigation of ten Seeds.
+  reviewLimits: { tokens: 40_000, modelCalls: 6, timeoutMs: 180_000 },
   concurrentRuns: 3,
   attempts: 3,
   // Doubles with each attempt, so that the attempts outlast a short outage of the model vendor.
@@ -88,7 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
 // the claim fences the task, its model calls that cost and its decision, and the operation ID fences its commit. A single
 // database call may take `databaseCallMs`, which is far less than the lease, and a claim that is settled too late is
 // fenced.
-const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
+const leaseOf = ({ limits, reviewLimits, graceMs }: Settings) => Math.max(limits.timeoutMs, reviewLimits.timeoutMs) + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
 // A stop takes at most the time above, one grace period for the models and `databaseCloseMs` for the pool. Keep
 // `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
@@ -97,13 +124,19 @@ export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 // `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.
 export type Platform = { clock: Clock; core: CognitiveCore; models: Models; memory: Memory }
 
-// What the application still needs from M6 before it can investigate, and what a test can replace.
+// What dispatch needs beside Core and Memory. The final review and the Tickets have no default yet. A test can replace the
+// others too.
 export type CognitiveServices = {
-  desk: ReviewDesk
+  // M4's final reviewer of candidates, and M6's Tickets.
+  reviewer: CandidateReviewer
+  publisher: TicketPublisher
+  tickets: TicketReader
+  // The discovery of the Skeptic. Without one only the Investigator takes Seeds.
+  skeptic?: Investigator
   // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
   monitor?: ProjectionMonitor
-  // M4 unless another one is bound. It records a judgment and stops. Runtime commits and publishes it, so it needs no
-  // Lifecycle or Review Desk.
+  // M4 unless another one is bound. It records a judgment and stops. Runtime commits it and holds its questions back as
+  // private candidates, so it needs no Lifecycle and no Tickets.
   investigator?: Investigator
 }
 
@@ -113,6 +146,7 @@ export type CompositionOptions = {
   settings?: Settings
   // The text of another models.yaml.
   modelConfig?: string
+  // Replaces the services of dispatch.
   bindServices?: (platform: Platform) => CognitiveServices
   // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
   encoder?: EmbeddingModel
@@ -120,6 +154,8 @@ export type CompositionOptions = {
 
 export type Investigations = {
   runtime: Runtime
+  // Trace across runs, from a Ticket to its sources and from its resolution to what came of it.
+  reader: TraceReader
   // One attempt at explicit seeds, in this process. Repeating it with the same ID continues the same task.
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
 }
@@ -143,7 +179,7 @@ export type Application = Platform & {
   readiness(): Promise<Readiness>
   // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
   projections: PeriodicTrigger
-  // Null while no Review Desk is bound. Evidence then waits in the feed, and nothing is lost.
+  // Null while no reviewer and no Tickets are bound. Evidence then waits in the feed, and nothing is lost.
   investigations: Investigations | null
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
@@ -201,24 +237,45 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   }
 
   function connect(services: CognitiveServices): Investigations {
-    const { desk, monitor = syncingMonitor } = services
+    const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
       services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
-    const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+    const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
+    const candidates = createCandidateStore(database)
     const admission = createCallAdmission(isCharged)
-    const investigation = createInvestigation({
+    const attempt: AttemptPorts = {
       runnerFor: owner =>
         createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: store.tracesOf(owner, admission), now }, run) }),
-      investigator,
-      finishJudgment: createFinishJudgment({ lifecycle: core, desk }),
-      monitor,
       traces,
-      reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
       isCharged,
-      limits,
+    }
+    const reader = createTraceReader({ store: traces, facts: stores, tickets, submissionTaskOf: humanTaskIdOf })
+    const investigation = createInvestigation({
+      ...attempt,
+      investigator,
+      skeptic,
+      finishJudgment: createFinishJudgment({ lifecycle: core, candidates, clock, quietMs: settings.candidates.quietMs }),
+      monitor,
+      reader,
+      limits: { investigator: limits, skeptic: { ...limits, modelCalls: settings.skepticModelCalls } },
     })
+    const review = createReview({
+      ...attempt,
+      reviewer,
+      publisher,
+      candidates,
+      beliefs: core,
+      commits: core,
+      reader,
+      monitor,
+      clock,
+      limits: { ...reviewLimits, projectionWaitMs: limits.projectionWaitMs },
+      policy: settings.candidates,
+    })
+    const roles: InvestigatingRole[] = [ActorKind.Investigator]
+    if (skeptic && settings.skepticDiscovery) roles.push(ActorKind.Skeptic)
     const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
 
     async function investigateUnmanaged(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal) {
@@ -228,7 +285,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
       })
       const unit = { seeds, minWatermark: Math.max(...watermarks) }
-      await investigation({ taskId, unit, causes: [], claim: null }, { stop })
+      await investigation({ taskId, role: ActorKind.Investigator, unit, causes: [], claim: null }, { stop })
     }
 
     // Runs a task of Runtime under a claim of its own, so that no worker spends or decides meanwhile.
@@ -248,13 +305,15 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     }
 
     return {
+      reader,
       runtime: createRuntime({
         feed: core,
         store,
         investigation,
+        review,
         clock,
         log,
-        policy: { batch, concurrentRuns, attempts, ...timing },
+        policy: { roles, batch, allowance, exploration, concurrentRuns, attempts, ...timing },
       }),
       async investigate(taskId, seeds, stop) {
         const now = clock.now()
@@ -267,6 +326,9 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       },
     }
   }
+
+  // Bind the real reviewer, publisher and Tickets here as the default, and a normal start dispatches.
+  const services: CognitiveServices | null = options.bindServices?.(platform) ?? null
 
   return {
     ...platform,
@@ -282,7 +344,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     },
     projections,
-    investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
+    investigations: services && connect(services),
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
       await within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped"))

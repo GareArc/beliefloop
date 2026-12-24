@@ -4,6 +4,7 @@ import {
   type BeliefRef,
   type CognitiveWorkUnit,
   type ExecutionContext,
+  type JudgmentOutput,
   type LifecycleManager,
   type MutationResult,
   MutationStatus,
@@ -16,17 +17,18 @@ import {
 } from "../../../contracts"
 import { runsLocally } from "../../../src/infrastructure/models"
 import { createTraceRecorder, tracedCall } from "../../../src/modules/trace"
+import type { NewCandidate } from "../../../src/runtime/candidates"
 import { createFinishJudgment } from "../../../src/runtime/finish-judgment"
 import { createInvestigation } from "../../../src/runtime/investigation"
 import { createRunner } from "../../../src/runtime/runner"
 import { ControlledClock } from "../../clock"
 import { createMemoryTraceStore } from "../../contract/memory-trace-store"
 import { as, draft } from "../../contract/examples"
-import { RecordingReviewDesk } from "../../doubles/interaction"
 
 const seed = { belief_id: "B-1", revision: 1 }
-const task = { taskId: "task-1", unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"], claim: null }
+const task = { taskId: "task-1", role: ActorKind.Investigator, unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"], claim: null }
 const LIMITS = { tokensForOneSeed: 100, tokensForManySeeds: 300, modelCalls: 5, timeoutMs: 1_000, projectionWaitMs: 50 }
+const QUIET_MS = 60_000
 const PROGRESS: ProjectionProgress[] = [{ projection: "index", checkpoint: 3, status: "not_ready" }]
 const COMMIT = {
   operation_id: "task-1",
@@ -41,7 +43,7 @@ type Investigate = (context: ExecutionContext, unit: CognitiveWorkUnit) => Promi
 function setUp(written: MutationResult = { status: MutationStatus.Committed, commit: COMMIT }) {
   const clock = new ControlledClock()
   const store = createMemoryTraceStore()
-  const desk = new RecordingReviewDesk()
+  const staged: NewCandidate[] = []
   const commits: Parameters<LifecycleManager["commit"]>[] = []
   const waits: unknown[][] = []
   const commit: LifecycleManager["commit"] = async (...input) => (commits.push(input), written)
@@ -50,7 +52,13 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   const investigation = createInvestigation({
     runnerFor: () => createRunner({ clock, log: () => {}, graceMs: 10, recorderOf: run => createTraceRecorder({ store }, run) }),
     investigator: { investigate: async (unit, context) => (await investigate(context, unit)) as never },
-    finishJudgment: createFinishJudgment({ lifecycle: { commit }, desk }),
+    skeptic: null,
+    finishJudgment: createFinishJudgment({
+      lifecycle: { commit },
+      candidates: { stage: async candidates => void staged.push(...candidates) },
+      clock,
+      quietMs: QUIET_MS,
+    }),
     monitor: { waitFor: async (...input) => (waits.push(input.slice(0, 2)), during.wait(), PROGRESS) },
     traces: store,
     reader: {
@@ -61,7 +69,7 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
       },
     },
     isCharged: model => !runsLocally(model),
-    limits: LIMITS,
+    limits: { investigator: LIMITS, skeptic: LIMITS },
   })
   const attempt = async (operation: Investigate, options = {}) => {
     investigate = operation
@@ -73,19 +81,27 @@ function setUp(written: MutationResult = { status: MutationStatus.Committed, com
   }
   const eventsOf = async () =>
     (await Promise.all((await store.runsOf("task-1")).map(runId => store.findRun(runId)))).flatMap(run => run!.events)
-  return { attempt, investigation: investigateTask, during, commits, waits, desk, store, eventsOf }
+  return { attempt, investigation: investigateTask, during, commits, waits, staged, store, eventsOf }
 }
 
-// Records that the Belief was read, and then one inference about it.
+const QUESTION = {
+  type: "review" as const,
+  classification: "open_question" as const,
+  intent: { target: { outputIndex: 0 }, question: "Is this intended?", reason: "Simulated", delivery: "board" as const },
+  reads: [],
+}
+
+// Records that the Belief was read, and then one inference about it, with questions about the inference.
 const decide = (context: ExecutionContext) => decideFor(context, task.unit, [seed])
+const ask = (context: ExecutionContext, question: JudgmentOutput) => decideFor(context, task.unit, [seed], [question])
 
 // Answers `seeds`, and records the judgment for `unit`.
-async function decideFor({ trace }: ExecutionContext, unit: CognitiveWorkUnit, seeds: BeliefRef[]) {
+async function decideFor({ trace }: ExecutionContext, unit: CognitiveWorkUnit, seeds: BeliefRef[], questions: JudgmentOutput[] = []) {
   const value = { belief: { id: "B-1", revision: 1, ...draft(), recorded_at: "2026-01-01T00:00:00.000Z" }, head: seed }
   const read = await tracedCall(trace, "read.get", seed, async () => ({ status: ReadStatus.Ok, value }))
   const basis = { source_refs: [], premise_refs: [seed], reason: "Simulated" }
   const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", basis }), reads: [read.trace] }
-  const covered = (answered: BeliefRef) => ({ seed: answered, status: SeedStatus.Covered, outputs: [inference] })
+  const covered = (answered: BeliefRef) => ({ seed: answered, status: SeedStatus.Covered, outputs: [inference, ...questions] })
   return trace.recordJudgment(unit, { results: seeds.map(covered) })
 }
 
@@ -197,12 +213,12 @@ test.each([
   [{ status: MutationStatus.Invalid, issues: [{ path: [], message: "No" }] }, OperationErrorCode.InvalidInput],
   [{ status: MutationStatus.Conflict, conflicts: [{ target: seed, head: seed }] }, OperationErrorCode.InvalidInput],
   [{ status: MutationStatus.IdempotencyMismatch, operation_id: "task-1" }, OperationErrorCode.InvalidInput],
-] as [MutationResult, OperationErrorCode][])("a write answered with $status publishes nothing and stays visible", async (written, code) => {
-  const { attempt, desk, eventsOf } = setUp(written)
+] as [MutationResult, OperationErrorCode][])("a write answered with $status leaves no candidate and stays visible", async (written, code) => {
+  const { attempt, staged, eventsOf } = setUp(written)
   const stopped = new OperationError(OperationErrorCode.Unavailable, "Simulated")
-  await expect(attempt(context => decide(context).then(() => Promise.reject(stopped)))).rejects.toBe(stopped)
+  await expect(attempt(context => ask(context, QUESTION).then(() => Promise.reject(stopped)))).rejects.toBe(stopped)
   await expect(attempt(async () => {})).rejects.toMatchObject({ code })
-  expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.NotFound })
+  expect(staged).toEqual([])
   expect(JSON.stringify(await eventsOf())).toContain(JSON.stringify(written).slice(1, -1).split(",")[0]!)
 })
 
@@ -215,14 +231,17 @@ test("an Investigator that ends without a recorded decision fails the attempt", 
   expect((await eventsOf()).at(-1)!.data).toMatchObject({ status: "failed", failure: { code: "malformed_output" } })
 })
 
-test("an Investigator only has to record its decision, and the attempt commits and publishes it", async () => {
-  const { attempt, commits, desk } = setUp()
-  await attempt(decide)
+test("an Investigator only has to record its decision, and the attempt commits it and keeps its questions private", async () => {
+  const { attempt, commits, staged } = setUp()
+  await attempt(context => ask(context, QUESTION))
   expect(commits).toHaveLength(1)
-  expect(await desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
+  const dependencies = [seed, COMMIT.changes[0]!.after]
+  const candidate = { operationId: "task-1", output: { resultIndex: 0, outputIndex: 1 } }
+  const quietUntil = new Date(new ControlledClock().now().getTime() + QUIET_MS)
+  expect(staged).toEqual([{ candidate, dependencies, state: "waiting", reason: null, quietUntil }])
 })
 
-test("Runtime commits under the original actor, causes and operation ID, and a judgment without mutations is only published", async () => {
+test("Runtime commits under the original actor, causes and operation ID, and a judgment without mutations writes nothing", async () => {
   const { attempt, commits } = setUp()
   await attempt(decide)
   expect(commits[0]![0]).toMatchObject({ operation_id: "task-1", causes: ["evidence-1"], actor: { kind: ActorKind.Investigator } })
@@ -230,8 +249,7 @@ test("Runtime commits under the original actor, causes and operation ID, and a j
   const empty = setUp()
   await empty.attempt(({ trace }) => trace.recordJudgment(task.unit, { results: [{ seed, status: SeedStatus.Covered, outputs: [] }] }))
   expect(empty.commits).toEqual([])
-  // The desk knows the operation only once it was handed the publication, here with no commit and no question.
-  expect(await empty.desk.findByOperation("task-1")).toEqual({ status: ReadStatus.Ok, value: [] })
+  expect(empty.staged).toEqual([])
 })
 
 test("a role that changes its actor, causes or budget changes neither the commit nor a later task", async () => {

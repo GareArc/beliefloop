@@ -102,7 +102,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     }
   },
 
-  // Dispatches what waits and works until no task is pending. Opens no port and starts no timer.
+  // Dispatches what waits and works until no task is pending. Opens no port and starts no timer. Seeds that wait for the
+  // next period and candidates in their quiet window stay stored, are counted in the last line and are no failure.
   drain: () =>
     withInvestigations(async ({ runtime }, { log, stop }) => {
       const stopped = aborted(stop).then(() => runtime.stop())
@@ -139,8 +140,8 @@ function withInvestigations(
   }
 }
 
-// The Investigator exists, but nothing could take its questions to a person before M6 does.
-const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No Review Desk is bound. New evidence waits." })
+// Without the final review and Tickets no question could reach a person.
+const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No reviewer and no Tickets are bound. New evidence waits." })
 
 function parseInvestigation(argv: string[]) {
   const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const
