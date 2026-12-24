@@ -162,7 +162,7 @@ describe("trace storage", () => {
       const reopened = openDatabase(url)
       try {
         const stores = createCanonicalStores(reopened)
-        expect(await stores.beliefs.get(first)).toMatchObject({ value: { belief: { state: "held" }, head: { revision: 2 } } })
+        expect(await stores.beliefs.get(first)).toMatchObject({ value: { belief: { state: "active" }, head: { revision: 2 } } })
         const store = createPostgresTraceStore(reopened)
         // The stores of M1 serve as the canonical facts without an adapter. Only the Reviews outlive the restart in memory.
         const reader = createTraceReader({ store, facts: stores, reviews })

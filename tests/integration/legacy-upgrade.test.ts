@@ -7,6 +7,7 @@ import {
   type CommitFeedEntry,
   type MutationBatch,
   MutationStatus,
+  MutationType,
   type PreparedSource,
   ReadStatus,
   referencesIn,
@@ -47,10 +48,15 @@ afterAll(async () => {
   await legacy.drop()
 })
 
-// How this version reads what the old one returned.
-const today = (belief: Belief): Belief => belief
+// How this version reads what the old one returned: Open and Held are Active, and nothing else is different.
+const today = (belief: Belief): Belief => ({ ...belief, state: belief.state === BeliefState.Retired ? belief.state : BeliefState.Active })
 const todayAll = (feed: CommitFeedEntry[]) => feed.map(entry => ({ ...entry, revisions: entry.revisions.map(today) }))
-const todayOf = (batch: MutationBatch): MutationBatch => batch
+const todayOf = (batch: MutationBatch): MutationBatch => ({
+  ...batch,
+  mutations: batch.mutations.map(mutation =>
+    mutation.type === MutationType.Create ? { ...mutation, draft: { ...mutation.draft, state: BeliefState.Active } } : mutation,
+  ),
+})
 
 const coreOf = (from: Database) => createCognitiveCore(createCanonicalStores(from))
 const encoder = () => new SimulatedEmbedding({ model: "word-hash-legacy", dimensions: 8 })
@@ -180,8 +186,8 @@ test("a task that was interrupted before the upgrade finishes its recorded decis
     expect(others).toHaveLength(0)
     expect(created!.commit).toMatchObject({ operation_id: "uncommitted-1", actor: { kind: ActorKind.Investigator } })
     expect(created!.revisions.map(({ claim, state }) => [claim, state])).toEqual([
-      ["Uncommitted silently", BeliefState.Held],
-      ["Uncommitted with a question", BeliefState.Open],
+      ["Uncommitted silently", BeliefState.Active],
+      ["Uncommitted with a question", BeliefState.Active],
     ])
     for (const [operationId, target] of [["unpublished-1", before.at(-1)!], ["uncommitted-1", created!]] as const) {
       const reviews = await arranged.desk.findByOperation(operationId)

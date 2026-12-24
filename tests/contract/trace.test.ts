@@ -222,7 +222,7 @@ test("follows every read that a record names, even into a run that the store nev
 
   const investigator = as(ActorKind.Investigator)
   const written = await world.core.commit(
-    { operation_id: "op-1", ...investigator, causes: [], mutations: [{ type: "create", draft: draft({ kind: "inferred", state: "open", claim: "They differ", basis: { ...basis, reason: "Compared: They differ" } }) }] },
+    { operation_id: "op-1", ...investigator, causes: [], mutations: [{ type: "create", draft: draft({ kind: "inferred", claim: "They differ", basis: { ...basis, reason: "Compared: They differ" } }) }] },
     investigator,
   )
   if (written.status !== MutationStatus.Committed) throw new Error(written.status)

@@ -83,10 +83,10 @@ describe("reads", () => {
   test("return every recorded field, and the commit of each exact revision", async () => {
     const basis = { source_refs: [{ source_id: "S-1", locator: "L2-L3" }], premise_refs: [ref("B-0", 3)], reason: "Both" }
     const observed = belief({ id: "B-1", basis })
-    const inferred = belief({ id: "B-2", kind: "inferred", state: "open", confidence: "low" })
+    const inferred = belief({ id: "B-2", kind: "inferred", confidence: "low" })
     const first = entry(1, [inferred, observed], { causes: ["signal-2", "signal-1"] })
     await stores.unitOfWork.write(({ log }) => log.append(first))
-    const retired = { ...observed, revision: 2, state: "retired", retirement_reason: "Superseded" } as const
+    const retired = { ...observed, revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: ref("B-3", 1) } as const
     const second = await record(retired, belief({ id: "B-3" }))
 
     const entries = [first, second].map(({ commit, revisions }) => ({ commit, revisions }))
@@ -101,7 +101,7 @@ describe("reads", () => {
     expect(await stores.log.findCommitOf(ref("B-1", 1))).toEqual(ok(first.commit))
     expect(await stores.log.findCommitOf(ref("B-1", 2))).toEqual(ok(second.commit))
     expect(await stores.log.findCommit("op-1")).toEqual(ok(first.commit))
-    expect(await stores.log.findOperation("op-1")).toEqual(ok({ commit: first.commit, requestFingerprint: FINGERPRINT }))
+    expect(await stores.log.findOperation("op-1")).toEqual(ok({ commit: first.commit, requestFingerprint: FINGERPRINT, states: ["active", "active"] }))
   })
 
   test("say so when nothing has that exact reference", async () => {

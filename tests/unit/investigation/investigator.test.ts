@@ -63,7 +63,7 @@ describe("outputs", () => {
     const [result] = run.results
     expect(result).toMatchObject({ seed: job, status: "covered" })
     expect(result!.outputs).toMatchObject([
-      { type: "inferred", draft: { kind: "inferred", state: "open", basis: { source_refs: [], premise_refs: [job, rule] } } },
+      { type: "inferred", draft: { kind: "inferred", state: "active", basis: { source_refs: [], premise_refs: [job, rule] } } },
       { type: "review", intent: { target: { outputIndex: 0 }, delivery: "board" }, reads: [] },
     ])
     const reads = result!.outputs[0]!.reads.map(({ sequence }) => run.events[sequence]!.data as any)
@@ -107,7 +107,7 @@ describe("outputs", () => {
         }),
       ]),
     ])
-    expect(run.results[0]!.outputs[1]).toEqual({ type: "review", intent: { target: { outputIndex: 0 }, ...ask({}) }, reads: [] } as any)
+    expect(run.results[0]!.outputs[1]).toEqual({ type: "review", classification: "difference", intent: { target: { outputIndex: 0 }, ...ask({}) }, reads: [] } as any)
     expect(run.requests.map(({ purpose }) => purpose)).toEqual(["planning", "judgment"])
   })
 
@@ -176,8 +176,8 @@ describe("outputs", () => {
     ])
     const { outputs } = run.results[0]!
     expect(outputs.map(output => (output.type === "inferred" ? [output.draft.state, refs(output.draft.basis.premise_refs)] : output.intent.target))).toEqual([
-      ["held", refs([job, rule])],
-      ["open", refs([job, exception])],
+      ["active", refs([job, rule])],
+      ["active", refs([job, exception])],
       { outputIndex: 1 },
     ])
   })
@@ -228,7 +228,7 @@ describe("outputs", () => {
     expect(run.results).toEqual([{ seed: job, status: "unresolved", reason: "The owner is unknown. Not established: Who runs the job", outputs: [] }])
   })
 
-  test("the answer has no way to revise or retire a Belief", async () => {
+  test("the answer has no way to change or retire a Belief", async () => {
     const run = await harness.investigate([job], [plan(), answers({ ...seedAnswer("S1"), mutations: [{ type: "retire", target: job, reason: "Old" }], retire: ["B1"] })])
     expect(run.results).toEqual([{ seed: job, status: "covered", outputs: [] }])
   })
@@ -304,23 +304,26 @@ describe("evidence", () => {
     expect(step.input).toMatchObject({ seeds: ["S2"], ignoredSeeds: ["S7"], tool: "search" })
   })
 
-  test("a superseded revision stays readable, and the newer one can be opened by its key", async () => {
+  test("the active revision of a retired Belief stays readable, and its retirement can be opened by its key", async () => {
     const basis = { source_refs: [], premise_refs: [rule], reason: "Follows from the rule" }
     const create = { operation_id: "op-old", ...as(ActorKind.Investigator), causes: [], mutations: [{ type: MutationType.Create, draft: draft({ kind: "inferred", claim: "Old view of export files", basis }) }] }
     const created = await harness.core.commit(create, as(ActorKind.Investigator))
     if (created.status !== MutationStatus.Committed) throw new Error(created.status)
     const old = created.commit.changes[0]!.after
     await harness.core.commit(
-      { operation_id: "op-new", ...as(ActorKind.Dream), causes: [], mutations: [{ type: MutationType.Revise, target: old, draft: draft({ kind: "inferred", claim: "New view of export files", basis }) }] },
+      { operation_id: "op-new", ...as(ActorKind.Dream), causes: [], mutations: [{ type: MutationType.Retire, target: old, reason: "The rule changed" }] },
       as(ActorKind.Dream),
     )
     const newer = { ...old, revision: 2 }
     const run = await harness.investigate([old], [
       plan(),
+      calling(["get", { seeds: ["S1"], input: { keys: ["B4"] } }]),
       answering(messages => {
         const seed = recordsIn(messages).find(({ key }) => key === "S1")!
-        expect(seed.claim).toBe("Old view of export files")
-        return [seedAnswer("S1", { comparison: "consistent", evidence: [seed.newer_revision] })]
+        expect(seed).toMatchObject({ claim: "Old view of export files", state: "active", newer_revision: "B4" })
+        const retired = recordsIn(messages).find(({ state }) => state === "retired")!
+        expect(retired).toMatchObject({ claim: "Old view of export files", retired_because: "The rule changed" })
+        return [seedAnswer("S1", { comparison: "explained", evidence: [retired.key] })]
       }),
     ])
     expect(run.results[0]).toMatchObject({ basis: { premise_refs: [newer] } })

@@ -70,7 +70,7 @@ describe("admission", () => {
     const { core, ingestion, eventsOf } = setUp([answer(extracted())])
     const result = await ingestion.text.deliver(DOC)
     const [belief] = await beliefsOf(core, result)
-    expect(belief).toMatchObject({ kind: BeliefKind.Asserted, state: BeliefState.Held, claim: "Exports are written as CSV" })
+    expect(belief).toMatchObject({ kind: BeliefKind.Asserted, state: BeliefState.Active, claim: "Exports are written as CSV" })
     const [ref] = belief!.basis.source_refs
     expect(ref).toEqual({ source_id: admittedOf(result).sources[0]!.source_id, locator: "L1" })
     const cited = await core.readSource(ref!)

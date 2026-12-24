@@ -3,6 +3,7 @@ import {
   type ActorContext,
   type Belief,
   type BeliefDraft,
+  BeliefKind,
   beliefKey,
   type BeliefRef,
   BeliefState,
@@ -23,6 +24,7 @@ import {
   type PreparedSource,
   type ReadOutcome,
   ReadStatus,
+  type Replacement,
   type SourceRead,
   type SourceRef,
   type Watermark,
@@ -119,18 +121,17 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     }
 
     this.checkTargets(batch)
+    const ids = batch.mutations.map(({ type }) => (type === MutationType.Create ? this.nextBeliefId() : null))
     const revisions = batch.mutations.map((mutation, index): Belief => {
       if (mutation.type === MutationType.Retire) {
         const prior = this.revisions.get(beliefKey(mutation.target))!
-        const retired = { state: BeliefState.Retired, retirement_reason: mutation.reason }
+        const { reason, replacement } = mutation
+        const replaced_by = replacement && ("ref" in replacement ? replacement.ref : { belief_id: ids[replacement.mutationIndex]!, revision: 1 })
+        const retired = { state: BeliefState.Retired, retirement_reason: reason, ...(replaced_by && { replaced_by }) }
         return { ...prior, ...retired, revision: prior.revision + 1, recorded_at: this.now() }
       }
       this.checkBasis(mutation.draft, index, sources)
-      const identity =
-        mutation.type === MutationType.Revise
-          ? { id: mutation.target.belief_id, revision: mutation.target.revision + 1 }
-          : { id: this.nextBeliefId(), revision: 1 }
-      return { ...identity, ...mutation.draft, recorded_at: this.now() }
+      return { id: ids[index]!, revision: 1, ...mutation.draft, recorded_at: this.now() }
     })
 
     const changes = revisions.map(({ id, revision }, index) => {
@@ -162,13 +163,35 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
       const head = this.heads.get(target.belief_id)
       if (!current || !head) throw invalid("target does not exist", "mutations", index, "target")
       if (head.revision !== target.revision) conflicts.push({ target, head })
-      else if (mutation.type === MutationType.Revise) {
-        if (mutation.draft.kind !== current.kind) throw invalid("kind is fixed for a Belief", "mutations", index, "draft")
-      } else if (current.state === BeliefState.Retired) {
-        throw invalid("target is already retired", "mutations", index, "target")
-      }
+      else if (current.state === BeliefState.Retired) throw invalid("target is already retired", "mutations", index, "target")
+      const { replacement } = mutation
+      if (!replacement) continue
+      const problem = this.findReplacementProblem(batch, current, replacement, conflicts)
+      if (problem) throw invalid(problem, "mutations", index, "replacement")
     }
     if (conflicts.length > 0) throw new Rejection({ status: MutationStatus.Conflict, conflicts })
+  }
+
+  private findReplacementProblem(
+    { mutations }: MutationBatch,
+    replaced: Belief,
+    replacement: Replacement,
+    conflicts: { target: BeliefRef; head: BeliefRef }[],
+  ): string | null {
+    let kind: BeliefKind | undefined
+    if ("ref" in replacement) {
+      const { ref } = replacement
+      const [current, head] = [this.revisions.get(beliefKey(ref)), this.heads.get(ref.belief_id)]
+      if (!current || !head) return "replacement does not exist"
+      if (head.revision !== ref.revision) conflicts.push({ target: ref, head })
+      else if (current.state === BeliefState.Retired) return "replacement is retired"
+      kind = current.kind
+    } else {
+      const creating = mutations[replacement.mutationIndex]
+      kind = creating?.type === MutationType.Create ? creating.draft.kind : undefined
+    }
+    const isWeaker = kind === BeliefKind.Inferred && replaced.kind !== BeliefKind.Inferred
+    return isWeaker ? "an inference cannot replace evidence" : null
   }
 
   private checkBasis({ basis }: BeliefDraft, index: number, sources: Map<Id, PreparedSource>): void {

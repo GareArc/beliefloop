@@ -8,7 +8,6 @@ import {
   type Id,
   type Judgment,
   type JudgmentRecord,
-  MutationType,
   type OutputPosition,
   OutputType,
   ReadStatus,
@@ -148,6 +147,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       if (found.status !== ReadStatus.Ok) return missing({ belief: ref })
       beliefs.set(beliefKey(ref), found.value.belief)
       visitBasis(found.value.belief.basis)
+      if (found.value.belief.replaced_by) visitBelief(found.value.belief.replaced_by)
 
       const committed = await facts.log.findCommitOf(ref)
       if (committed.status !== ReadStatus.Ok) return
@@ -218,9 +218,15 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     for (const { changes } of dataOf(recorded, TraceEventName.MaintenanceRecorded)) {
       for (const { mutation, reads } of changes) {
         reads.forEach(visitEvent)
-        if (mutation.type !== MutationType.Create) visitBelief(mutation.target)
-        if (mutation.type !== MutationType.Retire) visitBasis(mutation.draft.basis)
+        if ("target" in mutation) visitBelief(mutation.target)
+        if ("draft" in mutation) visitBasis(mutation.draft.basis)
+        if ("replacement" in mutation && mutation.replacement && "ref" in mutation.replacement) visitBelief(mutation.replacement.ref)
       }
+    }
+    for (const disposition of dataOf(recorded, TraceEventName.DispositionRecorded)) {
+      visitOperation(disposition.candidate.operationId)
+      if ("basis" in disposition) visitBasis(disposition.basis)
+      disposition.reads.forEach(visitEvent)
     }
     const committed = await facts.log.findCommit(operationId)
     if (committed.status === ReadStatus.Ok) committed.value.changes.forEach(({ after }) => visitBelief(after))

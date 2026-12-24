@@ -97,12 +97,22 @@ const cases: Record<string, Case> = {
   },
   Belief: {
     schema: contracts.Belief,
-    valid: { held: belief(), retired: belief({ revision: 2, state: "retired", retirement_reason: "Superseded" }) },
+    valid: {
+      active: belief(),
+      retired: belief({ revision: 2, state: "retired", retirement_reason: "Superseded" }),
+      replaced: belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: { belief_id: "B-2", revision: 1 } }),
+    },
     malformed: {
       "revision zero": [belief({ revision: 0 }), "revision"],
       "fractional revision": [belief({ revision: 1.5 }), "revision"],
       "retired without a reason": [belief({ state: "retired" }), "exactly when the Belief is retired"],
       "reason without retirement": [belief({ retirement_reason: "Old" }), "exactly when the Belief is retired"],
+      "active and replaced": [belief({ replaced_by: { belief_id: "B-2", revision: 1 } }), "only a retired Belief can be replaced"],
+      "replaced by itself": [
+        belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: ref }),
+        "only by another one",
+      ],
+      "an old state word": [{ ...belief(), state: "held" }, "state"],
       "premise on itself": [belief({ basis: { ...basis, premise_refs: [ref] } }), "must not rest on itself"],
     },
   },
@@ -110,11 +120,12 @@ const cases: Record<string, Case> = {
     schema: contracts.MutationBatch,
     valid: {
       admission: batch(),
-      "revise and retire": batch({
+      "create and retire": batch({
         sources: undefined,
         mutations: [
-          { type: "revise", target: ref, draft: draft() },
-          { type: "retire", target: { belief_id: "B-2", revision: 3 }, reason: "Merged into B-1" },
+          { type: "create", draft: draft() },
+          { type: "retire", target: { belief_id: "B-2", revision: 3 }, reason: "Too wide", replacement: { mutationIndex: 0 } },
+          { type: "retire", target: { belief_id: "B-3", revision: 1 }, reason: "Says the same", replacement: { ref } },
         ],
       }),
     },
@@ -122,9 +133,19 @@ const cases: Record<string, Case> = {
       "no mutations": [batch({ sources: [], mutations: [] }), "must contain a mutation"],
       "unknown mutation": [{ ...batch(), mutations: [{ type: "delete", target: ref }] }, "type"],
       "retire without a reason": [{ ...batch(), mutations: [{ ...retire, reason: "" }] }, "reason"],
-      "two changes to one Belief": [
-        batch({ sources: undefined, mutations: [retire, { type: "revise", target: ref, draft: draft() }] as never }),
+      revise: [{ ...batch(), mutations: [{ type: "revise", target: ref, draft: draft() }] }, "type"],
+      "an old state word": [{ ...batch(), mutations: [{ type: "create", draft: { ...draft(), state: "open" } }] }, "state"],
+      "two retirements of one Belief": [
+        batch({ sources: undefined, mutations: [retire, { ...retire, target: { ...ref, revision: 2 } }] as never }),
         "same Belief twice",
+      ],
+      "a replacement that it retires too": [
+        batch({ sources: undefined, mutations: [retire, { ...retire, target: { belief_id: "B-2", revision: 1 }, replacement: { ref } }] as never }),
+        "a replacement must be",
+      ],
+      "a replacement that nothing creates": [
+        batch({ sources: undefined, mutations: [{ ...retire, replacement: { mutationIndex: 0 } }] as never }),
+        "a replacement must be",
       ],
       "repeated snapshot": [
         batch({ sources: [prepared("S-1", "a"), prepared("S-1", "b")] }),
@@ -138,7 +159,7 @@ const cases: Record<string, Case> = {
   },
   Commit: {
     schema: contracts.Commit,
-    valid: { create: commit, revise: { ...commit, changes: [{ before: ref, after: { ...ref, revision: 2 } }] } },
+    valid: { create: commit, retire: { ...commit, changes: [{ before: ref, after: { ...ref, revision: 2 } }] } },
     malformed: {
       "watermark zero": [{ ...commit, watermark: 0 }, "watermark"],
       "skipped revision": [

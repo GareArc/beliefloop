@@ -43,7 +43,7 @@ export function draft(overrides: Partial<BeliefDraft> = {}): BeliefDraft {
     claim: "Publications are public unless the caller chooses otherwise",
     scope: "createPublication at ce-4a1f. Other entry points are unknown.",
     kind: BeliefKind.Observed,
-    state: BeliefState.Held,
+    state: BeliefState.Active,
     confidence: Confidence.High,
     basis: { source_refs: [{ source_id: "S-1" }], premise_refs: [], reason: "The fallback value is `public`" },
     ...overrides,

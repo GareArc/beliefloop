@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { ActorKind } from "./actor"
-import { Basis, BeliefDraft, beliefKey, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
+import { Basis, BeliefDraft, beliefKey, BeliefKind, BeliefRef } from "./cognition/belief"
 import { covers } from "./cognition/source"
 import type { ExecutionContext } from "./execution"
+import { withCurrentResults } from "./legacy"
 import { type Commit, type Mutation, MutationType } from "./mutation"
 import { hasDuplicates, Id, Text, TraceRef, type ValueOf, Watermark } from "./primitives"
 import type { SourceRead } from "./read"
@@ -32,11 +33,18 @@ export const ReviewIntent = z.strictObject({
 })
 export type ReviewIntent = z.infer<typeof ReviewIntent>
 
+// What a question is about, for a reader of the Ticket. It is one of these per output, never one for a whole Seed.
+// - difference: the cited records themselves show two sides that differ. What explains it may be unknown.
+// - open_question: everything else, such as a conclusion that nobody has confirmed.
+export const Classification = { Difference: "difference", OpenQuestion: "open_question" } as const
+export type Classification = ValueOf<typeof Classification>
+
 export const OutputType = { Inferred: "inferred", Review: "review" } as const
 export type OutputType = ValueOf<typeof OutputType>
 
 // Each output binds its own evidence: the Basis it adopted, and the recorded reads that returned that Basis.
 // A question about an inference of the same seed may leave its Basis out and then shares that of the inference.
+// Only judgments from before version 0.6 may lack a classification. Such a question cannot become a Ticket.
 export const JudgmentOutput = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Inferred),
@@ -49,6 +57,7 @@ export const JudgmentOutput = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Review),
     intent: ReviewIntent,
+    classification: z.enum(Classification).optional(),
     basis: Basis.optional(),
     reads: z.array(TraceRef),
   }),
@@ -58,14 +67,20 @@ export type JudgmentOutput = z.infer<typeof JudgmentOutput>
 export const SeedStatus = { Covered: "covered", Unresolved: "unresolved" } as const
 export type SeedStatus = ValueOf<typeof SeedStatus>
 
+export const Assessment = { Aligned: "aligned" } as const
+export type Assessment = ValueOf<typeof Assessment>
+
 // Covered without outputs means "no finding". If that decision rests on evidence, the result carries its Basis and reads
 // itself. Outputs always carry their own. Unresolved means the run never reached an answer.
+// `assessment` says more: the Seed was checked against a recorded rule, which the Basis adopts, and complies. A result
+// without it is never shown as compliance, whatever it cites.
 export const SeedResult = z.discriminatedUnion("status", [
   z
     .strictObject({
       seed: BeliefRef,
       status: z.literal(SeedStatus.Covered),
       outputs: z.array(JudgmentOutput),
+      assessment: z.enum(Assessment).optional(),
       basis: Basis.optional(),
       reads: z.array(TraceRef).optional(),
     })
@@ -87,6 +102,10 @@ export const SeedResult = z.discriminatedUnion("status", [
     .refine(({ basis, outputs }) => basis === undefined || outputs.length === 0, {
       path: ["basis"],
       error: "outputs carry their own evidence",
+    })
+    .refine(({ assessment, basis }) => assessment === undefined || basis !== undefined, {
+      path: ["assessment"],
+      error: "an assessment needs the evidence it adopted",
     }),
   z.strictObject({
     seed: BeliefRef,
@@ -107,7 +126,8 @@ export const Judgment = z.strictObject({ results })
 export type Judgment = z.infer<typeof Judgment>
 
 // The Judgment as recorded before its first write. A restart finishes this decision instead of inferring a new one.
-export const JudgmentRecord = z.strictObject({ operationId: Id, results })
+// This schema is for reading: it also accepts what was recorded before version 0.6. New judgments pass `Judgment`.
+export const JudgmentRecord = z.preprocess(withCurrentResults, z.strictObject({ operationId: Id, results }))
 export type JudgmentRecord = z.infer<typeof JudgmentRecord>
 
 // Recorded results never move, so a position identifies one output for good.
@@ -201,8 +221,8 @@ function bindingsOf(result: SeedResult): Binding[] {
 }
 
 // Says why a judgment may not be recorded for this unit. It checks what the judgment alone cannot show: that it
-// answers exactly the seeds of the unit, that the reads of each output or decision opened everything it names, and that
-// a Skeptic kept to its own rules.
+// answers exactly the seeds of the unit, that the reads of each output or decision opened everything it names, that a
+// classification or an assessment has the evidence it claims, and that a Skeptic kept to its own rules.
 // - A search hit alone is not evidence.
 // - One complete range read must cover a line citation; a whole-source read supports only a whole-source citation.
 //   A read that was cut supports no citation, because the record does not say where it was cut.
@@ -228,7 +248,48 @@ export function findJudgmentProblem(
     if (unseen) return `cites ${unseen.source_id} ${unseen.locator ?? "as a whole"}, which none of its reads fully showed`
     for (const [key, kind] of opened) kinds.set(key, kind)
   }
-  return actor === ActorKind.Skeptic ? findSkepticProblem(judgment, kinds) : null
+  const problem = findDifferenceProblem(judgment) ?? findAssessmentProblem(judgment, kinds)
+  return problem ?? (actor === ActorKind.Skeptic ? findSkepticProblem(judgment, kinds) : null)
+}
+
+const SIDES = 2
+
+// Whether a question names a record for each side of a difference. A Belief counts once, whatever its revision.
+export function citesBothSides(judgment: Judgment, position: OutputPosition): boolean {
+  const output = outputAt(judgment, position)
+  const { source_refs, premise_refs } = evidenceOf(judgment, position).basis
+  const about = output.type === OutputType.Review && "ref" in output.intent.target ? [output.intent.target.ref] : []
+  const records = new Set([
+    ...[...premise_refs, ...about].map(({ belief_id }) => `belief ${belief_id}`),
+    ...source_refs.map(({ source_id, locator }) => `source ${source_id} ${locator ?? ""}`),
+  ])
+  return records.size >= SIDES
+}
+
+function findDifferenceProblem(judgment: Judgment): string | null {
+  const unproven = outputsOf(judgment, OutputType.Review).find(
+    ({ position, output }) => output.classification === Classification.Difference && !citesBothSides(judgment, position),
+  )
+  return unproven ? "claims a difference without a record for each side" : null
+}
+
+// Whether a Seed can be assessed as aligned on these premises: one of them is a rule, which is an Asserted Belief, and
+// one is not the Seed itself, so that two records were compared.
+export function adoptsRule(seed: BeliefRef, premises: BeliefRef[], kindOf: (ref: BeliefRef) => BeliefKind | undefined): boolean {
+  return (
+    premises.some(ref => kindOf(ref) === BeliefKind.Asserted) &&
+    premises.some(({ belief_id }) => belief_id !== seed.belief_id)
+  )
+}
+
+function findAssessmentProblem({ results }: Judgment, read: ReadonlyMap<string, BeliefKind>): string | null {
+  const unproven = results.some(
+    result =>
+      result.status === SeedStatus.Covered &&
+      result.assessment !== undefined &&
+      !adoptsRule(result.seed, result.basis?.premise_refs ?? [], ref => read.get(beliefKey(ref))),
+  )
+  return unproven ? "assesses a seed without adopting an asserted rule that it was compared with" : null
 }
 
 const SKEPTIC_PREMISES = 2
@@ -240,7 +301,6 @@ export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string,
     const targets = outputs.map(output => (output.type === OutputType.Review ? output.intent.target : null))
     for (const [index, output] of outputs.entries()) {
       if (output.type !== OutputType.Inferred) continue
-      if (output.draft.state !== BeliefState.Open) return "can create only open Beliefs"
       const asked = targets.some(target => target && "outputIndex" in target && target.outputIndex === index)
       if (!asked) return "must ask a question about every Belief it creates"
     }

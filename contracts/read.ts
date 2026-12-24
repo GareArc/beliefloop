@@ -77,6 +77,10 @@ export const SearchResult = z
   )
 export type SearchResult = z.infer<typeof SearchResult>
 
+// Whether an empty answer means that nothing was found. It does not if an index could not answer.
+export const isAnswered = ({ hits, contributions }: SearchResult): boolean =>
+  hits.length > 0 || (contributions.length > 0 && contributions.every(({ status }) => status !== ProjectionStatus.NotReady))
+
 export const CapabilityDescriptor = z.strictObject({ name: Text, description: Text, input_schema: JsonSchema })
 export type CapabilityDescriptor = z.infer<typeof CapabilityDescriptor>
 

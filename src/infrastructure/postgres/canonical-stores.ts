@@ -5,6 +5,7 @@ import {
   type BeliefRef,
   type Commit,
   CommitFeedEntry,
+  currentState,
   OperationError,
   OperationErrorCode,
   type PreparedSource,
@@ -76,7 +77,7 @@ function bindReads(queries: Queries, call: Call) {
     findCommit: async id => outcome((await findEntry(eq(commits.operationId, id)))?.commit),
     async findOperation(id) {
       const entry = await findEntry(eq(commits.operationId, id))
-      return outcome(entry && { commit: entry.commit, requestFingerprint: entry.requestFingerprint })
+      return outcome(entry && { commit: entry.commit, requestFingerprint: entry.requestFingerprint, states: entry.states })
     },
     async findCommitOf(ref) {
       const producer = sql`(select ${beliefRevisions.watermark} from ${beliefRevisions} where ${isRevision(ref)})`
@@ -217,7 +218,8 @@ async function readEntries(queries: Queries, which: SQL): Promise<RecordedEntry[
   return [...byWatermark.values()].map(group => {
     const recorded = group[0]!.commit
     const revisions = group.map(row => toBelief(row.revision))
-    return { commit: toCommit(recorded, revisions), revisions, requestFingerprint: recorded.requestFingerprint }
+    const states = group.map(row => row.revision.state)
+    return { commit: toCommit(recorded, revisions), revisions, requestFingerprint: recorded.requestFingerprint, states }
   })
 }
 
@@ -245,17 +247,19 @@ function toCommit(row: typeof commits.$inferSelect, revisions: Belief[]): Commit
 }
 
 function toBelief(row: typeof beliefRevisions.$inferSelect): Belief {
-  const { beliefId, retirementReason, recordedAt, watermark, position, ...content } = row
+  const { beliefId, state, retirementReason, replacedBy, recordedAt, watermark, position, ...content } = row
   return {
     id: beliefId,
     ...content,
+    state: currentState(state),
     ...(retirementReason !== null && { retirement_reason: retirementReason }),
+    ...(replacedBy !== null && { replaced_by: replacedBy }),
     recorded_at: recordedAt,
   }
 }
 
-function toRevisionRow({ id, retirement_reason, recorded_at, ...content }: Belief) {
-  return { beliefId: id, ...content, retirementReason: retirement_reason, recordedAt: recorded_at }
+function toRevisionRow({ id, retirement_reason, replaced_by, recorded_at, ...content }: Belief) {
+  return { beliefId: id, ...content, retirementReason: retirement_reason, replacedBy: replaced_by, recordedAt: recorded_at }
 }
 
 function toSource(row: Omit<typeof sources.$inferSelect, "bytes">): Source {

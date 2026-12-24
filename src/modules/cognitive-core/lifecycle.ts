@@ -1,6 +1,7 @@
 import {
   type ActorRef,
   type Belief,
+  BeliefKind,
   BeliefRef,
   BeliefState,
   type CanonicalReader,
@@ -23,7 +24,7 @@ import {
   type Timestamp,
 } from "../../../contracts"
 import type { BeliefStore, CommitLog, SourceStore, UnitOfWork, WriteTransaction } from "./ports"
-import { receive, type ReceivedCapture, type ReceivedRequest } from "./request"
+import { isRecorded, receive, type ReceivedCapture, type ReceivedRequest } from "./request"
 import { locate } from "./source-lines"
 
 export type CognitiveCorePorts = {
@@ -99,14 +100,15 @@ export function createCognitiveCore({
 // although its target moved on, and a changed payload is a mismatch whatever else is wrong with it.
 async function decide(
   transaction: WriteTransaction,
-  { batch, captures, fingerprint }: ReceivedRequest,
+  request: ReceivedRequest,
   newIds: Id[],
   now: () => Date,
 ): Promise<MutationResult> {
+  const { batch, captures, fingerprint } = request
   const { operation_id, actor, causes, mutations } = batch
   const recorded = await transaction.log.findOperation(operation_id)
   if (recorded.status === ReadStatus.Ok) {
-    return recorded.value.requestFingerprint === fingerprint
+    return (await isRecorded(request, recorded.value))
       ? { status: MutationStatus.Committed, commit: recorded.value.commit }
       : { status: MutationStatus.IdempotencyMismatch, operation_id }
   }
@@ -122,7 +124,7 @@ async function decide(
   if (basisIssues.length > 0) return invalid(basisIssues)
 
   const recordedAt = now().toISOString()
-  const revisions = mutations.map((mutation, index) => toRevision(mutation, targets[index], newIds[index]!, recordedAt))
+  const revisions = mutations.map((mutation, index) => toRevision(mutation, targets[index], newIds, index, recordedAt))
   const commit: Commit = {
     operation_id,
     watermark: transaction.nextWatermark,
@@ -149,14 +151,15 @@ async function findCaptureIssues({ sources }: WriteTransaction, captures: Receiv
   return issues
 }
 
-// `targets[i]` is the current revision that `mutations[i]` changes.
+// `targets[i]` is the current revision that `mutations[i]` retires. A replacement by reference has to be current too: a
+// conflict on it is one for the producer, who chose it from a head that has moved.
 async function readTargets({ beliefs }: WriteTransaction, mutations: Mutation[]) {
   const issues: Issue[] = []
   const conflicts: Conflict[] = []
   const targets: (Belief | undefined)[] = []
   for (const [index, mutation] of mutations.entries()) {
     if (mutation.type === MutationType.Create) continue
-    const { target } = mutation
+    const { target, replacement } = mutation
     const found = await beliefs.get(target)
     if (found.status === ReadStatus.NotFound) {
       issues.push({ path: ["mutations", index, "target"], message: "does not exist" })
@@ -165,10 +168,31 @@ async function readTargets({ beliefs }: WriteTransaction, mutations: Mutation[])
     const { belief, head } = found.value
     targets[index] = belief
     if (head.revision !== target.revision) conflicts.push({ target, head })
-    else if (mutation.type === MutationType.Revise && mutation.draft.kind !== belief.kind) {
-      issues.push({ path: ["mutations", index, "draft", "kind"], message: "is fixed for a Belief" })
-    } else if (mutation.type === MutationType.Retire && belief.state === BeliefState.Retired) {
+    else if (belief.state === BeliefState.Retired) {
       issues.push({ path: ["mutations", index, "target"], message: "is already retired" })
+    }
+
+    if (!replacement) continue
+    const path = ["mutations", index, "replacement"]
+    let kind: BeliefKind
+    if ("ref" in replacement) {
+      const replacing = await beliefs.get(replacement.ref)
+      if (replacing.status === ReadStatus.NotFound) {
+        issues.push({ path, message: "does not exist" })
+        continue
+      }
+      const { belief: current, head: currentHead } = replacing.value
+      if (currentHead.revision !== current.revision) conflicts.push({ target: replacement.ref, head: currentHead })
+      else if (current.state === BeliefState.Retired) issues.push({ path, message: "is retired" })
+      kind = current.kind
+    } else {
+      const creating = mutations[replacement.mutationIndex]
+      if (creating?.type !== MutationType.Create) continue
+      kind = creating.draft.kind
+    }
+    // An inference never takes the place of what was observed or stated.
+    if (kind === BeliefKind.Inferred && belief.kind !== BeliefKind.Inferred) {
+      issues.push({ path, message: `is inferred and cannot replace ${belief.kind} evidence` })
     }
   }
   return { issues, conflicts, targets }
@@ -196,7 +220,7 @@ async function findBasisIssues(
 
   const issues: Issue[] = []
   for (const [index, mutation] of mutations.entries()) {
-    if (mutation.type === MutationType.Retire) continue
+    if (mutation.type !== MutationType.Create) continue
     const { source_refs, premise_refs } = mutation.draft.basis
     const path: Path = ["mutations", index, "draft", "basis"]
     for (const [position, ref] of source_refs.entries()) {
@@ -213,12 +237,20 @@ async function findBasisIssues(
   return issues
 }
 
-function toRevision(mutation: Mutation, target: Belief | undefined, newId: Id, recorded_at: Timestamp): Belief {
-  if (mutation.type === MutationType.Create) return { id: newId, revision: 1, ...mutation.draft, recorded_at }
-  const next = { id: mutation.target.belief_id, revision: mutation.target.revision + 1, recorded_at }
-  return mutation.type === MutationType.Revise
-    ? { ...mutation.draft, ...next }
-    : { ...target!, ...next, state: BeliefState.Retired, retirement_reason: mutation.reason }
+// `newIds[i]` is the ID of what `mutations[i]` creates. A retirement takes over the content exactly as it was.
+function toRevision(mutation: Mutation, target: Belief | undefined, newIds: Id[], index: number, recorded_at: Timestamp): Belief {
+  if (mutation.type === MutationType.Create) return { id: newIds[index]!, revision: 1, ...mutation.draft, recorded_at }
+  const { reason: retirement_reason, replacement } = mutation
+  const replaced_by =
+    replacement && ("ref" in replacement ? replacement.ref : { belief_id: newIds[replacement.mutationIndex]!, revision: 1 })
+  return {
+    ...target!,
+    revision: target!.revision + 1,
+    state: BeliefState.Retired,
+    retirement_reason,
+    ...(replaced_by && { replaced_by }),
+    recorded_at,
+  }
 }
 
 const isSameActor = (claimed: ActorRef, trusted: ActorRef) => claimed.kind === trusted.kind && claimed.id === trusted.id

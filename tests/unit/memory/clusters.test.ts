@@ -4,7 +4,7 @@ import { CLUSTER_CAPABILITY, components, createClusters, type IndexedBelief, NEI
 
 const belief = (id: string, links: { premises?: string[]; sources?: string[]; state?: IndexedBelief["state"] } = {}): IndexedBelief => ({
   ref: { belief_id: id, revision: 1 },
-  state: links.state ?? "held",
+  state: links.state ?? "active",
   text: id,
   premises: (links.premises ?? []).map(premise => ({ belief_id: premise, revision: 1 })),
   sources: links.sources ?? [],

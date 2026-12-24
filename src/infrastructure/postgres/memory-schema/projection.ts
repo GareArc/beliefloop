@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { bigint, boolean, customType, foreignKey, index, integer, pgTable, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
-import type { BeliefRef, BeliefState, VectorSpace } from "../../../../contracts"
+import type { BeliefRef, VectorSpace } from "../../../../contracts"
 import { exactText, jsonb } from "../columns"
 
 // A plain float array, cast to pgvector's type when a search compares it. Generations of different spaces and dimensions
@@ -36,7 +36,7 @@ export const projectionDocuments = pgTable(
     indexId: exactText("index_id").notNull(),
     beliefId: exactText("belief_id").notNull(),
     revision: integer().notNull(),
-    state: exactText().$type<BeliefState>().notNull(),
+    state: exactText().notNull(),
     text: exactText().notNull(),
     premises: jsonb().$type<BeliefRef[]>().notNull(),
     premiseIds: exactText("premise_ids").array().notNull(),

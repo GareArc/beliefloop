@@ -203,7 +203,7 @@ test("search and neighbors report the snapshot read after a concurrent sync", as
 })
 
 test(
-  "while clusters lag a revision, labels and expansion stay with the exact revision, and a failed refresh blocks no search",
+  "while clusters lag a correction, labels and expansion stay with the exact revision, and a failed refresh blocks no search",
   async () => {
     arranged = await arrangeMemory()
     const { core, memory, store } = arranged
@@ -222,17 +222,18 @@ test(
     expect(await memory.clusters.refresh()).toMatchObject({ checkpoint: 2, status: ProjectionStatus.Ready })
     const siblings = [exports, reports]
 
-    const revised = await commit(core, "revise", ActorKind.Dream, [
-      { type: MutationType.Revise, target: old, draft: inferred("Exports run hourly before reports") },
+    const corrected = await commit(core, "correct", ActorKind.Dream, [
+      { type: MutationType.Create, draft: inferred("Exports run hourly before reports") },
+      { type: MutationType.Retire, target: old, reason: "They run hourly", replacement: { mutationIndex: 0 } },
     ])
-    const next = revised.changes[0]!.after
+    const next = corrected.changes[0]!.after
     await memory.sync.catchUp()
     // Only the exact head in the hybrid snapshot may seed a neighbor lookup.
     const stale = await memory.read.invoke("memory.neighbors", { ref: old }, OUTSIDE)
     expect(stale).toMatchObject({ checkpoint: 3, hits: [] })
     expect(stale.limitations).toContain(`${beliefKey(old)} was not an indexed head at commit 3.`)
     expect(await memory.read.invoke("memory.neighbors", { ref: next }, OUTSIDE)).toMatchObject({ checkpoint: 3, hits: [exports] })
-    // The clusters stay at commit 2 and know only the old revision.
+    // The clusters stay at commit 2 and know only the old Belief.
     const lagging = await memory.read.search({ text: "Exports run hourly before reports" }, OUTSIDE)
     expect(lagging.hits).toContainEqual(next)
     const cluster = lagging.contributions.find(({ projection }) => projection === "memory.cluster")!

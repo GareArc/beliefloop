@@ -1,9 +1,13 @@
 import { z } from "zod"
 import {
   ActorKind,
+  adoptsRule,
+  Assessment,
   type BeliefRef,
   BeliefKind,
   BeliefState,
+  citesBothSides,
+  Classification,
   Confidence,
   findJudgmentProblem,
   type JudgmentOutput,
@@ -134,10 +138,8 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
     const { reads, ...refs } = cite("inference evidence", keys)
     const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
-    // A conclusion that somebody still has to confirm is a candidate. Later judgments may use the others.
-    const state = ask || claim.confidence === Confidence.Low ? BeliefState.Open : BeliefState.Held
     const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
-    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state, basis }, reads }) - 1
+    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state: BeliefState.Active, basis }, reads }) - 1
     if (!ask) continue
     // The question shares the evidence of its inference. What only the comparison cites, such as the record that the
     // Seed departs from, does not support the claim but is why the question arises, so then the question cites both.
@@ -165,8 +167,13 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   const { problems: unbound, reads, ...refs } = evidence.cite(answer.evidence, seed)
   const dropped = settles(answer) ? [] : unbound
   if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
+  // Agreement alone is no compliance: a recorded rule has to be among what agrees. An explained difference never is.
+  const isAligned = () =>
+    answer.comparison === Comparison.Consistent &&
+    isSearched &&
+    adoptsRule(ref, refs.premise_refs, premise => evidence.beliefOf(evidence.keyOf(premise))?.kind)
   const draft = (): unknown => {
-    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs }
+    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)
     if (answer.comparison === Comparison.Insufficient) return unresolved(ref, reason)
     // Nothing found is a finding only if something was searched.
@@ -174,7 +181,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
       return unresolved(ref, "No search could answer in this run, so nothing is known about related Beliefs.")
     }
     const basis = countOf(refs) > 0 && { basis: { ...refs, reason }, reads }
-    return { seed: ref, status: SeedStatus.Covered, outputs, ...basis }
+    return { seed: ref, status: SeedStatus.Covered, outputs, ...(isAligned() && { assessment: Assessment.Aligned }), ...basis }
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
@@ -187,6 +194,17 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   )
   // The contract names what the ledger already found, so its words add nothing then.
   return { result: parsed.data, dropped, problems: problem && problems.length === 0 ? [problem] : problems }
+}
+
+// Each question gets its own class. It is about a difference if the Seed departs from a record and the question itself
+// cites both sides.
+function classified(seed: BeliefRef, outputs: JudgmentOutput[], comparison: Comparison): JudgmentOutput[] {
+  const judgment = { results: [{ seed, status: SeedStatus.Covered, outputs }] }
+  return outputs.map((output, outputIndex) => {
+    if (output.type !== OutputType.Review) return output
+    const isDifference = comparison === Comparison.Different && citesBothSides(judgment, { resultIndex: 0, outputIndex })
+    return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
+  })
 }
 
 const settles = ({ comparison }: SeedAnswer) => comparison === Comparison.Consistent || comparison === Comparison.Explained

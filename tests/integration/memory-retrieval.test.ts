@@ -44,7 +44,7 @@ async function arrangeChain() {
         claim: "The nightly export can only replay the last month",
         scope: "Fixture chain only",
         kind: "inferred",
-        state: "open",
+        state: "active",
         confidence: "medium",
         basis: { source_refs: [], premise_refs: [premise], reason: "The export reads from the archive bucket" },
       },

@@ -121,12 +121,15 @@ test("the retirement policy is that of search: retired heads only on request, an
   const created = await commit(core, "infer", ActorKind.Dream, [{ type: MutationType.Create, draft: inferred("Imported pages inherit createPublication defaults") }])
   const old = created.changes[0]!.after
   await memory.sync.catchUp()
-  const revised = await commit(core, "revise", ActorKind.Dream, [
-    { type: MutationType.Revise, target: old, draft: inferred("Imported pages inherit createPublication defaults, private") },
-  ])
-  const stale = await memory.read.invoke(LEXICAL, { text: "Imported pages inherit createPublication" }, OUTSIDE)
+  const retired = await commit(core, "retire", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "The default changed" }])
+  const head = beliefKey(retired.changes[0]!.after)
+  const text = "Imported pages inherit createPublication"
+  const current = await memory.read.invoke(LEXICAL, { text }, OUTSIDE)
+  expect(current.hits).not.toContainEqual(old)
+  expect(current.limitations).toContain(`Dropped ${beliefKey(old)}: its current head ${head} is retired.`)
+  const stale = await memory.read.invoke(LEXICAL, { text, include_retired: true }, OUTSIDE)
   expect(stale.hits[0]).toEqual(old)
-  expect(stale.limitations).toContain(`${beliefKey(old)} is not the current head (${beliefKey(revised.changes[0]!.after)}).`)
+  expect(stale.limitations).toContain(`${beliefKey(old)} is not the current head (${head}).`)
   expect(stale.limitations).toContain("The Belief Space has commits after 5 that this index does not cover yet.")
 })
 

@@ -21,8 +21,9 @@ export interface SourceStore {
   findCapture(sourceId: Id): Promise<ReadOutcome<PreparedSource>>
 }
 
-// `requestFingerprint` says whether a retry is the same request. The store only keeps it.
-export type RecordedOperation = { commit: Commit; requestFingerprint: string }
+// `requestFingerprint` says whether a retry is the same request. The store only keeps it. `states[i]` is the state of
+// `commit.changes[i].after` in the word that was stored, which can be one from before version 0.6.
+export type RecordedOperation = { commit: Commit; requestFingerprint: string; states: string[] }
 
 export interface CommitLog extends CommitFeed {
   findCommit(operationId: Id): Promise<ReadOutcome<Commit>>

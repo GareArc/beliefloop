@@ -99,7 +99,7 @@ test("a vector of another dimension is rejected and leaves the generation unchan
   await arranged.memory.sync.catchUp()
   await commitUntil(core, 2)
   const [index] = await store.indexes()
-  const wrong = { ref: { belief_id: "B-x", revision: 1 }, state: "held" as const, text: "x", premises: [], sources: [], vector: [1, 0, 0] }
+  const wrong = { ref: { belief_id: "B-x", revision: 1 }, state: "active" as const, text: "x", premises: [], sources: [], vector: [1, 0, 0] }
   const failure = await store.apply(index!.id, 0, 1, [wrong]).catch(error => error)
   expect(failure.code).toBe(OperationErrorCode.InvalidInput)
   expect((await store.indexes())[0]!.checkpoint).toBe(0)

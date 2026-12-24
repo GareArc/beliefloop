@@ -2,19 +2,23 @@ import {
   type ActorRef,
   type CognitiveRead,
   type ExecutionContext,
+  Disposition,
+  findDispositionProblem,
   findJudgmentProblem,
   type Id,
   type InvocationContext,
+  isAnsweredSearch,
   JsonValue,
   JUDGING_ROLES,
+  Judgment,
   JudgmentRecord,
+  Maintenance,
   OperationError,
   OperationErrorCode,
   type OperationFailure,
   type ReadOutcome,
   ReadStatus,
   type RecordedJudgment,
-  RecordedMaintenance,
   referencesIn,
   type RunAllowance,
   type RunBudget,
@@ -54,10 +58,12 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
       const event = this.eventsOf(read.runId)[read.sequence]
       return read.runId === runId && event ? referencesIn(event) : null
     }
+    const searched = ({ sequence }: TraceRef) => isAnsweredSearch(this.eventsOf(runId)[sequence]!)
     return {
       record: async ({ name, data, links = [] }) => {
         const known = Object.hasOwn(TRACE_EVENT_DATA, name) && (name as string) !== TraceEventName.JudgmentRecorded
-        const parsed = known && TRACE_EVENT_DATA[name].safeParse(data)
+        const schema = name === TraceEventName.MaintenanceRecorded ? Maintenance : known && TRACE_EVENT_DATA[name]
+        const parsed = schema && schema.safeParse(data)
         if (!parsed || !parsed.success) throw invalid(parsed ? parsed.error.message : `cannot record ${name}`)
         if (!links.every(link => TraceRef.safeParse(link).success)) throw invalid("has an invalid link")
         if (name === TraceEventName.RunStarted) {
@@ -65,9 +71,15 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
           if (invocation.taskId !== taskId) throw invalid("names another operation than this run's task")
         }
         if (name === TraceEventName.MaintenanceRecorded) {
-          const { operationId, changes } = RecordedMaintenance.parse(parsed.data)
+          const { operationId, changes } = Maintenance.parse(parsed.data)
           if (operationId !== taskId) throw invalid("names another operation than this run's task")
           if (changes.some(({ reads }) => reads.some(read => !returned(read)))) throw invalid("names a read it did not make")
+        }
+        if (name === TraceEventName.DispositionRecorded) {
+          const disposition = Disposition.parse(parsed.data)
+          const judgment = this.judgments.get(disposition.candidate.operationId)?.record ?? null
+          const problem = findDispositionProblem(disposition, judgment, { actor: actor.kind, returned, searched })
+          if (problem) throw invalid(problem)
         }
         return append(name, parsed.data, links)
       },
@@ -75,13 +87,14 @@ export class SimulatedTrace implements Pick<TraceReader, "findJudgment"> {
         if (!JUDGING_ROLES.has(actor.kind)) {
           throw new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
         }
-        const parsed = JudgmentRecord.safeParse({ ...judgment, operationId: taskId })
+        const parsed = Judgment.safeParse({ results: judgment.results })
         const problem = parsed.success ? findJudgmentProblem(unit, parsed.data, { actor: actor.kind, returned }) : parsed.error.message
         if (!parsed.success || problem) throw new OperationError(OperationErrorCode.InvalidInput, problem!)
+        const record: JudgmentRecord = { operationId: taskId, ...parsed.data }
         if (this.judgments.has(taskId)) {
           throw new OperationError(OperationErrorCode.AlreadyDecided, "This operation already has a judgment")
         }
-        const recorded = { trace: append(TraceEventName.JudgmentRecorded, parsed.data), record: parsed.data }
+        const recorded = { trace: append(TraceEventName.JudgmentRecorded, record), record }
         this.judgments.set(taskId, recorded)
         return recorded
       },

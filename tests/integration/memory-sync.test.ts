@@ -141,7 +141,7 @@ test("retired heads leave default search, explicit history stays readable, and a
   const historical = await memory.read.search({ text: "Exports run nightly", include_retired: true }, OUTSIDE)
   expect(historical.hits).toEqual([head])
   const original = await memory.read.get(old)
-  expect(original).toMatchObject({ status: ReadStatus.Ok, value: { belief: { state: "held" }, head } })
+  expect(original).toMatchObject({ status: ReadStatus.Ok, value: { belief: { state: "active" }, head } })
 })
 
 test("a rebuild from snapshot plus replay holds the same heads, revisions and basis references as incremental sync", async () => {
@@ -158,7 +158,7 @@ test("a rebuild from snapshot plus replay holds the same heads, revisions and ba
         claim: "The nightly export relies on archive retention",
         scope: "Fixture only",
         kind: "inferred",
-        state: "open",
+        state: "active",
         confidence: "low",
         basis: { source_refs: [], premise_refs: [premise], reason: "Fixture inference" },
       },
