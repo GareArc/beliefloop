@@ -117,6 +117,11 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data
 }
 
+const silentEnd = (): AdmissionResult => {
+  const message = "No attempt is left, and the last one stopped without a result"
+  return { status: AdmissionStatus.Failed, failure: new OperationError(OperationErrorCode.BudgetExhausted, message).toFailure() }
+}
+
 const person = (id: Id): ActorRef => ({ kind: ActorKind.Human, id })
 
 const uniqueRefs = (refs: BeliefRef[]) => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]
@@ -267,7 +272,12 @@ export function createInteraction(ports: InteractionPorts): Interaction {
         const signal = resolutionSignal(ticket, resolution)
         // If this process dies after the admission and before the outcome is stored, the next attempt delivers the same
         // signal, and the Provider finds the commit without asking a model.
-        const result = await whileHolding(handoff, () => deliver(signal, { causes: [ticket.candidate.operationId] }), stop)
+        // One attempt more than allowed can still find that commit. After that, a handoff that ends its process every time
+        // would be paid for forever, so it waits for a person like any other failure.
+        const result =
+          handoff.attempts > attempts + 1
+            ? silentEnd()
+            : await whileHolding(handoff, () => deliver(signal, { causes: [ticket.candidate.operationId] }), stop)
         processed.push({ ticketId: ticket.id, admission: await settle(handoff, result) })
       }
       return processed

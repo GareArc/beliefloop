@@ -571,6 +571,27 @@ describe("feedback", () => {
     expect(await contentsOf(migrated.database)).toEqual(admitted)
   })
 
+  test("that ends its process every time stops being delivered and waits for a person", async () => {
+    let deliveries = 0
+    const { interaction, clock } = setUp({
+      deliver() {
+        deliveries += 1
+        return Promise.reject(new Error("The process died"))
+      },
+    })
+    const ticket = await resolved(interaction)
+    // Three attempts and the one that could find a commit.
+    for (let died = 1; died <= 4; died += 1) {
+      await expect(interaction.processResolutions()).rejects.toThrow("The process died")
+      clock.advance(LEASE_MS)
+    }
+    expect(await interaction.processResolutions()).toMatchObject([
+      { ticketId: ticket.id, admission: { status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.BudgetExhausted } } },
+    ])
+    expect(deliveries).toBe(4)
+    expect(valueOf(await interaction.retry(ticket.id)).admission).toBeNull()
+  })
+
   test("is delivered by one of several processes, also if that takes longer than a lease", async () => {
     const [started, finishing] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
     const renewed: Promise<boolean>[] = []
