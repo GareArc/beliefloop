@@ -61,7 +61,7 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
   const seed = await observe(app.core, "seed", { subject: "Seed", claim: "The seed arrives at commit 100" })
 
   const started = performance.now()
-  await app.investigations!.investigate("manual-freshness", [seed])
+  await app.investigations.investigate("manual-freshness", [seed])
   expect(performance.now() - started).toBeGreaterThanOrEqual(390)
 
   const traces = createPostgresTraceStore(app.database)

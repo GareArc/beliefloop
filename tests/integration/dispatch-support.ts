@@ -63,7 +63,7 @@ export async function arrange(options: ArrangeOptions) {
   )
   const { db } = app.database
   const traces = createPostgresTraceStore(app.database)
-  const { runtime, investigate, reader } = app.investigations!
+  const { runtime, investigate, reader } = app.investigations
   return {
     databaseUrl,
     settings,

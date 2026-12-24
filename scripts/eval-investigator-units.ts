@@ -86,7 +86,7 @@ async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder,
       // A neutral ID, because it reaches the invocation.
       const taskId = `task-${crypto.randomUUID()}`
       const started = performance.now()
-      const error = await app.investigations!.investigate(taskId, seeds.map(({ ref }) => ref)).then(
+      const error = await app.investigations.investigate(taskId, seeds.map(({ ref }) => ref)).then(
         () => null,
         (cause: unknown) => (cause instanceof OperationError ? `${cause.code}: ${cause.message}` : `defect: ${String(cause)}`),
       )

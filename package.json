@@ -19,6 +19,7 @@
     "score:joint": "bun scripts/score-joint.ts",
     "eval:investigator": "bun scripts/eval-investigator.ts",
     "eval:investigator:live": "bun scripts/eval-investigator-live.ts",
+    "eval:skeptic": "bun scripts/eval-skeptic.ts",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
     "smoke:compose": "scripts/smoke-compose.sh",

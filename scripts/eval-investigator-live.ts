@@ -105,7 +105,7 @@ async function run() {
   // Lets Runtime dispatch and finish whatever the Commit Log holds, and describes every task that it ran.
   async function drain(step: string, deliveries: unknown[]) {
     const started = performance.now()
-    const outcome = await app.investigations!.runtime.drain()
+    const outcome = await app.investigations.runtime.drain()
     const ms = Math.round(performance.now() - started)
     const rows = await app.database.db.execute<{ task: string }>("select task_id as task from dispatches where review is null order by task_id")
     const tasks = []

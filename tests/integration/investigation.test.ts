@@ -81,8 +81,8 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clo
   return {
     app,
     logged,
-    investigate: app.investigations!.investigate,
-    drain: () => app.investigations!.runtime.drain(),
+    investigate: app.investigations.investigate,
+    drain: () => app.investigations.runtime.drain(),
     // The calls of each run of one task, in order.
     async runsOf(taskId: string) {
       const runs = await Promise.all((await traces.runsOf(taskId)).map(runId => traces.findRun(runId)))

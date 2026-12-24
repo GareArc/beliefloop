@@ -87,7 +87,7 @@ async function run() {
     ingestion.pullRequest.deliver(pullRequest(1, EARLIER)).then(admitted),
   ])
   const seeds = admitted(await ingestion.pullRequest.deliver(pullRequest(2, CHANGE)))
-  await app.investigations!.investigate(TASK, seeds)
+  await app.investigations.investigate(TASK, seeds)
 
   const store = createPostgresTraceStore(app.database)
   const events = (await Promise.all((await store.runsOf(TASK)).map(runId => store.findRun(runId)))).flatMap(run => run?.events ?? [])

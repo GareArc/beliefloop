@@ -24,6 +24,7 @@ export const RETRIEVE = "investigation.retrieve"
 // Candidates that one call opens. The others stay names that the model can open.
 const OPENED_PER_CALL = 5
 const CALLS_PER_ROUND = 12
+const REPAIR_OPENS = 10
 const INPUT_CHARS = 4_000
 const DETAILS_CHARS = 1_200
 const NOTE_CHARS = 300
@@ -73,7 +74,8 @@ export type RetrievalPorts = {
 // and why; the reads inside it are recorded as they happen.
 export function createRetrieval({ context, reads, evidence, toolbox }: RetrievalPorts) {
   const { seedKeys } = evidence
-  const searched = new Set<Key>()
+  const searched = new Map<Key, TraceRef[]>(seedKeys.map(seed => [seed, []]))
+  const missed = new Set<Key>()
   const limitations = new Map<Key, Set<string>>(seedKeys.map(seed => [seed, new Set()]))
   const told = new Set<string>()
   const queries: { seeds: Key[]; text: string }[] = []
@@ -128,7 +130,7 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
       notes.push(...notesOf(result.contributions))
       lists.push(result.hits.map(hit => evidence.retrieve(hit, seeds)))
       // An index that cannot answer has no hits, and that is not the same as finding nothing.
-      if (isAnswered(result)) for (const seed of seeds) searched.add(seed)
+      for (const seed of seeds) isAnswered(result) ? searched.get(seed)!.push(trace) : missed.add(seed)
     }
     limit(seeds, notes)
     return present(interleave(lists), hits, seeds, openLimit, notes, traces)
@@ -246,7 +248,10 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
 
   return {
     // Whether any search for this Seed could answer, even with no hits.
-    isSearched: (seed: Key) => searched.has(seed),
+    isSearched: (seed: Key) => searched.get(seed)!.length > 0,
+    // The searches for this Seed that could answer, and whether any could not.
+    searchesFor: (seed: Key): TraceRef[] => searched.get(seed)!,
+    missedSearch: (seed: Key) => missed.has(seed),
     limitationsOf: (seed: Key) => [...limitations.get(seed)!],
     queriesFor: (seeds: Key[]) => queries.filter(query => query.seeds.some(seed => seeds.includes(seed))).map(({ text }) => text),
 
@@ -256,9 +261,12 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
         searchAll(texts.map(text => ({ text })), [seed], openLimit),
       ),
 
-    // Opens for a Seed what an answer cited without having read it for that Seed.
-    openCited: (seed: Key, keys: Key[], round: number) =>
-      step({ origin: "repair", round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed])),
+    // Opens for a Seed what a rejected answer cited without having read it for that Seed.
+    async openCited(seed: Key, cited: Key[], round: number): Promise<void> {
+      const opened = evidence.openedFor([seed])
+      const keys = cited.filter(key => evidence.isKnown(key) && key !== seed && !opened.includes(key)).slice(0, REPAIR_OPENS)
+      if (keys.length > 0) await step({ origin: "repair", round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed]))
+    },
 
     // Answers the tool calls of one round. Each gets a result, also one that cannot be served.
     async answer(calls: ToolCall[], round: number): Promise<{ contents: JsonValue[]; gained: boolean }> {

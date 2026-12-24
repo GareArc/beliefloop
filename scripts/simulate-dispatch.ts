@@ -30,7 +30,7 @@ const app = await compose(
   },
 )
 await admitEvidence(app.core, "simulated-evidence", 100)
-const result = await app.investigations!.runtime.drain()
+const result = await app.investigations.runtime.drain()
 const { watermark } = await app.core.snapshot()
 logToConsole("simulation_ended", { simulated: true, ...result, commits: watermark })
 await app.close()

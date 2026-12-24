@@ -2,14 +2,14 @@
 
 ## Target and implementation
 
-**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. M7 bounds investigation by period and Seed, holds each question back as a private candidate and has it reviewed before it is handed to the publisher. M8 traces a Ticket in both directions. The reviewer, the Skeptic and the store of Tickets are bound at the composition root; without them nothing is dispatched. M5 remains pending. The table says what is done and what a later issue has to change.
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The path of a finding is complete: M7 bounds investigation by period and Seed, holds each question back as a private candidate and has the [Skeptic](#skeptic-policy) review it, M6 stores the approved Ticket with its discussion and resolution and hands the conclusion to the Human Provider, and M8 traces a Ticket in both directions. M2 collects merged pull requests and document versions. There are no HTTP routes for this yet, and M5 remains pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
 |---|---|---|
 | M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
-| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. |
+| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done, up to the handoff to Dream: see [built-in sources](#built-in-sources). |
 | M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Done: an allowance per period and Seed, periodic exploration, and private candidates with a final review before publication. See [dispatch](#lifecycle-and-trigger-policy). |
-| M6 | Existing operation, result and output identity | Contracts only, in [ticket.ts](../contracts/ticket.ts). Pending: separate personal read state, publication, discussion, resolution and intake outcome. Topic Lifecycle owns persistent classifications. See [behavior and cases](interaction.md). |
+| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts). Pending: Topic Lifecycle, which owns persistent classifications. See [behavior and cases](interaction.md). |
 
 No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
 
@@ -83,7 +83,7 @@ Import everything from `contracts/`. Types, validation and model-facing JSON Sch
 | [execution.ts](../contracts/execution.ts) | Invocation and execution context, budget, allowance, Runner |
 | [model.ts](../contracts/model.ts) | Usage, model gateway and embedding ports |
 | [judgment.ts](../contracts/judgment.ts) | Work unit, Judgment, evidence per output, seed and evidence checks, Skeptic check, role ports |
-| [review.ts](../contracts/review.ts) | HumanSignal, Review, publication; partly [transitional](#contract-gaps-for-t11) |
+| [review.ts](../contracts/review.ts) | HumanSignal, Review, publication; partly [transitional](#contract-gaps-after-t11) |
 | [trace.ts](../contracts/trace.ts) | Events, recorder, resolution |
 
 **Two kinds of check.** A schema decides what one message alone can show: shape, enum values, a nonempty basis, duplicate targets, an index inside its own result. The owning module decides what depends on stored state: whether a reference exists, whether a target is still the head, whether an operation ID was used. Parse at each boundary, then let the owner check state. A JSON Schema cannot carry the cross-field rules, so always parse model output with the Zod schema as well.
@@ -339,7 +339,7 @@ Every cognitive module must be independently executable, testable and replaceabl
 Defined in [ingestion.ts](../contracts/ingestion.ts). `prepare` also takes the ExecutionContext, because a model-based Provider needs its budget, trace and cancellation. Provider owns the trigger and the entire source-to-draft interpretation, including its prompt/Harness. Listener, collection and interpretation are logical steps, not mandatory separate interfaces or services.
 
 - Capture approved shared source bytes/version/coverage and prepare zero-to-many atomic drafts in memory. Existing structured input can use deterministic code; unstructured input can use a single schema-constrained LLM call (POC default) or provider-local Agent Harness. Validate the whole output, including real references/coverage. Failed, refused or truncated extraction is not an empty success. A legitimate zero-draft result is a no-op with no orphan source.
-- Invoke the existing Lifecycle atomic admission boundary: one short database transaction persists new source bytes/metadata, draft creates, heads, idempotency, and ordered commit; any failure rolls back all. No durable staging/ingestion table, no object-store compensation or DB transaction spanning a model call. One signal is an independent atomic unit; other signals can prepare concurrently under bounded backpressure. Provider creates Observed/Asserted only, never mutates or semantically searches Belief Space; semantic duplicates and supersession are downstream work. Changed upstream evidence creates a new immutable snapshot.
+- Invoke the existing Lifecycle atomic admission boundary: one short database transaction persists new source bytes/metadata, draft creates, heads, idempotency, and ordered commit; any failure rolls back all. Drafts and unadmitted captures get no staging table. [Built-in sources](#built-in-sources) keep only what they need to continue and to show their history: the known pull requests, the uploaded text and the state of each. No object-store compensation or DB transaction spanning a model call. One signal is an independent atomic unit; other signals can prepare concurrently under bounded backpressure. Provider creates Observed/Asserted only, never mutates or semantically searches Belief Space; semantic duplicates and supersession are downstream work. Changed upstream evidence creates a new immutable snapshot.
 - Retry transient failures finitely (POC default three attempts total, configurable). Preparation failures re-prepare; known commit rollback can retry already-prepared payload; uncertain commit uses the same operation ID and exact payload or queries the existing committed result, never invents another ID. Permanent failure/exhaustion logs and explicitly drops or leaves input available for redelivery; no partial data retained. Acknowledge/advance upstream only after successful admission or explicit drop. No exactly-once external consumption guarantee and no rollback of model/API costs. After a crash, recover a committed operation or recapture when the source is replayable; prepared memory is not durable.
 - Use the [shared Model Gateway](#model-gateway-and-usage-contract) for model-based preparation. Prefer a direct structured call in the POC. Provider owns extraction semantics.
 
@@ -356,6 +356,20 @@ Defined in [ingestion.ts](../contracts/ingestion.ts). `prepare` also takes the E
 **Deferred until an end-to-end evaluation asks for it.** Building locators and exact quotes in code from the model's selection; fewer model-written fixed fields; a smaller repair request; splitting large sources; redelivery that fills in omitted Beliefs; and a check in code that a short human answer also cites its question. The grounding check proves that a reference resolves to the quoted words. It does not prove that those words support the claim.
 
 **Verification (C1,C2,C9,C13):** binary/text snapshots and 0/N drafts; reject malformed/refused/truncated results and invalid refs; simulated source/draft write failure leaves no partial source/Belief/commit; retry identical operation; independent parallel signals; bounded model calls.
+
+### Built-in sources
+
+[sources](../src/modules/sources/index.ts) surrounds the Text and Pull Request Providers with collection, configuration and history. Its [ports](../src/modules/sources/ports.ts) are a store, a small GitHub reader and the Providers. `serve` polls it every 5 seconds, `bun run start sources` offers every function by hand, and each merged pull request or document version is one independent delivery.
+
+- *What is collected.* Pull requests merged into `main`, each with the whole diff of its merged head revision, once per repository and number. Nothing else: no open or closed ones, no other branch, no relevance filter, no webhook. `supported()` says so, and gives the document formats and limits. Merged says nothing about deployment.
+- *Switch and access.* `enabled` is what a person chose. `access` is what GitHub last answered: unknown, authorized, denied or not found, with the time. Disabling stops the listing and holds pull requests whose diff was not read yet. Admitted evidence stays. Enabling again also collects what was merged meanwhile. The token comes from `GITHUB_TOKEN` alone.
+- *Sync and backfill.* A repository starts with what is merged after it was added. A backfill, to a date or to the beginning, asks for more. Both read the listing by last update, newest first. A sync reads back to one hour before the end of the last one and records its progress only when it got there. A backfill stores its page and continues after a restart. A known number is never recorded twice.
+- *Deliveries.* A claim with a lease of two minutes, renewed while the work runs, gives each delivery to one process. The operation ID is stored before the Provider is asked, so after a crash the next attempt finds the commit without GitHub or a model. Retryable failures get three attempts, then wait for a person. A rate limit or lost access pauses the whole repository and costs no attempt. A missing model key stops deliveries in this process until it is restarted.
+- *Omissions.* The coverage of a Source names files that the diff lacks, binary content, and images and links of a Markdown document that were not opened. A diff that GitHub refuses for its size fails visibly.
+- *Documents.* The name identifies a document. Markdown and plain text in UTF-8, up to 256 KiB. Its versions are immutable and numbered. The content of the newest version again is no new version, and going back to older content is one. Evidence locators are line numbers of the version's own text; a heading is no locator. The text and the outcome stay when nothing was admitted. `cognitionOf` gives the Beliefs of one version and the Tickets that cite exactly these, which M6 looks up.
+- *Guidance.* A setting of the document, off by default. `pendingMaintenance()` offers every admitted version of a document that is guidance at that moment, with its Beliefs, until `acknowledge()`. Turning the setting on offers earlier versions too. Turning it off withdraws what nobody acknowledged and undoes nothing. Pull requests, ordinary documents and resolutions never appear there.
+
+Accepted limits: a renamed repository counts as another one, and a database outage longer than the lease can cost a second model call but no second commit.
 
 ## Model Gateway and Usage Contract
 
@@ -485,6 +499,24 @@ Skeptic is the primary conflict investigator. Investigator can still raise findi
 
 **Dispositions.** `Disposition` in [ticket.ts](../contracts/ticket.ts) records approval, suppression or a recheck against the original candidate, as the event `disposition.recorded` in the run of the review. The judgment stays as it was. The recorder accepts it only from a Skeptic and only for a recorded question. An approval must have opened again everything that the candidate rests on, and must have searched with an answer. `recheck` means that the check was incomplete, and it publishes nothing. The recorder does not look for two dispositions of one candidate, and an approval says nothing about a premise that is retired after its reads: both belong to publication.
 
+**Implementation.** One harness serves three roles. A `Role` in [prompts.ts](../src/modules/investigation/prompts.ts) says who acts, what it is told and what it is asked for. Session, evidence ledger, tools, retrieval, pacing and repair are those of the [Investigator](#investigator), whose words and behavior did not change.
+
+- *Conflict investigation.* `createSkeptic({ read, gateway })` is an `Investigator` for a run whose actor is a Skeptic. Any other actor is refused before the first read. The model also sees when each Belief was recorded, so that it can tell an old observation from a conflict. Code sets the delivery to `board`, adds the Belief in question to the evidence, and sends back an output without two distinct Observed or Asserted premises or an inference without its question.
+- *Final review.* `createCandidateReviewer({ read, gateway })` first does what needs no judgment. It opens again the premises, the source fragments and the target of the candidate, each with its current head, and what older conclusions among them rest on. Then it searches in the words of the question, by subject and aspect, and with the queries of a plan that looks for a later change, an exception, an intended difference or an answer. After that the model may explore with the tools and gives one verdict.
+- *Decided by code, without a verdict.* A retired premise or target suppresses: the evidence of the candidate is frozen, so no later check could publish it, and what replaced the record is investigated as evidence of its own. Evidence that cannot be read again in full, a search that was not answered, a used-up budget, a refusal and an answer that is still unusable after one repair give `recheck`. An outage or a deadline rejects and records nothing.
+
+| Verdict of the model | Decision | What code requires |
+|---|---|---|
+| `stands` | approve | A link that current records show: a departure from a rule, a contradiction or a dependency with a record for each side, or one record with two readings. A missing explanation is none |
+| `explained` | suppress | A current Observed or Asserted Belief or a source fragment that explains the case |
+| `outdated` | suppress | The same, and it is not part of the candidate's own evidence |
+| `unsupported`, `not_actionable` | suppress | The records that show it |
+| `incomplete` | recheck | – |
+
+Whether a link or an explanation really covers the case is the judgment of the model. An approval adopts all evidence of the candidate and beyond it only current records, because publication refuses a retired one. The basis or reason holds the short rationale and what could not be established. `investigation.review` in the trace names the candidate, its judgment, the proposer where a commit names one, the reviewer, the verdict, the link, how the check ended and what became of each record. The answer has no field for a new question, and a review records no judgment, so there is nothing that could be reviewed in turn.
+
+**Known limits.** An index that lags behind the Commit Log still answers. The model is told, but code does not block an approval, so Runtime should wait for the projection before a review. Two candidates about the same conflict can both be approved, because a review sees no other candidate or Ticket. [evals/skeptic](../evals/skeptic/README.md) compares publication with and without the Skeptic on development cases.
+
 ## Distiller
 
 An optional reader alongside Investigator and Dream. Start manually on a bounded snapshot. Group records by similarity, sample representative and varied members, and use the Model Gateway to produce a short topic, claims with exact Belief revision references, and limits. Allow abstention. The grouping and model can change independently of consumers. No extra scheduler, durable queue or generic head framework is required.
@@ -519,19 +551,27 @@ M6 owns the product records described in [Finding, feedback and topic contracts]
 
 ### Contracts of the Ticket path
 
-[ticket.ts](../contracts/ticket.ts) defines shapes and pure steps. Runtime produces candidates and schedules their review. The [consumer examples](../tests/contract/findings.ts) lead one finding through all of them.
+[ticket.ts](../contracts/ticket.ts) defines shapes and pure steps. Runtime produces candidates and schedules their review, and [M6](#tickets-in-m6) stores Tickets and resolutions. The [consumer examples](../tests/contract/findings.ts) lead one finding through all of them.
 
 - `Candidate` names a recorded question by operation and output position. It is private until publication, and it is also the retry key of its publication.
 - `Ticket` is what publication freezes. `ticketContent` copies the question, the class, the exact evidence and the target from the judgment and its commit, and keeps the proposer apart from the approval. The publisher adds the ID, the Tag IDs and the time.
 - `Resolution` freezes the resolver, the conclusion, the time and every turn once, each turn with its speaker, time, mentioned members and cited Beliefs. The turns are in order, and none is later than the resolution. Freeze the time after the last turn is fixed, or a concurrent comment makes the snapshot invalid. `ResolutionIntake` says apart from it how far the Human Provider got, so a failure never reopens a Ticket. `resolutionSignal` makes the one submission, whose ID follows from the Ticket. The submission carries speakers, texts and cited Beliefs, and the captured Source names each cited revision on the line above its turn, which cannot be quoted as evidence. Times and mentions stay in the snapshot. The interpreter sees the cited reference, not the claim behind it.
 
-### Contract gaps for T11
+### Tickets in M6
 
-- Check in one step with storing a Ticket that its adopted premises are still current, serialized with retirements, and answer `outdated` if one is not. Runtime then rechecks or closes the candidate. Publish one candidate once, whatever number of dispositions it has.
-- `Review` and `ReviewDesk` are the earlier contract. Only Trace still reads them, for findings from before Tickets. `reviewId` of a submission holds the Ticket ID.
+[interaction](../src/modules/interaction/index.ts) is the public service, and [the composition root](#dependency-injection-and-resource-lifetime) exposes it as `Application.interaction`. There are no HTTP routes yet. The identity of a person comes from trusted wiring.
+
+- *Publication.* `publish` locks the Belief Space row that every canonical write takes first, so no retirement can come between the check and the Ticket. It checks the premises of the candidate, its target and the premises of its approval. If one is no longer the Active head, it stores nothing and names it. A candidate that already has a Ticket gets that one back, whatever changed since.
+- *Discussion and resolution.* Turns and the resolution of one Ticket take turns on its row. The service sets the time, never before the last turn. What comes after the resolution is refused. The same resolution submitted again gets the stored one, so a lost answer is no error. A comment has no such retry key: sent twice, it stands twice.
+- *Processing.* The resolution and its pending handoff are stored in one transaction. `processResolutions` claims what is due and delivers it, one after another. `serve` calls it every `pollMs`. A retryable failure is tried `attempts` times in all, with a doubling delay. Any other failure, a rejection or the last attempt waits for `retry`, which sends the identical snapshot. A handoff whose process ends without a word gets one attempt more, to find a commit that is already there, and then waits for `retry` too. Every attempt has the whole budget of a Human Provider run.
+- *Two processes.* A claim has a lease of one minute, and the process that works on it renews it. **Why.** A lease that covers the longest extraction would block the feedback for half an hour after a crash. If two attempts overlap all the same, they have one operation ID and therefore one commit. A crash after the admission is recovered from that commit without a model call.
+- *Reads.* `list` serves the feed and the inbox, and `total` a badge. `citing` names the Tickets that are about given Beliefs or rest on them. `inspect` shows one Ticket with its discussion, its processing and each cited Belief: the exact revision that was cited, and beside it what the Belief is today.
+
+### Contract gaps after T11
+
+- `Review` and `ReviewDesk` are the earlier contract. Only Trace still reads them, for findings from before Tickets. `reviewId` of a submission keeps its name and holds the Ticket ID.
 
 - Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
-- Separate typed comments, one terminal resolution and asynchronous admission. The complete transcript belongs to the frozen resolution even on empty extraction. Preserve submission identity on retry.
 - Offer bounded Topic search, detail and proposal by capability. Proposals are requests to Lifecycle. Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
 ## Instrumentation and Trace
 
