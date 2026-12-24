@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-**Current implementation.** Bun runs the cognitive core, built-in capture and interpretation, Memory, Investigator, Runtime, model gateway and Trace. The demo uses a recording desk. The [target interaction](docs/interaction.md), Skeptic and Dream still need implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
+**Current implementation.** Bun runs the cognitive core, built-in collection and interpretation, Memory, Investigator, Skeptic, Runtime, Tickets with their discussion and resolution, model gateway and Trace. The routes and the interface for the [target interaction](docs/interaction.md), Topics and Dream still need implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
 
 ## How it works
 

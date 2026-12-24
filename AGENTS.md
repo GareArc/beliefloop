@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M4, M7 and M8 run on the v0.6 Belief lifecycle; Ticket contracts are executable but unused. The demo uses a recording desk. M5, M6 and Skeptic are pending.
+**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M4 with the Skeptic, M6 to M8 and built-in sources are implemented and bound in a normal start. M5, Topic Lifecycle and the HTTP routes of M6 are pending.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
@@ -64,21 +64,21 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 |---|---|
 | `docker compose up --build --wait` | Starts PostgreSQL and the app, which creates and migrates its Core and Memory databases. Returns once `http://127.0.0.1:3000/readyz` reports both ready. |
 | `bun run start` | Runs the app from source. Copy `.env.example` to `.env` (`DATABASE_URL` for Core, required `MEMORY_DATABASE_URL` for Memory) and start `docker compose up -d --wait db` first. |
-| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, with 1 after a failure, or with 2 if no Review Desk is bound. |
+| `bun run start drain` | Dispatches what waits, works until no task is pending, and exits with 0, or with 1 after a failure or without a model key. It waits for no quiet window. |
+| `bun run start sources <command>` | Configures and runs the intake of merged GitHub pull requests and documents. Without a command it lists them all. `sync`, `backfill`, `upload`, `update`, `retry` and `drain` can make paid calls. Private repositories need `GITHUB_TOKEN`. |
 | `bun run start investigate --task <id> --seed <belief>@<revision>` | Makes one attempt at explicit seeds. The same ID continues the same task. |
 | `bun run ingest <text\|pull-request\|teach> …` | Admits one authorized signal through its Provider with the real generation model. Needs `DATABASE_URL` and its key. See [scripts/ingestion.ts](scripts/ingestion.ts). |
 | `bun run eval:ingestion` / `eval:provider-dify [--set complete]` | Paid real-model evaluations of the Providers: over the sanitized scenario, on a database of its own, and on pinned public pull request excerpts, or with `--set complete` on whole diffs checked against their changed-file inventory, at most 4 calls per sample. Both exit with 2 without the key. |
-| `bun run investigate:demo` | One invented scenario through the real Providers, embeddings and Investigator, with a simulated Review Desk, on a database of its own. Makes about ten paid calls. Needs the key in `models.yaml` and exits with 2 without it. Needs `docker compose up -d --wait db`. |
-| `bun run simulate:dispatch` | Shows dispatch with a simulated Investigator, on a database of its own. Needs `docker compose up -d --wait db`. |
+| `bun run investigate:demo [--fix] [--empty]` / `simulate:dispatch` | The first runs the development scenario with real models and services from its sources to Tickets, an answer and its reuse. It makes over 100 paid calls and exits with 2 without the key. The second shows dispatch with a simulated Investigator. Both use a database of their own and need `docker compose up -d --wait db`. |
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
 | `bun run db:generate --name <name>` | Writes the next Core migration to `drizzle/` from the schema files; `db:generate:memory` writes Memory migrations to `drizzle-memory/`. Needs no database. |
 | `bun run start sync` / `rebuild-memory` / `search --text <query>` | Brings the M3 projection up to the Commit Log, rebuilds it in the Memory database from Core alone, or prints one search as the projection stands. |
 | `bun run eval:retrieval` / `eval:joint <step> --out <dir>` / `score:joint` | The first runs the retrieval cases with the configured embedding profile and prints ranks, references and misses. The others record Ingestion, Lifecycle and Memory on one frozen corpus and score it. Start with `replay`; `freeze` and `feedback` are paid. All need `docker compose up -d --wait db`. Read [evals/joint](evals/joint/README.md) first: Gate 3 reserves some captures. |
 | `bun run eval:investigator run --out <dir>` / `score` / `selftest`, `bun run eval:investigator:live --out <file>` | Runs the Investigator on frozen cognition and scores it from Trace against evaluator-only labels. `run` and `freeze` are paid; `selftest` and `--investigator stub:<name>` need no key. `:live` is paid, replays nothing and judges nothing: it runs the whole path once, from extraction to a recording Review Desk. See [evals/investigator](evals/investigator/README.md). |
+| `bun run eval:skeptic run --out <dir>` / `score --out <dir>` | Compares publication with and without the Skeptic on development cases. `run` is paid, about 100 calls per repetition. See [evals/skeptic](evals/skeptic/README.md). |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
-| `bun run smoke:embedding` | Loads the local CPU embedding model. Downloads the weights on first use. |
-| `bun run smoke:generation` | Makes two paid calls to the default profile in `models.yaml`. Needs its key and exits with 2 without it. |
+| `bun run smoke:embedding` / `smoke:generation` | The first loads the local CPU embedding model and downloads its weights on first use. The second makes two paid calls to the default profile in `models.yaml` and exits with 2 without its key. |
 
 Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 
