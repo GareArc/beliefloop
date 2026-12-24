@@ -123,7 +123,7 @@ async function freeze() {
   const app = await compose(configOf(url), { log })
   try {
     exitWithoutKey(app.models.missingSecrets)
-    const { ingestion, usageOf } = wireIngestion(app, log)
+    const { ingestion, usageOf } = wireIngestion(app)
     const admitted = new Map<string, BeliefRef[]>()
     const deliveries: unknown[] = []
     await inParallel(inputs, 4, async input => {

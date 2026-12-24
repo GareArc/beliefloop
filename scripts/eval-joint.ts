@@ -97,7 +97,7 @@ async function freeze() {
   const app = await compose(configOf(url), { log })
   try {
     requireKey(app)
-    const { ingestion, usageOf, callsOf } = wireIngestion(app, log)
+    const { ingestion, usageOf, callsOf } = wireIngestion(app)
     const inputs = await loadInputs(SCENARIO)
     const admitted: { fixture: string; ref: BeliefRef }[] = []
     const deliveries: unknown[] = []
@@ -380,7 +380,7 @@ async function feedback() {
   const app = await compose(configOf(url), { log })
   try {
     requireKey(app)
-    const { ingestion, usageOf, callsOf } = wireIngestion(app, log)
+    const { ingestion, usageOf, callsOf } = wireIngestion(app)
     const { captures, replies } = await loadInputs(SCENARIO)
     const { source, bytes } = captures.find(capture => capture.source.id === "S-02")!
     const observed = await ingestion.text.deliver({

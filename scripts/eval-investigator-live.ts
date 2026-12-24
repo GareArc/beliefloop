@@ -70,7 +70,7 @@ try {
 }
 
 async function run() {
-  const { ingestion, usageOf } = wireIngestion(app, log)
+  const { ingestion, usageOf } = wireIngestion(app)
   const store = createPostgresTraceStore(app.database)
   const known = new Set<string>()
 

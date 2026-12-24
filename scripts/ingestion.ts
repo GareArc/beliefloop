@@ -11,28 +11,18 @@
 // Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
-import { ActorKind, type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
+import { type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
 import { type Application, compose } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
-import { createIngestion, type Ingestion } from "../src/modules/ingestion"
-import { breakDownUsage, createTraceRecorder, type UsageLine } from "../src/modules/trace"
-import { createRunner } from "../src/runtime/runner"
+import type { Ingestion } from "../src/modules/ingestion"
+import { breakDownUsage, type UsageLine } from "../src/modules/trace"
 import { loadConfig } from "../src/shared/config"
-import { type Log, logToConsole } from "../src/shared/log"
+import { logToConsole } from "../src/shared/log"
 
-const GRACE_MS = 2_000
-
-// Builds the Ingestion module from the application's parts. The Runner records every run in PostgreSQL.
-export function wireIngestion(app: Application, log: Log) {
+// The Ingestion module of the application, with what its runs recorded.
+export function wireIngestion(app: Application) {
   const store = createPostgresTraceStore(app.database)
-  const now = () => app.clock.now()
-  const runner = createRunner({
-    clock: app.clock,
-    log,
-    graceMs: GRACE_MS,
-    recorderOf: run => createTraceRecorder({ store, now }, run),
-  })
-  const ingestion = createIngestion({ lifecycle: app.core, gateway: app.models.generation(ActorKind.Provider), runner, now })
+  const { ingestion } = app
   // Model usage of every run of one operation, by model, operation and purpose. Unknown counts stay unknown.
   async function usageOf(operationId: Id): Promise<UsageLine[]> {
     const runs = await Promise.all((await store.runsOf(operationId)).map(runId => store.findRun(runId)))
@@ -135,7 +125,7 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
 if (import.meta.main) {
   const app = await compose(loadConfig(process.env), { log: logToConsole })
   try {
-    const { ingestion, usageOf, callsOf, groundingOf } = wireIngestion(app, logToConsole)
+    const { ingestion, usageOf, callsOf, groundingOf } = wireIngestion(app)
     const { taskId, result } = await deliver(ingestion, process.argv.slice(2))
     logToConsole("ingested", {
       taskId,

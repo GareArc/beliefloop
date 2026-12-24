@@ -24,9 +24,10 @@ import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from ".
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createIngestion, type Ingestion } from "./modules/ingestion"
 import { createInvestigator } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
-import { createTraceReader, createTraceRecorder } from "./modules/trace"
+import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
 import type { BatchPolicy } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
@@ -133,6 +134,8 @@ export type Readiness = {
 }
 
 export type Application = Platform & {
+  // The Providers of M2. Each delivery is a run of its own.
+  ingestion: Ingestion
   // The Core database.
   database: Database
   // The Memory database of M3, with its own pool, migrations and lifetime.
@@ -174,6 +177,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     clock,
   })
   const platform: Platform = { clock, core, models, memory }
+  const recorderOf = (run: RecordedRun) => createTraceRecorder({ store: traces, now }, run)
+  const ingestion = createIngestion({
+    lifecycle: core,
+    gateway: models.generation(ActorKind.Provider),
+    runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
+    now,
+  })
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
 
   // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
@@ -260,6 +270,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
 
   return {
     ...platform,
+    ingestion,
     database,
     memoryStorage,
     async readiness() {

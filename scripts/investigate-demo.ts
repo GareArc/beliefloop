@@ -78,7 +78,7 @@ function admitted(result: AdmissionResult) {
 }
 
 async function run() {
-  const { ingestion } = wireIngestion(app, logToConsole)
+  const { ingestion } = wireIngestion(app)
   const pullRequest = (number: number, diff: string) => ({ repository: "example/shop", number, headRevision: `r${number}`, coverage: "The complete diff.", diff })
   await Promise.all([
     ingestion.text.deliver({ location: "handbook/sessions.md", version: "v7", mediaType: "text/markdown", coverage: "The complete page.", content: HANDBOOK }).then(admitted),
