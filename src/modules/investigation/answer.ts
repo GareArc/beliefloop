@@ -167,11 +167,11 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   const { problems: unbound, reads, ...refs } = evidence.cite(answer.evidence, seed)
   const dropped = settles(answer) ? [] : unbound
   if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
-  // Agreement alone is no compliance: a recorded rule has to be among what agrees. An explained difference never is.
+  // Agreement alone is no compliance: a current recorded rule has to be among what agrees. An explained difference never is.
   const isAligned = () =>
     answer.comparison === Comparison.Consistent &&
     isSearched &&
-    adoptsRule(ref, refs.premise_refs, premise => evidence.beliefOf(evidence.keyOf(premise))?.kind)
+    adoptsRule(ref, refs.premise_refs, evidence.isRule)
   const draft = (): unknown => {
     if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)

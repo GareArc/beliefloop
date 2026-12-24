@@ -8,7 +8,7 @@ import { inside, LegacyRevise, withCurrentChanges, withCurrentState } from "./le
 import { type CallScope, ModelAttempt, ModelCharge, type RunUsage } from "./model"
 import { Commit, Mutation } from "./mutation"
 import { Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
-import { BeliefRead, type CognitiveRead, isAnswered, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
+import { BeliefRead, type CognitiveRead, isAnswered, isCurrent, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
 import { Review } from "./review"
 import { Disposition } from "./ticket"
 
@@ -85,9 +85,9 @@ const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const RECORDED_READS: z.ZodType<ReturnedReferences>[] = [
   SearchResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
   ProjectionReadResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
-  z.object({ value: RecordedBeliefRead }).transform(({ value: { belief } }) => ({
+  z.object({ value: RecordedBeliefRead }).transform(({ value: { belief, head } }) => ({
     ...NOTHING,
-    beliefs: [{ ref: { belief_id: belief.id, revision: belief.revision }, kind: belief.kind }],
+    beliefs: [{ ref: { belief_id: belief.id, revision: belief.revision }, kind: belief.kind, isCurrent: isCurrent({ belief, head }) }],
   })),
   z.object({ value: SourceRead.omit({ bytes: true }) }).transform(({ value: { ref, complete } }) => ({
     ...NOTHING,

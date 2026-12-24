@@ -44,7 +44,8 @@ export type OutputType = ValueOf<typeof OutputType>
 
 // Each output binds its own evidence: the Basis it adopted, and the recorded reads that returned that Basis.
 // A question about an inference of the same seed may leave its Basis out and then shares that of the inference.
-// Only judgments from before version 0.6 may lack a classification. Such a question cannot become a Ticket.
+// A classification is optional here only to read judgments from before version 0.6: `Judgment` requires it. A question
+// without one cannot become a Ticket.
 export const JudgmentOutput = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Inferred),
@@ -121,8 +122,15 @@ const results = z
   .min(1, "must answer a seed")
   .refine(results => !hasDuplicates(results, ({ seed }) => beliefKey(seed)), "must not answer a seed twice")
 
+const isClassified = ({ outputs }: SeedResult) =>
+  outputs.every(output => output.type !== OutputType.Review || output.classification !== undefined)
+
 // The results are the whole decision. The seeds are the `seed` of each result, so no other list of them is kept.
-export const Judgment = z.strictObject({ results })
+// This schema is for writing: a question without a classification is refused here, before it is recorded, because
+// publication would have to refuse it later and the finding would be lost.
+export const Judgment = z.strictObject({
+  results: results.refine(results => results.every(isClassified), "every question needs a classification"),
+})
 export type Judgment = z.infer<typeof Judgment>
 
 // The Judgment as recorded before its first write. A restart finishes this decision instead of inferring a new one.
@@ -199,7 +207,8 @@ export const JUDGING_ROLES: ReadonlySet<ActorKind> = new Set([ActorKind.Investig
 // `beliefs` and `sources` were opened.
 export type ReturnedReferences = {
   candidates: BeliefRef[]
-  beliefs: { ref: BeliefRef; kind: BeliefKind }[]
+  // `isCurrent`: at the time of the read this revision was the head and Active.
+  beliefs: { ref: BeliefRef; kind: BeliefKind; isCurrent: boolean }[]
   sources: Pick<SourceRead, "ref" | "complete">[]
 }
 
@@ -237,18 +246,22 @@ export function findJudgmentProblem(
     if (seeds.length > 0) return `${gap} seeds: ${seeds.map(beliefKey).join(", ")}`
   }
   const kinds = new Map<string, BeliefKind>()
+  const outdated = new Set<string>()
   for (const { basis, about, reads } of judgment.results.flatMap(bindingsOf)) {
     const found = reads.map(returned).filter(read => read !== null)
     if (found.length < reads.length) return "names a read that this run did not make"
-    const opened = new Map(found.flatMap(({ beliefs }) => beliefs.map(({ ref, kind }) => [beliefKey(ref), kind])))
+    const beliefs = found.flatMap(({ beliefs }) => beliefs)
+    const opened = new Map(beliefs.map(({ ref, kind }) => [beliefKey(ref), kind]))
     const unread = [...(basis?.premise_refs ?? []), ...(about ? [about] : [])].find(ref => !opened.has(beliefKey(ref)))
     if (unread) return `names ${beliefKey(unread)}, which none of its reads opened`
     const shown = found.flatMap(({ sources }) => sources.filter(({ complete }) => complete))
     const unseen = basis?.source_refs.find(cited => !shown.some(({ ref }) => covers(ref, cited)))
     if (unseen) return `cites ${unseen.source_id} ${unseen.locator ?? "as a whole"}, which none of its reads fully showed`
     for (const [key, kind] of opened) kinds.set(key, kind)
+    for (const { ref, isCurrent } of beliefs) if (!isCurrent) outdated.add(beliefKey(ref))
   }
-  const problem = findDifferenceProblem(judgment) ?? findAssessmentProblem(judgment, kinds)
+  const isRule = (ref: BeliefRef) => kinds.get(beliefKey(ref)) === BeliefKind.Asserted && !outdated.has(beliefKey(ref))
+  const problem = findDifferenceProblem(judgment) ?? findAssessmentProblem(judgment, isRule)
   return problem ?? (actor === ActorKind.Skeptic ? findSkepticProblem(judgment, kinds) : null)
 }
 
@@ -273,23 +286,19 @@ function findDifferenceProblem(judgment: Judgment): string | null {
   return unproven ? "claims a difference without a record for each side" : null
 }
 
-// Whether a Seed can be assessed as aligned on these premises: one of them is a rule, which is an Asserted Belief, and
-// one is not the Seed itself, so that two records were compared.
-export function adoptsRule(seed: BeliefRef, premises: BeliefRef[], kindOf: (ref: BeliefRef) => BeliefKind | undefined): boolean {
-  return (
-    premises.some(ref => kindOf(ref) === BeliefKind.Asserted) &&
-    premises.some(({ belief_id }) => belief_id !== seed.belief_id)
-  )
-}
+// Whether a Seed can be assessed as aligned on these premises: one of them is a rule, which is an Asserted Belief that
+// was still current when it was read, and one is not the Seed itself, so that two records were compared.
+export const adoptsRule = (seed: BeliefRef, premises: BeliefRef[], isRule: (ref: BeliefRef) => boolean): boolean =>
+  premises.some(isRule) && premises.some(({ belief_id }) => belief_id !== seed.belief_id)
 
-function findAssessmentProblem({ results }: Judgment, read: ReadonlyMap<string, BeliefKind>): string | null {
+function findAssessmentProblem({ results }: Judgment, isRule: (ref: BeliefRef) => boolean): string | null {
   const unproven = results.some(
     result =>
       result.status === SeedStatus.Covered &&
       result.assessment !== undefined &&
-      !adoptsRule(result.seed, result.basis?.premise_refs ?? [], ref => read.get(beliefKey(ref))),
+      !adoptsRule(result.seed, result.basis?.premise_refs ?? [], isRule),
   )
-  return unproven ? "assesses a seed without adopting an asserted rule that it was compared with" : null
+  return unproven ? "assesses a seed without adopting a current asserted rule that it was compared with" : null
 }
 
 const SKEPTIC_PREMISES = 2

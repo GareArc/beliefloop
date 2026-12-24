@@ -49,6 +49,8 @@ test.each(["open", "held"])("a recorded judgment and a recorded revise with the 
   expect(RecordedMaintenance.parse(maintenance(state))).toEqual(maintenance("active") as unknown as RecordedMaintenance)
   expect(Judgment.safeParse(judgment(state)).success).toBe(false)
   expect(BeliefDraft.safeParse(old(state)).success).toBe(false)
+  // The state is not the only difference: a new question also has to say what it is about.
+  expect(Judgment.safeParse(judgment("active")).error?.issues).toMatchObject([{ message: "every question needs a classification" }])
   for (const word of [state, "active"]) expect(Maintenance.safeParse(maintenance(word)).success).toBe(false)
 
   const store = createMemoryTraceStore()
@@ -65,7 +67,7 @@ test.each(["open", "held"])("a recorded judgment and a recorded revise with the 
 test.each(["open", "held"])("a recorded read of a Belief that was %s still says what it returned", state => {
   const value = { belief: { ...belief(), state }, head: TARGET }
   const read = event(TraceEventName.CallEnded, { callId: "call-1", output: { status: "ok", value }, failure: null })
-  expect(referencesIn(read)).toEqual({ candidates: [], beliefs: [{ ref: TARGET, kind: "observed" }], sources: [] })
+  expect(referencesIn(read)).toEqual({ candidates: [], beliefs: [{ ref: TARGET, kind: "observed", isCurrent: true }], sources: [] })
 })
 
 const COMMIT = { operation_id: "op-1", watermark: 1, ...as(ActorKind.Dream), causes: [], changes: [{ before: TARGET, after: { ...TARGET, revision: 2 } }] }

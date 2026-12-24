@@ -44,6 +44,7 @@ const infer = (premises: BeliefRef[], claim = "They differ", overrides = {}): Ju
 const ask = (target: { outputIndex: number } | { ref: BeliefRef }, premises?: BeliefRef[], delivery = "board"): JudgmentOutput =>
   ({
     type: "review",
+    classification: "open_question",
     intent: { target, question: "Which holds?", reason: "They differ", delivery },
     ...(premises && { basis: basisOn(...premises) }),
     reads: [],
@@ -112,7 +113,7 @@ test("names the seeds that a model left out or made up", () => {
   })
 })
 
-const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind })
+const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind, isCurrent: true })
 const shown = (locator?: string, complete = true) => ({ ref: { source_id: "S-1", locator }, complete })
 const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const READS: ReturnedReferences[] = [

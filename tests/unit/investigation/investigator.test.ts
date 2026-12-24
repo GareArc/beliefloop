@@ -197,8 +197,8 @@ describe("outputs", () => {
     ])
     const { outputs } = run.results[0]!
     expect(outputs).toMatchObject([
-      { type: "review", intent: { target: { ref: job } }, basis: { premise_refs: [job, rule] } },
-      { type: "review", intent: { target: { ref: exception } }, basis: { premise_refs: [rule] } },
+      { type: "review", classification: "difference", intent: { target: { ref: job } }, basis: { premise_refs: [job, rule] } },
+      { type: "review", classification: "difference", intent: { target: { ref: exception } }, basis: { premise_refs: [rule] } },
     ])
     // The target was opened too, and that read is listed although the basis does not name it.
     expect(outputs.map(({ reads }) => reads.length)).toEqual([2, 2])
@@ -210,6 +210,43 @@ describe("outputs", () => {
       answering(messages => [seedAnswer("S1", { comparison: "explained", rationale: "The exception covers it", evidence: [keyOf(messages, EXCEPTION)] })]),
     ])
     expect(run.results).toMatchObject([{ status: "covered", outputs: [], basis: { premise_refs: [exception], reason: "The exception covers it" } }])
+  })
+
+  describe("a Seed that agrees with what it cites", () => {
+    const COMPLIES = "Cleanup job deletes export files after 30 days"
+    const agreeing = async (evidence: string, seeds = 1) => {
+      const [cleanup] = (await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])) as [BeliefRef]
+      return harness.investigate([cleanup, login].slice(0, seeds), [
+        plan(),
+        answering(messages => [seedAnswer("S1", { comparison: "consistent", evidence: ["S1", keyOf(messages, evidence)] }), ...(seeds > 1 ? [seedAnswer("S2")] : [])]),
+      ])
+    }
+
+    test("is aligned if it was compared with a recorded rule, and nothing comparable is not", async () => {
+      const [aligned, nothing] = (await agreeing(RULE, 2)).results
+      expect(aligned).toMatchObject({ status: "covered", outputs: [], assessment: "aligned", basis: { premise_refs: [expect.anything(), rule] } })
+      expect(nothing).toMatchObject({ status: "covered", outputs: [] })
+      expect(nothing).not.toHaveProperty("assessment")
+    })
+
+    test("is not assessed if it only agrees with another observation", async () => {
+      const [result] = (await agreeing("Nightly job keeps export files for 60 days")).results
+      expect(result).toMatchObject({ status: "covered", outputs: [], basis: { premise_refs: [expect.anything(), job] } })
+      expect(result).not.toHaveProperty("assessment")
+    })
+
+    // An index that lags still names the revision from before the retirement, which reads as Active.
+    test("is not aligned with a rule that was retired in the meantime", async () => {
+      await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])
+      const { watermark } = await harness.core.snapshot()
+      const retire = { type: MutationType.Retire, target: rule, reason: "The rule was dropped" }
+      const retired = await harness.core.commit({ operation_id: "op-drop", ...as(ActorKind.Dream), causes: [], mutations: [retire] }, as(ActorKind.Dream))
+      expect(retired.status).toBe(MutationStatus.Committed)
+      harness.simulated.holdAt(watermark)
+      const run = await agreeing(RULE)
+      expect(run.results[0]).toMatchObject({ status: "covered", outputs: [], basis: { premise_refs: [expect.anything(), rule] } })
+      expect(run.results[0]).not.toHaveProperty("assessment")
+    })
   })
 
   test("a source can be cited only through a fragment that was read", async () => {

@@ -8,11 +8,13 @@ import {
   type Disposition,
   type ExecutionContext,
   type HumanSignal,
+  isCurrent,
   type Judgment,
   type Mutation,
   MutationStatus,
   OperationErrorCode,
   type PreparedSource,
+  ReadStatus,
   type RecordedJudgment,
   type Resolution,
   type ResolutionIntake,
@@ -153,9 +155,21 @@ export async function createFindings() {
     },
 
     // What the publisher writes. The ID, the Tags and the time are its own, and everything else follows from the records.
+    // Not built yet: the real publisher (#33, #59) first has to call something like `outdatedPremises`, in the same
+    // transaction that stores the Ticket and serialized with retirements. If it names one, the candidate goes back for
+    // a recheck instead.
     publish({ recorded, commit }: { recorded: RecordedJudgment; commit: Commit }, approval: { trace: TraceRef; disposition: Disposition }): Ticket {
       const content = ticketContent({ record: recorded.record, commit, approval, proposer: commit.actor })
       return { id: "T-1", ...content, tags: ["tag-request-limits"], publishedAt: TIME }
+    },
+
+    // The adopted premises that are no longer the Active head of their Belief.
+    async outdatedPremises({ basis }: Pick<Ticket, "basis">): Promise<BeliefRef[]> {
+      const reads = await Promise.all(basis.premise_refs.map(ref => core.get(ref)))
+      return basis.premise_refs.filter((_, index) => {
+        const read = reads[index]!
+        return read.status !== ReadStatus.Ok || !isCurrent(read.value)
+      })
     },
 
     // Submits the resolution as M7 does, under the operation ID that the Human Provider derives from the submission.

@@ -33,6 +33,9 @@ export type Decision = ValueOf<typeof Decision>
 // What a Skeptic decided about one candidate, recorded in the run of the review and apart from the judgment. It holds no
 // output, so a review can never propose something to review. `recheck` means that the check was incomplete, for example
 // because no search answered. It publishes nothing.
+// An approval holds for the time of its reads. A premise can be retired, during the review or after it, and nothing here
+// notices. Publication (#33, #59) has to check, in one step with storing the Ticket, that the adopted premises are still
+// current, and has to ask for a recheck if one is not.
 export const Disposition = z.discriminatedUnion("decision", [
   z.strictObject({
     decision: z.enum([Decision.Approve, Decision.Suppress]),
@@ -50,7 +53,7 @@ export const Disposition = z.discriminatedUnion("decision", [
 export type Disposition = z.infer<typeof Disposition>
 
 // The trusted side of the check. `returned` gives null for a read that the reviewing run did not make. `searched` says
-// whether that read was a search that at least one index answered.
+// whether that read was a search that was answered: it has a hit, or every index was ready and found nothing.
 export type ReviewingRun = {
   actor: ActorKind
   returned: (read: TraceRef) => ReturnedReferences | null
@@ -89,7 +92,7 @@ export function findDispositionProblem(
   const { target } = question.intent
   const isRechecked = isRead(evidenceOf(judgment, candidate.output).basis) && (!("ref" in target) || isOpened(target.ref))
   if (!isRechecked) return "approves without opening all evidence of the candidate"
-  return reads.some(searched) ? null : "approves without a search that an index answered"
+  return reads.some(searched) ? null : "approves without a search that was answered"
 }
 
 // The public record of one finding, frozen when it is published. It copies what the judgment and the commit fixed, so
@@ -169,6 +172,8 @@ export type ResolutionIntake = z.infer<typeof ResolutionIntake>
 // The one submission of a resolution to the Human Provider: the question, the discussion and the conclusion as the final
 // turn, which alone authorizes assertions. The submission ID follows from the Ticket, so a retry of the same snapshot is
 // the same submission, and a second resolution cannot become another one.
+// Known gap: a turn of a submission has no field for references, so what a speaker cited stays in the Resolution and does
+// not reach the Human Provider. #33 and M2 have to decide whether the interpretation needs it.
 export function resolutionSignal(ticket: Ticket, resolution: Resolution): HumanSignal {
   if (resolution.ticketId !== ticket.id) throw new RangeError("The resolution is of another Ticket")
   return {

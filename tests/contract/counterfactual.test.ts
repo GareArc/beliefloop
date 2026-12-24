@@ -47,6 +47,7 @@ const agree = (seed: Belief, statement: Belief): JudgmentOutput => ({
 })
 const ask = (seed: Belief, other: Belief): JudgmentOutput => ({
   type: "review",
+  classification: "open_question",
   intent: { target: { ref: refOf(seed) }, question: "Is this default intended?", reason: "It differs", delivery: "notify" },
   basis: basisOn(seed, other),
   reads: [],

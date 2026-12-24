@@ -467,6 +467,7 @@ export async function createWorld(harness: RecorderHarness) {
   })
   const asking = (outputIndex: number): JudgmentOutput => ({
     type: "review",
+    classification: "open_question",
     intent: { target: { outputIndex }, question: "Is it intended?", reason: "It matters", delivery: "board" },
     reads: [],
   })
@@ -730,6 +731,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const basisOn = (ref: BeliefRef) => ({ source_refs: [], premise_refs: [ref], reason: "It explains the difference" })
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: basisOn(second),
           reads: [two.trace, three.trace],
@@ -754,6 +756,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const opened = [(await reads.get(second)).trace, (await reads.get(third)).trace]
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: { source_refs: [], premise_refs: [second], reason: "It says otherwise" },
           reads: opened,
@@ -824,6 +827,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const premise = { source_refs: [], premise_refs: [first], reason: "It explains the difference" }
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: { ...premise, premise_refs: [third] },
           reads: [about],

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
+import { sql } from "drizzle-orm"
 import {
   ActorKind,
   type Belief,
@@ -25,8 +26,10 @@ import { contentHash } from "../doubles/cognitive-core"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { SimulatedEmbedding } from "../doubles/model"
 import { fakeVendor } from "../unit/models/support"
+import { contentsOf } from "./canonical"
 import { arrange } from "./dispatch-support"
 import { createLegacyDatabases, type LegacyStore, readLegacyStore, refOfKey } from "./legacy"
+import { administer, spawnApp } from "./support"
 
 setDefaultTimeout(20_000)
 const vendor = fakeVendor()
@@ -115,7 +118,10 @@ test("every recorded read still says what it returned", async () => {
   for (const [key, returned] of Object.entries(store.read.returned)) {
     const [runId, sequence] = key.split(" ") as [string, string]
     const run = await traces.findRun(runId)
-    expect(referencesIn(run!.events[Number(sequence)]!)).toEqual(returned)
+    const found = referencesIn(run!.events[Number(sequence)]!)
+    // What the old version did not derive is whether the revision was the current one.
+    const known = found && { ...found, beliefs: found.beliefs.map(({ ref, kind }) => ({ ref, kind })) }
+    expect(known as unknown).toEqual(returned)
   }
 })
 
@@ -197,5 +203,96 @@ test("a task that was interrupted before the upgrade finishes its recorded decis
   } finally {
     await arranged.end()
     await interrupted.drop()
+  }
+})
+
+const omitNew = (rows: Record<string, unknown[]>) => ({
+  ...rows,
+  belief_revisions: (rows.belief_revisions ?? []).map(row => {
+    const { replaced_by, ...old } = row as Record<string, unknown>
+    expect(replaced_by ?? null).toBeNull()
+    return old
+  }),
+})
+
+test("the upgrade and every later start change no stored row, and the old state words stay visible", async () => {
+  const upgraded = await createLegacyDatabases()
+  const { db, close } = openDatabase(upgraded.url)
+  const traceOf = async () => (await db.execute(sql`select to_jsonb(t) as row from trace_events t order by 1`)).map(({ row }) => row)
+  try {
+    const [before, trace] = [await contentsOf({ db } as Database), await traceOf()]
+    expect(before.belief_revisions).toContainEqual(expect.objectContaining({ belief_id: "B-limit", state: "open" }))
+    for (let start = 0; start < 2; start++) {
+      const app = spawnApp({ DATABASE_URL: upgraded.url })
+      expect((await fetch(`${await app.waitUntilListening()}/readyz`)).status).toBe(200)
+      expect((await app.exit("SIGTERM")).code).toBe(0)
+      expect(omitNew(await contentsOf({ db } as Database)) as Record<string, unknown[]>).toEqual(before)
+      expect((await traceOf()).filter(row => trace.some(old => Bun.deepEquals(old, row)))).toHaveLength(trace.length)
+    }
+    const applied = await db.execute(sql`select count(*)::int as count from drizzle.__drizzle_migrations`)
+    expect(applied[0]).toEqual({ count: 5 })
+  } finally {
+    await close()
+    await upgraded.drop()
+  }
+})
+
+test("an old Belief can be corrected or retired, but nobody can store an old state again", async () => {
+  const upgraded = await createLegacyDatabases()
+  await upgraded.upgrade()
+  const current = openDatabase(upgraded.url)
+  try {
+    const core = coreOf(current)
+    const target = refOfKey("B-later@1")
+    const found = await core.get(target)
+    if (found.status !== ReadStatus.Ok) throw new Error(found.status)
+    const { id: _, revision: __, recorded_at: ___, ...content } = found.value.belief
+    const actor = { kind: ActorKind.Dream, id: "dream" }
+    const draft = { ...content, state: BeliefState.Active, claim: "A narrower claim" }
+    const written = await core.commit(
+      {
+        operation_id: "correct-1",
+        actor,
+        causes: [],
+        mutations: [
+          { type: MutationType.Create, draft },
+          { type: MutationType.Retire, target, reason: "Too wide", replacement: { mutationIndex: 0 } },
+        ],
+      },
+      { actor },
+    )
+    if (written.status !== MutationStatus.Committed) throw new Error(JSON.stringify(written))
+    const [created, retired] = written.commit.changes.map(({ after }) => after)
+    expect(await core.get(retired!)).toMatchObject({ value: { belief: { state: "retired", replaced_by: created } } })
+    expect(await core.get(target)).toEqual({ status: ReadStatus.Ok, value: { belief: found.value.belief, head: retired! } })
+
+    for (const state of ["open", "held"]) {
+      const insert = sql`insert into belief_revisions select (json_populate_record(r, json_build_object('revision', 99, 'state', ${state}::text))).* from belief_revisions r where belief_id = 'B-later' and revision = 1`
+      const failure = await current.db.execute(insert).then(() => null, error => String(error.cause ?? error))
+      expect(failure).toContain("belief_revisions_state_current")
+    }
+  } finally {
+    await current.close()
+    await upgraded.drop()
+  }
+})
+
+test("a new Memory database is filled from the old history with the same heads", async () => {
+  const upgraded = await createLegacyDatabases()
+  await administer(`drop database ${new URL(upgraded.memoryUrl).pathname.slice(1)}`)
+  const app = spawnApp({ DATABASE_URL: upgraded.url })
+  await app.waitUntilListening()
+  await app.exit("SIGTERM")
+  const [core, empty] = [openDatabase(upgraded.url), openDatabase(upgraded.memoryUrl)]
+  try {
+    const memory = createMemory({ canonical: coreOf(core), store: createProjectionStore(empty), encoder: encoder() })
+    await memory.sync.catchUp({})
+    const scope = {} as Parameters<typeof memory.read.search>[1]
+    const found = await memory.read.search({ text: "report mails size limit", include_retired: true, limit: 50 }, scope)
+    const heads = store.read.snapshot.heads.map(({ id, revision }) => `${id}@${revision}`)
+    expect(found.hits.map(beliefKey).toSorted()).toEqual(heads.toSorted())
+  } finally {
+    await Promise.all([core.close(), empty.close()])
+    await upgraded.drop()
   }
 })

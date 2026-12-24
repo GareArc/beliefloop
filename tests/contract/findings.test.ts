@@ -70,6 +70,31 @@ describe("a judgment", () => {
     expect(await findings.trace.findJudgment("investigate-2")).toEqual({ status: ReadStatus.NotFound })
   })
 
+  test.each(["the rule as it was before its retirement", "its retired revision"])("cannot assess a Seed as aligned with %s", async which => {
+    const { gateway, limit } = findings.admitted
+    const { retired } = await findings.updateGuidance()
+    const rule = which === "its retired revision" ? retired : limit
+    const { context, reads } = findings.run(ActorKind.Investigator, "investigate-2")
+    const traces = await Promise.all([gateway, rule].map(async ref => (await reads.get(ref)).trace))
+    const result = { seed: gateway, status: "covered" as const, outputs: [], basis: basisOn(gateway, rule), reads: traces }
+    const record = (extra: { assessment?: "aligned" }) =>
+      context.trace.recordJudgment({ seeds: [gateway], minWatermark: 0 }, { results: [{ ...result, ...extra }] })
+    await expect(record({ assessment: "aligned" })).rejects.toMatchObject(invalidInput("current asserted rule"))
+    // Without the assessment it may still be cited.
+    expect((await record({})).record.results).toHaveLength(1)
+  })
+
+  test("is refused when it is recorded if one of its questions has no classification", async () => {
+    const { limit } = findings.admitted
+    const { context, reads } = findings.run(ActorKind.Investigator, "investigate-2")
+    const { trace } = await reads.get(limit)
+    const intent = { target: { ref: limit }, question: "Why?", reason: "Unknown", delivery: "board" as const }
+    const results = [{ seed: limit, status: "covered" as const, outputs: [{ type: "review" as const, intent, basis: basisOn(limit), reads: [trace] }] }]
+    const recorded = context.trace.recordJudgment({ seeds: [limit], minWatermark: 0 }, { results })
+    await expect(recorded).rejects.toMatchObject(invalidInput("needs a classification"))
+    expect(await findings.trace.findJudgment("investigate-2")).toEqual({ status: ReadStatus.NotFound })
+  })
+
   test("cannot be aligned without evidence, beside an output or while unresolved", () => {
     const [mixed, aligned, nothing, incomplete] = judged.recorded.record.results
     const { basis: _, reads: __, ...bare } = aligned as Extract<typeof aligned, { status: "covered" }>
@@ -110,6 +135,14 @@ describe("a disposition", () => {
     const { raised } = await findings.updateGuidance()
     const { disposition } = await findings.review("review-1", { beliefs: [raised], search: "request limit" }, deciding("suppress", DIFFERENCE, raised))
     expect(() => findings.publish(judged, { trace: { runId: "r", sequence: 0 }, disposition })).toThrow("not approved")
+  })
+
+  // Publication has to do this check, and does not exist yet. The approval alone cannot show it.
+  test("stays an approval when a premise is retired after it, so the publisher has to look again", async () => {
+    const ticket = findings.publish(judged, await approved())
+    expect(await findings.outdatedPremises(ticket)).toEqual([])
+    await findings.updateGuidance()
+    expect(await findings.outdatedPremises(ticket)).toEqual([findings.admitted.limit])
   })
 
   test("asks for another check while no index can answer, and then nothing is published", async () => {

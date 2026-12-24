@@ -46,6 +46,7 @@ const judge = (seeds: { seed: BeliefRef; read: TraceRef }[]): Judgment => ({
       },
       {
         type: "review",
+        classification: "open_question",
         intent: { target: { outputIndex: 0 }, question: "Is this intended?", reason: "Simulated", delivery: "board" },
         reads: [],
       },

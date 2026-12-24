@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Belief, beliefKey, BeliefRef } from "./cognition/belief"
+import { Belief, beliefKey, BeliefRef, BeliefState } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
 import type { CallScope } from "./model"
 import { hasDuplicates, JsonSchema, JsonValue, Text, type ValueOf, Watermark } from "./primitives"
@@ -76,6 +76,10 @@ export const SearchResult = z
     { path: ["hits"], error: "must come from a contribution" },
   )
 export type SearchResult = z.infer<typeof SearchResult>
+
+// Whether the revision that was read is the Active head of its Belief.
+export const isCurrent = ({ belief, head }: BeliefRead): boolean =>
+  belief.state === BeliefState.Active && head.revision === belief.revision
 
 // Whether an empty answer means that nothing was found. It does not if an index could not answer.
 export const isAnswered = ({ hits, contributions }: SearchResult): boolean =>

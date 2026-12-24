@@ -46,6 +46,7 @@ const inferring = (premise_refs: BeliefRef[]): JudgmentOutput => ({
 })
 const asking = (outputIndex: number): JudgmentOutput => ({
   type: "review",
+  classification: "difference",
   intent: {
     target: { outputIndex },
     question: "Should the two editions publish with different defaults?",
