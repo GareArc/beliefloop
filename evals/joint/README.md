@@ -32,7 +32,7 @@ bun run eval:joint feedback --out .joint
 bun run eval:joint drop --out .joint
 ```
 
-Without a key, start from a preserved corpus. The replay leaves out the reserved captures and seeds from S-05, and the scorer finds the labels beside the corpus:
+Without a key, start from a preserved corpus. The replay leaves out the reserved captures and seeds from S-05, and the scorer finds the labels beside the corpus. Only `3b2dcee` has labels for S-05:
 
 ```sh
 bun run eval:joint replay --corpus evals/joint/corpora/3b2dcee/corpus.json --out .joint
