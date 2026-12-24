@@ -155,9 +155,7 @@ export async function createFindings() {
     },
 
     // What the publisher writes. The ID, the Tags and the time are its own, and everything else follows from the records.
-    // Not built yet: the real publisher (#33, #59) first has to call something like `outdatedPremises`, in the same
-    // transaction that stores the Ticket and serialized with retirements. If it names one, the candidate goes back for
-    // a recheck instead.
+    // The publisher of M6 also checks the premises, in the transaction that stores the Ticket.
     publish({ recorded, commit }: { recorded: RecordedJudgment; commit: Commit }, approval: { trace: TraceRef; disposition: Disposition }): Ticket {
       const content = ticketContent({ record: recorded.record, commit, approval, proposer: commit.actor })
       return { id: "T-1", ...content, tags: ["tag-request-limits"], publishedAt: TIME }
