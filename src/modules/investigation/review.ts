@@ -22,7 +22,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
-import type { Citation, Key } from "./evidence"
+import type { Citation, Evidence, Key } from "./evidence"
 import { requireActor } from "./investigator"
 import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
@@ -52,11 +52,25 @@ const DECISION_OF: Record<Verdict, Decision> = {
   incomplete: Decision.Recheck,
 }
 
+// What a question can rest on. That nobody explained something is none of them.
+const Link = { DepartsFromRule: "departs_from_rule", Contradicts: "contradicts", DependsOn: "depends_on", Ambiguous: "ambiguous" } as const
+
 const MAX_CITED = 12
 const ReviewAnswer = z.object({
   verdict: z.enum(Verdict),
   rationale: Text.describe("Two sentences at most: which scope applies, what the records show and why that gives this verdict"),
   evidence: z.array(z.string()).max(MAX_CITED).describe("S, B or F keys that the verdict rests on"),
+  link: z
+    .object({
+      kind: z
+        .enum(Link)
+        .describe(
+          "departs_from_rule: one record states a rule, requirement or decision, and another shows a departure from it. contradicts: two records about the same thing cannot both be true. depends_on: one record relies on what another says has changed. ambiguous: the words of one record allow two readings that lead to different actions",
+        ),
+      records: z.array(z.string()).min(1).max(MAX_CITED).describe("Keys of the records on both sides, or of the one that is ambiguous"),
+    })
+    .nullish()
+    .describe('Only for "stands": what the records themselves show, apart from anything that was not found. Null for any other verdict'),
   missing: Text.nullish().catch(null).describe("What could not be established"),
   set_aside: z
     .array(z.object({ key: z.string(), why: Text }))
@@ -73,12 +87,10 @@ const MAX_TOPICS = 4
 // Hits that code opens after each of its own searches.
 const OPENED = 6
 
-// `verdict` is null where code decided without a verdict of the model.
+// `answer` is null where code decided without a verdict of the model.
 type Outcome = {
   disposition: Disposition
-  verdict: Verdict | null
-  missing: string | null
-  setAside: ReviewAnswer["set_aside"]
+  answer: ReviewAnswer | null
 }
 type Progress = { termination: Termination | "decided_by_rule"; rounds: number; limit: Limit | null; repaired: string[] | null }
 
@@ -130,7 +142,7 @@ async function decide(session: Session, subject: Subject, progress: Progress): P
   const [seed] = evidence.seedKeys as [Key]
   const reopened = await reopen(session, subject, seed)
   const { target, cited, lost } = reopened
-  const byRule = (disposition: Disposition): Outcome => ({ disposition, verdict: null, missing: null, setAside: [] })
+  const byRule = (disposition: Disposition): Outcome => ({ disposition, answer: null })
   const recheck = (reason: string) =>
     byRule({ decision: Decision.Recheck, candidate: subject.candidate, reason, reads: readsOf(session, seed, [...cited, target]) })
 
@@ -158,7 +170,7 @@ async function decide(session: Session, subject: Subject, progress: Progress): P
     progress.termination = "answered"
     // The model can call a search of its own that finds no index.
     if (answer.verdict === Verdict.Stands && retrieval.missedSearch(seed)) return recheck(unsearched)
-    return { disposition: toDisposition(session, subject, reopened, seed, answer), verdict: answer.verdict, missing: answer.missing ?? null, setAside: answer.set_aside }
+    return { disposition: toDisposition(session, subject, reopened, seed, answer), answer }
   } catch (error) {
     progress.termination = terminationOf(error)
     return recheck(ENDED[progress.termination])
@@ -232,14 +244,14 @@ async function judge(session: Session, reopened: Reopened, seed: Key, progress: 
   }
   if (answer && problems.length === 0) return answer
   progress.repaired = problems
-  if (answer) await session.retrieval.openCited(seed, answer.evidence, progress.rounds)
+  if (answer) await session.retrieval.openCited(seed, [...answer.evidence, ...(answer.link?.records ?? [])], progress.rounds)
   const repaired = await conclude(session, [seed], reviewRepairRequest(problems, answer), ModelPurpose.Repair, ReviewAnswer)
   if (findProblems(session, reopened, seed, repaired).length === 0) return repaired
   throw new OperationError(OperationErrorCode.MalformedOutput, "The repaired verdict is not carried by its evidence either")
 }
 
 // Where a verdict and the evidence it cites cannot both be right.
-function findProblems({ evidence }: Session, { cited }: Reopened, seed: Key, { verdict, evidence: keys }: ReviewAnswer): string[] {
+function findProblems({ evidence }: Session, { cited }: Reopened, seed: Key, { verdict, evidence: keys, link }: ReviewAnswer): string[] {
   const { problems, source_refs, premise_refs } = evidence.cite(keys, seed)
   if (problems.length > 0) return problems
   if (DECISION_OF[verdict] === Decision.Suppress && source_refs.length + premise_refs.length === 0) {
@@ -247,11 +259,27 @@ function findProblems({ evidence }: Session, { cited }: Reopened, seed: Key, { v
   }
   // Nothing found, a retired record or an unconfirmed conclusion explains nothing and settles nothing.
   const counts = (key: Key) => !evidence.beliefOf(key) || (evidence.isFactual(key) && evidence.isCurrent(key))
+  if (verdict === Verdict.Stands) return findLinkProblems(evidence, seed, link ?? null)
   if (verdict === Verdict.Explained && !keys.some(counts)) {
     return [`"explained" needs a current observed or asserted record that explains the case`]
   }
   if (verdict === Verdict.Outdated && !keys.some(key => counts(key) && !cited.includes(key))) {
     return [`"outdated" needs a current observed or asserted record that the question does not rest on, and that shows the change`]
+  }
+  return []
+}
+
+// A question may stand only on something that current records show. Which link it is and whether the scopes compare is the
+// judgment of the model. Code checks that the records exist on both sides, and that one of them can be a rule.
+function findLinkProblems(evidence: Evidence, seed: Key, link: ReviewAnswer["link"] | null): string[] {
+  if (!link) return [`"stands" needs a link that the records show. If only an explanation or an approval was not found, the question is "unsupported"`]
+  const { problems, premise_refs, source_refs } = evidence.cite(link.records, seed)
+  if (problems.length > 0) return problems
+  if (link.records.some(key => evidence.beliefOf(key) && !evidence.isCurrent(key))) return ["a link must be between records that are still held"]
+  const sides = new Set([...premise_refs.map(({ belief_id }) => belief_id), ...source_refs.map(ref => JSON.stringify(ref))]).size
+  if (link.kind !== Link.Ambiguous && sides < 2) return [`"${link.kind}" needs a record for each side`]
+  if (link.kind === Link.DepartsFromRule && source_refs.length === 0 && !premise_refs.some(evidence.isRule)) {
+    return [`"${link.kind}" needs an asserted record that states the rule`]
   }
   return []
 }
@@ -265,7 +293,7 @@ function toDisposition(session: Session, { candidate }: Subject, { target, cited
   const reason = [named(answer.rationale), answer.missing && `Not established: ${named(answer.missing)}`].filter(Boolean).join(" ")
   if (decision === Decision.Recheck) return { decision, candidate, reason, reads: readsOf(session, seed, [...cited, target, ...answer.evidence]) }
   const isApproval = decision === Decision.Approve
-  const adopted = isApproval ? [...cited, ...answer.evidence.filter(key => !evidence.beliefOf(key) || evidence.isCurrent(key))] : answer.evidence
+  const adopted = isApproval ? [...cited, ...[...answer.evidence, ...(answer.link?.records ?? [])].filter(key => !evidence.beliefOf(key) || evidence.isCurrent(key))] : answer.evidence
   const { source_refs, premise_refs }: Citation = evidence.cite(adopted, seed)
   return { decision, candidate, basis: { source_refs, premise_refs, reason }, reads: readsOf(session, seed, isApproval ? [...adopted, target] : adopted) }
 }
@@ -280,17 +308,18 @@ const readsOf = ({ evidence, retrieval }: Session, seed: Key, keys: Key[]): Trac
 async function recordOutcome(session: Session, { trace: judgment }: RecordedJudgment, proposer: ActorRef | null, progress: Progress, outcome: Outcome) {
   const { context, evidence, retrieval, limitations } = session
   const [seed] = evidence.seedKeys as [Key]
-  const { disposition, verdict, missing, setAside } = outcome
+  const { disposition, answer } = outcome
   const { candidate, decision } = disposition
   const adopted = "basis" in disposition ? [...disposition.basis.premise_refs, ...disposition.basis.source_refs] : []
   const input = { candidate, judgment, proposer, reviewer: context.actor, ...progress, limitations, remaining: context.allowance.remaining() }
   await tracedCall(context.trace, REVIEW, input, async () => ({
     decision,
-    verdict,
+    verdict: answer?.verdict ?? null,
+    link: answer?.link ?? null,
     rationale: "basis" in disposition ? disposition.basis.reason : disposition.reason,
-    missing,
+    missing: answer?.missing ?? null,
     seed: { key: seed, ref: evidence.refOf(seed) },
-    evidence: evidence.accountFor(seed, adopted, setAside),
+    evidence: evidence.accountFor(seed, adopted, answer?.set_aside ?? []),
     limitations: retrieval.limitationsOf(seed),
   }))
 }

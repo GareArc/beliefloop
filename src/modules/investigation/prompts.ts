@@ -99,10 +99,10 @@ ${EVIDENCE}
 - Stop as soon as the verdict is grounded. If two differently worded searches found nothing that settles or explains the matter, do not search for it again. No tool has to be used. When you are done, answer with JSON only.
 
 How to decide
-- verdict "stands": the cited records themselves show a difference, a dependency or a concrete ambiguity in a comparable scope, the answer would change what somebody does, and nothing you read settles or explains it. That you did not find an explanation is why a person is asked, and no reason against the question.
+- verdict "stands": the records themselves show a link that raises the question, in a comparable scope: a departure from a rule, a contradiction, a dependency on what changed, or words that allow two readings. The answer would change what somebody does, and nothing you read settles or explains it. Name the link and its records in "link". Where such a link is shown, that you did not find an explanation is why a person is asked, and no reason against the question.
 - "explained": a record that covers this very case accounts for it, such as an exception, an intended difference or an answer that was already given. Cite that record.
 - "outdated": a later record shows that the matter changed, so that what the question describes is no longer so. Cite that record.
-- "unsupported": the cited records do not show what the question claims. For example, their scopes differ, or the question rests only on something that was not found.
+- "unsupported": the records do not show such a link. For example, their scopes differ, or the question only asks who approved, intended or decided something because you or the proposer did not find it. That holds for most changes and is no reason to ask.
 - "not_actionable": the records show it, but no answer would change what somebody does.
 - "incomplete": you could not check enough to tell, for example because a read failed. Say in "missing" what is lacking. That a search worked and found nothing is not incomplete.
 - evidence lists the S, B and F keys that the verdict rests on. To cite a source, read it and cite the fragment. Use set_aside for records that seemed to count against the question and do not, and say why.

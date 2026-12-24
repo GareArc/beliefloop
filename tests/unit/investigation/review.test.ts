@@ -56,8 +56,12 @@ async function propose(): Promise<CandidateReview> {
   return harness.candidateOf(record)
 }
 
+const LINK = { kind: "departs_from_rule", records: [] as string[] }
 const verdict = (kind: string, evidence: string[] = [], overrides: object = {}) => ({ verdict: kind, rationale: "The job keeps files longer than the rule says", evidence, missing: null, set_aside: [], ...overrides })
-const says = (kind: string, cites: (messages: ModelMessage[]) => string[] = () => [], overrides: object = {}) => ({ output: (messages: ModelMessage[]) => verdict(kind, cites(messages), overrides) })
+const linked = (messages: ModelMessage[]) => ({ link: { ...LINK, records: ["S1", keyOf(messages, RULE)] } })
+const says = (kind: string, cites: (messages: ModelMessage[]) => string[] = () => [], overrides: object = {}) => ({
+  output: (messages: ModelMessage[]) => verdict(kind, cites(messages), { ...(kind === "stands" && linked(messages)), ...overrides }),
+})
 const looksFor = (...queries: string[]) => plan({ seed: "S1", queries })
 const retire = async (target: BeliefRef, reason: string) => {
   const dream = as(ActorKind.Dream)
@@ -115,6 +119,28 @@ describe("an approval", () => {
   })
 })
 
+describe("a question stands only on what records show", () => {
+  const link = (kind: string, records: (messages: ModelMessage[]) => string[]) => ({
+    output: (messages: ModelMessage[]) => verdict("stands", [], { link: { kind, records: records(messages) } }),
+  })
+  test.each([
+    ["nothing but a missing explanation", says("stands", undefined, { link: null }), "needs a link that the records show"],
+    ["one side of a contradiction", link("contradicts", () => ["S1"]), "needs a record for each side"],
+    ["a rule that no record states", link("departs_from_rule", messages => ["S1", keyOf(messages, CONCLUSION)]), "needs an asserted record that states the rule"],
+    ["a record that does not exist", link("depends_on", () => ["S1", "B99"]), "B99 is no evidence you were shown"],
+  ])("and not on %s", async (_, step, problem) => {
+    const run = await harness.review(input, [plan(), step, says("unsupported", messages => ["S1", keyOf(messages, RULE)])])
+    expect(run.requests[2]!.messages[0]!.content).toContain(problem)
+    expect(run.result.disposition).toMatchObject({ decision: "suppress", basis: { premise_refs: [job, rule] } })
+  })
+
+  test("which can be one record with two readings", async () => {
+    const run = await harness.review(input, [plan(), link("ambiguous", messages => [keyOf(messages, RULE)])])
+    expect(run.result.disposition.decision).toBe("approve")
+    expect(outcomeOf(run).output.link).toMatchObject({ kind: "ambiguous" })
+  })
+})
+
 describe("counterevidence outside the premises", () => {
   test("is found although both premises are still Active, and suppresses the question", async () => {
     const [fix] = (await admitLines(harness.core, "later-change", [{ claim: FIX }])) as [BeliefRef]
@@ -132,7 +158,7 @@ describe("counterevidence outside the premises", () => {
 
   test("that covers another case is set aside with its reason, and the question stands", async () => {
     const [unrelated] = (await admitLines(harness.core, "auditors", [{ claim: UNRELATED, kind: "asserted" }])) as [BeliefRef]
-    const aside = (messages: ModelMessage[]) => verdict("stands", [], { set_aside: [{ key: keyOf(messages, UNRELATED), why: "It is only about the auditors" }] })
+    const aside = (messages: ModelMessage[]) => verdict("stands", [], { ...linked(messages), set_aside: [{ key: keyOf(messages, UNRELATED), why: "It is only about the auditors" }] })
     const run = await harness.review(input, [plan(), { output: aside }])
     expect(run.result.disposition.decision).toBe("approve")
     expect(outcomeOf(run).output.evidence).toContainEqual({ key: expect.any(String), belief: unrelated, use: "omitted", why: "It is only about the auditors" })
@@ -188,22 +214,15 @@ describe("without a call of the model", () => {
 
 describe("an incomplete check", () => {
   test("a search of the model that is not answered turns its approval into a recheck", async () => {
-    const steps = [
-      { output: () => ({ seeds: [] }) },
-      { output: () => ((harness.simulated.unavailable = true), null) },
-    ]
-    const gateway = {
-      async generate(request: any, context: any) {
-        if (request.purpose === "planning") return { type: "output" as const, output: steps[0]!.output(), usage: null, trace: { runId: context.runId, sequence: 0 } }
-        steps[1]!.output()
-        const isFirst = request.messages.length === 1
-        const answer = isFirst
-          ? { type: "tool_calls" as const, message: { role: "assistant" as const, content: "", toolCalls: [{ id: "c1", name: "search", input: { seeds: ["S1"], input: { text: "a later change" } } }] } }
-          : { type: "output" as const, output: verdict("stands") }
-        return { ...answer, usage: null, trace: { runId: context.runId, sequence: 0 } } as any
+    const failsOnce = (read: CognitiveRead): CognitiveRead => ({
+      ...read,
+      search: async (query, scope) => {
+        harness.simulated.unavailable = query.text === "a later change"
+        return read.search(query, scope)
       },
-    }
-    const run = await harness.review(input, gateway as any)
+    })
+    const steps = [plan(), calling(["search", { seeds: ["S1"], input: { text: "a later change" } }]), says("stands")]
+    const run = await harness.review(input, steps, { read: failsOnce })
     expect(run.result.disposition).toMatchObject({ decision: "recheck", reason: expect.stringContaining("could not be answered") })
   })
 
