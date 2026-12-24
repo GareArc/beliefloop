@@ -28,7 +28,8 @@ export type DatabaseReadiness = {
 export function openDatabase(url: string, callLimitMs = CALL_LIMIT_MS): Database {
   // PostgreSQL needs the limit too. It may not learn that the client gave up, and would keep the locks.
   const connection = { transaction_timeout: callLimitMs }
-  const open = () => new SQL(url, { max: POOL_SIZE, connectionTimeout: CONNECT_TIMEOUT_SECONDS, connection })
+  const open = (onLost: () => void) =>
+    new SQL(url, { max: POOL_SIZE, connectionTimeout: CONNECT_TIMEOUT_SECONDS, connection, onclose: onLost })
   const slots = createConnectionSlots(open, POOL_SIZE, callLimitMs)
   return {
     db: drizzle({ client: slots.client }),

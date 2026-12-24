@@ -75,6 +75,28 @@ test.each<[string, RegExp, (database: Database) => Promise<unknown>]>([
   await empty.drop()
 }, 20_000)
 
+// What a restart of PostgreSQL does. Bun 1.3.11 counts a connection that was lost during a call as less busy than idle
+// once it is back, and would send it two calls at once. One then hangs or gets the rows of the other.
+test.each([Cut.Request, Cut.Answer])("after connections are lost (%s), calls at once never share a connection", async cut => {
+  const empty = await createEmptyDatabase()
+  const proxy = await startProxy(empty.url)
+  const database = openDatabase(proxy.url)
+  const together = () =>
+    Array.from({ length: POOL_SIZE }, async () => {
+      const [row] = await database.db.execute<{ pid: number }>(sql`select pg_backend_pid() as pid, pg_sleep(0.1)`)
+      return row!.pid
+    })
+  proxy.break(cut, /pg_backend_pid/)
+  const lost = await Promise.allSettled(together())
+  expect(lost.every(({ status }) => status === "rejected")).toBe(true)
+
+  proxy.repair()
+  expect(new Set(await Promise.all(together())).size).toBe(POOL_SIZE)
+  await database.close()
+  proxy.stop()
+  await empty.drop()
+})
+
 // SIMULATED driver, because a late answer cannot be timed with a real one.
 test("a late answer frees no second slot, and only the first late call replaces the client", async () => {
   const closed: number[] = []
