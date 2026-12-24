@@ -1,0 +1,3 @@
+# Gate 3 reserves part of this directory (issue #34), so ripgrep, fd and editors skip it. Git, tests and scripts do not
+# read this file. Before you search here on purpose, read evals/joint/README.md.
+*

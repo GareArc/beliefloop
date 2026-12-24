@@ -1,0 +1,1434 @@
+{
+  "note": "Generated once by the real Providers from the synthetic publishing-defaults inputs. Do not regenerate it between comparisons.",
+  "captures": [
+    {
+      "fixture": "S-03",
+      "source": {
+        "id": "source-ingest-text-12a1cd6e197344dfc38a6fb2",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:bc707ec2710611e315fcc25e2bac363f5b9a5b709e066274c5fb2ebc87b124d3",
+        "captured_at": "2026-12-21T21:02:33.041Z",
+        "origin": {
+          "location": "platform-docs/shared-publishing-service.md",
+          "version": "2025-11"
+        },
+        "coverage": "The complete overview page."
+      },
+      "text": "# Shared publishing service\n\nThe Community and Enterprise editions both publish documents through this service.\nCallers pass a visibility of `public` or `restricted`.\nThe service rejects a request that has no visibility. It does not choose one.\n"
+    },
+    {
+      "fixture": "S-01",
+      "source": {
+        "id": "source-ingest-text-8d8870561da9405daf9644d9",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:af20c3e177f6486dc9e43eaf2af56c4b4f371627303dd94c92f64775c55a95a1",
+        "captured_at": "2026-12-21T21:02:37.823Z",
+        "origin": {
+          "location": "community-edition/src/publishing/create-publication.ts",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-02",
+      "source": {
+        "id": "source-ingest-text-0ad9586218ea015b49361d7e",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:48fb5f3a216df733b1b18c43eb127bc7d4d8284d2504b5952681e00a02666076",
+        "captured_at": "2026-12-21T21:02:45.997Z",
+        "origin": {
+          "location": "enterprise-edition/src/publishing/create-publication.ts",
+          "version": "ee-90bc"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"restricted\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-07",
+      "source": {
+        "id": "source-ingest-text-fd971f33f740e7b78daef059",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:c5b659c9a2bd534cdde80d662d9157edb57e38946458ab84b94b262241887239",
+        "captured_at": "2026-12-21T21:02:57.742Z",
+        "origin": {
+          "location": "community-edition/docs/workspaces.md",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The section about creating workspaces."
+      },
+      "text": "## Creating a workspace\n\nAny signed-in member can create a workspace. No approval is needed.\n"
+    },
+    {
+      "fixture": "S-05",
+      "source": {
+        "id": "source-ingest-pr-15994d753cbb452169ab7344",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:82009b2d10cbe5dc64c2b98ed57c83326806e8348f9c1416e6282ead51a786b6",
+        "captured_at": "2026-12-21T21:03:00.657Z",
+        "origin": {
+          "location": "enterprise-edition/pull/224",
+          "version": "ee-d513"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts\n@@ -0,0 +1,7 @@\n+export async function runScheduledPublication(job: PublicationJob) {\n+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-06",
+      "source": {
+        "id": "source-ingest-pr-07bf9c94ec39931212084c84",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:8c5db6775738991d75a3f8ca12b4317b144133bf60405ef1f6aa59f7b160cff6",
+        "captured_at": "2026-12-21T21:03:09.889Z",
+        "origin": {
+          "location": "community-edition/pull/611",
+          "version": "ce-77e0"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/drafts/share-preview.ts\n@@ -0,0 +1,7 @@\n+export async function createDraftPreview(draft: Draft, member: Member) {\n+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-08",
+      "source": {
+        "id": "source-ingest-pr-c3ef1ebcf79606dd56f4c31a",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:ad59ffc42b091178f5e837d832ac73073007a7cf87c66c9bb8bc013455161afa",
+        "captured_at": "2026-12-21T21:03:23.865Z",
+        "origin": {
+          "location": "community-edition/pull/619",
+          "version": "ce-81aa"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/workspaces/create-workspace.ts b/src/workspaces/create-workspace.ts\n--- a/src/workspaces/create-workspace.ts\n+++ b/src/workspaces/create-workspace.ts\n@@ -1,3 +1,6 @@\n export async function createWorkspace(input: WorkspaceInput, member: Member) {\n+  if (!member.isAdministrator) {\n+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })\n+  }\n   return workspaces.create(input, member.id)\n }\n"
+    },
+    {
+      "fixture": "S-04",
+      "source": {
+        "id": "source-ingest-pr-471b5450208c79704c34dc19",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:86b2e118e4a534b54e0a65f7c5c284392e1728f4707020147c167e9554852d46",
+        "captured_at": "2026-12-21T21:03:37.426Z",
+        "origin": {
+          "location": "enterprise-edition/pull/218",
+          "version": "ee-c07d"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/import/bulk-publish.ts b/src/import/bulk-publish.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/import/bulk-publish.ts\n@@ -0,0 +1,9 @@\n+export async function publishImportedDocuments(documents: ImportedDocument[], member: Member) {\n+  for (const document of documents) {\n+    await publishing.publish({\n+      documentId: document.id,\n+      publishedBy: member.id,\n+      visibility: document.visibility ?? \"restricted\",\n+    })\n+  }\n+}\n"
+    },
+    {
+      "fixture": "human",
+      "source": {
+        "id": "source-human-joint-enterprise-restricted",
+        "media_type": "text/plain",
+        "content_hash": "sha256:47baf1cfee1a65ce45b9a27d0988ea5b697848aad3f1f0ed5c12f6e9241b999d",
+        "captured_at": "2026-12-21T21:03:48.615Z",
+        "origin": {
+          "location": "human-signal/joint-enterprise-restricted"
+        },
+        "coverage": "The complete conversation supplied with the statement in submission joint-enterprise-restricted: 1 turn in order, the final one by human/product-owner."
+      },
+      "text": "Submission: joint-enterprise-restricted\nAuthor: human/product-owner\nConversation: 1 turn in order. The final turn is the statement of this submission.\nTurn 1 of 1, by human/product-owner, the statement of this submission:\n> In the Enterprise edition, regular publishing must be restricted by default.\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Community and Enterprise editions",
+      "aspect": "document publishing",
+      "claim": "The Community and Enterprise editions both publish documents through the Shared publishing service.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish edition-specific publishing behavior beyond this statement.",
+      "reason": "The line directly states that both editions publish documents through the service.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L3",
+          "cited": "The Community and Enterprise editions both publish documents through this service."
+        }
+      ]
+    },
+    {
+      "ref": "B-1595a54a-02b1-4997-a4d3-66ac120f424b@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Callers to the Shared publishing service",
+      "aspect": "visibility value",
+      "claim": "Callers pass a visibility of `public` or `restricted`.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish which callers exist or how the visibility is supplied.",
+      "reason": "The line directly states the visibility values callers pass.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L4",
+          "cited": "Callers pass a visibility of `public` or `restricted`."
+        }
+      ]
+    },
+    {
+      "ref": "B-c139d251-b04e-475d-99d5-63df4dd0299f@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Shared publishing service",
+      "aspect": "requests with no visibility",
+      "claim": "The Shared publishing service rejects a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish the rejection response or handling of other request conditions.",
+      "reason": "The line directly states that a request with no visibility is rejected.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-3e5f1bd8-4fe0-41fe-9437-d9c75b3a631e@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Shared publishing service",
+      "aspect": "default visibility",
+      "claim": "The Shared publishing service does not choose a visibility for a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish any fallback behavior.",
+      "reason": "The line directly states that the service does not choose a visibility.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-4cc456ed-82f2-4ec9-84e7-68603093a8e9@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication function",
+      "aspect": "signature",
+      "claim": "The createPublication function is an async function that accepts input of type PublicationInput and member of type Member.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The function declaration directly states its async modifier and parameter types.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-298e491a-a035-46a4-8019-bba3efdb625e@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication function",
+      "aspect": "return behavior",
+      "claim": "The createPublication function returns the value produced by calling publishing.publish with an object literal.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The return statement directly calls publishing.publish with an object literal.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L6",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\",\n  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-d4aa1799-eb03-447a-84cf-45f6d2f1b78e@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "documentId option",
+      "claim": "In the object passed by createPublication to publishing.publish, documentId is set to input.documentId.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The call object directly assigns documentId from input.documentId.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L3",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-e2f77be4-563d-4cd7-b313-3083bfc587ab@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "publishedBy option",
+      "claim": "In the object passed by createPublication to publishing.publish, publishedBy is set to member.id.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The call object directly assigns publishedBy from member.id.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L4",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-8e4a710b-933d-403b-b930-4a57c772a505@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "visibility option",
+      "claim": "In the object passed by createPublication to publishing.publish, visibility is set to input.visibility when input.visibility is not null or undefined, and to the string \"public\" when input.visibility is null or undefined.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The nullish coalescing expression directly specifies the fallback to \"public\" only for null or undefined input.visibility.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L5",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-f318603b-2198-4fa7-b56d-81756b388ea2@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in enterprise-edition/src/publishing/create-publication.ts",
+      "aspect": "export and signature",
+      "claim": "createPublication is an exported async function whose parameters are input: PublicationInput and member: Member.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The declaration line directly shows the export, async keyword, function name, and parameter list.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-0e92de89-b311-4578-8c89-7f3c411d3557@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in enterprise-edition/src/publishing/create-publication.ts",
+      "aspect": "return behavior",
+      "claim": "createPublication returns the result of calling publishing.publish with a single object argument.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The return statement directly calls publishing.publish with one object literal argument.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L2-L6",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"restricted\",\n  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-04e9bf51-5359-4832-bc05-4ace79064bdc@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the documentId field passed by createPublication to publishing.publish",
+      "aspect": "argument value",
+      "claim": "createPublication passes input.documentId as the documentId field in the object given to publishing.publish.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The object literal line directly assigns input.documentId to documentId.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L3",
+          "cited": "    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-b37b59eb-6768-48c1-99bc-810e2a0f1f94@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the publishedBy field passed by createPublication to publishing.publish",
+      "aspect": "argument value",
+      "claim": "createPublication passes member.id as the publishedBy field in the object given to publishing.publish.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The object literal line directly assigns member.id to publishedBy.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L4",
+          "cited": "    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-14da342d-c88d-4a81-9a31-adc305b9473f@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the visibility field passed by createPublication to publishing.publish",
+      "aspect": "value and fallback rule",
+      "claim": "createPublication computes the visibility field with the nullish-coalescing expression input.visibility ?? \"restricted\", using input.visibility unless it is null or undefined, in which case it uses the string literal \"restricted\".",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The line directly shows the visibility field using input.visibility with the ?? \"restricted\" fallback.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L5",
+          "cited": "    visibility: input.visibility ?? \"restricted\","
+        }
+      ]
+    },
+    {
+      "ref": "B-0547dc36-4059-4067-b7ba-65b43c980540@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Signed-in members",
+      "aspect": "workspace creation eligibility",
+      "claim": "Any signed-in member can create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at ce-4a1f, section 'Creating a workspace'; this rests only on the captured lines and does not state any other eligibility restrictions or additional process details.",
+      "reason": "L3 directly states who is allowed to create a workspace.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-983f2410-d458-415a-852e-0aae81099a16@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Workspace creation",
+      "aspect": "approval requirement",
+      "claim": "No approval is needed to create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at ce-4a1f, section 'Creating a workspace'; this rests only on the captured lines and does not state any approval process or other requirements.",
+      "reason": "L3 directly states that approval is not required.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-a9698735-2fc7-4dd7-a961-8270fc109021@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/schedule/publish-job.ts as a new file.",
+      "scope": "enterprise-edition/pull/224 at ee-d513; based only on the captured diff for this file; repository state outside the diff is unknown.",
+      "reason": "The diff header identifies the path and the new-file mode with /dev/null as the old file.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-6a305a06-ee8c-4e5c-a712-2fa9f38dd183@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "function declaration",
+      "claim": "The new file src/schedule/publish-job.ts exports an async function named runScheduledPublication that takes a parameter named job of type PublicationJob.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts; based only on the captured added lines; the surrounding module and callers are unknown.",
+      "reason": "The added declaration line shows the export, async modifier, function name, and typed parameter.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L6",
+          "cited": "+export async function runScheduledPublication(job: PublicationJob) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-bfb6be6c-8ef5-4049-91be-77e92376d374@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "publishing call and awaiting",
+      "claim": "Inside runScheduledPublication, the function invokes publishing.publish and awaits the returned promise.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts lines L7-L11; based only on the captured added lines; the implementation of publishing.publish is unknown.",
+      "reason": "The added code uses await directly on the publishing.publish call with an object argument.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L7-L11",
+          "cited": "+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-4be09618-bec2-4e45-8851-424af19b6345@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "documentId argument",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its documentId property to job.documentId.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L8; based only on the captured added lines; the source of job and the handling of publish are unknown.",
+      "reason": "The added object literal maps documentId directly from job.documentId.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L8",
+          "cited": "+    documentId: job.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-f0c10e68-0b35-4673-8e85-7d758b041934@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "publishedBy argument",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its publishedBy property to job.requestedBy.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L9; based only on the captured added lines; the source of job and the handling of publish are unknown.",
+      "reason": "The added object literal maps publishedBy directly from job.requestedBy.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L9",
+          "cited": "+    publishedBy: job.requestedBy,"
+        }
+      ]
+    },
+    {
+      "ref": "B-e6440fd1-8ac0-4147-90b0-ba3ec7d06adc@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "visibility default",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its visibility property to job.visibility unless job.visibility is null or undefined, in which case it sets visibility to the string \"public\".",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L10; based only on the captured added lines; the values job.visibility may receive are unknown.",
+      "reason": "The added nullish-coalescing expression supplies \"public\" only when job.visibility is null or undefined.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L10",
+          "cited": "+    visibility: job.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-92deaa66-c983-4838-9187-f4ee59753225@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The file src/drafts/share-preview.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/drafts/share-preview.ts as a new file.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, captured complete diff of src/drafts/share-preview.ts; other files and code are unknown.",
+      "reason": "The diff header and /dev/null source mark src/drafts/share-preview.ts as a newly added file.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/drafts/share-preview.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-0b249e9d-d825-4b55-8afd-ecf6ddbc83d3@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The file src/drafts/share-preview.ts",
+      "aspect": "exported function definition",
+      "claim": "The file src/drafts/share-preview.ts defines an exported function named createDraftPreview.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and other code is unknown.",
+      "reason": "The declaration starts with export and names the function createDraftPreview.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-2670b4ba-171f-421e-9fb0-e41f62817388@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "function modifier",
+      "claim": "The createDraftPreview function in src/drafts/share-preview.ts is declared as an async function.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and runtime behavior beyond this declaration is unknown.",
+      "reason": "The function declaration includes the async keyword.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-eba219a6-6c20-45db-a806-3e4dd49995e5@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "parameter signature",
+      "claim": "The createDraftPreview function accepts a parameter named draft with the TypeScript type Draft.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and callers are unknown.",
+      "reason": "The parameter list declares draft with the type Draft.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-82b6f6ac-bce3-4683-8d29-5e9fb27f029b@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "parameter signature",
+      "claim": "The createDraftPreview function accepts a parameter named member with the TypeScript type Member.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and callers are unknown.",
+      "reason": "The parameter list declares member with the type Member.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-9f35dffc-ae6a-4cfa-a338-c735b4cc440d@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "return behavior",
+      "claim": "The createDraftPreview function returns the result of calling previews.create.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-11; the claim rests only on the captured diff, and the definition or behavior of previews.create is unknown.",
+      "reason": "The function body uses a return statement whose expression begins with previews.create and closes the call and object on line 11.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7",
+          "cited": "+  return previews.create({"
+        },
+        {
+          "fixture": "S-06",
+          "locator": "L11",
+          "cited": "+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-7f81b512-ba3c-4d9b-85d2-bf2fab0b4c32@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "draftId argument",
+      "claim": "The call to previews.create passes an object whose draftId property is set to draft.id.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-8; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the draftId property assigned draft.id.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L8",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-80505b6b-36d4-47f8-afe2-2dbd1b42a844@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "createdBy argument",
+      "claim": "The call to previews.create passes an object whose createdBy property is set to member.id.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-9; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the createdBy property assigned member.id.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L9",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-543d04fb-4f37-4cda-a149-3fdba2272a1d@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "audience argument",
+      "claim": "The call to previews.create passes an object whose audience property is set to the string \"invited-reviewers\".",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-10; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the audience property assigned the string \"invited-reviewers\".",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L10",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\","
+        }
+      ]
+    },
+    {
+      "ref": "B-3cab734b-1d69-491a-89a7-4b353dde0c0d@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "function signature",
+      "claim": "In src/workspaces/create-workspace.ts, createWorkspace is declared as an exported async function accepting input of type WorkspaceInput and member of type Member.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The rest of the file and the implementations of the called functions are unknown.",
+      "reason": "The unchanged context line directly shows the exported async function signature.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L5",
+          "cited": " export async function createWorkspace(input: WorkspaceInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-409a5728-f9d7-4219-b36e-d3a3bbc63f30@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "administrator guard behavior",
+      "claim": "The change adds a guard to createWorkspace such that when `!member.isAdministrator` is true, createWorkspace returns `approvals.request({ kind: \"workspace\", input, requestedBy: member.id })`.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The implementation and behavior of approvals.request are unknown.",
+      "reason": "The added lines show the negated administrator check and the conditional return of the approvals.request call with those arguments.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        },
+        {
+          "fixture": "S-08",
+          "locator": "L7",
+          "cited": "+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })"
+        }
+      ]
+    },
+    {
+      "ref": "B-3ef6951f-f06a-4c81-89b5-d94bc690c3c1@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "non-guard execution path",
+      "claim": "After the change, when `member.isAdministrator` is truthy and the added guard is not entered, createWorkspace returns `workspaces.create(input, member.id)`.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The implementation and behavior of workspaces.create and code outside the hunk are unknown.",
+      "reason": "The guard only returns when the negated check is true, so the following existing return line remains the path when the guard condition is false.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        },
+        {
+          "fixture": "S-08",
+          "locator": "L9",
+          "cited": "   return workspaces.create(input, member.id)"
+        }
+      ]
+    },
+    {
+      "ref": "B-3f355219-40cf-47e7-85ba-5fbc9dfc18f2@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/import/bulk-publish.ts",
+      "aspect": "file creation",
+      "claim": "The diff creates src/import/bulk-publish.ts as a new file.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The diff header names the file and shows new file mode 100644 with /dev/null as the old path.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/import/bulk-publish.ts b/src/import/bulk-publish.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/import/bulk-publish.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-3483c880-b9ae-41f6-8a33-903730ca0279@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishImportedDocuments",
+      "aspect": "function definition",
+      "claim": "src/import/bulk-publish.ts defines and exports an async function named publishImportedDocuments that takes documents: ImportedDocument[] and member: Member.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The added line declares an exported async function with those parameter names and types.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L6",
+          "cited": "+export async function publishImportedDocuments(documents: ImportedDocument[], member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-8ab15011-18d8-43ab-86a2-1774eb19c3d5@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishImportedDocuments",
+      "aspect": "iteration",
+      "claim": "publishImportedDocuments uses a for...of loop to iterate over the documents array, binding each element to document.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The added for...of statement iterates over documents with document as the loop binding.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L7",
+          "cited": "+  for (const document of documents) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-450c9bdd-7962-43ed-ad4c-3828b1be4745@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishImportedDocuments",
+      "aspect": "call sequencing",
+      "claim": "Inside its for...of loop, publishImportedDocuments awaits publishing.publish for each document, so each call is awaited before the next loop iteration proceeds.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The await is directly inside the loop body, and the loop closes after the publish call, making each iteration wait for its call.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L7-L8",
+          "cited": "+  for (const document of documents) {\n+    await publishing.publish({"
+        },
+        {
+          "fixture": "S-04",
+          "locator": "L13-L14",
+          "cited": "+  }\n+}"
+        }
+      ]
+    },
+    {
+      "ref": "B-a8c0d9f9-d197-45a8-97ed-75145e90bf13@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the publishing.publish call in publishImportedDocuments",
+      "aspect": "documentId argument",
+      "claim": "The publishing.publish call in publishImportedDocuments passes documentId set to document.id.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The object passed to publishing.publish sets documentId to document.id.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L9",
+          "cited": "+      documentId: document.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-7f47f6ad-a00d-41dd-9a9c-cb0cd1a182d6@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the publishing.publish call in publishImportedDocuments",
+      "aspect": "publishedBy argument",
+      "claim": "The publishing.publish call in publishImportedDocuments passes publishedBy set to member.id.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The object passed to publishing.publish sets publishedBy to member.id.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L10",
+          "cited": "+      publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-58534a15-6669-4875-813f-5862eb6469a4@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the publishing.publish call in publishImportedDocuments",
+      "aspect": "visibility argument",
+      "claim": "The publishing.publish call sets visibility to document.visibility when document.visibility is not null or undefined, and falls back to the string \"restricted\" when document.visibility is null or undefined.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, function publishImportedDocuments in src/import/bulk-publish.ts; based only on the complete captured diff of this file; other code and runtime behavior are unknown.",
+      "reason": "The nullish coalescing expression uses document.visibility unless it is null or undefined, in which case it uses \"restricted\".",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L11",
+          "cited": "+      visibility: document.visibility ?? \"restricted\","
+        }
+      ]
+    },
+    {
+      "ref": "B-b3f65579-8ce1-4b35-9e70-bf5659483c8f@1",
+      "fixture": "human",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Regular publishing in the Enterprise edition",
+      "aspect": "Default restriction",
+      "claim": "In the Enterprise edition, regular publishing must be restricted by default.",
+      "scope": "Stated by human/product-owner in submission joint-enterprise-restricted; applies to regular publishing in the Enterprise edition; rests only on the captured single-turn conversation, which states nothing further about other editions, exceptions, or how the restriction is implemented.",
+      "reason": "The final turn directly states the default restriction on regular publishing in the Enterprise edition.",
+      "evidence": [
+        {
+          "fixture": "human",
+          "locator": "L5",
+          "cited": "> In the Enterprise edition, regular publishing must be restricted by default."
+        }
+      ]
+    }
+  ],
+  "canonicalWatermark": 9,
+  "projection": {
+    "report": {
+      "index": "vs-5716a092729be0f2-6ea4ac75",
+      "checkpoint": 9,
+      "applied": 0,
+      "rebuilt": true,
+      "activated": true
+    },
+    "ms": 2700.7,
+    "progress": [
+      {
+        "projection": "memory.hybrid",
+        "checkpoint": 9,
+        "status": "ready"
+      },
+      {
+        "projection": "memory.cluster",
+        "checkpoint": 0,
+        "status": "not_ready"
+      }
+    ],
+    "space": {
+      "backend": "transformers.js/q8",
+      "model": "Xenova/multilingual-e5-small",
+      "modelRevision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+      "dimensions": 384,
+      "pooling": "mean",
+      "normalized": true,
+      "preprocessing": "prefix \"query: \", cut at 512 tokens"
+    }
+  },
+  "deliveries": [
+    {
+      "fixture": "S-03",
+      "status": "admitted",
+      "beliefs": 4,
+      "ms": 4804.9,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1316,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1152,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1224,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 589,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2540,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-01",
+      "status": "admitted",
+      "beliefs": 5,
+      "ms": 8165.7,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1335,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1152,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 2326,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1387,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 3661,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-02",
+      "status": "admitted",
+      "beliefs": 5,
+      "ms": 11733.7,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1334,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1152,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3281,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2365,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4615,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-07",
+      "status": "admitted",
+      "beliefs": 2,
+      "ms": 2905.1,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1284,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1150,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 785,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 557,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2069,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-05",
+      "status": "admitted",
+      "beliefs": 6,
+      "ms": 9214.1,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1462,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 2631,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1491,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4093,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-06",
+      "status": "admitted",
+      "beliefs": 9,
+      "ms": 13966.5,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1462,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 4147,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2410,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 5609,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-08",
+      "status": "admitted",
+      "beliefs": 3,
+      "ms": 13544.5,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1468,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3366,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2665,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4834,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "S-04",
+      "status": "admitted",
+      "beliefs": 7,
+      "ms": 11183.2,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1487,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1280,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3268,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1918,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4755,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "human",
+      "status": "admitted",
+      "beliefs": 1,
+      "ms": 1732,
+      "calls": [
+        {
+          "profile": "standard",
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1593,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 353,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 171,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1946,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

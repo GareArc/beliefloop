@@ -1,0 +1,112 @@
+{
+  "note": "Written after the corpus was frozen and before any retrieval ran on it.",
+  "seeds": {
+    "B-58534a15-6669-4875-813f-5862eb6469a4@1": {
+      "topic": "visibility default",
+      "direct": [
+        "B-1595a54a-02b1-4997-a4d3-66ac120f424b@1",
+        "B-c139d251-b04e-475d-99d5-63df4dd0299f@1",
+        "B-3e5f1bd8-4fe0-41fe-9437-d9c75b3a631e@1",
+        "B-14da342d-c88d-4a81-9a31-adc305b9473f@1"
+      ],
+      "useful": [
+        "B-e6440fd1-8ac0-4147-90b0-ba3ec7d06adc@1",
+        "B-8e4a710b-933d-403b-b930-4a57c772a505@1"
+      ],
+      "scoped": [
+        "B-b3f65579-8ce1-4b35-9e70-bf5659483c8f@1"
+      ],
+      "misleading": []
+    },
+    "B-7f47f6ad-a00d-41dd-9a9c-cb0cd1a182d6@1": {
+      "topic": "publishedBy argument",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1"
+      ],
+      "useful": [
+        "B-e2f77be4-563d-4cd7-b313-3083bfc587ab@1",
+        "B-b37b59eb-6768-48c1-99bc-810e2a0f1f94@1",
+        "B-f0c10e68-0b35-4673-8e85-7d758b041934@1"
+      ],
+      "scoped": [],
+      "misleading": [
+        "B-80505b6b-36d4-47f8-afe2-2dbd1b42a844@1",
+        "B-409a5728-f9d7-4219-b36e-d3a3bbc63f30@1"
+      ]
+    },
+    "B-a8c0d9f9-d197-45a8-97ed-75145e90bf13@1": {
+      "topic": "documentId argument",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1"
+      ],
+      "useful": [
+        "B-d4aa1799-eb03-447a-84cf-45f6d2f1b78e@1",
+        "B-04e9bf51-5359-4832-bc05-4ace79064bdc@1",
+        "B-4be09618-bec2-4e45-8851-424af19b6345@1"
+      ],
+      "scoped": [],
+      "misleading": [
+        "B-7f81b512-ba3c-4d9b-85d2-bf2fab0b4c32@1"
+      ]
+    },
+    "B-450c9bdd-7962-43ed-ad4c-3828b1be4745@1": {
+      "topic": "awaited call per item",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1",
+        "B-c139d251-b04e-475d-99d5-63df4dd0299f@1"
+      ],
+      "useful": [
+        "B-bfb6be6c-8ef5-4049-91be-77e92376d374@1",
+        "B-298e491a-a035-46a4-8019-bba3efdb625e@1",
+        "B-0e92de89-b311-4578-8c89-7f3c411d3557@1"
+      ],
+      "scoped": [],
+      "misleading": []
+    },
+    "B-8ab15011-18d8-43ab-86a2-1774eb19c3d5@1": {
+      "topic": "iteration",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1"
+      ],
+      "useful": [
+        "B-bfb6be6c-8ef5-4049-91be-77e92376d374@1",
+        "B-298e491a-a035-46a4-8019-bba3efdb625e@1",
+        "B-0e92de89-b311-4578-8c89-7f3c411d3557@1"
+      ],
+      "scoped": [],
+      "misleading": []
+    },
+    "B-3483c880-b9ae-41f6-8a33-903730ca0279@1": {
+      "topic": "function signature",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1"
+      ],
+      "useful": [
+        "B-4cc456ed-82f2-4ec9-84e7-68603093a8e9@1",
+        "B-f318603b-2198-4fa7-b56d-81756b388ea2@1",
+        "B-6a305a06-ee8c-4e5c-a712-2fa9f38dd183@1"
+      ],
+      "scoped": [],
+      "misleading": [
+        "B-0b249e9d-d825-4b55-8afd-ecf6ddbc83d3@1",
+        "B-2670b4ba-171f-421e-9fb0-e41f62817388@1",
+        "B-eba219a6-6c20-45db-a806-3e4dd49995e5@1",
+        "B-82b6f6ac-bce3-4683-8d29-5e9fb27f029b@1",
+        "B-3cab734b-1d69-491a-89a7-4b353dde0c0d@1"
+      ]
+    },
+    "B-3f355219-40cf-47e7-85ba-5fbc9dfc18f2@1": {
+      "topic": "file creation (structural)",
+      "direct": [
+        "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1"
+      ],
+      "useful": [
+        "B-a9698735-2fc7-4dd7-a961-8270fc109021@1"
+      ],
+      "scoped": [],
+      "misleading": [
+        "B-92deaa66-c983-4838-9187-f4ee59753225@1"
+      ]
+    }
+  }
+}

@@ -303,3 +303,40 @@ test("an outage of the Commit Feed fails the sync and never rebuilds", async () 
   expect((await down.sync.catchUp().catch(error => error)).code).toBe(OperationErrorCode.Unavailable)
   expect(await store.indexes()).toEqual([index!])
 })
+
+// "Who creates the Memory database" in docs/architecture.md.
+test("a role without CREATEDB cannot create the Memory database, says so without falling back to Core, and can use a prepared one", async () => {
+  const role = `limited_${crypto.randomUUID().replaceAll("-", "")}`
+  await administer(`create role ${role} login password 'limited' nosuperuser nocreatedb`)
+  cleanups.push(() => administer(`drop role ${role}`))
+  const core = await createEmptyDatabase()
+  cleanups.push(() => core.drop())
+  const memoryUrl = new URL(memoryUrlOf(core.url))
+  const adminUrl = memoryUrl.href
+  memoryUrl.username = role
+  memoryUrl.password = "limited"
+  const config = { databaseUrl: core.url, memoryDatabaseUrl: memoryUrl.href, host: "127.0.0.1", port: 0 }
+  const start = async () => {
+    const logged: string[] = []
+    const app = await compose(config, { log: (event, data) => void logged.push(JSON.stringify([event, data])), encoder: encoderA() })
+    return { app, logged: logged.join("\n") }
+  }
+
+  const without = await start()
+  expect(without.logged).toContain("memory_unavailable")
+  expect(without.logged).toContain("42501")
+  expect(without.logged).not.toContain(memoryUrl.password)
+  expect(await without.app.readiness()).toMatchObject({ ready: false, core: { ready: true }, memory: { ready: false } })
+  await observe(without.app.core, "kept", { claim: "Exports run nightly" })
+  await without.app.close()
+  expect(await tablesOf(core.url)).toEqual(CORE_TABLES)
+
+  // What an administrator prepares: the database and its extensions. The application does the rest.
+  await administer(`create database ${memoryUrl.pathname.slice(1)} owner ${role}`)
+  for (const extension of ["vector", "pg_trgm"]) await query(adminUrl, `create extension ${extension}`)
+  const prepared = await start()
+  cleanups.push(() => prepared.app.close())
+  expect(prepared.logged).not.toContain("memory_")
+  expect(await prepared.app.readiness()).toMatchObject({ ready: true, memory: { ready: true, migrated: true } })
+  expect(await prepared.app.memory.sync.catchUp()).toMatchObject({ checkpoint: 1, activated: true })
+})

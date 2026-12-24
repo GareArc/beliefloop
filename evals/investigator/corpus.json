@@ -1,0 +1,2969 @@
+{
+  "note": "Generated once by the real Providers. The S- captures come from evals/joint/corpora/3b2dcee without the held-out ones. Do not regenerate it between comparisons: the labels name its Beliefs by position.",
+  "captures": [
+    {
+      "fixture": "S-03",
+      "source": {
+        "id": "source-ingest-text-12a1cd6e197344dfc38a6fb2",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:bc707ec2710611e315fcc25e2bac363f5b9a5b709e066274c5fb2ebc87b124d3",
+        "captured_at": "2026-12-21T21:02:33.041Z",
+        "origin": {
+          "location": "platform-docs/shared-publishing-service.md",
+          "version": "2025-11"
+        },
+        "coverage": "The complete overview page."
+      },
+      "text": "# Shared publishing service\n\nThe Community and Enterprise editions both publish documents through this service.\nCallers pass a visibility of `public` or `restricted`.\nThe service rejects a request that has no visibility. It does not choose one.\n"
+    },
+    {
+      "fixture": "S-01",
+      "source": {
+        "id": "source-ingest-text-8d8870561da9405daf9644d9",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:af20c3e177f6486dc9e43eaf2af56c4b4f371627303dd94c92f64775c55a95a1",
+        "captured_at": "2026-12-21T21:02:37.823Z",
+        "origin": {
+          "location": "community-edition/src/publishing/create-publication.ts",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-02",
+      "source": {
+        "id": "source-ingest-text-0ad9586218ea015b49361d7e",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:48fb5f3a216df733b1b18c43eb127bc7d4d8284d2504b5952681e00a02666076",
+        "captured_at": "2026-12-21T21:02:45.997Z",
+        "origin": {
+          "location": "enterprise-edition/src/publishing/create-publication.ts",
+          "version": "ee-90bc"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"restricted\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-07",
+      "source": {
+        "id": "source-ingest-text-fd971f33f740e7b78daef059",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:c5b659c9a2bd534cdde80d662d9157edb57e38946458ab84b94b262241887239",
+        "captured_at": "2026-12-21T21:02:57.742Z",
+        "origin": {
+          "location": "community-edition/docs/workspaces.md",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The section about creating workspaces."
+      },
+      "text": "## Creating a workspace\n\nAny signed-in member can create a workspace. No approval is needed.\n"
+    },
+    {
+      "fixture": "S-05",
+      "source": {
+        "id": "source-ingest-pr-15994d753cbb452169ab7344",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:82009b2d10cbe5dc64c2b98ed57c83326806e8348f9c1416e6282ead51a786b6",
+        "captured_at": "2026-12-21T21:03:00.657Z",
+        "origin": {
+          "location": "enterprise-edition/pull/224",
+          "version": "ee-d513"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts\n@@ -0,0 +1,7 @@\n+export async function runScheduledPublication(job: PublicationJob) {\n+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-06",
+      "source": {
+        "id": "source-ingest-pr-07bf9c94ec39931212084c84",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:8c5db6775738991d75a3f8ca12b4317b144133bf60405ef1f6aa59f7b160cff6",
+        "captured_at": "2026-12-21T21:03:09.889Z",
+        "origin": {
+          "location": "community-edition/pull/611",
+          "version": "ce-77e0"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/drafts/share-preview.ts\n@@ -0,0 +1,7 @@\n+export async function createDraftPreview(draft: Draft, member: Member) {\n+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-08",
+      "source": {
+        "id": "source-ingest-pr-c3ef1ebcf79606dd56f4c31a",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:ad59ffc42b091178f5e837d832ac73073007a7cf87c66c9bb8bc013455161afa",
+        "captured_at": "2026-12-21T21:03:23.865Z",
+        "origin": {
+          "location": "community-edition/pull/619",
+          "version": "ce-81aa"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/workspaces/create-workspace.ts b/src/workspaces/create-workspace.ts\n--- a/src/workspaces/create-workspace.ts\n+++ b/src/workspaces/create-workspace.ts\n@@ -1,3 +1,6 @@\n export async function createWorkspace(input: WorkspaceInput, member: Member) {\n+  if (!member.isAdministrator) {\n+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })\n+  }\n   return workspaces.create(input, member.id)\n }\n"
+    },
+    {
+      "fixture": "F-1",
+      "source": {
+        "id": "source-human-note-0411",
+        "media_type": "text/plain",
+        "content_hash": "sha256:40198c093db008014f505bfccca57b012093f38edcd1324ec780b7817701b186",
+        "captured_at": "2026-12-21T22:40:46.360Z",
+        "origin": {
+          "location": "human-signal/note-0411"
+        },
+        "coverage": "The complete conversation supplied with the statement in submission note-0411: 1 turn in order, the final one by human/product-owner."
+      },
+      "text": "Submission: note-0411\nAuthor: human/product-owner\nConversation: 1 turn in order. The final turn is the statement of this submission.\nTurn 1 of 1, by human/product-owner, the statement of this submission:\n> Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default.\n"
+    },
+    {
+      "fixture": "R-1",
+      "source": {
+        "id": "source-ingest-text-797b627231595502e5100aac",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:ec46dac81d1a5e2cbd57a7f742b8d8916be2c1dc796807da25164c84dbe4a5d8",
+        "captured_at": "2026-12-21T22:40:46.364Z",
+        "origin": {
+          "location": "tallow-handbook/refunds.md",
+          "version": "2026-01"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Refunds\n\nA refund goes back to the card or account that paid for the order.\nOne colleague can approve a refund of up to 200 crowns alone.\nA second colleague confirms every refund above 200 crowns.\n"
+    },
+    {
+      "fixture": "R-2",
+      "source": {
+        "id": "source-ingest-text-df7576b141b650ed37c6be2f",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:84d8d03fd31bd092436a97f4b8785c29fb08fa48577db7dd5efa2e57e5395952",
+        "captured_at": "2026-12-21T22:40:46.364Z",
+        "origin": {
+          "location": "tallow/src/web-desk/refund.ts",
+          "version": "tl-31c0"
+        },
+        "coverage": "The refundFromWebDesk function only."
+      },
+      "text": "export async function refundFromWebDesk(order: Order, amount: Crowns, colleague: Colleague) {\n  if (amount > 200) {\n    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n  }\n  return payments.refund(order.id, amount)\n}\n"
+    },
+    {
+      "fixture": "F-2",
+      "source": {
+        "id": "source-human-note-0427",
+        "media_type": "text/plain",
+        "content_hash": "sha256:342575f12a391ee6623e6a8ed5b2d6c46c5e804560f5413bf11e2824f8894baf",
+        "captured_at": "2026-12-21T22:40:46.361Z",
+        "origin": {
+          "location": "human-signal/note-0427"
+        },
+        "coverage": "The complete conversation supplied with the statement in submission note-0427: 1 turn in order, the final one by human/head-of-support."
+      },
+      "text": "Submission: note-0427\nAuthor: human/head-of-support\nConversation: 1 turn in order. The final turn is the statement of this submission.\nTurn 1 of 1, by human/head-of-support, the statement of this submission:\n> At the phone desk, one colleague can approve a refund of up to 500 crowns alone, because every call is recorded.\n"
+    },
+    {
+      "fixture": "R-3",
+      "source": {
+        "id": "source-ingest-pr-7f32a4e1e19473572689f631",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:33ffb85c9d5b62700c8e40878f6dd32326e79957fa2b38324cc2df73428f6a99",
+        "captured_at": "2026-12-21T22:40:49.805Z",
+        "origin": {
+          "location": "tallow/pull/87",
+          "version": "tl-6b12"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/phone-desk/refund.ts b/src/phone-desk/refund.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/phone-desk/refund.ts\n@@ -0,0 +1,6 @@\n+export async function refundFromPhoneDesk(order: Order, amount: Crowns, colleague: Colleague) {\n+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }\n+  return payments.refund(order.id, amount)\n+}\n"
+    },
+    {
+      "fixture": "R-4",
+      "source": {
+        "id": "source-ingest-pr-f612124e62b4c859cf880ea7",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:d497a8b6e7bd7e11cafb86ade10c6a20d95cd9239374f6acf48a4aa7050fb990",
+        "captured_at": "2026-12-21T22:40:50.181Z",
+        "origin": {
+          "location": "tallow/pull/93",
+          "version": "tl-7e08"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/market-stall/refund.ts b/src/market-stall/refund.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/market-stall/refund.ts\n@@ -0,0 +1,6 @@\n+export async function refundAtMarketStall(order: Order, amount: Crowns, colleague: Colleague) {\n+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }\n+  return payments.refund(order.id, amount)\n+}\n"
+    },
+    {
+      "fixture": "L-1",
+      "source": {
+        "id": "source-ingest-text-aa08092dea9e92eb42d4df7c",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:79813418509b095ef4fbd9691d3bc3c455b6d4ad25cdbeae427eaa480e0250a6",
+        "captured_at": "2026-12-21T22:40:53.407Z",
+        "origin": {
+          "location": "fernhill-library/guide/lending.md",
+          "version": "7"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Lending\n\nA book is lent for 21 days.\nA reader can have eight books at the same time.\nA reader can extend a loan once.\n"
+    },
+    {
+      "fixture": "L-2",
+      "source": {
+        "id": "source-ingest-text-c4578183a7d00a257a02b55e",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:c5572fb062d116f27cb4337d51c656ae001251ea19ce7e5040f7b06a27d4c600",
+        "captured_at": "2026-12-21T22:40:55.489Z",
+        "origin": {
+          "location": "fernhill-library/guide/lending.md",
+          "version": "8"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Lending\n\nA book is lent for 14 days.\nA reader can have eight books at the same time.\nA reader can extend a loan once.\n"
+    },
+    {
+      "fixture": "L-3",
+      "source": {
+        "id": "source-ingest-pr-7a5266afcaabe4b1806fc6b0",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:dcf30197b31f21e9752b8d55bf9f791d1205d15a6f12fa25186c15462568841c",
+        "captured_at": "2026-12-21T22:41:00.347Z",
+        "origin": {
+          "location": "fernhill-library/pull/41",
+          "version": "fl-20d9"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/loans/due-date.ts b/src/loans/due-date.ts\n--- a/src/loans/due-date.ts\n+++ b/src/loans/due-date.ts\n@@ -1,3 +1,5 @@\n+const LOAN_DAYS = 21\n+\n export function dueDateOf(loan: Loan): Date {\n-  return addDays(loan.startedOn, 21)\n+  return addDays(loan.startedOn, LOAN_DAYS)\n }\n"
+    },
+    {
+      "fixture": "T-1",
+      "source": {
+        "id": "source-ingest-text-946673718410554e84291e8f",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:cc353311c64416614832357175045ec5ff84ce684b47c97ca07805d38082748f",
+        "captured_at": "2026-12-21T22:41:02.594Z",
+        "origin": {
+          "location": "kestrel-storage/operations/cleanup-job.md",
+          "version": "3"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Clean-up job\n\nThe clean-up job runs every night at 02:00.\nThe clean-up job deletes door events older than 90 days.\nThe clean-up job deletes humidity readings older than 90 days.\nThe clean-up job deletes fan speed readings older than 90 days.\nThe clean-up job deletes power readings older than 90 days.\nThe clean-up job deletes vibration readings older than 90 days.\nThe clean-up job writes the number of deleted rows to the operations log.\nThe clean-up job moves the rows of the Norrby halls to the archive instead of deleting them.\n"
+    },
+    {
+      "fixture": "T-2",
+      "source": {
+        "id": "source-ingest-text-b1eadaee23c0876f88232872",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:b640cb2b271cc19459c01776d9537672046d77f291e005320decbbee3c85b341",
+        "captured_at": "2026-12-21T22:41:02.902Z",
+        "origin": {
+          "location": "kestrel-storage/agreements/food-inspectorate.md",
+          "version": "2025-09"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Food inspectorate\n\nOn request, Kestrel hands the inspectorate the complete temperature history of a hall.\nThe history that Kestrel hands over reaches back 24 months.\n"
+    },
+    {
+      "fixture": "T-3",
+      "source": {
+        "id": "source-ingest-pr-236e81cf188a6b93e78a34ac",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:15c4203bd04c53a74f4ef504886bd5362aec1c1d68c04fe65f2f1c1441c9cb17",
+        "captured_at": "2026-12-21T22:41:03.007Z",
+        "origin": {
+          "location": "kestrel-storage/pull/302",
+          "version": "ks-b7f4"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/cleanup/targets.ts b/src/cleanup/targets.ts\n--- a/src/cleanup/targets.ts\n+++ b/src/cleanup/targets.ts\n@@ -3,5 +3,6 @@\n   { table: \"humidity_readings\", olderThanDays: 90 },\n   { table: \"fan_speed_readings\", olderThanDays: 90 },\n   { table: \"power_readings\", olderThanDays: 90 },\n+  { table: \"hall_temperatures\", olderThanDays: 90 },\n   { table: \"vibration_readings\", olderThanDays: 90 },\n ]\n"
+    },
+    {
+      "fixture": "C-1",
+      "source": {
+        "id": "source-ingest-text-63b873899b3bb5ff4338c2d1",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:a4ec5fef555c28de96c83120763bcf9aff2221ddfc470c5f7112f80c268998ed",
+        "captured_at": "2026-12-21T22:41:07.670Z",
+        "origin": {
+          "location": "marlow-clinic/front-desk/arrivals.md",
+          "version": "5"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Arrivals\n\nThe front desk prints a card for every arrival.\nThe card shows the name of the holder.\nA contractor shows an order number before the front desk prints the card.\nThe holder gives the card back when leaving.\nThe front desk shreds the cards that were given back every evening.\n"
+    },
+    {
+      "fixture": "C-2",
+      "source": {
+        "id": "source-ingest-text-3c8968e2065a40f9905e46ac",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:2e8db299f06f816397aa6d0ca6bb881eefe836845506f467b3e3966f45a687df",
+        "captured_at": "2026-12-21T22:41:08.962Z",
+        "origin": {
+          "location": "marlow-clinic/building/doors.md",
+          "version": "2"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Doors\n\nGrey opens the entrance hall.\nAmber opens the entrance hall and the Lindgren corridor.\nGreen opens every door.\n"
+    },
+    {
+      "fixture": "C-3",
+      "source": {
+        "id": "source-ingest-text-51f3225ebde27417f6084f75",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:6f2f8dfb8b321b20a252918610912dfeb856e05f2f03e88bcfd8c465b6d092a3",
+        "captured_at": "2026-12-21T22:41:11.118Z",
+        "origin": {
+          "location": "marlow-clinic/pharmacy/vaccines.md",
+          "version": "4"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Vaccines\n\nThe vaccine fridges stand in the Lindgren corridor.\nNobody goes into the Lindgren corridor without cold-chain training.\n"
+    },
+    {
+      "fixture": "C-4",
+      "source": {
+        "id": "source-ingest-pr-82185c2947c3cd81fdd81fe9",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:5f64a6c176d1d300ffa767a785aa3e61a9807cf90d9599e4faef0ab46f325168",
+        "captured_at": "2026-12-21T22:41:11.619Z",
+        "origin": {
+          "location": "marlow-front-desk/pull/58",
+          "version": "mf-93ae"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/arrivals/card.ts b/src/arrivals/card.ts\n--- a/src/arrivals/card.ts\n+++ b/src/arrivals/card.ts\n@@ -1,3 +1,3 @@\n export function cardFor(arrival: Arrival): Card {\n-  return { holder: arrival.name, colour: \"grey\" }\n+  return { holder: arrival.name, colour: arrival.isContractor ? \"amber\" : \"grey\" }\n }\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-c1e467d0-249c-4553-b596-1c21d4ad6464@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Community and Enterprise editions",
+      "aspect": "document publishing",
+      "claim": "The Community and Enterprise editions both publish documents through the Shared publishing service.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish edition-specific publishing behavior beyond this statement.",
+      "reason": "The line directly states that both editions publish documents through the service.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L3",
+          "cited": "The Community and Enterprise editions both publish documents through this service."
+        }
+      ]
+    },
+    {
+      "ref": "B-1595a54a-02b1-4997-a4d3-66ac120f424b@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Callers to the Shared publishing service",
+      "aspect": "visibility value",
+      "claim": "Callers pass a visibility of `public` or `restricted`.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish which callers exist or how the visibility is supplied.",
+      "reason": "The line directly states the visibility values callers pass.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L4",
+          "cited": "Callers pass a visibility of `public` or `restricted`."
+        }
+      ]
+    },
+    {
+      "ref": "B-c139d251-b04e-475d-99d5-63df4dd0299f@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Shared publishing service",
+      "aspect": "requests with no visibility",
+      "claim": "The Shared publishing service rejects a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish the rejection response or handling of other request conditions.",
+      "reason": "The line directly states that a request with no visibility is rejected.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-3e5f1bd8-4fe0-41fe-9437-d9c75b3a631e@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Shared publishing service",
+      "aspect": "default visibility",
+      "claim": "The Shared publishing service does not choose a visibility for a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; the claim rests only on the captured overview and does not establish any fallback behavior.",
+      "reason": "The line directly states that the service does not choose a visibility.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-4cc456ed-82f2-4ec9-84e7-68603093a8e9@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication function",
+      "aspect": "signature",
+      "claim": "The createPublication function is an async function that accepts input of type PublicationInput and member of type Member.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The function declaration directly states its async modifier and parameter types.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-298e491a-a035-46a4-8019-bba3efdb625e@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication function",
+      "aspect": "return behavior",
+      "claim": "The createPublication function returns the value produced by calling publishing.publish with an object literal.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The return statement directly calls publishing.publish with an object literal.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L6",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\",\n  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-d4aa1799-eb03-447a-84cf-45f6d2f1b78e@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "documentId option",
+      "claim": "In the object passed by createPublication to publishing.publish, documentId is set to input.documentId.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The call object directly assigns documentId from input.documentId.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L3",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-e2f77be4-563d-4cd7-b313-3083bfc587ab@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "publishedBy option",
+      "claim": "In the object passed by createPublication to publishing.publish, publishedBy is set to member.id.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The call object directly assigns publishedBy from member.id.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L4",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-8e4a710b-933d-403b-b930-4a57c772a505@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in createPublication",
+      "aspect": "visibility option",
+      "claim": "In the object passed by createPublication to publishing.publish, visibility is set to input.visibility when input.visibility is not null or undefined, and to the string \"public\" when input.visibility is null or undefined.",
+      "scope": "community-edition/src/publishing/create-publication.ts, version ce-4a1f; scope limited to the captured createPublication function; this claim rests only on the captured coverage, and other publishing entry points remain unknown.",
+      "reason": "The nullish coalescing expression directly specifies the fallback to \"public\" only for null or undefined input.visibility.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2-L5",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-f318603b-2198-4fa7-b56d-81756b388ea2@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in enterprise-edition/src/publishing/create-publication.ts",
+      "aspect": "export and signature",
+      "claim": "createPublication is an exported async function whose parameters are input: PublicationInput and member: Member.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The declaration line directly shows the export, async keyword, function name, and parameter list.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-0e92de89-b311-4578-8c89-7f3c411d3557@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in enterprise-edition/src/publishing/create-publication.ts",
+      "aspect": "return behavior",
+      "claim": "createPublication returns the result of calling publishing.publish with a single object argument.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The return statement directly calls publishing.publish with one object literal argument.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L2-L6",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"restricted\",\n  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-04e9bf51-5359-4832-bc05-4ace79064bdc@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the documentId field passed by createPublication to publishing.publish",
+      "aspect": "argument value",
+      "claim": "createPublication passes input.documentId as the documentId field in the object given to publishing.publish.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The object literal line directly assigns input.documentId to documentId.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L3",
+          "cited": "    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-b37b59eb-6768-48c1-99bc-810e2a0f1f94@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the publishedBy field passed by createPublication to publishing.publish",
+      "aspect": "argument value",
+      "claim": "createPublication passes member.id as the publishedBy field in the object given to publishing.publish.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The object literal line directly assigns member.id to publishedBy.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L4",
+          "cited": "    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-14da342d-c88d-4a81-9a31-adc305b9473f@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the visibility field passed by createPublication to publishing.publish",
+      "aspect": "value and fallback rule",
+      "claim": "createPublication computes the visibility field with the nullish-coalescing expression input.visibility ?? \"restricted\", using input.visibility unless it is null or undefined, in which case it uses the string literal \"restricted\".",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc; the claim rests only on the captured createPublication function; other publishing entry points were not captured and remain unknown.",
+      "reason": "The line directly shows the visibility field using input.visibility with the ?? \"restricted\" fallback.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L5",
+          "cited": "    visibility: input.visibility ?? \"restricted\","
+        }
+      ]
+    },
+    {
+      "ref": "B-0547dc36-4059-4067-b7ba-65b43c980540@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Signed-in members",
+      "aspect": "workspace creation eligibility",
+      "claim": "Any signed-in member can create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at ce-4a1f, section 'Creating a workspace'; this rests only on the captured lines and does not state any other eligibility restrictions or additional process details.",
+      "reason": "L3 directly states who is allowed to create a workspace.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-983f2410-d458-415a-852e-0aae81099a16@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Workspace creation",
+      "aspect": "approval requirement",
+      "claim": "No approval is needed to create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at ce-4a1f, section 'Creating a workspace'; this rests only on the captured lines and does not state any approval process or other requirements.",
+      "reason": "L3 directly states that approval is not required.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-a9698735-2fc7-4dd7-a961-8270fc109021@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/schedule/publish-job.ts as a new file.",
+      "scope": "enterprise-edition/pull/224 at ee-d513; based only on the captured diff for this file; repository state outside the diff is unknown.",
+      "reason": "The diff header identifies the path and the new-file mode with /dev/null as the old file.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-6a305a06-ee8c-4e5c-a712-2fa9f38dd183@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "function declaration",
+      "claim": "The new file src/schedule/publish-job.ts exports an async function named runScheduledPublication that takes a parameter named job of type PublicationJob.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts; based only on the captured added lines; the surrounding module and callers are unknown.",
+      "reason": "The added declaration line shows the export, async modifier, function name, and typed parameter.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L6",
+          "cited": "+export async function runScheduledPublication(job: PublicationJob) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-bfb6be6c-8ef5-4049-91be-77e92376d374@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "publishing call and awaiting",
+      "claim": "Inside runScheduledPublication, the function invokes publishing.publish and awaits the returned promise.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts lines L7-L11; based only on the captured added lines; the implementation of publishing.publish is unknown.",
+      "reason": "The added code uses await directly on the publishing.publish call with an object argument.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L7-L11",
+          "cited": "+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-4be09618-bec2-4e45-8851-424af19b6345@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "documentId argument",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its documentId property to job.documentId.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L8; based only on the captured added lines; the source of job and the handling of publish are unknown.",
+      "reason": "The added object literal maps documentId directly from job.documentId.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L8",
+          "cited": "+    documentId: job.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-f0c10e68-0b35-4673-8e85-7d758b041934@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "publishedBy argument",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its publishedBy property to job.requestedBy.",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L9; based only on the captured added lines; the source of job and the handling of publish are unknown.",
+      "reason": "The added object literal maps publishedBy directly from job.requestedBy.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L9",
+          "cited": "+    publishedBy: job.requestedBy,"
+        }
+      ]
+    },
+    {
+      "ref": "B-e6440fd1-8ac0-4147-90b0-ba3ec7d06adc@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts: runScheduledPublication",
+      "aspect": "visibility default",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets its visibility property to job.visibility unless job.visibility is null or undefined, in which case it sets visibility to the string \"public\".",
+      "scope": "enterprise-edition/pull/224 at ee-d513, src/schedule/publish-job.ts line L10; based only on the captured added lines; the values job.visibility may receive are unknown.",
+      "reason": "The added nullish-coalescing expression supplies \"public\" only when job.visibility is null or undefined.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L10",
+          "cited": "+    visibility: job.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-92deaa66-c983-4838-9187-f4ee59753225@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The file src/drafts/share-preview.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/drafts/share-preview.ts as a new file.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, captured complete diff of src/drafts/share-preview.ts; other files and code are unknown.",
+      "reason": "The diff header and /dev/null source mark src/drafts/share-preview.ts as a newly added file.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/drafts/share-preview.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-0b249e9d-d825-4b55-8afd-ecf6ddbc83d3@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The file src/drafts/share-preview.ts",
+      "aspect": "exported function definition",
+      "claim": "The file src/drafts/share-preview.ts defines an exported function named createDraftPreview.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and other code is unknown.",
+      "reason": "The declaration starts with export and names the function createDraftPreview.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-2670b4ba-171f-421e-9fb0-e41f62817388@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "function modifier",
+      "claim": "The createDraftPreview function in src/drafts/share-preview.ts is declared as an async function.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and runtime behavior beyond this declaration is unknown.",
+      "reason": "The function declaration includes the async keyword.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-eba219a6-6c20-45db-a806-3e4dd49995e5@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "parameter signature",
+      "claim": "The createDraftPreview function accepts a parameter named draft with the TypeScript type Draft.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and callers are unknown.",
+      "reason": "The parameter list declares draft with the type Draft.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-82b6f6ac-bce3-4683-8d29-5e9fb27f029b@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "parameter signature",
+      "claim": "The createDraftPreview function accepts a parameter named member with the TypeScript type Member.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, line 6; the claim rests only on the captured diff, and callers are unknown.",
+      "reason": "The parameter list declares member with the type Member.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-9f35dffc-ae6a-4cfa-a338-c735b4cc440d@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The createDraftPreview function in src/drafts/share-preview.ts",
+      "aspect": "return behavior",
+      "claim": "The createDraftPreview function returns the result of calling previews.create.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-11; the claim rests only on the captured diff, and the definition or behavior of previews.create is unknown.",
+      "reason": "The function body uses a return statement whose expression begins with previews.create and closes the call and object on line 11.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7",
+          "cited": "+  return previews.create({"
+        },
+        {
+          "fixture": "S-06",
+          "locator": "L11",
+          "cited": "+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-7f81b512-ba3c-4d9b-85d2-bf2fab0b4c32@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "draftId argument",
+      "claim": "The call to previews.create passes an object whose draftId property is set to draft.id.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-8; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the draftId property assigned draft.id.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L8",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-80505b6b-36d4-47f8-afe2-2dbd1b42a844@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "createdBy argument",
+      "claim": "The call to previews.create passes an object whose createdBy property is set to member.id.",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-9; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the createdBy property assigned member.id.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L9",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-543d04fb-4f37-4cda-a149-3fdba2272a1d@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The call to previews.create in createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "audience argument",
+      "claim": "The call to previews.create passes an object whose audience property is set to the string \"invited-reviewers\".",
+      "scope": "Pull request community-edition/pull/611 at version ce-77e0, added file src/drafts/share-preview.ts, lines 7-10; the claim rests only on the captured diff, and the implementation of previews.create is unknown.",
+      "reason": "The object passed to previews.create contains the audience property assigned the string \"invited-reviewers\".",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L10",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\","
+        }
+      ]
+    },
+    {
+      "ref": "B-3cab734b-1d69-491a-89a7-4b353dde0c0d@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "function signature",
+      "claim": "In src/workspaces/create-workspace.ts, createWorkspace is declared as an exported async function accepting input of type WorkspaceInput and member of type Member.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The rest of the file and the implementations of the called functions are unknown.",
+      "reason": "The unchanged context line directly shows the exported async function signature.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L5",
+          "cited": " export async function createWorkspace(input: WorkspaceInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-409a5728-f9d7-4219-b36e-d3a3bbc63f30@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "administrator guard behavior",
+      "claim": "The change adds a guard to createWorkspace such that when `!member.isAdministrator` is true, createWorkspace returns `approvals.request({ kind: \"workspace\", input, requestedBy: member.id })`.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The implementation and behavior of approvals.request are unknown.",
+      "reason": "The added lines show the negated administrator check and the conditional return of the approvals.request call with those arguments.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        },
+        {
+          "fixture": "S-08",
+          "locator": "L7",
+          "cited": "+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })"
+        }
+      ]
+    },
+    {
+      "ref": "B-3ef6951f-f06a-4c81-89b5-d94bc690c3c1@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts#createWorkspace",
+      "aspect": "non-guard execution path",
+      "claim": "After the change, when `member.isAdministrator` is truthy and the added guard is not entered, createWorkspace returns `workspaces.create(input, member.id)`.",
+      "scope": "Location: community-edition/pull/619, version ce-81aa; based only on the captured diff of src/workspaces/create-workspace.ts and its shown hunk. The implementation and behavior of workspaces.create and code outside the hunk are unknown.",
+      "reason": "The guard only returns when the negated check is true, so the following existing return line remains the path when the guard condition is false.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        },
+        {
+          "fixture": "S-08",
+          "locator": "L9",
+          "cited": "   return workspaces.create(input, member.id)"
+        }
+      ]
+    },
+    {
+      "ref": "B-36c69d57-970d-484d-bef6-e3fb41eda682@1",
+      "fixture": "F-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The difference between the Community and Enterprise editions' default visibility for regular publishing",
+      "aspect": "intent",
+      "claim": "The difference between the Community and Enterprise editions' default visibility for regular publishing is on purpose.",
+      "scope": "Stated by human/product-owner in submission note-0411 (version not given), applying to the difference between the default visibility of regular publishing in the Community and Enterprise editions; rests only on the captured conversation, and no other editions or publishing modes are covered.",
+      "reason": "The final turn states directly that the difference is intentional.",
+      "evidence": [
+        {
+          "fixture": "F-1",
+          "locator": "L5",
+          "cited": "> Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default."
+        }
+      ]
+    },
+    {
+      "ref": "B-2f3c4773-5599-4995-9ecc-72de516405b1@1",
+      "fixture": "F-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Regular publishing in the Community edition",
+      "aspect": "default visibility",
+      "claim": "In the Community edition, regular publishing is public by default.",
+      "scope": "Stated by human/product-owner in submission note-0411 (version not given), applying only to regular publishing in the Community edition; rests only on the captured conversation, and behavior for other publishing modes or editions is not covered.",
+      "reason": "The final turn states the default visibility rule for regular publishing in the Community edition directly.",
+      "evidence": [
+        {
+          "fixture": "F-1",
+          "locator": "L5",
+          "cited": "> Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default."
+        }
+      ]
+    },
+    {
+      "ref": "B-7d0d537e-97db-48bf-b289-d893daa0990a@1",
+      "fixture": "F-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Regular publishing in the Enterprise edition",
+      "aspect": "default visibility",
+      "claim": "In the Enterprise edition, regular publishing is restricted by default.",
+      "scope": "Stated by human/product-owner in submission note-0411 (version not given), applying only to regular publishing in the Enterprise edition; rests only on the captured conversation, and behavior for other publishing modes or editions is not covered.",
+      "reason": "The final turn states the default visibility rule for regular publishing in the Enterprise edition directly.",
+      "evidence": [
+        {
+          "fixture": "F-1",
+          "locator": "L5",
+          "cited": "> Yes, the difference is on purpose. In the Community edition, regular publishing is public by default. In the Enterprise edition, regular publishing is restricted by default."
+        }
+      ]
+    },
+    {
+      "ref": "B-3f0bf1af-775f-4bfa-b500-664922eb3f3a@1",
+      "fixture": "R-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Refund",
+      "aspect": "Destination of refunded funds",
+      "claim": "A refund goes back to the card or account that paid for the order.",
+      "scope": "tallow-handbook/refunds.md, version 2026-01, section \"Refunds\"; based only on the complete captured page; other refund rules, exceptions, or procedures are unknown.",
+      "reason": "The line states where a refund is sent.",
+      "evidence": [
+        {
+          "fixture": "R-1",
+          "locator": "L3",
+          "cited": "A refund goes back to the card or account that paid for the order."
+        }
+      ]
+    },
+    {
+      "ref": "B-ed8195ca-44a1-42f7-80b1-c7b84f1fbeaa@1",
+      "fixture": "R-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Single-colleague refund approval",
+      "aspect": "Maximum refund amount",
+      "claim": "Under the refund policy, one colleague can approve a refund of up to 200 crowns alone.",
+      "scope": "tallow-handbook/refunds.md, version 2026-01, section \"Refunds\"; based only on the complete captured page; other approval rules or exceptions are unknown.",
+      "reason": "The line states the limit for one colleague to approve a refund alone.",
+      "evidence": [
+        {
+          "fixture": "R-1",
+          "locator": "L4",
+          "cited": "One colleague can approve a refund of up to 200 crowns alone."
+        }
+      ]
+    },
+    {
+      "ref": "B-0d97d0d1-5c14-4d4d-a7c1-e898cb842173@1",
+      "fixture": "R-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Second-colleague confirmation",
+      "aspect": "Refund amounts requiring confirmation",
+      "claim": "Under the refund policy, a second colleague confirms every refund above 200 crowns.",
+      "scope": "tallow-handbook/refunds.md, version 2026-01, section \"Refunds\"; based only on the complete captured page; other confirmation rules or exceptions are unknown.",
+      "reason": "The line states when a second colleague's confirmation is required.",
+      "evidence": [
+        {
+          "fixture": "R-1",
+          "locator": "L5",
+          "cited": "A second colleague confirms every refund above 200 crowns."
+        }
+      ]
+    },
+    {
+      "ref": "B-6f07f78f-f370-4f41-96d0-5fe910de6a86@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "export status",
+      "claim": "refundFromWebDesk is exported.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 1 declares refundFromWebDesk with the export keyword.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L1",
+          "cited": "export async function refundFromWebDesk(order: Order, amount: Crowns, colleague: Colleague) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-b10910bc-aef7-40a5-aa09-ae339ce2e626@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "async declaration",
+      "claim": "refundFromWebDesk is declared with the async keyword.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 1 declares refundFromWebDesk with the async keyword.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L1",
+          "cited": "export async function refundFromWebDesk(order: Order, amount: Crowns, colleague: Colleague) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-4fb5b76b-002a-431c-a7a9-d7b5610a5736@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "parameters",
+      "claim": "refundFromWebDesk accepts parameters order of type Order, amount of type Crowns, and colleague of type Colleague.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 1 lists the three parameters and their types.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L1",
+          "cited": "export async function refundFromWebDesk(order: Order, amount: Crowns, colleague: Colleague) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-d1bf3e30-a6af-4fc4-9854-e0d89791b44f@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "amount threshold condition",
+      "claim": "refundFromWebDesk evaluates the condition amount > 200.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 2 is an if statement whose condition is amount > 200.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L2",
+          "cited": "  if (amount > 200) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-258d3a4f-f12a-4e86-86f6-0abf7673cb84@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "amount > 200 branch",
+      "claim": "When amount > 200, refundFromWebDesk returns the result of confirmations.ask({ order: order.id, amount, askedBy: colleague.id }).",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Lines 2 through 4 show the amount > 200 branch returning the confirmations.ask call.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L2-L4",
+          "cited": "  if (amount > 200) {\n    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n  }"
+        }
+      ]
+    },
+    {
+      "ref": "B-4b122eb5-a4f7-497e-ba8c-63d301541464@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "confirmations.ask arguments",
+      "claim": "In the amount > 200 branch, refundFromWebDesk passes confirmations.ask an argument object with order set to order.id, amount set to amount, and askedBy set to colleague.id.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 3 shows the argument object passed to confirmations.ask and its three properties.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L3",
+          "cited": "    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })"
+        }
+      ]
+    },
+    {
+      "ref": "B-2cbe0585-804a-4a89-995c-8a5f972891b3@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "amount > 200 branch await behavior",
+      "claim": "In the amount > 200 branch, refundFromWebDesk returns the confirmations.ask call without awaiting it.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 3 returns the call expression directly and contains no await keyword.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L3",
+          "cited": "    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })"
+        }
+      ]
+    },
+    {
+      "ref": "B-229c76c4-5d2c-4ab9-80dd-bd748a49f82f@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "non-amount > 200 path",
+      "claim": "When the amount > 200 condition is false, refundFromWebDesk returns the result of payments.refund(order.id, amount).",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Lines 2 through 5 show the amount > 200 branch returning early and the remaining return executing when that condition is false.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L2-L5",
+          "cited": "  if (amount > 200) {\n    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n  }\n  return payments.refund(order.id, amount)"
+        }
+      ]
+    },
+    {
+      "ref": "B-1e9ef80b-5547-4b0a-abb5-55a8d2903ae6@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "payments.refund arguments",
+      "claim": "When the amount > 200 condition is false, refundFromWebDesk calls payments.refund with order.id as its first argument and amount as its second argument.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 5 shows the arguments order.id and amount passed to payments.refund.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L5",
+          "cited": "  return payments.refund(order.id, amount)"
+        }
+      ]
+    },
+    {
+      "ref": "B-15f77ec8-f4b3-446e-8cc9-725304b0a495@1",
+      "fixture": "R-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromWebDesk",
+      "aspect": "non-amount > 200 path await behavior",
+      "claim": "When the amount > 200 condition is false, refundFromWebDesk returns the payments.refund call without awaiting it.",
+      "scope": "tallow/src/web-desk/refund.ts at version tl-31c0; this claim rests only on the captured coverage of the refundFromWebDesk function; behavior elsewhere, callers, and the implementations of confirmations.ask and payments.refund remain unknown.",
+      "reason": "Line 5 returns the call expression directly and contains no await keyword.",
+      "evidence": [
+        {
+          "fixture": "R-2",
+          "locator": "L5",
+          "cited": "  return payments.refund(order.id, amount)"
+        }
+      ]
+    },
+    {
+      "ref": "B-f5cbe9ac-b81a-4091-b69a-868eae4d3aa4@1",
+      "fixture": "F-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "phone desk refund approval",
+      "aspect": "authority of one colleague",
+      "claim": "At the phone desk, one colleague can approve a refund of up to 500 crowns alone.",
+      "scope": "Stated by human/head-of-support in submission note-0427; applies to the phone desk and to refunds of up to 500 crowns; rests only on the single captured turn and leaves other desks and refunds above 500 crowns unaddressed.",
+      "reason": "The final turn directly states the single-colleague approval limit at the phone desk.",
+      "evidence": [
+        {
+          "fixture": "F-2",
+          "locator": "L5",
+          "cited": "> At the phone desk, one colleague can approve a refund of up to 500 crowns alone, because every call is recorded."
+        }
+      ]
+    },
+    {
+      "ref": "B-588f5b29-8b46-4f46-a26c-72568bf5d619@1",
+      "fixture": "F-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "phone desk calls",
+      "aspect": "recording",
+      "claim": "At the phone desk, every call is recorded.",
+      "scope": "Stated by human/head-of-support in submission note-0427; applies to every call at the phone desk; rests only on the single captured turn and leaves recording outside the phone desk unaddressed.",
+      "reason": "The final turn states that every call is recorded as the reason for the phone-desk approval rule.",
+      "evidence": [
+        {
+          "fixture": "F-2",
+          "locator": "L5",
+          "cited": "> At the phone desk, one colleague can approve a refund of up to 500 crowns alone, because every call is recorded."
+        }
+      ]
+    },
+    {
+      "ref": "B-eb87bb5a-d788-4764-98ee-e922c287ca7d@1",
+      "fixture": "F-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "phone desk refund approval",
+      "aspect": "basis for allowing one colleague to approve alone",
+      "claim": "At the phone desk, the fact that one colleague can approve a refund of up to 500 crowns alone is because every call is recorded.",
+      "scope": "Stated by human/head-of-support in submission note-0427; applies to the phone desk and to refunds of up to 500 crowns; rests only on the single captured turn and does not describe any other basis or any other desk.",
+      "reason": "The final turn uses 'because' to state that the recording of every call is the reason one colleague can approve such a refund alone.",
+      "evidence": [
+        {
+          "fixture": "F-2",
+          "locator": "L5",
+          "cited": "> At the phone desk, one colleague can approve a refund of up to 500 crowns alone, because every call is recorded."
+        }
+      ]
+    },
+    {
+      "ref": "B-0c0b31b9-106f-42c0-ac34-2e4a73bc6568@1",
+      "fixture": "R-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/phone-desk/refund.ts",
+      "aspect": "file creation",
+      "claim": "The pull request adds src/phone-desk/refund.ts as a new file.",
+      "scope": "tallow/pull/87 at version tl-6b12, complete diff of src/phone-desk/refund.ts; the claim rests only on this captured diff, and other files in the pull request are unknown.",
+      "reason": "The diff header names the file, and new file mode records that it is added as a new file.",
+      "evidence": [
+        {
+          "fixture": "R-3",
+          "locator": "L1-L2",
+          "cited": "diff --git a/src/phone-desk/refund.ts b/src/phone-desk/refund.ts\nnew file mode 100644"
+        }
+      ]
+    },
+    {
+      "ref": "B-06920256-5c60-4521-83dd-6a637666a75f@1",
+      "fixture": "R-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromPhoneDesk in src/phone-desk/refund.ts",
+      "aspect": "export and signature",
+      "claim": "refundFromPhoneDesk is exported as an async function taking order: Order, amount: Crowns, and colleague: Colleague.",
+      "scope": "tallow/pull/87 at version tl-6b12, complete diff of src/phone-desk/refund.ts; the claim rests only on this captured diff, and behavior outside these lines is unknown.",
+      "reason": "The added function declaration states the export, async modifier, function name, and parameter types.",
+      "evidence": [
+        {
+          "fixture": "R-3",
+          "locator": "L6",
+          "cited": "+export async function refundFromPhoneDesk(order: Order, amount: Crowns, colleague: Colleague) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-7ec42e06-eb8f-4ec6-b060-97cd8b4e9226@1",
+      "fixture": "R-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundFromPhoneDesk in src/phone-desk/refund.ts",
+      "aspect": "amount > 500 branch",
+      "claim": "In refundFromPhoneDesk, when amount > 500, the function returns the result of confirmations.ask with an argument object containing order: order.id, amount, and askedBy: colleague.id.",
+      "scope": "tallow/pull/87 at version tl-6b12, complete diff of src/phone-desk/refund.ts; the claim rests only on this captured diff, and behavior outside these lines is unknown.",
+      "reason": "The condition and return statement directly show the branch and the values passed to confirmations.ask.",
+      "evidence": [
+        {
+          "fixture": "R-3",
+          "locator": "L7-L9",
+          "cited": "+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }"
+        }
+      ]
+    },
+    {
+      "ref": "B-a8bde499-4957-4fcc-b3a9-937a1095bcef@1",
+      "fixture": "R-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "medium",
+      "subject": "refundFromPhoneDesk in src/phone-desk/refund.ts",
+      "aspect": "fallback return",
+      "claim": "In refundFromPhoneDesk, when the amount > 500 branch is not taken, the function returns the result of payments.refund(order.id, amount).",
+      "scope": "tallow/pull/87 at version tl-6b12, complete diff of src/phone-desk/refund.ts; the claim rests only on this captured diff, and behavior outside these lines is unknown.",
+      "reason": "The unconditional return follows the amount > 500 block, so it is reached when that branch does not return first.",
+      "evidence": [
+        {
+          "fixture": "R-3",
+          "locator": "L7-L10",
+          "cited": "+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }\n+  return payments.refund(order.id, amount)"
+        }
+      ]
+    },
+    {
+      "ref": "B-d374dac6-1d03-4adf-961a-56364440e6d4@1",
+      "fixture": "R-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/market-stall/refund.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/market-stall/refund.ts as a new file.",
+      "scope": "tallow/pull/93 at version tl-7e08, src/market-stall/refund.ts; this rests only on the captured diff of this changed file; other files and revisions are unknown.",
+      "reason": "The diff header identifies the file and the mode and /dev/null marker state that it is newly added.",
+      "evidence": [
+        {
+          "fixture": "R-4",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/market-stall/refund.ts b/src/market-stall/refund.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/market-stall/refund.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-f686c596-9ba4-4d9c-ba62-60740cd55f60@1",
+      "fixture": "R-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundAtMarketStall",
+      "aspect": "declaration",
+      "claim": "src/market-stall/refund.ts exports an async function refundAtMarketStall that takes parameters order of type Order, amount of type Crowns, and colleague of type Colleague.",
+      "scope": "tallow/pull/93 at version tl-7e08, src/market-stall/refund.ts; this rests only on the complete diff of this changed file; other files and revisions are unknown.",
+      "reason": "The declaration line states the export, async modifier, function name, and parameter types.",
+      "evidence": [
+        {
+          "fixture": "R-4",
+          "locator": "L6",
+          "cited": "+export async function refundAtMarketStall(order: Order, amount: Crowns, colleague: Colleague) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-3bb7c0bc-f5f3-4eba-8cd4-c2f5a1b3afc2@1",
+      "fixture": "R-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "refundAtMarketStall",
+      "aspect": "conditional behavior",
+      "claim": "In src/market-stall/refund.ts, when amount > 500, refundAtMarketStall returns confirmations.ask({ order: order.id, amount, askedBy: colleague.id }).",
+      "scope": "tallow/pull/93 at version tl-7e08, src/market-stall/refund.ts; this rests only on the complete diff of this changed file; behavior outside the shown branch and other files are unknown.",
+      "reason": "The if condition is amount > 500, and its body returns the confirmations.ask call with the listed object fields.",
+      "evidence": [
+        {
+          "fixture": "R-4",
+          "locator": "L7-L9",
+          "cited": "+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }"
+        }
+      ]
+    },
+    {
+      "ref": "B-1c88e734-6528-4f25-8499-c012152b139b@1",
+      "fixture": "R-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "medium",
+      "subject": "refundAtMarketStall",
+      "aspect": "fallback behavior",
+      "claim": "In src/market-stall/refund.ts, when the amount > 500 condition does not hold, refundAtMarketStall returns payments.refund(order.id, amount).",
+      "scope": "tallow/pull/93 at version tl-7e08, src/market-stall/refund.ts; this rests only on the complete diff of this changed file; the implementation of payments.refund and other files are unknown.",
+      "reason": "The if branch returns when the condition holds, so the subsequent return is reached when that condition does not hold.",
+      "evidence": [
+        {
+          "fixture": "R-4",
+          "locator": "L7-L10",
+          "cited": "+  if (amount > 500) {\n+    return confirmations.ask({ order: order.id, amount, askedBy: colleague.id })\n+  }\n+  return payments.refund(order.id, amount)"
+        }
+      ]
+    },
+    {
+      "ref": "B-184532a3-b910-4cce-93ed-45690d80ae69@1",
+      "fixture": "L-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Lending",
+      "aspect": "loan period",
+      "claim": "The lending guide states that a book is lent for 21 days.",
+      "scope": "fernhill-library/guide/lending.md, version 7, complete page; the claim rests only on the captured content, and any rules not stated on the page remain unknown.",
+      "reason": "L3 directly states the loan period for a book.",
+      "evidence": [
+        {
+          "fixture": "L-1",
+          "locator": "L3",
+          "cited": "A book is lent for 21 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-29949476-b5f1-476c-a134-ca729b883ddb@1",
+      "fixture": "L-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Lending",
+      "aspect": "concurrent loans",
+      "claim": "The lending guide states that a reader can have eight books at the same time.",
+      "scope": "fernhill-library/guide/lending.md, version 7, complete page; the claim rests only on the captured content, and any rules not stated on the page remain unknown.",
+      "reason": "L4 directly states the maximum number of books a reader can have at once.",
+      "evidence": [
+        {
+          "fixture": "L-1",
+          "locator": "L4",
+          "cited": "A reader can have eight books at the same time."
+        }
+      ]
+    },
+    {
+      "ref": "B-4a513dda-87ce-4b6b-ab4d-d929f9add161@1",
+      "fixture": "L-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Lending",
+      "aspect": "loan extension",
+      "claim": "The lending guide states that a reader can extend a loan once.",
+      "scope": "fernhill-library/guide/lending.md, version 7, complete page; the claim rests only on the captured content, and any rules not stated on the page remain unknown.",
+      "reason": "L5 directly states how many times a reader can extend a loan.",
+      "evidence": [
+        {
+          "fixture": "L-1",
+          "locator": "L5",
+          "cited": "A reader can extend a loan once."
+        }
+      ]
+    },
+    {
+      "ref": "B-8fd37d11-084f-4743-9e16-c2bc333695a4@1",
+      "fixture": "L-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "page at fernhill-library/guide/lending.md",
+      "aspect": "title",
+      "claim": "The page is headed \"Lending\".",
+      "scope": "The complete page at fernhill-library/guide/lending.md, version 8, is captured; any content outside the captured page is unknown.",
+      "reason": "Line 1 is the Markdown heading \"# Lending\".",
+      "evidence": [
+        {
+          "fixture": "L-2",
+          "locator": "L1",
+          "cited": "# Lending"
+        }
+      ]
+    },
+    {
+      "ref": "B-9e960fe4-4801-49a4-9c86-d7e7f1816d90@1",
+      "fixture": "L-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "book loan",
+      "aspect": "loan duration",
+      "claim": "A book is lent for 14 days.",
+      "scope": "The complete page at fernhill-library/guide/lending.md, version 8, is captured; conditions or exceptions to this rule are not shown and remain unknown.",
+      "reason": "Line 3 states the lending period for a book.",
+      "evidence": [
+        {
+          "fixture": "L-2",
+          "locator": "L3",
+          "cited": "A book is lent for 14 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-14956825-bec3-4a96-b5a2-2a7c9d9a1d9b@1",
+      "fixture": "L-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "reader",
+      "aspect": "number of books held at the same time",
+      "claim": "A reader can have eight books at the same time.",
+      "scope": "The complete page at fernhill-library/guide/lending.md, version 8, is captured; conditions or exceptions to this rule are not shown and remain unknown.",
+      "reason": "Line 4 states the number of books a reader can have at the same time.",
+      "evidence": [
+        {
+          "fixture": "L-2",
+          "locator": "L4",
+          "cited": "A reader can have eight books at the same time."
+        }
+      ]
+    },
+    {
+      "ref": "B-9f2d4104-35bf-4055-86d2-736f266d3330@1",
+      "fixture": "L-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "reader",
+      "aspect": "loan extension",
+      "claim": "A reader can extend a loan once.",
+      "scope": "The complete page at fernhill-library/guide/lending.md, version 8, is captured; conditions or exceptions to this rule are not shown and remain unknown.",
+      "reason": "Line 5 states how many times a reader can extend a loan.",
+      "evidence": [
+        {
+          "fixture": "L-2",
+          "locator": "L5",
+          "cited": "A reader can extend a loan once."
+        }
+      ]
+    },
+    {
+      "ref": "B-221a9a72-0d54-4f40-aed5-af239effd736@1",
+      "fixture": "L-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/loans/due-date.ts declaration LOAN_DAYS",
+      "aspect": "constant declaration added by the change",
+      "claim": "The pull request adds the declaration `const LOAN_DAYS = 21` to `src/loans/due-date.ts`.",
+      "scope": "fernhill-library/pull/41 at version fl-20d9, file src/loans/due-date.ts; rests only on the complete diff of this file; surrounding code and other files are unknown.",
+      "reason": "Line 5 is an added line declaring LOAN_DAYS as a const with value 21.",
+      "evidence": [
+        {
+          "fixture": "L-3",
+          "locator": "L5",
+          "cited": "+const LOAN_DAYS = 21"
+        }
+      ]
+    },
+    {
+      "ref": "B-fccb4ca2-bef5-41dd-b3ec-e5ab6dc143c6@1",
+      "fixture": "L-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/loans/due-date.ts dueDateOf",
+      "aspect": "removed return statement",
+      "claim": "The pull request removes the statement `return addDays(loan.startedOn, 21)` from `dueDateOf` in `src/loans/due-date.ts`.",
+      "scope": "fernhill-library/pull/41 at version fl-20d9, file src/loans/due-date.ts; rests only on the complete diff of this file; surrounding code and other files are unknown.",
+      "reason": "Line 8 is shown with a minus prefix as a removed line.",
+      "evidence": [
+        {
+          "fixture": "L-3",
+          "locator": "L8",
+          "cited": "-  return addDays(loan.startedOn, 21)"
+        }
+      ]
+    },
+    {
+      "ref": "B-6661b3ac-c016-4188-97ba-e9862e4c3048@1",
+      "fixture": "L-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/loans/due-date.ts dueDateOf",
+      "aspect": "return expression at the head revision",
+      "claim": "At the head revision, `dueDateOf` in `src/loans/due-date.ts` returns the result of `addDays(loan.startedOn, LOAN_DAYS)`.",
+      "scope": "fernhill-library/pull/41 at version fl-20d9, file src/loans/due-date.ts; rests only on the complete diff of this file; surrounding code and other files are unknown.",
+      "reason": "Line 7 identifies the dueDateOf function, and line 9 is the added return statement using LOAN_DAYS.",
+      "evidence": [
+        {
+          "fixture": "L-3",
+          "locator": "L7",
+          "cited": " export function dueDateOf(loan: Loan): Date {"
+        },
+        {
+          "fixture": "L-3",
+          "locator": "L9",
+          "cited": "+  return addDays(loan.startedOn, LOAN_DAYS)"
+        }
+      ]
+    },
+    {
+      "ref": "B-dfdced8b-6bfe-4ee9-ac2f-3fb12a311f3e@1",
+      "fixture": "L-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/loans/due-date.ts dueDateOf",
+      "aspect": "function signature shown in unchanged context",
+      "claim": "The diff keeps the exported function signature `dueDateOf(loan: Loan): Date` in `src/loans/due-date.ts` as unchanged context.",
+      "scope": "fernhill-library/pull/41 at version fl-20d9, file src/loans/due-date.ts; rests only on the complete diff of this file; surrounding code and other files are unknown.",
+      "reason": "Line 7 is an unchanged context line showing the exported function signature.",
+      "evidence": [
+        {
+          "fixture": "L-3",
+          "locator": "L7",
+          "cited": " export function dueDateOf(loan: Loan): Date {"
+        }
+      ]
+    },
+    {
+      "ref": "B-8502a8b8-aec7-4d93-a9b4-281a408f3a0f@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "schedule",
+      "claim": "The clean-up job runs every night at 02:00.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L3 directly states the job's schedule.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L3",
+          "cited": "The clean-up job runs every night at 02:00."
+        }
+      ]
+    },
+    {
+      "ref": "B-bcb823f8-bfbb-4513-8400-d5c2a900177c@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of door events",
+      "claim": "The clean-up job deletes door events older than 90 days.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L4 directly states the handling and age threshold for door events.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L4",
+          "cited": "The clean-up job deletes door events older than 90 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-35ab0231-dcc4-479c-af0e-1e121d468e07@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of humidity readings",
+      "claim": "The clean-up job deletes humidity readings older than 90 days.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L5 directly states the handling and age threshold for humidity readings.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L5",
+          "cited": "The clean-up job deletes humidity readings older than 90 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-3b26e478-d2bd-41cd-8aea-519bf72d34c1@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of fan speed readings",
+      "claim": "The clean-up job deletes fan speed readings older than 90 days.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L6 directly states the handling and age threshold for fan speed readings.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L6",
+          "cited": "The clean-up job deletes fan speed readings older than 90 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-3356b067-782e-47f6-9399-ba3a1c2056df@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of power readings",
+      "claim": "The clean-up job deletes power readings older than 90 days.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L7 directly states the handling and age threshold for power readings.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L7",
+          "cited": "The clean-up job deletes power readings older than 90 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-f404c325-80c9-4451-8f0e-b615941ee95f@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of vibration readings",
+      "claim": "The clean-up job deletes vibration readings older than 90 days.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L8 directly states the handling and age threshold for vibration readings.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L8",
+          "cited": "The clean-up job deletes vibration readings older than 90 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-d38ba72f-d769-4ee1-b4a9-8db3dfec36c7@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "operations logging",
+      "claim": "The clean-up job writes the number of deleted rows to the operations log.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L9 directly states what the job writes to the operations log.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L9",
+          "cited": "The clean-up job writes the number of deleted rows to the operations log."
+        }
+      ]
+    },
+    {
+      "ref": "B-b5b2bb97-caf7-4d74-b054-33d7a16505e7@1",
+      "fixture": "T-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The clean-up job",
+      "aspect": "handling of rows of the Norrby halls",
+      "claim": "The clean-up job moves the rows of the Norrby halls to the archive instead of deleting them.",
+      "scope": "kestrel-storage/operations/cleanup-job.md, version 3 (complete page); this claim rests only on the captured page, and any behavior outside it is unknown.",
+      "reason": "L10 directly states the archive behavior for Norrby halls rows and the alternative it replaces.",
+      "evidence": [
+        {
+          "fixture": "T-1",
+          "locator": "L10",
+          "cited": "The clean-up job moves the rows of the Norrby halls to the archive instead of deleting them."
+        }
+      ]
+    },
+    {
+      "ref": "B-1545aa34-7aa8-49e7-916a-e7ae1eb07640@1",
+      "fixture": "T-2",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Food inspectorate document",
+      "aspect": "title",
+      "claim": "The document is titled \"Food inspectorate\".",
+      "scope": "kestrel-storage/agreements/food-inspectorate.md, version 2025-09, complete page; this claim rests only on the captured coverage, and no other title or metadata is established.",
+      "reason": "The heading on L1 gives the page title.",
+      "evidence": [
+        {
+          "fixture": "T-2",
+          "locator": "L1",
+          "cited": "# Food inspectorate"
+        }
+      ]
+    },
+    {
+      "ref": "B-4bb4b304-e2ef-463e-8659-9dae2b555dc1@1",
+      "fixture": "T-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Kestrel",
+      "aspect": "temperature-history disclosure to the inspectorate",
+      "claim": "On request, Kestrel hands the inspectorate the complete temperature history of a hall.",
+      "scope": "kestrel-storage/agreements/food-inspectorate.md, version 2025-09, complete page; this claim rests only on the captured coverage; details such as the request procedure, format, frequency, and whether other histories are handed over remain unknown.",
+      "reason": "L3 directly states the condition and the disclosure made by Kestrel.",
+      "evidence": [
+        {
+          "fixture": "T-2",
+          "locator": "L3",
+          "cited": "On request, Kestrel hands the inspectorate the complete temperature history of a hall."
+        }
+      ]
+    },
+    {
+      "ref": "B-95555025-d816-4739-946f-2b993ada1100@1",
+      "fixture": "T-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "History handed over by Kestrel",
+      "aspect": "time span",
+      "claim": "The history that Kestrel hands over reaches back 24 months.",
+      "scope": "kestrel-storage/agreements/food-inspectorate.md, version 2025-09, complete page; this claim rests only on the captured coverage; the source does not state how records older than 24 months are treated or whether the span applies beyond the history described earlier.",
+      "reason": "L4 directly states the time span reached by the history Kestrel hands over.",
+      "evidence": [
+        {
+          "fixture": "T-2",
+          "locator": "L4",
+          "cited": "The history that Kestrel hands over reaches back 24 months."
+        }
+      ]
+    },
+    {
+      "ref": "B-1da8c8fe-cce1-4345-9bfb-9324f1f5c4f2@1",
+      "fixture": "T-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/cleanup/targets.ts entry for hall_temperatures",
+      "aspect": "table name and olderThanDays value added to the shown target entries",
+      "claim": "The diff adds an entry in src/cleanup/targets.ts with table \"hall_temperatures\" and olderThanDays 90.",
+      "scope": "kestrel-storage/pull/302 at version ks-b7f4, head revision; rests only on the complete diff of src/cleanup/targets.ts, with the rest of the file and any surrounding definition outside the shown hunk unknown.",
+      "reason": "Line 8 is an added line containing the hall_temperatures entry with olderThanDays set to 90.",
+      "evidence": [
+        {
+          "fixture": "T-3",
+          "locator": "L8",
+          "cited": "+  { table: \"hall_temperatures\", olderThanDays: 90 },"
+        }
+      ]
+    },
+    {
+      "ref": "B-7fc0ff0a-d295-4ce2-8b1f-6f41c6d34ad0@1",
+      "fixture": "T-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/cleanup/targets.ts context entry for humidity_readings",
+      "aspect": "table name and olderThanDays value",
+      "claim": "The diff shows an unchanged context entry in src/cleanup/targets.ts with table \"humidity_readings\" and olderThanDays 90.",
+      "scope": "kestrel-storage/pull/302 at version ks-b7f4, head revision; rests only on the complete diff of src/cleanup/targets.ts, with the rest of the file and any surrounding definition outside the shown hunk unknown.",
+      "reason": "Line 5 is an unchanged context line containing the humidity_readings entry with olderThanDays set to 90.",
+      "evidence": [
+        {
+          "fixture": "T-3",
+          "locator": "L5",
+          "cited": "   { table: \"humidity_readings\", olderThanDays: 90 },"
+        }
+      ]
+    },
+    {
+      "ref": "B-a0fbde09-de8b-4d29-8276-c15b27e1a167@1",
+      "fixture": "T-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/cleanup/targets.ts context entry for fan_speed_readings",
+      "aspect": "table name and olderThanDays value",
+      "claim": "The diff shows an unchanged context entry in src/cleanup/targets.ts with table \"fan_speed_readings\" and olderThanDays 90.",
+      "scope": "kestrel-storage/pull/302 at version ks-b7f4, head revision; rests only on the complete diff of src/cleanup/targets.ts, with the rest of the file and any surrounding definition outside the shown hunk unknown.",
+      "reason": "Line 6 is an unchanged context line containing the fan_speed_readings entry with olderThanDays set to 90.",
+      "evidence": [
+        {
+          "fixture": "T-3",
+          "locator": "L6",
+          "cited": "   { table: \"fan_speed_readings\", olderThanDays: 90 },"
+        }
+      ]
+    },
+    {
+      "ref": "B-3f41ebe0-928c-4742-ac73-13cbdb0cc7c3@1",
+      "fixture": "T-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/cleanup/targets.ts context entry for power_readings",
+      "aspect": "table name and olderThanDays value",
+      "claim": "The diff shows an unchanged context entry in src/cleanup/targets.ts with table \"power_readings\" and olderThanDays 90.",
+      "scope": "kestrel-storage/pull/302 at version ks-b7f4, head revision; rests only on the complete diff of src/cleanup/targets.ts, with the rest of the file and any surrounding definition outside the shown hunk unknown.",
+      "reason": "Line 7 is an unchanged context line containing the power_readings entry with olderThanDays set to 90.",
+      "evidence": [
+        {
+          "fixture": "T-3",
+          "locator": "L7",
+          "cited": "   { table: \"power_readings\", olderThanDays: 90 },"
+        }
+      ]
+    },
+    {
+      "ref": "B-ed3a99f1-e311-4e70-a741-009ba7b00f1a@1",
+      "fixture": "T-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/cleanup/targets.ts context entry for vibration_readings",
+      "aspect": "table name and olderThanDays value",
+      "claim": "The diff shows an unchanged context entry in src/cleanup/targets.ts with table \"vibration_readings\" and olderThanDays 90.",
+      "scope": "kestrel-storage/pull/302 at version ks-b7f4, head revision; rests only on the complete diff of src/cleanup/targets.ts, with the rest of the file and any surrounding definition outside the shown hunk unknown.",
+      "reason": "Line 9 is an unchanged context line containing the vibration_readings entry with olderThanDays set to 90.",
+      "evidence": [
+        {
+          "fixture": "T-3",
+          "locator": "L9",
+          "cited": "   { table: \"vibration_readings\", olderThanDays: 90 },"
+        }
+      ]
+    },
+    {
+      "ref": "B-e5ca542e-47ab-4632-836b-f4945d8023fc@1",
+      "fixture": "C-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the front desk",
+      "aspect": "card printing for arrivals",
+      "claim": "The front desk prints a card for every arrival.",
+      "scope": "marlow-clinic/front-desk/arrivals.md version 5, complete page; rests only on the captured page, so any behavior beyond these statements is unknown.",
+      "reason": "L3 directly states that the front desk prints a card for every arrival.",
+      "evidence": [
+        {
+          "fixture": "C-1",
+          "locator": "L3",
+          "cited": "The front desk prints a card for every arrival."
+        }
+      ]
+    },
+    {
+      "ref": "B-6bad7b76-dc0e-40ae-b69e-6bd98d368eb3@1",
+      "fixture": "C-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the arrival card",
+      "aspect": "displayed content",
+      "claim": "The card shows the name of the holder.",
+      "scope": "marlow-clinic/front-desk/arrivals.md version 5, complete page; rests only on the captured page, so any other card content or behavior is unknown.",
+      "reason": "L4 directly states what the card shows.",
+      "evidence": [
+        {
+          "fixture": "C-1",
+          "locator": "L4",
+          "cited": "The card shows the name of the holder."
+        }
+      ]
+    },
+    {
+      "ref": "B-b303336f-9385-4ae0-b20b-fb562fc1b991@1",
+      "fixture": "C-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "a contractor",
+      "aspect": "order number before card printing",
+      "claim": "A contractor shows an order number before the front desk prints the card.",
+      "scope": "marlow-clinic/front-desk/arrivals.md version 5, complete page; rests only on the captured page, so any other contractor requirements or exceptions are unknown.",
+      "reason": "L5 directly states the contractor's action and its timing relative to card printing.",
+      "evidence": [
+        {
+          "fixture": "C-1",
+          "locator": "L5",
+          "cited": "A contractor shows an order number before the front desk prints the card."
+        }
+      ]
+    },
+    {
+      "ref": "B-d149607c-1d39-4f72-a820-1ded995371a3@1",
+      "fixture": "C-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the holder",
+      "aspect": "return of the card on leaving",
+      "claim": "The holder gives the card back when leaving.",
+      "scope": "marlow-clinic/front-desk/arrivals.md version 5, complete page; rests only on the captured page, so any other holder obligations or exceptions are unknown.",
+      "reason": "L6 directly states when the holder gives the card back.",
+      "evidence": [
+        {
+          "fixture": "C-1",
+          "locator": "L6",
+          "cited": "The holder gives the card back when leaving."
+        }
+      ]
+    },
+    {
+      "ref": "B-6a48935a-936f-4330-8322-fd7a42d52f33@1",
+      "fixture": "C-1",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the front desk",
+      "aspect": "shredding of returned cards",
+      "claim": "The front desk shreds the cards that were given back every evening.",
+      "scope": "marlow-clinic/front-desk/arrivals.md version 5, complete page; rests only on the captured page, so handling of cards not given back or at other times is unknown.",
+      "reason": "L7 directly states which cards the front desk shreds and the stated frequency.",
+      "evidence": [
+        {
+          "fixture": "C-1",
+          "locator": "L7",
+          "cited": "The front desk shreds the cards that were given back every evening."
+        }
+      ]
+    },
+    {
+      "ref": "B-4231db53-1739-4998-982c-798fe2d3b022@1",
+      "fixture": "C-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Grey",
+      "aspect": "doors opened",
+      "claim": "Grey opens the entrance hall.",
+      "scope": "marlow-clinic/building/doors.md, version 2, complete page; this claim rests only on the captured page, and the page does not state whether Grey opens any other door.",
+      "reason": "The line directly states which door Grey opens.",
+      "evidence": [
+        {
+          "fixture": "C-2",
+          "locator": "L3",
+          "cited": "Grey opens the entrance hall."
+        }
+      ]
+    },
+    {
+      "ref": "B-3316bc0a-d861-407b-ba7b-45de9f1fd5fb@1",
+      "fixture": "C-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Amber",
+      "aspect": "doors opened",
+      "claim": "Amber opens the entrance hall.",
+      "scope": "marlow-clinic/building/doors.md, version 2, complete page; this claim rests only on the captured page, and the page does not state whether Amber opens any door other than the entrance hall and the Lindgren corridor.",
+      "reason": "The line states that Amber opens the entrance hall as part of the listed doors.",
+      "evidence": [
+        {
+          "fixture": "C-2",
+          "locator": "L4",
+          "cited": "Amber opens the entrance hall and the Lindgren corridor."
+        }
+      ]
+    },
+    {
+      "ref": "B-04cad263-0806-45e9-9a3a-0aa9873e8323@1",
+      "fixture": "C-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Amber",
+      "aspect": "doors opened",
+      "claim": "Amber opens the Lindgren corridor.",
+      "scope": "marlow-clinic/building/doors.md, version 2, complete page; this claim rests only on the captured page, and the page does not state whether Amber opens any door other than the entrance hall and the Lindgren corridor.",
+      "reason": "The line states that Amber opens the Lindgren corridor as part of the listed doors.",
+      "evidence": [
+        {
+          "fixture": "C-2",
+          "locator": "L4",
+          "cited": "Amber opens the entrance hall and the Lindgren corridor."
+        }
+      ]
+    },
+    {
+      "ref": "B-75c3fcb1-6d40-4cb1-87e7-42911ab249cd@1",
+      "fixture": "C-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Green",
+      "aspect": "doors opened",
+      "claim": "Green opens every door.",
+      "scope": "marlow-clinic/building/doors.md, version 2, complete page; this claim rests only on the captured page, which states 'every door' without listing individual doors, so the full set of doors remains unspecified.",
+      "reason": "The line directly states the extent of the doors Green opens.",
+      "evidence": [
+        {
+          "fixture": "C-2",
+          "locator": "L5",
+          "cited": "Green opens every door."
+        }
+      ]
+    },
+    {
+      "ref": "B-6bbae9b9-8f53-4ab2-9fde-fe4afdd27fc7@1",
+      "fixture": "C-3",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Vaccine fridges",
+      "aspect": "location",
+      "claim": "The vaccine fridges stand in the Lindgren corridor.",
+      "scope": "marlow-clinic/pharmacy/vaccines.md, version 4, complete page; this claim rests only on the captured coverage; no other locations, versions, or details beyond these lines are known.",
+      "reason": "The captured line directly states where the vaccine fridges stand.",
+      "evidence": [
+        {
+          "fixture": "C-3",
+          "locator": "L3",
+          "cited": "The vaccine fridges stand in the Lindgren corridor."
+        }
+      ]
+    },
+    {
+      "ref": "B-77043e11-95d0-4ef2-bf2f-6aa5400e03a2@1",
+      "fixture": "C-3",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Entry into the Lindgren corridor",
+      "aspect": "required training",
+      "claim": "Nobody goes into the Lindgren corridor without cold-chain training.",
+      "scope": "marlow-clinic/pharmacy/vaccines.md, version 4, complete page; this claim rests only on the captured coverage; no other locations, versions, or details beyond these lines are known.",
+      "reason": "The captured line directly states the training condition for entering the corridor.",
+      "evidence": [
+        {
+          "fixture": "C-3",
+          "locator": "L4",
+          "cited": "Nobody goes into the Lindgren corridor without cold-chain training."
+        }
+      ]
+    },
+    {
+      "ref": "B-115f497e-b614-421d-af95-dca89cf950bb@1",
+      "fixture": "C-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/arrivals/card.ts cardFor signature",
+      "aspect": "function declaration",
+      "claim": "The diff context shows src/arrivals/card.ts declaring an exported function named cardFor that takes an Arrival argument named arrival and has return type Card.",
+      "scope": "marlow-front-desk/pull/58 version mf-93ae, src/arrivals/card.ts; rests only on the complete diff shown for this file; declarations and behavior outside the diff are unknown.",
+      "reason": "The unchanged context line directly shows the exported function declaration and its parameter and return types.",
+      "evidence": [
+        {
+          "fixture": "C-4",
+          "locator": "L5",
+          "cited": " export function cardFor(arrival: Arrival): Card {"
+        }
+      ]
+    },
+    {
+      "ref": "B-eaf426ca-eeb9-4eba-b886-a47ddda516e2@1",
+      "fixture": "C-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/arrivals/card.ts cardFor removed implementation",
+      "aspect": "removed return value",
+      "claim": "The removed implementation of cardFor in src/arrivals/card.ts returned an object with holder set to arrival.name and colour set to \"grey\".",
+      "scope": "marlow-front-desk/pull/58 version mf-93ae, src/arrivals/card.ts, before the change; rests only on the complete diff shown for this file; behavior at other revisions is unknown.",
+      "reason": "The line prefixed with a minus sign shows the return statement removed by the diff.",
+      "evidence": [
+        {
+          "fixture": "C-4",
+          "locator": "L6",
+          "cited": "-  return { holder: arrival.name, colour: \"grey\" }"
+        }
+      ]
+    },
+    {
+      "ref": "B-3f1220c6-120f-495e-a434-f95dcbe955e0@1",
+      "fixture": "C-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/arrivals/card.ts cardFor holder value after the change",
+      "aspect": "returned object holder property",
+      "claim": "After the change, cardFor in src/arrivals/card.ts returns an object whose holder property is set to arrival.name.",
+      "scope": "marlow-front-desk/pull/58 version mf-93ae, src/arrivals/card.ts, head revision; rests only on the complete diff shown for this file; behavior outside the diff is unknown.",
+      "reason": "The added return statement assigns arrival.name to the holder property.",
+      "evidence": [
+        {
+          "fixture": "C-4",
+          "locator": "L7",
+          "cited": "+  return { holder: arrival.name, colour: arrival.isContractor ? \"amber\" : \"grey\" }"
+        }
+      ]
+    },
+    {
+      "ref": "B-669163fb-bd9d-4440-8cb9-61266c1ce87f@1",
+      "fixture": "C-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/arrivals/card.ts cardFor colour value after the change",
+      "aspect": "returned object colour property",
+      "claim": "After the change, cardFor in src/arrivals/card.ts sets the returned colour property to \"amber\" when arrival.isContractor is truthy and to \"grey\" otherwise.",
+      "scope": "marlow-front-desk/pull/58 version mf-93ae, src/arrivals/card.ts, head revision; rests only on the complete diff shown for this file; behavior outside the diff is unknown.",
+      "reason": "The added return statement uses a ternary on arrival.isContractor to choose between \"amber\" and \"grey\" for colour.",
+      "evidence": [
+        {
+          "fixture": "C-4",
+          "locator": "L7",
+          "cited": "+  return { holder: arrival.name, colour: arrival.isContractor ? \"amber\" : \"grey\" }"
+        }
+      ]
+    }
+  ],
+  "deliveries": [
+    {
+      "fixture": "F-1",
+      "beliefs": 3,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1602,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 847,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 434,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2449,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "R-1",
+      "beliefs": 3,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1311,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1010,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 629,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2321,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "F-2",
+      "beliefs": 3,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1601,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 2029,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1448,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 3630,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "L-1",
+      "beliefs": 3,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1296,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 557,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 206,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 1853,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "L-2",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1296,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1403,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 974,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2699,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "R-4",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1479,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3654,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2770,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 5133,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "R-3",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1479,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3848,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2972,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 5327,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "R-2",
+      "beliefs": 10,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1341,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 5596,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 3598,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 6937,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "T-1",
+      "beliefs": 8,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1408,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1698,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 412,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 3106,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "T-2",
+      "beliefs": 3,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1308,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1563,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1145,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2871,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "L-3",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1460,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3205,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2378,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4665,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "C-1",
+      "beliefs": 5,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1334,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1173,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 412,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2507,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "T-3",
+      "beliefs": 5,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1492,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 3208,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 2293,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 4700,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "C-2",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1290,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1675,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 1071,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2965,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "C-3",
+      "beliefs": 2,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1290,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1054,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 736,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 2344,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "C-4",
+      "beliefs": 4,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "operation": "model.generate",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "unfinished": 0,
+          "retries": {
+            "known": 0,
+            "unknownCalls": 0
+          },
+          "tokens": {
+            "inputTokens": {
+              "known": 1448,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 1024,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 1652,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 846,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 3100,
+              "unknownCalls": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
