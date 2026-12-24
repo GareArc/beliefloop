@@ -1,7 +1,7 @@
 import { basename } from "node:path"
 import { parseArgs } from "node:util"
 import { beliefKey } from "../contracts"
-import type { DeliveryKey, DocumentInput, Sources, VersionKey } from "./modules/sources"
+import type { DeliveryKey, DocumentInput, Repository, Sources, VersionKey } from "./modules/sources"
 import type { Log } from "./shared/log"
 
 export const SOURCES_USAGE = `Usage: sources <command>
@@ -39,6 +39,15 @@ async function drain(sources: Sources, log: Log): Promise<boolean> {
   return drained.failed + drained.pending === 0
 }
 
+// A collection that ended early is a failure, also if the repository still rests after an earlier one.
+async function collectAndDrain(sources: Sources, log: Log, requested: Repository): Promise<boolean> {
+  const succeeded = await drain(sources, log)
+  const { repository, failure, pausedUntil } = (await sources.repositories()).find(({ repository }) => repository === requested.repository)!
+  if (!failure && !pausedUntil) return succeeded
+  log("collection_incomplete", { repository, failure, pausedUntil })
+  return false
+}
+
 async function saveAndDrain(sources: Sources, log: Log, saved: VersionKey): Promise<boolean> {
   log("document_saved", saved)
   return drain(sources, log)
@@ -69,10 +78,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   history: forRepository(async (sources, repository) => ({ repository, pullRequests: await sources.pullRequests(repository) })),
   sync: {
     argument: true,
-    run: repository => async (sources, log) => {
-      await sources.sync(repository)
-      return drain(sources, log)
-    },
+    run: repository => async (sources, log) => collectAndDrain(sources, log, await sources.sync(repository)),
   },
   backfill: {
     argument: true,
@@ -80,10 +86,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     run(repository, { since }) {
       const from = since === undefined ? undefined : new Date(since)
       if (from && Number.isNaN(from.getTime())) return null
-      return async (sources, log) => {
-        await sources.backfill(repository, { since: from })
-        return drain(sources, log)
-      }
+      return async (sources, log) => collectAndDrain(sources, log, await sources.backfill(repository, { since: from }))
     },
   },
   preview: {

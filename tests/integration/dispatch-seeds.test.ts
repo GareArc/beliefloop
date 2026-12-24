@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, beliefKey, type BeliefRef, type Investigator, OperationError, OperationErrorCode, ReadStatus, SeedStatus } from "../../contracts"
+import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { SeedOrigin } from "../../src/runtime/batches"
 import { admitEvidence, commitInternally, retire } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
@@ -170,6 +171,22 @@ test("each Seed goes to both roles and counts for each, and a setting leaves the
   await admitEvidence(without.core, "many", 3)
   expect(await without.runtime.drain()).toMatchObject({ completed: 1, waitingSeeds: 0 })
   expect(await without.tasks()).toMatchObject([{ role: ActorKind.Investigator }])
+})
+
+test("a page of the feed can hold more Seeds than one statement can store", async () => {
+  const { database, seeds } = await start()
+  const recordedAt = "2026-01-01T00:00:00.000Z"
+  const created = Array.from({ length: 5_000 }, (_, position) => ({
+    ref: { belief_id: `B-${position}`, revision: 1 },
+    origin: SeedOrigin.Evidence,
+    cause: "large",
+    watermark: 1,
+    position,
+    recordedAt,
+  }))
+  const roles = [ActorKind.Investigator, ActorKind.Skeptic] as const
+  expect(await createDispatchStore(database).advance({ from: 0, to: 1, seeds: created, roles: [...roles], outdated: [] })).toBe(true)
+  expect(await seeds()).toHaveLength(10_000)
 })
 
 test("a Belief that is retired while it waits is not investigated any more", async () => {

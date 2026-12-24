@@ -17,6 +17,7 @@ import {
   RateLimited,
   type SourcesPorts,
 } from "../../src/modules/sources"
+import { parseSourcesCommand } from "../../src/sources-command"
 import { ControlledClock } from "../clock"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { FakeGitHub, type FakePullRequest, fromScenario } from "../github"
@@ -361,6 +362,23 @@ test("access is what the last check said, apart from the switch, and lost access
   await sources.checkAccess(REPOSITORY)
   expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
   expect(await statesOf()).toEqual({ 41: DeliveryState.Admitted })
+})
+
+test.each<[string, () => Error]>([
+  ["is refused", () => new AccessRefused(AccessStatus.Denied)],
+  ["does not answer", () => new OperationError(OperationErrorCode.Unavailable, "Simulated")],
+  ["limits the rate", () => new RateLimited(new Date(START + 60 * 60_000))],
+])("a command whose collection %s fails instead of reporting that there was nothing", async (_, error) => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  const { sources } = startProcess(github, [])
+  await sources.addRepository(REPOSITORY)
+  github.fail = () => {
+    throw error()
+  }
+  const logged: string[] = []
+  const run = (command: string) => parseSourcesCommand([command, REPOSITORY.toUpperCase()])!(sources, event => void logged.push(event))
+  expect(await run("backfill")).toBe(false)
+  expect(logged).toContain("collection_incomplete")
 })
 
 test("a pull request that is gone while its repository is not fails alone", async () => {

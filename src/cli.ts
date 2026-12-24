@@ -54,7 +54,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await Promise.all([app.investigations.runtime.stop(), app.collection.stop()])
+    await Promise.all([app.investigations.runtime.stop(), app.collection.stop(), app.resolutions.stop()])
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})

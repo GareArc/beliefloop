@@ -49,7 +49,8 @@ export type OpenTicket = {
 }
 
 export type Handoff = { ticket: Ticket; resolution: Resolution; attempts: number; claim: Id }
-export type Settlement = { admission: AdmissionResult } | { lastFailure: OperationFailure; claimableAt: Date }
+// A retry that does not count was no fault of the handoff.
+export type Settlement = { admission: AdmissionResult } | { lastFailure: OperationFailure; claimableAt: Date; countsAttempt: boolean }
 
 export interface InteractionStore {
   // Checks `premises` and stores the Ticket in one transaction that no canonical write can come between. Returns the

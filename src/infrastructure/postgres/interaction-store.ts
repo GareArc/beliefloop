@@ -180,7 +180,11 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       const change =
         "admission" in settlement
           ? { admission: settlement.admission, lastFailure: null }
-          : { lastFailure: settlement.lastFailure, claimableAt: settlement.claimableAt.toISOString() }
+          : {
+              lastFailure: settlement.lastFailure,
+              claimableAt: settlement.claimableAt.toISOString(),
+              ...(!settlement.countsAttempt && { attempts: sql`${ticketResolutions.attempts} - 1` }),
+            }
       const settled = await translated(() =>
         db
           .update(ticketResolutions)

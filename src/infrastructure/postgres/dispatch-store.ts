@@ -18,6 +18,8 @@ const isPending = eq(dispatches.state, DispatchState.Pending)
 const TASK_LOCKS = 7_203_115
 const isWaiting = isNull(seeds.startedAt)
 const REVIEWS_AT_ONCE = 100
+// One statement takes at most 65,535 values, and a page of commits can hold more Seeds than that allows.
+const ROWS_PER_INSERT = 1_000
 
 // Everyone who changes the schedule holds the cursor row until the end of the transaction, so two processes never see
 // the same allowance or the same waiting Seeds.
@@ -110,7 +112,9 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
         const rows = created.flatMap(({ ref, ...seed }) =>
           roles.map(role => ({ ...seed, role, beliefId: ref.belief_id, revision: ref.revision })),
         )
-        if (rows.length > 0) await queries.insert(seeds).values(rows)
+        for (let first = 0; first < rows.length; first += ROWS_PER_INSERT) {
+          await queries.insert(seeds).values(rows.slice(first, first + ROWS_PER_INSERT))
+        }
         return true
       }),
 

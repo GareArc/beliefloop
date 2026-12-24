@@ -13,14 +13,14 @@ setDefaultTimeout(20_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
 const vendor = fakeVendor()
 
-async function start(databaseUrl: string) {
+async function start(databaseUrl: string, now = Date.UTC(2026, 3, 1)) {
   const processed: ReturnType<typeof Promise.withResolvers<string>>[] = []
   const log: Log = (event, fields) => {
     if (event === "resolution_processed") processed.shift()?.resolve(String(fields!.status))
   }
   const app = await compose(
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
-    { log, clock: new ControlledClock(Date.UTC(2026, 3, 1)), modelConfig: simulatedModels(vendor.url) },
+    { log, clock: new ControlledClock(now), modelConfig: simulatedModels(vendor.url) },
   )
   // Watch before the step that causes it.
   const nextOutcome = () => {
@@ -66,7 +66,7 @@ test("a served resolution ends in assertions or stays failed until a retry, and 
   }
 })
 
-test("the server hands over what waits from before its start", async () => {
+test("the server takes up what waits from before its start, and without a model key it keeps it", async () => {
   const database = await createEmptyDatabase()
   try {
     const earlier = await start(database.url)
@@ -75,12 +75,47 @@ test("the server hands over what waits from before its start", async () => {
     await conclude(earlier.app.interaction, ticket.id)
     await earlier.app.close()
 
-    // It has no key for its model, so the handoff fails for good and says so.
+    // A key that is missing is no fault of the handoff: it stays due for a server that has one.
     const app = spawnApp({ DATABASE_URL: database.url })
-    await app.waitFor("resolution_processed")
+    await app.waitFor("resolutions_halted")
     const { code, output } = await app.exit("SIGTERM")
     expect(code).toBe(0)
-    expect(output).toContain(`"ticketId":"${ticket.id}","status":"failed"`)
+    expect(output).toContain(`"ticketId":"${ticket.id}","status":"pending"`)
+    expect(output.match(/resolution_processed/g)).toHaveLength(1)
+
+    const later = await start(database.url, Date.now())
+    expect(await intakeOf(later.app, ticket.id)).toMatchObject({ processing: { attempts: 0, lastFailure: { code: OperationErrorCode.Misconfigured } } })
+    vendor.reply(completion({ content: JSON.stringify({ beliefs: [] }) }))
+    expect(await later.app.interaction.processResolutions()).toEqual([{ ticketId: ticket.id, admission: { status: AdmissionStatus.Empty } }])
+    await later.app.close()
+  } finally {
+    await database.drop()
+  }
+})
+
+test("a shutdown during the extraction gives the handoff back, however often it happens", async () => {
+  const database = await createEmptyDatabase()
+  try {
+    const { app } = await start(database.url)
+    const ticket = await publishedBy(app.interaction, await (await createFinding(app.database)).approve())
+    await discuss(app.interaction, ticket.id)
+    await conclude(app.interaction, ticket.id)
+    for (let restart = 0; restart < 5; restart += 1) {
+      const [asked, stop] = [Promise.withResolvers<void>(), new AbortController()]
+      vendor.reply(request => {
+        asked.resolve()
+        // The vendor would take longer than the process lives.
+        return new Promise(resolve => request.signal.addEventListener("abort", () => resolve(new Response(null, { status: 499 }))))
+      })
+      const processing = app.interaction.processResolutions(stop.signal)
+      await asked.promise
+      stop.abort()
+      expect(await processing).toEqual([{ ticketId: ticket.id, admission: null }])
+      expect(await intakeOf(app, ticket.id)).toMatchObject({ processing: { attempts: 0 } })
+    }
+    vendor.reply(completion({ content: JSON.stringify({ beliefs: TWO_DEFAULTS }) }))
+    expect(await app.interaction.processResolutions()).toMatchObject([{ admission: { status: AdmissionStatus.Admitted } }])
+    await app.close()
   } finally {
     await database.drop()
   }

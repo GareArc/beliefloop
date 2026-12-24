@@ -502,10 +502,15 @@ function maintainProjections(
 function handResolutionsOver(interaction: Interaction, clock: Clock, log: Log, { pollMs }: Settings): PeriodicTrigger {
   let stopping = new AbortController()
   let failing: string | null = null
+  let reported = false
   const trigger = createPeriodicTrigger(clock, pollMs, async () => {
     try {
       for (const { ticketId, admission } of await interaction.processResolutions(stopping.signal)) {
         log("resolution_processed", { ticketId, status: admission?.status ?? "pending" })
+      }
+      if (interaction.isHalted() && !reported) {
+        reported = true
+        log("resolutions_halted", { code: OperationErrorCode.Misconfigured, action: "Correct the model configuration and restart" })
       }
       failing = null
     } catch (error) {

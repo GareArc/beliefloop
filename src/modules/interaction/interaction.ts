@@ -36,8 +36,8 @@ import type { FindingPage, FindingQuery, Handoff, InteractionStore, StoredFindin
 export type InteractionPorts = {
   store: InteractionStore
   beliefs: Pick<CanonicalReader, "get">
-  // The Human Provider. A delivery of the same signal never commits twice.
-  deliver(signal: HumanSignal, options: { causes: Id[] }): Promise<AdmissionResult>
+  // The Human Provider. A delivery of the same signal never commits twice. An abort of `stop` ends it as cancelled.
+  deliver(signal: HumanSignal, options: { causes: Id[]; stop?: AbortSignal }): Promise<AdmissionResult>
   clock: Clock
   // The Tags of a new Ticket. Without it every Ticket has none.
   tagsOf?: (content: ReturnType<typeof ticketContent>) => Promise<Id[]>
@@ -87,7 +87,10 @@ export type Interaction = TicketPublisher &
     resolve(ticketId: Id, input: { personId: Id; conclusion: string }): Promise<ResolveResult>
     // Hands every resolution that is due to the Human Provider, one after another, and returns what became of each.
     // Several processes may call it at once.
+    // A stop gives the present one back.
     processResolutions(stop?: AbortSignal): Promise<ResolutionIntake[]>
+    // Whether a wrong or missing model configuration ended the handover in this process. What waits stays pending.
+    isHalted(): boolean
     // Makes a failed or rejected handoff due again, with the identical snapshot. Every other one stays as it is.
     // Not found if the Ticket has no resolution.
     retry(ticketId: Id): Promise<ReadOutcome<ResolutionIntake>>
@@ -150,6 +153,9 @@ const recordable = (failure: OperationFailure): OperationFailure =>
 export function createInteraction(ports: InteractionPorts): Interaction {
   const { store, beliefs, deliver, clock, tagsOf = async () => [], attempts, retryDelayMs, leaseMs } = ports
 
+  // A wrong or missing model key fails every handoff in the same way, so this process claims none until it is restarted.
+  let isHalted = false
+
   // The clocks of two processes can differ, so a time is never earlier than what already stands in the Ticket.
   const timeAfter = (ticket: Ticket, discussion: DiscussionTurn[]): Timestamp => {
     const last = discussion.at(-1)?.createdAt ?? ticket.publishedAt
@@ -186,12 +192,18 @@ export function createInteraction(ports: InteractionPorts): Interaction {
   }
 
   // Null if it is tried again on its own, or if another process has taken the handoff over.
-  async function settle(handoff: Handoff, result: AdmissionResult): Promise<AdmissionResult | null> {
+  async function settle(handoff: Handoff, result: AdmissionResult, stop?: AbortSignal): Promise<AdmissionResult | null> {
     if (result.status === AdmissionStatus.Failed) {
       const failure = recordable(result.failure)
+      const isStopped = failure.code === OperationErrorCode.Cancelled && stop?.aborted
+      if (failure.code === OperationErrorCode.Misconfigured) isHalted = true
+      if (isStopped || isHalted) {
+        await store.settle(handoff, { lastFailure: failure, claimableAt: clock.now(), countsAttempt: false })
+        return null
+      }
       if (failure.retryable && handoff.attempts < attempts) {
         const delay = retryDelayMs * 2 ** (handoff.attempts - 1)
-        await store.settle(handoff, { lastFailure: failure, claimableAt: new Date(clock.now().getTime() + delay) })
+        await store.settle(handoff, { lastFailure: failure, claimableAt: new Date(clock.now().getTime() + delay), countsAttempt: true })
         return null
       }
       result = { ...result, failure }
@@ -267,7 +279,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
 
     async processResolutions(stop) {
       const processed: ResolutionIntake[] = []
-      while (!stop?.aborted) {
+      while (!stop?.aborted && !isHalted) {
         const now = clock.now()
         const handoff = await store.claim({ now, leaseEnd: new Date(now.getTime() + leaseMs) })
         if (!handoff) break
@@ -280,12 +292,13 @@ export function createInteraction(ports: InteractionPorts): Interaction {
         const result =
           handoff.attempts > attempts + 1
             ? silentEnd()
-            : await whileHolding(handoff, () => deliver(signal, { causes: [ticket.candidate.operationId] }), stop)
-        processed.push({ ticketId: ticket.id, admission: await settle(handoff, result) })
+            : await whileHolding(handoff, () => deliver(signal, { causes: [ticket.candidate.operationId], stop }), stop)
+        processed.push({ ticketId: ticket.id, admission: await settle(handoff, result, stop) })
       }
       return processed
     },
 
+    isHalted: () => isHalted,
     async retry(ticketId) {
       await store.restart(ticketId, clock.now())
       return outcome((await store.find(ticketId))?.intake ?? null)
