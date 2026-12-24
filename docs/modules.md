@@ -73,14 +73,14 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 
 **Status.** The Investigator is [implemented](../src/modules/investigation/index.ts); see [how it works](architecture.md#investigator). The Skeptic is not. Independent entry: `createInvestigator({ read, gateway })` with any `CognitiveRead` and `ModelGateway`. Fixtures: the [unit tests](../tests/unit/investigation/investigator.test.ts) with a scripted model, the [integration tests](../tests/integration/investigation.test.ts) with a simulated vendor, and `bun run investigate:demo` with the real model. Whether it finds the right things is decided by the cognitive evaluation, not by these.
 
-**T11 handoff (M4 → M7 → M6).** M4 never calls M6. A Review is an output of the Judgment: what was worth human attention at the time of the investigation, with its evidence. It is no Belief, and nothing updates it later. Runtime publishes the recorded judgment through `ReviewDesk`, and `bindServices: () => ({ desk })` is all that M6 has to provide to switch investigations on in `serve`, `drain` and `investigate`. M6 does not exist yet. Until then only a recording test double receives Reviews.
+**Handoff (M4 → M7 → M6).** M4 never calls M6. A question is an output of the Judgment: what was worth human attention at the time of the investigation, with its evidence. It is no Belief, and nothing updates it later. Runtime keeps it as a private candidate, has it reviewed and hands the approval to the `TicketPublisher`. `bindServices` binds the reviewer, the publisher and the `TicketReader`, which switches dispatch on in `serve`, `drain` and `investigate`.
 
-- *Input.* A `ReviewPublication`: the judgment's TraceRef, the JudgmentRecord and its commit, or `null` if nothing was created. Each Review output is identified by `(operationId, output)`. `reviewTarget(record, position, commit)` gives its exact target and `evidenceOf(record, position)` its evidence. The question, the reason and the delivery stand in the output.
-- *Target.* Keep private candidates until the stability check. Freeze approved content, delivery and Tag IDs once. Test an updated dependency and independent new counterevidence.
-- *Retries.* A retry publishes the same operation, judgment and commit again. M6 must return the same Reviews and deliver nothing twice. `findByOperation` must answer for Trace.
-- *Similar Reviews.* Several Seeds of one change can lead to similar Reviews. Nothing upstream removes them, and the POC accepts that.
-- *Feedback.* It comes back as a new commit of the Human Provider and becomes an ordinary Seed. Nothing else has to notify M4.
-- *Transitional contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) still carry a workflow state and replies from the earlier design. M4 and M7 use neither. T11 settles this: see [contract gaps](architecture.md#contract-gaps-for-t11).
+- *Input.* `Approved`: the JudgmentRecord, its proposer, its commit, or `null` if nothing was created, and the recorded disposition. Each question is identified by `(operationId, output)`. `reviewTarget(record, position, commit)` gives its exact target and `evidenceOf(record, position)` its evidence. The question, the reason and the delivery stand in the output.
+- *Freeze.* Store approved content, delivery and Tag IDs once, in one step with the check that every premise is still Active. Otherwise answer `outdated` with the retired ones.
+- *Retries.* A retry hands over the same candidate and approval again. M6 must return the same Ticket and deliver nothing twice. `findByOperation` must answer for Trace.
+- *Similar questions.* Several Seeds of one change, or both roles, can lead to similar questions. Nothing upstream removes them, and the POC accepts that.
+- *Feedback.* It comes back as a new commit of the Human Provider and becomes an ordinary Seed. Its `causes` must name the operation that asked, or Trace cannot lead from the answer back to the Ticket. Nothing else has to notify M4.
+- *Earlier contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) come from the time before Tickets. Only Trace and test doubles still use them: see [contract gaps](architecture.md#contract-gaps-for-t11).
 
 ## M5 Dream
 
@@ -108,9 +108,11 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
 - Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Batch is execution-only: preserve each independent Seed result, no standalone Work Unit records. Bound concurrent runs independently of unit size.
-- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections and may trigger bounded work. Test periodic Seed accounting across restarts. Runtime alone completes a recorded Judgment: commit through M1, then candidate checks and publication through M6. Resume unfinished Review publication without repeating inference, and publish nothing after a rejected commit.
+- Restart interrupted dispatch without losing eligible work or duplicating commits. Internal writes synchronize projections and may trigger bounded work. Test periodic Seed accounting across restarts. Runtime alone completes a recorded Judgment: commit through M1, then candidate checks and publication through M6. Resume an unfinished review or publication without repeating inference, and publish nothing after a rejected commit.
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
+
+**Status.** [Implemented](architecture.md#lifecycle-and-trigger-policy), except the timer of M5. Fixtures without a real model: the [allowance and exploration](../tests/integration/dispatch-seeds.test.ts), [candidates and their recovery](../tests/integration/dispatch-candidates.test.ts), [killed processes](../tests/integration/dispatch-recovery.test.ts), and `bun run simulate:dispatch`.
 
 ## M8 Trace
 
@@ -120,6 +122,8 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Reconcile a shared judgment, a rejected call, its repair and a compression call against a fake usage ledger. Check cache and reasoning subsets, missing counters and repeated Trace traversal without double counting.
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
 - Mark unavailable branches without fabricating data. Resolve causal root operations from `causes`, not stored root/cause IDs. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
+
+**Status.** Implemented, with [both directions of a Ticket](../tests/integration/ticket-trace.test.ts) on a simulated Investigator and simulated Tickets.
 
 ## Optional Distiller experiment
 

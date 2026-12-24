@@ -71,9 +71,9 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Watermark.** Ordered commit sequence in the single Belief Space. minWatermark is the runtime wait target; after bounded waiting use available projection state and record actual checkpoints. It is not a shared snapshot or guarantee of freshness. (§7.2)
 
-**Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches eligible external commit seeds. Internal writes synchronize projections, not unconditionally recurse.
+**Trigger.** Provider-owned external stimulus or Runtime-owned internal cognitive scheduling condition. Time OR count batches new Active Beliefs from any source as Seeds. A Seed allowance per period, which only the clock refills, bounds what internal inferences and periodic exploration can start.
 
-**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, durable external investigation dispatch, exact Seed-to-Result validation before judgment recording, bounded wait, concurrency and retries; best-effort Dream scheduling. Completes recorded M4 Judgments through Lifecycle and the Review Desk. Providers interpret external triggers.
+**Runtime.** Deterministic cognitive scheduler: internal trigger policy, batch, Seed allowance, durable investigation dispatch, private candidates and their final review, exact Seed-to-Result validation before judgment recording, bounded wait, concurrency and retries; best-effort Dream scheduling. Completes recorded M4 Judgments through Lifecycle and hands approved candidates to the Ticket publisher. Providers interpret external triggers.
 
 **Runner / Run.** Runtime's thin reusable execution wrapper; a Run is one attempt with its own identity, context, trace, budget and cancellation. Many Runs can invoke the same application-scoped Service. No public generic task or handler registry.
 
@@ -89,7 +89,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
-**ReviewIntent.** Current contract for a proposed finding. Runtime hands it off by operation and output position. A candidate is private pending the stability check.
+**ReviewIntent.** Current contract for a proposed finding. Runtime hands it off by operation and output position. A **candidate** is private: it waits for a quiet window and then for its Disposition.
 
 **Classification.** What one question is about: a difference that the cited records show, or an open question. It belongs to the output, never to the Seed.
 
