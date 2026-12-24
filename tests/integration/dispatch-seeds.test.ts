@@ -225,6 +225,27 @@ describe("periodic exploration", () => {
     expect((await arranged.seeds()).filter(({ origin }) => origin === SeedOrigin.Exploration)).toHaveLength(3)
   })
 
+  test("a Seed that waits at that moment only puts it off", async () => {
+    const arranged = await start({ around: silent, settings })
+    const { core, runtime, clock } = arranged
+    const { pollMs } = arranged.settings
+    await admitEvidence(core, "evidence", 3)
+    await runtime.drain()
+    const due = clock.now().getTime() + exploration.everyMs
+    clock.advance(exploration.everyMs - 1)
+    await admitEvidence(core, "young")
+    clock.advance(1)
+    runtime.start()
+    while (arranged.events("exploration_started").length < 1) {
+      // A real read, so that the poll gets its turn.
+      await core.snapshot()
+      if (clock.isWaitingFor(pollMs)) clock.advance(pollMs)
+    }
+    // The young Seed started first, and the exploration did not wait for another interval.
+    expect(arranged.events("batch_flushed")).toHaveLength(2)
+    expect(clock.now().getTime() - due).toBeLessThan(exploration.everyMs / 2)
+  })
+
   test("keeps its interval across a restart and between two processes", async () => {
     const first = await start({ around: silent, settings })
     const { databaseUrl, clock } = first
