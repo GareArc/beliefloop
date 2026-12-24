@@ -2,14 +2,14 @@
 
 ## Target and implementation
 
-**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The contracts of candidates, dispositions, Tickets and resolutions are executable, but nothing produces or stores them yet. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk, which still uses the earlier Review contract. Production of real Tickets, Skeptic and M5 remain pending. The table says what is done and what a later issue has to change.
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. M6 stores Tickets, discussions and resolutions and hands a resolution to the Human Provider. The contracts of candidates and dispositions are executable. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk, which still uses the earlier Review contract. Production of real Tickets, Skeptic and M5 remain pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
 |---|---|---|
 | M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
 | M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. |
 | M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Pending: bound investigation by period and Seed, and check candidates before public delivery. |
-| M6 | Existing operation, result and output identity | Contracts only, in [ticket.ts](../contracts/ticket.ts). Pending: separate personal read state, publication, discussion, resolution and intake outcome. Topic Lifecycle owns persistent classifications. See [behavior and cases](interaction.md). |
+| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts). Pending: Topic Lifecycle, which owns persistent classifications. See [behavior and cases](interaction.md). |
 
 No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
 
@@ -83,7 +83,7 @@ Import everything from `contracts/`. Types, validation and model-facing JSON Sch
 | [execution.ts](../contracts/execution.ts) | Invocation and execution context, budget, allowance, Runner |
 | [model.ts](../contracts/model.ts) | Usage, model gateway and embedding ports |
 | [judgment.ts](../contracts/judgment.ts) | Work unit, Judgment, evidence per output, seed and evidence checks, Skeptic check, role ports |
-| [review.ts](../contracts/review.ts) | HumanSignal, Review, publication; partly [transitional](#contract-gaps-for-t11) |
+| [review.ts](../contracts/review.ts) | HumanSignal, Review, publication; partly [transitional](#contract-gaps-after-t11) |
 | [trace.ts](../contracts/trace.ts) | Events, recorder, resolution |
 
 **Two kinds of check.** A schema decides what one message alone can show: shape, enum values, a nonempty basis, duplicate targets, an index inside its own result. The owning module decides what depends on stored state: whether a reference exists, whether a target is still the head, whether an operation ID was used. Parse at each boundary, then let the owner check state. A JSON Schema cannot carry the cross-field rules, so always parse model output with the Zod schema as well.
@@ -517,21 +517,29 @@ M6 owns the product records described in [Finding, feedback and topic contracts]
 
 ### Contracts of the Ticket path
 
-[ticket.ts](../contracts/ticket.ts) defines shapes and pure steps. No service produces, stores or schedules them yet. The [consumer examples](../tests/contract/findings.ts) lead one finding through all of them.
+[ticket.ts](../contracts/ticket.ts) defines shapes and pure steps. [M6](#tickets-in-m6) stores Tickets and resolutions. The [consumer examples](../tests/contract/findings.ts) lead one finding through all of them.
 
 - `Candidate` names a recorded question by operation and output position. It is private until publication, and it is also the retry key of its publication.
 - `Ticket` is what publication freezes. `ticketContent` copies the question, the class, the exact evidence and the target from the judgment and its commit, and keeps the proposer apart from the approval. The publisher adds the ID, the Tag IDs and the time.
 - `Resolution` freezes the resolver, the conclusion, the time and every turn once, each turn with its speaker, time, mentioned members and cited Beliefs. The turns are in order, and none is later than the resolution. Freeze the time after the last turn is fixed, or a concurrent comment makes the snapshot invalid. `ResolutionIntake` says apart from it how far the Human Provider got, so a failure never reopens a Ticket. `resolutionSignal` makes the one submission, whose ID follows from the Ticket. The submission carries speakers, texts and cited Beliefs, and the captured Source names each cited revision on the line above its turn, which cannot be quoted as evidence. Times and mentions stay in the snapshot. The interpreter sees the cited reference, not the claim behind it.
 
-### Contract gaps for T11
+### Tickets in M6
 
-- Check in one step with storing a Ticket that its adopted premises are still current, serialized with retirements, and ask for a recheck if one is not. Publish one candidate once, whatever number of dispositions it has.
-- `resolve` finds what a disposition is about. It does not yet lead from a Ticket or a resolution to its records, because none are stored.
-- `Review`, `ReviewDesk` and `reviewId` of a submission are the earlier contract. Replace them when M6 stores Tickets.
+[interaction](../src/modules/interaction/index.ts) is the public service, and [the composition root](#dependency-injection-and-resource-lifetime) exposes it as `Application.interaction`. There are no HTTP routes yet. The identity of a person comes from trusted wiring.
+
+- *Publication.* `publish` locks the Belief Space row that every canonical write takes first, so no retirement can come between the check and the Ticket. It checks the premises of the candidate, its target and the premises of its approval. If one is no longer the Active head, it stores nothing and names it. A candidate that already has a Ticket gets that one back, whatever changed since.
+- *Discussion and resolution.* Turns and the resolution of one Ticket take turns on its row. The service sets the time, never before the last turn. What comes after the resolution is refused. The same resolution submitted again gets the stored one, so a lost answer is no error. A comment has no such retry key: sent twice, it stands twice.
+- *Processing.* The resolution and its pending handoff are stored in one transaction. `processResolutions` claims what is due and delivers it, one after another. `serve` calls it every `pollMs`. A retryable failure is tried `attempts` times in all, with a doubling delay. Any other failure, a rejection or the last attempt waits for `retry`, which sends the identical snapshot. Every attempt has the whole budget of a Human Provider run.
+- *Two processes.* A claim has a lease of one minute, and the process that works on it renews it. **Why.** A lease that covers the longest extraction would block the feedback for half an hour after a crash. If two attempts overlap all the same, they have one operation ID and therefore one commit. A crash after the admission is recovered from that commit without a model call.
+- *Reads.* `list` serves the feed and the inbox, and `total` a badge. `inspect` shows one Ticket with its discussion, its processing and each cited Belief: the exact revision that was cited, and beside it what the Belief is today.
+
+### Contract gaps after T11
+
+- `resolve` finds what a disposition is about. It does not yet lead from a Ticket or a resolution to its records.
+- `Review` and `ReviewDesk` are the earlier contract, and Runtime still uses them. `reviewId` of a submission keeps its name and holds the Ticket ID.
 
 - Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
 - Replace the desk’s immediate-publication assumption with a durable private handoff and separately idempotent publish. Do not hold an execution lease through the stabilization window.
-- Separate typed comments, one terminal resolution and asynchronous admission. The complete transcript belongs to the frozen resolution even on empty extraction. Preserve submission identity on retry.
 - Offer bounded Topic search, detail and proposal by capability. Proposals are requests to Lifecycle. Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
 ## Instrumentation and Trace
 
@@ -550,7 +558,7 @@ Defined in [trace.ts](../contracts/trace.ts). The event name stays an open strin
 
 Sequence is unique within an attempt. Correlate concurrent start/result events by call ID. Trace follows `causes` operation IDs across Runs and computes roots at query time. For M4, per-Seed Results and their ordered nested outputs hold all durable judgment data; the Runtime checks exact coverage before recording. Use individual output evidence bindings even for existing-ref questions with no mutations. For Dream maintenance record the submitted mutations, each with its own read links. A retrieved candidate alone does not count as adopted evidence. For retirement retain prior basis, recorded reason and replacement.
 
-- `resolve(reviewId | BeliefRef | runId)` returns linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment's original SeedResult and output binding (or Dream/Provider mutation) → actual calls. Join feedback through its captured submission; the exact link to an Alert is a [contract gap](#contract-gaps-for-t11). Follow exact refs, guard revisits and mark missing/unavailable branches. A causal operation with neither a run nor a commit is listed once in `unavailable`. A run alone, or a commit alone, proves that it happened. `findMissingLinks` derives what is absent between records that were found.
+- `resolve(reviewId | BeliefRef | runId)` returns linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment's original SeedResult and output binding (or Dream/Provider mutation) → actual calls. Join feedback through its captured submission; the exact link to an Alert is a [contract gap](#contract-gaps-after-t11). Follow exact refs, guard revisits and mark missing/unavailable branches. A causal operation with neither a run nor a commit is listed once in `unavailable`. A run alone, or a commit alone, proves that it happened. `findMissingLinks` derives what is absent between records that were found.
 - `explain(BeliefRef)` deterministically displays the recorded claim, reason, cited revisions grouped by kind, original Source locators and recorded unknowns. Follow Basis recursively. No LLM or fresh search. UI can progressively disclose explanation, provenance and execution records from the same response. Do not retain failed-ingestion raw bytes in diagnostic traces.
 
 Acceptance requires recorded replay, not identical LLM re-execution. Persist runs and ordered events in PostgreSQL with stable IDs and structured JSON payloads. Payload columns are `json`, not `jsonb`: a replay must return the recorded text exactly, `jsonb` rejects NUL and unpaired surrogates, and nothing queries inside a payload. Keep durable decision records recoverable by operation ID. `breakDownUsage` gives one line per model, operation and purpose, derived from the same recorded events as `usage`, so there is no second ledger. Each counter holds the known subtotal and the number of calls that did not report it. Unknown usage is counted and never shown as zero. The [trace suite](../tests/conformance/trace.ts) holds these checks and runs in memory and against PostgreSQL. Store exact references to immutable source bytes instead of copying them into events. Defer OpenTelemetry export. Operational spans cannot replace recorded replay.
