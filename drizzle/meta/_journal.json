@@ -36,6 +36,13 @@
       "when": 1798108072621,
       "tag": "0004_belief_replacement",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798120598655,
+      "tag": "0005_interaction",
+      "breakpoints": true
     }
   ]
 }
