@@ -28,6 +28,8 @@ Every module must run independently through the same public service entry used b
 - Race two edits against one head. One wins and one reports conflict. A changed historical premise alone cannot veto a write. Repeat an operation and recover the original result. Change its payload and observe rejection.
 - Run the consistency suite against a freshly migrated PostgreSQL database with independent connections. Fakes may isolate consumers but cannot verify locks or rollback.
 
+**Status.** [Implemented](../src/modules/cognitive-core/index.ts) with the lifecycle of v0.6: Active and Retired, no Revise, atomic replacement with a link. Old history is checked on [a database that version 0.5 wrote](../tests/integration/legacy-upgrade.test.ts). See [upgrade](architecture.md#upgrade-from-version-05).
+
 ## M2 Ingestion
 
 **Own** Provider triggers, collection, interpretation, role prompts and conversion to create-only batches. M7 supplies model infrastructure. M1 commits. No semantic cleanup or Space search on admission. **C1, C2, C8, C12, C13.**
@@ -96,6 +98,9 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Race a comment against resolution. Verify one frozen transcript with explicit conclusion, failed retry, empty admission and no reopen. Show actual subsequent adoption, distinct from retrieval.
 - Exercise searchable candidates, duplicate proposals, unpublished suppression, activation by distinct Tickets, unchanged earlier references, stable pins and retired Tag history after projection rebuild.
 - Confirm a single Workspace and unchanged cognitive access across personnel Groups.
+
+**Status.** Pending. The [contracts](architecture.md#contracts-of-the-ticket-path) of Tickets and resolutions are executable, with [consumer examples](../tests/contract/findings.ts). No store or service exists.
+
 ## M7 Platform
 
 **Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**

@@ -686,6 +686,27 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       expect(ofRetired.beliefs).toContainEqual(expect.objectContaining(expected))
     })
 
+    test("a review of a candidate is recorded in its own run, and leads back to the judgment and its evidence", async () => {
+      const { reader, harness, run, first, second, asked } = await arrange()
+      const candidate = { operationId: "investigate-1", output: { resultIndex: 0, outputIndex: 1 } }
+      const basis = { source_refs: [], premise_refs: [first, second], reason: "Read again" }
+      const record = await run({ taskId: "review-1", causes: ["investigate-1"], ...as(ActorKind.Skeptic) }, async ({ context, reads }) => {
+        const opened = [(await reads.get(first)).trace, (await reads.get(second)).trace]
+        const approve = (own: TraceRef[]) =>
+          context.trace.record({ name: TraceEventName.DispositionRecorded, data: { decision: "approve", candidate, basis, reads: own } })
+        await expect(approve(opened)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+        return approve([...opened, (await reads.search({ text: "publishing" })).trace])
+      })
+      const resolution = await reader.resolve({ runId: record.runId })
+      expect(resolution.events).toContainEqual(expect.objectContaining({ ...record, name: TraceEventName.DispositionRecorded }))
+      expect(runsIn(resolution)).toContain(asked.trace.runId)
+      expect(keysOf(resolution)).toEqual(expect.arrayContaining(keys(first, second)))
+      expect(resolution.unavailable).toEqual([])
+      // The judgment stays the decision of its operation, and the review decided nothing about its own.
+      expect(await harness.findJudgment("investigate-1")).toMatchObject({ value: { trace: asked.trace } })
+      expect(await harness.findJudgment("review-1")).toEqual({ status: ReadStatus.NotFound })
+    })
+
     test("lists what was referenced and not found, and still returns the rest", async () => {
       const { reader, facts, reviews, first, third, answer, conclusion, review, harness } = await arrange()
       facts.lost.add(beliefKey(answer)).add("S-3")

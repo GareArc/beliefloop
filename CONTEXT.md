@@ -4,7 +4,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Cognition
 
-**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked and refuted. Inferred claims may be revised or combined by Dream; Observed/Asserted retain their original semantics and evidence. It is the only cognitive atom. It is not an objective fact. (§2.1)
+**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked and refuted. Its content never changes: a correction is a new Belief, and the old one is retired. Dream may combine Inferred claims. It is the only cognitive atom. It is not an objective fact. (§2.1)
 
 **Four dimensions.** The natural-language semantics of a Belief: `subject` (what it is about), `aspect` (which dimension), `claim` (the assertion), `scope` (conditions, versions, time, boundaries). Unknown scope is stated, never dropped. (§2.2)
 
@@ -13,7 +13,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 - **Asserted:** stated by a design doc, a person, or another trusted source.
 - **Inferred:** derived from other Beliefs or sources.
 
-**State.** Active or terminal Retired. Uncertainty is separate. No semantic edits. Legacy Open/Held and exact @revision references remain readable during migration.
+**State.** Active or terminal Retired. Uncertainty is separate. Open and Held were states before version 0.6 and read as Active. Exact @revision references from then still resolve.
 
 **BeliefDraft.** Proposed content. Lifecycle assigns identity, timestamps and concurrency metadata.
 
@@ -49,7 +49,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)
 
-**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Revise or Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
+**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
 
 **Skeptic.** M4 role for grounded conflict discovery and a separate final check of Ticket candidates.
 
@@ -59,7 +59,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Dream.** Bounded maintenance from periodic random coverage, explicit guidance and retired dependencies.
 
-**Belief Mutation.** Create or Retire. Replacement links new and old IDs. Equivalent Inferred claims may consolidate without losing their evidence.
+**Belief Mutation.** Create or Retire. A replacement is a Create and a Retire in one batch, or a Retire that names an existing Belief, and links the old ID to the new one. Equivalent Inferred claims may consolidate without losing their evidence.
 
 **Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
 
@@ -83,13 +83,17 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Judgment and feedback
 
-**Judgment.** The investigation record: what one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
+**Judgment.** The investigation record: what one M4 logical operation concludes or asks. Durable per-Seed Results (covered, including no findings, or unresolved with reason) contain their own Outputs and individual evidence bindings. A no-finding Result can bind the evidence for its decision without creating a Belief, and is an assessment (aligned) only if it adopts a recorded rule. No separate Work Unit, Seed list, minWatermark or top-level outputs. Before recording, Runtime validates exact coverage. Trace records actual execution. Not a separate cognitive entity. (§10.1)
 
 **Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 
 **Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
 **ReviewIntent.** Current contract for a proposed finding. Runtime hands it off by operation and output position. A candidate is private pending the stability check.
+
+**Classification.** What one question is about: a difference that the cited records show, or an open question. It belongs to the output, never to the Seed.
+
+**Disposition.** What a Skeptic decided about one candidate: approve, suppress, or recheck because the check was incomplete. It is recorded apart from the judgment.
 
 **Ticket / Finding.** Published question with immutable rationale, evidence and Tag references. An Alert is its priority presentation. Read status belongs to the person.
 

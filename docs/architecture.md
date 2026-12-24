@@ -2,16 +2,32 @@
 
 ## Target and implementation
 
-**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. Shared code still uses the earlier Review, Belief and external dispatch contracts. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk. Production of real Tickets, Skeptic and M5 remain pending. In this document descriptions of executable v0.5 types, persistence and dispatch are migration inputs. Apply the following changes before using them as target behavior.
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The contracts of candidates, dispositions, Tickets and resolutions are executable, but nothing produces or stores them yet. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk, which still uses the earlier Review contract. Production of real Tickets, Skeptic and M5 remain pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
 |---|---|---|
-| M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Map legacy Open and Held to Active for current reads, Retired remains terminal. Preserve original @revision resolution, including prior versions in judgments. No new Revise writes. Create a fresh ID for replacements and link retired IDs where applicable. Keep storage versions internal. Rebuild projections and compare old evidence before and after migration. |
+| M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
 | M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. |
-| M4, M7 | One result per Seed, recorded decisions, replayable effects | Covered with no outputs can include an evidenced assessment. Classify each Ticket output independently. Bound investigation by period and Seed. Add candidate checks before public delivery. |
-| M6 | Existing operation, result and output identity | Separate personal read state, publication, discussion, resolution and intake outcome. Topic Lifecycle owns persistent classifications. See [behavior and cases](interaction.md). |
+| M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Pending: bound investigation by period and Seed, and check candidates before public delivery. |
+| M6 | Existing operation, result and output identity | Contracts only, in [ticket.ts](../contracts/ticket.ts). Pending: separate personal read state, publication, discussion, resolution and intake outcome. Topic Lifecycle owns persistent classifications. See [behavior and cases](interaction.md). |
 
 No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
+
+### Upgrade from version 0.5
+
+The application migrates its databases when it starts. Migration `0004` adds the nullable column `belief_revisions.replaced_by` and a check that every new revision is `active` or `retired`. It rewrites no row. An empty database gets the same schema.
+
+**Why no backfill.** Recorded text is evidence, and the fingerprint of an old request covers its state word. So a row and a trace event keep what was written, and [legacy.ts](../contracts/legacy.ts) maps `open` and `held` to Active on every read. The original word stays visible in the column `belief_revisions.state` and in the raw `data` of the events that `resolve` returns. Nothing new is accepted through these mappings.
+
+- **What stays.** Every old revision, commit, Source byte, judgment and recorded read resolves as before, also a second or third revision that a Revise wrote. A retry of an old operation gets its original commit, and a changed payload is still a mismatch. A task that was interrupted after its judgment was recorded finishes that judgment once, without a model call, and a Belief that it still has to create is Active.
+- **Memory.** An index from before the upgrade keeps serving. A rebuild or a new Memory database holds the same heads.
+- **Steps.** (1) Stop every process of the old version. (2) Copy the Core database. With no open connection, `create database beliefloop_v05 template beliefloop` in `psql`, connected to another database, is enough. A copy on the same server does not protect against losing the server. (3) Start the new version and wait for `/readyz`. A second start applies nothing.
+- **An older application on an upgraded database.** It starts and reads, and can still retire a Belief. PostgreSQL refuses every Create and Revise from it, because they write `held` or `open`. Such a write fails as a defect and leaves nothing behind. Do not run both versions against one database.
+- **Recovery.** There is no down migration. Stop the application, drop the upgraded Core database, rename the copy to its name, and drop the Memory database, which the application creates and fills again. What was written after the copy is lost.
+
+[Tests](../tests/integration/legacy-upgrade.test.ts) hold these points on [rows that version 0.5 wrote](../tests/fixtures/legacy-v05.json). The steps, the recovery and the older application were tried by hand on that database.
+
+**Known gaps.** The check is `NOT VALID`, so do not run `VALIDATE CONSTRAINT`: old rows would fail it. An old question has no classification and cannot become a Ticket. An old retirement has no link to a replacement, and none is guessed.
 
 Earlier executable baseline (the interaction path changes above supersede this diagram):
 
@@ -129,7 +145,9 @@ The application then needs only to create a schema and tables there, and applies
 
 ## Cognitive Data Contract
 
-**Executable v0.5 reference.** Retain these shapes for replay. Apply [target changes](#target-and-implementation) to new writes.
+Defined in [belief.ts](../contracts/cognition/belief.ts) and [source.ts](../contracts/cognition/source.ts).
+
+- **State** is Active or Retired. It says whether the system still uses a claim, and nothing about how sure it is: that belongs to `confidence`, `scope` and the reason of the Basis. The content of a Belief never changes. Its only later revision is its retirement, with a reason and optionally `replaced_by`, the exact Belief that took its place. A Belief from before version 0.6 can have more revisions.
 
 - `Belief` is one complete immutable revision; identity and head are managed by Lifecycle. `BeliefDraft` is a derived input shape, not another domain entity. Role outputs request mutations; only Lifecycle assigns committed ID/revision/time. State-transition and batch rules are in the Mutation Contract below.
 - Four nonempty natural-language dimensions; unknown scope stated explicitly. Kind is fixed across an identity's revisions. Human confirmation of an inference produces a separate concrete assertion, retaining the original inference; new checked evidence creates a new Observed identity; a new assertion creates a new Asserted identity. Their four dimensions and original basis are immutable in the POC. Dream may retire explicitly superseded items. Correct a misclassified kind with a new identity and a traceable retirement, not a rewritten history.
@@ -147,7 +165,7 @@ These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weak
 | CD-02 | Reject invalid enum values; draft cannot assign canonical fields; kind stable across revisions |
 | CD-03 | Text, image and binary Source round-trip preserves bytes and hash |
 | CD-04 | Reject missing/empty evidence basis, nonexisting references and ungrounded claims at the structural boundary (not subjective truth scoring) |
-| CD-05 | Revise a Belief; exact old ref resolves to unchanged old record |
+| CD-05 | Correct a Belief by a new one and retire the old; the exact old ref resolves to the unchanged old record |
 | CD-06 | Source cannot mutate in place; same upstream location can have successive snapshots with retained provenance |
 | CD-07 | Reject cyclic premises; recursively recover actual evidence |
 | CD-08 | Swap storage adapter/rebuild projection without changing canonical references |
@@ -158,22 +176,21 @@ These refine existing C1/C2/C5/C9/C10/C11/C13 tests; they do not replace or weak
 
 ## Mutation Contract
 
-**Executable v0.5 reference.** Existing mutation types below describe the starting point. The target disables semantic Revise and uses atomic retire/create batches. Keep expected versions for race detection.
-
 Defined in [mutation.ts](../contracts/mutation.ts). The sole public write boundary is `LifecycleManager.commit(batch, context)`. The trusted execution context binds the actor, and the Lifecycle Manager owns validation, state changes, IDs, transactional ordering and persistence. `ActorRef` comprises a kind and ID: Provider, Investigator, Dream, Skeptic, Distiller or human/external attribution. Human/external input writes only through Provider.
 
 **Why.** A retry after a lost response asks whether the same write succeeded. A revision conflict means another writer changed the claim under consideration. Automatically retrying against the new head could erase a scoped exception that the original author never saw. Report the conflict and follow the role policy. Dream skips until later maintenance; a genuinely new decision receives a new operation ID.
 
-- Revise supplies a full next draft, with an exact expected revision; one operation per existing identity per batch. Retire appends a revision preserving the prior claim, scope and basis, recording its retirement reason; a create/revise draft cannot set retired directly. Reinforce and semantic merge in this POC apply only to Inferred under Dream. No temporary intra-batch premise references; basis refers to already committed revisions.
+- Create and Retire are the only mutations. Retire names the exact revision that its author saw and appends one that keeps the prior claim, scope and basis and records the reason. One operation per existing identity per batch. A draft cannot set retired directly, and a retired Belief never becomes active again. Semantic merge in this POC applies only to Inferred under Dream. No temporary intra-batch premise references; basis refers to already committed revisions.
+- **Correction.** A Create and a Retire in one batch, so that both happen or neither. `replacement` on the Retire names the new Belief: by its position in the batch (`mutationIndex`), or by its exact reference if it already exists, as after a new version of a document. Lifecycle stores the resolved link as `replaced_by`. A replacement must exist and be Active. If its head moved, the batch is a conflict like any other target. An Inferred Belief cannot replace an Observed or Asserted one. The link is optional, because a claim can end without a successor.
 
-| Trusted actor kind | Create | Revise | Retire |
-|---|---|---|---|
-| Provider | Observed, Asserted | None | None |
-| Investigator | Inferred | None | None |
-| Dream | Inferred | Inferred only | Existing Observed, Asserted or Inferred when supported |
-| Skeptic | Open Inferred paired with a feed-only Review in the same durable judgment | None | None |
-| Distiller | None | None | None |
-| Human/external | Through Provider | None | None |
+| Trusted actor kind | Create | Retire |
+|---|---|---|
+| Provider | Observed, Asserted | None |
+| Investigator | Inferred | None |
+| Dream | Inferred | Existing Observed, Asserted or Inferred when supported |
+| Skeptic | Inferred, each paired with a feed-only Review in the same durable judgment | None |
+| Distiller | None | None |
+| Human/external | Through Provider | None |
 
 `findForbiddenWrite` holds this matrix, and Lifecycle applies it to every batch together with exact refs. The trusted application boundary also checks Skeptic's paired intent and adopted evidence. `Forbidden` denotes a role-disallowed action, without a user-level visibility branch. Observed/Asserted may coexist when semantically equivalent; new evidence or a changed declaration creates a new identity, and only Dream can retire the superseded claim.
 
@@ -184,7 +201,7 @@ Defined in [mutation.ts](../contracts/mutation.ts). The sole public write bounda
 - Discriminated success with Commit or typed Invalid, Forbidden, Conflict (current head), IdempotencyMismatch, Unavailable. Same operation ID and identical committed request returns the original result; different payload fails. Retry uncertainty with the same operation ID; on target conflict report it to the role; Dream skips until later maintenance; never force automatic semantic retries. Never silently rebase a semantic change. No hard delete or semantic arbitration.
 - Transaction adapter/Unit of Work obtains a connection, binds transaction-local repositories, commits or rolls back, and releases resources. This is a narrow persistence boundary, not an ORM change tracker or a new domain module.
 
-**Verification (C5,C13):** atomic rollback on any failed op, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind and forbidden role-write rejection, retired-only reason, immutable Observed/Asserted semantics, Inferred-only merge, PostgreSQL integration with competing connections.
+**Verification (C5,C13):** atomic rollback on any failed op, also in the last step of a correction, expected-revision race, immutable old refs, duplicate retry and mismatched payload, monotonic concurrent commit order, invalid premise/kind and forbidden role-write rejection, retired-only reason, immutable Observed/Asserted semantics, Inferred-only merge, PostgreSQL integration with competing connections.
 
 <a id="cognitive-read-contract-approved-executable-contract-pending"></a>
 
@@ -401,7 +418,7 @@ The Harness names no optional tool, parameter schema, call order, channel weight
 2. **Retrieve.** Use the [Cognitive Read Contract](#cognitive-read-contract) and any optional capabilities the Agent chooses from those discovered at runtime. Interleave query results so one noisy query cannot consume the pool. Downrank near repetitions without merging distinct scopes. Share text once per exact BeliefRef and retain every contributing read, seed mapping and limitation. Compress by selection first. Inspect revisions and Sources when needed. Keep conflicting evidence visible.
 3. **Compare.** Give the judge the observations and bounded evidence pool. For each seed request the applicable scope, comparison, exact references, uncertainties and short rationale. Other observations in the batch do not automatically become premises. Validate cited revisions and Source ranges against actual reads for that seed. Explicitly inspect and bind any newly adopted cross-seed premise. Reject contradictions between comparison and proposed action. A difference may be intentional. Insufficient evidence cannot establish agreement.
 4. **Check coverage.** Runtime validates the candidate Judgment before durable recording: exactly one Result per requested exact Seed revision, no missing, extra or duplicate input, no invalid targets or evidence bindings, and for a Skeptic its own rules below. A bounded Harness repair may fill missing/invalid entries; when exhausted, explicitly account for each unresolved Seed with reason and no outputs. Covered-with-no-finding is valid, with or without adopted evidence.
-5. **Publish.** Each SeedResult owns its own outputs, with individual adopted evidence/read bindings. Assemble one [Judgment](#judgment-and-review-handoff) per unit and record it only after validation. Investigator can create Inferred and propose Reviews; it cannot revise or retire any existing Belief. Independent Seeds can discover the same inference. Preserve actual discovery history, allow temporarily duplicate beliefs and let Dream consolidate Inferred later.
+5. **Publish.** Each SeedResult owns its own outputs, with individual adopted evidence/read bindings. Assemble one [Judgment](#judgment-and-review-handoff) per unit and record it only after validation. Investigator can create Inferred and propose Reviews; it cannot retire any existing Belief. Independent Seeds can discover the same inference. Preserve actual discovery history, allow temporarily duplicate beliefs and let Dream consolidate Inferred later.
 
 **Limits of one unit.** They are the same for a unit with one Seed and for a group, and `DEFAULT_SETTINGS` in [composition.ts](../src/composition.ts) sets them. Each can be overridden.
 
@@ -419,7 +436,7 @@ Exploration may start another round only in the first 90 s after the wait. So af
 **Implementation.** [investigation](../src/modules/investigation/index.ts) exports `createInvestigator({ read, gateway })`. A run holds all its state in one session and drops it at the end.
 
 - *Rounds.* Code opens each Seed, asks `listCapabilities()` and searches once per Seed in the Seed's own words. One planning call proposes questions and queries, and code runs those queries. Then the model explores: each further call returns either tool calls or the answer. Exploration ends when the model answers, after two rounds in a row that opened nothing new, or when another round would not leave room for the final answer: two calls (the answer and one repair), the tokens that the answer usually costs, half of the attempt's time and a bounded context. The final answer then comes from a fresh context without tools that holds everything opened so far, each record once.
-- *Keys.* Code names what the model may refer to: `S1` a Seed, `B1` another Belief, `D1` a source and `F1` a fragment that was read. The model selects keys. Code resolves them to exact BeliefRefs, SourceRefs and the TraceRefs of the reads, and sets the kind, the state, output positions and the operation ID. An inference is Open if it carries a question or has low confidence, otherwise Held. The answer format has no field for a revision or a retirement. Keys mean nothing after the run, so in recorded text code replaces a key that the same statement cites with the claim or the source location. It leaves a key that the statement does not cite, and a word that a record itself uses, such as a storage service "S3".
+- *Keys.* Code names what the model may refer to: `S1` a Seed, `B1` another Belief, `D1` a source and `F1` a fragment that was read. The model selects keys. Code resolves them to exact BeliefRefs, SourceRefs and the TraceRefs of the reads, and sets the kind, the state, output positions and the operation ID. An inference is Active, with its uncertainty in the confidence and the scope. The answer format has no field for a retirement. Keys mean nothing after the run, so in recorded text code replaces a key that the same statement cites with the claim or the source location. It leaves a key that the statement does not cite, and a word that a record itself uses, such as a storage service "S3".
 - *Tools.* The model gets `search`, `get` and `read_source`, plus every capability of this run with its own description and input schema. The input sits under `input`, beside `seeds`, which says for which Seeds the call is. Characters that vendors refuse in a tool name become `_`. A capability whose name then collides, is too long, or whose schema is over 8,000 characters is withheld and named in the trace. Where a schema expects a BeliefRef, a key is accepted and resolved, whatever the capability. A capability that fails, takes over 20 seconds, is `not_ready` or has disappeared is reported to the model and in the limitations.
 - *Evidence.* Code opens the best new hits of every search with exact `get` reads, and the others stay names: five after a search or capability that the model called, and two to five per Seed after its own two searches, fewer the more Seeds share the unit. The record is then opened, but that is neither a decision of the model to inspect it nor its adoption. A Belief or fragment supports a statement about a Seed only if a read for that Seed opened it. A source is cited through a fragment that was read in full: one over 4,000 bytes is read again up to its last whole line. A question about a new inference shares its evidence. If the comparison cites more, such as the rule that the Seed departs from, the question gets a basis of its own with both, and the inference keeps only what supports its claim.
 - *Decision.* Per Seed the model states one comparison: `consistent`, `explained`, `different`, `nothing_comparable` or `insufficient`. Code derives the status and rejects contradictions, such as a question about something explained, agreement without other evidence, or an inference or a question only because no record was found. That a rule is missing justifies neither. A concrete ambiguity that the cited records show may justify a focused question, also when the evidence is `insufficient` to decide. Code checks the comparison and the citations. Whether the cited records really show an ambiguity is the model's judgment. `nothing_comparable` becomes unresolved if no search could answer in the run.
@@ -459,7 +476,9 @@ A guidance upload targets the new document’s admitted IDs. A retirement target
 
 ### Skeptic policy
 
-Skeptic is the primary conflict investigator. Investigator can still raise findings. Reuse M4 evidence validation and trusted actor wiring. Current Skeptic guards restrict output to board questions with two independent Observed or Asserted premises and paired inferences. Preserve safety checks during migration. Review delivery changes explicitly with the contract owner. A final disposition can approve an existing notification without generating a new question. Record approval, suppression or recheck against the original candidate. Never feed a disposition back into proposal generation.
+Skeptic is the primary conflict investigator. Investigator can still raise findings. Reuse M4 evidence validation and trusted actor wiring. Current Skeptic guards restrict output to board questions with two independent Observed or Asserted premises and paired inferences. A rule that they create only Open Beliefs went away with that state: what it protected is that each of these inferences has its question, and that is still checked. Review delivery changes explicitly with the contract owner. A final disposition can approve an existing notification without generating a new question. Never feed a disposition back into proposal generation.
+
+**Dispositions.** `Disposition` in [ticket.ts](../contracts/ticket.ts) records approval, suppression or a recheck against the original candidate, as the event `disposition.recorded` in the run of the review. The judgment stays as it was. The recorder accepts it only from a Skeptic and only for a recorded question. An approval must have opened again everything that the candidate rests on, and must have searched with an answer. `recheck` means that the check was incomplete, and it publishes nothing. The recorder does not look for two dispositions of one candidate, and an approval says nothing about a premise that is retired after its reads: both belong to publication.
 
 ## Distiller
 
@@ -471,11 +490,17 @@ Start with manual Distiller refresh. The only optional background for Provider i
 
 ## Judgment and Review handoff
 
-**Current recorded handoff.** Steps below describe the existing desk seam. In the target, step 4 stages private candidates. Public delivery follows the separate stability check. Record a successful no-output assessment only with adopted evidence.
+**Current recorded handoff.** Steps below describe the existing desk seam. In the target, step 4 stages private candidates. Public delivery follows the separate stability check.
 
 Defined in [judgment.ts](../contracts/judgment.ts) and [review.ts](../contracts/review.ts). M4 discovers per Seed, proposes questions and records its Judgment, M7 Runtime alone completes the recorded Judgment, Lifecycle remains the sole Belief writer, M6 owns Review publication and delivery, and M8 durably records the accepted decision. A Review states what was grounded when its Judgment was recorded, and nothing later changes it. Runtime validates completeness before recording: the recorder it binds to each run accepts a Judgment only through `recordJudgment`, which applies `findJudgmentProblem` for the run's actor first. These application messages and trace payloads are never new cognitive atoms (C4, C9, C13, C16).
 
-Covered can have zero outputs. If that decision rests on evidence, for example on an assertion that explains the difference, the result carries its own Basis and read links, both or neither. This shows why nothing was asked without creating a Belief. Results with outputs never repeat evidence at this level. Unresolved carries a reason and no outputs. Delivery `board` means feed-only: use it for a useful open question. Use `notify` for a consequential decision needing input. Lack of coverage alone cannot establish a defect. No standalone Work Unit, seed list, minWatermark or top-level outputs in the durable Judgment; reconstruct Seeds from validated Results. Actual freshness belongs in execution Trace. Each output has its own evidence binding: for an inference the draft's Basis and actual read links suffice. A Review uses its own Basis and actual read links, or derives the Basis from its targeted inferred output when identical. An existing-ref Review must have its own Basis.
+Covered can have zero outputs. If that decision rests on evidence, for example on an assertion that explains the difference, the result carries its own Basis and read links, both or neither. This shows why nothing was asked without creating a Belief. Results with outputs never repeat evidence at this level. Unresolved carries a reason and no outputs.
+
+**Assessment.** A covered result without outputs can say `aligned`: the Seed was compared with a recorded rule and complies. The Basis then has to adopt an Asserted Belief that was the Active head when the run read it, and a Belief other than the Seed. M4 sets it if the model calls the records consistent and a search could answer. Without the assessment, "covered" says only that there was nothing to report, so never show it as compliance, and an unresolved Seed is an incomplete check. Asserted also covers statements that are no rule, which code cannot tell apart.
+
+**Classification.** Each question has its own class, never the Seed: `difference` if the cited records themselves show two sides that differ, otherwise `open_question`. M4 derives it: a difference needs the comparison `different` and a record for each side in the evidence of that question. The recorder checks the two sides. It refuses a question without a class, because it could never be published.
+
+Delivery `board` means feed-only: use it for a useful open question. Use `notify` for a consequential decision needing input. Lack of coverage alone cannot establish a defect. No standalone Work Unit, seed list, minWatermark or top-level outputs in the durable Judgment; reconstruct Seeds from validated Results. Actual freshness belongs in execution Trace. Each output has its own evidence binding: for an inference the draft's Basis and actual read links suffice. A Review uses its own Basis and actual read links, or derives the Basis from its targeted inferred output when identical. An existing-ref Review must have its own Basis.
 
 One check covers every binding. The listed reads must have opened each cited revision. A whole-source citation needs a complete read of the whole source; a line citation needs one complete range read covering the cited lines. A whole-source read alone cannot establish that a line locator exists, so the recorder rejects line citations without a successful covering range read. A read that was cut supports no citation, so read the cited range again.
 
@@ -489,7 +514,20 @@ One check covers every binding. The listed reads must have opened each cited rev
 
 M6 owns the product records described in [Finding, feedback and topic contracts](interaction.md). A read-only assistant has no write tools. There is no requirement for an independent conversation to resolve a Ticket.
 
+### Contracts of the Ticket path
+
+[ticket.ts](../contracts/ticket.ts) defines shapes and pure steps. No service produces, stores or schedules them yet. The [consumer examples](../tests/contract/findings.ts) lead one finding through all of them.
+
+- `Candidate` names a recorded question by operation and output position. It is private until publication, and it is also the retry key of its publication.
+- `Ticket` is what publication freezes. `ticketContent` copies the question, the class, the exact evidence and the target from the judgment and its commit, and keeps the proposer apart from the approval. The publisher adds the ID, the Tag IDs and the time.
+- `Resolution` freezes the conclusion and every turn once. `ResolutionIntake` says apart from it how far the Human Provider got, so a failure never reopens a Ticket. `resolutionSignal` makes the one submission, whose ID follows from the Ticket.
+
 ### Contract gaps for T11
+
+- Check in one step with storing a Ticket that its adopted premises are still current, serialized with retirements, and ask for a recheck if one is not. Publish one candidate once, whatever number of dispositions it has.
+- A turn of a submission has no field for references. What a speaker cited stays in the Resolution and does not reach the Human Provider.
+- `resolve` finds what a disposition is about. It does not yet lead from a Ticket or a resolution to its records, because none are stored.
+- `Review`, `ReviewDesk` and `reviewId` of a submission are the earlier contract. Replace them when M6 stores Tickets.
 
 - Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
 - Replace the desk’s immediate-publication assumption with a durable private handoff and separately idempotent publish. Do not hold an execution lease through the stabilization window.
@@ -508,9 +546,9 @@ Execution instrumentation is a horizontal shared capability, not a new cognitive
 
 ### Recorded output bindings
 
-Defined in [trace.ts](../contracts/trace.ts). The event name stays an open string, so older readers survive newer events. JudgmentRecord is the Judgment with its operation ID, and it is recorded as one event.
+Defined in [trace.ts](../contracts/trace.ts). The event name stays an open string, so older readers survive newer events. JudgmentRecord is the Judgment with its operation ID, and it is recorded as one event. Reading is more tolerant than writing: `JudgmentRecord`, `RecordedMaintenance` and `referencesIn` also accept what version 0.5 recorded, and `Judgment` and `Maintenance` do not. Content that cannot be read proves nothing when a revision is matched with the decision that wrote it.
 
-Sequence is unique within an attempt. Correlate concurrent start/result events by call ID. Trace follows `causes` operation IDs across Runs and computes roots at query time. For M4, per-Seed Results and their ordered nested outputs hold all durable judgment data; the Runtime checks exact coverage before recording. Use individual output evidence bindings even for existing-ref questions with no mutations. For Dream maintenance record the submitted mutations, each with its own read links. A retrieved candidate alone does not count as adopted evidence. For retirement retain prior basis and recorded reason.
+Sequence is unique within an attempt. Correlate concurrent start/result events by call ID. Trace follows `causes` operation IDs across Runs and computes roots at query time. For M4, per-Seed Results and their ordered nested outputs hold all durable judgment data; the Runtime checks exact coverage before recording. Use individual output evidence bindings even for existing-ref questions with no mutations. For Dream maintenance record the submitted mutations, each with its own read links. A retrieved candidate alone does not count as adopted evidence. For retirement retain prior basis, recorded reason and replacement.
 
 - `resolve(reviewId | BeliefRef | runId)` returns linked events, recorded snapshots and evidence in one traversal. Reverse lookup follows exact after-ref → commit operation ID + change index → producing judgment's original SeedResult and output binding (or Dream/Provider mutation) → actual calls. Join feedback through its captured submission; the exact link to an Alert is a [contract gap](#contract-gaps-for-t11). Follow exact refs, guard revisits and mark missing/unavailable branches. A causal operation with neither a run nor a commit is listed once in `unavailable`. A run alone, or a commit alone, proves that it happened. `findMissingLinks` derives what is absent between records that were found.
 - `explain(BeliefRef)` deterministically displays the recorded claim, reason, cited revisions grouped by kind, original Source locators and recorded unknowns. Follow Basis recursively. No LLM or fresh search. UI can progressively disclose explanation, provenance and execution records from the same response. Do not retain failed-ingestion raw bytes in diagnostic traces.
