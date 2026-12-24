@@ -437,6 +437,11 @@ const cases: Record<string, Case> = {
         reviews: [],
         unavailable: [{ operationId: "op-0" }],
       },
+      "missing Ticket": { events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], reuse: [], unavailable: [{ ticketId: "T-0" }] },
+      "reuse by a result without outputs": {
+        ...{ events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], unavailable: [] },
+        reuse: [{ belief: { belief_id: "B-1", revision: 1 }, judgment: { runId: "run-1", sequence: 3 }, operationId: "op-1", resultIndex: 0, outputIndex: null, ticketId: null }],
+      },
     },
     malformed: {
       "silent gap": [{ events: [], beliefs: [], sources: [], commits: [], reviews: [] }, "unavailable"],
