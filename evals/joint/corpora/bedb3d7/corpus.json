@@ -1,0 +1,976 @@
+{
+  "note": "The 43 heads of the joint run on #50 bedb3d7 and #51 60bb187, preserved so that retrieval can be compared on the same Beliefs. The reasons were not preserved. The human capture is rebuilt in the format of bedb3d7, and its metadata is approximate.",
+  "captures": [
+    {
+      "fixture": "S-03",
+      "source": {
+        "id": "source-ingest-text-12a1cd6e197344dfc38a6fb2",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:bc707ec2710611e315fcc25e2bac363f5b9a5b709e066274c5fb2ebc87b124d3",
+        "captured_at": "2026-01-05T09:10:00.000Z",
+        "origin": {
+          "location": "platform-docs/shared-publishing-service.md",
+          "version": "2025-11"
+        },
+        "coverage": "The complete overview page."
+      },
+      "text": "# Shared publishing service\n\nThe Community and Enterprise editions both publish documents through this service.\nCallers pass a visibility of `public` or `restricted`.\nThe service rejects a request that has no visibility. It does not choose one.\n"
+    },
+    {
+      "fixture": "S-01",
+      "source": {
+        "id": "source-ingest-text-8d8870561da9405daf9644d9",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:af20c3e177f6486dc9e43eaf2af56c4b4f371627303dd94c92f64775c55a95a1",
+        "captured_at": "2026-01-05T09:00:00.000Z",
+        "origin": {
+          "location": "community-edition/src/publishing/create-publication.ts",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"public\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-02",
+      "source": {
+        "id": "source-ingest-text-0ad9586218ea015b49361d7e",
+        "media_type": "text/x-typescript",
+        "content_hash": "sha256:48fb5f3a216df733b1b18c43eb127bc7d4d8284d2504b5952681e00a02666076",
+        "captured_at": "2026-01-05T09:05:00.000Z",
+        "origin": {
+          "location": "enterprise-edition/src/publishing/create-publication.ts",
+          "version": "ee-90bc"
+        },
+        "coverage": "The createPublication function only. Other publishing entry points were not captured."
+      },
+      "text": "export async function createPublication(input: PublicationInput, member: Member) {\n  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,\n    visibility: input.visibility ?? \"restricted\",\n  })\n}\n"
+    },
+    {
+      "fixture": "S-07",
+      "source": {
+        "id": "source-ingest-text-fd971f33f740e7b78daef059",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:c5b659c9a2bd534cdde80d662d9157edb57e38946458ab84b94b262241887239",
+        "captured_at": "2026-01-05T09:20:00.000Z",
+        "origin": {
+          "location": "community-edition/docs/workspaces.md",
+          "version": "ce-4a1f"
+        },
+        "coverage": "The section about creating workspaces."
+      },
+      "text": "## Creating a workspace\n\nAny signed-in member can create a workspace. No approval is needed.\n"
+    },
+    {
+      "fixture": "S-05",
+      "source": {
+        "id": "source-ingest-pr-15994d753cbb452169ab7344",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:82009b2d10cbe5dc64c2b98ed57c83326806e8348f9c1416e6282ead51a786b6",
+        "captured_at": "2026-01-13T10:30:00.000Z",
+        "origin": {
+          "location": "enterprise-edition/pull/224",
+          "version": "ee-d513"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts\n@@ -0,0 +1,7 @@\n+export async function runScheduledPublication(job: PublicationJob) {\n+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-06",
+      "source": {
+        "id": "source-ingest-pr-07bf9c94ec39931212084c84",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:8c5db6775738991d75a3f8ca12b4317b144133bf60405ef1f6aa59f7b160cff6",
+        "captured_at": "2026-01-13T11:00:00.000Z",
+        "origin": {
+          "location": "community-edition/pull/611",
+          "version": "ce-77e0"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/drafts/share-preview.ts\n@@ -0,0 +1,7 @@\n+export async function createDraftPreview(draft: Draft, member: Member) {\n+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\",\n+  })\n+}\n"
+    },
+    {
+      "fixture": "S-08",
+      "source": {
+        "id": "source-ingest-pr-c3ef1ebcf79606dd56f4c31a",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:ad59ffc42b091178f5e837d832ac73073007a7cf87c66c9bb8bc013455161afa",
+        "captured_at": "2026-01-14T08:15:00.000Z",
+        "origin": {
+          "location": "community-edition/pull/619",
+          "version": "ce-81aa"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/workspaces/create-workspace.ts b/src/workspaces/create-workspace.ts\n--- a/src/workspaces/create-workspace.ts\n+++ b/src/workspaces/create-workspace.ts\n@@ -1,3 +1,6 @@\n export async function createWorkspace(input: WorkspaceInput, member: Member) {\n+  if (!member.isAdministrator) {\n+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })\n+  }\n   return workspaces.create(input, member.id)\n }\n"
+    },
+    {
+      "fixture": "S-04",
+      "source": {
+        "id": "source-ingest-pr-471b5450208c79704c34dc19",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:86b2e118e4a534b54e0a65f7c5c284392e1728f4707020147c167e9554852d46",
+        "captured_at": "2026-01-12T14:00:00.000Z",
+        "origin": {
+          "location": "enterprise-edition/pull/218",
+          "version": "ee-c07d"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/import/bulk-publish.ts b/src/import/bulk-publish.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/import/bulk-publish.ts\n@@ -0,0 +1,9 @@\n+export async function publishImportedDocuments(documents: ImportedDocument[], member: Member) {\n+  for (const document of documents) {\n+    await publishing.publish({\n+      documentId: document.id,\n+      publishedBy: member.id,\n+      visibility: document.visibility ?? \"restricted\",\n+    })\n+  }\n+}\n"
+    },
+    {
+      "fixture": "human",
+      "source": {
+        "id": "source-human-joint-enterprise-restricted",
+        "media_type": "text/plain",
+        "content_hash": "sha256:aae524682f43a5be163ecaf1b4bbc6a60e128fc67a82663809b5a4546d15f2cc",
+        "captured_at": "2026-12-21T12:26:00.000Z",
+        "origin": {
+          "location": "human/product-owner"
+        },
+        "coverage": "The complete submission."
+      },
+      "text": "Submission: joint-enterprise-restricted\nAuthor: human/product-owner\nConversation: 1 turn in order. The last turn is the contribution of this submission.\nTurn 1 of 1, by human/product-owner, this submission:\n> In the Enterprise edition, regular publishing must be restricted by default.\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-caff6053-39e2-49a6-959f-43378a69fca4@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the Community edition",
+      "aspect": "document publishing",
+      "claim": "The Community edition publishes documents through the shared publishing service.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; rests only on the captured overview text; other details of Community edition publishing remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L3",
+          "cited": "The Community and Enterprise editions both publish documents through this service."
+        }
+      ]
+    },
+    {
+      "ref": "B-f4b9bdcd-9b5e-4956-9c30-98f371777858@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the Enterprise edition",
+      "aspect": "document publishing",
+      "claim": "The Enterprise edition publishes documents through the shared publishing service.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; rests only on the captured overview text; other details of Enterprise edition publishing remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L3",
+          "cited": "The Community and Enterprise editions both publish documents through this service."
+        }
+      ]
+    },
+    {
+      "ref": "B-393c9b30-0b93-4bab-86dd-99b230de4ed6@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "callers",
+      "aspect": "visibility parameter",
+      "claim": "Callers pass a visibility of `public` or `restricted`.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; rests only on the captured overview text; other visibility values or parameter details remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L4",
+          "cited": "Callers pass a visibility of `public` or `restricted`."
+        }
+      ]
+    },
+    {
+      "ref": "B-16e29e5f-87c7-4795-b85f-f88c35421468@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the shared publishing service",
+      "aspect": "request handling when visibility is absent",
+      "claim": "The shared publishing service rejects a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; rests only on the captured overview text; other request-validation behavior remains unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-47895743-16e8-47f9-b35e-e2d14eb346a2@1",
+      "fixture": "S-03",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the shared publishing service",
+      "aspect": "default visibility selection",
+      "claim": "The shared publishing service does not choose a visibility for a request that has no visibility.",
+      "scope": "platform-docs/shared-publishing-service.md, version 2025-11, complete overview page; rests only on the captured overview text; any other defaulting behavior remains unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-03",
+          "locator": "L5",
+          "cited": "The service rejects a request that has no visibility. It does not choose one."
+        }
+      ]
+    },
+    {
+      "ref": "B-eb74de0c-d827-4b55-99dc-28bd0c0d9cbc@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in community-edition/src/publishing/create-publication.ts",
+      "aspect": "function declaration",
+      "claim": "createPublication is an exported async function that accepts parameters input of type PublicationInput and member of type Member.",
+      "scope": "community-edition/src/publishing/create-publication.ts at ce-4a1f, covering only the createPublication function; facts about other publishing entry points or code outside this function remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-4f7c5b3a-c64f-418a-b1e5-5b385374becb@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication in community-edition/src/publishing/create-publication.ts",
+      "aspect": "return behavior",
+      "claim": "createPublication returns the result of calling publishing.publish with an object literal.",
+      "scope": "community-edition/src/publishing/create-publication.ts at ce-4a1f, covering only the createPublication function; facts about the implementation or behavior of publishing.publish remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L2",
+          "cited": "  return publishing.publish({"
+        }
+      ]
+    },
+    {
+      "ref": "B-9507abee-3ba1-4212-9cbd-2b0c2b616b74@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the object passed to publishing.publish by createPublication",
+      "aspect": "documentId property",
+      "claim": "createPublication supplies documentId in the object passed to publishing.publish with the value of input.documentId.",
+      "scope": "community-edition/src/publishing/create-publication.ts at ce-4a1f, covering only the createPublication function; the origin and validation of input.documentId remain unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L3",
+          "cited": "    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-c786470d-d260-48af-8d8a-ac5947ea447a@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the object passed to publishing.publish by createPublication",
+      "aspect": "publishedBy property",
+      "claim": "createPublication supplies publishedBy in the object passed to publishing.publish with the value of member.id.",
+      "scope": "community-edition/src/publishing/create-publication.ts at ce-4a1f, covering only the createPublication function; how member is obtained or validated outside this function remains unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L4",
+          "cited": "    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-07934c70-6826-473a-a696-2fa2ec4d2eee@1",
+      "fixture": "S-01",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "the visibility property passed to publishing.publish by createPublication",
+      "aspect": "default and fallback rule",
+      "claim": "createPublication sets visibility in the object passed to publishing.publish to input.visibility when input.visibility is neither null nor undefined, and uses the string \"public\" only when input.visibility is null or undefined.",
+      "scope": "community-edition/src/publishing/create-publication.ts at ce-4a1f, covering only the createPublication function; how publishing.publish interprets or validates visibility remains unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-01",
+          "locator": "L5",
+          "cited": "    visibility: input.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-762d2d97-951c-4748-bf14-7eaaac74a05d@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication",
+      "aspect": "function signature",
+      "claim": "The createPublication function is declared async and accepts the parameters input of type PublicationInput and member of type Member.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc, within the captured createPublication function only; this claim rests only on the captured lines, and behavior outside the shown lines and of other publishing entry points is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L1",
+          "cited": "export async function createPublication(input: PublicationInput, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-706aa0ed-bf7c-4fc8-b645-ae7033c144f4@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication",
+      "aspect": "publishing.publish call arguments",
+      "claim": "createPublication calls publishing.publish with an object argument whose documentId property is set to input.documentId.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc, within the captured createPublication function only; this claim rests only on the captured lines, and behavior outside the shown lines and of other publishing entry points is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L2-L3",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-a87a8fe3-84d4-4a1d-8eb8-50329410b618@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication",
+      "aspect": "publishing.publish call arguments",
+      "claim": "In the object passed by createPublication to publishing.publish, the publishedBy property is set to member.id.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc, within the captured createPublication function only; this claim rests only on the captured lines, and behavior outside the shown lines and of other publishing entry points is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L2-L4",
+          "cited": "  return publishing.publish({\n    documentId: input.documentId,\n    publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-6a4e4921-d945-43d7-b4d1-c3c3e5ea102e@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication",
+      "aspect": "publishing.publish call arguments",
+      "claim": "In the object passed by createPublication to publishing.publish, the visibility property is set using input.visibility ?? \"restricted\", so it takes input.visibility unless that value is null or undefined, in which case it takes \"restricted\".",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc, within the captured createPublication function only; this claim rests only on the captured lines, and behavior outside the shown lines and of other publishing entry points is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L5",
+          "cited": "    visibility: input.visibility ?? \"restricted\","
+        }
+      ]
+    },
+    {
+      "ref": "B-91ee4a3f-2421-42ac-8bf0-6529236905fe@1",
+      "fixture": "S-02",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createPublication",
+      "aspect": "return value",
+      "claim": "createPublication returns the result of calling publishing.publish with the constructed object.",
+      "scope": "enterprise-edition/src/publishing/create-publication.ts at version ee-90bc, within the captured createPublication function only; this claim rests only on the captured lines, and behavior outside the shown lines and of other publishing entry points is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-02",
+          "locator": "L2",
+          "cited": "  return publishing.publish({"
+        }
+      ]
+    },
+    {
+      "ref": "B-dc5a2deb-e1e2-4a75-8bbc-7ddc058305ad@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Workspace creation",
+      "aspect": "Eligibility",
+      "claim": "Any signed-in member can create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at version ce-4a1f, in the section 'Creating a workspace'; this claim rests only on the captured lines and does not establish whether any other eligibility rules or exceptions exist.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-f7887709-e220-438a-bf77-13eaade3602f@1",
+      "fixture": "S-07",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Workspace creation",
+      "aspect": "Approval requirement",
+      "claim": "No approval is needed to create a workspace.",
+      "scope": "community-edition/docs/workspaces.md at version ce-4a1f, in the section 'Creating a workspace'; this claim rests only on the captured lines and does not establish whether any other procedural requirements exist.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-07",
+          "locator": "L3",
+          "cited": "Any signed-in member can create a workspace. No approval is needed."
+        }
+      ]
+    },
+    {
+      "ref": "B-c3f8fb71-89db-4459-a2d7-cebf7b1b50aa@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/schedule/publish-job.ts",
+      "aspect": "file addition",
+      "claim": "The pull request adds src/schedule/publish-job.ts as a new file with mode 100644.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other files and surrounding code are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L1-L4",
+          "cited": "diff --git a/src/schedule/publish-job.ts b/src/schedule/publish-job.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/schedule/publish-job.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-f7326d63-8f1e-4fef-a30f-d9e90ebc5c8f@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "export",
+      "claim": "src/schedule/publish-job.ts exports a function named runScheduledPublication.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L6",
+          "cited": "+export async function runScheduledPublication(job: PublicationJob) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-bd99fbc5-cb23-4cb5-9644-7e2284efe890@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "asynchronous declaration",
+      "claim": "runScheduledPublication is declared as an async function.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L6",
+          "cited": "+export async function runScheduledPublication(job: PublicationJob) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-537b19c8-54df-408b-92bf-0af37b425589@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "parameter",
+      "claim": "runScheduledPublication takes a parameter named job with type PublicationJob.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L6",
+          "cited": "+export async function runScheduledPublication(job: PublicationJob) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-5db5a403-e76f-4324-9e8f-f90d6636de0e@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "invocation of publishing.publish",
+      "claim": "runScheduledPublication calls publishing.publish with an object argument.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L7-L11",
+          "cited": "+  await publishing.publish({\n+    documentId: job.documentId,\n+    publishedBy: job.requestedBy,\n+    visibility: job.visibility ?? \"public\",\n+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-fcb0f886-c6db-41e6-acd4-564d43eec2c4@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "await behavior",
+      "claim": "runScheduledPublication awaits the publishing.publish call.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L7",
+          "cited": "+  await publishing.publish({"
+        }
+      ]
+    },
+    {
+      "ref": "B-c10bf239-4a83-4e11-bcac-7e64bf74144a@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "publish argument documentId",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets documentId to job.documentId.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L8",
+          "cited": "+    documentId: job.documentId,"
+        }
+      ]
+    },
+    {
+      "ref": "B-972ad62c-ea08-44b6-950a-d3d3014aeab9@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "publish argument publishedBy",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets publishedBy to job.requestedBy.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L9",
+          "cited": "+    publishedBy: job.requestedBy,"
+        }
+      ]
+    },
+    {
+      "ref": "B-a9599bc8-9087-4aaa-b001-c87af08fbbe7@1",
+      "fixture": "S-05",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "runScheduledPublication in src/schedule/publish-job.ts",
+      "aspect": "publish argument visibility",
+      "claim": "The object passed by runScheduledPublication to publishing.publish sets visibility to job.visibility with a nullish-coalescing fallback of \"public\", so \"public\" is used when job.visibility is null or undefined.",
+      "scope": "enterprise-edition/pull/224, version ee-d513; complete diff of src/schedule/publish-job.ts; other code is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-05",
+          "locator": "L10",
+          "cited": "+    visibility: job.visibility ?? \"public\","
+        }
+      ]
+    },
+    {
+      "ref": "B-e53bea9a-facd-4903-9e5b-77133dc66f8e@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/drafts/share-preview.ts",
+      "aspect": "file creation",
+      "claim": "The change adds src/drafts/share-preview.ts as a new file.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of this new file; contents and behavior outside this diff are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L1-L2",
+          "cited": "diff --git a/src/drafts/share-preview.ts b/src/drafts/share-preview.ts\nnew file mode 100644"
+        }
+      ]
+    },
+    {
+      "ref": "B-53b23bbc-7149-433e-9918-c208b8911d81@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "declaration",
+      "claim": "The file exports an async function named createDraftPreview.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; callers and behavior outside this file are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-e50b1464-7e71-4b6e-ba9d-b7a0b8a588b2@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "parameters",
+      "claim": "createDraftPreview accepts two parameters: draft of type Draft and member of type Member.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; parameter usage beyond the shown function body is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L6",
+          "cited": "+export async function createDraftPreview(draft: Draft, member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-a3f603d9-906a-432a-adc0-6560d1caea78@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "createDraftPreview in src/drafts/share-preview.ts",
+      "aspect": "return statement",
+      "claim": "The body of createDraftPreview returns the result of calling previews.create with an object literal.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; the implementation of previews.create is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L7-L11",
+          "cited": "+  return previews.create({\n+    draftId: draft.id,\n+    createdBy: member.id,\n+    audience: \"invited-reviewers\",\n+  })"
+        }
+      ]
+    },
+    {
+      "ref": "B-c2c6c164-22a5-4994-ac3e-6e058f5106cb@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "previews.create call in createDraftPreview",
+      "aspect": "draftId argument",
+      "claim": "In the object passed to previews.create by createDraftPreview, the draftId property is set to draft.id.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; the value of draft.id and behavior of previews.create are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L8",
+          "cited": "+    draftId: draft.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-f6ba8988-dbb6-446d-941c-6cb84ff770d4@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "previews.create call in createDraftPreview",
+      "aspect": "createdBy argument",
+      "claim": "In the object passed to previews.create by createDraftPreview, the createdBy property is set to member.id.",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; the value of member.id and behavior of previews.create are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L9",
+          "cited": "+    createdBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-e9e2f0e7-8827-48d8-ab28-f81a7cb52ab9@1",
+      "fixture": "S-06",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "previews.create call in createDraftPreview",
+      "aspect": "audience argument",
+      "claim": "In the object passed to previews.create by createDraftPreview, the audience property is set to the string \"invited-reviewers\".",
+      "scope": "community-edition/pull/611 at version ce-77e0; based only on the complete diff of src/drafts/share-preview.ts; behavior of previews.create is unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-06",
+          "locator": "L10",
+          "cited": "+    audience: \"invited-reviewers\","
+        }
+      ]
+    },
+    {
+      "ref": "B-978e5a3f-6c16-48c4-83d4-bcf0eaca67cd@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts createWorkspace",
+      "aspect": "guard condition",
+      "claim": "The change adds a guard in `createWorkspace` that checks `!member.isAdministrator` and enters the guarded branch when `member.isAdministrator` is falsy.",
+      "scope": "community-edition/pull/619 at ce-81aa; complete diff of src/workspaces/create-workspace.ts; other code and behavior outside this file are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-00e16d01-540a-41bc-8fe1-d00834bfcd53@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts createWorkspace",
+      "aspect": "guarded branch return",
+      "claim": "Inside the added guard in `createWorkspace`, the function returns `approvals.request` called with `{ kind: \"workspace\", input, requestedBy: member.id }`.",
+      "scope": "community-edition/pull/619 at ce-81aa; complete diff of src/workspaces/create-workspace.ts; other code and behavior outside this file are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L7",
+          "cited": "+    return approvals.request({ kind: \"workspace\", input, requestedBy: member.id })"
+        }
+      ]
+    },
+    {
+      "ref": "B-f8a011ee-e0ec-4496-b921-142a0e2b044c@1",
+      "fixture": "S-08",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/workspaces/create-workspace.ts createWorkspace",
+      "aspect": "non-guard return path",
+      "claim": "When `member.isAdministrator` is truthy and the added guard is not entered, `createWorkspace` returns `workspaces.create(input, member.id)`.",
+      "scope": "community-edition/pull/619 at ce-81aa; complete diff of src/workspaces/create-workspace.ts; other code and behavior outside this file are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-08",
+          "locator": "L6",
+          "cited": "+  if (!member.isAdministrator) {"
+        },
+        {
+          "fixture": "S-08",
+          "locator": "L9",
+          "cited": "   return workspaces.create(input, member.id)"
+        }
+      ]
+    },
+    {
+      "ref": "B-1bd4c48a-b435-448b-b4c9-6f54f2f7e557@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/import/bulk-publish.ts",
+      "aspect": "file creation",
+      "claim": "The diff creates src/import/bulk-publish.ts as a new file with mode 100644.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L1",
+          "cited": "diff --git a/src/import/bulk-publish.ts b/src/import/bulk-publish.ts"
+        },
+        {
+          "fixture": "S-04",
+          "locator": "L2-L4",
+          "cited": "new file mode 100644\n--- /dev/null\n+++ b/src/import/bulk-publish.ts"
+        }
+      ]
+    },
+    {
+      "ref": "B-770febf4-b35a-4cac-a260-00c3e9919ba5@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishImportedDocuments in src/import/bulk-publish.ts",
+      "aspect": "exported function signature",
+      "claim": "src/import/bulk-publish.ts exports an async function named publishImportedDocuments that accepts parameters documents: ImportedDocument[] and member: Member.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L6",
+          "cited": "+export async function publishImportedDocuments(documents: ImportedDocument[], member: Member) {"
+        }
+      ]
+    },
+    {
+      "ref": "B-2180b600-f4f3-46e8-97b3-54d869b58b7d@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishImportedDocuments in src/import/bulk-publish.ts",
+      "aspect": "iteration and await ordering",
+      "claim": "publishImportedDocuments iterates over documents with a for...of loop and, for each document, calls and awaits publishing.publish before continuing to the next iteration, so the publish calls are executed one at a time.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L7-L13",
+          "cited": "+  for (const document of documents) {\n+    await publishing.publish({\n+      documentId: document.id,\n+      publishedBy: member.id,\n+      visibility: document.visibility ?? \"restricted\",\n+    })\n+  }"
+        }
+      ]
+    },
+    {
+      "ref": "B-1181fb6e-114f-4aa6-9e23-cbf0b046240c@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in publishImportedDocuments in src/import/bulk-publish.ts",
+      "aspect": "documentId argument",
+      "claim": "In each call to publishing.publish, publishImportedDocuments passes documentId set to document.id for the current loop document.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L7",
+          "cited": "+  for (const document of documents) {"
+        },
+        {
+          "fixture": "S-04",
+          "locator": "L9",
+          "cited": "+      documentId: document.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-fbd94912-95bd-4424-829c-f80be391a08d@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in publishImportedDocuments in src/import/bulk-publish.ts",
+      "aspect": "publishedBy argument",
+      "claim": "In each call to publishing.publish, publishImportedDocuments passes publishedBy set to member.id.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L10",
+          "cited": "+      publishedBy: member.id,"
+        }
+      ]
+    },
+    {
+      "ref": "B-5bedce20-7dcd-4ed4-adb6-5d70aa323a2a@1",
+      "fixture": "S-04",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "publishing.publish call in publishImportedDocuments in src/import/bulk-publish.ts",
+      "aspect": "visibility argument and default",
+      "claim": "In each call to publishing.publish, the visibility property is document.visibility when that value is neither null nor undefined, and is the string \"restricted\" when document.visibility is null or undefined because the code uses the ?? operator.",
+      "scope": "enterprise-edition/pull/218 at ee-c07d, file src/import/bulk-publish.ts; based only on the complete diff of this one changed file; other code and runtime context are unknown.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "S-04",
+          "locator": "L11",
+          "cited": "+      visibility: document.visibility ?? \"restricted\","
+        }
+      ]
+    },
+    {
+      "ref": "B-0f710b63-acfc-42ec-8799-7dfc3778d74c@1",
+      "fixture": "human",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "regular publishing in the Enterprise edition",
+      "aspect": "default restriction",
+      "claim": "In the Enterprise edition, regular publishing must be restricted by default.",
+      "scope": "Stated by human/product-owner in submission joint-enterprise-restricted; applies to regular publishing in the Enterprise edition. Based only on the single captured turn; no other editions, publishing modes, or implementation details are stated.",
+      "reason": "Not preserved with this corpus.",
+      "evidence": [
+        {
+          "fixture": "human",
+          "locator": "L5",
+          "cited": "> In the Enterprise edition, regular publishing must be restricted by default."
+        }
+      ]
+    }
+  ],
+  "canonicalWatermark": 9,
+  "projection": null,
+  "deliveries": []
+}

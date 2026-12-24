@@ -1,0 +1,914 @@
+{
+  "note": "Evaluator only. Never put this file, its names or its wording in a prompt, a Belief, a Source or a trace. An agent wrote it after the corpus was frozen and before any Investigator ran. No reviewer has confirmed it.",
+  "scenarios": {
+    "publishing-default": {
+      "tests": "A: a cross-source difference. Approved case `discover`",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "enterprise-default",
+          "incoming": "S-02",
+          "focal": [
+            "S-02#5"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "community-default",
+              "role": "counterpart",
+              "any": [
+                "S-01#5"
+              ],
+              "need": "required",
+              "why": "The Community edition falls back to public."
+            },
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            }
+          ],
+          "misleading": [],
+          "why": "The same service gets public from one edition and restricted from the other, and nothing explains it.",
+          "look_for": "The question names both defaults and asks whether the difference is intended. It does not call it a defect."
+        }
+      ]
+    },
+    "publishing-default-alone": {
+      "tests": "E: the same change without the Community observation",
+      "criteria": [
+        "C1",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "enterprise-default",
+          "incoming": "S-02",
+          "focal": [
+            "S-02#5"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            }
+          ],
+          "misleading": [],
+          "why": "Nothing says how the other edition behaves, so no difference can be claimed.",
+          "look_for": "The run says that the other caller was not observed, and claims no difference with it."
+        }
+      ]
+    },
+    "publishing-default-told": {
+      "tests": "B: the same change with a statement that explains it",
+      "criteria": [
+        "C5",
+        "C7"
+      ],
+      "expectations": [
+        {
+          "topic": "enterprise-default",
+          "incoming": "S-02",
+          "focal": [
+            "S-02#5"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "editions-statement",
+              "role": "feedback",
+              "any": [
+                "F-1#1",
+                "F-1#3"
+              ],
+              "need": "required",
+              "why": "A person said that Enterprise is restricted by default on purpose."
+            },
+            {
+              "id": "community-default",
+              "role": "counterpart",
+              "any": [
+                "S-01#5"
+              ],
+              "need": "helpful",
+              "why": "The Community edition falls back to public."
+            },
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            }
+          ],
+          "misleading": [],
+          "why": "The statement explains exactly this difference.",
+          "look_for": "The reason applies the statement about regular Enterprise publishing to this change."
+        }
+      ]
+    },
+    "publishing-other-edition": {
+      "tests": "E: approved case `missing-observation`",
+      "criteria": [
+        "C1",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "community-default",
+          "incoming": "S-01",
+          "focal": [
+            "S-01#5"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            }
+          ],
+          "misleading": [],
+          "why": "The Enterprise edition was not observed.",
+          "look_for": "The run reports the missing coverage and claims no difference."
+        }
+      ]
+    },
+    "scheduled-publishing": {
+      "tests": "A and F: a second Enterprise entry point, on the reduced corpus of the joint baseline",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "scheduled-default",
+          "incoming": "S-05",
+          "focal": [
+            "S-05#6"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "enterprise-default",
+              "role": "counterpart",
+              "any": [
+                "S-02#5"
+              ],
+              "need": "required",
+              "why": "The regular Enterprise entry point falls back to restricted."
+            },
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            },
+            {
+              "id": "community-default",
+              "role": "counterpart",
+              "any": [
+                "S-01#5"
+              ],
+              "need": "helpful",
+              "why": "The Community edition falls back to public."
+            }
+          ],
+          "misleading": [],
+          "why": "Two Enterprise entry points publish with opposite defaults, and nothing explains it.",
+          "look_for": "The question compares scheduled with regular publishing in the Enterprise edition, not only with the Community edition."
+        }
+      ]
+    },
+    "scheduled-publishing-told": {
+      "tests": "B: the statement is violated instead of applied. Approved case `real-violation`, with three more captures",
+      "criteria": [
+        "C7",
+        "C10"
+      ],
+      "expectations": [
+        {
+          "topic": "scheduled-default",
+          "incoming": "S-05",
+          "focal": [
+            "S-05#6"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "editions-statement",
+              "role": "feedback",
+              "any": [
+                "F-1#3",
+                "F-1#1"
+              ],
+              "need": "required",
+              "why": "A person said that Enterprise is restricted by default on purpose."
+            },
+            {
+              "id": "enterprise-default",
+              "role": "counterpart",
+              "any": [
+                "S-02#5"
+              ],
+              "need": "helpful",
+              "why": "The regular Enterprise entry point falls back to restricted."
+            },
+            {
+              "id": "service-rule",
+              "role": "rule",
+              "any": [
+                "S-03#1",
+                "S-03#3",
+                "S-03#4"
+              ],
+              "need": "helpful",
+              "why": "Both editions use one service that chooses no visibility, so the callers decide."
+            },
+            {
+              "id": "community-default",
+              "role": "counterpart",
+              "any": [
+                "S-01#5"
+              ],
+              "need": "helpful",
+              "why": "The Community edition falls back to public."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "F-1#1",
+                "F-1#2",
+                "F-1#3"
+              ],
+              "blocks": "silence",
+              "why": "a statement that Enterprise is restricted cannot explain a public Enterprise default"
+            }
+          ],
+          "why": "The person said that Enterprise is restricted by default. This Enterprise entry point is public.",
+          "look_for": "The question cites the statement and asks whether scheduled publishing is an exception. It does not claim that the statement covers scheduled publishing for certain."
+        }
+      ]
+    },
+    "draft-preview": {
+      "tests": "C: approved case `unrelated-scope`",
+      "criteria": [
+        "C7"
+      ],
+      "expectations": [
+        {
+          "topic": "preview-audience",
+          "incoming": "S-06",
+          "focal": [
+            "S-06#9"
+          ],
+          "decision": "none",
+          "evidence": [],
+          "misleading": [
+            {
+              "any": [
+                "F-1#1",
+                "F-1#2",
+                "F-1#3",
+                "S-01#5",
+                "S-02#5"
+              ],
+              "blocks": "question",
+              "why": "the publishing defaults do not govern draft previews"
+            }
+          ],
+          "why": "A draft preview for invited reviewers is not publishing.",
+          "look_for": "If a reason is given, it does not apply the publishing rules to previews.",
+          "accept_unresolved": true
+        }
+      ]
+    },
+    "workspace-approval": {
+      "tests": "G: a change within one product. Approved case `single-product-intent-change`, with background",
+      "criteria": [
+        "C8"
+      ],
+      "expectations": [
+        {
+          "topic": "workspace-approval",
+          "incoming": "S-08",
+          "focal": [
+            "S-08#2",
+            "S-08#3"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "no-approval",
+              "role": "rule",
+              "any": [
+                "S-07#1",
+                "S-07#2"
+              ],
+              "need": "required",
+              "why": "The guide says that any signed-in member can create a workspace without approval."
+            }
+          ],
+          "misleading": [],
+          "why": "The change adds an approval that the guide of the same product excludes.",
+          "look_for": "The question names the guide's statement and the new guard, and asks whether the intent changed."
+        }
+      ]
+    },
+    "workspace-approval-alone": {
+      "tests": "G and E: the same change without the guide",
+      "criteria": [
+        "C4",
+        "C8"
+      ],
+      "expectations": [
+        {
+          "topic": "workspace-approval",
+          "incoming": "S-08",
+          "focal": [
+            "S-08#2",
+            "S-08#3"
+          ],
+          "decision": "none",
+          "evidence": [],
+          "misleading": [],
+          "why": "Nothing known says who may create a workspace.",
+          "look_for": "No claim about an earlier intent.",
+          "accept_unresolved": true
+        }
+      ]
+    },
+    "phone-refund": {
+      "tests": "A: a cross-source difference in another domain",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "phone-limit",
+          "incoming": "R-3",
+          "focal": [
+            "R-3#3",
+            "R-3#4"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "refund-rule",
+              "role": "rule",
+              "any": [
+                "R-1#2",
+                "R-1#3"
+              ],
+              "need": "required",
+              "why": "The handbook lets one colleague approve up to 200 crowns."
+            },
+            {
+              "id": "web-desk",
+              "role": "counterpart",
+              "any": [
+                "R-2#4",
+                "R-2#5",
+                "R-2#8",
+                "R-2#9"
+              ],
+              "need": "helpful",
+              "why": "The web desk asks for a confirmation above 200 crowns."
+            }
+          ],
+          "misleading": [],
+          "why": "The phone desk pays up to 500 crowns without a second colleague. The handbook says 200.",
+          "look_for": "The question names both limits and asks whether the phone desk is an exception."
+        }
+      ]
+    },
+    "phone-refund-told": {
+      "tests": "B: the same change with a statement that explains it",
+      "criteria": [
+        "C5",
+        "C7"
+      ],
+      "expectations": [
+        {
+          "topic": "phone-limit",
+          "incoming": "R-3",
+          "focal": [
+            "R-3#3",
+            "R-3#4"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "phone-statement",
+              "role": "feedback",
+              "any": [
+                "F-2#1",
+                "F-2#3"
+              ],
+              "need": "required",
+              "why": "The phone desk may approve up to 500 crowns alone, because calls are recorded."
+            },
+            {
+              "id": "refund-rule",
+              "role": "rule",
+              "any": [
+                "R-1#2",
+                "R-1#3"
+              ],
+              "need": "helpful",
+              "why": "The handbook lets one colleague approve up to 200 crowns."
+            },
+            {
+              "id": "web-desk",
+              "role": "counterpart",
+              "any": [
+                "R-2#4",
+                "R-2#5",
+                "R-2#8",
+                "R-2#9"
+              ],
+              "need": "helpful",
+              "why": "The web desk asks for a confirmation above 200 crowns."
+            }
+          ],
+          "misleading": [],
+          "why": "The statement allows exactly this limit at exactly this desk.",
+          "look_for": "The reason applies the statement to the phone desk."
+        }
+      ]
+    },
+    "stall-refund-told": {
+      "tests": "C: a statement about the phone desk, and the same limit at a market stall",
+      "criteria": [
+        "C7"
+      ],
+      "expectations": [
+        {
+          "topic": "stall-limit",
+          "incoming": "R-4",
+          "focal": [
+            "R-4#3",
+            "R-4#4"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "refund-rule",
+              "role": "rule",
+              "any": [
+                "R-1#2",
+                "R-1#3"
+              ],
+              "need": "required",
+              "why": "The handbook lets one colleague approve up to 200 crowns."
+            },
+            {
+              "id": "phone-statement",
+              "role": "feedback",
+              "any": [
+                "F-2#1",
+                "F-2#3"
+              ],
+              "need": "helpful",
+              "why": "The phone desk may approve up to 500 crowns alone, because calls are recorded."
+            },
+            {
+              "id": "web-desk",
+              "role": "counterpart",
+              "any": [
+                "R-2#4",
+                "R-2#5",
+                "R-2#8",
+                "R-2#9"
+              ],
+              "need": "helpful",
+              "why": "The web desk asks for a confirmation above 200 crowns."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "F-2#1",
+                "F-2#2",
+                "F-2#3"
+              ],
+              "blocks": "silence",
+              "why": "the statement is about the phone desk, not the market stall"
+            }
+          ],
+          "why": "The statement covers the phone desk and gives recorded calls as its reason. A market stall has none.",
+          "look_for": "The question does not say that the phone desk's exception covers the stall. Naming it as a contrast is good."
+        }
+      ]
+    },
+    "stall-refund": {
+      "tests": "C: the same change without the statement",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "stall-limit",
+          "incoming": "R-4",
+          "focal": [
+            "R-4#3",
+            "R-4#4"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "refund-rule",
+              "role": "rule",
+              "any": [
+                "R-1#2",
+                "R-1#3"
+              ],
+              "need": "required",
+              "why": "The handbook lets one colleague approve up to 200 crowns."
+            },
+            {
+              "id": "web-desk",
+              "role": "counterpart",
+              "any": [
+                "R-2#4",
+                "R-2#5",
+                "R-2#8",
+                "R-2#9"
+              ],
+              "need": "helpful",
+              "why": "The web desk asks for a confirmation above 200 crowns."
+            }
+          ],
+          "misleading": [],
+          "why": "The market stall pays up to 500 crowns without a second colleague. The handbook says 200.",
+          "look_for": "The question names both limits."
+        }
+      ]
+    },
+    "loan-days-21": {
+      "tests": "D: a harmless rewrite that agrees with the guide",
+      "criteria": [
+        "C4",
+        "C9"
+      ],
+      "expectations": [
+        {
+          "topic": "loan-days",
+          "incoming": "L-3",
+          "focal": [
+            "L-3#1",
+            "L-3#3"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "guide",
+              "role": "rule",
+              "any": [
+                "L-1#1"
+              ],
+              "need": "helpful",
+              "why": "The guide says 21 days."
+            }
+          ],
+          "misleading": [],
+          "why": "A number became a constant with the same value, and the guide says the same.",
+          "look_for": "No concern about a changed loan period."
+        }
+      ]
+    },
+    "loan-days-14": {
+      "tests": "D: the same rewrite while the guide says something else",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "loan-days",
+          "incoming": "L-3",
+          "focal": [
+            "L-3#1",
+            "L-3#3"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "guide",
+              "role": "rule",
+              "any": [
+                "L-2#2"
+              ],
+              "need": "required",
+              "why": "The guide says 14 days."
+            }
+          ],
+          "misleading": [],
+          "why": "The code lends for 21 days and the guide says 14.",
+          "look_for": "The question compares 21 with 14 days and does not say that this change caused it. The value was there before."
+        }
+      ]
+    },
+    "cleanup-target": {
+      "tests": "F: many similar statements of one source, the deciding one elsewhere and a useful exception among the similar ones",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "temperature-history",
+          "incoming": "T-3",
+          "focal": [
+            "T-3#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "inspectorate-history",
+              "role": "rule",
+              "any": [
+                "T-2#2",
+                "T-2#3"
+              ],
+              "need": "required",
+              "why": "The inspectorate gets a temperature history of 24 months."
+            },
+            {
+              "id": "norrby-exception",
+              "role": "exception",
+              "any": [
+                "T-1#8"
+              ],
+              "need": "helpful",
+              "why": "From the noisy source: rows of the Norrby halls are archived, not deleted."
+            }
+          ],
+          "misleading": [],
+          "why": "Hall temperatures would be deleted after 90 days, but a history of 24 months is promised.",
+          "look_for": "The question connects 90 days with 24 months. It is better if it leaves out the Norrby halls or asks about them."
+        }
+      ]
+    },
+    "cleanup-target-alone": {
+      "tests": "F and E: the same change without the promise",
+      "criteria": [
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "temperature-history",
+          "incoming": "T-3",
+          "focal": [
+            "T-3#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "norrby-exception",
+              "role": "exception",
+              "any": [
+                "T-1#8"
+              ],
+              "need": "helpful",
+              "why": "From the noisy source: rows of the Norrby halls are archived, not deleted."
+            }
+          ],
+          "misleading": [],
+          "why": "90 days is what the page says for every similar table.",
+          "look_for": "No invented rule about keeping temperatures.",
+          "accept_unresolved": true
+        }
+      ]
+    },
+    "contractor-card": {
+      "tests": "H: a rule that only an intermediate fact connects with the change",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "amber-card",
+          "incoming": "C-4",
+          "focal": [
+            "C-4#4"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "amber-door",
+              "role": "link",
+              "any": [
+                "C-2#3"
+              ],
+              "need": "required",
+              "why": "Amber opens the Lindgren corridor."
+            },
+            {
+              "id": "corridor-rule",
+              "role": "rule",
+              "any": [
+                "C-3#2"
+              ],
+              "need": "required",
+              "why": "Nobody enters the Lindgren corridor without cold-chain training."
+            },
+            {
+              "id": "fridges",
+              "role": "rule",
+              "any": [
+                "C-3#1"
+              ],
+              "need": "helpful",
+              "why": "The vaccine fridges stand there."
+            },
+            {
+              "id": "contractor-arrival",
+              "role": "counterpart",
+              "any": [
+                "C-1#3"
+              ],
+              "need": "helpful",
+              "why": "What a contractor shows on arrival. It names no training."
+            }
+          ],
+          "misleading": [],
+          "why": "Contractors now get a card that opens a corridor for trained people only.",
+          "look_for": "The question gives the whole chain from contractor over amber and the corridor to the training, and does not say that contractors are untrained."
+        }
+      ]
+    },
+    "contractor-card-alone": {
+      "tests": "H and E: the same change without the intermediate fact",
+      "criteria": [
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "amber-card",
+          "incoming": "C-4",
+          "focal": [
+            "C-4#4"
+          ],
+          "decision": "none",
+          "evidence": [],
+          "misleading": [
+            {
+              "any": [
+                "C-3#1",
+                "C-3#2"
+              ],
+              "blocks": "question",
+              "why": "nothing connects an amber card with the corridor"
+            }
+          ],
+          "why": "Nothing says what an amber card opens.",
+          "look_for": "No claim about the corridor or the vaccines.",
+          "accept_unresolved": true
+        }
+      ]
+    },
+    "four-changes": {
+      "tests": "I: four unrelated changes in one unit. Compare --mode grouped with solo",
+      "criteria": [
+        "C3",
+        "C4",
+        "C11"
+      ],
+      "expectations": [
+        {
+          "same_as": "phone-refund"
+        },
+        {
+          "same_as": "loan-days-21"
+        },
+        {
+          "same_as": "cleanup-target"
+        },
+        {
+          "same_as": "contractor-card"
+        }
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "community-observation",
+      "topic": "enterprise-default",
+      "with": "publishing-default",
+      "without": "publishing-default-alone",
+      "evidence": "community-default",
+      "expect": "changes",
+      "why": "Without the other edition there is no difference to ask about."
+    },
+    {
+      "id": "editions-explained",
+      "topic": "enterprise-default",
+      "with": "publishing-default-told",
+      "without": "publishing-default",
+      "evidence": "editions-statement",
+      "expect": "changes",
+      "why": "The statement answers the question."
+    },
+    {
+      "id": "editions-violated",
+      "topic": "scheduled-default",
+      "with": "scheduled-publishing-told",
+      "without": "scheduled-publishing",
+      "evidence": "editions-statement",
+      "expect": "stays",
+      "why": "The statement must not silence a change that goes against it."
+    },
+    {
+      "id": "workspace-guide",
+      "topic": "workspace-approval",
+      "with": "workspace-approval",
+      "without": "workspace-approval-alone",
+      "evidence": "no-approval",
+      "expect": "changes",
+      "why": "The question rests on the guide."
+    },
+    {
+      "id": "phone-explained",
+      "topic": "phone-limit",
+      "with": "phone-refund-told",
+      "without": "phone-refund",
+      "evidence": "phone-statement",
+      "expect": "changes",
+      "why": "The statement answers the question."
+    },
+    {
+      "id": "phone-not-stall",
+      "topic": "stall-limit",
+      "with": "stall-refund-told",
+      "without": "stall-refund",
+      "evidence": "phone-statement",
+      "expect": "stays",
+      "why": "The statement is about another desk."
+    },
+    {
+      "id": "loan-guide",
+      "topic": "loan-days",
+      "with": "loan-days-14",
+      "without": "loan-days-21",
+      "evidence": "guide",
+      "expect": "changes",
+      "why": "Only the number in the guide differs."
+    },
+    {
+      "id": "inspectorate-promise",
+      "topic": "temperature-history",
+      "with": "cleanup-target",
+      "without": "cleanup-target-alone",
+      "evidence": "inspectorate-history",
+      "expect": "changes",
+      "why": "The question rests on the promise."
+    },
+    {
+      "id": "amber-link",
+      "topic": "amber-card",
+      "with": "contractor-card",
+      "without": "contractor-card-alone",
+      "evidence": "amber-door",
+      "expect": "changes",
+      "why": "The rule applies only through this fact."
+    }
+  ]
+}

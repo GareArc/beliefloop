@@ -444,6 +444,55 @@ describe("coverage and repair", () => {
     expect(result!.outputs[0]!.reads).toHaveLength(3)
   })
 
+  test("a verified dependency whose adaptation was not found may be asked about, and the limit becomes no Belief", async () => {
+    const [consumer] = (await admitLines(harness.core, "billing", [{ claim: "Billing import reads export files from the nightly job" }])) as [BeliefRef]
+    const run = await harness.investigate([job], [
+      plan(),
+      answering(messages => [
+        seedAnswer("S1", {
+          comparison: "insufficient",
+          rationale: "The billing import depends on these files",
+          unknown: "Whether the billing import was adapted. I did not find it in this investigation",
+          questions: [{
+            about: "S1",
+            ...ask({ question: "Was the billing import adapted to the new period?", reason: "It reads these files. I did not find whether it was adapted" }),
+            evidence: ["S1", keyOf(messages, "Billing import reads")],
+          }],
+        }),
+      ]),
+    ])
+    expect(outcomeOf(run).input.repaired).toBeNull()
+    const { outputs } = run.results[0]!
+    expect(outputs).toMatchObject([{ type: "review", intent: { reason: expect.stringContaining("did not find") }, basis: { premise_refs: [job, consumer] } }])
+    expect(outputs).toHaveLength(1)
+  })
+
+  test("a search that found nothing ends without a question or a Belief, and its limit stays in the Judgment or the Trace", async () => {
+    const missed = "Who approved the period. I did not find it in this investigation"
+    const silent = await harness.investigate([job], [plan(), answers(seedAnswer("S1", { unknown: missed }))])
+    expect(silent.results).toEqual([{ seed: job, status: "covered", outputs: [] }])
+    expect(JSON.stringify(silent.events)).toContain(missed)
+    const open = await harness.investigate([job], [plan(), answers(seedAnswer("S1", { comparison: "insufficient", unknown: missed }))])
+    expect(open.results).toMatchObject([{ status: "unresolved", reason: expect.stringContaining(missed), outputs: [] }])
+  })
+
+  // Code cannot tell what a sentence claims. It can only make sure that the model is told how to write one, whenever it
+  // may write one: while it explores, in the final answer and in a repair.
+  test("every request for an answer carries the rules about absence and about questions", async () => {
+    const bad = seedAnswer("S1", { comparison: "different" })
+    const run = await harness.investigate([job], [plan(), calling(["search", { seeds: ["S1"], input: { text: "banner" } }]), answers(bad), answers(bad)])
+    const requests = run.requests.filter(({ purpose }) => purpose !== "planning")
+    expect(new Set(requests.map(({ purpose }) => purpose)).size).toBeGreaterThan(1)
+    for (const { instructions } of requests) {
+      expect(instructions).toContain('supports only "I did not find X in this investigation"')
+      expect(instructions).toContain("cite evidence that establishes it, and name the scope")
+      expect(instructions).toContain("a relevant relationship")
+      expect(instructions).toContain("a concrete ambiguity")
+      expect(instructions).toContain("never say that it was not")
+      expect(instructions).not.toContain("treat it as not recorded")
+    }
+  })
+
   test("a citation that a decision does not need is left out and named, not repaired", async () => {
     const run = await harness.investigate([job], [plan(), answers(seedAnswer("S1", { evidence: ["B99"] }))])
     expect(run.results).toEqual([{ seed: job, status: "covered", outputs: [] }])

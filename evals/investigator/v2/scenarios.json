@@ -1,0 +1,55 @@
+{
+  "note": "What version 2 adds to ../scenarios.json. Both are an earlier scenario with the page X-1 of corpus.json.",
+  "scenarios": [
+    {
+      "id": "contractor-card-stated",
+      "known": [
+        "C-1",
+        "C-2",
+        "C-3",
+        "X-1"
+      ],
+      "incoming": [
+        "C-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2"
+      ]
+    },
+    {
+      "id": "four-changes-stated",
+      "known": [
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3",
+        "X-1"
+      ],
+      "incoming": [
+        "R-3",
+        "L-3",
+        "T-3",
+        "C-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07"
+      ],
+      "seeds": "focal"
+    }
+  ]
+}

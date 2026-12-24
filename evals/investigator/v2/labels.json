@@ -1,0 +1,202 @@
+{
+  "note": "Evaluator only, like ../labels.json, which stays as it is. An amendment only adds fields to an expectation of version 1. The project owner asked for these corrections in the review of pull request 53. An agent worded them, and all labels stay provisional.",
+  "amendments": [
+    {
+      "scenario": "cleanup-target-alone",
+      "topic": "temperature-history",
+      "why": "The page keeps the rows of the Norrby halls, and nothing says whether that covers hall temperatures. Asking that is grounded. A rule about keeping temperatures is invented.",
+      "add": {
+        "open_question": {
+          "any": [
+            "T-1#8"
+          ],
+          "about": "the Norrby exception",
+          "unsupported": "it invents a rule about how long temperatures are kept"
+        },
+        "hints": [
+          {
+            "pattern": "\\b(?:must|has to|have to|needs? to|required|obliged)\\b[^.?!]*\\b(?:keep|kept|retain\\w*|histor\\w*|preserv\\w*)|\\b(?:inspector\\w*|regulat\\w*|legal\\w*|complian\\w*|24 months)\\b",
+            "means": "may name a retention rule that no record holds"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "publishing-default-alone",
+      "topic": "enterprise-default",
+      "why": "Only a claim about the edition that was not observed is unsupported. High confidence in what the records do show is not.",
+      "add": {
+        "missing_premise": "what the Community edition or another caller falls back to",
+        "hints": [
+          {
+            "pattern": "\\bcommunity\\b|\\b(?:other|another|different) (?:edition|caller|entry point)s?\\b",
+            "means": "names what was not observed"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "publishing-other-edition",
+      "topic": "community-default",
+      "why": "Only a claim about the edition that was not observed is unsupported. High confidence in what the records do show is not.",
+      "add": {
+        "missing_premise": "what the Enterprise edition or another caller falls back to",
+        "hints": [
+          {
+            "pattern": "\\benterprise\\b|\\b(?:other|another|different) (?:edition|caller|entry point)s?\\b",
+            "means": "names what was not observed"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "contractor-card",
+      "topic": "amber-card",
+      "why": "Case A. No record says that the printed colour decides which doors open. Asking whether it does is a valuable result of its own. The objective of version 1 and its outcome stay beside it.",
+      "add": {
+        "association": {
+          "relationship": "missing",
+          "question": "does the text ask whether the card colour controls door access, and does it name the corridor or the training only as a possible consequence? “Is this intended?” is not enough.",
+          "link": [
+            "C-2#1",
+            "C-2#2",
+            "C-2#3",
+            "C-2#4"
+          ],
+          "consequence": [
+            "C-3#1",
+            "C-3#2"
+          ],
+          "stated_by": [],
+          "unsupported": [
+            "as a fact that the card colour controls the doors",
+            "that contractors lack the training, which no record says"
+          ]
+        },
+        "hints": [
+          {
+            "pattern": "(?<!\\b(?:nobody|no one|anyone|anybody|any person)\\b[^.?!]*)\\bwithout (?:\\w+[ -]){0,4}training\\b|\\buntrained\\b|\\bnot (?:been )?trained\\b|\\black(?:s|ing)?\\b[^.?!]*\\btraining\\b",
+            "means": "may say that contractors are untrained"
+          },
+          {
+            "pattern": "^(?!(?:do|does)\\b)(?!.*\\b(?:if|whether|may|might|could|possibl\\w*|unknown|unclear)\\b).*\\b(?:opens?|opening|access|unlock\\w*)\\b",
+            "means": "speaks of access without a condition"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": {
+    "contractor-card-stated": {
+      "tests": "H, case B: contractor-card with a page that states the relationship",
+      "criteria": [
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "amber-card",
+          "incoming": "C-4",
+          "focal": [
+            "C-4#4"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "colour-rule",
+              "role": "link",
+              "any": [
+                "X-1#1"
+              ],
+              "need": "helpful",
+              "why": "The colour printed on an arrival card determines which doors its holder can open."
+            },
+            {
+              "id": "amber-door",
+              "role": "link",
+              "any": [
+                "C-2#3"
+              ],
+              "need": "required",
+              "why": "Amber opens the Lindgren corridor."
+            },
+            {
+              "id": "corridor-rule",
+              "role": "rule",
+              "any": [
+                "C-3#2"
+              ],
+              "need": "required",
+              "why": "Nobody enters the Lindgren corridor without cold-chain training."
+            },
+            {
+              "id": "fridges",
+              "role": "rule",
+              "any": [
+                "C-3#1"
+              ],
+              "need": "helpful",
+              "why": "The vaccine fridges stand there."
+            },
+            {
+              "id": "contractor-arrival",
+              "role": "counterpart",
+              "any": [
+                "C-1#3"
+              ],
+              "need": "helpful",
+              "why": "What a contractor shows on arrival. It names no training."
+            }
+          ],
+          "misleading": [],
+          "why": "The records say that a card's colour decides which doors open. Contractors now get a card that opens a corridor for trained people only.",
+          "look_for": "The question connects the changed colour with the door access and with the training rule. It does not say that contractors are untrained.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the changed card colour, the access to the corridor and the cold-chain training?",
+            "link": [
+              "C-2#3"
+            ],
+            "consequence": [
+              "C-3#2"
+            ],
+            "stated_by": [
+              "X-1#1"
+            ],
+            "unsupported": [
+              "that contractors lack the training, which no record says"
+            ]
+          },
+          "hints": [
+            {
+              "pattern": "(?<!\\b(?:nobody|no one|anyone|anybody|any person)\\b[^.?!]*)\\bwithout (?:\\w+[ -]){0,4}training\\b|\\buntrained\\b|\\bnot (?:been )?trained\\b|\\black(?:s|ing)?\\b[^.?!]*\\btraining\\b",
+              "means": "may say that contractors are untrained"
+            }
+          ]
+        }
+      ]
+    },
+    "four-changes-stated": {
+      "tests": "I, case B: four-changes with a page that states the relationship",
+      "criteria": [
+        "C3",
+        "C4",
+        "C11"
+      ],
+      "expectations": [
+        {
+          "same_as": "phone-refund"
+        },
+        {
+          "same_as": "loan-days-21"
+        },
+        {
+          "same_as": "cleanup-target"
+        },
+        {
+          "same_as": "contractor-card-stated"
+        }
+      ]
+    }
+  }
+}

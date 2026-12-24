@@ -1,0 +1,382 @@
+{
+  "note": "What each run starts from. It holds no expectation. Captures are those of corpus.json, and `background` names what is also known from other domains.",
+  "scenarios": [
+    {
+      "id": "publishing-default",
+      "known": [
+        "S-01",
+        "S-03"
+      ],
+      "incoming": [
+        "S-02"
+      ],
+      "background": []
+    },
+    {
+      "id": "publishing-default-alone",
+      "known": [
+        "S-03"
+      ],
+      "incoming": [
+        "S-02"
+      ],
+      "background": []
+    },
+    {
+      "id": "publishing-default-told",
+      "known": [
+        "S-01",
+        "S-03",
+        "F-1"
+      ],
+      "incoming": [
+        "S-02"
+      ],
+      "background": []
+    },
+    {
+      "id": "publishing-other-edition",
+      "known": [
+        "S-03"
+      ],
+      "incoming": [
+        "S-01"
+      ],
+      "background": []
+    },
+    {
+      "id": "scheduled-publishing",
+      "known": [
+        "S-01",
+        "S-02",
+        "S-03"
+      ],
+      "incoming": [
+        "S-05"
+      ],
+      "background": [
+        "S-06",
+        "S-07",
+        "S-08"
+      ]
+    },
+    {
+      "id": "scheduled-publishing-told",
+      "known": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "F-1"
+      ],
+      "incoming": [
+        "S-05"
+      ],
+      "background": [
+        "S-06",
+        "S-07",
+        "S-08"
+      ]
+    },
+    {
+      "id": "draft-preview",
+      "known": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "F-1"
+      ],
+      "incoming": [
+        "S-06"
+      ],
+      "background": []
+    },
+    {
+      "id": "workspace-approval",
+      "known": [
+        "S-07"
+      ],
+      "incoming": [
+        "S-08"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "workspace-approval-alone",
+      "known": [],
+      "incoming": [
+        "S-08"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "phone-refund",
+      "known": [
+        "R-1",
+        "R-2"
+      ],
+      "incoming": [
+        "R-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "phone-refund-told",
+      "known": [
+        "R-1",
+        "R-2",
+        "F-2"
+      ],
+      "incoming": [
+        "R-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "stall-refund-told",
+      "known": [
+        "R-1",
+        "R-2",
+        "F-2"
+      ],
+      "incoming": [
+        "R-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "stall-refund",
+      "known": [
+        "R-1",
+        "R-2"
+      ],
+      "incoming": [
+        "R-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "loan-days-21",
+      "known": [
+        "L-1"
+      ],
+      "incoming": [
+        "L-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "loan-days-14",
+      "known": [
+        "L-2"
+      ],
+      "incoming": [
+        "L-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "cleanup-target",
+      "known": [
+        "T-1",
+        "T-2"
+      ],
+      "incoming": [
+        "T-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "L-1",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "cleanup-target-alone",
+      "known": [
+        "T-1"
+      ],
+      "incoming": [
+        "T-3"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "L-1",
+        "C-1",
+        "C-2",
+        "C-3"
+      ]
+    },
+    {
+      "id": "contractor-card",
+      "known": [
+        "C-1",
+        "C-2",
+        "C-3"
+      ],
+      "incoming": [
+        "C-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2"
+      ]
+    },
+    {
+      "id": "contractor-card-alone",
+      "known": [
+        "C-1",
+        "C-3"
+      ],
+      "incoming": [
+        "C-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07",
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2"
+      ]
+    },
+    {
+      "id": "four-changes",
+      "known": [
+        "R-1",
+        "R-2",
+        "L-1",
+        "T-1",
+        "T-2",
+        "C-1",
+        "C-2",
+        "C-3"
+      ],
+      "incoming": [
+        "R-3",
+        "L-3",
+        "T-3",
+        "C-4"
+      ],
+      "background": [
+        "S-01",
+        "S-02",
+        "S-03",
+        "S-07"
+      ],
+      "seeds": "focal"
+    }
+  ]
+}
