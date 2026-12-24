@@ -62,11 +62,11 @@ async function inferred(): Promise<BeliefRef> {
   return committed(await core.commit(write, INVESTIGATOR)).changes[0]!.after
 }
 
-const revising = (target: BeliefRef, claim: string): Mutation => ({
-  type: "revise",
-  target,
-  draft: draft({ kind: "inferred", claim }),
-})
+// Corrects the target: a new Belief, and the old one retired with a link to it.
+const correcting = (target: BeliefRef, claim: string): Mutation[] => [
+  create({ kind: "inferred", claim }),
+  { type: "retire", target, reason: `Now: ${claim}`, replacement: { mutationIndex: 0 } },
+]
 
 // Runs the work while its own pool has no other user, and closes the pool.
 async function withDatabase<T>(url: string, work: (database: Database) => Promise<T>, callLimitMs?: number): Promise<T> {
@@ -90,12 +90,12 @@ async function race<T>(start: () => Promise<T>[], writers: number): Promise<T[]>
 }
 
 describe("competing writers", () => {
-  test("many edits of one head have one winner, and the others learn its revision", async () => {
+  test("many corrections of one Belief have one winner, and the others learn its revision and create nothing", async () => {
     const target = await inferred()
     const results = await withDatabase(migrated.url, other => {
       const cores = [core, createStoredCore(other)]
       const edit = (index: number) =>
-        cores[index % 2]!.commit(dreaming(`edit-${index}`, revising(target, `Claim ${index}`)), DREAM)
+        cores[index % 2]!.commit(dreaming(`edit-${index}`, ...correcting(target, `Claim ${index}`)), DREAM)
       return race(() => Array.from({ length: MORE_THAN_THE_POOL }, (_, index) => edit(index)), 2 * POOL_SIZE)
     })
 
@@ -106,8 +106,12 @@ describe("competing writers", () => {
     expect(results.filter(({ status }) => status !== MutationStatus.Committed)).toEqual(
       Array.from({ length: MORE_THAN_THE_POOL - 1 }, () => conflict),
     )
-    expect(await core.get(head)).toMatchObject({ value: { belief: { claim: `Claim ${winners[0]}` }, head } })
-    expect((await core.snapshot()).watermark).toBe(3)
+    const replaced_by = committed(results[winners[0]!]!).changes[0]!.after
+    expect(await core.get(head)).toMatchObject({ value: { belief: { state: "retired", replaced_by }, head } })
+    expect(await core.get(replaced_by)).toMatchObject({ value: { belief: { claim: `Claim ${winners[0]}` } } })
+    const { watermark, heads } = await core.snapshot()
+    expect(watermark).toBe(3)
+    expect(heads.map(({ id }) => id).sort()).toEqual([target.belief_id, replaced_by.belief_id, heads[0]!.id].sort())
   })
 
   test("one operation submitted many times at the same moment is written once", async () => {
@@ -224,17 +228,20 @@ describe("a commit whose answer is lost", () => {
     expect((await core.read({ after: 1, limit: 10 })).map(({ commit }) => commit)).toEqual([retried])
   }, LOST_CONNECTION_TIMEOUT_MS)
 
-  test("is recovered even after another writer moved its target", async () => {
+  test("is recovered even after another writer retired what it created", async () => {
     const target = await inferred()
-    const edit = dreaming("edit", revising(target, "Narrower"))
+    const edit = dreaming("edit", ...correcting(target, "Narrower"))
     await through(async (remote, proxy) => {
       proxy.break(Cut.Answer, COMMIT)
       expect(await remote.commit(edit, DREAM)).toEqual(UNCERTAIN)
     })
-    const head = { ...target, revision: 2 }
-    committed(await core.commit(dreaming("later", { type: "retire", target: head, reason: "Superseded" }), DREAM))
+    const found = await core.findCommit("edit")
+    if (found.status !== ReadStatus.Ok) throw new Error(found.status)
+    const created = found.value.changes[0]!.after
+    committed(await core.commit(dreaming("later", { type: "retire", target: created, reason: "Superseded" }), DREAM))
     const recovered = committed(await core.commit(edit, DREAM))
-    expect(recovered).toMatchObject({ operation_id: "edit", watermark: 3, changes: [{ before: target, after: head }] })
+    expect(recovered).toEqual(found.value)
+    expect(recovered.changes[1]).toEqual({ before: target, after: { ...target, revision: 2 } })
     expect((await core.snapshot()).watermark).toBe(4)
   }, LOST_CONNECTION_TIMEOUT_MS)
 })
@@ -273,6 +280,26 @@ describe("failures of the store", () => {
       await migrated.database.db.execute(sql`drop function cancel cascade`)
     }
     committed(await core.commit(batch(), PROVIDER))
+  })
+
+  test("a correction that fails in its last step leaves neither the new Belief nor the retirement", async () => {
+    const target = await inferred()
+    const before = await contents()
+    await migrated.database.db.execute(sql`
+      create function refuse() returns trigger language plpgsql as $$
+      begin raise exception 'cancelled' using errcode = 'query_canceled'; end $$`)
+    // The heads move after both revisions were inserted, and the retired one last.
+    await migrated.database.db.execute(sql`create trigger refuse before update on belief_heads for each row execute function refuse()`)
+    const correction = dreaming("correct", ...correcting(target, "Narrower"))
+    try {
+      expect((await core.commit(correction, DREAM)).status).toBe(MutationStatus.Unavailable)
+    } finally {
+      await migrated.database.db.execute(sql`drop function refuse cascade`)
+    }
+    expect(await contents()).toEqual(before)
+    const { changes } = committed(await core.commit(correction, DREAM))
+    expect(changes.map(change => change.before)).toEqual([null, target])
+    expect(await core.get(target)).toMatchObject({ value: { belief: { state: "active" }, head: changes[1]!.after } })
   })
 
   // A caller that saw `unavailable` here would retry for nothing.
@@ -359,7 +386,7 @@ describe("a refused batch", () => {
     committed(await core.commit(dreaming("op-3", create({ kind: "inferred" })), DREAM))
     const other = (await core.snapshot()).heads.at(-1)!
     const targets = [target, { belief_id: other.id, revision: 1 }]
-    committed(await core.commit(dreaming("op-4", ...targets.map(ref => revising(ref, "Moved"))), DREAM))
+    committed(await core.commit(dreaming("op-4", ...targets.map((ref): Mutation => ({ type: "retire", target: ref, reason: "Superseded" }))), DREAM))
     const mutations = targets.map((ref): Mutation => ({ type: "retire", target: ref, reason: "Old" }))
     expect(await refusal({ sources: undefined, mutations }, DREAM)).toEqual({
       status: MutationStatus.Conflict,
@@ -387,8 +414,9 @@ test("records the clock once per commit, and IDs that do not repeat", async () =
 test("keeps a fingerprint of the request and not its content", async () => {
   await core.commit(batch(), PROVIDER)
   const { log } = createCanonicalStores(migrated.database)
-  // A new value here means that a retry no longer recognises an operation that an earlier version committed.
-  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: "sha256:fdd9b1bffed57c2029d05da7b9301b7f1f66cfcced8810bd4a06a114fc4bf60c" } })
+  // A new value here means that a retry no longer recognises an operation that an earlier version committed. The state
+  // word is part of the request. How a request from before version 0.6 is recognised is tested on a legacy database.
+  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: "sha256:4354443485c9c695d0f15a08bc8760f1db8c3364dd5275af8b1a562eda670a59" } })
 })
 
 test.each([-1, 1.5, Number.NaN])("refuses to read %d bytes instead of returning the wrong ones", async maxBytes => {

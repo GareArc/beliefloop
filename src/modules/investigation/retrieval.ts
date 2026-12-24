@@ -2,6 +2,7 @@ import { z } from "zod"
 import {
   type BeliefRef,
   type ExecutionContext,
+  isAnswered,
   JsonValue,
   OperationError,
   OperationErrorCode,
@@ -127,8 +128,7 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
       notes.push(...notesOf(result.contributions))
       lists.push(result.hits.map(hit => evidence.retrieve(hit, seeds)))
       // An index that cannot answer has no hits, and that is not the same as finding nothing.
-      const isAnswered = result.hits.length > 0 || result.contributions.every(({ status }) => status !== ProjectionStatus.NotReady)
-      if (isAnswered) for (const seed of seeds) searched.add(seed)
+      if (isAnswered(result)) for (const seed of seeds) searched.add(seed)
     }
     limit(seeds, notes)
     return present(interleave(lists), hits, seeds, openLimit, notes, traces)

@@ -5,13 +5,16 @@ import { SourceRef } from "./source"
 export const BeliefKind = { Observed: "observed", Asserted: "asserted", Inferred: "inferred" } as const
 export type BeliefKind = ValueOf<typeof BeliefKind>
 
-export const BeliefState = { Open: "open", Held: "held", Retired: "retired" } as const
+// Active until it is retired, once and for good. How sure a Belief is stands in its confidence, scope and Basis.
+export const BeliefState = { Active: "active", Retired: "retired" } as const
 export type BeliefState = ValueOf<typeof BeliefState>
 
 export const Confidence = { Low: "low", Medium: "medium", High: "high" } as const
 export type Confidence = ValueOf<typeof Confidence>
 
-// One exact revision, written B-014@2 for display. Never resolve it to the current head.
+// One exact revision, written B-014@2 for display. Never resolve it to the current head. The ID is the identity of a
+// Belief. The revision only counts its lifecycle: 1 as created, 2 once retired. In a Belief from before version 0.6 it
+// can also name an earlier wording.
 export const BeliefRef = z.strictObject({ belief_id: Id, revision: z.int().positive() })
 export type BeliefRef = z.infer<typeof BeliefRef>
 
@@ -37,6 +40,7 @@ const BeliefRecord = z.strictObject({
   confidence: z.enum(Confidence),
   basis: Basis,
   retirement_reason: Text.optional(),
+  replaced_by: BeliefRef.optional(),
   recorded_at: Timestamp,
 })
 
@@ -55,10 +59,21 @@ export const Belief = BeliefRecord.refine(directEvidence.check, directEvidence.p
     path: ["retirement_reason"],
     error: "must be present exactly when the Belief is retired",
   })
+  .refine(
+    ({ id, state, replaced_by }) =>
+      replaced_by === undefined || (state === BeliefState.Retired && replaced_by.belief_id !== id),
+    { path: ["replaced_by"], error: "only a retired Belief can be replaced, and only by another one" },
+  )
 export type Belief = z.infer<typeof Belief>
 
 // A draft cannot be retired. Only a retire mutation, which must give a reason, can do that.
-export const BeliefDraft = BeliefRecord.omit({ id: true, revision: true, retirement_reason: true, recorded_at: true })
-  .extend({ state: z.enum([BeliefState.Open, BeliefState.Held]) })
+export const BeliefDraft = BeliefRecord.omit({
+  id: true,
+  revision: true,
+  retirement_reason: true,
+  replaced_by: true,
+  recorded_at: true,
+})
+  .extend({ state: z.literal(BeliefState.Active) })
   .refine(directEvidence.check, directEvidence.params)
 export type BeliefDraft = z.infer<typeof BeliefDraft>

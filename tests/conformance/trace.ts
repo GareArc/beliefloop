@@ -205,7 +205,7 @@ export function describeTraceRecorder(name: string, create: () => Promise<Record
         const by = [(await reads.get(seed)).trace, (await reads.readSource(source)).trace]
         const inferred = ({ claim, reason }: { claim: string; reason: string }): JudgmentOutput => ({
           type: "inferred",
-          draft: draft({ kind: "inferred", state: "open", claim, basis: { source_refs: [source], premise_refs: [seed], reason } }),
+          draft: draft({ kind: "inferred", claim, basis: { source_refs: [source], premise_refs: [seed], reason } }),
           reads: by,
         })
         const words = { claim: "They differ \u{1f600}", reason: "Line 1" }
@@ -462,11 +462,12 @@ export async function createWorld(harness: RecorderHarness) {
 
   const inferring = (premise_refs: BeliefRef[], reads: TraceRef[], claim = "They differ"): JudgmentOutput => ({
     type: "inferred",
-    draft: draft({ kind: "inferred", state: "open", claim, basis: { source_refs: [], premise_refs, reason: `Compared: ${claim}` } }),
+    draft: draft({ kind: "inferred", claim, basis: { source_refs: [], premise_refs, reason: `Compared: ${claim}` } }),
     reads,
   })
   const asking = (outputIndex: number): JudgmentOutput => ({
     type: "review",
+    classification: "open_question",
     intent: { target: { outputIndex }, question: "Is it intended?", reason: "It matters", delivery: "board" },
     reads: [],
   })
@@ -520,22 +521,22 @@ export async function createHistory(harness: RecorderHarness) {
   return { ...world, first, second, third, asked, review, inferences, answer, conclusion: later.commit!.changes[0]!.after }
 }
 
-// Two attempts of one maintenance task record changes to the same two inferences, and only attempt `written` commits. Each
+// Two attempts of one maintenance task record a correction of the same inference, and only attempt `written` commits. Each
 // reads a Source of its own incompletely, which shows later whose calls were attributed.
 export async function maintainTwice(history: Awaited<ReturnType<typeof createHistory>>, written: 1 | 2, wording: (attempt: number) => string) {
   const { run, commit, first, inferences } = history
+  const [target] = inferences
   const sourceOf = { 1: "S-1", 2: "S-2" } as const
   let changed: BeliefRef[] = []
   for (const attempt of [1, 2] as const) {
     await run({ taskId: "maintain-1", attempt, ...DREAM }, async ({ context, reads }) => {
       const { trace } = await reads.readSource({ source_id: sourceOf[attempt] }, { maxBytes: 3 })
       const basis = { source_refs: [{ source_id: "S-1", locator: "L1" }], premise_refs: [first], reason: "Same basis" }
-      const revised = draft({ kind: "inferred", state: "open", claim: wording(attempt), basis })
-      const revise = { type: "revise" as const, target: inferences[0], draft: revised }
-      const retire = { type: "retire" as const, target: inferences[1], reason: wording(attempt) }
-      const changes = [revise, retire].map(mutation => ({ mutation, reads: [trace] }))
+      const create = { type: "create" as const, draft: draft({ kind: "inferred", claim: wording(attempt), basis }) }
+      const retire = { type: "retire" as const, target, reason: wording(attempt), replacement: { mutationIndex: 0 } }
+      const changes = [create, retire].map(mutation => ({ mutation, reads: [trace] }))
       await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
-      if (attempt === written) changed = (await commit(context, { mutations: [revise, retire] })).changes.map(({ after }) => after)
+      if (attempt === written) changed = (await commit(context, { mutations: [create, retire] })).changes.map(({ after }) => after)
     })
   }
   return { changed, cut: [{ source_id: sourceOf[written] }] }
@@ -665,23 +666,45 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       expect(await resolveAll(harness.reader(facts, reviews))).toEqual(before)
     })
 
-    test("a revision that Dream made leads to its own reads, its reason and the revisions before it", async () => {
+    test("a correction by Dream leads to its own reads, and the retired inference to its reason and replacement", async () => {
       const { reader, run, commit, first, second, inferences } = await arrange()
-      const [target, other] = inferences
+      const [target] = inferences
       const changed = await run({ taskId: "maintain-1", causes: ["investigate-1"], ...DREAM }, async ({ context, reads }) => {
         const [one, two] = [await reads.get(target), await reads.get(second)]
         const basis = { source_refs: [], premise_refs: [first, second], reason: "Both support it" }
-        const revise = { type: "revise" as const, target, draft: draft({ kind: "inferred", state: "open", claim: "Both", basis }) }
-        const retire = { type: "retire" as const, target: other, reason: "Covered by the other" }
-        const changes = [{ mutation: revise, reads: [one.trace, two.trace] }, { mutation: retire, reads: [two.trace] }]
+        const create = { type: "create" as const, draft: draft({ kind: "inferred", claim: "Both", basis }) }
+        const retire = { type: "retire" as const, target, reason: "Rests on both", replacement: { mutationIndex: 0 } }
+        const changes = [{ mutation: create, reads: [two.trace] }, { mutation: retire, reads: [one.trace, two.trace] }]
         await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
         return commit(context, { mutations: changes.map(({ mutation }) => mutation) })
       })
-      const [revised, retired] = changed.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
-      expect(keysOf(await reader.resolve({ belief: revised }))).toEqual(keys(revised, target, first, second))
+      const [created, retired] = changed.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
+      expect(keysOf(await reader.resolve({ belief: created }))).toEqual(keys(created, first, second))
       const ofRetired = await reader.resolve({ belief: retired })
-      expect(keysOf(ofRetired)).toEqual(keys(retired, other, second))
-      expect(ofRetired.beliefs).toContainEqual(expect.objectContaining({ state: "retired", retirement_reason: "Covered by the other" }))
+      expect(keysOf(ofRetired)).toEqual(keys(retired, target, first, created, second))
+      const expected = { state: "retired", retirement_reason: "Rests on both", replaced_by: created }
+      expect(ofRetired.beliefs).toContainEqual(expect.objectContaining(expected))
+    })
+
+    test("a review of a candidate is recorded in its own run, and leads back to the judgment and its evidence", async () => {
+      const { reader, harness, run, first, second, asked } = await arrange()
+      const candidate = { operationId: "investigate-1", output: { resultIndex: 0, outputIndex: 1 } }
+      const basis = { source_refs: [], premise_refs: [first, second], reason: "Read again" }
+      const record = await run({ taskId: "review-1", causes: ["investigate-1"], ...as(ActorKind.Skeptic) }, async ({ context, reads }) => {
+        const opened = [(await reads.get(first)).trace, (await reads.get(second)).trace]
+        const approve = (own: TraceRef[]) =>
+          context.trace.record({ name: TraceEventName.DispositionRecorded, data: { decision: "approve", candidate, basis, reads: own } })
+        await expect(approve(opened)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+        return approve([...opened, (await reads.search({ text: "publishing" })).trace])
+      })
+      const resolution = await reader.resolve({ runId: record.runId })
+      expect(resolution.events).toContainEqual(expect.objectContaining({ ...record, name: TraceEventName.DispositionRecorded }))
+      expect(runsIn(resolution)).toContain(asked.trace.runId)
+      expect(keysOf(resolution)).toEqual(expect.arrayContaining(keys(first, second)))
+      expect(resolution.unavailable).toEqual([])
+      // The judgment stays the decision of its operation, and the review decided nothing about its own.
+      expect(await harness.findJudgment("investigate-1")).toMatchObject({ value: { trace: asked.trace } })
+      expect(await harness.findJudgment("review-1")).toEqual({ status: ReadStatus.NotFound })
     })
 
     test("lists what was referenced and not found, and still returns the rest", async () => {
@@ -729,6 +752,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const basisOn = (ref: BeliefRef) => ({ source_refs: [], premise_refs: [ref], reason: "It explains the difference" })
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: basisOn(second),
           reads: [two.trace, three.trace],
@@ -753,6 +777,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const opened = [(await reads.get(second)).trace, (await reads.get(third)).trace]
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: { source_refs: [], premise_refs: [second], reason: "It says otherwise" },
           reads: opened,
@@ -823,6 +848,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         const premise = { source_refs: [], premise_refs: [first], reason: "It explains the difference" }
         const question: JudgmentOutput = {
           type: "review",
+          classification: "open_question",
           intent: { target: { ref: third }, question: "Still true?", reason: "It is old", delivery: "board" },
           basis: { ...premise, premise_refs: [third] },
           reads: [about],

@@ -4,11 +4,13 @@ import { Source, SourceRef } from "./cognition/source"
 import { InvocationContext } from "./execution"
 import { OperationFailure } from "./failure"
 import { type CognitiveWorkUnit, type Judgment, JudgmentRecord, type ReturnedReferences } from "./judgment"
+import { inside, LegacyRevise, withCurrentChanges, withCurrentState } from "./legacy"
 import { type CallScope, ModelAttempt, ModelCharge, type RunUsage } from "./model"
 import { Commit, Mutation } from "./mutation"
 import { Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
-import { BeliefRead, type CognitiveRead, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
+import { BeliefRead, type CognitiveRead, isAnswered, isCurrent, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
 import { Review } from "./review"
+import { Disposition } from "./ticket"
 
 // The stored envelope. `name` stays open so that readers keep working when a later version adds events.
 export const TraceEvent = z.strictObject({
@@ -26,6 +28,7 @@ export const TraceEventName = {
   CallEnded: "call.ended",
   JudgmentRecorded: "judgment.recorded",
   MaintenanceRecorded: "maintenance.recorded",
+  DispositionRecorded: "disposition.recorded",
   RunEnded: "run.ended",
 } as const
 export type TraceEventName = ValueOf<typeof TraceEventName>
@@ -35,15 +38,18 @@ export type RunStatus = ValueOf<typeof RunStatus>
 
 // What a Dream strategy submitted, recorded before the write. `reads` are the calls that led to that one change. A draft
 // carries its evidence in its Basis, and a retirement carries its reason.
-export const RecordedMaintenance = z.strictObject({
-  operationId: Id,
-  changes: z.array(z.strictObject({ mutation: Mutation, reads: z.array(TraceRef) })).min(1),
-})
+const maintenanceOf = <M extends z.ZodType>(mutation: M) =>
+  z.strictObject({ operationId: Id, changes: z.array(z.strictObject({ mutation, reads: z.array(TraceRef) })).min(1) })
+export const Maintenance = maintenanceOf(Mutation)
+export type Maintenance = z.infer<typeof Maintenance>
+// For reading: it also accepts what was recorded before version 0.6. New events pass `Maintenance`.
+export const RecordedMaintenance = z.preprocess(withCurrentChanges, maintenanceOf(z.union([Mutation, LegacyRevise])))
 export type RecordedMaintenance = z.infer<typeof RecordedMaintenance>
 
 // `callId` joins the start and end of one physical call and is unique in its run. Calls may interleave. Both events of a
 // model call have `model`, so a call without an end is still known as one.
 // Inputs and outputs hold Source references instead of bytes, and never secrets or private reasoning.
+// These schemas read every event that was ever recorded. Two of them also read the words of versions before 0.6.
 export const TRACE_EVENT_DATA = {
   [TraceEventName.RunStarted]: z.strictObject({ invocation: InvocationContext }),
   [TraceEventName.CallStarted]: z.strictObject({
@@ -60,6 +66,7 @@ export const TRACE_EVENT_DATA = {
   }),
   [TraceEventName.JudgmentRecorded]: JudgmentRecord,
   [TraceEventName.MaintenanceRecorded]: RecordedMaintenance,
+  [TraceEventName.DispositionRecorded]: Disposition,
   [TraceEventName.RunEnded]: z
     .strictObject({ status: z.enum(RunStatus), failure: OperationFailure.nullable() })
     .refine(({ status, failure }) => (status === RunStatus.Completed) === (failure === null), {
@@ -68,14 +75,19 @@ export const TRACE_EVENT_DATA = {
     }),
 } as const satisfies Record<TraceEventName, z.ZodType>
 export type TraceEventData<N extends TraceEventName> = z.infer<(typeof TRACE_EVENT_DATA)[N]>
+// What a new event may hold.
+export type NewTraceEventData<N extends TraceEventName> = N extends typeof TraceEventName.MaintenanceRecorded
+  ? Maintenance
+  : TraceEventData<N>
 
+const RecordedBeliefRead = z.preprocess(inside("belief", withCurrentState), BeliefRead)
 const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const RECORDED_READS: z.ZodType<ReturnedReferences>[] = [
   SearchResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
   ProjectionReadResult.transform(({ hits }) => ({ ...NOTHING, candidates: hits })),
-  z.object({ value: BeliefRead }).transform(({ value: { belief } }) => ({
+  z.object({ value: RecordedBeliefRead }).transform(({ value: { belief, head } }) => ({
     ...NOTHING,
-    beliefs: [{ ref: { belief_id: belief.id, revision: belief.revision }, kind: belief.kind }],
+    beliefs: [{ ref: { belief_id: belief.id, revision: belief.revision }, kind: belief.kind, isCurrent: isCurrent({ belief, head }) }],
   })),
   z.object({ value: SourceRead.omit({ bytes: true }) }).transform(({ value: { ref, complete } }) => ({
     ...NOTHING,
@@ -96,11 +108,23 @@ export function referencesIn(event: TraceEvent): ReturnedReferences | null {
   return NOTHING
 }
 
+// Whether this event is a completed search that was answered, even with nothing.
+export function isAnsweredSearch(event: TraceEvent): boolean {
+  if (event.name !== TraceEventName.CallEnded) return false
+  const { output, failure, model } = TRACE_EVENT_DATA[TraceEventName.CallEnded].parse(event.data)
+  if (failure || model) return false
+  const searched = SearchResult.safeParse(output)
+  if (searched.success) return isAnswered(searched.data)
+  const invoked = ProjectionReadResult.safeParse(output)
+  return invoked.success && isAnswered({ hits: invoked.data.hits, contributions: [invoked.data] })
+}
+
 // Bound to one run. It assigns the sequence and the timestamp, and resolves once the event is durable.
 export interface TraceRecorder {
+  // Rejects with `invalid_input` a disposition for which `findDispositionProblem` finds a problem.
   record<N extends Exclude<TraceEventName, typeof TraceEventName.JudgmentRecorded>>(event: {
     name: N
-    data: TraceEventData<N>
+    data: NewTraceEventData<N>
     links?: TraceRef[]
   }): Promise<TraceRef>
   // The only way to record a judgment, always under the operation ID of the run's task. It rejects with `forbidden`

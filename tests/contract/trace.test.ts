@@ -205,7 +205,7 @@ test("follows every read that a record names, even into a run that the store nev
   const gone = (sequence: number) => ({ runId: "run-404", sequence })
   const basis = { source_refs: [], premise_refs: [second], reason: "Simulated" }
   const question = { target: { ref: second }, question: "Still true?", reason: "It is old", delivery: "board" }
-  const outputs = [world.inferring([second], [gone(1)]), { type: "review", intent: question, basis, reads: [gone(2)] }]
+  const outputs = [world.inferring([second], [gone(1)]), { type: "review", classification: "open_question", intent: question, basis, reads: [gone(2)] }]
   const results = [
     { seed: first, status: SeedStatus.Covered, outputs: [], basis, reads: [gone(0)] },
     { seed: second, status: SeedStatus.Covered, outputs },
@@ -222,7 +222,7 @@ test("follows every read that a record names, even into a run that the store nev
 
   const investigator = as(ActorKind.Investigator)
   const written = await world.core.commit(
-    { operation_id: "op-1", ...investigator, causes: [], mutations: [{ type: "create", draft: draft({ kind: "inferred", state: "open", claim: "They differ", basis: { ...basis, reason: "Compared: They differ" } }) }] },
+    { operation_id: "op-1", ...investigator, causes: [], mutations: [{ type: "create", draft: draft({ kind: "inferred", claim: "They differ", basis: { ...basis, reason: "Compared: They differ" } }) }] },
     investigator,
   )
   if (written.status !== MutationStatus.Committed) throw new Error(written.status)

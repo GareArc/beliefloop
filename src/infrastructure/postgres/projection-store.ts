@@ -2,6 +2,7 @@ import { and, eq, ne, type SQL, sql } from "drizzle-orm"
 import {
   type BeliefRef,
   BeliefState,
+  currentState,
   type Id,
   OperationError,
   OperationErrorCode,
@@ -225,9 +226,10 @@ const documentColumns = () => ({
   embedding: documents.embedding,
 })
 
-function toBelief(row: { beliefId: Id; revision: number; state: BeliefState; text: string; premises: BeliefRef[]; sourceIds: Id[] }) {
+function toBelief(row: { beliefId: Id; revision: number; state: string; text: string; premises: BeliefRef[]; sourceIds: Id[] }) {
   const { beliefId, revision, state, text, premises, sourceIds } = row
-  return { ref: { belief_id: beliefId, revision }, state, text, premises, sources: sourceIds }
+  // A document that was indexed before version 0.6 stays as it is until its Belief changes or the index is rebuilt.
+  return { ref: { belief_id: beliefId, revision }, state: currentState(state), text, premises, sources: sourceIds }
 }
 
 function toIndex(row: typeof indexes.$inferSelect): StoredIndex {

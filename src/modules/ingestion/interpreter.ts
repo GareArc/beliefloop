@@ -239,7 +239,6 @@ function describe({ capture: { source, bytes }, guidance, context, kinds }: Inte
   ].join("\n")
 }
 
-// Low confidence enters as Open. Everything else is Held, so that later judgments can use it within its scope.
 function toDraft(belief: Extraction["beliefs"][number], sourceId: string): BeliefDraft {
   const locators = [...new Set(belief.evidence.map(({ lines }) => lines))]
   return {
@@ -248,7 +247,7 @@ function toDraft(belief: Extraction["beliefs"][number], sourceId: string): Belie
     claim: belief.claim,
     scope: belief.scope,
     kind: belief.kind,
-    state: belief.confidence === Confidence.Low ? BeliefState.Open : BeliefState.Held,
+    state: BeliefState.Active,
     confidence: belief.confidence,
     basis: { source_refs: locators.map(locator => ({ source_id: sourceId, locator })), premise_refs: [], reason: belief.reason },
   }

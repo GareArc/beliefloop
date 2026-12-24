@@ -84,7 +84,7 @@ async function decideFor({ trace }: ExecutionContext, unit: CognitiveWorkUnit, s
   const value = { belief: { id: "B-1", revision: 1, ...draft(), recorded_at: "2026-01-01T00:00:00.000Z" }, head: seed }
   const read = await tracedCall(trace, "read.get", seed, async () => ({ status: ReadStatus.Ok, value }))
   const basis = { source_refs: [], premise_refs: [seed], reason: "Simulated" }
-  const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", state: "open", basis }), reads: [read.trace] }
+  const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", basis }), reads: [read.trace] }
   const covered = (answered: BeliefRef) => ({ seed: answered, status: SeedStatus.Covered, outputs: [inference] })
   return trace.recordJudgment(unit, { results: seeds.map(covered) })
 }

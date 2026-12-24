@@ -6,7 +6,7 @@
 //   bun run ingest teach --submission <id> --author <kind>:<id> (--content <text> | --turns <turns.json>) [--review <id> --target <belief>@<revision>]
 //
 // `--content` is a standalone statement: one turn by the author. `--turns` names a JSON array of { speaker, text } turns,
-// earliest first, whose final turn is the author's. An Answer (--review) needs the question as an earlier turn.
+// each with optional `references` to exact Beliefs, earliest first, whose final turn is the author's. An Answer (--review) needs the question as an earlier turn.
 //
 // Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.

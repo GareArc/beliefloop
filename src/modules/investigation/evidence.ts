@@ -1,7 +1,9 @@
 import {
   type Belief,
   beliefKey,
+  BeliefKind,
   type BeliefRef,
+  isCurrent,
   type JsonValue,
   parseLocator,
   ReadStatus,
@@ -75,7 +77,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     if (result.status === ReadStatus.NotFound) return false
     const { belief, head } = result.value
     entry.opened = { belief, head }
-    returned.set(traceKey(trace), { candidates: [], beliefs: [{ ref: entry.ref, kind: belief.kind }], sources: [] })
+    returned.set(traceKey(trace), { candidates: [], beliefs: [{ ref: entry.ref, kind: belief.kind, isCurrent: isCurrent({ belief, head }) }], sources: [] })
     for (const seed of lacking) entry.reads.set(seed, trace)
     return true
   }
@@ -208,6 +210,11 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     },
     refOf: (key: Key): BeliefRef | undefined => beliefs.get(key)?.ref,
     beliefOf: (key: Key): Belief | undefined => beliefs.get(key)?.opened?.belief,
+    // An Asserted Belief that was opened as the Active head of its identity, so that a Seed can comply with it.
+    isRule(ref: BeliefRef): boolean {
+      const opened = beliefs.get(keyOf(ref))?.opened
+      return opened != null && opened.belief.kind === BeliefKind.Asserted && isCurrent(opened)
+    },
     // A Belief with this key was opened, for any Seed, so the model has seen its text.
     isShown: (key: Key): boolean => beliefs.get(key)?.opened != null,
     isKnown: (key: Key): boolean => beliefs.has(key),

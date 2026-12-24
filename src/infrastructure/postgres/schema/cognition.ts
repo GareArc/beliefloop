@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { bigint, check, foreignKey, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { ActorKind, Basis, BeliefKind, BeliefState, Confidence, Id } from "../../../../contracts"
+import type { ActorKind, Basis, BeliefKind, BeliefRef, Confidence, Id } from "../../../../contracts"
 import { bytes, exactText, instant, jsonb } from "../columns"
 
 // One row. Every writer locks it first, so commits happen in watermark order. Migration 0001 inserts it.
@@ -35,7 +35,9 @@ export const commits = pgTable(
   table => [unique("commits_operation_id_unique").on(table.operationId)],
 )
 
-// `position` is the index of the mutation in its commit.
+// `position` is the index of the mutation in its commit. Rows are never rewritten, so `state` still holds "open" or
+// "held" in a row from before version 0.6, and a reader maps it. Migration 0004 lets new rows say only "active" or
+// "retired", with a constraint that does not check the old rows. Drizzle cannot express that, so it stands only there.
 export const beliefRevisions = pgTable(
   "belief_revisions",
   {
@@ -48,10 +50,11 @@ export const beliefRevisions = pgTable(
     claim: exactText().notNull(),
     scope: exactText().notNull(),
     kind: exactText().$type<BeliefKind>().notNull(),
-    state: exactText().$type<BeliefState>().notNull(),
+    state: exactText().notNull(),
     confidence: exactText().$type<Confidence>().notNull(),
     basis: jsonb().$type<Basis>().notNull(),
     retirementReason: exactText("retirement_reason"),
+    replacedBy: jsonb("replaced_by").$type<BeliefRef>(),
     recordedAt: instant("recorded_at").notNull(),
   },
   table => [

@@ -38,12 +38,13 @@ const belief = (id: number, revision = 1): BeliefRef => ({ belief_id: `B-${id}`,
 const basisOn = (...premise_refs: BeliefRef[]) => ({ source_refs: [], premise_refs, reason: "They differ" })
 const infer = (premises: BeliefRef[], claim = "They differ", overrides = {}): JudgmentOutput => ({
   type: "inferred",
-  draft: draft({ kind: "inferred", state: "open", claim, basis: basisOn(...premises), ...overrides }),
+  draft: draft({ kind: "inferred", claim, basis: basisOn(...premises), ...overrides }),
   reads: [],
 })
 const ask = (target: { outputIndex: number } | { ref: BeliefRef }, premises?: BeliefRef[], delivery = "board"): JudgmentOutput =>
   ({
     type: "review",
+    classification: "open_question",
     intent: { target, question: "Which holds?", reason: "They differ", delivery },
     ...(premises && { basis: basisOn(...premises) }),
     reads: [],
@@ -112,7 +113,7 @@ test("names the seeds that a model left out or made up", () => {
   })
 })
 
-const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind })
+const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind, isCurrent: true })
 const shown = (locator?: string, complete = true) => ({ ref: { source_id: "S-1", locator }, complete })
 const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const READS: ReturnedReferences[] = [
@@ -285,11 +286,10 @@ const TENSION = infer(PREMISES)
 
 test.each<[string, JudgmentOutput[], string | null]>([
   ["abstains", [], null],
-  ["asks about a new open inference", [TENSION, ask({ outputIndex: 0 })], null],
+  ["asks about a new inference", [TENSION, ask({ outputIndex: 0 })], null],
   ["asks about an existing Belief", [ask({ ref: INFERENCE }, PREMISES)], null],
   ["creates without asking", [TENSION, ask({ ref: INFERENCE }, PREMISES)], "must ask a question"],
   ["notifies a person", [TENSION, ask({ outputIndex: 0 }, undefined, "notify")], "only on the board"],
-  ["creates a held inference", [infer(PREMISES, "Held", { state: "held" }), ask({ outputIndex: 0 })], "only open Beliefs"],
   ["cites one premise", [infer(PREMISES.slice(0, 1)), ask({ outputIndex: 0 })], "two distinct"],
   ["cites two revisions of one Belief", [infer([belief(1), belief(1, 2)]), ask({ outputIndex: 0 })], "two distinct"],
   ["cites an inference as a premise", [infer([belief(1), INFERENCE]), ask({ outputIndex: 0 })], "two distinct"],
@@ -331,7 +331,6 @@ test("a Skeptic's invalid judgment is never recorded, and the same judgment of a
     ["must ask a question", [infer(both)]],
     ["only on the board", [infer(both), ask({ outputIndex: 0 }, undefined, "notify")]],
     ["only on the board", [ask({ ref: seed }, both, "notify")]],
-    ["only open Beliefs", [infer(both, "Held", { state: "held" }), ask({ outputIndex: 0 })]],
     ["two distinct", [infer([seed]), ask({ outputIndex: 0 })]],
     ["two distinct", [ask({ ref: seed }, [asserted])]],
     ["two distinct", [ask({ ref: inference }, [asserted, inference])]],

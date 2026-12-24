@@ -138,10 +138,11 @@ test("one unit gives a silent inference, a board question and a notification, ea
   await investigate("manual-1", seeds)
 
   const inferred = await heads(app)
-  expect(inferred.map(({ claim, state, basis }) => [claim, state, basis.premise_refs])).toEqual([
-    ["Nightly exports outlive the rule", "open", [seeds[0], rule]],
-    ["Two jobs delete exports at different ages", "held", [seeds[0], seeds[2]]],
-    ["Report mails break the limit", "open", [seeds[1], limit]],
+  expect(inferred.every(({ state }) => state === "active")).toBe(true)
+  expect(inferred.map(({ claim, basis }) => [claim, basis.premise_refs])).toEqual([
+    ["Nightly exports outlive the rule", [seeds[0], rule]],
+    ["Two jobs delete exports at different ages", [seeds[0], seeds[2]]],
+    ["Report mails break the limit", [seeds[1], limit]],
   ])
   const reviews = await reviewsOf("manual-1")
   expect(reviews.map(({ delivery, target, output }) => [delivery, beliefKey(target), output])).toEqual([

@@ -6,7 +6,7 @@ import type { BeliefDraft } from "../../contracts"
 
 export type Observation = Omit<BeliefDraft, "basis" | "kind"> & { locator?: string; reason: string }
 
-const held = { state: "held" as const, confidence: "high" as const }
+const checked = { state: "active" as const, confidence: "high" as const }
 
 // Keyed by capture ID. One Provider commit per capture, in this order, as the captures were dated.
 export const OBSERVATIONS: Record<string, Observation[]> = {
@@ -18,7 +18,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Community edition, src/publishing/create-publication.ts at ce-4a1f. Only the createPublication function was captured.",
       locator: "L5",
       reason: "The fallback of `input.visibility ??` is the literal `public`.",
-      ...held,
+      ...checked,
     },
   ],
   "S-02": [
@@ -29,7 +29,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Enterprise edition, src/publishing/create-publication.ts at ee-90bc. Only the createPublication function was captured.",
       locator: "L5",
       reason: "The fallback of `input.visibility ??` is the literal `restricted`.",
-      ...held,
+      ...checked,
     },
   ],
   "S-03": [
@@ -40,7 +40,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Platform documentation page about the shared publishing service, version 2025-11.",
       locator: "L3",
       reason: "The overview states that both editions publish through this service.",
-      ...held,
+      ...checked,
     },
     {
       subject: "Shared publishing service",
@@ -49,7 +49,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Platform documentation page about the shared publishing service, version 2025-11.",
       locator: "L4-L5",
       reason: "The page lists the two values and says the service rejects a request without one.",
-      ...held,
+      ...checked,
     },
   ],
   "S-07": [
@@ -60,7 +60,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Community edition docs/workspaces.md at ce-4a1f, the section about creating workspaces.",
       locator: "L3",
       reason: "The section says so in one sentence.",
-      ...held,
+      ...checked,
     },
   ],
   "S-04": [
@@ -71,7 +71,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Enterprise edition pull request 218 at ee-c07d, new file src/import/bulk-publish.ts.",
       locator: "L11",
       reason: "The added line falls back to the literal `restricted`.",
-      ...held,
+      ...checked,
     },
   ],
   "S-05": [
@@ -82,7 +82,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Enterprise edition pull request 224 at ee-d513, new file src/schedule/publish-job.ts.",
       locator: "L10",
       reason: "The added line falls back to the literal `public`.",
-      ...held,
+      ...checked,
     },
   ],
   "S-06": [
@@ -93,7 +93,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Community edition pull request 611 at ce-77e0, new file src/drafts/share-preview.ts.",
       locator: "L10",
       reason: "The added code sets the audience to the literal `invited-reviewers`.",
-      ...held,
+      ...checked,
     },
   ],
   "S-08": [
@@ -104,7 +104,7 @@ export const OBSERVATIONS: Record<string, Observation[]> = {
       scope: "Community edition pull request 619 at ce-81aa, src/workspaces/create-workspace.ts.",
       locator: "L6-L8",
       reason: "The added branch returns an approval request for non-administrators.",
-      ...held,
+      ...checked,
     },
   ],
 }
@@ -119,7 +119,7 @@ export const REPLY = {
       claim: "In the Community edition, regular publishing is public by default.",
       scope: "Community edition, regular publishing. Stated by a person in reply to a question.",
       reason: "The reply says so.",
-      ...held,
+      ...checked,
     },
     {
       subject: "Enterprise edition publishing",
@@ -127,7 +127,7 @@ export const REPLY = {
       claim: "In the Enterprise edition, regular publishing is restricted by default.",
       scope: "Enterprise edition, regular publishing. Stated by a person in reply to a question.",
       reason: "The reply says so.",
-      ...held,
+      ...checked,
     },
   ] satisfies Observation[],
 }

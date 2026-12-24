@@ -42,11 +42,12 @@ const basisOn = (...beliefs: Belief[]) => ({ source_refs: [], premise_refs: beli
 const noFinding = (...beliefs: Belief[]): Answer => ({ outputs: [], basis: basisOn(...beliefs) })
 const agree = (seed: Belief, statement: Belief): JudgmentOutput => ({
   type: "inferred",
-  draft: draft({ kind: "inferred", state: "open", claim: "It follows the stated default", basis: basisOn(seed, statement) }),
+  draft: draft({ kind: "inferred", claim: "It follows the stated default", basis: basisOn(seed, statement) }),
   reads: [],
 })
 const ask = (seed: Belief, other: Belief): JudgmentOutput => ({
   type: "review",
+  classification: "open_question",
   intent: { target: { ref: refOf(seed) }, question: "Is this default intended?", reason: "It differs", delivery: "notify" },
   basis: basisOn(seed, other),
   reads: [],

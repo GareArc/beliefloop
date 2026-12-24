@@ -8,6 +8,8 @@ import {
   createsOf,
   type Id,
   JUDGING_ROLES,
+  LEGACY_REVISE,
+  type LegacyRevise,
   type Mutation,
   MutationType,
   type OutputPosition,
@@ -31,7 +33,9 @@ export function dataOf<N extends TraceEventName>(events: TraceEvent[], name: N):
 
 // What led to one change of a commit: the calls that its output names and, for a judgment, the seed it answers.
 export type Production = { reads: TraceRef[]; seed?: BeliefRef }
-type Decision = (Production & { mutation: Mutation })[]
+// Also a Revise, which only an old record can hold.
+type RecordedMutation = Mutation | LegacyRevise
+type Decision = (Production & { mutation: RecordedMutation })[]
 
 // Every recorded decision of one operation, as the changes that it asks for. Attempts can record different maintenance.
 function decisionsOf(operationId: Id, events: TraceEvent[]): Decision[] {
@@ -40,7 +44,7 @@ function decisionsOf(operationId: Id, events: TraceEvent[]): Decision[] {
   return [
     ...judgments.map(judgment =>
       outputsOf(judgment, OutputType.Inferred).map(({ position, output: { draft, reads } }) => ({
-        mutation: { type: MutationType.Create, draft },
+        mutation: { type: MutationType.Create, draft } as const,
         reads,
         seed: judgment.results[position.resultIndex]!.seed,
       })),
@@ -59,20 +63,28 @@ const fits = (decision: Decision, { changes }: Commit) =>
     sameRef(mutation.type === MutationType.Create ? null : mutation.target, changes[index]!.before),
   )
 
-// Parsing puts the fields in one order, which the storage does not keep.
-const contentOf = (draft: unknown) => JSON.stringify(BeliefDraft.safeParse(draft).data)
+// Whether two contents are equal. Parsing puts the fields in one order, which the storage does not keep. Content that
+// cannot be read proves nothing, so it equals nothing.
+function isSameContent(a: unknown, b: unknown): boolean {
+  const [first, second] = [BeliefDraft.safeParse(a), BeliefDraft.safeParse(b)]
+  return first.success && second.success && JSON.stringify(first.data) === JSON.stringify(second.data)
+}
 
-function wrote(mutation: Mutation, belief: Belief): boolean {
-  if (mutation.type === MutationType.Retire) return belief.retirement_reason === mutation.reason
-  const { id: _id, revision: _revision, recorded_at: _at, retirement_reason: _reason, ...draft } = belief
-  return contentOf(mutation.draft) === contentOf(draft)
+function wrote(mutation: RecordedMutation, belief: Belief, { changes }: Commit): boolean {
+  if (mutation.type === MutationType.Create || mutation.type === LEGACY_REVISE) {
+    const { id: _id, revision: _revision, recorded_at: _at, ...draft } = belief
+    return isSameContent(mutation.draft, draft)
+  }
+  const { reason, replacement } = mutation
+  const replaced = replacement && ("ref" in replacement ? replacement.ref : changes[replacement.mutationIndex]?.after)
+  return belief.retirement_reason === reason && sameRef(replaced ?? null, belief.replaced_by ?? null)
 }
 
 // Finds the recorded decision that wrote `belief` as `commit.changes[index]`. Null if none fits the commit and the words
 // of the Belief, or if several do and name different calls, because then nothing proves which of them it was.
 export function productionOf(commit: Commit, index: number, belief: Belief, events: TraceEvent[]): Production | null {
   const written = decisionsOf(commit.operation_id, events)
-    .filter(decision => fits(decision, commit) && wrote(decision[index]!.mutation, belief))
+    .filter(decision => fits(decision, commit) && wrote(decision[index]!.mutation, belief, commit))
     .map(decision => decision[index]!)
   const distinct = new Set(written.map(({ reads }) => JSON.stringify(reads)))
   return distinct.size === 1 ? written[0]! : null

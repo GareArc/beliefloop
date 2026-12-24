@@ -19,17 +19,10 @@ import { as, batch, draft, prepared } from "../contract/examples"
 
 // Written out by hand, so that a change to the permission table in the contract has to be made twice.
 const ALLOWED: Record<ActorKind, string[]> = {
-  provider: ["create observed open", "create observed held", "create asserted open", "create asserted held"],
-  investigator: ["create inferred open", "create inferred held"],
-  skeptic: ["create inferred open"],
-  dream: [
-    "create inferred open",
-    "create inferred held",
-    "revise inferred",
-    "retire observed",
-    "retire asserted",
-    "retire inferred",
-  ],
+  provider: ["create observed", "create asserted"],
+  investigator: ["create inferred"],
+  skeptic: ["create inferred"],
+  dream: ["create inferred", "retire observed", "retire asserted", "retire inferred"],
   distiller: [],
   human: [],
   agent: [],
@@ -39,11 +32,8 @@ const statusOf = (actor: ActorKind, action: string) =>
 const EVERY_ROLE_AND_KIND = Object.values(ActorKind).flatMap(actor =>
   Object.values(BeliefKind).map(kind => ({ actor, kind })),
 )
-const EVERY_CREATE = EVERY_ROLE_AND_KIND.flatMap(({ actor, kind }) =>
-  (["open", "held"] as const).map(state => ({ actor, kind, state, status: statusOf(actor, `create ${kind} ${state}`) })),
-)
-const EVERY_EDIT = EVERY_ROLE_AND_KIND.flatMap(({ actor, kind }) =>
-  (["revise", "retire"] as const).map(type => ({ actor, kind, type, status: statusOf(actor, `${type} ${kind}`) })),
+const EVERY_WRITE = EVERY_ROLE_AND_KIND.flatMap(({ actor, kind }) =>
+  (["create", "retire"] as const).map(type => ({ actor, kind, type, status: statusOf(actor, `${type} ${kind}`) })),
 )
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
@@ -83,7 +73,7 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     const admission = batch({ mutations: [create(), create({ kind: "asserted" })] })
     const facts = committed(await core.commit(admission, PROVIDER)).changes
     const basis = { source_refs: [], premise_refs: [facts[0]!.after], reason: "Follows from the observation" }
-    const infer = create({ kind: "inferred", state: "open", basis })
+    const infer = create({ kind: "inferred", basis })
     const inferences = committed(await submit(core, INVESTIGATOR, "op-infer", infer, infer)).changes
     const [observed, asserted, inferred, duplicate] = [...facts, ...inferences].map(change => change.after)
     return { core, observed: observed!, asserted: asserted!, inferred: inferred!, duplicate: duplicate! }
@@ -178,12 +168,11 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
     })
 
     test("still returns the original commit after its target has moved on", async () => {
-      const { core, inferred } = await everyKind()
-      const draft = await draftOf(core, inferred)
-      const revise = (revision: number): Mutation => ({ type: "revise", target: { ...inferred, revision }, draft })
-      const original = await submit(core, DREAM, "op-3", revise(1))
-      committed(await submit(core, DREAM, "op-4", revise(2)))
-      expect(await submit(core, DREAM, "op-3", revise(1))).toEqual(original)
+      const { core, inferred, duplicate } = await everyKind()
+      const retire: Mutation = { type: "retire", target: duplicate, reason: "The same", replacement: { ref: inferred } }
+      const original = await submit(core, DREAM, "op-3", retire)
+      committed(await submit(core, DREAM, "op-4", { type: "retire", target: inferred, reason: "Superseded" }))
+      expect(await submit(core, DREAM, "op-3", retire)).toEqual(original)
       await expectUntouched(core, 4)
     })
 
@@ -249,40 +238,32 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       await expectUntouched(core, 0)
     })
 
-    test.each(EVERY_CREATE)("$actor creating $kind $state: $status", async ({ actor, kind, state, status }) => {
-      const { core } = await admitted()
-      expect((await submit(core, as(actor), "op-2", create({ kind, state }))).status).toBe(status)
-      await expectUntouched(core, status === MutationStatus.Committed ? 2 : 1)
-    })
-
-    test.each(EVERY_EDIT)("$actor $type $kind: $status", async ({ actor, kind, type, status }) => {
+    test.each(EVERY_WRITE)("$actor $type $kind: $status", async ({ actor, kind, type, status }) => {
       const beliefs = await everyKind()
       const { core, [kind]: target } = beliefs
       const before = await read(core, target)
-      const mutation: Mutation =
-        type === "retire"
-          ? { type, target, reason: "Superseded" }
-          : { type, target, draft: { ...(await draftOf(core, target)), confidence: "low" } }
+      const mutation: Mutation = type === "retire" ? { type, target, reason: "Superseded" } : create({ kind })
       expect((await submit(core, as(actor), "op-3", mutation)).status).toBe(status)
+      await expectUntouched(core, status === MutationStatus.Committed ? 3 : 2)
       if (status === MutationStatus.Forbidden) expect(await read(core, target)).toEqual(before)
     })
 
     test.each(Object.values(ActorKind).filter(kind => kind !== ActorKind.Provider))("forbids captures from %s", async actor => {
       const { core } = await admitted()
-      const mutations = [create({ kind: "inferred", state: "open", basis: citing("S-2") })]
+      const mutations = [create({ kind: "inferred", basis: citing("S-2") })]
       const write = batch({ ...as(actor), operation_id: "op-2", sources: [prepared("S-2", "new")], mutations })
       expect((await core.commit(write, as(actor))).status).toBe(MutationStatus.Forbidden)
       expect(await core.readSource({ source_id: "S-2" })).toEqual({ status: ReadStatus.NotFound })
     })
   })
 
-  describe(`${name}: revisions`, () => {
+  describe(`${name}: lifecycle`, () => {
     test("returns changes in the order of the mutations, and publishes them in that order", async () => {
       const { core, inferred } = await everyKind()
       const before = await draftOf(core, inferred)
       const infer = (claim: string): Mutation => ({ type: "create", draft: { ...before, claim } })
-      const revise: Mutation = { type: "revise", target: inferred, draft: { ...before, confidence: "low" } }
-      const commit = committed(await submit(core, DREAM, "op-3", infer("first"), revise, infer("third")))
+      const retire: Mutation = { type: "retire", target: inferred, reason: "Superseded" }
+      const commit = committed(await submit(core, DREAM, "op-3", infer("first"), retire, infer("third")))
 
       expect(commit.changes.map(change => change.before)).toEqual([null, inferred, null])
       const expected = ["first", before.claim, "third"]
@@ -292,22 +273,27 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       expect(entry?.revisions.map(({ claim }) => claim)).toEqual(expected)
     })
 
-    test("revises an inference, then still returns the original revision and reports the head", async () => {
+    test.each<[string, (target: BeliefRef, draft: BeliefDraft) => unknown]>([
+      ["a revise", (target, draft) => ({ type: "revise", target, draft: { ...draft, scope: "Narrower" } })],
+      ["a retirement that carries new content", (target, draft) => ({ type: "retire", target, reason: "Wrong", draft })],
+      ["a create that names an existing ID", ({ belief_id }, draft) => ({ type: "create", draft: { ...draft, id: belief_id } })],
+      ["an open draft", (_, draft) => ({ type: "create", draft: { ...draft, state: "open" } })],
+      ["a held draft", (_, draft) => ({ type: "create", draft: { ...draft, state: "held" } })],
+      ["a draft that is already retired", (_, draft) => ({ type: "create", draft: { ...draft, state: "retired" } })],
+    ])("has no way to submit %s", async (_, mutationOf) => {
       const { core, inferred } = await everyKind()
-      const before = await draftOf(core, inferred)
-      const revise: Mutation = { type: "revise", target: inferred, draft: { ...before, scope: "Narrower" } }
-      const head = { ...inferred, revision: 2 }
-      expect(committed(await submit(core, DREAM, "op-3", revise)).changes).toEqual([{ before: inferred, after: head }])
-      expect(await read(core, inferred)).toMatchObject({ belief: { revision: 1, scope: before.scope }, head })
-      expect(await read(core, head)).toMatchObject({ belief: { revision: 2, scope: "Narrower" }, head })
+      const before = await read(core, inferred)
+      const mutation = mutationOf(inferred, await draftOf(core, inferred)) as Mutation
+      expect((await submit(core, DREAM, "op-3", mutation)).status).toBe(MutationStatus.Invalid)
+      await expectUntouched(core, 2)
+      expect(await read(core, inferred)).toEqual(before)
     })
 
     test("reports the current head on conflict and applies nothing from the batch", async () => {
       const { core, inferred } = await everyKind()
-      const draft = await draftOf(core, inferred)
-      const revise: Mutation = { type: "revise", target: inferred, draft }
-      committed(await submit(core, DREAM, "op-3", revise))
-      expect(await submit(core, DREAM, "op-4", { type: "create", draft }, revise)).toEqual({
+      const retire: Mutation = { type: "retire", target: inferred, reason: "Superseded" }
+      committed(await submit(core, DREAM, "op-3", retire))
+      expect(await submit(core, DREAM, "op-4", { type: "create", draft: await draftOf(core, inferred) }, retire)).toEqual({
         status: MutationStatus.Conflict,
         conflicts: [{ target: inferred, head: { ...inferred, revision: 2 } }],
       })
@@ -321,16 +307,15 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       committed(await submit(core, INVESTIGATOR, "op-3", create({ kind: "inferred", basis })))
     })
 
-    test("rejects a changed kind, an unknown target and a second retirement", async () => {
-      const { core, observed, inferred } = await everyKind()
+    test("rejects an unknown target, and a retired one, which stays as it is", async () => {
+      const { core, inferred } = await everyKind()
       const status = async (id: string, mutation: Mutation) => (await submit(core, DREAM, id, mutation)).status
-      const asInference = { ...(await draftOf(core, observed)), kind: BeliefKind.Inferred }
-      expect(await status("op-3", { type: "revise", target: observed, draft: asInference })).toBe(MutationStatus.Invalid)
-      const unknown = { belief_id: "B-404", revision: 1 }
-      expect(await status("op-4", { type: "retire", target: unknown, reason: "Gone" })).toBe(MutationStatus.Invalid)
-      expect(await status("op-5", { type: "retire", target: inferred, reason: "Old" })).toBe(MutationStatus.Committed)
+      expect(await status("op-3", { type: "retire", target: UNKNOWN, reason: "Gone" })).toBe(MutationStatus.Invalid)
+      expect(await status("op-4", { type: "retire", target: inferred, reason: "Old" })).toBe(MutationStatus.Committed)
       const retired = { ...inferred, revision: 2 }
-      expect(await status("op-6", { type: "retire", target: retired, reason: "Again" })).toBe(MutationStatus.Invalid)
+      const before = await read(core, retired)
+      expect(await status("op-5", { type: "retire", target: retired, reason: "Again" })).toBe(MutationStatus.Invalid)
+      expect(await read(core, retired)).toEqual(before)
     })
   })
 
@@ -351,27 +336,90 @@ export function describeCognitiveCore(name: string, createCore: () => Promise<Co
       expect((await read(core, ref)).belief).toEqual(before)
     })
 
-    test("merges equivalent inferences into one survivor and keeps both histories", async () => {
+    test("corrects a claim in one commit: a new ID, and the old one retired with a link to it", async () => {
+      const { core, inferred } = await everyKind()
+      const before = (await read(core, inferred)).belief
+      const correction: Mutation[] = [
+        { type: "retire", target: inferred, reason: "The scope was too wide", replacement: { mutationIndex: 1 } },
+        { type: "create", draft: { ...(await draftOf(core, inferred)), scope: "Narrower" } },
+      ]
+      const { changes } = committed(await submit(core, DREAM, "op-3", ...correction))
+      const created = changes[1]!.after
+      expect(created).toEqual({ belief_id: expect.any(String) as unknown as string, revision: 1 })
+      expect(created.belief_id).not.toBe(inferred.belief_id)
+      expect((await read(core, created)).belief).toMatchObject({ scope: "Narrower", state: "active" })
+      const link = { state: "retired", retirement_reason: "The scope was too wide", replaced_by: created } as const
+      expect((await read(core, changes[0]!.after)).belief).toEqual({
+        ...before,
+        ...link,
+        revision: 2,
+        recorded_at: expect.any(String) as unknown as string,
+      })
+      expect((await read(core, inferred)).belief).toEqual(before)
+      const [entry] = await core.read({ after: 2, limit: 1 })
+      expect(entry!.revisions[0]).toMatchObject(link)
+    })
+
+    test("merges equivalent inferences into a new one that keeps the evidence of both", async () => {
       const { core, asserted, inferred, duplicate } = await everyKind()
       const before = await draftOf(core, inferred)
       const basis = { ...before.basis, premise_refs: [...before.basis.premise_refs, asserted] }
       const merge: Mutation[] = [
-        { type: "revise", target: inferred, draft: { ...before, basis } },
-        { type: "retire", target: duplicate, reason: `Same as ${beliefKey(inferred)}` },
+        { type: "create", draft: { ...before, basis } },
+        ...[inferred, duplicate].map(
+          (target): Mutation => ({ type: "retire", target, reason: "Says the same", replacement: { mutationIndex: 0 } }),
+        ),
       ]
-      committed(await submit(core, DREAM, "op-3", ...merge))
-      expect((await read(core, { ...inferred, revision: 2 })).belief).toMatchObject({ claim: before.claim, basis })
-      const retired = (await read(core, { ...duplicate, revision: 2 })).belief
-      expect(retired).toMatchObject({ state: "retired", basis: before.basis })
+      const [survivor, ...retired] = committed(await submit(core, DREAM, "op-3", ...merge)).changes.map(({ after }) => after)
+      expect((await read(core, survivor!)).belief).toMatchObject({ claim: before.claim, basis })
+      for (const ref of retired) {
+        expect((await read(core, ref)).belief).toMatchObject({ state: "retired", replaced_by: survivor, basis: before.basis })
+      }
     })
 
-    test("brings a retired inference back with a revision", async () => {
-      const { core, inferred } = await everyKind()
-      const draft = await draftOf(core, inferred)
-      committed(await submit(core, DREAM, "op-3", { type: "retire", target: inferred, reason: "Looked obsolete" }))
-      committed(await submit(core, DREAM, "op-4", { type: "revise", target: { ...inferred, revision: 2 }, draft }))
-      const { belief } = await read(core, { ...inferred, revision: 3 })
-      expect([belief.state, belief.retirement_reason]).toEqual(["open", undefined])
+    test("links a retired fact to a newer one that is already recorded", async () => {
+      const { core, observed, asserted } = await everyKind()
+      committed(await submit(core, DREAM, "op-3", { type: "retire", target: observed, reason: "Decided otherwise", replacement: { ref: asserted } }))
+      expect((await read(core, { ...observed, revision: 2 })).belief.replaced_by).toEqual(asserted)
+    })
+
+    test.each<[string, (kinds: Awaited<ReturnType<typeof everyKind>>, draft: BeliefDraft) => Mutation[]]>([
+      ["an unknown Belief", ({ inferred }) => [{ type: "retire", target: inferred, reason: "x", replacement: { ref: UNKNOWN } }]],
+      ["itself", ({ inferred }) => [{ type: "retire", target: inferred, reason: "x", replacement: { ref: inferred } }]],
+      [
+        "a Belief that the batch retires too",
+        ({ inferred, duplicate }) => [
+          { type: "retire", target: inferred, reason: "x", replacement: { ref: duplicate } },
+          { type: "retire", target: duplicate, reason: "x" },
+        ],
+      ],
+      ["a mutation that creates nothing", ({ inferred }) => [{ type: "retire", target: inferred, reason: "x", replacement: { mutationIndex: 0 } }]],
+      ["a mutation that does not exist", ({ inferred }) => [{ type: "retire", target: inferred, reason: "x", replacement: { mutationIndex: 7 } }]],
+      ["an inference in place of an observation", ({ observed, inferred }) => [{ type: "retire", target: observed, reason: "x", replacement: { ref: inferred } }]],
+      [
+        "a new inference in place of a statement",
+        ({ asserted }, draft) => [{ type: "create", draft }, { type: "retire", target: asserted, reason: "x", replacement: { mutationIndex: 0 } }],
+      ],
+    ])("refuses a replacement by %s and keeps nothing", async (_, mutationsOf) => {
+      const kinds = await everyKind()
+      const { core, inferred } = kinds
+      const mutations = mutationsOf(kinds, await draftOf(core, inferred))
+      expect((await submit(core, DREAM, "op-3", ...mutations)).status).toBe(MutationStatus.Invalid)
+      await expectUntouched(core, 2)
+      expect((await core.snapshot()).heads.every(({ state }) => state === "active")).toBe(true)
+    })
+
+    test("refuses a replacement that was retired in the meantime, by its old and by its new revision", async () => {
+      const { core, inferred, duplicate } = await everyKind()
+      committed(await submit(core, DREAM, "op-3", { type: "retire", target: duplicate, reason: "Superseded" }))
+      const retire = (replacement: BeliefRef): Mutation => ({ type: "retire", target: inferred, reason: "x", replacement: { ref: replacement } })
+      const head = { ...duplicate, revision: 2 }
+      expect(await submit(core, DREAM, "op-4", retire(duplicate))).toEqual({
+        status: MutationStatus.Conflict,
+        conflicts: [{ target: duplicate, head }],
+      })
+      expect((await submit(core, DREAM, "op-5", retire(head))).status).toBe(MutationStatus.Invalid)
+      await expectUntouched(core, 3)
     })
   })
 

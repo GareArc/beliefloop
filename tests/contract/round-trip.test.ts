@@ -38,7 +38,7 @@ const inferring = (premise_refs: BeliefRef[]): JudgmentOutput => ({
     claim: "The editions choose different defaults, and the reason is not recorded",
     scope: "The two captured entry points",
     kind: "inferred",
-    state: "open",
+    state: "active",
     confidence: "low",
     basis: { source_refs: [], premise_refs, reason: "One default is public and the other is restricted" },
   }),
@@ -46,6 +46,7 @@ const inferring = (premise_refs: BeliefRef[]): JudgmentOutput => ({
 })
 const asking = (outputIndex: number): JudgmentOutput => ({
   type: "review",
+  classification: "difference",
   intent: {
     target: { outputIndex },
     question: "Should the two editions publish with different defaults?",

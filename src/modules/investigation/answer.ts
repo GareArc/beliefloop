@@ -1,9 +1,13 @@
 import { z } from "zod"
 import {
   ActorKind,
+  adoptsComparison,
+  Assessment,
   type BeliefRef,
   BeliefKind,
   BeliefState,
+  citesBothSides,
+  Classification,
   Confidence,
   findJudgmentProblem,
   type JudgmentOutput,
@@ -50,6 +54,14 @@ export const SeedAnswer = z.object({
   comparison: z.enum(Comparison),
   rationale: Text.describe("Two sentences at most: which scope applies, and what agrees, differs or explains"),
   evidence: Cited,
+  // Anything that is no key counts as null, so that this field alone never costs a repair.
+  rule: z
+    .string()
+    .nullish()
+    .catch(null)
+    .describe(
+      "Key of the cited record, other than the Seed, that states the rule, requirement or decision which this Seed was checked against and complies with. Null if the Seed only resembles something else, such as another implementation, or if no such record was read",
+    ),
   unknown: z.string().nullish().describe("What could not be established"),
   inferences: z.array(Inference).max(MAX_OUTPUTS).default([]),
   questions: z
@@ -134,10 +146,8 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
     const { reads, ...refs } = cite("inference evidence", keys)
     const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
-    // A conclusion that somebody still has to confirm is a candidate. Later judgments may use the others.
-    const state = ask || claim.confidence === Confidence.Low ? BeliefState.Open : BeliefState.Held
     const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
-    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state, basis }, reads }) - 1
+    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state: BeliefState.Active, basis }, reads }) - 1
     if (!ask) continue
     // The question shares the evidence of its inference. What only the comparison cites, such as the record that the
     // Seed departs from, does not support the claim but is why the question arises, so then the question cites both.
@@ -162,11 +172,24 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   }
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
-  const { problems: unbound, reads, ...refs } = evidence.cite(answer.evidence, seed)
-  const dropped = settles(answer) ? [] : unbound
-  if (settles(answer)) problems.push(...unbound.map(problem => `evidence: ${problem}`))
+  const bound = evidence.cite(answer.evidence, seed)
+  const dropped = settles(answer) ? [] : bound.problems
+  if (settles(answer)) problems.push(...bound.problems.map(problem => `evidence: ${problem}`))
+  // Agreement alone is no compliance, and neither is an asserted record that is only cited beside it. The model has to name
+  // the rule that the Seed complies with, and code checks that it is a cited and current asserted record. Whether that
+  // record really states a rule is the judgment of the model. Otherwise the result stands without an assessment.
+  const complied = answer.rule && answer.rule !== seed && answer.evidence.includes(answer.rule) ? evidence.refOf(answer.rule) : undefined
+  // The comparison is of the Seed, so code adds it to the evidence if the model did not cite it.
+  const compared = evidence.cite([seed, ...answer.evidence], seed)
+  const isAligned =
+    answer.comparison === Comparison.Consistent &&
+    isSearched &&
+    complied !== undefined &&
+    evidence.isRule(complied) &&
+    adoptsComparison(ref, compared.premise_refs, evidence.isRule)
+  const { problems: _, reads, ...refs } = isAligned ? compared : bound
   const draft = (): unknown => {
-    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs }
+    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)
     if (answer.comparison === Comparison.Insufficient) return unresolved(ref, reason)
     // Nothing found is a finding only if something was searched.
@@ -174,7 +197,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
       return unresolved(ref, "No search could answer in this run, so nothing is known about related Beliefs.")
     }
     const basis = countOf(refs) > 0 && { basis: { ...refs, reason }, reads }
-    return { seed: ref, status: SeedStatus.Covered, outputs, ...basis }
+    return { seed: ref, status: SeedStatus.Covered, outputs, ...(isAligned && { assessment: Assessment.Aligned }), ...basis }
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
@@ -187,6 +210,17 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   )
   // The contract names what the ledger already found, so its words add nothing then.
   return { result: parsed.data, dropped, problems: problem && problems.length === 0 ? [problem] : problems }
+}
+
+// Each question gets its own class. It is about a difference if the Seed departs from a record and the question itself
+// cites both sides.
+function classified(seed: BeliefRef, outputs: JudgmentOutput[], comparison: Comparison): JudgmentOutput[] {
+  const judgment = { results: [{ seed, status: SeedStatus.Covered, outputs }] }
+  return outputs.map((output, outputIndex) => {
+    if (output.type !== OutputType.Review) return output
+    const isDifference = comparison === Comparison.Different && citesBothSides(judgment, { resultIndex: 0, outputIndex })
+    return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
+  })
 }
 
 const settles = ({ comparison }: SeedAnswer) => comparison === Comparison.Consistent || comparison === Comparison.Explained

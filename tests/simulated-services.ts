@@ -39,13 +39,14 @@ const judge = (seeds: { seed: BeliefRef; read: TraceRef }[]): Judgment => ({
         draft: draft({
           claim: `Simulated inference about ${seed.belief_id}`,
           kind: "inferred",
-          state: "open",
+          state: "active",
           basis: { source_refs: [], premise_refs: [seed], reason: "Simulated" },
         }),
         reads: [read],
       },
       {
         type: "review",
+        classification: "open_question",
         intent: { target: { outputIndex: 0 }, question: "Is this intended?", reason: "Simulated", delivery: "board" },
         reads: [],
       },
@@ -107,7 +108,7 @@ export async function admitEvidence(core: LifecycleManager, operationId: string,
 // SIMULATED. A cognitive role that concludes something about an existing Belief.
 export async function commitInternally(core: LifecycleManager, kind: ActorKind, operationId: string, premise: BeliefRef) {
   const basis = { source_refs: [], premise_refs: [premise], reason: "Simulated" }
-  const created = draft({ subject: operationId, kind: "inferred", state: "open", basis })
+  const created = draft({ subject: operationId, kind: "inferred", basis })
   const mutations = [{ type: MutationType.Create, draft: created }]
   const result = await core.commit({ operation_id: operationId, ...as(kind), causes: [], mutations }, as(kind))
   if (result.status !== MutationStatus.Committed) throw new Error(`The inference was ${result.status}`)

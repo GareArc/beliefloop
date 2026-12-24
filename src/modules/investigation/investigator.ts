@@ -160,6 +160,7 @@ async function recordOutcome(session: Session, progress: Progress, termination: 
       status: results[index]!.status,
       comparison: answer?.comparison ?? null,
       rationale: answer?.rationale ?? null,
+      rule: answer?.rule ?? null,
       dropped: settled.get(key)?.dropped ?? [],
       evidence: evidence.accountFor(key).map(({ opened, ...found }) => {
         if (adopted.has(idOf("belief" in found ? found.belief : found.source))) return { ...found, use: "adopted" }
