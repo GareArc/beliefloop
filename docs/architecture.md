@@ -2,7 +2,7 @@
 
 ## Target and implementation
 
-**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The contracts of candidates, dispositions, Tickets and resolutions are executable, but nothing produces or stores them yet. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk, which still uses the earlier Review contract. Production of real Tickets, Skeptic and M5 remain pending. The table says what is done and what a later issue has to change.
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The contracts of candidates, dispositions, Tickets and resolutions are executable. The [Skeptic](#skeptic-policy) of M4 can return dispositions, but Runtime does not ask for them yet, and nothing stores Tickets or resolutions. Implemented M1–M4 (Investigator), M7 and M8 support the demo with a recording desk, which still uses the earlier Review contract. Production of real Tickets, the scheduling of the Skeptic and M5 remain pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
 |---|---|---|
