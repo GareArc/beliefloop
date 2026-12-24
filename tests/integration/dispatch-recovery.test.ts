@@ -168,11 +168,12 @@ describe("an outage", () => {
 
     // The same process goes on. One poll after another, until the lease of a lost claim has run out too. A run takes
     // real time, so the clock stands still while one waits for its deadline. Otherwise a busy machine would miss it.
-    while ((await direct.tasks())[0]?.state !== "completed") {
+    const isSettled = async () => ((await direct.tasks())[0]?.state ?? DispatchState.Pending) !== DispatchState.Pending
+    while (!(await isSettled())) {
       if (!clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
     }
     const tasks = await direct.tasks()
-    expect(tasks).toHaveLength(1)
+    expect(tasks).toMatchObject([{ state: DispatchState.Completed, failure: null }])
     const { taskId, attempts } = tasks[0]!
     expect(attempts).toBeLessThanOrEqual(2)
     // The cursor moved with the tasks. Without that, every later flush would fail on tasks that exist already.
