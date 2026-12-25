@@ -4,7 +4,8 @@ import { API_OPERATIONS, type ApiOperations, type OperationResult } from "../con
 // Drives the integration harness in a real browser, so that the typed client, its hooks and a server are checked together.
 //   bun run test:web                                  on the invented fixtures, which it starts itself
 //   bun run test:web --url http://127.0.0.1:3000      on a running server. It restores the read state and pins it changes
-//   bun run test:web --url ... --close <ticket-id>    also comments on that open Ticket and resolves it for good
+//   bun run test:web --url ... --close <ticket-id>    also comments on that open Ticket and resolves it for good.
+//                                                     The last check then needs a server with a model
 // It needs Playwright with Chromium on the machine, which is no dependency of this repository.
 
 const { values } = parseArgs({ options: { url: { type: "string" }, close: { type: "string" }, headed: { type: "boolean", default: false } } })
@@ -271,7 +272,7 @@ async function run(): Promise<void> {
         await reach(["failed"], 15_000)
         await alex.getByRole("button", { name: "Try again" }).click()
         await reach(["admitted"], 15_000)
-      } else await reach(["admitted", "empty", "failed"], 90_000)
+      } else await reach(["admitted", "empty", "failed"], 60_000)
       expect("a frozen Ticket", !(await read("getTicket", path, first!.id)).canComment && (await composer(alex).count()) === 0)
       if (seen.at(-1) === "admitted") await alex.getByLabel("Recorded Beliefs").getByRole("link").first().waitFor()
       return seen.join(" → ")
