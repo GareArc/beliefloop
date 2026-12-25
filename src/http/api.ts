@@ -49,7 +49,9 @@ async function bodyOf(request: Request, method: HttpMethod): Promise<unknown> {
   // A page of another origin cannot send this type without a preflight, which nobody answers here.
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) throw invalid("Send application/json")
   const bytes = await request.arrayBuffer()
-  if (bytes.byteLength > MAX_BODY_BYTES) throw invalid(`The body is larger than ${MAX_BODY_BYTES} bytes`)
+  if (bytes.byteLength > MAX_BODY_BYTES) {
+    throw invalid(`The request has ${bytes.byteLength} bytes, and the limit is ${MAX_BODY_BYTES}. A document has a lower limit, which the capabilities of the data sources name.`)
+  }
   try {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
   } catch {

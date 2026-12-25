@@ -39,6 +39,16 @@ export type ReviewIntent = z.infer<typeof ReviewIntent>
 export const Classification = { Difference: "difference", OpenQuestion: "open_question" } as const
 export type Classification = ValueOf<typeof Classification>
 
+export const TOPIC_LIMITS = { perQuestion: 3, nameChars: 60, descriptionChars: 240 } as const
+
+// Where a question could be filed: under an existing Tag, or under a new name. It is a suggestion of the proposing role
+// and private like the question. Topic Lifecycle decides which Tag it becomes, and only when the question is published.
+export const TopicProposal = z.union([
+  z.strictObject({ tagId: Id }),
+  z.strictObject({ name: Text.max(TOPIC_LIMITS.nameChars), description: Text.max(TOPIC_LIMITS.descriptionChars) }),
+])
+export type TopicProposal = z.infer<typeof TopicProposal>
+
 export const OutputType = { Inferred: "inferred", Review: "review" } as const
 export type OutputType = ValueOf<typeof OutputType>
 
@@ -59,6 +69,8 @@ export const JudgmentOutput = z.discriminatedUnion("type", [
     type: z.literal(OutputType.Review),
     intent: ReviewIntent,
     classification: z.enum(Classification).optional(),
+    // Left out if the role suggested none.
+    topics: z.array(TopicProposal).max(TOPIC_LIMITS.perQuestion).optional(),
     basis: Basis.optional(),
     reads: z.array(TraceRef),
   }),
@@ -173,6 +185,12 @@ export function evidenceOf(judgment: Judgment, position: OutputPosition): { basi
   if ("ref" in target) throw new RangeError("The question cites no basis")
   const inference = evidenceOf(judgment, { ...position, outputIndex: target.outputIndex })
   return { basis: inference.basis, reads: [...inference.reads, ...output.reads] }
+}
+
+// The Topics that were suggested for one question.
+export function topicsOf(judgment: Judgment, position: OutputPosition): TopicProposal[] {
+  const output = outputAt(judgment, position)
+  return output.type === OutputType.Review ? (output.topics ?? []) : []
 }
 
 // The exact revision that a question is about. `commit` is null only for a judgment that created nothing.

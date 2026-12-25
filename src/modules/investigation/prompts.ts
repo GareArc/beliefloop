@@ -1,6 +1,7 @@
 import { ActorKind, type JsonValue } from "../../../contracts"
 import type { Evidence, Key } from "./evidence"
 import type { Retrieval } from "./retrieval"
+import type { TopicShelf } from "./topics"
 
 // The generic methodology of an investigation. It names no optional capability, projection or call order: which tools
 // exist is only known in a run, and each describes itself.
@@ -141,12 +142,12 @@ export const REVIEWER: Role = {
 export type PlannedSeed = { questions: string[]; queries: string[] }
 
 // `topic` is what the run is about besides its Seeds. It stands first in every prompt.
-type Situation = { evidence: Evidence; retrieval: Retrieval; plan: Map<Key, PlannedSeed>; topic: string | null }
+type Situation = { evidence: Evidence; retrieval: Retrieval; plan: Map<Key, PlannedSeed>; topic: string | null; topics: TopicShelf | null }
 
 const json = (value: JsonValue) => JSON.stringify(value)
 const lines = (records: JsonValue[]) => records.map(json).join("\n")
 
-export function planPrompt({ evidence, retrieval, topic }: Omit<Situation, "plan">, seeds: Key[], queriesPerSeed: number): string {
+export function planPrompt({ evidence, retrieval, topic }: Omit<Situation, "plan" | "topics">, seeds: Key[], queriesPerSeed: number): string {
   // Titles only: the plan needs to know what is covered, and the judge gets the text.
   const covered = seeds.map(seed => ({
     seed,
@@ -160,10 +161,11 @@ export function planPrompt({ evidence, retrieval, topic }: Omit<Situation, "plan
 }
 
 // The Seeds with everything that was opened for them, each record once.
-export function situationPrompt({ evidence, retrieval, plan, topic }: Situation, seeds: Key[]): string {
+export function situationPrompt({ evidence, retrieval, plan, topic, topics }: Situation, seeds: Key[]): string {
   const questions = seeds.flatMap(seed => (plan.get(seed)?.questions.length ? [{ seed, questions: plan.get(seed)!.questions }] : []))
   const opened = evidence.openedFor(seeds)
   const limitations = [...new Set(seeds.flatMap(retrieval.limitationsOf))]
+  const filed = topics?.show() ?? []
   return [
     ...(topic ? [topic] : []),
     `Seeds:\n${lines(evidence.show(seeds))}`,
@@ -171,6 +173,7 @@ export function situationPrompt({ evidence, retrieval, plan, topic }: Situation,
     `Opened so far:\n${opened.length > 0 ? lines(evidence.show(opened)) : "nothing"}`,
     `Searched so far: ${json(retrieval.queriesFor(seeds))}`,
     ...(limitations.length > 0 ? [`Limitations of these reads:\n${limitations.map(note => `- ${note}`).join("\n")}`] : []),
+    ...(filed.length > 0 ? [`Existing Topics that may fit a question:\n${lines(filed)}`] : []),
   ].join("\n\n")
 }
 

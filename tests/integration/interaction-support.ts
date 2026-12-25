@@ -32,7 +32,7 @@ export const NOTIFIED: OutputPosition = { resultIndex: 0, outputIndex: 1 }
 export const ON_THE_BOARD: OutputPosition = { resultIndex: 0, outputIndex: 2 }
 
 export async function emptyEverything(database: Database): Promise<void> {
-  await database.db.execute(sql`truncate ticket_receipts, ticket_resolutions, ticket_turns, tickets, trace_events, trace_runs`)
+  await database.db.execute(sql`truncate tag_pins, tags, ticket_receipts, ticket_resolutions, ticket_turns, tickets, trace_events, trace_runs`)
   await emptyBeliefSpace(database)
 }
 
