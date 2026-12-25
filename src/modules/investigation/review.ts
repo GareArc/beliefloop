@@ -17,6 +17,7 @@ import {
   reviewTarget,
   type SourceRef,
   Text,
+  type Ticket,
   TraceEventName,
   type TraceRef,
   type ValueOf,
@@ -28,11 +29,12 @@ import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
 import { makePlan } from "./plan"
 import { REVIEWER, reviewRepairRequest, reviewTopic } from "./prompts"
+import { compare, type Compared } from "./repeat"
 import { type InvestigatorPorts, openSession, type Session, type Termination, terminationOf, unusableProblem } from "./session"
 
 export const REVIEW = "investigation.review"
 
-// What the model may conclude. Code derives the decision from it.
+// What the model may conclude. Code derives the decision from it. Only the comparison with open Tickets gives `repeated`.
 export const Verdict = {
   Stands: "stands",
   Explained: "explained",
@@ -40,6 +42,7 @@ export const Verdict = {
   Unsupported: "unsupported",
   NotActionable: "not_actionable",
   Incomplete: "incomplete",
+  Repeated: "repeated",
 } as const
 export type Verdict = ValueOf<typeof Verdict>
 
@@ -50,6 +53,7 @@ const DECISION_OF: Record<Verdict, Decision> = {
   unsupported: Decision.Suppress,
   not_actionable: Decision.Suppress,
   incomplete: Decision.Recheck,
+  repeated: Decision.Suppress,
 }
 
 // What a question can rest on. That nobody explained something is none of them.
@@ -57,7 +61,7 @@ const Link = { DepartsFromRule: "departs_from_rule", Contradicts: "contradicts",
 
 const MAX_CITED = 12
 const ReviewAnswer = z.object({
-  verdict: z.enum(Verdict),
+  verdict: z.enum(Verdict).exclude(["Repeated"]),
   rationale: Text.describe("Two sentences at most: which scope applies, what the records show and why that gives this verdict"),
   evidence: z.array(z.string()).max(MAX_CITED).describe("S, B or F keys that the verdict rests on"),
   link: z
@@ -87,12 +91,12 @@ const MAX_TOPICS = 4
 // Hits that code opens after each of its own searches.
 const OPENED = 6
 
-// `answer` is null where code decided without a verdict of the model.
+// `answer` is null where there was no verdict on the records: code decided, or the question repeats an open Ticket.
 type Outcome = {
   disposition: Disposition
   answer: ReviewAnswer | null
 }
-type Progress = { termination: Termination | "decided_by_rule"; rounds: number; limit: Limit | null; repaired: string[] | null }
+type Progress = { termination: Termination | "decided_by_rule"; rounds: number; limit: Limit | null; repaired: string[] | null; compared: Compared | null }
 
 type Subject = ReturnType<typeof subjectOf>
 
@@ -105,7 +109,7 @@ export function createCandidateReviewer(ports: InvestigatorPorts): CandidateRevi
       requireActor(context, REVIEWER.actor)
       const subject = subjectOf(input)
       const session = await openSession(ports, REVIEWER, { seeds: [subject.seed] }, context)
-      const progress: Progress = { termination: "decided_by_rule", rounds: 0, limit: null, repaired: null }
+      const progress: Progress = { termination: "decided_by_rule", rounds: 0, limit: null, repaired: null, compared: null }
       const outcome = await decide(session, subject, progress)
       context.signal.throwIfAborted()
       await recordOutcome(session, input.recorded, input.commit?.actor ?? null, progress, outcome)
@@ -116,7 +120,7 @@ export function createCandidateReviewer(ports: InvestigatorPorts): CandidateRevi
 }
 
 // What the records say about the candidate. A candidate that they do not hold is a mistake of the caller.
-function subjectOf({ candidate, recorded: { record }, commit }: CandidateReview) {
+function subjectOf({ candidate, recorded: { record }, commit, related = [] }: CandidateReview) {
   const { resultIndex, outputIndex } = candidate.output
   const question = outputsOf(record, OutputType.Review).find(
     ({ position }) => position.resultIndex === resultIndex && position.outputIndex === outputIndex,
@@ -130,6 +134,7 @@ function subjectOf({ candidate, recorded: { record }, commit }: CandidateReview)
     seed: record.results[resultIndex]!.seed,
     target: reviewTarget(record, candidate.output, commit),
     basis: evidenceOf(record, candidate.output).basis,
+    related,
   }
 }
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
@@ -152,6 +157,10 @@ async function decide(session: Session, subject: Subject, progress: Progress): P
   if (retired.length > 0) return byRule(await suppressRetired(session, subject.candidate, seed, retired))
   if (lost.length > 0) return recheck(`Evidence of the question could not be read again in full: ${lost.join(", ")}.`)
   if (pacing.isSpent()) return recheck("The budget was used up before the check began.")
+
+  progress.compared = await compare(session, comparedQuestion(subject), subject.related)
+  const repeated = subject.related.find(({ id }) => id === progress.compared?.repeats)
+  if (repeated) return byRule(suppressRepeated(session, subject.candidate, seed, reopened, repeated, progress.compared!))
 
   await openBeneath(session, seed, [seed, target, ...cited])
   session.topic = topicOf(subject, reopened)
@@ -226,6 +235,15 @@ async function suppressRetired({ evidence }: Session, candidate: Candidate, seed
   }
   const { reads, problems: _, ...refs } = evidence.cite([...retired, ...heads], seed)
   return { decision: Decision.Suppress, candidate, basis: { ...refs, reason: `The question rests on evidence that is no longer held. ${facts.join(" ")}` }, reads }
+}
+
+const comparedQuestion = ({ question: { intent, classification }, basis }: Subject) => ({ question: intent.question, reason: intent.reason, classification: classification ?? null, argument: basis.reason })
+
+// The Ticket is public, so its question may stand in the reason.
+function suppressRepeated(session: Session, candidate: Candidate, seed: Key, { target, cited }: Reopened, { id, question }: Ticket, { why }: Compared): Disposition {
+  const { source_refs, premise_refs } = session.evidence.cite([...cited, target], seed)
+  const reason = `The open Ticket ${id} already asks this: "${question}" ${why ?? ""}`.trimEnd()
+  return { decision: Decision.Suppress, candidate, basis: { source_refs, premise_refs, reason }, repeats: id, reads: readsOf(session, seed, [...cited, target]) }
 }
 
 function topicOf({ question: { intent, classification }, basis }: Subject, { target, cited }: Reopened): string {
@@ -314,7 +332,7 @@ async function recordOutcome(session: Session, { trace: judgment }: RecordedJudg
   const input = { candidate, judgment, proposer, reviewer: context.actor, ...progress, limitations, remaining: context.allowance.remaining() }
   await tracedCall(context.trace, REVIEW, input, async () => ({
     decision,
-    verdict: answer?.verdict ?? null,
+    verdict: "repeats" in disposition ? Verdict.Repeated : (answer?.verdict ?? null),
     link: answer?.link ?? null,
     rationale: "basis" in disposition ? disposition.basis.reason : disposition.reason,
     missing: answer?.missing ?? null,

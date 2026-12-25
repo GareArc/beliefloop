@@ -11,6 +11,7 @@ import {
   type Id,
   type Investigator,
   type LifecycleManager,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
@@ -146,7 +147,7 @@ export type CognitiveServices = {
   // M4's final reviewer of candidates, and M6's Tickets.
   reviewer: CandidateReviewer
   publisher: TicketPublisher
-  tickets: TicketReader
+  tickets: TicketReader & OpenTicketReader
   // The discovery of the Skeptic. Without one only the Investigator takes Seeds.
   skeptic?: Investigator
   // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
@@ -329,6 +330,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...attempt,
       reviewer,
       publisher,
+      tickets,
       candidates,
       beliefs: core,
       commits: core,

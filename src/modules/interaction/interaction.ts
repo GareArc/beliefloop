@@ -14,6 +14,7 @@ import {
   type HumanSignal,
   Id,
   isCurrent,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type OperationFailure,
@@ -74,7 +75,8 @@ export type ResolveResult =
 
 // M6. Input that breaks a contract rejects with `invalid_input`. The identity of a person comes from trusted wiring.
 export type Interaction = TicketPublisher &
-  TicketReader & {
+  TicketReader &
+  OpenTicketReader & {
     list(filter?: FindingFilter): Promise<FindingPage>
     // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
     citing(beliefs: BeliefRef[]): Promise<Id[]>
@@ -231,6 +233,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
 
     list: async (filter = {}) => store.list(parse(FindingFilter, filter)),
     citing: beliefs => store.citing(beliefs),
+    findOpen: (beliefs, limit) => store.findOpen(beliefs, limit),
 
     async inspect(ticketId, personId) {
       const found = await store.find(ticketId, personId)

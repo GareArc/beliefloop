@@ -101,16 +101,28 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
 
     async citing(beliefs) {
       if (beliefs.length === 0) return []
-      const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-      const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
       const rows = await translated(() =>
         db
           .select({ id: tickets.id })
           .from(tickets)
-          .where(sql`exists (select from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`)
+          .where(sql`${sharedWith(beliefs)} > 0`)
           .orderBy(asc(tickets.publishedAt), asc(tickets.id)),
       )
       return rows.map(({ id }) => id)
+    },
+
+    async findOpen(beliefs, limit) {
+      if (beliefs.length === 0) return []
+      const shared = sharedWith(beliefs)
+      const rows = await translated(() =>
+        db
+          .select()
+          .from(tickets)
+          .where(and(not(exists(resolutionOf)), sql`${shared} > 0`))
+          .orderBy(desc(shared), asc(tickets.publishedAt), asc(tickets.id))
+          .limit(limit),
+      )
+      return rows.map(toTicket)
     },
 
     async setRead(ticketId, personId, isRead) {
@@ -205,6 +217,13 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       )
     },
   }
+}
+
+// How many of these Beliefs a Ticket is about or rests on as a premise.
+function sharedWith(beliefs: BeliefRef[]): SQL {
+  const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
+  const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
+  return sql`(select count(distinct ref) from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`
 }
 
 async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<BeliefRef[]> {

@@ -61,6 +61,8 @@ export interface InteractionStore {
   list(query: FindingQuery): Promise<FindingPage>
   // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
   citing(beliefs: BeliefRef[]): Promise<Id[]>
+  // The same without the resolved ones, those that share the most of these Beliefs first.
+  findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]>
   // False if there is no such Ticket.
   setRead(ticketId: Id, personId: Id, isRead: boolean): Promise<boolean>
   // Runs `work` in one transaction that locks the Ticket. Null if there is no such Ticket.
