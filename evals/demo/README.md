@@ -38,7 +38,7 @@ It serves `replay.json.gz` in this folder, the rows of one finished real run, fr
 
 `demo:walk --verify evals/demo/walk.json` checks the replay by the IDs of that run.
 
-`demo:capture` writes both files after a walk without a failed check. Of the recorded calls it keeps what was searched, opened and waited for, and leaves out what models were sent and answered and every other intermediate result. Questions that were not published stay in the file, because the replay hides them in the same way as the live workspace. It refuses a database that holds anything but the invented scenario, or that contains something that looks like a key or an address.
+`demo:capture` writes both files after a walk without a failed check. Of the recorded calls it keeps what was searched, opened and waited for and what Dream checked, and leaves out what models were sent and answered and every other intermediate result. Questions that were not published stay in the file, because the replay hides them in the same way as the live workspace. It refuses a database that holds anything but the invented scenario, or that contains something that looks like a key or an address.
 
 ## Runs with real models
 
@@ -48,7 +48,18 @@ Every walk that was started on the integrated build is listed, whatever its resu
 |---|---|---|---|---|---|
 | 1 | `8f083a1`, `41eb898` | **Failed at *maintain***: 30 passed, 1 failed, 2 not observed ([record](runs/1-failed.json)) | 15 | 1,328,635, and 2 calls unknown | 7, 19 |
 | 2 | `437f515`, `84881f1` | **Aborted by the provider**, out of credit (HTTP 402), in *inspect*. All checks until then passed. Neither passed nor failed | 2 | 159,591, and 23 calls unknown | none |
-| 3 | `372d87d`, `84881f1` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](walk.json)). This is the captured run | 23 | 1,909,957 with the browser test and the restart, and 5 calls unknown | 11, 34 |
+| 3 | `372d87d`, `84881f1` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](runs/3-passed.json)). It was the captured run until run 4 | 23 | 1,909,957 with the browser test and the restart, and 5 calls unknown | 11, 34 |
+| 4 | `f840efe`, `a17d288` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](walk.json)). **This is the captured run** | 12 | 1,197,602 with the browser test, the restart and the last tasks, and 1 call unknown | 7, 19 |
+
+**Run 4** ran on the final build of #80. It observed no priority finding.
+
+- `bun run test:web --close` against its live server: exit 0, 18 checks. One of them was skipped, because there was no priority finding. The conclusion that this test writes holds no assertion, and it was read as such.
+- `demo:walk --verify` after a restart: 7 of 7.
+- **The first capture was refused**, as it should be: it came seconds after the walk, while one task was running. The server was started once more, finished that task and two waiting reviews, and was captured then. The recording therefore also holds the comment and the resolution of the browser test. The walk does not wait for the last tasks, so wait until the workspace is quiet before `demo:capture`.
+- `demo:replay` without a key: `--verify` 7 of 7. `test:web`: exit 0, 15 checks, one of them skipped for the same reason, and the check of comments and resolution left out. Each of the five activity filters shows records, also the checks of Dream that changed nothing.
+- The capture was searched for keys, addresses and local paths before it was committed. It holds none.
+
+It cost about 0.21 USD by the balance. Of its input 675,968 tokens were cached and 217,308 were not, and it wrote 304,326 tokens, of which 253,633 were reasoning. Of the 7 published questions two ask again whether the limit of the mobile app was intended.
 
 **Run 3** retired the old limit of 20 MB with a link to the new rule. It observed no priority finding. Then, with the results in this order:
 

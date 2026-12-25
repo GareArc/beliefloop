@@ -1,0 +1,373 @@
+{
+ "pr80-1-01": {
+  "matters": [
+   "web_limit",
+   "web_deployment"
+  ]
+ },
+ "pr80-1-02": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-03": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-04": {
+  "matters": [
+   "web_limit",
+   "web_deployment"
+  ]
+ },
+ "pr80-1-05": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-06": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-07": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-08": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-09": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-10": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-11": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-12": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-13": {
+  "matters": [
+   "web_deployment"
+  ],
+  "unsupported": true
+ },
+ "pr80-1-14": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-15": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-16": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-17": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-18": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-1-19": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-1-20": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-21": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-22": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-23": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-24": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-25": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-26": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-27": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-28": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-29": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-30": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-31": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-32": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-33": {
+  "matters": [
+   "mobile_scanner",
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-34": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-35": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-36": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-37": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-38": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-39": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-1-40": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-41": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-42": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-1-43": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-01": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-02": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-2-03": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-2-04": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-05": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-06": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-07": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "pr80-2-08": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-09": {
+  "matters": [
+   "web_limit",
+   "web_scanner"
+  ]
+ },
+ "pr80-2-10": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-11": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "pr80-2-12": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-13": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-14": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-15": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-16": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "pr80-2-17": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-18": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-19": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-20": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-21": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-22": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-23": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-24": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-25": {
+  "matters": [
+   "mobile_deployment"
+  ],
+  "unsupported": true
+ },
+ "pr80-2-26": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-27": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-28": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-29": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "pr80-2-30": {
+  "matters": [
+   "mobile_limit"
+  ]
+ }
+}

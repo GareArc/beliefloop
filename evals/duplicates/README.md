@@ -97,3 +97,45 @@ Where they differ on duplicates, the first assessor called a question complement
 **The count was checked on the two final runs above.** From a reading of their 57 questions it repeats every number per Ticket, both false suppressions, the lost finding and all pairs of final-2. In final-1 three pairs differ: 13 against 04, 07 and 11 is complementary here and was called a duplicate, because 13 asks one thing more.
 
 **The new check of evidence finds something in those runs that the report did not say.** Three of the 17 published questions about the four findings miss a line that they need. final-1-15 and final-2-16 ask about the confirmed decision for the mobile app and name only the change as premises, at the proposal and in the approved Ticket. This is the fault that change 2 of the review is about. final-1-13 asks about the limit of the rule and names only the reason for it.
+
+## Result of the repeat
+
+Both runs finished on `f840efe`, whose product code is that of `a17d288`. There were no others.
+
+| | Original | final-1 | final-2 | **pr80-1** | **pr80-2** |
+|---|---|---|---|---|---|
+| Questions | 26 | 30 | 27 | **43** | **30** |
+| Published | 25 | 11 | 8 | **16** | **11** |
+| Suppressed | 1 | 19 | 19 | **27** | **19** |
+| **Published: same matter as an earlier Ticket** | 17 | 5 | 3 | **12** | **6** |
+| Published: complementary | 1 | 1 | 1 | **0** | **0** |
+| Published: unsupported | 3 | 2 | 0 | **0** | **1** |
+| Published: first of its matter | 4 | 3 | 4 | **4** | **4** |
+| **False suppressions** | not reviewed | 2 | 0 | **0** | **0** |
+| **Whole findings lost** | not reviewed | mobile scanner | none | **none** | **none** |
+| Unsupported deployment questions, published / suppressed | not counted | 2 / 3 | 0 / 0 | **0 / 1** | **1 / 0** |
+| Tickets that miss a line they need | not counted | 2 of 9 | 1 of 8 | **1 of 16** | **0 of 10** |
+| Judgments of something else that adopt the answer by ID | not counted | not counted | not counted | **21** | **27** |
+| Calls to `deepseek-flash`, failed | | 165, 1 | 144, 4 | **184, 2** | **142, 1** |
+| Known tokens | 1,165,674 | 1,219,627 | 1,132,310 | **1,513,611** | **1,073,878** |
+| of them cached input, other input, output | | 640,512 / 275,249 / 303,866 | 570,496 / 258,758 / 303,056 | **684,416 / 417,028 / 412,167** | **559,104 / 226,625 / 288,149** |
+| Calls with unknown tokens | | 0 | 3 | **0** | **0** |
+| Minutes | | 19 | 18 | **20** | **14** |
+| USD, by the balance | | | | **0.31** | **0.21** |
+
+The local embedding model made 475 and 342 calls and reports no tokens. All four findings, web limit, web scanner, mobile limit and mobile scanner, were published in both runs.
+
+**Better.** The lost finding is back, and nothing was wrongly suppressed. No Ticket names a confirmed decision without citing it any more. One suppressed question, pr80-1-29, still does.
+
+**Worse: duplicates.** 18 of 27 Tickets repeat an earlier one, 67%. It was 8 of 19 in the two earlier final runs and 30 of 45 before there was a comparison. There are fewer Tickets than before the comparison, but as large a part of them is superfluous. Two causes are visible:
+
+- **More is asked.** 73 questions instead of 57, since a demonstrated difference now justifies a question.
+- **The comparison lets nuances through.** It held back 43 questions. 17 of the 18 repeats passed it because it named one more detail that the open Ticket leaves open, such as whether the change "was intended or was a mistake", or whether the rule "has already been revised rather than merely whether it will be". Its wording did not change since final-2. The last repeat, pr80-1-09, is a priority question, which is compared with priority Tickets only, on purpose.
+
+**One unsupported question was published**: pr80-2-25 asks whether a deployment or a flag overrides the merged setting, only because nothing says so.
+
+**One Ticket misses a line.** pr80-1-35 names the 50 MB limit of the mobile app and cites the rule and the decision, but not the change. The count also marks pr80-1-17. That one is right as it is: it sets the answer against the rule and needs no change, which the expectation does not know.
+
+**Two runs are two observations.** They differ from each other more than the averages do.
+
+**One reader.** The questions of both runs were read in random order without run, state or review, and the reading was committed before the states were opened. Nobody else read them, so there is no second opinion this time. The reader also wrote the earlier first assessment. [runs/](runs) holds every question with its state and evidence, [readings-pr80.json](readings-pr80.json) the reading.
