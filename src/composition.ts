@@ -321,7 +321,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function connect(services: CognitiveServices): Investigations {
     const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
-      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
+      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator), topics })
     const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -412,7 +412,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function defaultServices(): CognitiveServices {
     const skepticPorts = { read: memory.read, gateway: models.generation(ActorKind.Skeptic) }
     const reviewer = createCandidateReviewer(skepticPorts)
-    return { reviewer, skeptic: createSkeptic(skepticPorts), publisher: interaction, tickets: interaction }
+    return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
   // One application service per group of operations.
