@@ -201,7 +201,7 @@ async function report() {
   const app = await open([])
   try {
     const run = createRunReport(app)
-    const files = { intake: await intakeReport(app), candidates: await run.candidates(), tickets: await run.tickets(), usage: await run.usage() }
+    const files = { intake: await intakeReport(app), seeds: await run.seeds(), candidates: await run.candidates(), tickets: await run.tickets(), usage: await run.usage() }
     await mkdir(values.out, { recursive: true })
     for (const [name, content] of Object.entries(files)) await Bun.write(join(values.out, `${name}.json`), `${JSON.stringify(content, null, 1)}\n`)
   } finally {
