@@ -234,6 +234,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     // Observed or asserted, so not a conclusion that nobody has confirmed.
     isFactual: (key: Key): boolean => (beliefs.get(key)?.opened?.belief.kind ?? BeliefKind.Inferred) !== BeliefKind.Inferred,
     headOf: (key: Key): BeliefRef | undefined => beliefs.get(key)?.opened?.head,
+    fragmentOf: (key: Key): { source: Source; text: string } | undefined => fragments.get(key),
     // A Belief with this key was opened, for any Seed, so the model has seen its text.
     isShown: (key: Key): boolean => beliefs.get(key)?.opened != null,
     isKnown: (key: Key): boolean => beliefs.has(key),

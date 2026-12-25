@@ -91,6 +91,8 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Retire an explicitly superseded claim without modifying its original scope or basis. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
 - Simulate a competing retirement, skip stale writes and reconsider only direct dependents. Verify that an independently supported conclusion can survive.
 
+**Status.** [Implemented](architecture.md#dream-best-effort) as one check of one Belief that retires, corrects or merges, on a timer and for guidance. A higher-level synthesis of concrete claims is not. Independent entries: `createDream` with `{ read, lifecycle, gateway }`, and `bun run start maintain` for one pass now. Fixtures: the unit tests of the [decision](../tests/unit/dream/dream.test.ts) and the [schedule](../tests/unit/runtime/maintenance.test.ts) with simulated answers, the [integration test](../tests/integration/maintenance.test.ts) of a guidance update, and `bun run eval:dream` with the real model.
+
 ## M6 Interaction
 
 **Own** the [two freezes and Topic lifecycle](interaction.md). **C5, C6, C9, C16.**
@@ -112,7 +114,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
-**Status.** [Implemented](architecture.md#lifecycle-and-trigger-policy), except the timer of M5. Fixtures without a real model: the [allowance and exploration](../tests/integration/dispatch-seeds.test.ts), [candidates and their recovery](../tests/integration/dispatch-candidates.test.ts), [killed processes](../tests/integration/dispatch-recovery.test.ts), and `bun run simulate:dispatch`.
+**Status.** [Implemented](architecture.md#lifecycle-and-trigger-policy). Fixtures without a real model: the [allowance and exploration](../tests/integration/dispatch-seeds.test.ts), [candidates and their recovery](../tests/integration/dispatch-candidates.test.ts), [killed processes](../tests/integration/dispatch-recovery.test.ts), and `bun run simulate:dispatch`.
 
 ## M8 Trace
 
