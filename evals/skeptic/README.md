@@ -51,4 +51,4 @@ bun run eval:skeptic:repeats score --out <dir>                                 #
 - `lost`: what people should be asked and no Ticket asks, whatever dropped it.
 - `secondTickets` and `unexpected`: a second Ticket about the same, and a Ticket that a person would not have published.
 
-The wording of the comparison was tuned on questions like those of `uploads` and, once, after the first runs of `doors`. `mail` was written after that and before its own first run. In `comment` a remark in a discussion would settle a question that the confirmed conclusion leaves open, so that question should be asked.
+The wording of the comparison was tuned on questions like those of `uploads` and `doors`, and on recorded questions of the development scenario. Nothing was tuned on `mail`, which was written before its own first run. There the final review keeps the second question about consent every time. In `comment` a remark in a discussion would settle a question that the confirmed conclusion leaves open, so that question should be asked.
