@@ -35,17 +35,32 @@ This rule was written before any model saw one of them. Titles and changed paths
 
 A script resolves one or two of the published Tickets. **Every answer is simulated.** Nobody at Dify was asked, and no answer says what Dify decided.
 
-## Limits, written down before the first investigation
+## Two results, kept apart
 
-The intake gave 687 Beliefs, 22 to 102 per pull request and 114 for the document. Each one is a Seed for both roles, so all of it would take about 1,370 starts. That is more than the budget of this run, and about seven hours at the default allowance. So the run is cut short on purpose, with settings that exist already and without a change of the code:
+1. **The intake** of all ten pull requests and the document. It ran once, before the other parts of the sprint were joined. `src/modules/ingestion` reads documents and pull requests in the same way on the integrated build, so it was not paid for again.
+2. **The investigation** of three of them, on the integrated build and in a database of its own. **The other seven were not investigated**, and nothing is claimed about them.
+
+## Limits of the investigation, written down before it started
+
+The intake gave 687 Beliefs, 22 to 102 per pull request and 114 for the document. Each is a Seed for both roles, so all of it would take about 1,370 starts. A first plan of 450 starts was dropped before it ran: on the development demo one start cost about 30,000 tokens with its reviews, which is far above the budget.
+
+**Which pull requests.** The document has rules on calls to other services: relay what they refuse, and give every outbound call a deadline and an end. Of the ten selected pull requests, those whose title and changed paths are about that, without looking at what was extracted from them for this choice. Pull requests that only regenerate API descriptions are left out, although two other rules name such files, because they would double the cost.
+
+| Order | Pull request | Why, from title and paths |
+|---|---|---|
+| 1 | 44273, apply media limits to remote upload preflight | `remote_file_service.py`: requests to a remote host |
+| 2 | 47241, show the server's message in upload and billing error fallbacks | What a user sees of a refusal |
+| 3 | 48215, negotiate identity encoding for bounded remote file reads | `ssrf_proxy.py`, `remote_file_service.py`: the same service as the first |
+
+They are admitted in the order in which they were merged, and the document last. New evidence is investigated in the order of its admission, so the pull requests come first and whole, while the document can already be found by search. Some extracted claims of these pull requests had been seen before, while the early intake was checked.
+
+**The answer comes in between.** After the first pull requests, simulated people answer one or two published Tickets. The rest is investigated after that, so that a later judgment can use the answer or not.
 
 | Setting | Default | Here | Why |
 |---|---|---|---|
-| Seeds that may start in the period | 200 per hour | 450 in one day, then up to 600 after the answers | Covers the document and the first three pull requests in both roles, and leaves some for what comes after an answer |
-| Of these, inferences | 80 | a third | As the default, in proportion |
+| Seeds that may start | 200 per hour | first 20, then a limit from the measured cost | The whole investigation has to stay under 5 million tokens |
+| Of these, inferences | 80 | a third | As the default, in proportion. New evidence goes first |
 | Quiet window | 10 minutes | 2 minutes, really waited | All sources are admitted already, so nothing can arrive in it |
 | Roles, unit size, calls, tokens, concurrency, model | | the defaults | |
 
-New evidence starts before inferences and in the order in which it was admitted, so what the limit holds back are the later pull requests and most inferences. They are reported as waiting. A pull request that was not investigated says nothing about whether it holds a conflict.
-
-The intake ran once, before the other parts of the sprint were integrated. Its database is used again on the integrated build only if `src/modules/ingestion` is the same there. The report names both builds.
+Seeds that the limit holds back are reported as waiting. A pull request that was not investigated says nothing about whether it holds a conflict.
