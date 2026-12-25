@@ -82,6 +82,15 @@ function review(messages: ModelMessage[]): object {
   return { verdict: "stands", rationale: "The change departs from the rule", evidence: records, link: { kind: "departs_from_rule", records } }
 }
 
+// SIMULATED comparison: a question about the same statement repeats the first one.
+function compare(messages: ModelMessage[]): object {
+  const [open, own] = String(messages[0]!.content).split("New question:")
+  const isSame = [WEB_RULE, MOBILE_DEFAULT].some(claim => [open, own].every(text => text!.includes(questionAbout(claim))))
+  return { asks: "Whether the statement still holds", closest: "T1", left_open: null, verdict: isSame ? "repeated" : "distinct", why: "Both ask whether the same statement still holds." }
+}
+
+// Whether the Skeptic finds what the Investigator finds.
+let skepticAsks = false
 const asked: string[] = []
 const vendor = Bun.serve({
   port: 0,
@@ -94,7 +103,8 @@ const vendor = Bun.serve({
     const roles: [RegExp, string, () => object][] = [
       [/You plan/, "plan", () => ({ seeds: [] })],
       [/You investigate changes/, "investigator", () => investigate(rest)],
-      [/You look for conflicts/, "skeptic", () => ({ results: [...new Set(recordsIn(rest).flatMap(({ key }) => (/^S\d+$/.test(key) ? [key] : [])))].map(seed => seedAnswer(seed)) })],
+      [/You look for conflicts/, "skeptic", () => skepticAsks ? investigate(rest) : ({ results: [...new Set(recordsIn(rest).flatMap(({ key }) => (/^S\d+$/.test(key) ? [key] : [])))].map(seed => seedAnswer(seed)) })],
+      [/Decide whether the new question only repeats/, "compare", () => compare(rest)],
       [/You make the last check/, "review", () => review(rest)],
       [/(?:)/, "extraction", () => ({ beliefs: extract(rest.map(({ content }) => content).join("\n")) })],
     ]
@@ -114,6 +124,7 @@ afterEach(async () => {
   for (const end of ends.reverse()) await end()
   ends = []
   asked.length = 0
+  skepticAsks = false
 })
 
 // Real time, moved ahead by hand. So real timers and polls work, and no test waits for a window.
@@ -245,6 +256,26 @@ test("scenario 1: a finding goes from its sources to people and back, and its an
   expect(back.tickets.map(({ ticket }) => ticket.id).sort()).toEqual([ticket.id, later.id].sort())
   expect(back.sources.map(({ origin }) => origin.location)).toEqual(expect.arrayContaining(locations))
   expect(back.unavailable).toEqual([])
+})
+
+test("two roles that find the same conflict lead to one Ticket, and the record of the other question names it", async () => {
+  skepticAsks = true
+  const { app, windowEnds } = await findOne()
+  expect(await drained(app)).toMatchObject({ waitingCandidates: 2 })
+  windowEnds()
+  expect(await drained(app)).toMatchObject({ waitingCandidates: 0 })
+  const { findings, total } = await app.interaction.list()
+  expect(total).toBe(1)
+  const { ticket } = findings[0]!
+  const repeated = (await stored(app)).find(({ state }) => state === "suppressed")!
+  expect(repeated).toMatchObject({ ticketId: null, reason: expect.stringContaining(`The open Ticket ${ticket.id} already asks this`) })
+  // Only the first question got the full check.
+  expect([callsOf("compare"), callsOf("review")]).toEqual([1, 1])
+
+  // Nothing of it shows on the Ticket or in what is found from there.
+  const { reader } = app.investigations
+  expect(JSON.stringify(await app.interaction.inspect(ticket.id))).not.toContain(repeated.operationId)
+  expect(JSON.stringify(await reader.resolve({ ticketId: ticket.id }))).not.toContain(repeated.operationId)
 })
 
 test("scenario 2: a fix that arrives in the quiet window suppresses the question, although both premises are Active", async () => {

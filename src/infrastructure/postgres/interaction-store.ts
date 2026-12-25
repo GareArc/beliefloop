@@ -190,6 +190,20 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       }))
     },
 
+    async findOpen(beliefs, limit) {
+      if (beliefs.length === 0) return []
+      const shared = sharedWith(beliefs)
+      const rows = await translated(() =>
+        db
+          .select()
+          .from(tickets)
+          .where(and(not(exists(resolutionOf)), sql`${shared} > 0`))
+          .orderBy(desc(shared), asc(tickets.publishedAt), asc(tickets.id))
+          .limit(limit),
+      )
+      return rows.map(toTicket)
+    },
+
     async setRead(ticketIds, personId, isRead) {
       const rows = await translated(() => db.select({ id: tickets.id }).from(tickets).where(inArray(tickets.id, ticketIds)))
       const found = rows.map(({ id }) => id)
@@ -283,6 +297,13 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       )
     },
   }
+}
+
+// How many of these Beliefs a Ticket is about or rests on as a premise.
+function sharedWith(beliefs: BeliefRef[]): SQL {
+  const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
+  const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
+  return sql`(select count(distinct ref) from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`
 }
 
 async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<BeliefRef[]> {

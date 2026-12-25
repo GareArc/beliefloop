@@ -30,7 +30,7 @@ import {
 } from "../../contracts/http"
 import type { BeliefCatalog } from "../modules/cognitive-core"
 import type { Interaction } from "../modules/interaction"
-import { breakDownUsage, evidenceUses, type JudgmentEntry, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../modules/trace"
+import { breakDownUsage, evidenceUses, type JudgmentEntry, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../modules/trace"
 import { type BeliefViews, refOf } from "./evidence-beliefs"
 
 // What everybody may know of one recorded judgment: the record without its withheld questions, and the Ticket of each
@@ -88,6 +88,12 @@ export const alignedIn = ({ record }: PublicJudgment) => record.results.filter(i
 export const unresolvedIn = ({ record }: PublicJudgment) => record.results.filter(({ status }) => status === SeedStatus.Unresolved).length
 export const inferencesIn = ({ record }: PublicJudgment) =>
   record.results.flatMap(({ outputs }) => outputs).filter(({ type }) => type === OutputType.Inferred).length
+
+// The recorded message can name the outputs of an answer that nobody accepted, or repeat what a service sent. The code says
+// enough about what went wrong.
+function failureOf({ end }: RunRecord): RunView["failure"] {
+  return end?.failure ? { ...end.failure, message: `This attempt ended with the failure ${end.failure.code}` } : null
+}
 
 export function createJudgmentViews({ traces, catalog, interaction, views }: JudgmentPorts): JudgmentViews {
   // A recorded judgment never changes, so its content is read once in the life of this process.
@@ -186,7 +192,7 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
       startedAt: run.startedAt,
       endedAt: run.end?.at ?? null,
       status: run.end?.status ?? null,
-      failure: run.end?.failure ?? null,
+      failure: failureOf(run),
       projections: run.projections,
       searches: run.searches.map(({ contributions, ...search }) => ({
         ...search,

@@ -40,7 +40,7 @@ Every module must run independently through the same public service entry used b
 - Redeliver a signal without a second commit. Admit an updated upstream version as a distinct snapshot. Simulate lost acknowledgment and recover the original operation.
 - Stop transient retries after three total attempts by default. Fail permanent errors immediately. A failed signal leaves no partial admission and does not block independent signals.
 
-Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms. [M6](architecture.md#tickets-in-m6) hands it one frozen resolution per Ticket. [Built-in sources](architecture.md#built-in-sources) collect merged pull requests and keep document versions, checked with a simulated GitHub and model on [PostgreSQL](../tests/integration/sources.test.ts).
+Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-model checks in [unit](../tests/unit/ingestion.test.ts) and [integration](../tests/integration/ingestion.test.ts) tests and real-model evaluations on the [sanitized scenario](../evals/ingestion/README.md) and on [public pull requests](../evals/provider-dify/README.md), including whole diffs. The Human Provider takes a typed HumanSignal with ordered turns and records only what its final turn states or confirms. [M6](architecture.md#tickets-in-m6) hands it one frozen resolution per Ticket. [Built-in sources](architecture.md#built-in-sources) collect merged pull requests and keep document versions, checked with a simulated GitHub and model on [PostgreSQL](../tests/integration/sources.test.ts) and over [HTTP](../tests/integration/intake-api.test.ts).
 
 ## M3 Memory and Read
 
@@ -78,7 +78,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - *Input.* `Approved`: the JudgmentRecord, its proposer, its commit, or `null` if nothing was created, and the recorded disposition. Each question is identified by `(operationId, output)`. `reviewTarget(record, position, commit)` gives its exact target and `evidenceOf(record, position)` its evidence. The question, the reason and the delivery stand in the output.
 - *Freeze.* Store approved content, delivery and Tag IDs once, in one step with the check that every premise is still Active. Otherwise answer `outdated` with the retired ones.
 - *Retries.* A retry hands over the same candidate and approval again. M6 must return the same Ticket and deliver nothing twice. `findByOperation` must answer for Trace.
-- *Similar questions.* Several Seeds of one change, or both roles, can lead to similar questions. Nothing upstream removes them. The POC accepts that until its owner decides otherwise, see the [known limits](architecture.md#skeptic-policy) of the Skeptic.
+- *Similar questions.* Several Seeds of one change, or both roles, can lead to similar questions. The final review suppresses one that an open Ticket clearly asks already, and keeps it in doubt. It needs `findOpen` of M6 for that. See the [Skeptic](architecture.md#skeptic-policy) and its known limits.
 - *Feedback.* It comes back as a new commit of the Human Provider and becomes an ordinary Seed. Its `causes` must name the operation that asked, or Trace cannot lead from the answer back to the Ticket. Nothing else has to notify M4.
 - *Earlier contract.* `Review` and `ReviewDesk` in [review.ts](../contracts/review.ts) come from the time before Tickets. Only Trace and test doubles still use them: see [contract gaps](architecture.md#contract-gaps-after-t11).
 
@@ -91,6 +91,8 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Retire an explicitly superseded claim without modifying its original scope or basis. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
 - Simulate a competing retirement, skip stale writes and reconsider only direct dependents. Verify that an independently supported conclusion can survive.
 
+**Status.** [Implemented](architecture.md#dream-best-effort) as one check of one Belief that retires, corrects or merges, on a timer and for guidance. A higher-level synthesis of concrete claims is not. Independent entries: `createDream` with `{ read, lifecycle, gateway }`, and `bun run start maintain` for one pass now. Fixtures: the unit tests of the [decision](../tests/unit/dream/dream.test.ts) and the [schedule](../tests/unit/runtime/maintenance.test.ts) with simulated answers, the [integration test](../tests/integration/maintenance.test.ts) of a guidance update, and `bun run eval:dream` with the real model.
+
 ## M6 Interaction
 
 **Own** the [two freezes and Topic lifecycle](interaction.md). **C5, C6, C9, C16.**
@@ -100,7 +102,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Exercise normalized candidate reuse, zero votes on suppression, promotion at two distinct published Tickets by default, no backfill, stable pins and counts after restart. Defer Topic retirement and semantic merging.
 - Confirm a single Workspace and unchanged cognitive access across personnel Groups.
 
-**Status.** Publication, personal read state, discussion, resolution, its processing and the reads for a feed and an inbox are [implemented](architecture.md#tickets-in-m6). Run `bun test tests/integration/interaction.test.ts` with the database started. It takes an approved finding of the [development scenario](../evals/development/scenario.ts) through the real stores and the real Human Provider, with races between two connection pools and a simulated model. [Another test](../tests/integration/interaction-serving.test.ts) runs it in the composed application. [Topic Lifecycle](architecture.md#topics-in-m6) is implemented: `bun test tests/integration/topics.test.ts` covers binding, races, promotion, pins and privacy with written proposals, and `bun scripts/topics-cold-start.ts` counts on real models what the roles suggest when the catalog is empty (paid). Pending: HTTP routes of the findings and the user interface.
+**Status.** Publication, personal read state, discussion, resolution, its processing and the reads for a feed and an inbox are [implemented](architecture.md#tickets-in-m6). Run `bun test tests/integration/interaction.test.ts` with the database started. It takes an approved finding of the [development scenario](../evals/development/scenario.ts) through the real stores and the real Human Provider, with races between two connection pools and a simulated model. [Another test](../tests/integration/interaction-serving.test.ts) runs it in the composed application. [Topic Lifecycle](architecture.md#topics-in-m6) is implemented: `bun test tests/integration/topics.test.ts` covers binding, races, promotion, pins and privacy with written proposals, and `bun scripts/topics-cold-start.ts` counts on real models what the roles suggest when the catalog is empty (paid). The [workspace operations](api.md) serve the findings over HTTP, and `bun test tests/integration/workspace-api.test.ts` compares pages, totals and counts under every pair of filters. Pending: the user interface.
 
 ## M7 Platform
 
@@ -112,7 +114,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Override only Investigator with a second model adapter. Verify the other roles and embedding profile stay unchanged. Reject missing active credentials and unsupported tools without silent fallback. Check model attribution and secret redaction in Trace.
 - Exercise schema validation, timeout, cancellation, global concurrency and a single retry budget across layers. Verify hard call/deadline bounds, soft token allowance based on reported usage, remaining budget across retries (including zero-token recovery), and isolated Run state and the [Gateway contract](architecture.md#model-gateway-and-usage-contract).
 
-**Status.** [Implemented](architecture.md#lifecycle-and-trigger-policy), except the timer of M5. Fixtures without a real model: the [allowance and exploration](../tests/integration/dispatch-seeds.test.ts), [candidates and their recovery](../tests/integration/dispatch-candidates.test.ts), [killed processes](../tests/integration/dispatch-recovery.test.ts), and `bun run simulate:dispatch`.
+**Status.** [Implemented](architecture.md#lifecycle-and-trigger-policy). Fixtures without a real model: the [allowance and exploration](../tests/integration/dispatch-seeds.test.ts), [candidates and their recovery](../tests/integration/dispatch-candidates.test.ts), [killed processes](../tests/integration/dispatch-recovery.test.ts), and `bun run simulate:dispatch`.
 
 ## M8 Trace
 
@@ -123,7 +125,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
 - Mark unavailable branches without fabricating data. Resolve causal root operations from `causes`, not stored root/cause IDs. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
 
-**Status.** Implemented, with [both directions of a Ticket](../tests/integration/ticket-trace.test.ts) on a simulated Investigator and simulated Tickets, and [on the real ones](../tests/integration/finding-loop.test.ts).
+**Status.** Implemented, with [both directions of a Ticket](../tests/integration/ticket-trace.test.ts) on a simulated Investigator and simulated Tickets, and [on the real ones](../tests/integration/finding-loop.test.ts). The [evidence operations](api.md) show it over HTTP, and `bun test tests/integration/evidence-api.test.ts` looks for the text and the runs of private candidates in every answer.
 
 ## Optional Distiller experiment
 

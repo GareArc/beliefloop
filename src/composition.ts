@@ -11,6 +11,7 @@ import {
   type Id,
   type Investigator,
   type LifecycleManager,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
@@ -41,6 +42,7 @@ import { createProjectionStore } from "./infrastructure/postgres/projection-stor
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
@@ -55,6 +57,7 @@ import type { CandidatePolicy } from "./runtime/candidates"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createMaintenance, type MaintenanceLimits, type MaintenancePolicy, type MaintenanceRuntime } from "./runtime/maintenance"
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
@@ -81,6 +84,9 @@ export type Settings = {
   // The discovery of the Skeptic has the limits above, with this many model calls.
   skepticModelCalls: number
   reviewLimits: Omit<ReviewLimits, "projectionWaitMs">
+  // Dream: when it looks at existing Beliefs, and what the check of one of them may use in all its attempts.
+  maintenance: MaintenancePolicy
+  maintenanceLimits: Omit<MaintenanceLimits, "projectionWaitMs">
   concurrentRuns: number
   attempts: number
   retryDelayMs: number
@@ -120,6 +126,10 @@ export const DEFAULT_SETTINGS: Settings = {
   skepticModelCalls: 8,
   // One question with its evidence and a search against it, so less than an investigation of ten Seeds.
   reviewLimits: { tokens: 40_000, modelCalls: 6, timeoutMs: 180_000 },
+  // Usually one call per check. A document with many rules is worked off over several polls.
+  maintenance: { pollMs: 60_000, runs: 10, everyMs: 6 * 60 * 60_000, sample: 5, dependents: 5, retryDelayMs: 60_000 },
+  // One question and one repair, with as much again for a retry.
+  maintenanceLimits: { tokens: 40_000, modelCalls: 4, timeoutMs: 180_000 },
   concurrentRuns: 3,
   attempts: 3,
   // Doubles with each attempt, so that the attempts outlast a short outage of the model vendor.
@@ -157,7 +167,7 @@ export type CognitiveServices = {
   // M4's final reviewer of candidates, and M6's Tickets.
   reviewer: CandidateReviewer
   publisher: TicketPublisher
-  tickets: TicketReader
+  tickets: TicketReader & OpenTicketReader
   // The discovery of the Skeptic. Without one only the Investigator takes Seeds.
   skeptic?: Investigator
   // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
@@ -192,6 +202,8 @@ export type Investigations = {
   reader: TraceReader
   // One attempt at explicit seeds, in this process. Repeating it with the same ID continues the same task.
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
+  // M5: checks what guidance replaced and a random sample. Started by the command that serves.
+  maintenance: MaintenanceRuntime
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
@@ -352,6 +364,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...attempt,
       reviewer,
       publisher,
+      tickets,
       candidates,
       beliefs: core,
       commits: core,
@@ -391,8 +404,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     }
 
+    const maintenance = createMaintenance({
+      ...attempt,
+      dream: createDream({ read: memory.read, lifecycle: core, gateway: models.generation(ActorKind.Dream) }),
+      sources,
+      catalog: stores.catalog,
+      feed: core,
+      monitor,
+      clock,
+      log,
+      policy: settings.maintenance,
+      limits: { ...settings.maintenanceLimits, projectionWaitMs: limits.projectionWaitMs },
+    })
+
     return {
       reader,
+      maintenance,
       runtime: createRuntime({
         feed: core,
         store,

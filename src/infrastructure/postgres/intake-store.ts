@@ -302,7 +302,8 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .leftJoin(pullRequests, eq(pullRequests.deliveryId, deliveries.id))
           .leftJoin(versions, eq(versions.deliveryId, deliveries.id))
           .where(ne(deliveries.state, DeliveryState.Pending))
-          .orderBy(desc(deliveries.settledAt), desc(deliveries.id))
+          // By bytes, so that the order is the same in every locale and in code that merges other events in.
+          .orderBy(desc(deliveries.settledAt), sql`${deliveries.id} collate "C" desc`)
           .limit(limit),
       )
       return rows.map(({ delivery: { id, state, settledAt, operationId }, pullRequest, version }) => ({
