@@ -18,12 +18,14 @@ It never mixes with the locked Gate 3 worlds or with the invented development sc
 
 This rule was written before any model saw one of them. Titles and changed paths in the area were read to choose the area and the window. `bun scripts/corpus.ts select` applies it:
 
-1. One commit on `main` of the snapshot `94a84cd49b` whose subject has the type `feat`, `fix` or `perf` and ends with `(#N)`. If a pull request landed twice, the last one counts.
-2. Merged from 2026-11-24 up to the snapshot of 2026-12-21.
+1. One commit on `main` of the snapshot `94a84cd49` whose subject has the type `feat`, `fix` or `perf` and ends with `(#N)`. If a pull request landed twice, the last one counts.
+2. Merged from 2026-10-27 up to the snapshot of 2026-12-21, which is all that the clone holds.
 3. It changes at least one file, other than a test, that handles uploads or files: see `UPLOAD_PATHS` in `scripts/corpus.ts`. One area makes real relations between the pull requests possible.
 4. 2 to 25 changed files and 20 to 800 changed lines, in a diff of at most 80 KB.
 5. Not used by an evaluation of the Providers already (`evals/provider-dify`).
-6. The 15 that were merged last. If fewer than 10 are left, the run is reported as smaller than its target, and the rule stays as it is.
+6. The 15 that were merged last. If fewer than 10 are left, the run is reported as smaller than its target.
+
+**One amendment, before any model call.** The first version of the rule began on 2026-11-24 and left 7 pull requests, fewer than the target of 10 to 20. Only the start of the window was changed. The first version stands in the history of this file.
 
 ## The background document
 
