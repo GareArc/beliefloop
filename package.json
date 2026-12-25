@@ -8,6 +8,7 @@
     "dev:fixtures": "bun scripts/serve-fixtures.ts",
     "docs:api": "bun scripts/api-docs.ts",
     "dev:web": "vite --config web/vite.config.ts",
+    "test:web": "bun scripts/test-web.ts",
     "ingest": "bun scripts/ingestion.ts",
     "eval:ingestion": "bun scripts/eval-ingestion.ts",
     "eval:provider-dify": "bun scripts/eval-provider-dify.ts",

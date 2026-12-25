@@ -1,4 +1,5 @@
-import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router"
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from "@tanstack/react-router"
+import { HarnessSearch } from "@/harness/search"
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -14,7 +15,15 @@ const indexRoute = createRoute({
   ),
 })
 
-const routeTree = rootRoute.addChildren([indexRoute])
+// A tool to check the integration and no part of the product. See docs/frontend-handoff.md.
+const harnessRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/harness",
+  validateSearch: HarnessSearch,
+  component: lazyRouteComponent(() => import("@/harness/index"), "Harness"),
+})
+
+const routeTree = rootRoute.addChildren([indexRoute, harnessRoute])
 
 export const router = createRouter({
   routeTree,
