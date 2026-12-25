@@ -18,7 +18,7 @@ let answer: (request: Request) => Response | Promise<Response> = request => serv
 const fetching = spyOn(globalThis, "fetch")
 
 beforeAll(() => {
-  fetching.mockImplementation((async (url: string, init: BunRequestInit) => {
+  fetching.mockImplementation((async (url: string, init: ConstructorParameters<typeof Request>[1]) => {
     const request = new Request(`http://local${url}`, init)
     seen.push(request)
     return answer(request)
