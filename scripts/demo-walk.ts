@@ -118,10 +118,11 @@ const belief = (ref: BeliefRef) => call("getBelief", { params: keyOf(ref) })
 const has = (refs: BeliefRef[], ref: BeliefRef) => refs.some(other => beliefKey(other) === beliefKey(ref))
 
 // Whether every fragment has cited lines with text in it.
+// A reference without a locator cites the whole capture, which marks no line.
 async function opens(refs: SourceRef[]): Promise<boolean> {
   for (const { source_id, locator } of refs) {
     const { lines } = await call("getSourceFragment", { params: { sourceId: source_id }, query: { ...(locator && { locator }), context: "0" } as never })
-    if (!lines.some(({ isCited, text }) => isCited && text.trim() !== "")) return false
+    if (!lines.some(({ isCited, text }) => (isCited || !locator) && text.trim() !== "")) return false
   }
   return true
 }
@@ -367,7 +368,8 @@ async function verify(file: string) {
   check("the finding is still resolved with the same words", resolution?.conclusion === CONCLUSION && !canComment && discussion.length === DISCUSSION.length)
   check("its conclusion still names the same Beliefs", asserted.length > 0 && asserted.every(ref => has(resolution?.processing.beliefs.map(each => each.ref) ?? [], ref)))
   const { trace, dead, sources } = await traceToSources(params.ticketId)
-  check("every adopted branch still ends in source lines", dead.length === 0 && trace.missing.length === 0 && (await opens(sources)))
+  const areOpen = await opens(sources)
+  check("every adopted branch still ends in source lines", dead.length === 0 && trace.missing.length === 0 && areOpen, { dead, missing: trace.missing, areOpen })
   if (reuse) check("the later judgment still adopts the exact assertion", trace.reuse.some(({ operationId, belief: used }) => operationId === reuse.operationId && beliefKey(used) === beliefKey(reuse.belief)))
   if (!retired || !replacement) return notObserved("a retirement in the recorded walk")
   const old = await belief(retired)
