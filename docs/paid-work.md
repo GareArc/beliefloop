@@ -40,6 +40,6 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 
 ## What it comes to
 
-The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. There is no total over all operations.
+The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD in one run, and 163 calls and 0.21 USD in a later one. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. There is no total over all operations.
 
 Paid commands that a person starts, such as the evaluations, `demo:walk` and `smoke:generation`, are marked in [AGENTS.md](../AGENTS.md#build-test-verify).
