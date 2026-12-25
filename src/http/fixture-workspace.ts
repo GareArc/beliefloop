@@ -262,7 +262,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   }
 
   function traceOf(ticketId: string): Result<"getTicketTrace"> {
-    const { target, premises, judgment } = ticketOf(ticketId).detail
+    const { finding, target, premises, judgment } = ticketOf(ticketId).detail
     const nodes = new Map<string, Belief>()
     const visit = (ref: BeliefRef) => {
       const record = exact(ref)
@@ -282,6 +282,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       nodes: records.map(belief => ({ ref: refOf(belief), belief: summaryOf(belief), premises: belief.basis.premise_refs, sources: belief.basis.source_refs })),
       sources: unique(records.flatMap(({ basis }) => basis.source_refs), JSON.stringify).map(citedSource),
       proposal: { operationId: judgment.operationId, runId: analysis.recordedBy, actor: analysis.summary.actor },
+      ...(ticketId !== example.trace.ticketId && { review: { ...example.trace.review, at: finding.publishedAt, reason: null } }),
       reuse: judgments().flatMap(({ summary, results }) =>
         results
           .filter(({ premises }) => premises.some(ref => keyOf(ref) === keyOf(answer)))
