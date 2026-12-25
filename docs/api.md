@@ -247,11 +247,7 @@ Response:
   "reason": "The rule covers all clients and names no exception for the web.",
   "judgment": {
     "operationId": "challenge-2-1",
-    "displayId": "J-OG4XB",
-    "output": {
-      "resultIndex": 0,
-      "outputIndex": 1
-    }
+    "displayId": "J-OG4XB"
   },
   "target": {
     "belief_id": "belief-gap",
@@ -547,11 +543,7 @@ Response:
   "reason": "The rule covers all clients and names no exception for the web.",
   "judgment": {
     "operationId": "challenge-2-1",
-    "displayId": "J-OG4XB",
-    "output": {
-      "resultIndex": 0,
-      "outputIndex": 1
-    }
+    "displayId": "J-OG4XB"
   },
   "target": {
     "belief_id": "belief-gap",
@@ -838,11 +830,7 @@ Response:
   "reason": "The rule covers all clients and names no exception for the web.",
   "judgment": {
     "operationId": "challenge-2-1",
-    "displayId": "J-OG4XB",
-    "output": {
-      "resultIndex": 0,
-      "outputIndex": 1
-    }
+    "displayId": "J-OG4XB"
   },
   "target": {
     "belief_id": "belief-gap",
@@ -1143,11 +1131,7 @@ Response:
   "reason": "The rule covers all clients and names no exception for the web.",
   "judgment": {
     "operationId": "challenge-2-1",
-    "displayId": "J-OG4XB",
-    "output": {
-      "resultIndex": 0,
-      "outputIndex": 1
-    }
+    "displayId": "J-OG4XB"
   },
   "target": {
     "belief_id": "belief-gap",
