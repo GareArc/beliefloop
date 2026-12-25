@@ -481,7 +481,6 @@ test("only admitted versions of guidance documents are handed to maintenance, un
   // The flag counts when the handoff is read. Off withdraws it, on offers what nobody acknowledged.
   await sources.setGuidance(rule.name, false)
   expect(await sources.pendingMaintenance()).toEqual([])
-  expect(await sources.acknowledge(key)).toBe(false)
   await sources.setGuidance(rule.name, true)
   await sources.setGuidance(exception.name, true)
   expect((await sources.pendingMaintenance()).map(({ document }) => document).sort()).toEqual([exception.name, rule.name])
@@ -490,6 +489,13 @@ test("only admitted versions of guidance documents are handed to maintenance, un
   await sources.addVersion({ name: rule.name, content: `${rule.text}More.\n` })
   await sources.drain()
   expect((await sources.pendingMaintenance()).map(({ document, version }) => `${document}@${version}`)).toEqual([`${exception.name}@1`, `${rule.name}@2`])
+
+  // A check that ends after a person turned the setting off is done all the same, so nothing pays for it again.
+  await sources.setGuidance(exception.name, false)
+  expect(await sources.acknowledge({ document: exception.name, version: 1 })).toBe(true)
+  await sources.setGuidance(exception.name, true)
+  expect((await sources.pendingMaintenance()).map(({ document }) => document)).toEqual([rule.name])
+  expect(await sources.acknowledge({ document: rule.name, version: 3 })).toBe(false)
 })
 
 test("a stop gives running work back without spending an attempt", async () => {

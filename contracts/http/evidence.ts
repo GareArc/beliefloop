@@ -3,7 +3,7 @@ import { ActorRef } from "../actor"
 import { Belief, BeliefKind, BeliefRef, BeliefState, Confidence } from "../cognition/belief"
 import { Source, SourceLocator, SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
-import { Assessment, Classification, OutputPosition, OutputType, ReviewDelivery, SeedStatus } from "../judgment"
+import { Assessment, Classification, OutputType, ReviewDelivery, SeedStatus } from "../judgment"
 import { ModelPurpose } from "../model"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { ProjectionProgress, ProjectionReadResult } from "../read"
@@ -16,8 +16,10 @@ import { FindingSummary } from "./workspace"
 
 const Count = z.int().nonnegative()
 
+// `ref`, `state` and `recordedAt` are always those of the present head. In a list the words are too. Beside an exact
+// reference, such as a premise or a Seed, the words are those of the cited revision, so a Belief that was retired since
+// shows what was cited and that it is retired.
 export const BeliefSummary = z.strictObject({
-  // The current head.
   ref: BeliefRef,
   displayId: Text,
   kind: z.enum(BeliefKind),
@@ -27,7 +29,6 @@ export const BeliefSummary = z.strictObject({
   claim: Text,
   scope: Text,
   confidence: z.enum(Confidence),
-  // When this revision was recorded.
   recordedAt: Timestamp,
   // Where its direct sources come from, each once.
   origins: z.array(Text),
@@ -38,6 +39,10 @@ const byKind = z.strictObject({ observed: Count, asserted: Count, inferred: Coun
 // Over all Beliefs that match `text` and `sourceId`, whatever `state` and `kind` the list asks for.
 export const BeliefCounts = z.strictObject({ active: byKind, retired: byKind })
 export type BeliefCounts = z.infer<typeof BeliefCounts>
+
+// A Belief that a view names by its exact reference. Null if it cannot be found.
+export const CitedBelief = z.strictObject({ ref: BeliefRef, belief: BeliefSummary.nullable() })
+export type CitedBelief = z.infer<typeof CitedBelief>
 
 export const CitedSource = z.strictObject({
   ref: SourceRef,
@@ -55,14 +60,17 @@ export const BeliefDetail = z.strictObject({
   // The exact revision that was asked for.
   belief: Belief,
   displayId: Text,
+  // Whether it is the head. Its `state` says whether it is Active.
   isCurrent: z.boolean(),
   head: BeliefRef,
   // Every revision, oldest first. A Belief from before version 0.6 can have several wordings.
   revisions: z.array(z.strictObject({ belief: Belief, origin: Origin.nullable() })),
-  // The Belief whose retirement named this one as its replacement.
+  // The Belief that the retirement of this one names as its replacement. Null if there is none.
+  replacedBy: BeliefSummary.nullable(),
+  // The Beliefs whose retirement names this one as their replacement.
   replaces: z.array(BeliefSummary),
   // What this revision cites directly.
-  premises: z.array(z.strictObject({ ref: BeliefRef, belief: BeliefSummary.nullable() })),
+  premises: z.array(CitedBelief),
   sources: z.array(CitedSource),
   // Beliefs that cite this one directly, in any revision.
   citedBy: z.array(BeliefSummary),
@@ -94,7 +102,7 @@ export const SourceFragment = z.strictObject({
 export type SourceFragment = z.infer<typeof SourceFragment>
 
 // How far one record came in a run. A hit was only listed by a search, an opened record was read, and an adopted one is
-// cited by the decision.
+// cited by a result that this API shows.
 export const EvidenceStageView = { Hit: "hit", Opened: "opened", Adopted: "adopted" } as const
 export type EvidenceStageView = ValueOf<typeof EvidenceStageView>
 
@@ -106,11 +114,11 @@ export const EvidenceUseView = z.strictObject({
 })
 export type EvidenceUseView = z.infer<typeof EvidenceUseView>
 
+// Outputs have no position here: a gap between two of them would tell that a question was withheld.
 export const JudgmentOutputView = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Inferred),
-    position: OutputPosition,
-    // Null if the commit cannot be found.
+    // The Belief that it became. Null if the commit cannot be found.
     belief: BeliefSummary.nullable(),
     claim: Text,
     premises: z.array(BeliefRef),
@@ -119,7 +127,6 @@ export const JudgmentOutputView = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal(OutputType.Review),
-    position: OutputPosition,
     // Only a published question is ever shown.
     ticketId: Id,
     question: Text,
@@ -139,7 +146,7 @@ export const SeedResultView = z.strictObject({
   // Set only if the run recorded with evidence that the Seed complies with a known rule. A result without outputs and
   // without this is no statement of compliance.
   assessment: z.enum(Assessment).nullable(),
-  // Why it is unresolved, or the recorded reason of a decision without outputs. Null if none was recorded.
+  // Why it is unresolved, or the recorded reason of a decision without outputs. Null if there is none to show.
   reason: Text.nullable(),
   premises: z.array(BeliefRef),
   sources: z.array(SourceRef),
@@ -187,7 +194,7 @@ export const RunView = z.strictObject({
   failure: OperationFailure.nullable(),
   // What the run waited for and how far each index was.
   projections: z.array(ProjectionProgress),
-  // Each recorded search as it was asked and answered.
+  // Each recorded search as it was asked and answered. One that failed has no contributions.
   searches: z.array(
     z.strictObject({
       operation: Text,
@@ -209,6 +216,9 @@ export const JudgmentDetail = z.strictObject({
   // Every attempt, the first one first. Only one of them recorded the decision.
   runs: z.array(RunView),
   recordedBy: Id,
+  // Every Belief and capture that the results and the runs name, each reference once.
+  beliefs: z.array(CitedBelief),
+  sources: z.array(CitedSource),
 })
 export type JudgmentDetail = z.infer<typeof JudgmentDetail>
 
@@ -222,7 +232,9 @@ export const EvidenceNode = z.strictObject({
 export type EvidenceNode = z.infer<typeof EvidenceNode>
 
 export const ReuseView = z.strictObject({
-  ...TraceReuse.shape,
+  ...TraceReuse.omit({ outputIndex: true }).shape,
+  // The claim of the Seed that this judgment answered with it. Null if it cannot be found.
+  headline: Text.nullable(),
   judgmentDisplayId: Text,
   recordedAt: Timestamp,
   assessment: z.enum(Assessment).nullable(),
@@ -234,12 +246,14 @@ export const TicketTrace = z.strictObject({
   // The records that the finding adopted, from which `nodes` leads to the original sources.
   roots: z.array(BeliefRef),
   nodes: z.array(EvidenceNode),
+  // What the finding and the nodes cite, each reference once.
   sources: z.array(CitedSource),
   proposal: z.strictObject({ operationId: Id, runId: Id.nullable(), actor: ActorRef }),
   // The final review that approved it, with the reason that it recorded.
   review: z.strictObject({ runId: Id, actor: ActorRef.nullable(), at: Timestamp.nullable(), reason: Text.nullable() }),
   // Later judgments whose recorded Basis cites an asserted Belief of this resolution. A search hit is none.
   reuse: z.array(ReuseView),
+  // Of every attempt at the judgment that asked, and of the final review.
   usage: z.array(ModelUsageView),
   // Everything that is named by a record and was not found.
   missing: z.array(z.strictObject({ what: Text, id: Text })),
@@ -268,10 +282,15 @@ export const ActivityEvent = z.strictObject({
   actor: ActorRef,
   // The recorded words that name it: a claim, a question, a title or a conclusion.
   headline: Text,
-  // One word on what became of it, such as `aligned`, `published`, `admitted`, `empty`, `failed` or `retired`.
+  // One word on what became of it.
+  // - investigation: `finding`, `aligned`, `inferred`, `unresolved` or `none`.
+  // - publication: `published`.
+  // - intake and feedback: `admitted`, `empty` or `failed`, and `pending` for a conclusion that is not read yet.
+  // - maintenance: `retired`, `consolidated`, `inferred` or `checked`.
   outcome: Text,
   judgmentId: Id.nullable(),
   ticketIds: z.array(Id),
+  // What it created, retired or checked.
   beliefs: z.array(BeliefRef),
   // How to open the source: a pull request or a document version.
   intake: z
@@ -311,7 +330,7 @@ export const EVIDENCE_OPERATIONS = {
   listJudgments: operation({
     method: HttpMethod.Get,
     path: "/api/judgments",
-    summary: "Recorded judgments, the last first",
+    summary: "Recorded judgments, the last first. `none` has neither a finding nor an `aligned` Seed",
     query: { outcome: z.enum(["finding", "aligned", "none"]).optional(), ...pageQuery },
     response: pageOf(JudgmentSummary),
   }),
@@ -327,7 +346,7 @@ export const EVIDENCE_OPERATIONS = {
   search: operation({
     method: HttpMethod.Get,
     path: "/api/search",
-    summary: "Keywords in findings, Beliefs, judgments and Topics. All words have to occur",
+    summary: "Keywords in findings, Beliefs, judgments and Topics. All words have to occur. `kind` empties the other lists and keeps their totals",
     query: { q: Text, kind: z.enum(SearchKind).optional(), limit: queryNumber(z.int().min(1).max(SEARCH_ITEMS.max)).default(SEARCH_ITEMS.default) },
     response: z.strictObject({ findings: found(FindingSummary), beliefs: found(BeliefSummary), judgments: found(JudgmentSummary), topics: found(TopicSummary) }),
   }),

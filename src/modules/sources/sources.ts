@@ -10,7 +10,7 @@ import {
   ReadStatus,
   Timestamp,
 } from "../../../contracts"
-import type { Clock } from "../../shared/clock"
+import { type Clock, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import type { Ingestion } from "../ingestion"
 import { createCollector } from "./collector"
@@ -27,8 +27,11 @@ import {
   type GitHubReader,
   type IntakeStore,
   isSameContent,
+  NameTaken,
+  type PullRequestQuery,
   RateLimited,
   type Repository,
+  type SettledDelivery,
   type VersionKey,
 } from "./ports"
 import { createWorker } from "./worker"
@@ -55,6 +58,8 @@ export type SourcesPolicy = {
   retryDelayMs: number
   leaseMs: number
   concurrentDeliveries: number
+  // A person waits for it, so it is shorter than any other call and than the idle limit of the HTTP server.
+  accessCheckMs: number
 }
 
 // Starting values. A lease outlasts any single call to GitHub or the database.
@@ -65,6 +70,7 @@ export const DEFAULT_SOURCES_POLICY: SourcesPolicy = {
   retryDelayMs: 60_000,
   leaseMs: 120_000,
   concurrentDeliveries: 2,
+  accessCheckMs: 8_000,
 }
 
 export type SourcesPorts = {
@@ -92,48 +98,63 @@ export type AdmittedCognition = {
 // One admitted version of a guidance document. Its new Beliefs are the targets of one maintenance task.
 export type Maintenance = VersionKey & { operationId: Id; beliefs: BeliefRef[] }
 
+export type IntakeEvent = SettledDelivery & { beliefs: BeliefRef[] }
+
 export type Drained = Record<Exclude<DeliveryState, "pending">, number> & { pending: number; halted: boolean }
 
 export type Sources = {
-  supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS }
+  supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS; syncEveryMs: number }
 
   // Starts enabled and collects what is merged from now on. Earlier pull requests need a backfill.
   addRepository(repository: string): Promise<Repository>
   // Disabling stops the collection and holds the pull requests whose diff was not read yet. What was admitted stays.
   // Enabling again also collects what was merged meanwhile.
   setEnabled(repository: string, enabled: boolean): Promise<Repository>
-  // Asks GitHub now. Works for a disabled repository too, and switches nothing.
+  // Asks GitHub now, in bounded time. Works for a disabled repository too, and switches nothing.
   checkAccess(repository: string): Promise<Repository>
   // Both let the next poll of any process collect at once.
   sync(repository: string): Promise<Repository>
   backfill(repository: string, options?: { since?: Date }): Promise<Repository>
   repositories(): Promise<Repository[]>
+  // Null if it was not added.
+  repository(name: string): Promise<Repository | null>
   // Every pull request that was found, the last merged first.
-  pullRequests(repository: string): Promise<CollectedPullRequest[]>
+  pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
 
   preview(input: DocumentInput): Promise<DocumentPreview>
   // The same name with the same content gives the version that is there. With other content it is refused, because a new
-  // version has to be asked for.
+  // version has to be asked for: `NameTaken`.
   addDocument(input: DocumentInput & { guidance?: boolean }): Promise<AddedVersion>
-  // The content of the newest version again is no new version.
+  // The content of the newest version again is no new version. It keeps the format of that version unless it names one.
   addVersion(input: DocumentInput): Promise<AddedVersion>
   setGuidance(document: string, guidance: boolean): Promise<Document>
-  documents(): Promise<Document[]>
+  // All of them by name, or the one with this name.
+  documents(name?: string): Promise<Document[]>
   // The exact text whose lines the evidence of this version names.
   versionText(key: VersionKey): Promise<string>
 
   // Null unless it was admitted.
   cognitionOf(key: DeliveryKey): Promise<AdmittedCognition | null>
+  // The Beliefs that one admitted operation created.
+  admittedBy(operationId: Id): Promise<BeliefRef[]>
+  // Every pull request and document version that is over, whatever came of it, the last settled first. `beliefs` is what
+  // was admitted. A disabled repository stays in it.
+  history(limit: number): Promise<IntakeEvent[]>
+  historyCount(): Promise<number>
   // Tries a failed or waiting one again now, with a new set of attempts. False if there is nothing to retry.
   retry(key: DeliveryKey): Promise<boolean>
 
   // The handoff to Dream: admitted versions of documents that are guidance now, until each is acknowledged, the oldest
   // first. Nothing else ever appears here.
   pendingMaintenance(): Promise<Maintenance[]>
-  // False if it is not pending.
+  // Records that the check is done, also if the document stopped being guidance meanwhile. False if it was not admitted or
+  // was acknowledged before.
   acknowledge(key: VersionKey): Promise<boolean>
 
-  // Collects what is due and starts work on what waits, without waiting for that work.
+  // Whether a wrong or missing model configuration ended the deliveries in this process. What waits stays pending.
+  isHalted(): boolean
+  // Starts to collect what is due and to work on what waits, and waits for neither. A long backfill therefore holds up no
+  // document.
   poll(): Promise<void>
   // Collects and works until nothing is due. What waits for a retry, a pause or an enabled repository stays pending.
   drain(): Promise<Drained>
@@ -175,10 +196,13 @@ export function createSources(ports: SourcesPorts): Sources {
     stop,
   })
   const workers = new Set<Promise<void>>()
+  let collecting: Promise<void> | null = null
   let failing = false
 
+  const findRepository = async (repository: string) => (await store.repositories()).find(known => known.repository === repository) ?? null
+
   async function repositoryOf(repository: string, isKnown = true): Promise<Repository> {
-    const found = isKnown && (await store.repositories()).find(known => known.repository === repository)
+    const found = isKnown && (await findRepository(repository))
     if (!found) throw invalid(`The repository ${repository} was not added`)
     return found
   }
@@ -189,11 +213,11 @@ export function createSources(ports: SourcesPorts): Sources {
     return repository
   }
 
-  async function add(input: DocumentInput, save: (preview: DocumentPreview) => Promise<AddedVersion | null>, refusal: string) {
-    const preview = await previewDocument(input)
-    const added = await save(preview)
-    if (!added) throw invalid(refusal)
-    return added
+  async function askAccess(repository: string): Promise<void> {
+    const limit = new AbortController()
+    const late = new OperationError(OperationErrorCode.Timeout, "GitHub did not answer in time")
+    const asked = github.checkAccess(repository, AbortSignal.any([stop, limit.signal]))
+    await within(clock, policy.accessCheckMs, asked, late).finally(() => limit.abort(late))
   }
 
   async function commitOf(operationId: Id): Promise<Commit> {
@@ -202,11 +226,12 @@ export function createSources(ports: SourcesPorts): Sources {
     throw new Error(`The admitted operation ${operationId} has no commit`)
   }
   const createdBy = ({ changes }: Commit) => changes.map(({ after }) => after)
+  const admittedBy = async (operationId: Id) => createdBy(await commitOf(operationId))
 
   async function findOperation(key: DeliveryKey): Promise<Id | null> {
     const processing =
       "repository" in key
-        ? (await store.pullRequests(toRepository(key.repository))).find(({ number }) => number === key.number)?.processing
+        ? (await store.pullRequests(toRepository(key.repository), { number: key.number }))[0]?.processing
         : (await store.documents(key.document))[0]?.versions.find(({ version }) => version === key.version)?.processing
     if (!processing) throw invalid("There is no such pull request or document version")
     return processing.state === DeliveryState.Admitted ? processing.operationId : null
@@ -232,7 +257,7 @@ export function createSources(ports: SourcesPorts): Sources {
   }
 
   return {
-    supported: () => ({ collection: SUPPORTED_COLLECTION, documents: SUPPORTED_DOCUMENTS }),
+    supported: () => ({ collection: SUPPORTED_COLLECTION, documents: SUPPORTED_DOCUMENTS, syncEveryMs: policy.syncEveryMs }),
 
     async addRepository(text) {
       const repository = toRepository(text)
@@ -246,7 +271,7 @@ export function createSources(ports: SourcesPorts): Sources {
     async checkAccess(text) {
       const { repository } = await repositoryOf(toRepository(text))
       try {
-        await github.checkAccess(repository, stop)
+        await askAccess(repository)
         await store.recordAccess(repository, AccessStatus.Authorized, clock.now())
       } catch (error) {
         if (error instanceof AccessRefused) await store.recordAccess(repository, error.status, clock.now())
@@ -267,27 +292,30 @@ export function createSources(ports: SourcesPorts): Sources {
       return repositoryOf(repository, await store.requestBackfill(repository, from, clock.now()))
     },
     repositories: () => store.repositories(),
-    pullRequests: async repository => store.pullRequests(toRepository(repository)),
+    repository: async name => findRepository(toRepository(name)),
+    pullRequests: async (repository, query) => store.pullRequests(toRepository(repository), query),
 
     preview: previewDocument,
-    addDocument: input =>
-      add(
-        input,
-        async preview => {
-          const created = await store.createDocument(preview.name, input.guidance ?? false, preview, clock.now())
-          if (created) return created
-          const newest = (await store.documents(preview.name))[0]?.versions[0]
-          return newest && isSameContent(newest, preview) ? { document: preview.name, version: newest.version, created: false } : null
-        },
-        "A document with this name and other content exists. Add a version to it instead.",
-      ),
-    addVersion: input =>
-      add(input, preview => store.addVersion(preview.name, preview, clock.now()), "There is no document with this name"),
+    async addDocument(input) {
+      const preview = await previewDocument(input)
+      const created = await store.createDocument(preview.name, input.guidance ?? false, preview, clock.now())
+      if (created) return created
+      const newest = (await store.documents(preview.name))[0]?.versions[0]
+      if (!newest || !isSameContent(newest, preview)) throw new NameTaken()
+      return { document: preview.name, version: newest.version, created: false }
+    },
+    async addVersion(input) {
+      const newest = (await store.documents(input.name))[0]?.versions[0]
+      const preview = await previewDocument({ ...input, format: input.format ?? newest?.format })
+      const added = await store.addVersion(preview.name, preview, clock.now())
+      if (!added) throw invalid("There is no document with this name")
+      return added
+    },
     async setGuidance(name, guidance) {
       if (!(await store.setGuidance(name, guidance))) throw invalid("There is no document with this name")
       return (await store.documents(name))[0]!
     },
-    documents: () => store.documents(),
+    documents: name => store.documents(name),
     async versionText(key) {
       const text = await store.versionText(key)
       if (text === null) throw invalid("There is no such document version")
@@ -307,18 +335,32 @@ export function createSources(ports: SourcesPorts): Sources {
       )
       return { operationId, beliefs, findings: findings ? await findings.citing(refs) : null }
     },
+    admittedBy,
+    async history(limit) {
+      const settled = await store.settled(limit)
+      return Promise.all(
+        settled.map(async delivery => ({
+          ...delivery,
+          beliefs: delivery.state === DeliveryState.Admitted ? await admittedBy(delivery.operationId!) : [],
+        })),
+      )
+    },
+    historyCount: () => store.countSettled(),
     retry: async key => store.retryDelivery(deliveryIdOf(key), clock.now()),
 
     async pendingMaintenance() {
       const waiting = await store.unmaintained()
-      return Promise.all(waiting.map(async entry => ({ ...entry, beliefs: createdBy(await commitOf(entry.operationId)) })))
+      return Promise.all(waiting.map(async entry => ({ ...entry, beliefs: await admittedBy(entry.operationId) })))
     },
     acknowledge: key => store.acknowledge(key, clock.now()),
 
+    isHalted: () => worker.isHalted(),
     async poll() {
       hire()
-      await watchStorage(() => collector.collectDue())
-      hire()
+      collecting ??= watchStorage(() => collector.collectDue()).finally(() => {
+        collecting = null
+        hire()
+      })
     },
     async drain() {
       const settled = { admitted: 0, empty: 0, failed: 0 }
@@ -329,6 +371,7 @@ export function createSources(ports: SourcesPorts): Sources {
     },
     async stop() {
       stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
+      await collecting
       await Promise.all(workers)
     },
   }

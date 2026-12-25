@@ -1601,6 +1601,7 @@ Response:
       }
     }
   ],
+  "replacedBy": null,
   "replaces": [],
   "premises": [],
   "sources": [
@@ -1803,7 +1804,7 @@ Response:
 
 ### GET /api/judgments
 
-Recorded judgments, the last first. Operation `listJudgments`.
+Recorded judgments, the last first. `none` has neither a finding nor an `aligned` Seed. Operation `listJudgments`.
 
 Query: `outcome` (finding, aligned, none), `limit` = 50, `offset` = 0.
 
@@ -1917,10 +1918,6 @@ Response:
       "outputs": [
         {
           "type": "inferred",
-          "position": {
-            "resultIndex": 0,
-            "outputIndex": 0
-          },
           "belief": {
             "ref": {
               "belief_id": "belief-gap",
@@ -1953,10 +1950,6 @@ Response:
         },
         {
           "type": "review",
-          "position": {
-            "resultIndex": 0,
-            "outputIndex": 1
-          },
           "ticketId": "ticket-1",
           "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
           "classification": "difference",
@@ -2072,7 +2065,99 @@ Response:
       ]
     }
   ],
-  "recordedBy": "run-7"
+  "recordedBy": "run-7",
+  "beliefs": [
+    {
+      "ref": {
+        "belief_id": "belief-gateway",
+        "revision": 1
+      },
+      "belief": {
+        "ref": {
+          "belief_id": "belief-gateway",
+          "revision": 1
+        },
+        "displayId": "B-KX4GV",
+        "kind": "observed",
+        "state": "active",
+        "subject": "Web gateway",
+        "aspect": "Upload limit",
+        "claim": "The web gateway refuses request bodies above 20 MB.",
+        "scope": "acme/gateway main at 9f1c2d3",
+        "confidence": "high",
+        "recordedAt": "2026-12-20T09:11:00.000Z",
+        "origins": [
+          "https://github.com/acme/gateway/pull/412"
+        ]
+      }
+    },
+    {
+      "ref": {
+        "belief_id": "belief-rule",
+        "revision": 1
+      },
+      "belief": {
+        "ref": {
+          "belief_id": "belief-rule",
+          "revision": 1
+        },
+        "displayId": "B-4AT09",
+        "kind": "asserted",
+        "state": "active",
+        "subject": "Upload size",
+        "aspect": "Limit",
+        "claim": "Every client accepts uploads of up to 50 MB.",
+        "scope": "All clients",
+        "confidence": "high",
+        "recordedAt": "2026-12-20T09:01:00.000Z",
+        "origins": [
+          "document:upload-rules.md"
+        ]
+      }
+    },
+    {
+      "ref": {
+        "belief_id": "belief-gap",
+        "revision": 1
+      },
+      "belief": {
+        "ref": {
+          "belief_id": "belief-gap",
+          "revision": 1
+        },
+        "displayId": "B-JDXYX",
+        "kind": "inferred",
+        "state": "active",
+        "subject": "Upload size",
+        "aspect": "Limit in the web client",
+        "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
+        "scope": "Web client",
+        "confidence": "high",
+        "recordedAt": "2026-12-20T09:14:00.000Z",
+        "origins": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "ref": {
+        "source_id": "source-upload-rules-1",
+        "locator": "L3"
+      },
+      "displayId": "S-YQ5AI",
+      "source": {
+        "id": "source-upload-rules-1",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "captured_at": "2026-12-20T09:00:00.000Z",
+        "origin": {
+          "location": "document:upload-rules.md",
+          "version": "1"
+        },
+        "coverage": "The whole text of the document."
+      }
+    }
+  ]
 }
 ```
 
@@ -2267,8 +2352,8 @@ Response:
       },
       "operationId": "investigate-7-1",
       "resultIndex": 0,
-      "outputIndex": null,
       "ticketId": null,
+      "headline": "The mobile gateway accepts request bodies of up to 50 MB.",
       "judgmentDisplayId": "J-OZZNY",
       "recordedAt": "2026-12-20T09:50:00.000Z",
       "assessment": "aligned"
@@ -2372,7 +2457,7 @@ Response:
       "intake": null
     },
     {
-      "id": "intake:acme/gateway#412",
+      "id": "intake:pull-request/acme/gateway/412",
       "type": "intake",
       "at": "2026-12-20T09:11:00.000Z",
       "actor": {
@@ -2412,7 +2497,7 @@ Response:
 
 ### GET /api/search
 
-Keywords in findings, Beliefs, judgments and Topics. All words have to occur. Operation `search`.
+Keywords in findings, Beliefs, judgments and Topics. All words have to occur. `kind` empties the other lists and keeps their totals. Operation `search`.
 
 Query: `q`, `kind` (finding, belief, judgment, topic), `limit` = 5.
 
@@ -2705,6 +2790,7 @@ Response:
       },
       "collectFrom": "2026-12-20T09:00:00.000Z",
       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+      "isSyncing": false,
       "nextSyncAt": "2026-12-20T09:15:00.000Z",
       "pausedUntil": null,
       "failure": null,
@@ -2749,6 +2835,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2783,6 +2870,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2825,6 +2913,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": null,
   "pausedUntil": null,
   "failure": null,
@@ -2865,6 +2954,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2905,6 +2995,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2947,6 +3038,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -3000,7 +3092,8 @@ Response:
         "failure": null,
         "settledAt": "2026-12-20T09:11:00.000Z",
         "canRetry": false
-      }
+      },
+      "beliefCount": 1
     }
   ],
   "total": 1,
@@ -3035,7 +3128,8 @@ Response:
       "failure": null,
       "settledAt": "2026-12-20T09:11:00.000Z",
       "canRetry": false
-    }
+    },
+    "beliefCount": 1
   },
   "admitted": {
     "operationId": "pull-acme-gateway-412",
@@ -3101,7 +3195,8 @@ Response:
     "failure": null,
     "settledAt": null,
     "canRetry": false
-  }
+  },
+  "beliefCount": 0
 }
 ```
 
@@ -3139,6 +3234,7 @@ Response:
             "settledAt": "2026-12-20T09:01:00.000Z",
             "canRetry": false
           },
+          "beliefCount": 1,
           "maintenance": null
         }
       ]
@@ -3224,6 +3320,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3262,6 +3359,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3308,6 +3406,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": "pending"
     }
   ]
@@ -3356,6 +3455,7 @@ Response:
         "settledAt": null,
         "canRetry": false
       },
+      "beliefCount": 0,
       "maintenance": null
     },
     {
@@ -3374,6 +3474,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3408,6 +3509,7 @@ Response:
       "settledAt": "2026-12-20T09:01:00.000Z",
       "canRetry": false
     },
+    "beliefCount": 1,
     "maintenance": null
   },
   "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
@@ -3477,6 +3579,7 @@ Response:
     "settledAt": "2026-12-20T09:01:00.000Z",
     "canRetry": false
   },
+  "beliefCount": 1,
   "maintenance": null
 }
 ```

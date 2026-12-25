@@ -59,7 +59,9 @@ export const RepositoryView = z.strictObject({
   access: z.strictObject({ status: z.enum(["unknown", "authorized", "denied", "not_found"]), checkedAt: Timestamp.nullable() }),
   collectFrom: Timestamp,
   lastSyncedAt: Timestamp.nullable(),
-  // Null while it is disabled.
+  // Whether GitHub is being read for it right now.
+  isSyncing: z.boolean(),
+  // Null while it is disabled or being synced.
   nextSyncAt: Timestamp.nullable(),
   // Nothing is read before, for example because a rate limit is used up.
   pausedUntil: Timestamp.nullable(),
@@ -87,6 +89,8 @@ export const PullRequestView = z.strictObject({
   mergedAt: Timestamp,
   foundAt: Timestamp,
   processing: IntakeProcessing,
+  // How many Beliefs its admission created, whatever became of them. Zero while nothing was admitted.
+  beliefCount: Count,
 })
 export type PullRequestView = z.infer<typeof PullRequestView>
 
@@ -112,6 +116,8 @@ export const DocumentVersionView = z.strictObject({
   coverage: Text,
   addedAt: Timestamp,
   processing: IntakeProcessing,
+  // How many Beliefs its admission created, whatever became of them. Zero while nothing was admitted.
+  beliefCount: Count,
   // For a guidance document: whether Dream has checked older Beliefs against this version. Null if none was asked for.
   maintenance: z.enum(["pending", "done"]).nullable(),
 })
