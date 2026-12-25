@@ -198,7 +198,7 @@ describe("a question that an open Ticket may already ask", () => {
   })
   const related = () => [ticket("ticket-disk", "Is there enough space for 60 days?"), ticket("ticket-period", "Was the period of 60 days approved?")]
   const compares = (overrides: object = {}) => ({
-    output: { asks: "Whether 60 days are meant", closest: "T2", left_open: null, verdict: "repeated", why: "Both ask whether 60 days are meant.", ...overrides },
+    output: { asks: "Whether 60 days are meant", closest: "T2", full_answer: "Whether 60 days are meant, who decided it, and what has to be corrected", left_open: null, verdict: "repeated", why: "Both ask whether 60 days are meant.", ...overrides },
   })
   const comparedIn = (run: Awaited<ReturnType<typeof harness.review>>) => outcomeOf(run).input.compared
 

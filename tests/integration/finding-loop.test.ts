@@ -89,7 +89,7 @@ function review(messages: ModelMessage[]): object {
 function compare(messages: ModelMessage[]): object {
   const [open, own] = String(messages[0]!.content).split("New question:")
   const isSame = [WEB_RULE, MOBILE_DEFAULT].some(claim => [open, own].every(text => text!.includes(questionAbout(claim))))
-  return { asks: "Whether the statement still holds", closest: "T1", left_open: null, verdict: isSame ? "repeated" : "distinct", why: "Both ask whether the same statement still holds." }
+  return { asks: "Whether the statement still holds", closest: "T1", full_answer: "Whether the statement still holds, and why", left_open: null, verdict: isSame ? "repeated" : "distinct", why: "Both ask whether the same statement still holds." }
 }
 
 // Whether the Skeptic finds what the Investigator finds.

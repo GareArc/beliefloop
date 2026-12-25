@@ -22,6 +22,11 @@
     "consent-again": { "repeats": "consent", "publish": false },
     "cost": { "repeats": null, "publish": true },
     "cost-again": { "repeats": "cost", "publish": false },
-    "button": { "repeats": null, "publish": false }
+    "button": { "repeats": null, "publish": false },
+    "north-threshold": { "repeats": null, "publish": true },
+    "north-threshold-mistake": { "repeats": "north-threshold", "publish": false },
+    "north-samples": { "repeats": null, "publish": true },
+    "north-samples-tested": { "repeats": "north-samples", "publish": false },
+    "south-threshold": { "repeats": null, "publish": true }
   }
 }

@@ -1,5 +1,5 @@
 {
-  "about": "DEVELOPMENT MATERIAL. Invented records and questions, written by a person. In each scenario the questions are reviewed one after another, as Runtime does with questions that share evidence. `uploads` has the topics of the development scenario, which the comparison was tuned on. The wording changed once more after the first runs of `doors`. `mail` was written after that change and before its own first run. In `comment` a remark would settle a question that the confirmed conclusion of the same discussion leaves open.",
+  "about": "DEVELOPMENT MATERIAL. Invented records and questions, written by a person. In each scenario the questions are reviewed one after another, as Runtime does with questions that share evidence. `uploads` has the topics of the development scenario, which the comparison was tuned on. The wording changed once more after the first runs of `doors`. `mail` was written after that change and before its own first run. `freezers` was written together with the wording that asks for a full answer, before its first run. In `comment` a remark would settle a question that the confirmed conclusion of the same discussion leaves open.",
   "scenarios": [
     {
       "id": "uploads",
@@ -142,6 +142,41 @@
         { "name": "cost", "about": "weekly-send", "evidence": ["weekly-send", "recipients", "quota"], "question": "May the newsletter go out weekly, although that exceeds the quota of the mail provider and costs extra every month?", "reason": "About 12,000 mails a month exceed the 5,000 that the contract covers.", "argument": "3,000 recipients times four weeks is more than the quota." },
         { "name": "cost-again", "about": "quota", "evidence": ["quota", "weekly-send", "recipients"], "question": "Is it accepted that the weekly newsletter goes far beyond the 5,000 mails of the contract and costs extra?", "reason": "The extra mails appear on the bill.", "argument": "The contract covers 5,000 mails and the weekly newsletter needs about 12,000." },
         { "name": "button", "about": "form-default", "evidence": ["form-default", "recipients"], "question": "Which colour does the sign-up form use for its button?", "reason": "The record does not say.", "argument": "The form was changed." }
+      ]
+    },
+    {
+      "id": "freezers",
+      "records": [
+        {
+          "id": "lab-handbook",
+          "location": "lab-handbook.md",
+          "beliefs": [
+            { "name": "alarm-rule", "kind": "asserted", "subject": "Sample freezers", "aspect": "Alarm threshold", "claim": "The alarm of a sample freezer must go off as soon as it is warmer than -70 °C.", "scope": "All sample freezers of the laboratory, as stated in the handbook." },
+            { "name": "alarm-reason", "kind": "asserted", "subject": "Sample freezers", "aspect": "Reason of the alarm threshold", "claim": "The threshold is -70 °C because the tissue samples were tested for storage only up to that temperature.", "scope": "The tissue samples of the laboratory, as stated in the handbook." }
+          ]
+        },
+        {
+          "id": "freezer-north",
+          "location": "freezers/north.yaml",
+          "beliefs": [
+            { "name": "north-60", "kind": "observed", "subject": "Freezer north", "aspect": "Alarm threshold", "claim": "The alarm of freezer north now goes off above -60 °C instead of -70 °C.", "scope": "freezers/north.yaml as merged." },
+            { "name": "north-tissue", "kind": "observed", "subject": "Freezer north", "aspect": "Content", "claim": "Freezer north holds tissue samples.", "scope": "freezers/north.yaml as merged." }
+          ]
+        },
+        {
+          "id": "freezer-south",
+          "location": "freezers/south.yaml",
+          "beliefs": [
+            { "name": "south-60", "kind": "observed", "subject": "Freezer south", "aspect": "Alarm threshold", "claim": "The alarm of freezer south now goes off above -60 °C instead of -70 °C.", "scope": "freezers/south.yaml as merged." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "north-threshold", "about": "north-60", "evidence": ["north-60", "alarm-rule"], "question": "Does the alarm threshold of -60 °C for freezer north replace the -70 °C of the handbook?", "reason": "The setting and the handbook name different values. The answer decides on which one people rely.", "argument": "The setting is -60 °C and the handbook demands -70 °C." },
+        { "name": "north-threshold-mistake", "about": "alarm-rule", "evidence": ["alarm-rule", "north-60"], "question": "Was the alarm of freezer north moved to -60 °C by mistake, or was that an intended change, and has the handbook been revised for it?", "reason": "I found no decision about it. Either the setting or the handbook has to be corrected.", "argument": "The handbook allows no exception for freezer north." },
+        { "name": "north-samples", "about": "alarm-reason", "evidence": ["alarm-reason", "north-60", "north-tissue"], "question": "Do the tissue samples in freezer north stay usable if it warms up to -60 °C before the alarm goes off?", "reason": "They were tested only up to -70 °C. If they spoil, nobody notices in time.", "argument": "The reason for the threshold is the test of the samples, and the alarm now leaves room above it." },
+        { "name": "north-samples-tested", "about": "north-60", "evidence": ["north-60", "alarm-reason", "north-tissue"], "question": "Were the tissue samples of freezer north tested for storage at -60 °C, also over several days, or is the setting meant to do without such a test?", "reason": "The handbook knows only tests up to -70 °C.", "argument": "The documented tests end at -70 °C, and freezer north may now reach -60 °C without an alarm." },
+        { "name": "south-threshold", "about": "south-60", "evidence": ["south-60", "alarm-rule"], "question": "Is the alarm threshold of -60 °C for freezer south intended, although the handbook demands -70 °C?", "reason": "One of the two has to be corrected, and I found no exception for freezer south.", "argument": "The setting is -60 °C and the handbook demands -70 °C." }
       ]
     }
   ]

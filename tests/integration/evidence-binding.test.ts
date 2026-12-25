@@ -63,7 +63,7 @@ const vendor = Bun.serve({
         : /You look for conflicts/.test(system)
           ? nothing()
           : /Decide whether the new question only repeats/.test(system)
-            ? { asks: "Whether it is intended", closest: null, left_open: null, verdict: "distinct", why: "Another product" }
+            ? { asks: "Whether it is intended", closest: null, full_answer: null, left_open: null, verdict: "distinct", why: "Another product" }
             : /You make the last check/.test(system)
               ? review(rest)
               : { beliefs: text.includes(CONCLUSIONS.scoped.text) ? TWO_DEFAULTS : [] }
