@@ -84,6 +84,27 @@ test("a Topic becomes public with its second published finding, under the ID tha
   expect(await app.interaction.get(first.id)).toMatchObject({ value: { ticket: first } })
 })
 
+test("findings and the global search show a Topic from the moment it is active", async () => {
+  const finding = await createFinding(app.database)
+  const first = await publish(finding, NOTIFIED, uploads, scanning)
+  const [topicId, pendingId] = first.tags as [string, string]
+  const topicsOfFirst = async () => (await call(`/api/tickets/${first.id}`)).body.finding.topics
+  const filed = async (query: string) => (await call(`/api/findings?${query}`)).body
+  const searched = async () => (await call("/api/search?q=large")).body.topics
+
+  expect(await topicsOfFirst()).toEqual([])
+  expect(await searched()).toEqual({ items: [], total: 0 })
+  expect(await filed(`topic=${topicId}`)).toEqual(await filed("topic=topic-unknown"))
+  expect(await filed("untagged=true")).toMatchObject({ total: 1 })
+
+  await publish(finding, ON_THE_BOARD, uploads)
+  expect(await topicsOfFirst()).toEqual([{ id: topicId, name: "Upload limits" }])
+  expect(await searched()).toMatchObject({ items: [{ id: topicId, findings: 2 }], total: 1 })
+  expect(await filed(`topic=${topicId}`)).toMatchObject({ total: 2 })
+  expect(await filed(`topic=${pendingId}`)).toMatchObject({ items: [], total: 0 })
+  expect(await filed("untagged=true")).toMatchObject({ total: 0 })
+})
+
 test("a resolved finding and a retired Belief still count", async () => {
   const finding = await createFinding(app.database)
   const first = await publish(finding, NOTIFIED, uploads)
@@ -166,7 +187,7 @@ test("pins and unread findings are personal, order the list and outlast a restar
   await publish(one, ON_THE_BOARD, uploads, scanning)
   await publish(two, NOTIFIED, uploads)
   const [uploadsId, scanningId] = read.tags as [string, string]
-  await app.interaction.setRead(read.id, "robin", true)
+  await app.interaction.setRead([read.id], "robin", true)
 
   expect(await pin(scanningId, true)).toMatchObject({ status: 200, body: { id: scanningId, isPinned: true } })
   expect(await pin(scanningId, true)).toMatchObject({ status: 200, body: { isPinned: true } })

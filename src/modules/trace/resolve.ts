@@ -15,12 +15,14 @@ import {
   resolutionSignal,
   type Review,
   type ReviewDesk,
+  type SeedResult,
   SeedStatus,
   type Source,
   type SourceRef,
   type Ticket,
   type TicketReader,
   type TicketRecord,
+  TRACE_EVENT_DATA,
   type TraceEvent,
   TraceEventName,
   type TraceRef,
@@ -55,8 +57,29 @@ function asks({ operationId, results }: JudgmentRecord, { operationId: asked, ou
 }
 
 // What a resolution led to in the first place: the Beliefs of its admission.
-const admittedBy = ({ intake }: TicketRecord): BeliefRef[] =>
+export const admittedBy = ({ intake }: TicketRecord): BeliefRef[] =>
   intake?.admission?.status === AdmissionStatus.Admitted ? intake.admission.commit.changes.map(({ after }) => after) : []
+
+// Each place where one recorded judgment adopted one of these exact Beliefs. The exact Belief in a recorded Basis is the
+// only proof of a reuse. `published` are the Tickets of the judgment.
+export function reusesIn({ runId, sequence, data }: TraceEvent, refs: BeliefRef[], published: TicketRecord[]): TraceReuse[] {
+  const judgment = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
+  const { operationId, results } = judgment
+  const adopting = (basis: Basis, resultIndex: number, outputIndex: number | null): TraceReuse[] => {
+    const isHere = ({ ticket: { candidate } }: TicketRecord) =>
+      candidate.output.resultIndex === resultIndex && candidate.output.outputIndex === outputIndex
+    const ticketId = published.find(isHere)?.ticket.id ?? null
+    return refs
+      .filter(ref => basis.premise_refs.some(premise => beliefKey(premise) === beliefKey(ref)))
+      .map(belief => ({ belief, judgment: { runId, sequence }, operationId, resultIndex, outputIndex, ticketId }))
+  }
+  return results.flatMap((result, resultIndex) => [
+    ...(result.status === SeedStatus.Covered && result.basis ? adopting(result.basis, resultIndex, null) : []),
+    ...[...result.outputs.keys()].flatMap(outputIndex =>
+      adopting(evidenceOf(judgment, { resultIndex, outputIndex }).basis, resultIndex, outputIndex),
+    ),
+  ])
+}
 
 const eventKey = ({ runId, sequence }: TraceRef) => `${runId} ${sequence}`
 
@@ -253,40 +276,27 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     visitOutput(asking, output)
   }
 
-  // The exact Belief in the Basis of a recorded judgment is the only proof of a reuse.
   async function visitReuse(ticketId: Id): Promise<void> {
     const source = findings.get(ticketId)
     const refs = source ? admittedBy(source) : []
     for (const event of await store.findJudgmentsNaming([...new Set(refs.map(({ belief_id }) => belief_id))])) {
       const [judgment] = dataOf([event], TraceEventName.JudgmentRecorded)
-      const { runId, sequence } = event
-      const published = await ticketsOf(judgment!.operationId)
-      const add = (basis: Basis, resultIndex: number, outputIndex: number | null) => {
-        const used = refs.filter(ref => basis.premise_refs.some(premise => beliefKey(premise) === beliefKey(ref)))
-        const ticket = published.find(
-          ({ ticket: { candidate } }) => candidate.output.resultIndex === resultIndex && candidate.output.outputIndex === outputIndex,
-        )
-        const { operationId } = judgment!
-        for (const belief of used) {
-          reuse.push({ belief, judgment: { runId, sequence }, operationId, resultIndex, outputIndex, ticketId: ticket?.ticket.id ?? null })
-        }
-        return used.length > 0
-      }
-      for (const [resultIndex, result] of judgment!.results.entries()) {
-        if (result.status === SeedStatus.Covered && result.basis && add(result.basis, resultIndex, null)) {
-          visitEvent({ runId, sequence })
-          visitBelief(result.seed)
-          visitBasis(result.basis)
-          result.reads?.forEach(visitEvent)
-        }
-        for (const outputIndex of result.outputs.keys()) {
-          const position = { resultIndex, outputIndex }
-          if (!add(evidenceOf(judgment!, position).basis, resultIndex, outputIndex)) continue
-          visitEvent({ runId, sequence })
-          visitOutput(judgment!, position)
-        }
+      for (const found of reusesIn(event, refs, await ticketsOf(judgment!.operationId))) {
+        reuse.push(found)
+        visitEvent(found.judgment)
+        const { resultIndex, outputIndex } = found
+        if (outputIndex === null) visitDecision(judgment!.results[resultIndex]!)
+        else visitOutput(judgment!, { resultIndex, outputIndex })
       }
     }
+  }
+
+  // The Seed of a result, and what a decision without outputs rests on.
+  function visitDecision(result: SeedResult): void {
+    visitBelief(result.seed)
+    if (result.status !== SeedStatus.Covered) return
+    if (result.basis) visitBasis(result.basis)
+    result.reads?.forEach(visitEvent)
   }
 
   function visitOutput(judgment: Judgment, position: OutputPosition): void {
@@ -305,9 +315,7 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     const recorded = await eventsOf(operationId)
     for (const judgment of dataOf(recorded, TraceEventName.JudgmentRecorded)) {
       for (const [resultIndex, result] of judgment.results.entries()) {
-        visitBelief(result.seed)
-        if (result.status === SeedStatus.Covered && result.basis) visitBasis(result.basis)
-        if (result.status === SeedStatus.Covered) result.reads?.forEach(visitEvent)
+        visitDecision(result)
         for (const outputIndex of result.outputs.keys()) visitOutput(judgment, { resultIndex, outputIndex })
       }
     }

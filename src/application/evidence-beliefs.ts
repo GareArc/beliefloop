@@ -1,0 +1,193 @@
+import { type Belief, type BeliefRef, beliefKey, type CanonicalReader, parseLocator, ReadStatus, type SourceRef } from "../../contracts"
+import {
+  ApiError,
+  ApiErrorCode,
+  type BeliefDetail,
+  type BeliefSummary,
+  type CitedBelief,
+  type CitedSource,
+  displayId,
+  DisplayKind,
+  type EVIDENCE_OPERATIONS,
+  type Handlers,
+  type Origin,
+  type SourceFragment,
+} from "../../contracts/http"
+import type { BeliefCatalog, CommitLog } from "../modules/cognitive-core"
+import type { Interaction } from "../modules/interaction"
+import { admittedBy } from "../modules/trace"
+import type { FindingViews } from "./findings"
+
+// How every service shows Beliefs and captures.
+export type BeliefViews = {
+  // The heads that a list holds, in its order.
+  summaries(heads: Belief[]): Promise<BeliefSummary[]>
+  // Exact references, each once, with the words of that revision and the present state of the Belief.
+  cited(refs: BeliefRef[]): Promise<CitedBelief[]>
+  sources(refs: SourceRef[]): Promise<CitedSource[]>
+}
+
+export const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
+const sourceKey = ({ source_id, locator }: SourceRef) => `${source_id} ${locator ?? ""}`
+const distinct = <T>(items: T[], keyOf: (item: T) => string): T[] => [...new Map(items.map(item => [keyOf(item), item])).values()]
+
+export function createBeliefViews(catalog: Pick<BeliefCatalog, "headsOf" | "exactly" | "sourcesOf">): BeliefViews {
+  async function sourcesOf(refs: SourceRef[]) {
+    const found = await catalog.sourcesOf([...new Set(refs.map(({ source_id }) => source_id))])
+    return new Map(found.map(source => [source.id, source]))
+  }
+
+  // `words` and `head` are of the same Belief.
+  async function show(shown: { words: Belief; head: Belief }[]): Promise<BeliefSummary[]> {
+    const sources = await sourcesOf(shown.flatMap(({ words }) => words.basis.source_refs))
+    return shown.map(({ words, head }) => ({
+      ref: refOf(head),
+      displayId: displayId(DisplayKind.Belief, head.id),
+      kind: words.kind,
+      state: head.state,
+      subject: words.subject,
+      aspect: words.aspect,
+      claim: words.claim,
+      scope: words.scope,
+      confidence: words.confidence,
+      recordedAt: head.recorded_at,
+      origins: [...new Set(words.basis.source_refs.flatMap(({ source_id }) => sources.get(source_id)?.origin.location ?? []))],
+    }))
+  }
+
+  return {
+    summaries: heads => show(heads.map(head => ({ words: head, head }))),
+
+    async cited(refs) {
+      const named = distinct(refs, beliefKey)
+      const [exact, heads] = await Promise.all([catalog.exactly(named), catalog.headsOf([...new Set(named.map(({ belief_id }) => belief_id))])])
+      const headOf = new Map(heads.map(head => [head.id, head]))
+      const found = exact.flatMap(words => {
+        const head = headOf.get(words.id)
+        return head ? [{ words, head }] : []
+      })
+      const shown = await show(found)
+      const byKey = new Map(found.map(({ words }, index) => [beliefKey(refOf(words)), shown[index]!]))
+      return named.map(ref => ({ ref, belief: byKey.get(beliefKey(ref)) ?? null }))
+    },
+
+    async sources(refs) {
+      const named = distinct(refs, sourceKey)
+      const sources = await sourcesOf(named)
+      return named.map(ref => ({ ref, displayId: displayId(DisplayKind.Source, ref.source_id), source: sources.get(ref.source_id) ?? null }))
+    },
+  }
+}
+
+export type KnowledgePorts = {
+  canonical: Pick<CanonicalReader, "readSource">
+  catalog: BeliefCatalog
+  log: Pick<CommitLog, "findCommitOf">
+  interaction: Pick<Interaction, "findByOperations">
+  findings: Pick<FindingViews, "citing">
+  views: BeliefViews
+}
+
+// What one fragment may hold. A cited range is never cut in the middle of a line.
+const FRAGMENT = { lines: 400, characters: 200_000 } as const
+
+const missing = (what: string) => new ApiError(ApiErrorCode.NotFound, `There is no such ${what}`)
+
+type Operations = "listBeliefs" | "getBelief" | "getSource" | "getSourceFragment"
+
+export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<typeof EVIDENCE_OPERATIONS>, Operations> {
+  const { canonical, catalog, log, interaction, findings, views } = ports
+
+  // The answer of a person is admitted under an operation of its own, whose cause is the judgment that asked. Of the
+  // Tickets of that judgment it is the one whose resolution led to this revision.
+  async function originOf(belief: Belief): Promise<Origin | null> {
+    const ref = refOf(belief)
+    const found = await log.findCommitOf(ref)
+    if (found.status !== ReadStatus.Ok) return null
+    const { operation_id, actor, causes } = found.value
+    const records = causes.length === 0 ? [] : await interaction.findByOperations(causes)
+    const resolved = records.find(record => admittedBy(record).some(admitted => beliefKey(admitted) === beliefKey(ref)))
+    return { operationId: operation_id, actor, at: belief.recorded_at, ticketId: resolved?.ticket.id ?? null }
+  }
+
+  // The whole capture as its lines, exactly as they were captured. Null if it is no text. Only a line feed ends a line,
+  // so a carriage return stays, and nothing after the last line feed is not a line.
+  async function linesOf(sourceId: string) {
+    const read = await canonical.readSource({ source_id: sourceId })
+    if (read.status !== ReadStatus.Ok) throw missing("source")
+    const { source, bytes } = read.value
+    if (!source.media_type.startsWith("text/")) return { source, lines: null }
+    const lines = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes).split("\n")
+    if (lines.at(-1) === "") lines.pop()
+    return { source, lines }
+  }
+
+  return {
+    async listBeliefs({ query }) {
+      const { beliefs, total, counts } = await catalog.list(query)
+      return { items: await views.summaries(beliefs), total, limit: query.limit, offset: query.offset, counts }
+    },
+
+    async getBelief({ params: { beliefKey: ref }, viewerId }): Promise<BeliefDetail> {
+      const revisions = await catalog.revisionsOf(ref.belief_id)
+      const belief = revisions.find(({ revision }) => revision === ref.revision)
+      const head = revisions.at(-1)
+      if (!belief || !head) throw missing("Belief")
+      const [origins, replacement, replaced, premises, sources, citing, about] = await Promise.all([
+        Promise.all(revisions.map(originOf)),
+        catalog.headsOf(head.replaced_by ? [head.replaced_by.belief_id] : []),
+        catalog.replacedBy(head.id),
+        views.cited(belief.basis.premise_refs),
+        views.sources(belief.basis.source_refs),
+        catalog.citing(head.id),
+        findings.citing({ beliefs: revisions.map(refOf) }, viewerId),
+      ])
+      return {
+        belief,
+        displayId: displayId(DisplayKind.Belief, head.id),
+        isCurrent: belief.revision === head.revision,
+        head: refOf(head),
+        revisions: revisions.map((revision, index) => ({ belief: revision, origin: origins[index]! })),
+        replacedBy: (await views.summaries(replacement))[0] ?? null,
+        replaces: await views.summaries(replaced),
+        premises,
+        sources,
+        citedBy: await views.summaries(citing),
+        findings: about,
+      }
+    },
+
+    async getSource({ params: { sourceId }, viewerId }) {
+      const { source, lines } = await linesOf(sourceId)
+      const [citations, about] = await Promise.all([catalog.citationsOf(sourceId), findings.citing({ sourceIds: [sourceId] }, viewerId)])
+      const beliefs = await views.summaries(citations.map(({ belief }) => belief))
+      return {
+        source,
+        displayId: displayId(DisplayKind.Source, sourceId),
+        lineCount: lines && lines.length,
+        citedBy: citations.map(({ ref }, index) => ({ ref, belief: beliefs[index]! })),
+        findings: about,
+      }
+    },
+
+    async getSourceFragment({ params: { sourceId }, query: { locator, context } }): Promise<SourceFragment> {
+      const { source, lines } = await linesOf(sourceId)
+      if (!lines) throw new ApiError(ApiErrorCode.Unsupported, `A capture of type ${source.media_type} has no lines`)
+      const cited = locator === undefined ? null : parseLocator(locator)
+      if (cited && cited.end > lines.length) throw missing("line in this source")
+      const first = cited ? Math.max(1, cited.start - context) : 1
+      const last = cited ? Math.min(lines.length, cited.end + context) : lines.length
+      const shown: SourceFragment["lines"] = []
+      let characters = 0
+      for (let number = first; number <= last && shown.length < FRAGMENT.lines; number++) {
+        const text = lines[number - 1]!
+        characters += text.length
+        // One line is always shown, however long it is.
+        if (characters > FRAGMENT.characters && shown.length > 0) break
+        shown.push({ number, text, isCited: cited !== null && cited.start <= number && number <= cited.end })
+      }
+      const isComplete = shown.length === last - first + 1
+      return { ref: { source_id: sourceId, ...(locator && { locator }) }, source, lineCount: lines.length, lines: shown, isComplete }
+    },
+  }
+}

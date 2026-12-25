@@ -69,6 +69,14 @@ export class AccessRefused extends OperationError {
   }
 }
 
+export class NameTaken extends OperationError {
+  override name = "NameTaken"
+
+  constructor() {
+    super(OperationErrorCode.InvalidInput, "A document with this name and other content exists. Add a version to it instead.")
+  }
+}
+
 export const DeliveryState = { Pending: "pending", Admitted: "admitted", Empty: "empty", Failed: "failed" } as const
 export type DeliveryState = ValueOf<typeof DeliveryState>
 
@@ -82,7 +90,12 @@ export type Processing = {
   // How the last attempt failed. A pending one that failed before is tried again.
   failure: OperationFailure | null
   settledAt: Timestamp | null
+  // Whether an attempt has it now. It stays set until the lease runs out if the process of that attempt died.
+  isRunning: boolean
 }
+
+// Every filter narrows the history of one repository, and one that is left out does nothing.
+export type PullRequestQuery = { state?: DeliveryState; number?: number; limit?: number; offset?: number }
 
 export type PullRequestSubject = { type: "pull_request"; repository: string; number: number; headRevision: string }
 export type DocumentSubject = {
@@ -148,6 +161,9 @@ export type Repository = {
   access: { status: AccessStatus; checkedAt: Timestamp | null }
   collectFrom: Timestamp
   lastSyncedAt: Timestamp | null
+  // Whether a collection has it now. Like `isRunning`, it outlasts a process that died until the lease runs out.
+  isCollecting: boolean
+  // While it is collected, when the lease of that collection runs out.
   nextSyncAt: Timestamp
   pausedUntil: Timestamp | null
   // Why the last collection ended early.
@@ -165,6 +181,15 @@ export type CollectedPullRequest = {
   mergedAt: Timestamp
   foundAt: Timestamp
   processing: Processing
+}
+
+// The present result of one delivery that is over. Trying it again takes it back until it settles anew under the same ID.
+export type SettledDelivery = {
+  id: Id
+  settledAt: Timestamp
+  state: Exclude<DeliveryState, typeof DeliveryState.Pending>
+  operationId: Id | null
+  subject: { repository: string; number: number; title: string } | VersionKey
 }
 
 export const DocumentFormat = { Markdown: "markdown", Text: "text" } as const
@@ -221,7 +246,7 @@ export interface IntakeStore {
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
   pause(repository: string, pause: { until: Date; access?: AccessStatus; failure: OperationFailure; now: Date }): Promise<void>
   repositories(): Promise<Repository[]>
-  pullRequests(repository: string): Promise<CollectedPullRequest[]>
+  pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
 
   // Claims one enabled repository whose collection is due.
   claimCollection(times: { now: Date; leaseEnd: Date }): Promise<ClaimedCollection | null>
@@ -248,6 +273,9 @@ export interface IntakeStore {
   // Tries a failed or waiting delivery again now, with a new set of attempts. False if there is nothing to retry.
   retryDelivery(id: Id, now: Date): Promise<boolean>
   countPending(): Promise<number>
+  // The last settled first. Those of the same moment stand in descending order of their ID.
+  settled(limit: number): Promise<SettledDelivery[]>
+  countSettled(): Promise<number>
 
   // Null if the name is taken.
   createDocument(name: string, guidance: boolean, content: DocumentContent, now: Date): Promise<AddedVersion | null>
@@ -258,7 +286,8 @@ export interface IntakeStore {
   versionText(key: VersionKey): Promise<string | null>
   // Admitted versions of present guidance documents that nobody acknowledged, the oldest first.
   unmaintained(): Promise<(VersionKey & { operationId: Id })[]>
-  // False if it is not one of `unmaintained`.
+  // Does not ask for the present guidance setting, because the check may have run before a person changed it. False if
+  // there is no such admitted version or it was acknowledged before.
   acknowledge(key: VersionKey, now: Date): Promise<boolean>
 }
 
