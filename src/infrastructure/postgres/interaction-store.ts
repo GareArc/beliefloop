@@ -7,6 +7,7 @@ import {
   isCurrent,
   PublicationStatus,
   ReadStatus,
+  ReviewDelivery,
   type Ticket,
   type TicketRecord,
 } from "../../../contracts"
@@ -111,6 +112,19 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .orderBy(asc(tickets.publishedAt), asc(tickets.id)),
       )
       return rows.map(({ id }) => id)
+    },
+
+    async tagged(tagIds, personId) {
+      if (tagIds?.length === 0) return []
+      const wanted = sql.join((tagIds ?? []).map(id => sql`${id}::text`), sql`, `)
+      const carries = tagIds ? sql`${tickets.tags} ?| array[${wanted}]` : sql`jsonb_array_length(${tickets.tags}) > 0`
+      const rows = await translated(() => readFindings(personId).where(carries))
+      return rows.map(({ ticket: { id, tags, target, basis, delivery }, isRead }) => ({
+        id,
+        tags,
+        adopted: [target, ...basis.premise_refs],
+        isUnreadPriority: delivery === ReviewDelivery.Notify && isRead === false,
+      }))
     },
 
     async setRead(ticketId, personId, isRead) {

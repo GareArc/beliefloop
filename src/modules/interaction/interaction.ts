@@ -31,7 +31,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
-import type { FindingPage, FindingQuery, Handoff, InteractionStore, StoredFinding } from "./ports"
+import type { FindingPage, FindingQuery, Handoff, InteractionStore, StoredFinding, TaggedFinding } from "./ports"
 
 export type InteractionPorts = {
   store: InteractionStore
@@ -78,6 +78,9 @@ export type Interaction = TicketPublisher &
     list(filter?: FindingFilter): Promise<FindingPage>
     // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
     citing(beliefs: BeliefRef[]): Promise<Id[]>
+    // For the topic catalog: the Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a
+    // person none is unread.
+    tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
     // One Ticket with its discussion, its resolution, the state of its processing and what became of the cited Beliefs.
     inspect(ticketId: Id, personId?: Id): Promise<ReadOutcome<FindingDetail>>
     // Personal. Changes neither the finding nor cognition. False if there is no such Ticket.
@@ -231,6 +234,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
 
     list: async (filter = {}) => store.list(parse(FindingFilter, filter)),
     citing: beliefs => store.citing(beliefs),
+    tagged: (tagIds, personId) => store.tagged(tagIds, personId),
 
     async inspect(ticketId, personId) {
       const found = await store.find(ticketId, personId)
