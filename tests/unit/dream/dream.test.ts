@@ -99,6 +99,14 @@ test("a new version of a document retires the rule that it states anew, and the 
   expect(await beliefOf({ ...older, revision: 2 })).toMatchObject({ claim: OLD, scope: "All uploads", state: "retired", replaced_by: newer })
 })
 
+test("the older rule is shown even if many conclusions about it rank higher", async () => {
+  const { older, newer, infer, maintain, stateOf } = await twoVersions({ claim: "Large files are refused", aspect: "Threshold" })
+  for (let index = 0; index < 12; index++) await infer(`gap-${index}`, [older, newer], { subject: "Uploads", aspect: "Size", claim: `${NEW}, conclusion ${index}`, scope: "All uploads" })
+  const { outcome } = await maintain(newer, [retiring("Large files are refused", NEW)], { trigger: "guidance" })
+  expect(outcome).toMatchObject({ result: "retired" })
+  expect(await stateOf(older)).toBe("retired")
+})
+
 test("doubt changes nothing, and a check without anything to compare asks no model", async () => {
   const { older, newer, maintain, stateOf } = await twoVersions()
   expect((await maintain(newer, [nothing])).outcome).toEqual({ result: "unchanged", reason: "Simulated", operationId: null, retired: [], created: [] })
