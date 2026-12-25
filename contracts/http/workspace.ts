@@ -3,7 +3,7 @@ import { ActorRef } from "../actor"
 import { Belief, BeliefRef } from "../cognition/belief"
 import { SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
-import { Classification, OutputPosition, ReviewDelivery } from "../judgment"
+import { Classification, ReviewDelivery } from "../judgment"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { DiscussionTurn } from "../ticket"
 import { HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation"
@@ -152,8 +152,9 @@ export type ResolutionView = z.infer<typeof ResolutionView>
 export const TicketDetail = z.strictObject({
   finding: FindingSummary,
   reason: Text,
-  // Where the question was asked. `GET /api/judgments/:operationId` shows the analysis.
-  judgment: z.strictObject({ operationId: Id, displayId: Text, output: OutputPosition }),
+  // Where the question was asked. `GET /api/judgments/:operationId` shows the analysis. The position of the output is left
+  // out, because a gap before it would say that another question was withheld.
+  judgment: z.strictObject({ operationId: Id, displayId: Text }),
   // What was adopted when it was published. It never changes.
   target: BeliefRef,
   premises: z.array(BeliefRef),
