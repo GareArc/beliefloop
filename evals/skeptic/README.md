@@ -1,6 +1,6 @@
 # Skeptic evaluation
 
-**Development material.** Seven small invented cases that anybody may read and tune against. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
+**Development material.** Twenty-one small invented cases that anybody may read and tune against. The last fourteen came with the rule that a demonstrated difference can justify a question: six that should be asked and eight that should not. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
 
 It compares two policies on the same frozen cognition and the same judgments:
 
@@ -35,7 +35,20 @@ One run takes one case on a database of its own, which it drops. The Investigato
 - `dispositions`: for prepared candidates the expected decision and verdict, for found ones only the decision.
 - `usage`: calls and tokens per role, model and purpose. `known` adds up what was reported, and `unknownCalls` counts the calls that reported nothing. The local embedding model never reports tokens.
 
-**Limits.** No model extracted the records. The Belief Space holds fewer than 20 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
+**Limits.** No model extracted the records. The Belief Space holds about 30 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
+
+**Results of the change that lets a difference justify a question.** Every run is listed. The wording was corrected twice because of these cases, so they are no longer blind for it.
+
+| Run | Cases × repetitions | Expected finding published | Something published in vain | Reviews that decided otherwise than expected |
+|---|---|---|---|---|
+| Before the change | 4 × 1 | 1 of 3 | 0 of 1 | 2: both differences between variants were called unsupported |
+| 1 | 9 × 2 | 8 of 8 | 0 of 10 | 0 |
+| 2 | 10 × 1 | 3 of 3 | 1 of 7: `immaterial-variant` | 3, all of that case. Since then a difference needs a consequence that can be named |
+| 3 | 4 × 2 | 4 of 4 | 0 of 4 | 0 |
+| 4 | 10 × 1 | 6 of 6 | 0 of 4 | 1: an equal question about `strained-dependency` was suppressed. Corrected afterwards |
+| 5 | 3 × 2 | 4 of 4 | 0 of 2 | 1: one of two questions about `outgrown-assumption` was suppressed |
+
+The proposing roles do not find everything each time: in runs 1, 3 and 4 one of the two missed a finding that the other one raised. The final wording ran only in run 5.
 
 ## Questions that repeat each other
 

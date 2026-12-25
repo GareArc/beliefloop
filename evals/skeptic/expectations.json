@@ -7,6 +7,20 @@
     "valid-exception": { "publish": false, "focal": "refund-job", "against": ["second-approval"], "decision": "suppress", "verdicts": ["explained"] },
     "missing-evidence": { "publish": false, "focal": "four-workers", "against": [], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
     "later-fix": { "publish": false, "focal": "backup-3-days", "against": ["backup-rule"], "decision": "suppress", "verdicts": ["outdated"] },
-    "nothing-to-do": { "publish": false, "focal": "wiki-bold", "against": [], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] }
+    "nothing-to-do": { "publish": false, "focal": "wiki-bold", "against": [], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "variant-defaults": { "publish": true, "focal": "school-extends", "against": ["website-lapses"], "decision": "approve", "verdicts": ["stands"] },
+    "strained-dependency": { "publish": true, "focal": "batch-400", "against": ["printer-batch"], "decision": "approve", "verdicts": ["stands"] },
+    "unexplained-implementations": { "publish": true, "focal": "nightly-import-skips", "against": ["desk-import-stops"], "decision": "approve", "verdicts": ["stands"] },
+    "scoped-assertion": { "publish": true, "focal": "donor-page", "against": ["donors-anonymous"], "decision": "approve", "verdicts": ["stands"] },
+    "unrelated-operations": { "publish": false, "focal": "cover-cache", "against": ["print-jobs"], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "explained-variant": { "publish": false, "focal": "children-2-minutes", "against": ["kiosk-10-minutes"], "decision": "suppress", "verdicts": ["explained"] },
+    "no-deployment-record": { "publish": false, "focal": "scan-compression", "against": [], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "no-test-record": { "publish": false, "focal": "list-sorted", "against": [], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "concluded-difference": { "publish": false, "focal": "bookmobile-60-items", "against": ["branch-30-items"], "decision": "suppress", "verdicts": ["explained"] },
+    "same-word-other-operation": { "publish": false, "focal": "newsletter-retries", "against": ["payment-no-retry"], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "immaterial-variant": { "publish": false, "focal": "kids-dates", "against": ["reader-dates"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "shown-price": { "publish": true, "focal": "website-price", "against": ["kiosk-price"], "decision": "approve", "verdicts": ["stands"] },
+    "other-colour": { "publish": false, "focal": "stocktaking-headings", "against": ["desk-headings"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "outgrown-assumption": { "publish": true, "focal": "film-seats-150", "against": ["film-server-40"], "decision": "approve", "verdicts": ["stands"] }
   }
 }

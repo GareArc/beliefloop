@@ -512,7 +512,7 @@ For the [integration sprint](mvp-sprint.md), M7 supplies up to ten open Tickets 
 
 **Dispositions.** `Disposition` in [ticket.ts](../contracts/ticket.ts) records approval, suppression or a recheck against the original candidate, as the event `disposition.recorded` in the run of the review. The judgment stays as it was. The recorder accepts it only from a Skeptic and only for a recorded question. An approval must have opened again everything that the candidate rests on, and must have searched with an answer. `recheck` means that the check was incomplete, and it publishes nothing. The recorder does not look for two dispositions of one candidate, and an approval says nothing about a premise that is retired after its reads: both belong to publication.
 
-**Implementation.** One harness serves three roles. A `Role` in [prompts.ts](../src/modules/investigation/prompts.ts) says who acts, what it is told and what it is asked for. Session, evidence ledger, tools, retrieval, pacing and repair are those of the [Investigator](#investigator), whose words and behavior did not change.
+**Implementation.** One harness serves three roles. A `Role` in [prompts.ts](../src/modules/investigation/prompts.ts) says who acts, what it is told and what it is asked for. Session, evidence ledger, tools, retrieval, pacing and repair are those of the [Investigator](#investigator).
 
 - *Conflict investigation.* `createSkeptic({ read, gateway })` is an `Investigator` for a run whose actor is a Skeptic. Any other actor is refused before the first read. The model also sees when each Belief was recorded, so that it can tell an old observation from a conflict. Code sets the delivery to `board`, adds the Belief in question to the evidence, and sends back an output without two distinct Observed or Asserted premises or an inference without its question.
 - *Final review.* `createCandidateReviewer({ read, gateway })` first does what needs no judgment. It opens again the premises, the source fragments and the target of the candidate, each with its current head, and what older conclusions among them rest on. Then it searches in the words of the question, by subject and aspect, and with the queries of a plan that looks for a later change, an exception, an intended difference or an answer. After that the model may explore with the tools and gives one verdict.
@@ -521,12 +521,14 @@ For the [integration sprint](mvp-sprint.md), M7 supplies up to ten open Tickets 
 
 | Verdict of the model | Decision | What code requires |
 |---|---|---|
-| `stands` | approve | A link that current records show: a departure from a rule, a contradiction or a dependency with a record for each side, or one record with two readings. A missing explanation is none |
+| `stands` | approve | A link that current records show: a departure from a rule, a contradiction, a dependency or a difference between comparable variants, with a record for each side, or one record with two readings. A missing explanation is none |
 | `explained` | suppress | A current Observed or Asserted Belief or a source fragment that explains the case |
 | `outdated` | suppress | The same, and it is not part of the candidate's own evidence |
 | `unsupported`, `not_actionable` | suppress | The records that show it |
 | `incomplete` | recheck | – |
 | `repeated`, from the comparison | suppress | An open Ticket that Runtime supplied, and nothing left open by it |
+
+**What can raise a question.** The Investigator, the Skeptic and the final review are told the same: a departure from a rule, a contradiction, something that relies on what changed, such as a documented limit that the change exceeds, or variants that behave differently in the same operation in a way that matters. A difference needs no rule that wants the variants equal, and without such a rule it is never called a violation. Code requires an observed or asserted record or a source of its own for each side of a difference. The model judges whether the variants are comparable and whether the difference matters. That no approval, explanation, test or deployment was found raises nothing.
 
 Whether a link or an explanation really covers the case is the judgment of the model. An approval adopts all evidence of the candidate and beyond it only current records, because publication refuses a retired one. The basis or reason holds the short rationale and what could not be established. `investigation.review` in the trace names the candidate, its judgment, the proposer where a commit names one, the reviewer, the verdict, the link, how the check ended and what became of each record. The answer has no field for a new question, and a review records no judgment, so there is nothing that could be reviewed in turn.
 
