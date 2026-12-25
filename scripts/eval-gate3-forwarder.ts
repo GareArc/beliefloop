@@ -25,6 +25,8 @@ export type Forwarder = {
   // The same models.yaml, with every remote profile pointing here.
   modelConfigFor(state: string): string
   calls: ForwardedCall[]
+  // Calls that the vendor has not answered yet. What they use is unknown if the run ends now.
+  underWay(): number
   // The first refusal that no retry can mend. From then on nothing reaches the vendor any more.
   refusal(): Refusal | null
   stop(): Promise<void>
@@ -54,12 +56,18 @@ export function startForwarder(modelsYaml: string): Forwarder {
   const answers = new Map<string, Promise<Answer>[]>()
   const asked = new Map<string, number>()
   let refusal: Refusal | null = null
+  let underWay = 0
 
   async function ask(url: string, request: Request, body: string, signal?: AbortSignal): Promise<Answer> {
     const headers = { "content-type": "application/json", authorization: request.headers.get("authorization") ?? "" }
-    const response = await fetch(url, { method: request.method, headers, body, signal, redirect: "manual" })
-    const kept = KEPT_HEADERS.flatMap(name => (response.headers.has(name) ? [[name, response.headers.get(name)!]] : []))
-    return { status: response.status, body: await response.text(), headers: Object.fromEntries(kept) }
+    underWay += 1
+    try {
+      const response = await fetch(url, { method: request.method, headers, body, signal, redirect: "manual" })
+      const kept = KEPT_HEADERS.flatMap(name => (response.headers.has(name) ? [[name, response.headers.get(name)!]] : []))
+      return { status: response.status, body: await response.text(), headers: Object.fromEntries(kept) }
+    } finally {
+      underWay -= 1
+    }
   }
 
   // The failed answers are not kept: a state that comes later would wait for an outage that is over.
@@ -127,6 +135,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
       return JSON.stringify({ ...file, profiles: { ...file.profiles, ...pointed }, roles: { ...file.roles, [ActorKind.Provider]: extraction } })
     },
     calls,
+    underWay: () => underWay,
     refusal: () => refusal,
     stop: () => server.stop(true),
   }

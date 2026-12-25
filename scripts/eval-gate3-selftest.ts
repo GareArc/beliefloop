@@ -168,6 +168,7 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
   const settings = settingsFor(QUIET_MS)
   const plan: Plan = {
     group: "development",
+    evidence: "SIMULATED",
     isLocked: false,
     sha: "selftest",
     isClean: false,
