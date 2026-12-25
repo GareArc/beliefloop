@@ -131,7 +131,7 @@ test("every role that proposes or reviews is told what can raise a question, and
   const reviewed = await harness.review(await harness.candidateOf(proposed.record), [plan(), verdict("unsupported", () => ["S1"])])
   for (const { requests } of [proposed, sought, reviewed]) {
     expect(requests[1]!.instructions).toContain("variants that behave differently in the same operation")
-    expect(requests[1]!.instructions).toContain("a documented limit that the change exceeds or strains")
+    expect(requests[1]!.instructions).toContain("a documented limit or capacity that the change exceeds or strains")
     expect(requests[1]!.instructions).toContain('supports only "I did not find X in this investigation"')
   }
   for (const { requests } of [proposed, sought]) expect(requests[1]!.instructions).toContain("A difference is not a defect unless a record that governs this case says so")
