@@ -5,6 +5,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { type Belief, type BeliefRef, type ModelMessage, ReadStatus, TraceEventName } from "../../contracts"
+import { MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
@@ -52,6 +53,8 @@ function extract(prompt: string): object[] {
   ]
 }
 
+// Whether the answers call it a priority.
+let isUrgent = false
 const questionAbout = (claim: string) => `Is this no longer meant to hold: ${claim}`
 
 // SIMULATED judgment: it asks about a change that departs from a statement it was shown, and otherwise nothing.
@@ -59,7 +62,7 @@ function investigate(messages: ModelMessage[]): object {
   const shown = recordsIn(messages)
   const against = (seed: string, claim: string) => {
     const evidence = [seed, keyOf(messages, claim)]
-    const asked = ask({ question: questionAbout(claim) })
+    const asked = ask({ question: questionAbout(claim), delivery: isUrgent ? "notify" : "board" })
     return seedAnswer(seed, { comparison: "different", rationale: "The change departs from it", evidence, questions: [{ about: seed, evidence, ...asked }] })
   }
   const seedsShown = new Map(shown.filter(({ key }) => /^S\d+$/.test(key)).map(({ key, claim }) => [key as string, claim as string]))
@@ -125,6 +128,7 @@ afterEach(async () => {
   ends = []
   asked.length = 0
   skepticAsks = false
+  isUrgent = false
 })
 
 // Real time, moved ahead by hand. So real timers and polls work, and no test waits for a window.
@@ -276,6 +280,52 @@ test("two roles that find the same conflict lead to one Ticket, and the record o
   const { reader } = app.investigations
   expect(JSON.stringify(await app.interaction.inspect(ticket.id))).not.toContain(repeated.operationId)
   expect(JSON.stringify(await reader.resolve({ ticketId: ticket.id }))).not.toContain(repeated.operationId)
+})
+
+test("a priority question reaches the inbox although the board already asks the same, and is itself asked once", async () => {
+  isUrgent = true
+  skepticAsks = true
+  const { app, windowEnds } = await findOne()
+  expect(await drained(app)).toMatchObject({ waitingCandidates: 2 })
+  // The question of the Skeptic, which only ever goes to the board, is due first.
+  await app.database.db.update(candidates).set({ quietUntil: new Date(0).toISOString() }).where(sql`${candidates.operationId} like 'challenge-%'`)
+  windowEnds()
+  await drained(app)
+  const published = (await app.interaction.list()).findings.map(({ ticket: { proposer, delivery } }) => [proposer.kind, delivery])
+  expect(published.sort()).toEqual([["investigator", "notify"], ["skeptic", "board"]])
+  expect((await app.interaction.count({ delivery: "notify" })).total).toBe(1)
+  expect(callsOf("compare")).toBe(0)
+})
+
+// The answer of the workspace to one member, over HTTP.
+async function read<T>({ api }: Application, path: string, member: string): Promise<T> {
+  const response = await api.request(path, { headers: { [MEMBER_HEADER]: member } })
+  expect([path, response.status]).toEqual([path, 200])
+  return (await response.json()) as T
+}
+type Listed = { items: { id: string; delivery: string; isRead: boolean }[]; total: number }
+
+test("a question that the Investigator calls a priority reaches the inbox of each member with its evidence", async () => {
+  isUrgent = true
+  const { app, windowEnds } = await findOne()
+  await drained(app)
+  // Nobody is told about it before its review.
+  expect((await read<Listed>(app, "/api/findings?delivery=notify", "alex")).total).toBe(0)
+  windowEnds()
+  await drained(app)
+
+  const inbox = (member: string) => read<Listed>(app, "/api/findings?delivery=notify&unread=true", member)
+  const { items } = await inbox("alex")
+  expect(items).toEqual([expect.objectContaining({ delivery: "notify", isRead: false })])
+  const [{ id }] = items as [Listed["items"][number]]
+  const trace = await read<{ nodes: { sources: { source_id: string; locator?: string }[] }[]; missing: unknown[] }>(app, `/api/tickets/${id}/trace`, "alex")
+  const fragments = trace.nodes.flatMap(({ sources }) => sources)
+  const lines = await Promise.all(fragments.map(({ source_id, locator }) => read<{ lines: { text: string; isCited: boolean }[] }>(app, `/api/sources/${source_id}/fragment?locator=${locator}`, "alex")))
+  expect(lines.flatMap(fragment => fragment.lines.filter(({ isCited }) => isCited).map(({ text }) => text)).sort()).toEqual(["+max_attachment_mb: 50", WEB_RULE])
+  expect(trace.missing).toEqual([])
+
+  await app.interaction.setRead([id], "alex", true)
+  expect([(await inbox("alex")).total, (await inbox("robin")).total]).toEqual([0, 1])
 })
 
 test("scenario 2: a fix that arrives in the quiet window suppresses the question, although both premises are Active", async () => {

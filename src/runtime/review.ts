@@ -15,11 +15,14 @@ import {
   type OpenTicketReader,
   OperationError,
   OperationErrorCode,
+  outputsOf,
+  OutputType,
   type ProjectionMonitor,
   PublicationStatus,
   ReadStatus,
   type RecordedDisposition,
   type RecordedJudgment,
+  ReviewDelivery,
   type RunBudget,
   type Ticket,
   type TicketPublisher,
@@ -92,11 +95,14 @@ export function createReview(ports: ReviewPorts) {
 
   // The open Tickets that may already ask the same: they share a Belief with the candidate, or a premise of a conclusion
   // that it rests on. Sharing evidence only selects what to compare. Every candidate that was due before this one and
-  // shares a dependency has its outcome by now, see `independentOf`.
-  async function findRelated(dependencies: BeliefRef[]): Promise<Ticket[]> {
+  // shares a dependency has its outcome by now, see `independentOf`. A Ticket keeps the delivery with which it was
+  // published, so one on the board does not stand for a priority question: as its repetition the question would reach
+  // nobody's inbox.
+  async function findRelated(isPriority: boolean, dependencies: BeliefRef[]): Promise<Ticket[]> {
     const reads = await Promise.all(dependencies.map(ref => ports.beliefs.get(ref)))
     const beneath = reads.flatMap(read => (read.status === ReadStatus.Ok ? read.value.belief.basis.premise_refs : []))
-    return ports.tickets.findOpen(uniqueRefs([...dependencies, ...beneath]), MAX_RELATED)
+    const open = await ports.tickets.findOpen(uniqueRefs([...dependencies, ...beneath]), MAX_RELATED)
+    return isPriority ? open.filter(ticket => ticket.delivery === ReviewDelivery.Notify) : open
   }
 
   async function decide({ candidate }: ReviewRound, records: Awaited<ReturnType<typeof recordsOf>>, dependencies: BeliefRef[], context: ExecutionContext) {
@@ -108,7 +114,10 @@ export function createReview(ports: ReviewPorts) {
     )
     context.signal.throwIfAborted()
     const own = forRole(context)
-    const related = await findRelated(dependencies)
+    const isPriority = outputsOf(records.recorded.record, OutputType.Review).some(
+      ({ position, output }) => isSame({ ...candidate, output: position }, candidate) && output.intent.delivery === ReviewDelivery.Notify,
+    )
+    const related = await findRelated(isPriority, dependencies)
     await ports.reviewer.review(structuredClone({ candidate, ...records, related }), { ...own, trace: reviewingOnly(context.trace, related) })
     const decision = await findDisposition(context, candidate)
     if (decision) return decision
