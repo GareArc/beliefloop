@@ -34,6 +34,8 @@ bun run demo:walk           # in a second terminal: plays and checks the whole s
 bun run demo:replay
 ```
 
-It serves `replay.json` in this folder, the rows of one finished real run, from a throwaway copy that goes when the server stops. The session has the mode `replay` and names the date and the build. Nothing is computed: no model, no key, no collection and no dispatch. You can read, comment and resolve in the copy. A new conclusion or document stays pending there, because nothing would read it.
+It serves `replay.json.gz` in this folder, the rows of one finished real run, from a throwaway copy that goes when the server stops. The session has the mode `replay` and names the date and the build. Nothing is computed: no model, no key, no collection and no dispatch. You can read, comment and resolve in the copy. A new conclusion or document stays pending there, because nothing would read it.
 
-`demo:capture` writes that file from a finished demo. It leaves out what models were sent and answered and the drafts of extraction. It refuses a database that holds anything but the invented scenario, or that contains something that looks like a key or an address.
+`demo:walk --verify evals/demo/walk.json` checks the replay by the IDs of that run.
+
+`demo:capture` writes both files after a walk without a failed check. Of the recorded calls it keeps what was searched, opened and waited for, and leaves out what models were sent and answered and every other intermediate result. Questions that were not published stay in the file, because the replay hides them in the same way as the live workspace. It refuses a database that holds anything but the invented scenario, or that contains something that looks like a key or an address.
