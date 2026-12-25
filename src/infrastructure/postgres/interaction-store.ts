@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, exists, isNull, lte, not, or, type SQL, sql } from "drizzle-orm"
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, not, or, type SQL, sql } from "drizzle-orm"
 import {
   AdmissionStatus,
   type BeliefRef,
+  Classification,
   type DiscussionTurn,
   type Id,
   isCurrent,
@@ -11,7 +12,7 @@ import {
   type Ticket,
   type TicketRecord,
 } from "../../../contracts"
-import type { InteractionStore, Processing } from "../../modules/interaction"
+import { type Finding, type FindingFilters, FindingOrder, type InteractionStore, type Processing } from "../../modules/interaction"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
@@ -21,6 +22,13 @@ import type { Queries } from "./transaction"
 type TicketRow = typeof tickets.$inferSelect
 type ResolutionRow = typeof ticketResolutions.$inferSelect
 
+// The ID breaks a tie, so that pages neither repeat nor lose a row.
+const SORTING: Record<FindingOrder, SQL[]> = {
+  [FindingOrder.Newest]: [desc(tickets.publishedAt), desc(tickets.id)],
+  [FindingOrder.Oldest]: [asc(tickets.publishedAt), asc(tickets.id)],
+  [FindingOrder.LastResolved]: [sql`(${ticketResolutions.snapshot} ->> 'resolvedAt')::timestamptz desc nulls last`, desc(tickets.id)],
+}
+
 export function createInteractionStore({ db, transaction }: Pick<Database, "db" | "transaction">): InteractionStore {
   const resolutionOf = db.select().from(ticketResolutions).where(eq(ticketResolutions.ticketId, tickets.id))
   const receiptOf = (personId: Id) =>
@@ -29,12 +37,42 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       .from(ticketReceipts)
       .where(and(eq(ticketReceipts.ticketId, tickets.id), eq(ticketReceipts.personId, personId)))
 
-  const readFindings = (personId?: Id) =>
+  const turnsWith = (personId: Id) => {
+    const isSpeaker = sql`${ticketTurns.turn} -> 'speaker' ->> 'id' = ${personId}`
+    const isMentioned = sql`${ticketTurns.turn} -> 'mentions' @> ${asJson([{ id: personId }])}`
+    return db.select().from(ticketTurns).where(and(eq(ticketTurns.ticketId, tickets.id), or(isSpeaker, isMentioned)))
+  }
+  const resolutionBy = (personId: Id) =>
     db
+      .select()
+      .from(ticketResolutions)
+      .where(and(eq(ticketResolutions.ticketId, tickets.id), sql`${ticketResolutions.snapshot} -> 'resolver' ->> 'id' = ${personId}`))
+
+  // The one place that says what a filter means, so that a page, its total and the counts cannot disagree.
+  function matching({ ids, personId, unread, delivery, classification, resolved, text = "", tag, noneOf, participant, from, to }: FindingFilters) {
+    const having = (wanted: boolean, condition: SQL) => (wanted ? condition : not(condition))
+    return and(
+      ids && inArray(tickets.id, ids),
+      delivery && eq(tickets.delivery, delivery),
+      classification && eq(tickets.classification, classification),
+      resolved === undefined ? undefined : having(resolved, exists(resolutionOf)),
+      unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
+      ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
+      tag ? sql`${tickets.tags} @> ${asJson([tag])}` : undefined,
+      noneOf && sql`not exists (select from jsonb_array_elements(${tickets.tags}) as tag where ${asJson(noneOf)} @> tag)`,
+      participant ? or(exists(turnsWith(participant)), exists(resolutionBy(participant))) : undefined,
+      from ? gte(tickets.publishedAt, from) : undefined,
+      to ? lt(tickets.publishedAt, to) : undefined,
+    )
+  }
+
+  const readFindings = (personId?: Id, queries: Queries = db) =>
+    queries
       .select({
         ticket: tickets,
         resolution: ticketResolutions,
         isRead: personId === undefined ? sql<null>`null` : sql<boolean>`${exists(receiptOf(personId))}`,
+        comments: sql<number>`(select count(*)::int from ${ticketTurns} where ${eq(ticketTurns.ticketId, tickets.id)})`,
       })
       .from(tickets)
       .leftJoin(ticketResolutions, eq(ticketResolutions.ticketId, tickets.id))
@@ -72,43 +110,68 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       if (!row) return null
       const discussion = row.resolution?.snapshot.discussion ?? (await translated(() => readTurns(db, ticketId)))
       const processing = row.resolution && toProcessing(row.resolution)
-      return { ...toRecord(row.ticket, row.resolution), isRead: row.isRead, discussion, processing }
+      return { ...toFinding(row), discussion, processing }
     },
 
-    async findByOperation(operationId) {
+    async findByOperations(operationIds) {
       const rows = await translated(() =>
         readFindings()
-          .where(eq(tickets.operationId, operationId))
-          .orderBy(asc(tickets.resultIndex), asc(tickets.outputIndex)),
+          .where(inArray(tickets.operationId, operationIds))
+          .orderBy(asc(tickets.operationId), asc(tickets.resultIndex), asc(tickets.outputIndex)),
       )
       return rows.map(row => toRecord(row.ticket, row.resolution))
     },
 
-    async list({ personId, unread, delivery, classification, resolved, text, limit, offset }) {
-      const having = (wanted: boolean, condition: SQL) => (wanted ? condition : not(condition))
-      const matches = and(
-        delivery && eq(tickets.delivery, delivery),
-        classification && eq(tickets.classification, classification),
-        resolved === undefined ? undefined : having(resolved, exists(resolutionOf)),
-        unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
-        text === undefined ? undefined : or(contains(tickets.question, text), contains(tickets.reason, text)),
+    // Both reads see one snapshot, so that the total is that of the page also while a Ticket is being published.
+    list: ({ order, limit, offset, ...filters }) =>
+      transaction(async queries => {
+        await queries.execute(sql`set transaction isolation level repeatable read, read only`)
+        const matches = matching(filters)
+        const rows = await readFindings(filters.personId, queries)
+          .where(matches)
+          .orderBy(...SORTING[order])
+          .limit(limit)
+          .offset(offset)
+        return { findings: rows.map(toFinding), total: await queries.$count(tickets, matches) }
+      }),
+
+    async count(filters) {
+      const { personId } = filters
+      const isUnread = personId === undefined ? undefined : not(exists(receiptOf(personId)))
+      const isPriority = eq(tickets.delivery, ReviewDelivery.Notify)
+      const where = (...conditions: SQL[]) => sql<number>`(count(*) filter (where ${and(...conditions)}))::int`
+      const [counts] = await translated(() =>
+        db
+          .select({
+            total: sql<number>`count(*)::int`,
+            unread: isUnread ? where(isUnread) : sql<null>`null`,
+            priority: where(isPriority),
+            priorityUnread: isUnread ? where(isPriority, isUnread) : sql<null>`null`,
+            resolved: where(exists(resolutionOf)),
+            difference: where(eq(tickets.classification, Classification.Difference)),
+          })
+          .from(tickets)
+          .where(matching(filters)),
       )
-      const rows = await translated(() =>
-        readFindings(personId).where(matches).orderBy(desc(tickets.publishedAt), desc(tickets.id)).limit(limit).offset(offset),
-      )
-      const total = await translated(() => db.$count(tickets, matches))
-      return { findings: rows.map(row => ({ ...toRecord(row.ticket, row.resolution), isRead: row.isRead })), total }
+      return counts!
     },
 
-    async citing(beliefs) {
-      if (beliefs.length === 0) return []
-      const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-      const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
+    async citing(beliefs, sourceIds) {
+      if (beliefs.length + sourceIds.length === 0) return []
+      const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
+      const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
+      const isWantedBelief = sql`${asJson(beliefs)} @> jsonb_build_array(ref)`
+      const isWantedSource = sql`${asJson(sourceIds)} @> (ref -> 'source_id')`
       const rows = await translated(() =>
         db
           .select({ id: tickets.id })
           .from(tickets)
-          .where(sql`exists (select from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`)
+          .where(
+            or(
+              sql`exists (select from ${citedBeliefs} as ref where ${isWantedBelief})`,
+              sql`exists (select from ${citedSources} as ref where ${isWantedSource})`,
+            ),
+          )
           .orderBy(asc(tickets.publishedAt), asc(tickets.id)),
       )
       return rows.map(({ id }) => id)
@@ -127,16 +190,17 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       }))
     },
 
-    async setRead(ticketId, personId, isRead) {
-      const [found] = await translated(() => db.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)))
-      if (!found) return false
-      const receipt = and(eq(ticketReceipts.ticketId, ticketId), eq(ticketReceipts.personId, personId))
+    async setRead(ticketIds, personId, isRead) {
+      const rows = await translated(() => db.select({ id: tickets.id }).from(tickets).where(inArray(tickets.id, ticketIds)))
+      const found = rows.map(({ id }) => id)
+      if (found.length === 0) return []
+      const receipts = and(inArray(ticketReceipts.ticketId, found), eq(ticketReceipts.personId, personId))
       await translated<unknown>(() =>
         isRead
-          ? db.insert(ticketReceipts).values({ ticketId, personId }).onConflictDoNothing()
-          : db.delete(ticketReceipts).where(receipt),
+          ? db.insert(ticketReceipts).values(found.map(ticketId => ({ ticketId, personId }))).onConflictDoNothing()
+          : db.delete(ticketReceipts).where(receipts),
       )
-      return true
+      return found
     },
 
     discuss: (ticketId, work) =>
@@ -240,6 +304,10 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
   return rows.map(({ turn }) => turn)
 }
 
+const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
+
+const wordsOf = (text: string): string[] => text.split(/\s+/).filter(word => word !== "")
+
 // Not LIKE, so that no character of the text is a wildcard.
 const contains = (column: typeof tickets.question | typeof tickets.reason, text: string): SQL =>
   sql`strpos(lower(${column}), lower(${text}::text)) > 0`
@@ -249,6 +317,9 @@ const toRecord = (ticket: TicketRow, resolution: ResolutionRow | null): TicketRe
   resolution: resolution?.snapshot ?? null,
   intake: resolution && { ticketId: ticket.id, admission: resolution.admission },
 })
+
+type FindingRow = { ticket: TicketRow; resolution: ResolutionRow | null; isRead: boolean | null; comments: number }
+const toFinding = ({ ticket, resolution, isRead, comments }: FindingRow): Finding => ({ ...toRecord(ticket, resolution), isRead, comments })
 
 const toProcessing = ({ attempts, lastFailure, admission, claim, claimableAt }: ResolutionRow): Processing => ({
   attempts,
