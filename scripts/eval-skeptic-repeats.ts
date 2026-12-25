@@ -61,32 +61,34 @@ async function run() {
 }
 
 // Asks all questions of the scenario at once and finds nothing else. It calls no model.
-const asking = (own: Scenario, refs: Map<string, BeliefRef>, read: Parameters<typeof traceReads>[0]): Investigator => ({
-  async investigate(unit, context: ExecutionContext) {
-    const reads = traceReads(read, context)
-    const first = beliefKey([...refs.values()][0]!)
-    const results = await Promise.all(
-      unit.seeds.map(async seed => {
-        const questions = beliefKey(seed) === first ? own.questions : []
-        const outputs = await Promise.all(
-          questions.map(async ({ about, evidence, question, reason, argument }) => {
-            const premises = evidence.map(name => refs.get(name)!)
-            const opened = await Promise.all(premises.map(ref => reads.get(ref)))
-            return {
-              type: OutputType.Review,
-              classification: Classification.OpenQuestion,
-              intent: { target: { ref: refs.get(about)! }, question, reason, delivery: "board" as const },
-              basis: { source_refs: [], premise_refs: premises, reason: argument },
-              reads: opened.map(({ trace }) => trace),
-            }
-          }),
-        )
-        return { seed, status: "covered" as const, outputs }
-      }),
-    )
-    return (await context.trace.recordJudgment(unit, { results })).record
-  },
-})
+function asking(own: Scenario, refs: Map<string, BeliefRef>, read: Parameters<typeof traceReads>[0]): Investigator {
+  return {
+    async investigate(unit, context: ExecutionContext) {
+      const reads = traceReads(read, context)
+      const first = beliefKey([...refs.values()][0]!)
+      const results = await Promise.all(
+        unit.seeds.map(async seed => {
+          const questions = beliefKey(seed) === first ? own.questions : []
+          const outputs = await Promise.all(
+            questions.map(async ({ about, evidence, question, reason, argument }) => {
+              const premises = evidence.map(name => refs.get(name)!)
+              const opened = await Promise.all(premises.map(ref => reads.get(ref)))
+              return {
+                type: OutputType.Review,
+                classification: Classification.OpenQuestion,
+                intent: { target: { ref: refs.get(about)! }, question, reason, delivery: "board" as const },
+                basis: { source_refs: [], premise_refs: premises, reason: argument },
+                reads: opened.map(({ trace }) => trace),
+              }
+            }),
+          )
+          return { seed, status: "covered" as const, outputs }
+        }),
+      )
+      return (await context.trace.recordJudgment(unit, { results })).record
+    },
+  }
+}
 
 async function perform(own: Scenario, repeat: number): Promise<Stored> {
   const empty = await createEmptyDatabase()
