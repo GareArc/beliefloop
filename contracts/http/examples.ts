@@ -173,6 +173,7 @@ const repository = {
   access: { status: "authorized" as const, checkedAt: at(9) },
   collectFrom: at(0),
   lastSyncedAt: at(10),
+  isSyncing: false,
   nextSyncAt: at(15),
   pausedUntil: null,
   failure: null,
@@ -180,11 +181,11 @@ const repository = {
   backfill: null,
 }
 const repositoryPath = { owner: "acme", name: "gateway" }
-const pullRequest = { repository: "acme/gateway", number: 412, title: "Set a request limit in the gateway", url: "https://github.com/acme/gateway/pull/412", headRevision: "9f1c2d3", mergedAt: at(8), foundAt: at(10), processing: processed }
+const pullRequest = { repository: "acme/gateway", number: 412, title: "Set a request limit in the gateway", url: "https://github.com/acme/gateway/pull/412", headRevision: "9f1c2d3", mergedAt: at(8), foundAt: at(10), processing: processed, beliefCount: 1 }
 const linkedFindings = [{ ticketId: "ticket-1", displayId: openFinding.displayId, question, isResolved: false }]
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
 const content = { format: "markdown" as const, contentHash: ruleSource.content_hash, lines: 3, bytes: 61, coverage: ruleSource.coverage }
-const version = { ...content, document: "upload-rules.md", version: 1, addedAt: at(0), processing: { ...processed, settledAt: at(1) }, maintenance: null }
+const version = { ...content, document: "upload-rules.md", version: 1, addedAt: at(0), processing: { ...processed, settledAt: at(1) }, beliefCount: 1, maintenance: null }
 const document = { name: "upload-rules.md", guidance: false, addedAt: at(0), versions: [version] }
 
 const filters = { delivery: "notify" as const }
@@ -351,7 +352,7 @@ export const EXAMPLES: Examples = {
     params: { ...repositoryPath, number: 412 },
     response: { pullRequest, admitted: { operationId: "pull-acme-gateway-412", sources: [{ source_id: pullSource.id }], beliefs: [{ ref: refOf(observed), claim: observed.claim, kind: "observed", locators: ["L8-L9"], isActive: true }], linkedFindings } },
   },
-  retryPullRequest: { params: { ...repositoryPath, number: 412 }, body: {}, response: { ...pullRequest, processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false } } },
+  retryPullRequest: { params: { ...repositoryPath, number: 412 }, body: {}, response: { ...pullRequest, processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 } },
 
   listDocuments: { response: { documents: [document] } },
   previewDocument: { body: { name: "upload-rules.md", content: { text } }, response: { name: "upload-rules.md", ...content, text, omissions: [] } },
@@ -361,7 +362,7 @@ export const EXAMPLES: Examples = {
   addDocumentVersion: {
     params: { document: "upload-rules.md" },
     body: { content: { text: text.replace("50", "100") } },
-    response: { ...document, versions: [{ ...version, version: 2, contentHash: hash("d"), addedAt: at(40), processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false } }, version] },
+    response: { ...document, versions: [{ ...version, version: 2, contentHash: hash("d"), addedAt: at(40), processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 }, version] },
   },
   getDocumentVersion: {
     params: { document: "upload-rules.md", version: 1 },
