@@ -67,7 +67,7 @@ Seeds that the limit holds back are reported as waiting. A pull request that was
 
 # Results
 
-**The investigation is partial and open.** At 07:26:42 UTC on 2026-12-25 the model provider refused further calls because the account was out of credit (HTTP 402). Dispatch halted with that reason, the interrupted task went back to pending, and both waiting questions are kept. The run continues from its database. Until then no question was reviewed, nothing was published and no answer was given, so **publication, evidence of Tickets, reuse of an answer, Topics and Dream are not shown on real material.**
+**The investigation is partial. It is paused by the owner's budget, and it did not fail.** At 07:26:42 UTC on 2026-12-25 the model provider refused further calls because the account was out of credit (HTTP 402). Dispatch halted with that reason, the interrupted task went back to pending, and both waiting questions are kept. The account has credit again, but the owner limits what is spent, so the run waits in its database until the owner releases it. Until then no question was reviewed, nothing was published and no answer was given, so **publication, evidence of Tickets, reuse of an answer, Topics and Dream are not shown on real material.**
 
 ## 1. The intake of ten pull requests and the document
 

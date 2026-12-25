@@ -48,9 +48,16 @@ Every walk that was started on the integrated build is listed, whatever its resu
 |---|---|---|---|---|---|
 | 1 | `8f083a1`, `41eb898` | **Failed at *maintain***: 30 passed, 1 failed, 2 not observed ([record](runs/1-failed.json)) | 15 | 1,328,635, and 2 calls unknown | 7, 19 |
 | 2 | `437f515`, `84881f1` | **Aborted by the provider**, out of credit (HTTP 402), in *inspect*. All checks until then passed. Neither passed nor failed | 2 | 159,591, and 23 calls unknown | none |
+| 3 | `372d87d`, `84881f1` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](walk.json)). This is the captured run | 23 | 1,909,957 with the browser test and the restart, and 5 calls unknown | 11, 34 |
+
+**Run 3** retired the old limit of 20 MB with a link to the new rule. It observed no priority finding. Then, with the results in this order:
+
+- `bun run test:web` against its live server: 18 of 18 checks, one of them skipped because there was no priority finding.
+- `demo:walk --verify` after a restart: 6 of 6.
+- `demo:replay` without a key, and `--verify` against it: 6 of 6.
+
+It cost about 0.71 USD by the balance of the provider. Of its input 957,568 tokens were cached and 478,222 were not, and it wrote 474,167 tokens, of which 396,300 were reasoning. Published questions still repeat each other: several of the 11 ask about the approval of the same web limit.
 
 **Run 1** left the old limit of 20 MB active after the rule had changed to 50 MB. Both searches of Dream had found the old rule, at rank 14 and 15, but Dream showed the model only the first eight records, and those were inferences and answers about the same conflict. `84881f1` puts records of the same kind first. Not observed were a priority finding and a Topic with enough published findings.
 
-`bun run test:web` ran twice against the live server of run 1: 16 of 17 checks passed both times, one of them skipped because there was no priority finding. The failed check read the comment field before the page had cleared it. `6238929` lets the test wait, and it has not run against a live server since.
-
-**There is no `replay.json.gz` yet**, so `demo:replay` has nothing to serve. It is written after the first walk without a failed check.
+`bun run test:web` ran twice against the live server of run 1: 17 of 18 checks passed both times, one of them skipped because there was no priority finding. The failed check read the comment field before the page had cleared it. `6238929` lets the test wait.
