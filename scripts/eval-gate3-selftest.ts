@@ -8,7 +8,9 @@ import { SimulatedEmbedding } from "../tests/doubles/model"
 import { extracted } from "../tests/ingestion-harness"
 import { ask, keyOf, recordsIn, seedAnswer } from "../tests/investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../tests/simulated-services"
-import { startForwarder } from "./eval-gate3-forwarder"
+import { DEFAULT_SETTINGS } from "../src/composition"
+import { invalidIn } from "./eval-gate3-aborted"
+import { type Refusal, startForwarder } from "./eval-gate3-forwarder"
 import { replayState } from "./eval-gate3-replay"
 import { changedSettings, dropState, type Plan, runRepetition, settingsFor, type StateRecord, WORLDS } from "./eval-gate3-run"
 import { scoreRepetition } from "./eval-gate3-score"
@@ -126,12 +128,14 @@ function review(messages: ModelMessage[]): object {
   return { verdict: "stands", rationale: "The change departs from the rule", evidence: records, link: { kind: "departs_from_rule", records } }
 }
 
-function startVendor(texts: Record<string, string>, behaviour: Behaviour) {
+// `credit` is how many answers the account can pay for.
+function startVendor(texts: Record<string, string>, behaviour: Behaviour, credit = Number.POSITIVE_INFINITY) {
   const isSystem = ({ role }: { role: string }) => role === "system"
   return Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
+      if (credit-- <= 0) return Response.json({ error: { message: "Insufficient Balance" } }, { status: 402 })
       const { messages } = (await request.json()) as { messages: { role: string; content: string }[] }
       const system = messages.filter(isSystem).map(({ content }) => content).join("\n")
       const rest = messages.filter(message => !isSystem(message)) as ModelMessage[]
@@ -177,8 +181,8 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
   const prefix = `gate3_selftest_${crypto.randomUUID().slice(0, 8)}`
   const ran = new Map<Behaviour, { records: StateRecord[]; replays: Awaited<ReturnType<typeof replayState>>[] }>()
 
-  async function runWith(behaviour: Behaviour, index: number) {
-    const vendor = startVendor(texts, behaviour)
+  async function runWith(behaviour: Behaviour, index: number, credit?: number) {
+    const vendor = startVendor(texts, behaviour, credit)
     const modelsYaml = simulatedModels(vendor.url.href.replace(/\/$/, ""))
     const forwarder = startForwarder(modelsYaml)
     try {
@@ -187,7 +191,7 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
       const withoutKey = modelsYaml.replaceAll(SIMULATED_KEY, "GATE3_NO_KEY")
       for (const record of records) replays.push(await replayState(record, records.find(({ name }) => name === record.origin?.name) ?? null, inputs, settings, withoutKey, encoder.space))
       for (const { databases } of records) await dropState(databases.core)
-      return { records, replays }
+      return { records, replays, refusal: forwarder.refusal(), refused: forwarder.calls.filter(({ status }) => status === 402).length }
     } finally {
       await forwarder.stop()
       await vendor.stop(true)
@@ -196,7 +200,8 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
 
   const behaviours = [...new Set(CASES.map(({ behaviour }) => behaviour))]
   for (const [index, behaviour] of behaviours.entries()) ran.set(behaviour, await runWith(behaviour, index))
-  return CASES.map(({ name, behaviour, change = records => records, expected }) => {
+  const aborted = await runWith("follows the feedback", behaviours.length, CREDIT)
+  return [stopsAtRefusal(aborted, plan), ...CASES.map(({ name, behaviour, change = records => records, expected }) => {
     const { records, replays } = ran.get(behaviour)!
     const { group, states } = scoreRepetition(change(records), expectations, inputs.replies, replays)
     const failed = [["group", group] as const, ...states.map(({ name, checks }) => [name, checks] as const)].flatMap(([state, checks]) =>
@@ -205,5 +210,20 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
     for (const { name: check, detail } of failed) if (!expected.includes(check)) say(`${name}: ${check}: ${detail}`)
     const found = failed.map(({ name }) => name).sort()
     return { name, expected, found, passed: JSON.stringify(found) === JSON.stringify([...expected].sort()) }
-  })
+  })]
+}
+
+// Enough for one prepared state and not for the other one.
+const CREDIT = 12
+// One call for each run that can be under way when the first one is refused.
+const UNDER_WAY = 2 * DEFAULT_SETTINGS.concurrentRuns
+function stopsAtRefusal({ records, refusal, refused }: { records: StateRecord[]; refusal: Refusal | null; refused: number }, { branches }: Plan): SelftestResult {
+  const invalid = invalidIn(records, branches, true)
+  const found = [
+    ...(refusal ? [] : ["the runner saw no refusal"]),
+    ...(refused > UNDER_WAY ? [`${refused} calls were refused`] : []),
+    ...records.flatMap(({ name, steps }) => steps.filter(({ startedAt }) => refusal && startedAt > refusal.at).map(({ step }) => `${name} went on with ${step}`)),
+    ...branches.filter(({ name }) => !invalid.has(name)).map(({ name }) => `${name} counts as valid`),
+  ]
+  return { name: "a vendor that stops for lack of credit", expected: [], found, passed: found.length === 0 }
 }

@@ -238,13 +238,21 @@ async function openState({ plan, inputs, settings, forwarder, encoder, prefix, s
     )
   let app: Application = await start()
 
+  // Going on without the vendor would only record refusals as if they were results.
+  const requireVendor = () => {
+    const refusal = forwarder.refusal()
+    if (refusal) throw new Error(`Stopped, because the provider refused a call (HTTP ${refusal.status})`)
+  }
+
   async function step<T>(label: string, work: () => Promise<T>, describe: (value: T) => unknown = value => value): Promise<T> {
     const [startedAt, started] = [new Date().toISOString(), performance.now()]
+    requireVendor()
     const note = (detail: unknown) => record.steps.push({ step: label, startedAt, ms: Math.round(performance.now() - started), detail: json(detail) })
     try {
       const value = await work()
       note(describe(value))
       say(`${name}: ${label}, ${Math.round((performance.now() - started) / 1000)} s`)
+      requireVendor()
       return value
     } catch (error) {
       note({ error: messageOf(error) })
@@ -565,6 +573,7 @@ export async function runRepetition(options: RunOptions): Promise<StateRecord[]>
   }
 
   async function prepareBase([key, known]: [string, string[]], index: number): Promise<[string, Base | null]> {
+    if (options.forwarder.refusal()) return [key, null]
     const name = `known-${index + 1}`
     const database = `${prefix}_known_${index + 1}`
     await dropState(database)
@@ -593,8 +602,8 @@ export async function runRepetition(options: RunOptions): Promise<StateRecord[]>
 
   async function runBranch(branch: Branch): Promise<void> {
     const base = bases.get(keyOf(branch))
-    if (!base) {
-      say(`${branch.name}: skipped, because its known captures could not be prepared`)
+    if (!base || options.forwarder.refusal()) {
+      say(`${branch.name}: skipped, because ${base ? "the provider refuses every call" : "its known captures could not be prepared"}`)
       return
     }
     const database = `${prefix}_${branch.name.replaceAll("-", "_")}`

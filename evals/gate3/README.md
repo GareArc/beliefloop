@@ -61,3 +61,35 @@ A check without an occasion counts as `not checked`, and never as a pass.
 - The incoming extraction is shared within a repetition. Its variance shows only between repetitions.
 - Usage of a shared extraction counts in every state that recorded it. The table of the calls that reached the vendor counts it once.
 - Records hold cognition, reads, decisions and charges. They hold neither the requests to a model nor its raw answers.
+
+## The locked run
+
+Fixed and committed before repetition 1. Nothing here, no input, label, prompt, setting and no line of the scorer, changes after that.
+
+- **Build.** Commit `5abe04bac3b77103a89d90c9fa111eee25cb273f`, run from a clean checkout of exactly this commit. Its product code is that of the integration build `41eb898`.
+- **Scoring version.** Git blobs at that commit: `scripts/eval-gate3-score.ts` `ef987f4c`, `evals/expectations.ts` `debcf173`, `scripts/eval-gate3-run.ts` `b6344473`, `scripts/eval-gate3-replay.ts` `5a96e4fd`, `scripts/eval-gate3-forwarder.ts` `86bfffed`. Locked inputs: tree `332eeb64` of `evals/publishing-defaults`.
+- **Model.** `deepseek-flash` for every role and the local embedding, from `models.yaml` blob `9630fcdb`.
+- **Settings.** The defaults, except `candidates.quietMs`: 300000 and not 600000. This is a deviation from the product.
+- **Repetitions.** Three, each the whole group of 8 states on 4 prepared states, with a budget of 15 million tokens for all. At most 4 states run at the same time in one repetition, and repetitions may overlap.
+- **Report.** Every repetition that was started. A repetition is repeated only if it broke for an infrastructure reason: the process ended, or a state could not finish because the vendor, the network or the database failed. It then stays in the report as broken, with the reason. A wrong or missing judgment is a result.
+- **Budget.** If the spent tokens show that the next repetition will not fit, it is not started without a new decision, and the report says so.
+- **Scorer.** If it turns out to be wrong after results were seen, it stays as it is. The report describes the fault next to the original score.
+
+### Interruption by the provider
+
+Written on 2026-12-25 after repetitions 1 and 2 were stopped and before anyone scored either. The model vendor refused calls for lack of credit (HTTP 402, reported from about 07:26:39 UTC). Seen until then: the progress log, with its steps, durations and token counts, which also shows that worlds A and B got their feedback as a statement because no Ticket was there to resolve.
+
+- **What is invalid.** A state with a refused call of its own, a state that was cut off, and every state built on an invalid one. It counts as neither passed nor failed. So does a check of the group that needs such a state. A state that ended before the first refusal keeps its result, whatever it is.
+- **How it goes on.** A repetition cannot be resumed. The answers that all its states share live in the process, so a state that runs later would get another extraction of the incoming change than the other worlds. Both repetitions therefore stay in the report as aborted by the provider, with the results of their valid states. Three whole repetitions with the numbers 3, 4 and 5 take their place, whatever repetitions 1 and 2 show.
+- **What changes.** Only that the runner stops at the first refusal that no retry can mend (401 or 402). The product, inputs, labels, prompts, settings and scorer stay as fixed above.
+- **Commit of repetitions 3 to 5.** `2b544444cb29132147d5243ca1d256fcdd172b06`. Against `5abe04b` it changes the runner's stop, the marks for invalid states and this file. `src`, `contracts`, the migrations, `models.yaml`, the locked inputs and the scorer are identical.
+- **What was known by then.** The valid states of repetition 1 had been scored when the stop was written. It cannot change a result: it acts only after a refusal.
+
+### Reduced plan
+
+Written on 2026-12-25 before repetition 3 was started, so before any result of it exists. The failures of repetition 1 were known.
+
+- **What changes.** Repetition 3 runs alone and complete, on the same commit and terms, and is reported whatever it shows. Repetitions 4 and 5 are open: not started, and neither passed nor failed. They need a decision of their own.
+- **Why.** Cost. In repetition 1 the final review suppressed questions about a difference that no recorded rule forbids, as its policy says. The owner decides whether that policy stays. Two more repetitions of a policy that may change would spend the budget too early.
+- **What follows.** One complete repetition does not meet the three that this evaluation planned. A report on it has to say so, and it shows nothing about variance.
+- **If the policy or a prompt changes because of these results,** the locked inputs are no longer unseen for that change. A later run has to say so or use new inputs.
