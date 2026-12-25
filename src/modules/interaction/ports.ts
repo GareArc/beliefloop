@@ -48,6 +48,9 @@ export type OpenTicket = {
   close(resolution: Resolution): Promise<void>
 }
 
+// One published Ticket as the topic catalog sees it. `adopted` is its target and its premises.
+export type TaggedFinding = { id: Id; tags: Id[]; adopted: BeliefRef[]; isUnreadPriority: boolean }
+
 export type Handoff = { ticket: Ticket; resolution: Resolution; attempts: number; claim: Id }
 // A retry that does not count was no fault of the handoff.
 export type Settlement = { admission: AdmissionResult } | { lastFailure: OperationFailure; claimableAt: Date; countsAttempt: boolean }
@@ -61,6 +64,8 @@ export interface InteractionStore {
   list(query: FindingQuery): Promise<FindingPage>
   // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
   citing(beliefs: BeliefRef[]): Promise<Id[]>
+  // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
+  tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
   // False if there is no such Ticket.
   setRead(ticketId: Id, personId: Id, isRead: boolean): Promise<boolean>
   // Runs `work` in one transaction that locks the Ticket. Null if there is no such Ticket.
