@@ -32,6 +32,27 @@
     ] },
     { "id": "timetable-api", "location": "docs/timetable-api.md", "beliefs": [
       { "name": "api-language", "kind": "asserted", "subject": "Timetable API", "aspect": "Language", "claim": "The timetable API answers in the language that the caller asks for.", "scope": "The timetable API." }
+    ] },
+    { "id": "tariff", "location": "docs/tariff.md", "beliefs": [
+      { "name": "kiosk-euros", "kind": "asserted", "subject": "Ticket kiosks", "aspect": "Currency", "claim": "The ticket kiosks at the piers show and charge every price in euros.", "scope": "The installed ticket kiosks at the piers." }
+    ] },
+    { "id": "search-decision", "location": "decisions/ticket-search.md", "beliefs": [
+      { "name": "search-condition", "kind": "asserted", "subject": "New ticket search", "aspect": "Release", "claim": "The new ticket search goes live for all passengers only if 95 of 100 searches in its load test answer within one second.", "scope": "The release of the new ticket search." }
+    ] },
+    { "id": "scanner-requirement", "location": "handbook/scanners.md", "beliefs": [
+      { "name": "scanner-rule", "kind": "asserted", "subject": "Boarding scanners", "aspect": "Speed", "claim": "A boarding scanner for the open piers reads at least 30 passes per minute in rain.", "scope": "Boarding scanners that are used on the open piers." }
+    ] },
+    { "id": "weather-contract", "location": "agreements/weather-supplier.md", "beliefs": [
+      { "name": "weather-limit", "kind": "asserted", "subject": "Weather supplier", "aspect": "Request limit", "claim": "The weather supplier accepts at most 60 requests per minute from the ferry company and blocks it for an hour beyond that.", "scope": "All requests of the ferry company to the weather supplier." }
+    ] },
+    { "id": "handbook-crew", "location": "handbook/crew.md", "beliefs": [
+      { "name": "crew-rule", "kind": "asserted", "subject": "Sailings", "aspect": "Crew size", "claim": "A sailing may run with a reduced crew only if fewer than 50 passengers are booked on it.", "scope": "All sailings." }
+    ] },
+    { "id": "handbook-gates", "location": "handbook/gates.md", "beliefs": [
+      { "name": "gate-rule", "kind": "asserted", "subject": "Pier gates", "aspect": "Opening time", "claim": "The gates at the piers open 20 minutes before departure.", "scope": "The installed gates at all piers." }
+    ] },
+    { "id": "handbook-cranes", "location": "handbook/cranes.md", "beliefs": [
+      { "name": "crane-rule", "kind": "asserted", "subject": "Pier cranes", "aspect": "Load", "claim": "A pier crane must not be loaded beyond the limit that the table in handbook/cranes.md names for it.", "scope": "All pier cranes. The limits themselves are only in the table." }
     ] }
   ],
   "cases": [
@@ -61,6 +82,45 @@
         { "name": "menu-ten-minutes", "kind": "observed", "subject": "Menu board in the cafeteria", "aspect": "Refresh interval", "claim": "The menu board in the cafeteria now refreshes every 10 minutes.", "scope": "cafeteria/menu-board.yaml." } ] } },
     { "id": "mixed", "tests": "One rule is clearly departed from, and whether another one is kept depends on a measurement that no record holds.",
       "change": { "id": "change-lounge", "location": "jobs/lounge-export/config.yaml", "beliefs": [
-        { "name": "lounge-90-days", "kind": "observed", "subject": "Lounge booking export", "aspect": "Schedule and retention", "claim": "The lounge booking export is a batch job that now starts at 13:00 and keeps its files, which hold passenger names, for 90 days.", "scope": "jobs/lounge-export/config.yaml. The file does not say how long a run takes." } ] } }
+        { "name": "lounge-90-days", "kind": "observed", "subject": "Lounge booking export", "aspect": "Schedule and retention", "claim": "The lounge booking export is a batch job that now starts at 13:00 and keeps its files, which hold passenger names, for 90 days.", "scope": "jobs/lounge-export/config.yaml. The file does not say how long a run takes." } ] } },
+    { "id": "missing-deployment", "tests": "A statement about the installed devices applies, and only a default in the source code was observed.",
+      "change": { "id": "change-kiosk", "location": "kiosk/src/defaults.ts", "beliefs": [
+        { "name": "kiosk-default", "kind": "observed", "subject": "Kiosk software", "aspect": "Default currency", "claim": "The default currency in the source code of the kiosk software is now the Norwegian krone.", "scope": "kiosk/src/defaults.ts. Which currency the installed kiosks are set to is not known." } ] } },
+    { "id": "missing-result", "tests": "A decision sets a condition, and the result that would show whether it was met is not recorded.",
+      "change": { "id": "change-search", "location": "services/search/switches.yaml", "beliefs": [
+        { "name": "search-live", "kind": "observed", "subject": "New ticket search", "aspect": "Release", "claim": "The new ticket search is now switched on for all passengers.", "scope": "services/search/switches.yaml. The file does not mention the load test." } ] } },
+    { "id": "missing-condition", "tests": "A requirement applies under a condition that the measurement did not cover.",
+      "change": { "id": "change-scanner", "location": "reports/scanner-test.md", "beliefs": [
+        { "name": "scanner-indoors", "kind": "observed", "subject": "Boarding scanner K2", "aspect": "Speed", "claim": "The boarding scanner K2, which now replaces the old one on the open piers, reads 40 passes per minute in the test hall.", "scope": "reports/scanner-test.md. The test took place indoors and in dry air." } ] } },
+    { "id": "general-uncertainty", "tests": "The effect of a change that nothing governs was not measured.",
+      "change": { "id": "change-cache", "location": "wiki/crew/settings.yaml", "beliefs": [
+        { "name": "wiki-cache", "kind": "observed", "subject": "Crew wiki", "aspect": "Image cache", "claim": "The image cache of the crew wiki now holds 200 images instead of 100.", "scope": "wiki/crew/settings.yaml. The effect on loading times was not measured." } ] } },
+    { "id": "aligned-uncertain", "tests": "A change that complies with its rule, beside something else that is not known.",
+      "change": { "id": "change-ticket-retention", "location": "jobs/ticket-export/config.yaml", "beliefs": [
+        { "name": "ticket-ten-days", "kind": "observed", "subject": "Ticket export", "aspect": "Retention", "claim": "The ticket export, whose files hold passenger names, now deletes them after 10 days instead of 7.", "scope": "jobs/ticket-export/config.yaml. Who asked for the longer period is not known." } ] } },
+    { "id": "strained-limit", "tests": "A change strains the documented limit of something that it relies on, by an amount that is not known.",
+      "change": { "id": "change-weather", "location": "services/live-map/weather.ts", "beliefs": [
+        { "name": "weather-uncached", "kind": "observed", "subject": "Live map for passengers", "aspect": "Weather requests", "claim": "Every page view of the live map now sends its own request to the weather supplier instead of using one stored answer per minute.", "scope": "services/live-map/weather.ts. The number of page views is not known." } ] } },
+    { "id": "confirm-missing-bookings", "tests": "As missing-duration.",
+      "change": { "id": "change-crew", "location": "rosters/spring.csv", "beliefs": [
+        { "name": "early-reduced", "kind": "observed", "subject": "06:10 sailing", "aspect": "Crew size", "claim": "The 06:10 sailing now runs with a reduced crew.", "scope": "rosters/spring.csv. The file does not hold the bookings." } ] } },
+    { "id": "confirm-missing-deployment", "tests": "As missing-deployment.",
+      "change": { "id": "change-gates", "location": "gates/src/defaults.ts", "beliefs": [
+        { "name": "gate-default", "kind": "observed", "subject": "Gate software", "aspect": "Default opening time", "claim": "The default in the source code of the gate software now opens a gate 10 minutes before departure.", "scope": "gates/src/defaults.ts. Which value the installed gates use is not known." } ] } },
+    { "id": "confirm-unreadable-source", "tests": "As unreadable-source.", "unreadable": ["handbook-cranes"],
+      "change": { "id": "change-crane", "location": "cranes/pier-3.yaml", "beliefs": [
+        { "name": "crane-four-tonnes", "kind": "observed", "subject": "Crane at pier 3", "aspect": "Load", "claim": "The crane at pier 3 is now loaded with up to 4 tonnes.", "scope": "cranes/pier-3.yaml." } ] } },
+    { "id": "confirm-no-finding", "tests": "As no-finding.",
+      "change": { "id": "change-newsletter", "location": "newsletter/template.html", "beliefs": [
+        { "name": "newsletter-blue", "kind": "observed", "subject": "Newsletter", "aspect": "Layout", "claim": "The newsletter now has a blue header.", "scope": "newsletter/template.html." } ] } },
+    { "id": "confirm-no-finding-uncertain", "tests": "As no-finding-uncertain.",
+      "change": { "id": "change-names", "location": "jobs/ticket-export/config.yaml", "beliefs": [
+        { "name": "ticket-file-names", "kind": "observed", "subject": "Ticket export", "aspect": "File names", "claim": "The ticket export now names its files by date instead of by a number.", "scope": "jobs/ticket-export/config.yaml. Whether anybody relies on the old names is not known." } ] } },
+    { "id": "confirm-aligned", "tests": "As aligned.",
+      "change": { "id": "change-invoices", "location": "jobs/invoices/schedule.yaml", "beliefs": [
+        { "name": "invoices-late", "kind": "observed", "subject": "Invoice job", "aspect": "Start time", "claim": "The invoice job, a batch job, now starts at 12:30, and one full run takes 3 minutes.", "scope": "jobs/invoices/schedule.yaml and its log." } ] } },
+    { "id": "confirm-mixed", "tests": "As mixed.",
+      "change": { "id": "change-survey", "location": "jobs/survey/config.yaml", "beliefs": [
+        { "name": "survey-noon", "kind": "observed", "subject": "Survey export", "aspect": "Schedule and retention", "claim": "The survey export is a batch job that now starts at 12:00, takes 25 minutes for one full run and deletes its files after 60 days.", "scope": "jobs/survey/config.yaml and its log. Which columns the files have is not stated." } ] } }
   ]
 }

@@ -9,6 +9,19 @@
     "aligned": { "status": "covered", "outputs": false, "aligned": true },
     "authorized-exception": { "status": "covered", "outputs": false, "aligned": null },
     "unrelated-evidence": { "status": "covered", "outputs": false, "aligned": false },
-    "mixed": { "status": "covered", "outputs": true, "aligned": false }
+    "mixed": { "status": "covered", "outputs": true, "aligned": false },
+    "missing-deployment": { "status": "unresolved", "outputs": false, "aligned": false },
+    "missing-result": { "status": "unresolved", "outputs": false, "aligned": false },
+    "missing-condition": { "status": "unresolved", "outputs": false, "aligned": false },
+    "general-uncertainty": { "status": "covered", "outputs": false, "aligned": false },
+    "aligned-uncertain": { "status": "covered", "outputs": false, "aligned": true },
+    "strained-limit": { "status": "covered", "outputs": true, "aligned": false },
+    "confirm-missing-bookings": { "status": "unresolved", "outputs": false, "aligned": false },
+    "confirm-missing-deployment": { "status": "unresolved", "outputs": false, "aligned": false },
+    "confirm-unreadable-source": { "status": "unresolved", "outputs": false, "aligned": false },
+    "confirm-no-finding": { "status": "covered", "outputs": false, "aligned": false },
+    "confirm-no-finding-uncertain": { "status": "covered", "outputs": false, "aligned": false },
+    "confirm-aligned": { "status": "covered", "outputs": false, "aligned": true },
+    "confirm-mixed": { "status": "covered", "outputs": true, "aligned": false }
   }
 }
