@@ -1,0 +1,62 @@
+# Gate 3 evaluation
+
+Does human feedback change a later judgment of new material, through the whole product and not by accident? The runner starts three worlds from identical cognition, gives two of them different feedback about the same Ticket, and then admits the same change to all three. Issue #34 holds the acceptance criteria. The rules below were written before any locked run.
+
+| Group | Inputs | Use |
+|---|---|---|
+| `development` | [development/](development), from the invented scenario in `evals/development` | Finding faults in the runner. It is no evidence for Gate 3. |
+| `locked` | [publishing-defaults](../publishing-defaults/README.md) | One run of at least three repetitions on the final build, all of them reported. |
+
+`prepare` and `run` refuse the locked group unless the checkout is clean, is on the commit that `--sha` names, and holds the inputs, labels, loader and check as they were locked.
+
+## Commands
+
+Start the database with `docker compose up -d --wait db`. Keep `--out` outside the repository.
+
+```sh
+bun run eval:gate3 selftest                                             # simulated model
+bun run eval:gate3 prepare --group development --out <dir>
+bun run eval:gate3 run --out <dir> --repetition 1                       # paid
+bun run eval:gate3 replay --out <dir>                                   # every model disabled
+bun run eval:gate3 score --out <dir>                                    # no model, no database
+bun run eval:gate3 drop --out <dir>                                     # drops the databases of <dir>
+```
+
+A repetition number runs once. A repetition that failed or ended early keeps its number and its place in the report.
+
+## One repetition
+
+1. For each distinct list of known captures, the runner builds one state with the real composition: it admits and investigates the captures in order, restarts the application while questions wait in their quiet window, and publishes what the last review lets stand.
+2. Each world and each case gets a copy of the databases of its state (`create database … template …`). Hashes of every table and the results of the same searches show that a copy equals its original. Both are searched right after a start, because cluster labels live in the process.
+3. The runner chooses the Ticket to resolve by a fixed rule: the one whose evidence spans the most known captures, then one that notifies before one on the board, then the oldest.
+4. Two people have the same neutral discussion on it in every world. World A and world B end it with their own conclusion. The control leaves it open.
+5. The resolution goes through the Human Provider. The runner then resolves and delivers it a second time.
+6. After the state has settled, the incoming capture is admitted, investigated, held, reviewed and published, again across a restart.
+
+Nothing that a model sees names a world, a case, a reply or an expected action. `plan.json` holds no expected action, so the runner does not know them either.
+
+**What differs from a normal start.** The quiet window is shorter, which the report shows as a difference from the defaults. All model calls pass a local forwarder. It changes nothing in them, but gives the same answer to the same extraction request in every state of a repetition, so that the worlds differ in their feedback only. For this, the Providers use a profile of their own with the same model. Judgments and reviews are always fresh.
+
+## Checks
+
+`checkWorld` in [expectations.ts](../expectations.ts) decides about formation, retrieval, adoption and decision, and is used unchanged on the Investigator's judgment of the incoming change. The scorer adds these checks, and a state passes only if all of them do:
+
+- The feedback came from the resolution of a published Ticket. Without a Ticket, the same words come as a statement, and this check fails.
+- The asserted Belief cites lines of the confirmed conclusion and nothing else.
+- The asserted Belief was opened, and not only found.
+- People saw what was expected: a published Ticket on the required evidence, or none.
+- The trace of the resolved Ticket names the reuse.
+- A repeated resolution and delivery changes nothing and asks no model.
+- For a case, one single decision rests on all required evidence.
+- The state ran to its end. Retries that recovered are listed and do not fail it.
+
+Checks of the whole group: identical databases and searches at the start, the same incoming Beliefs, the same instructions and tools, no words of the evaluator in any request, a restart between commit and publication, and old judgments, Tickets and Sources that resolve to identical bytes with every model disabled.
+
+A check without an occasion counts as `not checked`, and never as a pass.
+
+## Limits
+
+- The scorer shows that a decision rests on the feedback. A person still has to compare the reply, the adopted claims and the written reasons, which the report prints.
+- The incoming extraction is shared within a repetition. Its variance shows only between repetitions.
+- Usage of a shared extraction counts in every state that recorded it. The table of the calls that reached the vendor counts it once.
+- Records hold cognition, reads, decisions and charges. They hold neither the requests to a model nor its raw answers.
