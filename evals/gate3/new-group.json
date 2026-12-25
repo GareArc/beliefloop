@@ -1,0 +1,633 @@
+{
+  "group": "external",
+  "evidence": "An independent group from outside the repository, locked by its hash before the run.",
+  "hash": "5bb44445c6229b5f5cb944d8a487ade4ad987481d607166b11c6130d1c960a76",
+  "sha": "43a20459a3aa4aa3f683c99f95549248ee9ca7d5",
+  "isClean": true,
+  "modelsHash": "sha256:efa8a1949c1f2e242d405dfcc1d38a4d8a0586e4227b4d7ac7ad6610fc1e7449",
+  "changedSettings": {
+    "candidates.quietMs": {
+      "default": 600000,
+      "used": 300000
+    }
+  },
+  "repetitions": [
+    {
+      "repetition": "r1",
+      "startedAt": "2026-12-25T10:31:35.418Z",
+      "durationMs": 2046707,
+      "broken": null,
+      "invalid": {},
+      "passed": false,
+      "feedbackPaths": {
+        "control": "none",
+        "a": "resolution",
+        "b": "resolution",
+        "case-1": "none",
+        "case-2": "none",
+        "case-3": "resolution",
+        "case-4": "resolution",
+        "case-5": "none"
+      },
+      "checks": [
+        {
+          "state": "group",
+          "check": "the three worlds start from identical databases",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "a clone finds the same as its original",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "the incoming change is the same in every world",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "every world used the same instructions and tools",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "no model was asked with words of the evaluator or of another world",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "a restart between commit and publication repeats nothing",
+          "result": "pass"
+        },
+        {
+          "state": "group",
+          "check": "old judgments resolve to identical bytes without a model",
+          "result": "pass"
+        },
+        {
+          "state": "control",
+          "check": "formation",
+          "result": "pass"
+        },
+        {
+          "state": "control",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "control",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "control",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "formation",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "retrieval",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "adoption",
+          "result": "fail"
+        },
+        {
+          "state": "a",
+          "check": "decision",
+          "result": "fail"
+        },
+        {
+          "state": "a",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "the feedback came from the resolution of a published Ticket",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "the asserted Belief cites the confirmed conclusion",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "the asserted Belief was opened",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "the trace of the resolved Ticket shows the reuse",
+          "result": "fail"
+        },
+        {
+          "state": "a",
+          "check": "a repeated delivery changes nothing",
+          "result": "pass"
+        },
+        {
+          "state": "a",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "formation",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "retrieval",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "adoption",
+          "result": "fail"
+        },
+        {
+          "state": "b",
+          "check": "decision",
+          "result": "fail"
+        },
+        {
+          "state": "b",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "the feedback came from the resolution of a published Ticket",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "the asserted Belief cites the confirmed conclusion",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "the asserted Belief was opened",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "the trace of the resolved Ticket shows the reuse",
+          "result": "fail"
+        },
+        {
+          "state": "b",
+          "check": "a repeated delivery changes nothing",
+          "result": "pass"
+        },
+        {
+          "state": "b",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "case-1",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "case-1",
+          "check": "one decision rests on all required evidence",
+          "result": "pass"
+        },
+        {
+          "state": "case-1",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "case-1",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "case-2",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "case-2",
+          "check": "one decision rests on all required evidence",
+          "result": "pass"
+        },
+        {
+          "state": "case-2",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "case-2",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "one decision rests on all required evidence",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "the feedback came from the resolution of a published Ticket",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "the asserted Belief cites the confirmed conclusion",
+          "result": "fail"
+        },
+        {
+          "state": "case-3",
+          "check": "a repeated delivery changes nothing",
+          "result": "pass"
+        },
+        {
+          "state": "case-3",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "case-4",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "case-4",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "case-4",
+          "check": "the feedback came from the resolution of a published Ticket",
+          "result": "pass"
+        },
+        {
+          "state": "case-4",
+          "check": "the asserted Belief cites the confirmed conclusion",
+          "result": "fail"
+        },
+        {
+          "state": "case-4",
+          "check": "a repeated delivery changes nothing",
+          "result": "pass"
+        },
+        {
+          "state": "case-4",
+          "check": "the state ran to its end",
+          "result": "pass"
+        },
+        {
+          "state": "case-5",
+          "check": "decision",
+          "result": "pass"
+        },
+        {
+          "state": "case-5",
+          "check": "one decision rests on all required evidence",
+          "result": "pass"
+        },
+        {
+          "state": "case-5",
+          "check": "people were asked as expected",
+          "result": "pass"
+        },
+        {
+          "state": "case-5",
+          "check": "the state ran to its end",
+          "result": "pass"
+        }
+      ],
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "role": "provider",
+          "calls": 22,
+          "failed": 0,
+          "unfinished": 0,
+          "tokens": {
+            "inputTokens": {
+              "known": 33796,
+              "unknownCalls": 0
+            },
+            "cachedInputTokens": {
+              "known": 24320,
+              "unknownCalls": 0
+            },
+            "outputTokens": {
+              "known": 69223,
+              "unknownCalls": 0
+            },
+            "reasoningTokens": {
+              "known": 48783,
+              "unknownCalls": 0
+            },
+            "totalTokens": {
+              "known": 103019,
+              "unknownCalls": 0
+            }
+          }
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "role": "investigator",
+          "calls": 180,
+          "failed": 3,
+          "unfinished": 0,
+          "tokens": {
+            "inputTokens": {
+              "known": 1368614,
+              "unknownCalls": 1
+            },
+            "cachedInputTokens": {
+              "known": 1022336,
+              "unknownCalls": 1
+            },
+            "outputTokens": {
+              "known": 509502,
+              "unknownCalls": 1
+            },
+            "reasoningTokens": {
+              "known": 434115,
+              "unknownCalls": 1
+            },
+            "totalTokens": {
+              "known": 1878116,
+              "unknownCalls": 1
+            }
+          }
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "role": "skeptic",
+          "calls": 310,
+          "failed": 3,
+          "unfinished": 0,
+          "tokens": {
+            "inputTokens": {
+              "known": 1943321,
+              "unknownCalls": 2
+            },
+            "cachedInputTokens": {
+              "known": 1338880,
+              "unknownCalls": 2
+            },
+            "outputTokens": {
+              "known": 523849,
+              "unknownCalls": 2
+            },
+            "reasoningTokens": {
+              "known": 424615,
+              "unknownCalls": 2
+            },
+            "totalTokens": {
+              "known": 2467170,
+              "unknownCalls": 2
+            }
+          }
+        }
+      ],
+      "vendor": [
+        {
+          "model": "deepseek-flash",
+          "calls": 500,
+          "failed": 0,
+          "tokens": 4410078,
+          "unknownCalls": 0
+        },
+        {
+          "model": "unknown",
+          "calls": 3,
+          "failed": 3,
+          "tokens": 0,
+          "unknownCalls": 3
+        }
+      ],
+      "unansweredCalls": 0,
+      "reusedAnswers": 9,
+      "states": [
+        {
+          "name": "a",
+          "origin": "known-1",
+          "databases": {
+            "core": "gate3_bd3d00_r1_a",
+            "memory": "gate3_bd3d00_r1_a_memory"
+          },
+          "identity": {
+            "core": "e5137fed854d424ea10aa01a786a96af2af4aa87b9bc358421e45c90a3eb5f1d",
+            "memory": "886e6146f589c66ad02c02b3d90e21bfa718b25b3979cfe40454666710317e2e",
+            "search": "b53f59f7890e385f34af80949a615f6f056e57cc1d401b084d5d97c5aaf010e8"
+          },
+          "ms": 713008,
+          "candidates": {
+            "suppressed": 5,
+            "published": 4
+          },
+          "restarts": 2
+        },
+        {
+          "name": "b",
+          "origin": "known-1",
+          "databases": {
+            "core": "gate3_bd3d00_r1_b",
+            "memory": "gate3_bd3d00_r1_b_memory"
+          },
+          "identity": {
+            "core": "e5137fed854d424ea10aa01a786a96af2af4aa87b9bc358421e45c90a3eb5f1d",
+            "memory": "886e6146f589c66ad02c02b3d90e21bfa718b25b3979cfe40454666710317e2e",
+            "search": "b53f59f7890e385f34af80949a615f6f056e57cc1d401b084d5d97c5aaf010e8"
+          },
+          "ms": 1426183,
+          "candidates": {
+            "suppressed": 25,
+            "published": 8
+          },
+          "restarts": 2
+        },
+        {
+          "name": "case-3",
+          "origin": "known-1",
+          "databases": {
+            "core": "gate3_bd3d00_r1_case_3",
+            "memory": "gate3_bd3d00_r1_case_3_memory"
+          },
+          "identity": {
+            "core": "e5137fed854d424ea10aa01a786a96af2af4aa87b9bc358421e45c90a3eb5f1d",
+            "memory": "886e6146f589c66ad02c02b3d90e21bfa718b25b3979cfe40454666710317e2e",
+            "search": "b53f59f7890e385f34af80949a615f6f056e57cc1d401b084d5d97c5aaf010e8"
+          },
+          "ms": 636179,
+          "candidates": {
+            "published": 5,
+            "suppressed": 4
+          },
+          "restarts": 2
+        },
+        {
+          "name": "case-1",
+          "origin": "known-2",
+          "databases": {
+            "core": "gate3_bd3d00_r1_case_1",
+            "memory": "gate3_bd3d00_r1_case_1_memory"
+          },
+          "identity": {
+            "core": "7d07979dea8a7ecd142c05b28d02d18994773a79dd6b957fc52d4f76650a0907",
+            "memory": "f820c493735d5efb0118d451b00634736237c009ccf87e2ccf1605d10fcf6f53",
+            "search": "bdf158b6d9cf09b2e00e7b1896fabeb85294d48e42d69e0b6133cd5ddc1257cd"
+          },
+          "ms": 488028,
+          "candidates": {
+            "suppressed": 7,
+            "published": 2
+          },
+          "restarts": 1
+        },
+        {
+          "name": "case-4",
+          "origin": "known-1",
+          "databases": {
+            "core": "gate3_bd3d00_r1_case_4",
+            "memory": "gate3_bd3d00_r1_case_4_memory"
+          },
+          "identity": {
+            "core": "e5137fed854d424ea10aa01a786a96af2af4aa87b9bc358421e45c90a3eb5f1d",
+            "memory": "886e6146f589c66ad02c02b3d90e21bfa718b25b3979cfe40454666710317e2e",
+            "search": "b53f59f7890e385f34af80949a615f6f056e57cc1d401b084d5d97c5aaf010e8"
+          },
+          "ms": 101005,
+          "candidates": {
+            "published": 3
+          },
+          "restarts": 2
+        },
+        {
+          "name": "case-2",
+          "origin": "known-3",
+          "databases": {
+            "core": "gate3_bd3d00_r1_case_2",
+            "memory": "gate3_bd3d00_r1_case_2_memory"
+          },
+          "identity": {
+            "core": "68281c9f482261dfbabffea05585951b9493434da59b2a524d5f35ca2ca19789",
+            "memory": "d46bec1cb0b51c3bdc798a71faae0cb7d294988367068d516afdf5f6fdee6f98",
+            "search": "ba8db8353d851a4baec0b77caf8986512e9cd93eeb419f8989eb15b7536be31e"
+          },
+          "ms": 51927,
+          "candidates": {},
+          "restarts": 1
+        },
+        {
+          "name": "case-5",
+          "origin": "known-4",
+          "databases": {
+            "core": "gate3_bd3d00_r1_case_5",
+            "memory": "gate3_bd3d00_r1_case_5_memory"
+          },
+          "identity": {
+            "core": "a0352bea603124b0000f42a06bd31352db0095d7e76d16f5fe4a65625b13593a",
+            "memory": "24b709205ba27481b7fcd5592efef13664618e2868852d4051d1a1ddb0e250e9",
+            "search": "253510687a5690f4b9449114dfa85bc33ccf8b370796c1e2977ebb12cfd15ce9"
+          },
+          "ms": 471002,
+          "candidates": {
+            "published": 2,
+            "suppressed": 6
+          },
+          "restarts": 1
+        },
+        {
+          "name": "control",
+          "origin": "known-1",
+          "databases": {
+            "core": "gate3_bd3d00_r1_control",
+            "memory": "gate3_bd3d00_r1_control_memory"
+          },
+          "identity": {
+            "core": "e5137fed854d424ea10aa01a786a96af2af4aa87b9bc358421e45c90a3eb5f1d",
+            "memory": "886e6146f589c66ad02c02b3d90e21bfa718b25b3979cfe40454666710317e2e",
+            "search": "b53f59f7890e385f34af80949a615f6f056e57cc1d401b084d5d97c5aaf010e8"
+          },
+          "ms": 489682,
+          "candidates": {
+            "published": 6,
+            "suppressed": 3
+          },
+          "restarts": 1
+        },
+        {
+          "name": "known-1",
+          "origin": null,
+          "databases": {
+            "core": "gate3_bd3d00_r1_known_1",
+            "memory": "gate3_bd3d00_r1_known_1_memory"
+          },
+          "identity": null,
+          "ms": 620058,
+          "candidates": {
+            "published": 3
+          },
+          "restarts": 2
+        },
+        {
+          "name": "known-2",
+          "origin": null,
+          "databases": {
+            "core": "gate3_bd3d00_r1_known_2",
+            "memory": "gate3_bd3d00_r1_known_2_memory"
+          },
+          "identity": null,
+          "ms": 255687,
+          "candidates": {},
+          "restarts": 2
+        },
+        {
+          "name": "known-3",
+          "origin": null,
+          "databases": {
+            "core": "gate3_bd3d00_r1_known_3",
+            "memory": "gate3_bd3d00_r1_known_3_memory"
+          },
+          "identity": null,
+          "ms": 198859,
+          "candidates": {},
+          "restarts": 2
+        },
+        {
+          "name": "known-4",
+          "origin": null,
+          "databases": {
+            "core": "gate3_bd3d00_r1_known_4",
+            "memory": "gate3_bd3d00_r1_known_4_memory"
+          },
+          "identity": null,
+          "ms": 30981,
+          "candidates": {},
+          "restarts": 2
+        }
+      ]
+    }
+  ]
+}
