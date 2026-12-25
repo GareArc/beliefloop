@@ -1,7 +1,8 @@
 // REAL MODELS, REAL SERVICES. Counts which Topics the roles suggest, reuse and promote when the catalog starts empty: all
 // inputs of the development scenario, in two waves with the final review after each, on a database of its own. SIMULATED:
 // GitHub and the clock, which is moved ahead instead of waiting. One run of one invented story, so the numbers show what
-// happens and prove no quality. Exits with 2, without a call, if the key of the profile is not set.
+// happens and prove no quality. The first wave took 0.9 million tokens while each role still repeated its questions, and
+// nothing caps the second. Exits with 2, without a call, if the key of the profile is not set.
 //
 //   bun scripts/topics-cold-start.ts
 import { type InvocationContext, type JudgmentRecord, outputsOf, OutputType, topicsOf, type TraceEvent, TraceEventName } from "../contracts"
