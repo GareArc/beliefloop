@@ -1,8 +1,9 @@
-import { and, desc, eq, exists, getTableColumns, gt, inArray, lte, or, type SQL, sql } from "drizzle-orm"
+import { and, desc, eq, exists, getTableColumns, gt, inArray, lte, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import {
   type Belief,
   type BeliefChange,
+  beliefKey,
   BeliefKind,
   type BeliefRef,
   BeliefState,
@@ -96,7 +97,7 @@ function bindReads(queries: Queries, call: Call) {
     read: ({ after, limit }) =>
       call(async () => {
         const page = and(gt(commits.watermark, after), lte(commits.watermark, after + limit))!
-        return (await readEntries(queries, page)).map(({ commit, revisions }) => ({ commit, revisions }))
+        return (await readEntries(queries, page)).map(toFeedEntry)
       }),
     // One statement, so that the watermark and the heads come from the same moment.
     snapshot: () =>
@@ -194,7 +195,12 @@ function bindCatalog(queries: Queries): BeliefCatalog {
     exactly: async refs =>
       refs.length === 0
         ? []
-        : translated(async () => (await queries.select().from(beliefRevisions).where(or(...refs.map(isRevision)))).map(toBelief)),
+        : translated(async () => {
+            const named = new Set(refs.map(beliefKey))
+            const ids = [...new Set(refs.map(({ belief_id }) => belief_id))]
+            const rows = await queries.select().from(beliefRevisions).where(inArray(beliefRevisions.beliefId, ids))
+            return rows.map(toBelief).filter(({ id, revision }) => named.has(beliefKey({ belief_id: id, revision })))
+          }),
 
     sourcesOf: async sourceIds => {
       if (sourceIds.length === 0) return []
@@ -218,6 +224,17 @@ function bindCatalog(queries: Queries): BeliefCatalog {
           }
         }
         return [...citations.values()]
+      }),
+
+    commitsOf: async operationIds =>
+      operationIds.length === 0 ? [] : translated(async () => (await readEntries(queries, inArray(commits.operationId, operationIds))).map(toFeedEntry)),
+
+    commitsBy: (kind, limit) =>
+      translated(async () => {
+        const ofRole = eq(commits.actorKind, kind)
+        const page = queries.select({ watermark: commits.watermark }).from(commits).where(ofRole).orderBy(desc(commits.watermark)).limit(limit)
+        const entries = (await readEntries(queries, inArray(commits.watermark, page))).map(toFeedEntry)
+        return { entries: entries.reverse(), total: await queries.$count(commits, ofRole) }
       }),
 
     sampleActive: limit => translated(async () => beliefsOf(await headsWhere(sql`not ${isRetired}`).orderBy(sql`random()`).limit(limit))),
@@ -339,6 +356,8 @@ async function readEntries(queries: Queries, which: SQL): Promise<RecordedEntry[
     return { commit: toCommit(recorded, revisions), revisions, requestFingerprint: recorded.requestFingerprint, states }
   })
 }
+
+const toFeedEntry = ({ commit, revisions }: RecordedEntry): CommitFeedEntry => ({ commit, revisions })
 
 // The cast lets a revision beyond the column's range be looked up and simply not be found.
 const isRevision = (ref: BeliefRef): SQL =>

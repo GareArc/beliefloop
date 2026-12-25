@@ -1,0 +1,514 @@
+// The evidence operations over HTTP on the composed application and PostgreSQL. SIMULATED: a person wrote the judgments
+// and dispositions, and the one model answer that reads the conclusion.
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { sql } from "drizzle-orm"
+import { ActorKind, type Belief, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "../../contracts"
+import { API_OPERATIONS, type ApiOperations, type OperationResult } from "../../contracts/http"
+import { CONCLUSIONS } from "../../evals/development/scenario"
+import { type Application, compose } from "../../src/composition"
+import { MAINTAIN } from "../../src/modules/dream"
+import { tracedCall } from "../../src/modules/trace"
+import { draft, prepared } from "../contract/examples"
+import { FakeGitHub } from "../github"
+import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
+import { historian } from "./evidence-support"
+import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
+import { createLegacyDatabases } from "./legacy"
+import { encoderA } from "./memory-support"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
+
+setDefaultTimeout(60_000)
+process.env[SIMULATED_KEY] = "sk-simulated"
+
+// In every private text. It must never leave the server.
+const PRIVATE = "kestrel"
+const RULE_TEXT = "Upload rules\r\n\nAttachments of the web editor are limited to 20 MB.\nThe scanner needs that.\n"
+
+let modelCalls = 0
+const vendor = Bun.serve({
+  port: 0,
+  async fetch(request) {
+    modelCalls++
+    const beliefs = (await request.text()).includes(CONCLUSIONS.scoped.text.slice(0, 20)) ? TWO_DEFAULTS : []
+    return Response.json({
+      model: "served",
+      choices: [{ message: { role: "assistant", content: JSON.stringify({ beliefs }) }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+    })
+  },
+})
+
+const open = (url: string, vendorUrl = vendor.url.href.replace(/\/$/, "/v1")) =>
+  compose(
+    { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 },
+    { log: () => {}, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github: new FakeGitHub([]) },
+  )
+
+async function answered(app: Pick<Application, "api">, path: string) {
+  const response = await app.api.request(path)
+  return { status: response.status, text: await response.text() }
+}
+async function get<K extends keyof ApiOperations>(app: Pick<Application, "api">, _: K, path: string): Promise<OperationResult<ApiOperations[K]>> {
+  const { status, text } = await answered(app, path)
+  if (status !== 200) throw new Error(`${path}: ${status} ${text}`)
+  return JSON.parse(text)
+}
+
+const cite = (...premise_refs: BeliefRef[]) => ({ source_refs: [], premise_refs, reason: "The records say so" })
+const question = (text: string, target: { ref: BeliefRef } | { outputIndex: number }, reason = "They differ") =>
+  ({ target, question: text, reason, delivery: "board" as const })
+
+let database: Awaited<ReturnType<typeof createEmptyDatabase>>
+let app: Application
+let ticket: Ticket
+const refs = {} as Record<"rule" | "change" | "other" | "later" | "gap" | "web" | "mobile", BeliefRef>
+const privateIds: string[] = []
+
+beforeAll(async () => {
+  database = await createEmptyDatabase()
+  app = await open(database.url)
+  const history = historian(app)
+
+  const admit = async (operation: string, name: keyof typeof refs, text: string, content: Parameters<typeof draft>[0], locator: string) => {
+    const source_id = `S-${name}`
+    const basis = { source_refs: [{ source_id, locator }], premise_refs: [], reason: "The line says so" }
+    const { changes } = await history.commit(ActorKind.Provider, operation, [{ type: "create", draft: draft({ ...content, basis }) }], [prepared(source_id, text)])
+    refs[name] = changes[0]!.after
+  }
+  await admit("admit-rule", "rule", RULE_TEXT, { subject: "Web editor", aspect: "Attachment limit", claim: "Attachments of the web editor are limited to 20 MB", kind: "asserted" }, "L3")
+  await admit("admit-change", "change", "-max: 20\n+max: 50\n", { subject: "Web editor", aspect: "Attachment limit", claim: "A change sets the limit of the web editor to 50 MB" }, "L2")
+  await admit("admit-other", "other", "limit = 20\n", { subject: "Archive", aspect: "Attachment limit", claim: "The archive refuses attachments above 20 MB" }, "L1")
+  const { rule, change, other } = refs
+
+  // The first attempt fails. The second one asks three things, of which the first is suppressed later.
+  const failing = history.run(ActorKind.Investigator, "investigate-1", async () => {
+    throw new OperationError(OperationErrorCode.Unavailable, `The model said ${PRIVATE}`)
+  })
+  await failing.catch(() => {})
+  const commit = await history.judge(
+    "investigate-1",
+    [rule, change, other],
+    reads => ({
+      results: [
+        {
+          seed: change,
+          status: "covered",
+          outputs: [
+            { type: "review", classification: "open_question", intent: question(`Does the ${PRIVATE} scanner need it?`, { ref: rule }, `${PRIVATE} reason`), basis: { ...cite(rule), reason: `${PRIVATE} basis` }, reads: reads(rule) },
+            { type: "inferred", draft: draft({ claim: "The web editor departs from the upload rules", kind: "inferred", confidence: "medium", basis: cite(change, rule) }), reads: reads(change, rule) },
+            { type: "review", classification: "difference", intent: question("Is the higher limit intended?", { outputIndex: 1 }), reads: [] },
+          ],
+        },
+        { seed: other, status: "covered", outputs: [], assessment: "aligned", basis: { ...cite(other, rule), reason: "The archive keeps the limit" }, reads: reads(other, rule) },
+      ],
+    }),
+    { causes: ["admit-change"] },
+  )
+  refs.gap = commit!.changes[0]!.after
+  await history.review("investigate-1", { resultIndex: 0, outputIndex: 0 }, [rule, change], "suppress", `${PRIVATE} explains it`)
+  ticket = (await history.review("investigate-1", { resultIndex: 0, outputIndex: 2 }, [rule, change, refs.gap], "approve", "Both records are current"))!
+
+  // The same Seed twice: once with a question that still waits, once with nothing to say.
+  await history.judge("investigate-2", [change], reads => ({
+    results: [{ seed: change, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: question(`Who owns the ${PRIVATE} limit?`, { ref: change }), basis: { ...cite(change), reason: PRIVATE }, reads: reads(change) }] }],
+  }))
+  await history.judge("investigate-3", [change], () => ({ results: [{ seed: change, status: "covered", outputs: [] }] }))
+  await history.judge("investigate-4", [change], () => ({ results: [{ seed: change, status: "unresolved", reason: "No search could answer", outputs: [] }] }))
+
+  await discuss(app.interaction, ticket.id)
+  await conclude(app.interaction, ticket.id)
+  const [processed] = await app.interaction.processResolutions()
+  const { admission } = processed!
+  if (admission?.status !== "admitted") throw new Error(JSON.stringify(admission))
+  ;[refs.web, refs.mobile] = admission.commit.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
+
+  // The answer is used three times: by an aligned Seed, by a question that is suppressed, and by one that only waits.
+  await admit("admit-later", "later", "mobile max: 20\n", { subject: "Mobile app", aspect: "Attachment limit", claim: "The mobile app sends attachments of up to 20 MB" }, "L1")
+  await history.judge("investigate-5", [refs.later, refs.mobile], reads => ({
+    results: [{ seed: refs.later, status: "covered", outputs: [], assessment: "aligned", basis: cite(refs.later, refs.mobile), reads: reads(refs.later, refs.mobile) }],
+  }))
+  for (const [operation, isReviewed] of [["investigate-6", true], ["investigate-7", false]] as const) {
+    await history.judge(operation, [refs.later, refs.mobile], reads => ({
+      results: [{ seed: refs.later, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: question(`Is ${PRIVATE} meant?`, { ref: refs.later }), basis: cite(refs.later, refs.mobile), reads: reads(refs.later, refs.mobile) }] }],
+    }))
+    if (isReviewed) await history.review(operation, { resultIndex: 0, outputIndex: 0 }, [refs.later, refs.mobile], "suppress", PRIVATE)
+  }
+
+  // Dream checks the guidance and leaves it, looks at a sample, and retires the rule in favour of the answer.
+  const target = { target: refs.web, trigger: "guidance", guidance: { document: "upload-rules.md", version: 2 } }
+  const unchanged = { result: "unchanged", reason: "Nothing contradicts it", operationId: null, retired: [], created: [] }
+  await history.run(ActorKind.Dream, "dream-check", ({ trace }) => tracedCall(trace, MAINTAIN, target, async () => unchanged))
+  await history.run(ActorKind.Dream, "dream-sample", ({ trace }) => tracedCall(trace, MAINTAIN, { target: other, trigger: "sample", guidance: null }, async () => unchanged))
+  await history.commit(ActorKind.Dream, "dream-retire", [{ type: "retire", target: rule, reason: "The team decided anew", replacement: { ref: refs.web } }])
+
+  const { db } = app.database
+  const reviews = await db.execute<{ run_id: string; task_id: string }>(sql`select run_id, task_id from trace_runs where task_id like 'review-%' and run_id <> ${ticket.approval.runId}`)
+  privateIds.push(...reviews.flatMap(({ run_id, task_id }) => [run_id, task_id]), "review-investigate")
+  expect(reviews).toHaveLength(2)
+})
+afterAll(async () => {
+  await app.close()
+  await database.drop()
+  await vendor.stop(true)
+})
+
+const keyOf = (name: keyof typeof refs) => beliefKey(refs[name])
+const claims = (items: { claim: string }[]) => items.map(({ claim }) => claim)
+
+describe("Beliefs", () => {
+  test("lists the active ones and the archive with the same counts, a filter and a page", async () => {
+    const counts = { active: { observed: 3, asserted: 2, inferred: 1 }, retired: { observed: 0, asserted: 1, inferred: 0 } }
+    const active = await get(app, "listBeliefs", "/api/beliefs?state=active&limit=2")
+    expect(active).toMatchObject({ total: 6, limit: 2, offset: 0, counts })
+    expect(claims(active.items)).toEqual(["The mobile app sends attachments of up to 20 MB", TWO_DEFAULTS[1]!.claim])
+    const archive = await get(app, "listBeliefs", "/api/beliefs?state=retired")
+    expect(archive).toMatchObject({ total: 1, counts, items: [{ ref: { ...refs.rule, revision: 2 }, state: "retired", origins: ["example/S-rule"] }] })
+    expect((await get(app, "listBeliefs", "/api/beliefs?kind=inferred&text=UPLOAD+departs")).items).toMatchObject([{ ref: refs.gap, origins: [] }])
+    expect((await get(app, "listBeliefs", "/api/beliefs?sourceId=S-change")).items).toMatchObject([{ ref: refs.change }])
+  })
+
+  test("shows an exact revision, its retirement, its evidence and what rests on it", async () => {
+    const old = await get(app, "getBelief", `/api/beliefs/${keyOf("rule")}`)
+    expect(old).toMatchObject({
+      belief: { revision: 1, state: "active" },
+      isCurrent: false,
+      head: { ...refs.rule, revision: 2 },
+      revisions: [
+        { belief: { revision: 1 }, origin: { operationId: "admit-rule", actor: { kind: "provider" }, ticketId: null } },
+        { belief: { revision: 2, retirement_reason: "The team decided anew" }, origin: { operationId: "dream-retire", actor: { kind: "dream" } } },
+      ],
+      replacedBy: { ref: refs.web },
+      replaces: [],
+      sources: [{ ref: { source_id: "S-rule", locator: "L3" }, source: { id: "S-rule" } }],
+      findings: [{ id: ticket.id }],
+    })
+    // Only what cites it directly.
+    expect(old.citedBy.map(({ ref }) => ref)).toEqual([refs.gap])
+    const answer = await get(app, "getBelief", `/api/beliefs/${keyOf("web")}`)
+    expect(answer.revisions[0]!.origin).toMatchObject({ operationId: `human-resolution-${ticket.id}`, ticketId: ticket.id })
+    expect(answer.replaces.map(({ ref }) => ref.belief_id)).toEqual([refs.rule.belief_id])
+    const gap = await get(app, "getBelief", `/api/beliefs/${keyOf("gap")}`)
+    // The words of the cited revision, with the present state of the Belief.
+    expect(gap.premises).toMatchObject([
+      { ref: refs.change, belief: { state: "active" } },
+      { ref: refs.rule, belief: { ref: { ...refs.rule, revision: 2 }, state: "retired", claim: "Attachments of the web editor are limited to 20 MB" } },
+    ])
+    expect(gap.sources).toEqual([])
+  })
+
+  test("answers an unknown revision, source or line with not found", async () => {
+    for (const path of ["/api/beliefs/none@1", `/api/beliefs/${refs.rule.belief_id}@3`, "/api/sources/none", "/api/sources/S-rule/fragment?locator=L9", "/api/judgments/none", "/api/judgments/admit-rule", "/api/tickets/none/trace"]) {
+      expect([path, (await answered(app, path)).status]).toEqual([path, 404])
+    }
+  })
+})
+
+describe("sources", () => {
+  test("name their direct citations and never an inference that rests on them", async () => {
+    const source = await get(app, "getSource", "/api/sources/S-rule")
+    expect(source).toMatchObject({ lineCount: 4, citedBy: [{ ref: { source_id: "S-rule", locator: "L3" }, belief: { ref: { ...refs.rule, revision: 2 } } }], findings: [] })
+  })
+
+  test("return the captured lines byte for byte", async () => {
+    const whole = await get(app, "getSourceFragment", "/api/sources/S-rule/fragment")
+    expect(whole.lines.map(({ text }) => `${text}\n`).join("")).toBe(RULE_TEXT)
+    expect(whole).toMatchObject({ lineCount: 4, isComplete: true })
+    const cited = await get(app, "getSourceFragment", "/api/sources/S-rule/fragment?locator=L3&context=1")
+    expect(cited.lines).toEqual([
+      { number: 2, text: "", isCited: false },
+      { number: 3, text: "Attachments of the web editor are limited to 20 MB.", isCited: true },
+      { number: 4, text: "The scanner needs that.", isCited: false },
+    ])
+  })
+
+  test("say that a long capture was cut", async () => {
+    const long = Array.from({ length: 1_000 }, (_, line) => `line ${line + 1}`).join("\n")
+    const basis = { source_refs: [{ source_id: "S-long" }], premise_refs: [], reason: "All of it" }
+    const other = await createEmptyDatabase()
+    const second = await open(other.url)
+    try {
+      await historian(second).commit(ActorKind.Provider, "admit-long", [{ type: "create", draft: draft({ basis }) }], [prepared("S-long", long)])
+      const { lines, isComplete, lineCount } = await get(second, "getSourceFragment", "/api/sources/S-long/fragment")
+      expect([lines.length, isComplete, lineCount]).toEqual([400, false, 1_000])
+      const late = await get(second, "getSourceFragment", "/api/sources/S-long/fragment?locator=L990-L991&context=2")
+      expect([late.lines.map(({ number }) => number), late.isComplete]).toEqual([[988, 989, 990, 991, 992, 993], true])
+    } finally {
+      await second.close()
+      await other.drop()
+    }
+  })
+})
+
+describe("judgments", () => {
+  test("list what was decided, the last first, and filter by outcome", async () => {
+    const operations = async (query: string) => (await get(app, "listJudgments", `/api/judgments${query}`)).items.map(({ operationId }) => operationId)
+    expect(await operations("")).toEqual([7, 6, 5, 4, 3, 2, 1].map(number => `investigate-${number}`))
+    expect(await operations("?limit=2&offset=5")).toEqual(["investigate-2", "investigate-1"])
+    expect(await operations("?outcome=finding")).toEqual(["investigate-1"])
+    expect(await operations("?outcome=aligned")).toEqual(["investigate-5", "investigate-1"])
+    expect(await operations("?outcome=none")).toEqual([7, 6, 4, 3, 2].map(number => `investigate-${number}`))
+    expect(await get(app, "listJudgments", "/api/judgments?outcome=finding")).toMatchObject({
+      total: 1,
+      items: [{ seeds: 2, aligned: 1, unresolved: 0, inferences: 1, ticketIds: [ticket.id], headline: "A change sets the limit of the web editor to 50 MB" }],
+    })
+  })
+
+  test("show each Seed, the evidence, the searches and every attempt", async () => {
+    const detail = await get(app, "getJudgment", "/api/judgments/investigate-1")
+    expect(detail).toMatchObject({
+      causes: ["admit-change"],
+      results: [
+        {
+          seed: refs.change,
+          status: "covered",
+          assessment: null,
+          reason: null,
+          outputs: [
+            { type: "inferred", belief: { ref: refs.gap }, premises: [refs.change, refs.rule] },
+            { type: "review", ticketId: ticket.id, question: "Is the higher limit intended?", premises: [refs.change, refs.rule] },
+          ],
+        },
+        { seed: refs.other, assessment: "aligned", reason: "The archive keeps the limit", premises: [refs.other, refs.rule], outputs: [] },
+      ],
+      runs: [
+        { status: "failed", failure: { code: "unavailable" }, searches: [], evidence: [], usage: [] },
+        { status: "completed", failure: null, projections: [{ status: "ready", checkpoint: 3 }], searches: [{ operation: "read.search", query: "attachment limit", contributions: [{ status: "ready" }] }] },
+      ],
+    })
+    const [, deciding] = detail.runs
+    expect(detail.recordedBy).toBe(deciding!.runId)
+    expect(deciding!.searches[0]!.hits).toHaveLength(3)
+    const useOf = (name: keyof typeof refs) => deciding!.evidence.find(({ record }) => "belief" in record && beliefKey(record.belief) === keyOf(name))
+    expect(useOf("rule")).toMatchObject({ stage: "adopted", seeds: [refs.change, refs.other] })
+    expect(useOf("other")).toMatchObject({ stage: "adopted", seeds: [refs.other] })
+    const named = new Set(detail.beliefs.map(({ ref }) => beliefKey(ref)))
+    expect(named).toEqual(new Set([keyOf("change"), keyOf("other"), keyOf("rule")]))
+    expect(detail.beliefs.every(({ belief }) => belief !== null)).toBe(true)
+  })
+
+  test("a Seed without outputs is never shown as aligned, and an unresolved one says why", async () => {
+    expect((await get(app, "getJudgment", "/api/judgments/investigate-3")).results).toMatchObject([{ status: "covered", assessment: null, reason: null, outputs: [] }])
+    expect((await get(app, "getJudgment", "/api/judgments/investigate-4")).results).toMatchObject([{ status: "unresolved", assessment: null, reason: "No search could answer" }])
+  })
+})
+
+test("the trace of a Ticket leads to its sources once, keeps the review apart and shows only a proven reuse", async () => {
+  const trace = await get(app, "getTicketTrace", `/api/tickets/${ticket.id}/trace`)
+  expect(trace.roots).toEqual([refs.gap, refs.change, refs.rule])
+  expect(trace.nodes.map(({ ref, premises, sources }) => [beliefKey(ref), premises.length, sources.length])).toEqual([[keyOf("gap"), 2, 0], [keyOf("change"), 0, 1], [keyOf("rule"), 0, 1]])
+  expect(trace.sources.map(({ ref }) => ref)).toEqual([{ source_id: "S-change", locator: "L2" }, { source_id: "S-rule", locator: "L3" }])
+  expect(trace.proposal).toMatchObject({ operationId: "investigate-1", actor: { kind: "investigator" } })
+  expect(trace.review).toMatchObject({ runId: ticket.approval.runId, actor: { kind: "skeptic" }, reason: "Both records are current" })
+  expect(trace.proposal.runId).not.toBe(trace.review.runId)
+  // Two suppressed or waiting questions rest on the answer too, and nobody learns of them.
+  expect(trace.reuse).toEqual([expect.objectContaining({ belief: refs.mobile, operationId: "investigate-5", assessment: "aligned", ticketId: null, headline: "The mobile app sends attachments of up to 20 MB" })])
+  expect(trace.missing).toEqual([])
+})
+
+test("activity shows recorded events only, with stable IDs, counts and pages", async () => {
+  const all = await get(app, "listActivity", "/api/activity")
+  expect(all.counts).toEqual({ investigation: 7, publication: 1, intake: 0, feedback: 1, maintenance: 2 })
+  expect(all.total).toBe(11)
+  expect(all.items.map(({ at }) => at)).toEqual(all.items.map(({ at }) => at).toSorted().reverse())
+  const of = (id: string) => all.items.find(item => item.id === id)
+  expect(of("maintenance:dream-retire")).toMatchObject({ outcome: "retired", beliefs: [{ ...refs.rule, revision: 2 }], actor: { kind: "dream" } })
+  expect(of("maintenance:dream-check")).toMatchObject({ outcome: "checked", headline: TWO_DEFAULTS[0]!.claim, intake: { document: "upload-rules.md", version: 2 } })
+  expect(of(`feedback:${ticket.id}`)).toMatchObject({ headline: CONCLUSIONS.scoped.text, outcome: "admitted", beliefs: [refs.web, refs.mobile] })
+  expect(of(`publication:${ticket.id}`)).toMatchObject({ judgmentId: "investigate-1", ticketIds: [ticket.id] })
+  const outcomes = [1, 2, 3, 4, 5].map(number => of(`investigation:investigate-${number}`)!.outcome)
+  expect(outcomes).toEqual(["finding", "none", "none", "unresolved", "aligned"])
+
+  const pages = await Promise.all([0, 4, 8].map(offset => get(app, "listActivity", `/api/activity?limit=4&offset=${offset}`)))
+  expect(pages.flatMap(({ items }) => items)).toEqual(all.items)
+  const maintenance = await get(app, "listActivity", "/api/activity?type=maintenance")
+  expect(maintenance).toMatchObject({ total: 2, counts: all.counts })
+  expect(maintenance.items.map(({ type }) => type)).toEqual(["maintenance", "maintenance"])
+})
+
+test("search looks at findings, Beliefs and judgments, and `kind` keeps the totals of the others", async () => {
+  const found = await get(app, "search", "/api/search?q=limit+HIGHER")
+  expect([found.findings.total, found.beliefs.total, found.judgments.total]).toEqual([1, 0, 1])
+  const archive = await get(app, "search", "/api/search?q=archive&kind=judgment")
+  expect(archive).toMatchObject({ beliefs: { items: [], total: 1 }, judgments: { total: 1, items: [{ operationId: "investigate-1" }] } })
+})
+
+// Every GET operation with every record that the database holds.
+async function everyPath(current: Application): Promise<string[]> {
+  const { db } = current.database
+  const ids = async (query: ReturnType<typeof sql>) => (await db.execute<{ id: string }>(query)).map(({ id }) => encodeURIComponent(id))
+  const [beliefs, sources, operations, tickets] = await Promise.all([
+    ids(sql`select belief_id || '@' || revision as id from belief_revisions`),
+    ids(sql`select id from sources`),
+    ids(sql`select decides_operation as id from trace_events where decides_operation is not null`),
+    ids(sql`select id from tickets`),
+  ])
+  const text = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/search?q=${word}&limit=20`, `/api/beliefs?text=${word}`, `/api/findings?text=${word}`, `/api/findings/counts?text=${word}`])
+  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets }
+  const tables = Object.values(API_OPERATIONS).filter(({ method }) => method === "GET")
+  const paths = tables.flatMap(({ path }) => {
+    const parameter = /:(\w+)/.exec(path)?.[1]
+    return parameter ? (values[parameter] ?? []).map(value => path.replace(`:${parameter}`, value)) : [path]
+  })
+  const more = ["finding", "aligned", "none"].map(outcome => `/api/judgments?outcome=${outcome}`)
+  // A search has to name its words.
+  return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
+}
+
+describe("private candidates", () => {
+  test("their text and their reviews are in no response of any operation", async () => {
+    const paths = await everyPath(app)
+    for (const path of paths) {
+      const { status, text } = await answered(app, path)
+      expect([path, status]).toEqual([path, 200])
+      if (path.includes(`=${PRIVATE}`)) expect([path, JSON.stringify(JSON.parse(text)).match(/"total":[1-9]/)]).toEqual([path, null])
+      expect([path, text.toLowerCase().includes(PRIVATE)]).toEqual([path, false])
+      expect([path, privateIds.filter(id => text.includes(id))]).toEqual([path, []])
+      expect([path, text.includes("outputIndex")]).toEqual([path, false])
+    }
+    expect(paths.length).toBeGreaterThan(40)
+  })
+
+  test("an analysis with a withheld question looks like one that found nothing", async () => {
+    const shape = async (operationId: string) => {
+      const { summary, results, runs } = await get(app, "getJudgment", `/api/judgments/${operationId}`)
+      const { seeds, aligned, unresolved, inferences, ticketIds, headline } = summary
+      return { seeds, aligned, unresolved, inferences, ticketIds, headline, results, evidence: runs.map(({ evidence, searches, usage }) => ({ evidence, searches, usage })) }
+    }
+    expect(await shape("investigate-2")).toEqual(await shape("investigate-3"))
+  })
+})
+
+test("a source of activity that fails makes the answer fail and drops nothing silently", async () => {
+  const { db } = app.database
+  await db.execute(sql`alter table intake_deliveries rename to intake_deliveries_away`)
+  try {
+    // Also if only another type was asked for, because its count is part of every answer.
+    for (const query of ["", "?type=publication"]) {
+      const { status, text } = await answered(app, `/api/activity${query}`)
+      expect(status).toBe(422)
+      expect(Object.keys(JSON.parse(text))).toEqual(["error"])
+    }
+  } finally {
+    await db.execute(sql`alter table intake_deliveries_away rename to intake_deliveries`)
+  }
+})
+
+test("the trace of a Ticket names every record that is lost and invents none", async () => {
+  const other = await createEmptyDatabase()
+  const lossy = await open(other.url)
+  try {
+    const history = historian(lossy)
+    const basis = { source_refs: [{ source_id: "S-1" }], premise_refs: [], reason: "All of it" }
+    const { changes } = await history.commit(ActorKind.Provider, "admit-1", [{ type: "create", draft: draft({ basis }) }], [prepared("S-1", "limit: 20\n")])
+    const seed = changes[0]!.after
+    await history.judge("investigate-1", [seed], reads => ({
+      results: [{ seed, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: question("Is it meant?", { ref: seed }), basis: cite(seed), reads: reads(seed) }] }],
+    }))
+    const { id, approval } = (await history.review("investigate-1", { resultIndex: 0, outputIndex: 0 }, [seed], "approve", "It is current"))!
+    // As if a restored copy lacked these rows. No code of the application can do this.
+    await lossy.database.transaction(async queries => {
+      await queries.execute(sql`set local session_replication_role = replica`)
+      await queries.execute(sql`delete from trace_events`)
+      await queries.execute(sql`delete from sources`)
+      await queries.execute(sql`delete from belief_revisions`)
+    })
+    const trace = await get(lossy, "getTicketTrace", `/api/tickets/${id}/trace`)
+    expect(trace).toMatchObject({
+      nodes: [{ ref: seed, belief: null, premises: [], sources: [] }],
+      proposal: { runId: null },
+      review: { runId: approval.runId, actor: null, at: null, reason: null },
+      reuse: [],
+      usage: [],
+    })
+    expect(trace.missing).toEqual([
+      { what: "belief", id: beliefKey(seed) },
+      { what: "judgment", id: "investigate-1" },
+      { what: "review", id: approval.runId },
+    ])
+  } finally {
+    await lossy.close()
+    await other.drop()
+  }
+})
+
+test("a few hundred Beliefs and judgments answer in well under a second", async () => {
+  const other = await createEmptyDatabase()
+  const large = await open(other.url)
+  try {
+    const history = historian(large, 1)
+    const seeds: BeliefRef[] = []
+    for (let batch = 0; batch < 8; batch++) {
+      const drafts = Array.from({ length: 50 }, (_, index) => {
+        const basis = { source_refs: [{ source_id: `S-${batch}`, locator: "L1" }], premise_refs: [], reason: "The line says so" }
+        return { type: "create" as const, draft: draft({ subject: `Service ${batch}-${index}`, claim: `Service ${batch}-${index} has a limit of ${index} MB`, basis }) }
+      })
+      const { changes } = await history.commit(ActorKind.Provider, `admit-${batch}`, drafts, [prepared(`S-${batch}`, "limit\n")])
+      seeds.push(...changes.map(({ after }) => after))
+    }
+    const work = seeds.slice(0, 300).map((seed, index) => ({ seed, operationId: `investigate-${index}` }))
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let next = work.pop(); next; next = work.pop()) {
+        const { seed, operationId } = next
+        await history.judge(operationId, [seed], reads => ({
+          results: [{ seed, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: question("Is the limit meant?", { ref: seed }), basis: cite(seed), reads: reads(seed) }] }],
+        }))
+        if (Number(operationId.split("-")[1]) % 3 === 0) await history.review(operationId, { resultIndex: 0, outputIndex: 0 }, [seed], "approve", "It is current")
+      }
+    }))
+    const [found] = (await get(large, "listJudgments", "/api/judgments?outcome=finding&limit=1")).items
+    // A process that has read nothing yet, so the first answer is the slowest one.
+    const fresh = await open(other.url)
+    try {
+      const took: Record<string, number> = {}
+      const paths = [
+        "/api/search?q=limit", "/api/judgments?outcome=finding", "/api/judgments", "/api/activity", "/api/activity?offset=200", "/api/beliefs", "/api/beliefs?text=service",
+        `/api/beliefs/${beliefKey(seeds[0]!)}`, "/api/sources/S-0", "/api/sources/S-0/fragment", `/api/judgments/${found!.operationId}`, `/api/tickets/${found!.ticketIds[0]}/trace`,
+      ]
+      for (const path of paths) {
+        const start = performance.now()
+        expect([path, (await answered(fresh, path)).status]).toEqual([path, 200])
+        took[path] = Math.round(performance.now() - start)
+      }
+      if (process.env.SHOW_TIMES) console.log(took)
+      expect(Object.entries(took).filter(([, ms]) => ms > 1_000)).toEqual([])
+    } finally {
+      await fresh.close()
+    }
+  } finally {
+    await large.close()
+    await other.drop()
+  }
+})
+
+test("another process without a model answers everything the same", async () => {
+  const paths = (await everyPath(app)).filter(path => path !== "/api/session")
+  const before = modelCalls
+  const replay = await open(database.url, "http://127.0.0.1:1/v1")
+  try {
+    for (const path of paths) expect([path, await answered(replay, path)]).toEqual([path, await answered(app, path)])
+  } finally {
+    await replay.close()
+  }
+  expect(modelCalls).toBe(before)
+})
+
+test("a store from before version 0.6 is shown with its several wordings, and its old questions stay private", async () => {
+  const legacy = await createLegacyDatabases()
+  await legacy.upgrade()
+  const old = await open(legacy.url)
+  try {
+    for (const path of await everyPath(old)) {
+      expect([path, (await answered(old, path)).status]).toEqual([path, 200])
+    }
+    const [first] = (await get(old, "listBeliefs", "/api/beliefs?limit=200")).items.filter(({ ref }) => ref.belief_id === "B-conclusion")
+    expect(first!.ref.revision).toBe(3)
+    const wordings = await Promise.all([1, 2, 3].map(revision => get(old, "getBelief", `/api/beliefs/B-conclusion@${revision}`)))
+    expect(new Set(wordings.map(({ belief }: { belief: Belief }) => belief.claim)).size).toBeGreaterThan(1)
+    expect(wordings.map(({ revisions, isCurrent }) => [revisions.length, isCurrent])).toEqual([[3, false], [3, false], [3, true]])
+    expect((await get(old, "getBelief", "/api/beliefs/B-later@1")).premises.map(({ belief }) => belief!.ref.revision)).toContain(3)
+    expect((await get(old, "listJudgments", "/api/judgments")).items.flatMap(({ ticketIds }) => ticketIds)).toEqual([])
+  } finally {
+    await old.close()
+    await legacy.drop()
+  }
+})

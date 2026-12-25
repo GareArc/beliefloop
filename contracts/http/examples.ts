@@ -135,7 +135,6 @@ const ordinary = {
 const comment = { speaker: person("robin"), text: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", createdAt: at(28), mentions: [person("alex")], references: [refOf(observed)] }
 const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
 const judgmentId = "challenge-2-1"
-const output = { resultIndex: 0, outputIndex: 1 }
 const openTicket = {
   finding: openFinding,
   reason: "The rule covers all clients and names no exception for the web.",
@@ -230,6 +229,7 @@ export const EXAMPLES: Examples = {
       isCurrent: true,
       head: refOf(observed),
       revisions: [{ belief: observed, origin: { operationId: "pull-acme-gateway-412", actor: provider, at: at(11), ticketId: null } }],
+      replacedBy: null,
       replaces: [],
       premises: [],
       sources: [citedSource(pullSource, "L8-L9")],
@@ -265,8 +265,8 @@ export const EXAMPLES: Examples = {
           premises: [],
           sources: [],
           outputs: [
-            { type: "inferred", position: { resultIndex: 0, outputIndex: 0 }, belief: summaryOf(inferred), claim: inferred.claim, premises: [refOf(rule), refOf(observed)], sources: [], reason: inferred.basis.reason },
-            { type: "review", position: output, ticketId: "ticket-1", question, classification: "difference", delivery: "notify", premises: [refOf(rule), refOf(observed)], sources: [], reason: openTicket.reason },
+            { type: "inferred", belief: summaryOf(inferred), claim: inferred.claim, premises: [refOf(rule), refOf(observed)], sources: [], reason: inferred.basis.reason },
+            { type: "review", ticketId: "ticket-1", question, classification: "difference", delivery: "notify", premises: [refOf(rule), refOf(observed)], sources: [], reason: openTicket.reason },
           ],
         },
       ],
@@ -288,6 +288,8 @@ export const EXAMPLES: Examples = {
         },
       ],
       recordedBy: "run-7",
+      beliefs: [observed, rule, inferred].map(record => ({ ref: refOf(record), belief: summaryOf(record) })),
+      sources: [citedSource(ruleSource, "L3")],
     },
   },
   getTicketTrace: {
@@ -299,7 +301,7 @@ export const EXAMPLES: Examples = {
       sources: [citedSource(ruleSource, "L3"), citedSource(pullSource, "L8-L9")],
       proposal: { operationId: judgmentId, runId: "run-7", actor: skeptic },
       review: { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are current, and nothing explains the lower limit." },
-      reuse: [{ belief: refOf(answer), judgment: { runId: "run-12", sequence: 14 }, operationId: alignedId, resultIndex: 0, outputIndex: null, ticketId: null, judgmentDisplayId: alignedJudgment.displayId, recordedAt: at(50), assessment: "aligned" }],
+      reuse: [{ belief: refOf(answer), judgment: { runId: "run-12", sequence: 14 }, operationId: alignedId, resultIndex: 0, ticketId: null, headline: alignedJudgment.headline, judgmentDisplayId: alignedJudgment.displayId, recordedAt: at(50), assessment: "aligned" }],
       usage,
       missing: [],
     },
@@ -311,7 +313,7 @@ export const EXAMPLES: Examples = {
         { id: `investigation:${alignedId}`, type: "investigation" as const, at: at(50), actor: alignedJudgment.actor, headline: alignedJudgment.headline, outcome: "aligned", judgmentId: alignedId, ticketIds: [], beliefs: [], intake: null },
         { id: "feedback:ticket-1", type: "feedback" as const, at: at(30), actor: person("alex"), headline: conclusion, outcome: "admitted", judgmentId: null, ticketIds: ["ticket-1"], beliefs: [refOf(answer)], intake: null },
         { id: "publication:ticket-1", type: "publication" as const, at: at(26), actor: skeptic, headline: question, outcome: "published", judgmentId, ticketIds: ["ticket-1"], beliefs: [], intake: null },
-        { id: "intake:acme/gateway#412", type: "intake" as const, at: at(11), actor: provider, headline: pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
+        { id: "intake:pull-request/acme/gateway/412", type: "intake" as const, at: at(11), actor: provider, headline: pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
       ]),
       counts: { investigation: 1, publication: 1, intake: 1, feedback: 1, maintenance: 0 },
     },

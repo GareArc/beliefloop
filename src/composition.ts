@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url"
 import type { Hono } from "hono"
 import {
   ActorKind,
-  type Belief,
   type BeliefRef,
   type CandidateReviewer,
   type CanonicalReader,
@@ -22,11 +21,13 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { createEvidenceHandlers } from "./application/evidence"
+import { createFindingViews } from "./application/findings"
+import { createIntakeActivity, createIntakeService } from "./application/intake"
+import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
-import { createIntakeService } from "./application/intake"
-import { createTopicHandlers } from "./application/topics"
-import { createApi, notBuilt } from "./http/api"
+import { createApi } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
@@ -281,7 +282,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const topics = createTopics({
     store: createTopicStore(database),
     tickets: { tagged: (tagIds, personId) => interaction.tagged(tagIds, personId) },
-    headsOf: ids => headsOf(core, ids),
+    headsOf: stores.catalog.headsOf,
     clock,
     activeAt: settings.topicActiveAt,
   })
@@ -444,8 +445,6 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  // No Ticket has a Tag yet.
-
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
@@ -458,9 +457,18 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         clock,
         session: options.session ?? { mode: ExecutionMode.Live, note: null },
       }),
-      ...notBuilt(EVIDENCE_OPERATIONS),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
+      ...createEvidenceHandlers({
+        canonical: core,
+        catalog: stores.catalog,
+        log: stores.log,
+        traces,
+        interaction,
+        findings: createFindingViews({ interaction, topics }),
+        topics: createTopicSearch(topics),
+        intake: createIntakeActivity(sources),
+      }),
       ...createTopicHandlers(topics),
+      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
     { log, memberOf: directory.memberOf },
   )
@@ -503,19 +511,6 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ])
     },
   }
-}
-
-// The present heads of these Beliefs. Every Belief has a first revision, and reading it names the head.
-async function headsOf(core: CanonicalReader, beliefIds: Id[]): Promise<Belief[]> {
-  const heads = await Promise.all(
-    beliefIds.map(async belief_id => {
-      const first = await core.get({ belief_id, revision: 1 })
-      if (first.status !== ReadStatus.Ok) return []
-      const head = await core.get(first.value.head)
-      return head.status === ReadStatus.Ok ? [head.value.belief] : []
-    }),
-  )
-  return heads.flat()
 }
 
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A

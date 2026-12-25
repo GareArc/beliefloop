@@ -125,7 +125,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 - Resolve from a Review, run or exact revision through prior runs and feedback to original locators. Rebuild indexes and retire a premise. With model access disabled, show the same recorded results and historical versions.
 - Mark unavailable branches without fabricating data. Resolve causal root operations from `causes`, not stored root/cause IDs. Interrupt after commit, reconcile only verifiable links and withhold publication while required trace evidence is missing.
 
-**Status.** Implemented, with [both directions of a Ticket](../tests/integration/ticket-trace.test.ts) on a simulated Investigator and simulated Tickets, and [on the real ones](../tests/integration/finding-loop.test.ts).
+**Status.** Implemented, with [both directions of a Ticket](../tests/integration/ticket-trace.test.ts) on a simulated Investigator and simulated Tickets, and [on the real ones](../tests/integration/finding-loop.test.ts). The [evidence operations](api.md) show it over HTTP, and `bun test tests/integration/evidence-api.test.ts` looks for the text and the runs of private candidates in every answer.
 
 ## Optional Distiller experiment
 
