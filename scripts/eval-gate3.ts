@@ -2,6 +2,7 @@
 // composition with real models. The steps, the checks and their limits are in evals/gate3/README.md.
 //
 //   bun run eval:gate3 prepare --group development|locked --out <dir> [--quiet-ms 60000] [--sha <sha>]
+//       [--states control,a]   a part of the development group, to spend less
 //   bun run eval:gate3 run --out <dir> --repetition <n> [--parallel 4]       REAL MODEL, paid
 //   bun run eval:gate3 replay --out <dir>       every model disabled, needs the databases
 //   bun run eval:gate3 score --out <dir>        needs neither a model nor a database
@@ -41,6 +42,7 @@ const { values, positionals } = parseArgs({
     out: { type: "string" },
     group: { type: "string", default: "development" },
     sha: { type: "string" },
+    states: { type: "string" },
     "quiet-ms": { type: "string", default: "60000" },
     repetition: { type: "string", default: "1" },
     parallel: { type: "string", default: "4" },
@@ -74,11 +76,19 @@ async function prepare() {
   const { group } = values
   if (group !== "development" && group !== "locked") throw new Error("--group is development or locked")
   if (group === "locked") await requireLocked(values.sha)
+  if (group === "locked" && values.states) throw new Error("The locked group runs as a whole")
   if (await Bun.file(`${out}/plan.json`).exists()) throw new Error(`${out} holds a plan already`)
   const { captures, replies } = await loadInputs(GROUPS[group])
   // Only what has to be admitted and in which order. The expected actions stay behind.
   const { counterfactual, cases } = await loadExpectations(GROUPS[group])
   const { known, incoming, worlds } = counterfactual
+  const branches = [
+    ...WORLDS.map(name => ({ name, known, incoming, reply: worlds[name].reply })),
+    ...cases.map(({ id, known, incoming, reply }) => ({ name: `case-${id}`, known, incoming, reply })),
+  ]
+  const wanted = values.states?.split(",") ?? branches.map(({ name }) => name)
+  const unknown = wanted.filter(name => !branches.some(branch => branch.name === name))
+  if (unknown.length > 0) throw new Error(`There is no state ${unknown.join(", ")}`)
   const plan: Plan = {
     group,
     isLocked: group === "locked",
@@ -87,10 +97,7 @@ async function prepare() {
     modelsHash: `sha256:${new Bun.CryptoHasher("sha256").update(await Bun.file(MODELS_FILE).text()).digest("hex")}`,
     quietMs: Number(values["quiet-ms"]),
     changedSettings: changedSettings(settingsFor(Number(values["quiet-ms"]))),
-    branches: [
-      ...WORLDS.map(name => ({ name, known, incoming, reply: worlds[name].reply })),
-      ...cases.map(({ id, known, incoming, reply }) => ({ name: `case-${id}`, known, incoming, reply })),
-    ],
+    branches: branches.filter(({ name }) => wanted.includes(name)),
   }
   await mkdir(out, { recursive: true })
   await save("plan.json", plan)
@@ -125,7 +132,10 @@ async function run() {
       prefix: prefixOf(directory),
       parallel: Number(values.parallel),
       save: async record => void (await save(`${directory}/state-${record.name}.json`, record)),
-      say,
+      say(line) {
+        const paid = forwarder.calls.filter(({ reused }) => !reused)
+        say(`${line} (${paid.length} calls, ${paid.reduce((sum, { totalTokens }) => sum + (totalTokens ?? 0), 0)} tokens so far)`)
+      },
     })
   } finally {
     await save(`${directory}/calls.json`, { ms: Math.round(performance.now() - started), calls: forwarder.calls } satisfies ForwardedCalls)
