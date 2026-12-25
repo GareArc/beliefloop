@@ -20,7 +20,8 @@ import {
   type TicketReader,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, INTAKE_OPERATIONS, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../contracts/http"
+import { API_OPERATIONS, EVIDENCE_OPERATIONS, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../contracts/http"
+import { createIntakeService } from "./application/intake"
 import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
@@ -404,7 +405,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...notBuilt(WORKSPACE_OPERATIONS),
       ...notBuilt(EVIDENCE_OPERATIONS),
       ...notBuilt(TOPIC_OPERATIONS),
-      ...notBuilt(INTAKE_OPERATIONS),
+      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
     { log, memberOf: directory.memberOf },
   )
