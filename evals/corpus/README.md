@@ -34,3 +34,18 @@ This rule was written before any model saw one of them. Titles and changed paths
 ## The answers
 
 A script resolves one or two of the published Tickets. **Every answer is simulated.** Nobody at Dify was asked, and no answer says what Dify decided.
+
+## Limits, written down before the first investigation
+
+The intake gave 687 Beliefs, 22 to 102 per pull request and 114 for the document. Each one is a Seed for both roles, so all of it would take about 1,370 starts. That is more than the budget of this run, and about seven hours at the default allowance. So the run is cut short on purpose, with settings that exist already and without a change of the code:
+
+| Setting | Default | Here | Why |
+|---|---|---|---|
+| Seeds that may start in the period | 200 per hour | 450 in one day, then up to 600 after the answers | Covers the document and the first three pull requests in both roles, and leaves some for what comes after an answer |
+| Of these, inferences | 80 | a third | As the default, in proportion |
+| Quiet window | 10 minutes | 2 minutes, really waited | All sources are admitted already, so nothing can arrive in it |
+| Roles, unit size, calls, tokens, concurrency, model | | the defaults | |
+
+New evidence starts before inferences and in the order in which it was admitted, so what the limit holds back are the later pull requests and most inferences. They are reported as waiting. A pull request that was not investigated says nothing about whether it holds a conflict.
+
+The intake ran once, before the other parts of the sprint were integrated. Its database is used again on the integrated build only if `src/modules/ingestion` is the same there. The report names both builds.
