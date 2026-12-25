@@ -1,0 +1,17 @@
+{
+  "about": "EVALUATOR ONLY. What a person expects of each case, written before the first run. `retired` maps each record that has to go to what replaces it: a record, `new` for a new inference, or null for nothing named. `anyReplacement` leaves the replacement open.",
+  "cases": {
+    "new-version-same-scope": { "result": "retired", "retired": { "weight-20": "weight-25" } },
+    "new-version-narrower": { "result": "unchanged", "retired": {} },
+    "general-rule-and-older-exception": { "result": "unchanged", "retired": {} },
+    "left-out-of-new-version": { "result": "unchanged", "retired": {} },
+    "practice-departs-from-new-rule": { "result": "unchanged", "retired": {} },
+    "two-documents-disagree": { "result": "unchanged", "retired": {} },
+    "person-ends-a-rule": { "result": "retired", "retired": { "window-2": "window-4" } },
+    "code-changed-again": { "result": "retired", "retired": { "retries-3": "retries-5" } },
+    "same-conclusion-twice": { "result": "consolidated", "retired": { "app-ignores-a": "new", "app-ignores-b": "new" } },
+    "similar-conclusions-elsewhere": { "result": "unchanged", "retired": {} },
+    "conclusion-lost-its-ground": { "result": "retired", "retired": { "signature-screen": null }, "anyReplacement": true },
+    "conclusion-still-holds": { "result": "unchanged", "retired": {} }
+  }
+}

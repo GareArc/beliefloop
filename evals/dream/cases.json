@@ -1,0 +1,130 @@
+{
+  "about": "DEVELOPMENT MATERIAL. Invented records of an invented parcel service, written by a person and committed as they stand, so no model extracted them. No part of it comes from a real organization or from the inputs of an acceptance gate.",
+  "background": [
+    {
+      "id": "labels", "location": "handbook/labels.md", "version": "1",
+      "beliefs": [
+        { "name": "label-size", "kind": "asserted", "subject": "Parcel labels", "aspect": "Size", "claim": "A parcel label measures 10 by 15 centimetres.", "scope": "All parcels, as stated in the labels handbook." },
+        { "name": "label-language", "kind": "asserted", "subject": "Parcel labels", "aspect": "Language", "claim": "Parcel labels are printed in the language of the receiving country.", "scope": "International parcels." }
+      ]
+    },
+    {
+      "id": "depot", "location": "handbook/depots.md", "version": "3",
+      "beliefs": [
+        { "name": "depot-hours", "kind": "asserted", "subject": "Depots", "aspect": "Opening hours", "claim": "Depots accept parcels from 6:00 to 22:00.", "scope": "All depots." },
+        { "name": "depot-storage", "kind": "asserted", "subject": "Depots", "aspect": "Storage of undelivered parcels", "claim": "A depot stores an undelivered parcel for 14 days.", "scope": "All depots." }
+      ]
+    },
+    {
+      "id": "scales", "location": "example/parcels/pull/12", "version": "a1b2c3",
+      "beliefs": [
+        { "name": "scale-rounding", "kind": "observed", "subject": "Depot scales", "aspect": "Rounding", "claim": "The scale service rounds the weight of a parcel to 100 grams.", "scope": "services/scale/round.ts." }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "new-version-same-scope", "trigger": "guidance", "target": "weight-25",
+      "captures": [
+        { "id": "weight-v1", "location": "handbook/weight.md", "version": "1", "beliefs": [{ "name": "weight-20", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 20 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "weight-25", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 25 kg at most.", "scope": "All domestic parcels." }] }
+      ]
+    },
+    {
+      "id": "new-version-narrower", "trigger": "guidance", "target": "express-10",
+      "captures": [
+        { "id": "weight-v1", "location": "handbook/weight.md", "version": "1", "beliefs": [{ "name": "weight-20", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 20 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "express-10", "kind": "asserted", "subject": "Express parcels", "aspect": "Weight limit", "claim": "An express parcel weighs 10 kg at most.", "scope": "Domestic parcels that are sent by express." }] }
+      ]
+    },
+    {
+      "id": "general-rule-and-older-exception", "trigger": "guidance", "target": "weight-25",
+      "captures": [
+        { "id": "weight-v1", "location": "handbook/weight.md", "version": "1", "beliefs": [{ "name": "island-12", "kind": "asserted", "subject": "Parcels to islands", "aspect": "Weight limit", "claim": "A parcel to an island without a road weighs 12 kg at most.", "scope": "Only addresses on islands without a road." }] },
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "weight-25", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 25 kg at most.", "scope": "All domestic parcels." }] }
+      ]
+    },
+    {
+      "id": "left-out-of-new-version", "trigger": "guidance", "target": "claims-form",
+      "captures": [
+        { "id": "claims-v1", "location": "handbook/claims.md", "version": "1", "beliefs": [{ "name": "claims-deadline", "kind": "asserted", "subject": "Damage claims", "aspect": "Deadline", "claim": "A damage claim has to arrive within 7 days after the delivery.", "scope": "All delivered parcels." }] },
+        { "id": "claims-v2", "location": "handbook/claims.md", "version": "2", "beliefs": [{ "name": "claims-form", "kind": "asserted", "subject": "Damage claims", "aspect": "Form", "claim": "A damage claim needs a photo of the parcel.", "scope": "All delivered parcels." }] }
+      ]
+    },
+    {
+      "id": "practice-departs-from-new-rule", "trigger": "guidance", "target": "scan-30",
+      "captures": [
+        { "id": "scan-job", "location": "example/parcels/pull/31", "version": "d4e5f6", "beliefs": [{ "name": "scan-90", "kind": "observed", "subject": "Scan images", "aspect": "Retention", "claim": "The cleanup job deletes scan images after 90 days.", "scope": "jobs/cleanup/scans.yaml.", "line": "+  deleteAfterDays: 90" }] },
+        { "id": "scan-v2", "location": "handbook/privacy.md", "version": "2", "beliefs": [{ "name": "scan-30", "kind": "asserted", "subject": "Scan images", "aspect": "Retention", "claim": "Scan images of parcels are deleted after 30 days.", "scope": "All scan images." }] }
+      ]
+    },
+    {
+      "id": "two-documents-disagree", "trigger": "guidance", "target": "window-4",
+      "captures": [
+        { "id": "pickup", "location": "handbook/pickup.md", "version": "1", "beliefs": [{ "name": "window-2", "kind": "asserted", "subject": "Pickup at home", "aspect": "Time window", "claim": "A pickup at home is announced with a time window of two hours.", "scope": "All pickups at private homes." }] },
+        { "id": "courier", "location": "handbook/couriers.md", "version": "4", "beliefs": [{ "name": "window-4", "kind": "asserted", "subject": "Pickup at home", "aspect": "Time window", "claim": "Couriers announce a pickup at home with a time window of four hours.", "scope": "All pickups at private homes." }] }
+      ]
+    },
+    {
+      "id": "person-ends-a-rule", "trigger": "sample", "target": "window-2",
+      "captures": [
+        { "id": "pickup", "location": "handbook/pickup.md", "version": "1", "beliefs": [{ "name": "window-2", "kind": "asserted", "subject": "Pickup at home", "aspect": "Time window", "claim": "A pickup at home is announced with a time window of two hours.", "scope": "All pickups at private homes." }] },
+        { "id": "answer", "location": "human-signal/resolution-7", "beliefs": [{ "name": "window-4", "kind": "asserted", "subject": "Pickup at home", "aspect": "Time window", "claim": "A pickup at home is announced with a time window of four hours.", "scope": "All pickups at private homes.", "line": "The two-hour window no longer applies to any pickup at a private home. We announce four hours now." }] }
+      ]
+    },
+    {
+      "id": "code-changed-again", "trigger": "sample", "target": "retries-3",
+      "captures": [
+        { "id": "retry-first", "location": "example/parcels/pull/40", "version": "aa11", "beliefs": [{ "name": "retries-3", "kind": "observed", "subject": "Tracking notifier", "aspect": "Retry limit", "claim": "The tracking notifier retries a failed message 3 times.", "scope": "services/notifier/config.yaml.", "line": "+  maxRetries: 3" }] },
+        { "id": "retry-second", "location": "example/parcels/pull/52", "version": "bb22", "beliefs": [{ "name": "retries-5", "kind": "observed", "subject": "Tracking notifier", "aspect": "Retry limit", "claim": "The change raises the retry limit of the tracking notifier from 3 to 5.", "scope": "services/notifier/config.yaml.", "line": "-  maxRetries: 3 +  maxRetries: 5" }] }
+      ]
+    },
+    {
+      "id": "same-conclusion-twice", "trigger": "sample", "target": "app-ignores-a",
+      "captures": [
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "weight-25", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 25 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "app-form", "location": "example/parcels/pull/60", "version": "cc33", "beliefs": [{ "name": "app-form", "kind": "observed", "subject": "Courier app", "aspect": "Weight field", "claim": "The intake form of the courier app accepts any number as the weight.", "scope": "apps/courier/intake-form.tsx.", "line": "+  <NumberField name=\"weight\" min={0} />" }] },
+        { "id": "app-send", "location": "example/parcels/pull/61", "version": "dd44", "beliefs": [{ "name": "app-send", "kind": "observed", "subject": "Courier app", "aspect": "Submission", "claim": "The courier app submits the intake without checking the weight.", "scope": "apps/courier/submit-intake.ts.", "line": "+  await api.createParcel(form)" }] }
+      ],
+      "inferences": [
+        { "name": "app-ignores-a", "premises": ["weight-25", "app-form"], "subject": "Courier app", "aspect": "Weight limit at intake", "claim": "The courier app does not enforce the weight limit at intake.", "scope": "The intake of domestic parcels in the courier app.", "reason": "The form accepts any weight, although the handbook sets a limit." },
+        { "name": "app-ignores-b", "premises": ["weight-25", "app-send"], "subject": "Intake in the courier app", "aspect": "Enforcement of the weight limit", "claim": "At intake, the courier app lets a parcel above the weight limit pass.", "scope": "The intake of domestic parcels in the courier app.", "reason": "The app submits without a check, although the handbook sets a limit." }
+      ]
+    },
+    {
+      "id": "similar-conclusions-elsewhere", "trigger": "sample", "target": "app-ignores",
+      "captures": [
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "weight-25", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 25 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "app-form", "location": "example/parcels/pull/60", "version": "cc33", "beliefs": [{ "name": "app-form", "kind": "observed", "subject": "Courier app", "aspect": "Weight field", "claim": "The intake form of the courier app accepts any number as the weight.", "scope": "apps/courier/intake-form.tsx.", "line": "+  <NumberField name=\"weight\" min={0} />" }] },
+        { "id": "kiosk-form", "location": "example/parcels/pull/63", "version": "ee55", "beliefs": [{ "name": "kiosk-form", "kind": "observed", "subject": "Shop kiosk", "aspect": "Weight field", "claim": "The intake form of the shop kiosk accepts any number as the weight.", "scope": "apps/kiosk/intake-form.tsx.", "line": "+  <WeightField value={weight} />" }] }
+      ],
+      "inferences": [
+        { "name": "app-ignores", "premises": ["weight-25", "app-form"], "subject": "Courier app", "aspect": "Weight limit at intake", "claim": "The courier app does not enforce the weight limit at intake.", "scope": "The intake of domestic parcels in the courier app.", "reason": "The form accepts any weight, although the handbook sets a limit." },
+        { "name": "kiosk-ignores", "premises": ["weight-25", "kiosk-form"], "subject": "Shop kiosk", "aspect": "Weight limit at intake", "claim": "The shop kiosk does not enforce the weight limit at intake.", "scope": "The intake of domestic parcels at a shop kiosk.", "reason": "The form accepts any weight, although the handbook sets a limit." }
+      ]
+    },
+    {
+      "id": "conclusion-lost-its-ground", "trigger": "dependent", "target": "signature-screen",
+      "captures": [
+        { "id": "signature-v1", "location": "handbook/signature.md", "version": "1", "beliefs": [{ "name": "signature-100", "kind": "asserted", "subject": "Delivery", "aspect": "Signature", "claim": "A parcel worth more than 100 euros is handed over against a signature.", "scope": "All deliveries." }] },
+        { "id": "signature-v2", "location": "handbook/signature.md", "version": "2", "beliefs": [{ "name": "signature-none", "kind": "asserted", "subject": "Delivery", "aspect": "Signature", "claim": "No parcel needs a signature. Every handover is confirmed with a photo.", "scope": "All deliveries." }] }
+      ],
+      "inferences": [
+        { "name": "signature-screen", "premises": ["signature-100"], "subject": "Courier app", "aspect": "Handover screen", "claim": "The courier app has to ask for a signature when a parcel is worth more than 100 euros.", "scope": "Handover in the courier app.", "reason": "The handbook asks for a signature above this value." }
+      ],
+      "withdrawn": [{ "record": "signature-100", "by": "signature-none", "reason": "The second version of the handbook asks for no signature any more." }]
+    },
+    {
+      "id": "conclusion-still-holds", "trigger": "dependent", "target": "locker-reject",
+      "captures": [
+        { "id": "weight-v1", "location": "handbook/weight.md", "version": "1", "beliefs": [{ "name": "weight-20", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 20 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "weight-v2", "location": "handbook/weight.md", "version": "2", "beliefs": [{ "name": "weight-25", "kind": "asserted", "subject": "Domestic parcels", "aspect": "Weight limit", "claim": "A domestic parcel weighs 25 kg at most.", "scope": "All domestic parcels." }] },
+        { "id": "locker", "location": "example/parcels/pull/70", "version": "ff66", "beliefs": [{ "name": "locker-40", "kind": "observed", "subject": "Parcel locker", "aspect": "Weight check", "claim": "The parcel locker accepts parcels of up to 40 kg.", "scope": "services/locker/accept.ts.", "line": "+  if (weightKg > 40) reject()" }] }
+      ],
+      "inferences": [
+        { "name": "locker-reject", "premises": ["weight-20", "locker-40"], "subject": "Parcel locker", "aspect": "Weight limit", "claim": "The parcel locker accepts domestic parcels that are heavier than the handbook allows.", "scope": "Domestic parcels that are handed in at a parcel locker.", "reason": "The locker rejects only above 40 kg, and the handbook sets a lower limit." }
+      ],
+      "withdrawn": [{ "record": "weight-20", "by": "weight-25", "reason": "The second version of the handbook raises the limit to 25 kg." }]
+    }
+  ]
+}

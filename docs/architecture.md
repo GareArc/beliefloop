@@ -7,7 +7,7 @@
 | Boundary | Keep | Change and migration test |
 |---|---|---|
 | M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
-| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done, up to the handoff to Dream: see [built-in sources](#built-in-sources). |
+| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done: see [built-in sources](#built-in-sources). |
 | M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Done: an allowance per period and Seed, periodic exploration, and private candidates with a final review before publication. See [dispatch](#lifecycle-and-trigger-policy). |
 | M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts). Pending: Topic Lifecycle, which owns persistent classifications. See [behavior and cases](interaction.md). |
 
@@ -489,6 +489,17 @@ Exploration may start another round only in the first 90 s after the wait. So af
 Runtime supplies a bounded random sample of Active identities per tick. Repeated samples across ticks are valid. An empty Space or insufficient evidence permits no action. Keep periodic checks available alongside guidance checks. Defer durable full-space coverage.
 
 A guidance upload targets the new document’s admitted IDs. A retirement targets direct dependents. Neither limits what Dream can inspect. Ordinary PRs, documents and resolutions do not schedule dedicated maintenance on admission. Manual targeting is deferred. Preserve unmodified claims under uncertainty. Only propagate if a dependent actually retires. Local corrections create new identities. Consolidate only scoped equivalent Inferred claims with all evidence intact. Never rewrite human assertions, erase history or retire by age alone.
+
+**Implementation.** [dream.ts](../src/modules/dream/dream.ts) decides about one Belief, and [maintenance.ts](../src/runtime/maintenance.ts) decides when.
+
+- *One check.* It reads the target, its sources, its premises and what two searches find, and asks the model once, with one repair. It ends unchanged, retired, consolidated or skipped. Without anything to compare it asks no model. A search that cannot answer fails the attempt instead of counting as "nothing found".
+- *What code refuses.* Every change involves the target. An Observed or Asserted Belief gives way only to a current one of its own kind: from a later version of the same document or path with the same scope, or from a source that is not older, covers the scope and says so in words that are quoted exactly. An inference gives way to an Observed or Asserted Belief that it was not drawn from, or ends when a premise was retired. A correction keeps the scope. A merge takes only inferences whose scope the model calls the same, copies the wording of one of them and keeps all premises and sources. Whether scopes and meanings really agree stays a judgment of the model.
+- *Conflicting authorities stay.* Code that departs from a rule, two documents that disagree and an older exception to a new general rule are left for Investigator, Skeptic and people. A rule that a new version leaves out is not repealed.
+- *Triggers.* Every minute Runtime looks for guidance versions that wait, at most ten checks at a time. Every six hours it takes five random Active Beliefs. After a retirement, up to five inferences that rest on it get a check of their own. A merge starts none.
+- *Recovery without a table.* A task ID follows from its cause, and Trace holds the attempts, the recorded change and the outcome. A recorded change is written after a restart without another model call. A task may use four model calls in all its attempts, and failed attempts wait longer each time. A guidance version is acknowledged once each of its Beliefs has an outcome.
+- *In Trace.* The call `dream.maintain` holds the target, the trigger and the outcome, also when nothing changed. `maintenance.recorded` precedes every write.
+
+Accepted limits: a guidance version whose check used up its model calls stays pending and is logged, without a retry by a person. Two processes can both pay for the same check, but only one change is written. Inferences beyond the first five are reached only by a later sample. See the [evaluation](../evals/dream/README.md).
 
 <a id="optional-skeptic-policy"></a>
 

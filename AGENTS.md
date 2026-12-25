@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M4 with the Skeptic, M6 to M8 and built-in sources are implemented and bound in a normal start. M5, Topic Lifecycle and the HTTP routes of M6 are pending.
+**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M8 with the Skeptic and built-in sources are implemented and bound in a normal start. Topic Lifecycle and the HTTP routes of M6 are pending.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 
@@ -74,10 +74,12 @@ Needs Bun (version in `package.json`), Docker and Python 3. Run `bun install` fi
 | `bun run check` | Typecheck, unit and contract tests, import boundaries, build and document checks. Needs no database. |
 | `bun run test:integration` | Starts the database and runs the integration tests, each on its own empty database. |
 | `bun run db:generate --name <name>` | Writes the next Core migration to `drizzle/` from the schema files; `db:generate:memory` writes Memory migrations to `drizzle-memory/`. Needs no database. |
+| `bun run start maintain` | One bounded pass of Dream now: guidance that waits, then a random sample. Paid. Prints each outcome. |
 | `bun run start sync` / `rebuild-memory` / `search --text <query>` | Brings the M3 projection up to the Commit Log, rebuilds it in the Memory database from Core alone, or prints one search as the projection stands. |
 | `bun run eval:retrieval` / `eval:joint <step> --out <dir>` / `score:joint` | The first runs the retrieval cases with the configured embedding profile and prints ranks, references and misses. The others record Ingestion, Lifecycle and Memory on one frozen corpus and score it. Start with `replay`; `freeze` and `feedback` are paid. All need `docker compose up -d --wait db`. Read [evals/joint](evals/joint/README.md) first: Gate 3 reserves some captures. |
 | `bun run eval:investigator run --out <dir>` / `score` / `selftest`, `bun run eval:investigator:live --out <file>` | Runs the Investigator on frozen cognition and scores it from Trace against evaluator-only labels. `run` and `freeze` are paid; `selftest` and `--investigator stub:<name>` need no key. `:live` is paid, replays nothing and judges nothing: it runs the whole path once, from extraction to a recording Review Desk. See [evals/investigator](evals/investigator/README.md). |
 | `bun run eval:skeptic run --out <dir>` / `score --out <dir>` | Compares publication with and without the Skeptic on development cases. `run` is paid, about 100 calls per repetition. See [evals/skeptic](evals/skeptic/README.md). |
+| `bun run eval:dream run --out <dir>` / `score --out <dir>` | Lets Dream check one Belief per development case and compares the change with what a person expects. `run` is paid, one or two calls per case. See [evals/dream](evals/dream/README.md). |
 | `bun run smoke:compose` | Builds the stack in a separate Compose project, checks readiness, database loss and clean shutdown. |
 | `bun run smoke:embedding` / `smoke:generation` | The first loads the local CPU embedding model and downloads its weights on first use. The second makes two paid calls to the default profile in `models.yaml` and exits with 2 without its key. |
 
