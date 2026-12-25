@@ -1,5 +1,5 @@
 {
-  "about": "What a person expects of each case, written before the first run with a model. `outputs` says whether the result should hold a question or an inference, and `aligned` whether it should be assessed as aligned. Null means that either is defensible.",
+  "about": "What a person expects of every Seed of a case, written before the first run with a model. `outputs` says whether the result should hold a question or an inference, and `aligned` whether it should be assessed as aligned. Null means that either is defensible.",
   "cases": {
     "missing-duration": { "status": "unresolved", "outputs": false, "aligned": false },
     "missing-content": { "status": "unresolved", "outputs": false, "aligned": false },
@@ -22,6 +22,8 @@
     "confirm-no-finding": { "status": "covered", "outputs": false, "aligned": false },
     "confirm-no-finding-uncertain": { "status": "covered", "outputs": false, "aligned": false },
     "confirm-aligned": { "status": "covered", "outputs": false, "aligned": true },
-    "confirm-mixed": { "status": "covered", "outputs": true, "aligned": false }
+    "confirm-mixed": { "status": "covered", "outputs": true, "aligned": false },
+    "missing-side": { "status": "unresolved", "outputs": false, "aligned": false },
+    "confirm-missing-side": { "status": "unresolved", "outputs": false, "aligned": false }
   }
 }

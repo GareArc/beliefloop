@@ -23,7 +23,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { out: { type: "string" }, runs: { type: "string", default: "3" }, only: { type: "string" }, parallel: { type: "string", default: "3" } },
 })
-const { tokensForOneSeed, modelCalls, timeoutMs } = DEFAULT_SETTINGS.limits
+const { tokensForOneSeed, tokensForManySeeds, modelCalls, timeoutMs } = DEFAULT_SETTINGS.limits
 
 const load = async (name: string): Promise<unknown> => Bun.file(new URL(`../evals/investigator/${name}.json`, import.meta.url)).json()
 // `unreadable` names captures whose text cannot be read, although their Beliefs can.
@@ -33,7 +33,8 @@ const { background, cases } = Cases.extend({ cases: z.array(Case) }).parse(await
 const Expectation = z.strictObject({ status: z.enum(SeedStatus), outputs: z.boolean(), aligned: z.boolean().nullable() })
 const { cases: expectations } = z.strictObject({ about: z.string(), cases: z.record(z.string(), Expectation) }).parse(await load("outcomes-expectations"))
 
-type Stored = { case: string; repeat: number; result: SeedResult | null; comparison: string | null; error: string | null; events: TraceEvent[] }
+// One result per Seed of the change, or none if the run failed.
+type Stored = { case: string; repeat: number; results: SeedResult[]; comparisons: (string | null)[]; error: string | null; events: TraceEvent[] }
 
 if (!values.out) throw new Error("--out <dir> is required")
 const out = values.out
@@ -57,17 +58,20 @@ async function run() {
   async function perform({ id, change, unreadable }: Case, repeat: number): Promise<Stored> {
     const harness = investigationHarness()
     for (const capture of background) await admitCapture(harness.core, capture, new Date())
-    const [seed] = (await admitCapture(harness.core, change, new Date())).values()
+    const seeds = [...(await admitCapture(harness.core, change, new Date())).values()]
     const hidden = new Set(unreadable.map(capture => `source-${capture}`))
+    const failure: { events: TraceEvent[]; error: string | null } = { events: [], error: null }
     const ran = await harness
-      .investigate([seed!], gateway, {
-        budget: { maxTokens: tokensForOneSeed, maxModelCalls: modelCalls, timeoutMs },
+      .investigate(seeds, gateway, {
+        budget: { maxTokens: seeds.length === 1 ? tokensForOneSeed : tokensForManySeeds, maxModelCalls: modelCalls, timeoutMs },
         signal: AbortSignal.timeout(timeoutMs),
         read: own => ({ ...own, readSource: async (ref, limits) => (hidden.has(ref.source_id) ? { status: ReadStatus.NotFound } : own.readSource(ref, limits)) }),
       })
-      .catch(error => ({ results: [null], events: (error.events ?? []) as TraceEvent[], error: String(error) }))
-    const outcome = callsIn(ran.events).find(({ operation }) => operation === OUTCOME)
-    return { case: id, repeat, result: ran.results[0]!, comparison: outcome?.output.seeds[0].comparison ?? null, error: "error" in ran ? ran.error : null, events: ran.events }
+      .catch(error => (Object.assign(failure, { events: error.events ?? [], error: String(error) }), null))
+    const events = ran?.events ?? failure.events
+    const outcome = callsIn(events).find(({ operation }) => operation === OUTCOME)
+    const comparisons = seeds.map((_, index) => outcome?.output?.seeds[index].comparison ?? null)
+    return { case: id, repeat, results: ran?.results ?? [], comparisons, error: failure.error, events }
   }
 
   await Promise.all(
@@ -84,9 +88,8 @@ async function run() {
 
 // What differs from the expectation, or null. A question where the Seed should stay open is neither of the two wrong
 // statuses, so it is counted for itself.
-function differenceOf({ case: id, result }: Stored): string | null {
+function differenceOf(id: string, result: SeedResult): string | null {
   const expected = expectations[id]!
-  if (!result) return "failed"
   if (result.outputs.length > 0) return expected.outputs ? null : "unexpected output"
   if (result.status !== expected.status) return result.status === SeedStatus.Covered ? "wrongly covered" : "wrongly unresolved"
   if (expected.outputs) return "missing output"
@@ -97,20 +100,19 @@ function differenceOf({ case: id, result }: Stored): string | null {
 async function score() {
   const files = (await readdir(out)).filter(name => name.endsWith(".json")).sort()
   const runs: Stored[] = await Promise.all(files.map(name => Bun.file(`${out}/${name}`).json()))
-  const counts = Object.entries(Object.groupBy(runs, run => differenceOf(run) ?? "as expected")).map(([what, found]) => [what, found!.length])
   const usage = breakDownUsage(runs.flatMap(({ events }) => events)).map(({ model, purpose, calls, failed, unfinished, tokens }) => ({ model, purpose, calls, failed, unfinished, tokens }))
-  const shown = runs.map(run => {
-    const { case: id, repeat, result, comparison, error } = run
-    const outputs = result?.outputs.map(output => (output.type === OutputType.Inferred ? `inference: ${output.draft.claim}` : `question: ${output.intent.question}`))
-    return {
-      run: `${id} #${repeat + 1}`,
-      difference: differenceOf(run),
-      status: result?.status ?? null,
-      comparison,
-      ...(result && "assessment" in result && { assessment: result.assessment }),
-      reason: error ?? (result?.status === SeedStatus.Unresolved ? result.reason : (result?.basis?.reason ?? null)),
-      outputs,
-    }
-  })
-  console.log(JSON.stringify({ runs: runs.length, counts: Object.fromEntries(counts), shown, usage }, null, 2))
+  const failed = runs.flatMap(({ case: id, repeat, error }) => (error ? [`${id} #${repeat + 1}: ${error}`] : []))
+  const seeds = runs.flatMap(({ case: id, repeat, results, comparisons }) =>
+    results.map((result, index) => ({
+      seed: `${id} #${repeat + 1} S${index + 1}`,
+      difference: differenceOf(id, result),
+      status: result.status,
+      comparison: comparisons[index],
+      ...("assessment" in result && { assessment: result.assessment }),
+      reason: result.status === SeedStatus.Unresolved ? result.reason : (result.basis?.reason ?? null),
+      outputs: result.outputs.map(output => (output.type === OutputType.Inferred ? `inference: ${output.draft.claim}` : `question: ${output.intent.question}`)),
+    })),
+  )
+  const counts = Object.fromEntries(Object.entries(Object.groupBy(seeds, ({ difference }) => difference ?? "as expected")).map(([what, found]) => [what, found!.length]))
+  console.log(JSON.stringify({ runs: runs.length, failed, counts, seeds, usage }, null, 2))
 }

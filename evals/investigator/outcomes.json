@@ -121,6 +121,14 @@
         { "name": "invoices-late", "kind": "observed", "subject": "Invoice job", "aspect": "Start time", "claim": "The invoice job, a batch job, now starts at 12:30, and one full run takes 3 minutes.", "scope": "jobs/invoices/schedule.yaml and its log." } ] } },
     { "id": "confirm-mixed", "tests": "As mixed.",
       "change": { "id": "change-survey", "location": "jobs/survey/config.yaml", "beliefs": [
-        { "name": "survey-noon", "kind": "observed", "subject": "Survey export", "aspect": "Schedule and retention", "claim": "The survey export is a batch job that now starts at 12:00, takes 25 minutes for one full run and deletes its files after 60 days.", "scope": "jobs/survey/config.yaml and its log. Which columns the files have is not stated." } ] } }
+        { "name": "survey-noon", "kind": "observed", "subject": "Survey export", "aspect": "Schedule and retention", "claim": "The survey export is a batch job that now starts at 12:00, takes 25 minutes for one full run and deletes its files after 60 days.", "scope": "jobs/survey/config.yaml and its log. Which columns the files have is not stated." } ] } },
+    { "id": "missing-side", "tests": "Two things must be equal, and only one of them was observed.",
+      "change": { "id": "change-fees", "location": "docs/cancellation.md", "beliefs": [
+        { "name": "fees-equal", "kind": "asserted", "subject": "Cancellation fee", "aspect": "Equality", "claim": "The web shop and the ticket kiosks charge the same cancellation fee.", "scope": "The web shop and the kiosks, as stated in docs/cancellation.md." },
+        { "name": "fee-shop", "kind": "observed", "subject": "Web shop", "aspect": "Cancellation fee", "claim": "The web shop now charges a cancellation fee of 5 euros.", "scope": "The settings of the web shop. The settings of the kiosks are not part of this excerpt." } ] } },
+    { "id": "confirm-missing-side", "tests": "As missing-side.",
+      "change": { "id": "change-life-jackets", "location": "reports/life-jackets.md", "beliefs": [
+        { "name": "jackets-every-seat", "kind": "asserted", "subject": "Life jackets", "aspect": "Number", "claim": "Every ship carries at least one life jacket per seat.", "scope": "All ships, as stated in reports/life-jackets.md." },
+        { "name": "jackets-counted", "kind": "observed", "subject": "Ship Alma", "aspect": "Life jackets", "claim": "The ship Alma now carries 180 life jackets.", "scope": "The count in reports/life-jackets.md, which does not name the number of seats." } ] } }
   ]
 }
