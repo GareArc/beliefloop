@@ -57,6 +57,13 @@
       "when": 1798122287252,
       "tag": "0007_scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798178530570,
+      "tag": "0008_topics",
+      "breakpoints": true
     }
   ]
 }

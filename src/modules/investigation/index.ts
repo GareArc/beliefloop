@@ -1,5 +1,7 @@
+export { createEvidence, type Evidence, type Key } from "./evidence"
 export { createInvestigator, createSkeptic, OUTCOME } from "./investigator"
 export { PLAN } from "./plan"
 export { RETRIEVE } from "./retrieval"
 export { createCandidateReviewer, REVIEW, Verdict } from "./review"
 export type { InvestigatorPorts, Termination } from "./session"
+export type { TopicCatalog } from "./topics"

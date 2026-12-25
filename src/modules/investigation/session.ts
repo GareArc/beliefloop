@@ -17,11 +17,14 @@ import { createPacing } from "./pacing"
 import type { PlannedSeed, Role } from "./prompts"
 import { createRetrieval } from "./retrieval"
 import { buildToolbox, type Toolbox } from "./tools"
+import { createTopicShelf, TOPIC_GUIDANCE, type TopicCatalog } from "./topics"
 
 export type InvestigatorPorts = {
   read: CognitiveRead
   // The generation profile bound to the role.
   gateway: ModelGateway
+  // Lets the role suggest Topics for its questions. Without it, it suggests none.
+  topics?: TopicCatalog
   // Milliseconds of any steady clock. Only for sharing the time of one attempt between its steps.
   now?: () => number
 }
@@ -41,7 +44,7 @@ export const sizeOf = ({ instructions, messages, tools = [] }: Pick<Request<unkn
 // Everything one run holds: its evidence, its tools, its plan and its share of the budget. It is created for the run and
 // dies with it, so no attempt remembers another.
 export async function openSession(
-  { read, gateway, now = () => performance.now() }: InvestigatorPorts,
+  { read, gateway, topics: catalog, now = () => performance.now() }: InvestigatorPorts,
   role: Role,
   { seeds: refs }: Pick<CognitiveWorkUnit, "seeds">,
   context: ExecutionContext,
@@ -52,16 +55,18 @@ export async function openSession(
   // The Seeds that exist and can be investigated.
   const seeds: Key[] = []
   for (const seed of evidence.seedKeys) if (await evidence.open(seed, [seed])) seeds.push(seed)
-  const { toolbox, limitations } = await discover(reads, context, evidence.seedKeys)
+  const topics = catalog ? createTopicShelf(catalog, context) : null
+  const { toolbox, limitations } = await discover(reads, context, evidence.seedKeys, topics !== null)
   return {
-    role,
+    role: topics ? { ...role, instructions: `${role.instructions}\n\n${TOPIC_GUIDANCE}` } : role,
     context,
     evidence,
     seeds,
     toolbox,
     limitations,
     pacing,
-    retrieval: createRetrieval({ context, reads, evidence, toolbox }),
+    topics,
+    retrieval: createRetrieval({ context, reads, evidence, toolbox, topics }),
     plan: new Map<Key, PlannedSeed>(),
     topic: null as string | null,
     async generate<T>(request: Request<T>) {
@@ -74,14 +79,14 @@ export async function openSession(
 export type Session = Awaited<ReturnType<typeof openSession>>
 
 // Which optional capabilities exist is asked anew in every run. The stable operations are enough to go on without them.
-async function discover(reads: TracedCognitiveRead, { signal }: ExecutionContext, seeds: Key[]): Promise<{ toolbox: Toolbox; limitations: string[] }> {
+async function discover(reads: TracedCognitiveRead, { signal }: ExecutionContext, seeds: Key[], hasTopics: boolean): Promise<{ toolbox: Toolbox; limitations: string[] }> {
   try {
     const { result } = await reads.listCapabilities()
-    const toolbox = buildToolbox(result, seeds)
+    const toolbox = buildToolbox(result, seeds, hasTopics)
     return { toolbox, limitations: toolbox.withheld.map(({ capability, why }) => `${capability} was not offered: ${why}.`) }
   } catch (error) {
     signal.throwIfAborted()
-    return { toolbox: buildToolbox([], seeds), limitations: [`Optional capabilities could not be listed (${codeOf(error) ?? "defect"}).`] }
+    return { toolbox: buildToolbox([], seeds, hasTopics), limitations: [`Optional capabilities could not be listed (${codeOf(error) ?? "defect"}).`] }
   }
 }
 

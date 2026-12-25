@@ -56,6 +56,7 @@ A check without an occasion counts as `not checked`, and never as a pass.
 
 ## Limits
 
+- The runner drains the investigations. It does not run the periodic maintenance (Dream) nor collection.
 - The scorer shows that a decision rests on the feedback. A person still has to compare the reply, the adopted claims and the written reasons, which the report prints.
 - The incoming extraction is shared within a repetition. Its variance shows only between repetitions.
 - Usage of a shared extraction counts in every state that recorded it. The table of the calls that reached the vendor counts it once.

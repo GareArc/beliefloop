@@ -12,6 +12,7 @@ import {
   type Id,
   isCurrent,
   type LifecycleManager,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
@@ -20,6 +21,7 @@ import {
   type RecordedDisposition,
   type RecordedJudgment,
   type RunBudget,
+  type Ticket,
   type TicketPublisher,
   TRACE_EVENT_DATA,
   TraceEventName,
@@ -33,6 +35,9 @@ import { historyOf } from "./budget"
 import { type CandidateOutcome, type CandidatePolicy, CandidateState, type CandidateStore, type ReviewRound, type StoredCandidate } from "./candidates"
 import type { DispatchTask } from "./dispatch-store"
 
+// Open Tickets that one review compares with its candidate.
+const MAX_RELATED = 10
+
 const SKEPTIC: ActorRef = { kind: ActorKind.Skeptic, id: ActorKind.Skeptic }
 
 export type ReviewLimits = { tokens: number; modelCalls: number; timeoutMs: number; projectionWaitMs: number }
@@ -40,6 +45,7 @@ export type ReviewLimits = { tokens: number; modelCalls: number; timeoutMs: numb
 export type ReviewPorts = AttemptPorts & {
   reviewer: CandidateReviewer
   publisher: TicketPublisher
+  tickets: OpenTicketReader
   candidates: Pick<CandidateStore, "find" | "conclude">
   beliefs: Pick<CanonicalReader, "get"> & Pick<CommitFeed, "snapshot">
   commits: Pick<LifecycleManager, "findCommit">
@@ -84,7 +90,16 @@ export function createReview(ports: ReviewPorts) {
     return { recorded: judgment.value, commit: commit.status === ReadStatus.Ok ? commit.value : null }
   }
 
-  async function decide({ candidate }: ReviewRound, records: Awaited<ReturnType<typeof recordsOf>>, context: ExecutionContext) {
+  // The open Tickets that may already ask the same: they share a Belief with the candidate, or a premise of a conclusion
+  // that it rests on. Sharing evidence only selects what to compare. Every candidate that was due before this one and
+  // shares a dependency has its outcome by now, see `independentOf`.
+  async function findRelated(dependencies: BeliefRef[]): Promise<Ticket[]> {
+    const reads = await Promise.all(dependencies.map(ref => ports.beliefs.get(ref)))
+    const beneath = reads.flatMap(read => (read.status === ReadStatus.Ok ? read.value.belief.basis.premise_refs : []))
+    return ports.tickets.findOpen(uniqueRefs([...dependencies, ...beneath]), MAX_RELATED)
+  }
+
+  async function decide({ candidate }: ReviewRound, records: Awaited<ReturnType<typeof recordsOf>>, dependencies: BeliefRef[], context: ExecutionContext) {
     const waitMs = limits.projectionWaitMs
     // The review searches for evidence against the candidate, so it needs everything that was committed until now.
     const { watermark: minWatermark } = await ports.beliefs.snapshot()
@@ -93,7 +108,8 @@ export function createReview(ports: ReviewPorts) {
     )
     context.signal.throwIfAborted()
     const own = forRole(context)
-    await ports.reviewer.review(structuredClone({ candidate, ...records }), { ...own, trace: reviewingOnly(context.trace) })
+    const related = await findRelated(dependencies)
+    await ports.reviewer.review(structuredClone({ candidate, ...records, related }), { ...own, trace: reviewingOnly(context.trace, related) })
     const decision = await findDisposition(context, candidate)
     if (decision) return decision
     throw new OperationError(OperationErrorCode.MalformedOutput, "The reviewer ended without recording a disposition")
@@ -148,7 +164,7 @@ export function createReview(ports: ReviewPorts) {
       if (gone.length > 0) return conclude(outdated(gone))
       if (closing) throw exhausted(closing.lastFailure)
     }
-    const decision = earlier ?? (await decide(task.review, records, context))
+    const decision = earlier ?? (await decide(task.review, records, stored.dependencies, context))
     const { disposition } = decision
     if (disposition.decision === Decision.Suppress) {
       return conclude({ state: CandidateState.Suppressed, reason: disposition.basis.reason })
@@ -173,6 +189,7 @@ export type Review = ReturnType<typeof createReview>
 const isSame = (a: Candidate, b: Candidate) =>
   a.operationId === b.operationId && a.output.resultIndex === b.output.resultIndex && a.output.outputIndex === b.output.outputIndex
 
+const uniqueRefs = (refs: BeliefRef[]) => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]
 const namesOf = (refs: BeliefRef[]) => refs.map(beliefKey).join(", ")
 // Its judgment fixed what the question rests on, so another review could change nothing. What replaced the old Beliefs is
 // a Seed of its own and can lead to a new candidate.
@@ -181,9 +198,16 @@ const outdated = (refs: BeliefRef[]): CandidateOutcome => ({
   reason: `It rests on ${namesOf(refs)}, which is no longer Active`,
 })
 
-// A review ends with a disposition. It proposes nothing that would need a review again.
-const reviewingOnly = (trace: TraceRecorder): TraceRecorder => ({
-  record: event => trace.record(event),
+// A review ends with a disposition. It proposes nothing that would need a review again, and it calls a candidate a
+// repetition only of an open Ticket that Runtime gave it.
+const reviewingOnly = (trace: TraceRecorder, related: Ticket[]): TraceRecorder => ({
+  async record(event) {
+    const repeats = event.name === TraceEventName.DispositionRecorded && "repeats" in event.data ? event.data.repeats : undefined
+    if (repeats !== undefined && !related.some(({ id }) => id === repeats)) {
+      throw new OperationError(OperationErrorCode.InvalidInput, "The repeated Ticket was not among the related ones")
+    }
+    return trace.record(event)
+  },
   async recordJudgment() {
     throw new OperationError(OperationErrorCode.Forbidden, "A review cannot record a judgment")
   },

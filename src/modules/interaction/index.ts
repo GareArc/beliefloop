@@ -5,7 +5,7 @@ export {
   type CitedBelief,
   createInteraction,
   type FindingDetail,
-  type FindingFilter,
+  type FindingListFilter,
   type Interaction,
   type InteractionPorts,
   ResolveStatus,

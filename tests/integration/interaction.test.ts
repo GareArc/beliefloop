@@ -1,6 +1,6 @@
 // The Interaction module, the Human Provider, Lifecycle, the recorder and PostgreSQL are real. The findings are written by
 // a person and the model is SIMULATED, so these tests prove publication, the freeze and recovery, not cognition.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import {
   ActorKind,
   AdmissionStatus,
@@ -28,6 +28,9 @@ import { answer, corrected, ingestionHarness } from "../ingestion-harness"
 import { contentsOf, createStoredCore, holdSpace } from "./canonical"
 import { conclude, createFinding, discuss, emptyEverything, NOTIFIED, ON_THE_BOARD, ONLY_DISCUSSED, publishedBy, TWO_DEFAULTS } from "./interaction-support"
 import { createMigratedDatabase } from "./support"
+
+// The races take several seconds on a busy machine. A test that is given up goes on in the background and breaks the next.
+setDefaultTimeout(30_000)
 
 const LEASE_MS = 60_000
 const RETRY_MS = 5_000
@@ -112,6 +115,14 @@ describe("publication", () => {
     expect(await interaction.citing([change, importing])).toEqual([ticket.id])
     expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
     for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.citing(refs)).toEqual([])
+
+    // The open ones for the final review: what shares the most comes first, up to the limit, and a resolution ends it.
+    expect(await interaction.findOpen([limit, change], 5)).toEqual([ticket, onTheBoard])
+    expect(await interaction.findOpen([limit, change], 1)).toEqual([ticket])
+    for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.findOpen(refs, 5)).toEqual([])
+    await interaction.resolve(ticket.id, { personId: "ana", conclusion: "The higher limit is intended." })
+    expect(await interaction.findOpen([limit, change], 5)).toEqual([onTheBoard])
+    expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
   })
 
   test("binds the Tag IDs that the composition supplies, and none twice", async () => {
@@ -253,15 +264,15 @@ describe("read state", () => {
     const before = await contentsOf(migrated.database)
     const unreadOf = async (personId: string) => (await interaction.list({ personId, unread: true, delivery: "notify" })).total
     expect([await unreadOf("ana"), await unreadOf("ben")]).toEqual([1, 1])
-    expect(await interaction.setRead(ticket.id, "ana", true)).toBe(true)
-    expect(await interaction.setRead(ticket.id, "ana", true)).toBe(true)
+    expect(await interaction.setRead([ticket.id], "ana", true)).toEqual([ticket.id])
+    expect(await interaction.setRead([ticket.id], "ana", true)).toEqual([ticket.id])
     expect([await unreadOf("ana"), await unreadOf("ben")]).toEqual([0, 1])
-    expect((await interaction.list({ personId: "ana", unread: false })).findings).toEqual([{ ticket, resolution: null, intake: null, isRead: true }])
+    expect((await interaction.list({ personId: "ana", unread: false })).findings).toEqual([{ ticket, resolution: null, intake: null, isRead: true, comments: 0 }])
     expect(valueOf(await interaction.inspect(ticket.id, "ben")).isRead).toBe(false)
     expect((await interaction.list()).findings[0]!.isRead).toBeNull()
-    await interaction.setRead(ticket.id, "ana", false)
+    await interaction.setRead([ticket.id], "ana", false)
     expect(await unreadOf("ana")).toBe(1)
-    expect(await interaction.setRead("ticket-unknown", "ana", true)).toBe(false)
+    expect(await interaction.setRead(["ticket-unknown"], "ana", true)).toEqual([])
     expect(valueOf(await interaction.get(ticket.id)).ticket).toEqual(ticket)
     expect(await contentsOf(migrated.database)).toEqual(before)
   })
@@ -371,7 +382,7 @@ describe("resolution", () => {
     expect(valueOf(await interaction.get(ticket.id))).toEqual({ ticket, resolution, intake: { ticketId: ticket.id, admission: null } })
     expect(await rows(ticketTurns)).toBe(DISCUSSION.length)
     // Reading it is still personal.
-    expect(await interaction.setRead(ticket.id, "ana", true)).toBe(true)
+    expect(await interaction.setRead([ticket.id], "ana", true)).toEqual([ticket.id])
   })
 
   test("needs no discussion", async () => {

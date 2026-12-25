@@ -1,7 +1,9 @@
-import { expect, test } from "bun:test"
-import { Cases, type CaseRun, Expectations, type Finding, scoreArms, scoreDispositions } from "../../evals/skeptic/evaluation"
+import { describe, expect, test } from "bun:test"
+import { Cases, type CaseRun, Expectations, type Finding, RepeatExpectations, type Reviewed, Scenarios, scoreArms, scoreDispositions, scoreRepeats } from "../../evals/skeptic/evaluation"
 import casesFile from "../../evals/skeptic/cases.json"
 import expectationsFile from "../../evals/skeptic/expectations.json"
+import repeatsFile from "../../evals/skeptic/repeats.json"
+import repeatsExpectationsFile from "../../evals/skeptic/repeats-expectations.json"
 
 const { background, cases } = Cases.parse(casesFile)
 const { cases: expectations } = Expectations.parse(expectationsFile)
@@ -39,4 +41,41 @@ test("a prepared candidate is scored by its decision and its verdict, and a fail
   const prepared = (id: string, decision: Finding["decision"], verdict: string | null) => run(id, finding({ proposer: "prepared", decision, verdict }))
   const runs = [prepared("contradiction", "approve", "stands"), prepared("later-fix", "suppress", "unsupported"), prepared("valid-exception", "recheck", null), prepared("nothing-to-do", null, null)]
   expect(scoreDispositions(runs, expectations, true)).toEqual({ reviews: 4, rightDecision: 2, rightVerdict: 1, wronglyApproved: 0, wronglySuppressed: 0, rechecks: 1, failed: 1 })
+})
+
+describe("questions that may repeat each other", () => {
+  const { scenarios } = Scenarios.parse(repeatsFile)
+  const { questions } = RepeatExpectations.parse(repeatsExpectationsFile)
+  const reviewed = (name: string, state: string, repeats: string | null = null): Reviewed => ({ name, state, repeats, verdict: null, reason: null })
+
+  test("each has an expectation, names records of its scenario, and repeats only an earlier one", () => {
+    expect(Object.keys(questions)).toEqual(scenarios.flatMap(scenario => scenario.questions.map(({ name }) => name)))
+    for (const scenario of scenarios) {
+      const records = scenario.records.flatMap(({ beliefs }) => beliefs.map(({ name }) => name))
+      const earlier: string[] = []
+      for (const { name, about, evidence } of scenario.questions) {
+        expect(records).toEqual(expect.arrayContaining([about, ...evidence]))
+        const { repeats, publish } = questions[name]!
+        if (repeats) expect([earlier.includes(repeats), publish]).toEqual([true, false])
+        earlier.push(name)
+      }
+    }
+  })
+
+  test("a repetition is judged by what was already asked, and a lost question counts whatever dropped it", () => {
+    const runs = [
+      { questions: [reviewed("web-limit", "published"), reviewed("web-limit-again", "suppressed", "web-limit"), reviewed("web-scanner", "suppressed", "web-limit"), reviewed("web-deployed", "published")] },
+      // The first one was dropped for another reason, so the second one repeats nothing.
+      { questions: [reviewed("web-limit", "suppressed"), reviewed("web-limit-again", "published")] },
+      { questions: [reviewed("mobile-limit", "published"), reviewed("mobile-limit-again", "published")] },
+    ]
+    expect(scoreRepeats(runs, questions)).toEqual({
+      repetitions: 2,
+      recognized: 1,
+      falseRepetitions: ["web-scanner"],
+      lost: ["web-scanner"],
+      secondTickets: ["mobile-limit-again"],
+      unexpected: ["web-deployed"],
+    })
+  })
 })

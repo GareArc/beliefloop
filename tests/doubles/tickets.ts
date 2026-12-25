@@ -13,6 +13,7 @@ import {
   type ExecutionContext,
   type Id,
   isCurrent,
+  type OpenTicketReader,
   type PublicationResult,
   PublicationStatus,
   type ReadOutcome,
@@ -21,6 +22,7 @@ import {
   type Resolution,
   type ResolutionIntake,
   reviewTarget,
+  type Ticket,
   ticketContent,
   type TicketPublisher,
   type TicketReader,
@@ -34,7 +36,7 @@ const TIME = "2026-01-01T00:00:00.000Z"
 
 // SIMULATED. Follows the rules of the port in memory: one Ticket per candidate, and none on a premise that is no longer
 // Active. It proves nothing about the transaction that the real publisher needs.
-export class RecordingTickets implements TicketPublisher, TicketReader {
+export class RecordingTickets implements TicketPublisher, TicketReader, OpenTicketReader {
   // Every candidate that was handed over, repetitions included.
   readonly handed: Candidate[] = []
   private readonly records = new Map<Id, TicketRecord>()
@@ -68,6 +70,13 @@ export class RecordingTickets implements TicketPublisher, TicketReader {
 
   async findByOperation(operationId: Id): Promise<TicketRecord[]> {
     return this.all().filter(({ ticket }) => ticket.candidate.operationId === operationId)
+  }
+
+  async findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]> {
+    const wanted = new Set(beliefs.map(beliefKey))
+    const sharedBy = ({ basis, target }: Ticket) => new Set([...basis.premise_refs, target].map(beliefKey)).intersection(wanted).size
+    const open = this.all().flatMap(({ ticket, resolution }) => (resolution || sharedBy(ticket) === 0 ? [] : [ticket]))
+    return open.toSorted((a, b) => sharedBy(b) - sharedBy(a)).slice(0, limit)
   }
 
   all(): TicketRecord[] {

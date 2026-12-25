@@ -133,13 +133,12 @@ const ordinary = {
   commentCount: 0,
 }
 const comment = { speaker: person("robin"), text: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", createdAt: at(28), mentions: [person("alex")], references: [refOf(observed)] }
-const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record })
+const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
 const judgmentId = "challenge-2-1"
-const output = { resultIndex: 0, outputIndex: 1 }
 const openTicket = {
   finding: openFinding,
   reason: "The rule covers all clients and names no exception for the web.",
-  judgment: { operationId: judgmentId, displayId: displayId("J", judgmentId), output },
+  judgment: { operationId: judgmentId, displayId: displayId("J", judgmentId) },
   target: refOf(inferred),
   premises: [refOf(rule), refOf(observed)],
   sources: [],
@@ -153,7 +152,7 @@ const processing = { state: "pending" as const, attempts: 0, lastFailure: null, 
 const resolvedTicket = {
   ...openTicket,
   finding: resolvedFinding,
-  resolution: { resolver: person("alex"), conclusion, resolvedAt: at(30), processing: { ...processing, state: "admitted" as const, attempts: 1, nextAttemptAt: null, beliefs: [refOf(answer)], sources: [{ source_id: answerSource.id }] } },
+  resolution: { resolver: person("alex"), conclusion, resolvedAt: at(30), processing: { ...processing, state: "admitted" as const, attempts: 1, nextAttemptAt: null, beliefs: [{ ref: refOf(answer), displayId: displayId("B", answer.id), belief: answer }], sources: [{ source_id: answerSource.id }] } },
   canComment: false,
 }
 
@@ -173,6 +172,7 @@ const repository = {
   access: { status: "authorized" as const, checkedAt: at(9) },
   collectFrom: at(0),
   lastSyncedAt: at(10),
+  isSyncing: false,
   nextSyncAt: at(15),
   pausedUntil: null,
   failure: null,
@@ -180,11 +180,11 @@ const repository = {
   backfill: null,
 }
 const repositoryPath = { owner: "acme", name: "gateway" }
-const pullRequest = { repository: "acme/gateway", number: 412, title: "Set a request limit in the gateway", url: "https://github.com/acme/gateway/pull/412", headRevision: "9f1c2d3", mergedAt: at(8), foundAt: at(10), processing: processed }
+const pullRequest = { repository: "acme/gateway", number: 412, title: "Set a request limit in the gateway", url: "https://github.com/acme/gateway/pull/412", headRevision: "9f1c2d3", mergedAt: at(8), foundAt: at(10), processing: processed, beliefCount: 1 }
 const linkedFindings = [{ ticketId: "ticket-1", displayId: openFinding.displayId, question, isResolved: false }]
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
 const content = { format: "markdown" as const, contentHash: ruleSource.content_hash, lines: 3, bytes: 61, coverage: ruleSource.coverage }
-const version = { ...content, document: "upload-rules.md", version: 1, addedAt: at(0), processing: { ...processed, settledAt: at(1) }, maintenance: null }
+const version = { ...content, document: "upload-rules.md", version: 1, addedAt: at(0), processing: { ...processed, settledAt: at(1) }, beliefCount: 1, maintenance: null }
 const document = { name: "upload-rules.md", guidance: false, addedAt: at(0), versions: [version] }
 
 const filters = { delivery: "notify" as const }
@@ -229,6 +229,7 @@ export const EXAMPLES: Examples = {
       isCurrent: true,
       head: refOf(observed),
       revisions: [{ belief: observed, origin: { operationId: "pull-acme-gateway-412", actor: provider, at: at(11), ticketId: null } }],
+      replacedBy: null,
       replaces: [],
       premises: [],
       sources: [citedSource(pullSource, "L8-L9")],
@@ -264,8 +265,8 @@ export const EXAMPLES: Examples = {
           premises: [],
           sources: [],
           outputs: [
-            { type: "inferred", position: { resultIndex: 0, outputIndex: 0 }, belief: summaryOf(inferred), claim: inferred.claim, premises: [refOf(rule), refOf(observed)], sources: [], reason: inferred.basis.reason },
-            { type: "review", position: output, ticketId: "ticket-1", question, classification: "difference", delivery: "notify", premises: [refOf(rule), refOf(observed)], sources: [], reason: openTicket.reason },
+            { type: "inferred", belief: summaryOf(inferred), claim: inferred.claim, premises: [refOf(rule), refOf(observed)], sources: [], reason: inferred.basis.reason },
+            { type: "review", ticketId: "ticket-1", question, classification: "difference", delivery: "notify", premises: [refOf(rule), refOf(observed)], sources: [], reason: openTicket.reason },
           ],
         },
       ],
@@ -287,6 +288,8 @@ export const EXAMPLES: Examples = {
         },
       ],
       recordedBy: "run-7",
+      beliefs: [observed, rule, inferred].map(record => ({ ref: refOf(record), belief: summaryOf(record) })),
+      sources: [citedSource(ruleSource, "L3")],
     },
   },
   getTicketTrace: {
@@ -298,7 +301,7 @@ export const EXAMPLES: Examples = {
       sources: [citedSource(ruleSource, "L3"), citedSource(pullSource, "L8-L9")],
       proposal: { operationId: judgmentId, runId: "run-7", actor: skeptic },
       review: { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are current, and nothing explains the lower limit." },
-      reuse: [{ belief: refOf(answer), judgment: { runId: "run-12", sequence: 14 }, operationId: alignedId, resultIndex: 0, outputIndex: null, ticketId: null, judgmentDisplayId: alignedJudgment.displayId, recordedAt: at(50), assessment: "aligned" }],
+      reuse: [{ belief: refOf(answer), judgment: { runId: "run-12", sequence: 14 }, operationId: alignedId, resultIndex: 0, ticketId: null, headline: alignedJudgment.headline, judgmentDisplayId: alignedJudgment.displayId, recordedAt: at(50), assessment: "aligned" }],
       usage,
       missing: [],
     },
@@ -310,7 +313,7 @@ export const EXAMPLES: Examples = {
         { id: `investigation:${alignedId}`, type: "investigation" as const, at: at(50), actor: alignedJudgment.actor, headline: alignedJudgment.headline, outcome: "aligned", judgmentId: alignedId, ticketIds: [], beliefs: [], intake: null },
         { id: "feedback:ticket-1", type: "feedback" as const, at: at(30), actor: person("alex"), headline: conclusion, outcome: "admitted", judgmentId: null, ticketIds: ["ticket-1"], beliefs: [refOf(answer)], intake: null },
         { id: "publication:ticket-1", type: "publication" as const, at: at(26), actor: skeptic, headline: question, outcome: "published", judgmentId, ticketIds: ["ticket-1"], beliefs: [], intake: null },
-        { id: "intake:acme/gateway#412", type: "intake" as const, at: at(11), actor: provider, headline: pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
+        { id: "intake:pull-request/acme/gateway/412", type: "intake" as const, at: at(11), actor: provider, headline: pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
       ]),
       counts: { investigation: 1, publication: 1, intake: 1, feedback: 1, maintenance: 0 },
     },
@@ -351,7 +354,7 @@ export const EXAMPLES: Examples = {
     params: { ...repositoryPath, number: 412 },
     response: { pullRequest, admitted: { operationId: "pull-acme-gateway-412", sources: [{ source_id: pullSource.id }], beliefs: [{ ref: refOf(observed), claim: observed.claim, kind: "observed", locators: ["L8-L9"], isActive: true }], linkedFindings } },
   },
-  retryPullRequest: { params: { ...repositoryPath, number: 412 }, body: {}, response: { ...pullRequest, processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false } } },
+  retryPullRequest: { params: { ...repositoryPath, number: 412 }, body: {}, response: { ...pullRequest, processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 } },
 
   listDocuments: { response: { documents: [document] } },
   previewDocument: { body: { name: "upload-rules.md", content: { text } }, response: { name: "upload-rules.md", ...content, text, omissions: [] } },
@@ -361,7 +364,7 @@ export const EXAMPLES: Examples = {
   addDocumentVersion: {
     params: { document: "upload-rules.md" },
     body: { content: { text: text.replace("50", "100") } },
-    response: { ...document, versions: [{ ...version, version: 2, contentHash: hash("d"), addedAt: at(40), processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false } }, version] },
+    response: { ...document, versions: [{ ...version, version: 2, contentHash: hash("d"), addedAt: at(40), processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 }, version] },
   },
   getDocumentVersion: {
     params: { document: "upload-rules.md", version: 1 },

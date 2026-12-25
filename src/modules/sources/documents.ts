@@ -35,6 +35,8 @@ const invalid = (message: string) => new OperationError(OperationErrorCode.Inval
 const unsupported = (message: string) => new OperationError(OperationErrorCode.UnsupportedCapability, message)
 
 function checkName(name: string): string {
+  // A URL has no segment with one of these two names.
+  if (name === "." || name === "..") throw invalid("A document cannot be named . or ..")
   if (name.trim() !== name || name === "" || name.length > MAX_NAME_LENGTH || /\p{Cc}/u.test(name) || !isExactText(name)) {
     throw invalid(`A document needs a name of one line, with up to ${MAX_NAME_LENGTH} characters and no space around it`)
   }
@@ -84,6 +86,7 @@ export async function previewDocument(input: DocumentInput): Promise<DocumentPre
   if (typeof input.content !== "string" && input.content.length > maxBytes) throw tooLarge(input.content.length)
   const text = decode(input.content)
   if (!isExactText(text)) throw unsupported("The document holds characters that are not text")
+  if (text.trim() === "") throw invalid("The document holds no text")
   const encoded = new TextEncoder().encode(text)
   if (encoded.length > maxBytes) throw tooLarge(encoded.length)
   const omissions = omissionsOf(format, text)

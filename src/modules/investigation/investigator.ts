@@ -12,7 +12,7 @@ import {
   type SourceRef,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
-import { Answer, checkAnswer, type Rejected, type Settled, unresolved } from "./answer"
+import { Answer, checkAnswer, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"
 import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
@@ -81,6 +81,7 @@ async function decide(session: Session, progress: Progress): Promise<Termination
   // The more Seeds share the context, the fewer candidates each one opens before the model chooses for itself.
   const opened = Math.min(5, Math.max(2, Math.round(15 / seeds.length)))
   for (const seed of seeds) await retrieval.search("initial", seed, [ownWords(session, seed)], opened)
+  await session.topics?.search(seeds.map(seed => ownWords(session, seed)).join("\n"))
   await makePlan(session)
   for (const seed of seeds) {
     // An index that was not ready for the first search may be ready now.
@@ -102,9 +103,11 @@ function ownWords({ evidence }: Session, seed: Key): string {
   return `${subject}. ${aspect}. ${claim}`
 }
 
+const answerOf = ({ topics }: Session) => (topics ? FiledAnswer : Answer)
+
 // Keeps what is valid in this answer and returns the rest.
-function accept({ evidence, retrieval, role }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
-  const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched, role.actor)
+function accept({ evidence, retrieval, role, topics }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
+  const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched, role.actor, topics)
   for (const [seed, result] of settled) progress.settled.set(seed, result)
   for (const [seed, { problems }] of rejected) progress.failed.set(seed, `No valid result: ${problems.join("; ")}`)
   return rejected
@@ -112,7 +115,7 @@ function accept({ evidence, retrieval, role }: Session, progress: Progress, answ
 
 async function judge(session: Session, progress: Progress): Promise<Map<Key, Rejected>> {
   try {
-    return accept(session, progress, await explore(session, session.seeds, progress, Answer), session.seeds)
+    return accept(session, progress, await explore(session, session.seeds, progress, answerOf(session)), session.seeds)
   } catch (error) {
     const problems = [unusableProblem(error)]
     return new Map(session.seeds.map(seed => [seed, { problems, entry: null, cited: [] }]))
@@ -129,7 +132,7 @@ async function repair(session: Session, progress: Progress, rejected: Map<Key, R
   }
   const seeds = [...rejected.keys()]
   const request = repairRequest([...rejected].map(([seed, { problems, entry }]) => ({ seed, problems, entry })))
-  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair, Answer), seeds)
+  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session)), seeds)
 }
 
 function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, termination: Termination): SeedResult[] {
@@ -152,7 +155,7 @@ function adoptedBy(result: SeedResult): (BeliefRef | SourceRef)[] {
 
 // What the Judgment itself does not hold: how each Seed's evidence was used, what limited it and why the run ended.
 async function recordOutcome(session: Session, progress: Progress, termination: Termination, results: SeedResult[]) {
-  const { context, evidence, retrieval, limitations } = session
+  const { context, evidence, retrieval, limitations, topics } = session
   const { rounds, limit, repaired, settled } = progress
   const seeds = evidence.seedKeys.map((key, index) => {
     const answer = settled.get(key)?.answer
@@ -164,6 +167,7 @@ async function recordOutcome(session: Session, progress: Progress, termination: 
       rationale: answer?.rationale ?? null,
       rule: answer?.rule ?? null,
       dropped: settled.get(key)?.dropped ?? [],
+      ...(topics && { ignoredTopics: settled.get(key)?.ignoredTopics ?? [] }),
       evidence: evidence.accountFor(key, adoptedBy(results[index]!), answer?.set_aside ?? []),
       limitations: retrieval.limitationsOf(key),
     }

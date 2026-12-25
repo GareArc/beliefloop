@@ -1,6 +1,7 @@
-import { and, asc, eq, isNotNull, min, or, sql } from "drizzle-orm"
-import { type Id, OperationError, OperationErrorCode, type TraceEvent, type TraceRef } from "../../../contracts"
-import type { NewTraceEvent, TraceRun, TraceStore } from "../../modules/trace"
+import { and, asc, desc, eq, inArray, isNotNull, min, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
+import { type ActorRef, type Id, OperationError, OperationErrorCode, type TraceEvent, TraceEventName, type TraceRef } from "../../../contracts"
+import type { NewTraceEvent, TraceCatalog, TraceRun, TraceStore } from "../../modules/trace"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
 import { ONE_DECISION_PER_OPERATION, traceEvents, traceRuns } from "./schema/trace"
@@ -14,7 +15,11 @@ const EVENT = {
   data: traceEvents.data,
 }
 
-export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceStore {
+// The start of a run, which names its actor.
+const starts = alias(traceEvents, "starts")
+const ACTOR = sql`${starts.data} -> 'invocation' -> 'actor'`
+
+export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceStore & TraceCatalog {
   // One statement takes the next sequence and stores the event, so a rejected event takes none.
   async function insert({ runId, taskId }: TraceRun, event: NewTraceEvent, decides: Id | null): Promise<TraceRef> {
     const { timestamp, name, links, data } = event
@@ -101,6 +106,41 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
           .from(traceEvents)
           .where(and(isNotNull(traceEvents.decidesOperation), or(...names)))
           .orderBy(asc(traceEvents.timestamp), asc(traceEvents.runId), asc(traceEvents.sequence)),
+      )
+    },
+
+    async judgments() {
+      const rows = await translated(() =>
+        db
+          .select({ operationId: sql<Id>`${traceEvents.decidesOperation}`, runId: traceEvents.runId, sequence: traceEvents.sequence, recordedAt: traceEvents.timestamp, actor: sql<ActorRef>`${ACTOR}` })
+          .from(traceEvents)
+          .innerJoin(starts, and(eq(starts.runId, traceEvents.runId), eq(starts.name, TraceEventName.RunStarted)))
+          .where(isNotNull(traceEvents.decidesOperation))
+          .orderBy(desc(traceEvents.timestamp), sql`${traceEvents.decidesOperation} collate "C" desc`),
+      )
+      return rows.map(({ runId, sequence, ...judgment }) => ({ ...judgment, trace: { runId, sequence } }))
+    },
+
+    runsBy: kind =>
+      translated(() =>
+        db
+          .select({ runId: traceRuns.runId, taskId: traceRuns.taskId })
+          .from(starts)
+          .innerJoin(traceRuns, eq(traceRuns.runId, starts.runId))
+          .where(and(eq(starts.name, TraceEventName.RunStarted), sql`${ACTOR} ->> 'kind' = ${kind}`))
+          .orderBy(desc(starts.timestamp), desc(starts.runId)),
+      ),
+
+    async eventsAt(refs) {
+      if (refs.length === 0) return []
+      const isNamed = refs.map(({ runId, sequence }) => and(eq(traceEvents.runId, runId), eq(traceEvents.sequence, sequence)))
+      return translated(() => db.select(EVENT).from(traceEvents).where(or(...isNamed)))
+    },
+
+    async eventsOf(runIds) {
+      if (runIds.length === 0) return []
+      return translated(() =>
+        db.select(EVENT).from(traceEvents).where(inArray(traceEvents.runId, runIds)).orderBy(asc(traceEvents.runId), asc(traceEvents.sequence)),
       )
     },
   }

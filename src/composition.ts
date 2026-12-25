@@ -11,6 +11,7 @@ import {
   type Id,
   type Investigator,
   type LifecycleManager,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
@@ -18,10 +19,16 @@ import {
   ReadStatus,
   type TicketPublisher,
   type TicketReader,
+  topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, INTAKE_OPERATIONS, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../contracts/http"
-import { createApi, notBuilt } from "./http/api"
+import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { createEvidenceHandlers } from "./application/evidence"
+import { createFindingViews } from "./application/findings"
+import { createIntakeActivity, createIntakeService } from "./application/intake"
+import { createTopicHandlers, createTopicSearch } from "./application/topics"
+import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
+import { createApi } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
@@ -32,13 +39,16 @@ import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
+import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
+import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
 import type { AttemptPorts } from "./runtime/attempt"
 import type { BatchPolicy, ExplorationPolicy, InvestigatingRole, SeedAllowance } from "./runtime/batches"
@@ -47,6 +57,7 @@ import type { CandidatePolicy } from "./runtime/candidates"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createMaintenance, type MaintenanceLimits, type MaintenancePolicy, type MaintenanceRuntime } from "./runtime/maintenance"
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
@@ -73,6 +84,9 @@ export type Settings = {
   // The discovery of the Skeptic has the limits above, with this many model calls.
   skepticModelCalls: number
   reviewLimits: Omit<ReviewLimits, "projectionWaitMs">
+  // Dream: when it looks at existing Beliefs, and what the check of one of them may use in all its attempts.
+  maintenance: MaintenancePolicy
+  maintenanceLimits: Omit<MaintenanceLimits, "projectionWaitMs">
   concurrentRuns: number
   attempts: number
   retryDelayMs: number
@@ -85,6 +99,8 @@ export type Settings = {
   clusterMs: number
   // How long a resolution waits for another process if the one that hands it over has died.
   handoffLeaseMs: number
+  // How many distinct published Tickets make a Topic public.
+  topicActiveAt: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -110,6 +126,10 @@ export const DEFAULT_SETTINGS: Settings = {
   skepticModelCalls: 8,
   // One question with its evidence and a search against it, so less than an investigation of ten Seeds.
   reviewLimits: { tokens: 40_000, modelCalls: 6, timeoutMs: 180_000 },
+  // Usually one call per check. A document with many rules is worked off over several polls.
+  maintenance: { pollMs: 60_000, runs: 10, everyMs: 6 * 60 * 60_000, sample: 5, dependents: 5, retryDelayMs: 60_000 },
+  // One question and one repair, with as much again for a retry.
+  maintenanceLimits: { tokens: 40_000, modelCalls: 4, timeoutMs: 180_000 },
   concurrentRuns: 3,
   attempts: 3,
   // Doubles with each attempt, so that the attempts outlast a short outage of the model vendor.
@@ -121,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   projectionSyncMs: 1_000,
   clusterMs: 60_000,
   handoffLeaseMs: 60_000,
+  topicActiveAt: 2,
 }
 
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
@@ -146,7 +167,7 @@ export type CognitiveServices = {
   // M4's final reviewer of candidates, and M6's Tickets.
   reviewer: CandidateReviewer
   publisher: TicketPublisher
-  tickets: TicketReader
+  tickets: TicketReader & OpenTicketReader
   // The discovery of the Skeptic. Without one only the Investigator takes Seeds.
   skeptic?: Investigator
   // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
@@ -171,6 +192,8 @@ export type CompositionOptions = {
   // Replaces the REST API of GitHub.
   github?: GitHubReader
   sourcesPolicy?: Partial<SourcesPolicy>
+  // What the workspace says about this process, for a replay or a demonstration. An ordinary live run unless it is set.
+  session?: WorkspacePorts["session"]
 }
 
 export type Investigations = {
@@ -179,6 +202,8 @@ export type Investigations = {
   reader: TraceReader
   // One attempt at explicit seeds, in this process. Repeating it with the same ID continues the same task.
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
+  // M5: checks what guidance replaced and a random sample. Started by the command that serves.
+  maintenance: MaintenanceRuntime
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
@@ -199,6 +224,8 @@ export type Application = Platform & {
   collection: PeriodicTrigger
   // M6: Tickets, their discussion and resolution, and what a feed or an inbox reads.
   interaction: Interaction
+  // M6: the topic catalog.
+  topics: Topics
   // The preset workspace with its members.
   directory: Directory
   // The HTTP operations of `contracts/http`.
@@ -253,8 +280,16 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
     now,
   })
+  const topics = createTopics({
+    store: createTopicStore(database),
+    tickets: { tagged: (tagIds, personId) => interaction.tagged(tagIds, personId) },
+    headsOf: stores.catalog.headsOf,
+    clock,
+    activeAt: settings.topicActiveAt,
+  })
   const interaction = createInteraction({
     store: createInteractionStore(database),
+    tagsOf: ({ record, approval }) => topics.bind(topicsOf(record, approval.disposition.candidate.output)),
     beliefs: core,
     deliver: ingestion.human.deliver,
     clock,
@@ -303,7 +338,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function connect(services: CognitiveServices): Investigations {
     const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
-      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
+      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator), topics })
     const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -329,6 +364,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...attempt,
       reviewer,
       publisher,
+      tickets,
       candidates,
       beliefs: core,
       commits: core,
@@ -368,8 +404,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     }
 
+    const maintenance = createMaintenance({
+      ...attempt,
+      dream: createDream({ read: memory.read, lifecycle: core, gateway: models.generation(ActorKind.Dream) }),
+      sources,
+      catalog: stores.catalog,
+      feed: core,
+      monitor,
+      clock,
+      log,
+      policy: settings.maintenance,
+      limits: { ...settings.maintenanceLimits, projectionWaitMs: limits.projectionWaitMs },
+    })
+
     return {
       reader,
+      maintenance,
       runtime: createRuntime({
         feed: core,
         store,
@@ -394,17 +444,33 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function defaultServices(): CognitiveServices {
     const skepticPorts = { read: memory.read, gateway: models.generation(ActorKind.Skeptic) }
     const reviewer = createCandidateReviewer(skepticPorts)
-    return { reviewer, skeptic: createSkeptic(skepticPorts), publisher: interaction, tickets: interaction }
+    return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
     {
-      ...notBuilt(WORKSPACE_OPERATIONS),
-      ...notBuilt(EVIDENCE_OPERATIONS),
-      ...notBuilt(TOPIC_OPERATIONS),
-      ...notBuilt(INTAKE_OPERATIONS),
+      ...createWorkspaceHandlers({
+        directory,
+        interaction,
+        topics,
+        canonical: core,
+        clock,
+        session: options.session ?? { mode: ExecutionMode.Live, note: null },
+      }),
+      ...createEvidenceHandlers({
+        canonical: core,
+        catalog: stores.catalog,
+        log: stores.log,
+        traces,
+        interaction,
+        findings: createFindingViews({ interaction, topics }),
+        topics: createTopicSearch(topics),
+        intake: createIntakeActivity(sources),
+      }),
+      ...createTopicHandlers(topics),
+      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
     { log, memberOf: directory.memberOf },
   )
@@ -417,6 +483,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     sources,
     collection,
     interaction,
+    topics,
     database,
     memoryStorage,
     async readiness() {

@@ -35,4 +35,20 @@ One run takes one case on a database of its own, which it drops. The Investigato
 - `dispositions`: for prepared candidates the expected decision and verdict, for found ones only the decision.
 - `usage`: calls and tokens per role, model and purpose. `known` adds up what was reported, and `unknownCalls` counts the calls that reported nothing. The local embedding model never reports tokens.
 
-**Limits.** No model extracted the records. The Belief Space holds fewer than 20 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because nothing merges them.
+**Limits.** No model extracted the records. The Belief Space holds fewer than 20 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
+
+## Questions that repeat each other
+
+`repeats.json` holds scenarios with prepared questions, some of which ask in other words what an earlier one asks. `repeats-expectations.json` is **evaluator only**. Each scenario runs through the real dispatch, final review and publication of the application, so the order of the reviews and the choice of Tickets to compare with are those of a normal start. Only the judgment that proposes the questions is prepared, and the clock is moved ahead.
+
+```sh
+bun run eval:skeptic:repeats run --out <dir outside the repository> --runs 2   # paid
+bun run eval:skeptic:repeats score --out <dir>                                 # no key
+```
+
+- `recognized` of `repetitions`: questions about something that a Ticket already asked, and how many of them were suppressed as its repetition. Another verdict may suppress one as well.
+- `falseRepetitions`: a question about something else was suppressed as a repetition.
+- `lost`: what people should be asked and no Ticket asks, whatever dropped it.
+- `secondTickets` and `unexpected`: a second Ticket about the same, and a Ticket that a person would not have published.
+
+The wording of the comparison was tuned on questions like those of `uploads` and `doors`, and on recorded questions of the development scenario. Nothing was tuned on `mail`, which was written before its own first run. There the final review keeps the second question about consent every time. In `comment` a remark in a discussion would settle a question that the confirmed conclusion leaves open, so that question should be asked.

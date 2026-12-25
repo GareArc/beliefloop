@@ -53,10 +53,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     app.collection.start()
     app.resolutions.start()
     app.investigations.runtime.start()
+    app.investigations.maintenance.start()
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await Promise.all([app.investigations.runtime.stop(), app.collection.stop(), app.resolutions.stop()])
+    await Promise.all([app.investigations.runtime.stop(), app.investigations.maintenance.stop(), app.collection.stop(), app.resolutions.stop()])
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
@@ -132,6 +133,17 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     if (stop.aborted) await stopped
     log("drained", result)
     return result.failed + result.pending > 0 ? ExitCode.Failed : ExitCode.Done
+  },
+
+  // One bounded pass of Dream now: guidance that waits, and then a random sample. Prints what each check decided.
+  maintain: () => async ({ app, log, stop }) => {
+    const { maintenance } = app.investigations
+    const stopped = aborted(stop).then(() => maintenance.stop())
+    const checks = await maintenance.pass()
+    if (stop.aborted) await stopped
+    for (const check of checks) log("maintained", check)
+    log("maintenance_ended", { checks: checks.length, guidanceWaiting: (await app.sources.pendingMaintenance()).length })
+    return ExitCode.Done
   },
 
   // One attempt at explicit seeds: investigate --task <id> --seed <belief>@<revision> [--seed …]

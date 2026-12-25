@@ -39,11 +39,13 @@ export type Decision = ValueOf<typeof Decision>
 // An approval holds for the time of its reads. A premise can be retired, during the review or after it, and nothing here
 // notices. Publication (#33, #59) has to check, in one step with storing the Ticket, that the adopted premises are still
 // current, and has to ask for a recheck if one is not.
+// `repeats` is the open Ticket that already asks what a suppressed candidate asks. Only a suppression has it.
 export const Disposition = z.discriminatedUnion("decision", [
   z.strictObject({
     decision: z.enum([Decision.Approve, Decision.Suppress]),
     candidate: Candidate,
     basis: Basis,
+    repeats: Id.optional(),
     reads: z.array(TraceRef),
   }),
   z.strictObject({
@@ -91,6 +93,7 @@ export function findDispositionProblem(
     source_refs.every(cited => shown.some(({ ref }) => covers(ref, cited)))
   if (!isRead(disposition.basis)) return "cites a record that none of its reads fully opened"
   if (decision === Decision.Suppress) return null
+  if (disposition.repeats !== undefined) return "approves a repetition"
 
   const { target } = question.intent
   const isRechecked = isRead(evidenceOf(judgment, candidate.output).basis) && (!("ref" in target) || isOpened(target.ref))
@@ -100,8 +103,11 @@ export function findDispositionProblem(
 
 export type RecordedDisposition = { trace: TraceRef; disposition: Disposition }
 
-// One candidate to check before it is published, with what its operation recorded and committed.
-export type CandidateReview = { candidate: Candidate; recorded: RecordedJudgment; commit: Commit | null }
+// One candidate to check before it is published, with what its operation recorded and committed. `related` are the open
+// Tickets that share evidence with it, the only ones that it can be suppressed as a repetition of. Without them nothing is
+// compared. Another private candidate is never among them: Runtime reviews related candidates one after another, so an
+// earlier one has become a Ticket or has ended.
+export type CandidateReview = { candidate: Candidate; recorded: RecordedJudgment; commit: Commit | null; related?: Ticket[] }
 
 // M4's final reviewer. It records one disposition in the run of `context` and returns it. It never proposes, publishes or
 // schedules anything. `recheck` says that the check was incomplete. An outage rejects, so that Runtime can retry.
@@ -226,6 +232,13 @@ export interface TicketReader {
   get(ticketId: Id): Promise<ReadOutcome<TicketRecord>>
   // The published Tickets of one judgment, in output order. Empty if none was published.
   findByOperation(operationId: Id): Promise<TicketRecord[]>
+}
+
+// What M6 offers to Runtime for the final review.
+export interface OpenTicketReader {
+  // The Tickets without a resolution that are about any of these exact Beliefs or rest on one as a premise. Those that
+  // share the most come first, then the oldest.
+  findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]>
 }
 
 // The one submission of a resolution to the Human Provider: the question, the discussion and the conclusion as the final
