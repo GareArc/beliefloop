@@ -9,7 +9,8 @@
 //   bun run eval:gate3 drop --out <dir>         drops the databases of <dir>
 //   bun run eval:gate3 selftest                 SIMULATED model, needs a database
 //
-// Without the key of a profile, `run` exits with 2 before any call. `score` exits with 1 if a check did not pass.
+// Without the key of a profile, `run` exits with 2 before any call. It also stops with 2 at the first refusal that no
+// retry can mend, such as an account without credit. `score` exits with 1 if a check did not pass.
 import { mkdir, readdir } from "node:fs/promises"
 import { resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -18,6 +19,7 @@ import { loadExpectations } from "../evals/expectations"
 import { loadInputs } from "../evals/scenario"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { startForwarder } from "./eval-gate3-forwarder"
+import { invalidIn, withoutInvalid } from "./eval-gate3-aborted"
 import { replayState } from "./eval-gate3-replay"
 import { type ForwardedCalls, reportOf } from "./eval-gate3-report"
 import { changedSettings, dropState, type Plan, runRepetition, settingsFor, type StateRecord, WORLDS } from "./eval-gate3-run"
@@ -138,6 +140,11 @@ async function run() {
       },
     })
   } finally {
+    const refusal = forwarder.refusal()
+    if (refusal) {
+      say(`ABORTED: the provider refused a call at ${refusal.at} (HTTP ${refusal.status})`)
+      process.exitCode = PENDING
+    }
     await save(`${directory}/calls.json`, { ms: Math.round(performance.now() - started), calls: forwarder.calls } satisfies ForwardedCalls)
     await forwarder.stop()
     await models.close()
@@ -180,7 +187,11 @@ async function score() {
     const replays = await loadIfAny<ReplayResult[]>(`${directory}/replay.json`)
     const { startedAt } = await load<{ startedAt: string }>(`${directory}/started.json`)
     const forwarded = await loadIfAny<ForwardedCalls>(`${directory}/calls.json`)
-    scored.push({ repetition: directory, startedAt, score: scoreRepetition(records, expectations, replies, replays), records, forwarded })
+    const invalid = invalidIn(records, plan.branches, forwarded !== null)
+    const valid = records.filter(({ name }) => !invalid.has(name))
+    const ofValid = replays && replays.filter(({ state }) => !invalid.has(state))
+    const score = withoutInvalid(scoreRepetition(valid, expectations, replies, ofValid), invalid)
+    scored.push({ repetition: directory, startedAt, score, invalid: Object.fromEntries(invalid), records, forwarded })
   }
   const { result, markdown } = reportOf(plan, scored)
   await save("result.json", result)

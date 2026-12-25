@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { DEFAULT_SETTINGS } from "../../src/composition"
+import { loadExpectations } from "../../evals/expectations"
+import { invalidIn, withoutInvalid } from "../../scripts/eval-gate3-aborted"
 import { type Forwarder, startForwarder } from "../../scripts/eval-gate3-forwarder"
-import { changedSettings, chooseAmong, settingsFor } from "../../scripts/eval-gate3-run"
+import { changedSettings, chooseAmong, settingsFor, type StateRecord } from "../../scripts/eval-gate3-run"
+import { scoreRepetition } from "../../scripts/eval-gate3-score"
 
 describe("the settings of the evaluation", () => {
   test("differ from the defaults in the quiet window only", () => {
@@ -41,9 +44,9 @@ describe("the forwarder", () => {
   afterEach(async () => void (await Promise.all(stops.splice(0).map(stop => stop()))))
 
   // Every answer of this vendor is another one.
-  function start(status = 200) {
+  function start(...statuses: number[]) {
     let answers = 0
-    const vendor = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({ answer: ++answers, model: "m", usage: { total_tokens: 7 } }, { status }) })
+    const vendor = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({ answer: ++answers, model: "m", usage: { total_tokens: 7 } }, { status: statuses[answers - 1] ?? 200 }) })
     const yaml = JSON.stringify({ profiles: { main: { adapter: "deepseek", baseUrl: vendor.url.href } }, generation: "main" })
     const forwarder = startForwarder(yaml)
     stops.push(() => vendor.stop(true), () => forwarder.stop())
@@ -67,8 +70,44 @@ describe("the forwarder", () => {
   test("never shares a judgment or a failure", async () => {
     const forwarder = start()
     expect([await call(forwarder, "a", false), await call(forwarder, "b", false)]).toEqual([1, 2])
-    const failing = start(500)
+    const failing = start(500, 500)
     expect([await call(failing, "a", true), await call(failing, "b", true)]).toEqual([1, 2])
     expect(failing.calls.map(({ status }) => status)).toEqual([500, 500])
+    expect(failing.refusal()).toBeNull()
+  })
+
+  test.each([401, 402])("asks the vendor nothing more after a refusal with %p", async status => {
+    const forwarder = start(200, status)
+    expect([await call(forwarder, "a", false), await call(forwarder, "a", false)]).toEqual([1, 2])
+    await expect(call(forwarder, "b", false)).rejects.toThrow()
+    expect(forwarder.refusal()).toMatchObject({ status })
+    expect(forwarder.calls).toHaveLength(2)
+  })
+})
+
+describe("an aborted repetition", () => {
+  const failure = (message: string) => ({ events: [{ name: "call.ended", data: { failure: { message } } }] })
+  const record = (name: string, from: string | null, ...messages: string[]) => ({ name, origin: from && { name: from }, error: null, runs: messages.map(failure) }) as unknown as StateRecord
+  const branches = ["control", "a", "b"].map(name => ({ name }))
+  const refused = "The provider account cannot pay for the call (HTTP 402)"
+
+  test("loses the refused states, those built on them and those that never ended", () => {
+    const records = [record("known-1", null), record("known-2", null, refused), record("control", "known-1", "The run passed its deadline"), record("a", "known-2")]
+    expect([...invalidIn(records, branches, true).keys()]).toEqual(["known-2", "a", "b"])
+  })
+
+  test("is not every repetition with a failure", () => {
+    const records = [record("control", null, "The provider answered with HTTP 500")]
+    expect(invalidIn(records, branches, true).size).toBe(0)
+    expect([...invalidIn(records, branches, false).keys()]).toEqual(["a", "b"])
+  })
+
+  test("has neither passes nor failures for what is invalid", async () => {
+    const score = scoreRepetition([], await loadExpectations("gate3/development"), {}, null)
+    const { group, states, passed } = withoutInvalid(score, new Map([["b", "it was cut off before its end"]]))
+    expect(passed).toBe(false)
+    // The first four compare the three worlds.
+    expect(group.map(({ detail }) => detail.startsWith("invalid"))).toEqual([true, true, true, true, false, false, false])
+    expect(states.filter(({ checks }) => checks.every(({ passed }) => passed === null)).map(({ name }) => name)).toEqual(["b"])
   })
 })

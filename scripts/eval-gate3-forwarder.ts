@@ -25,12 +25,17 @@ export type Forwarder = {
   // The same models.yaml, with every remote profile pointing here.
   modelConfigFor(state: string): string
   calls: ForwardedCall[]
+  // The first refusal that no retry can mend. From then on nothing reaches the vendor any more.
+  refusal(): Refusal | null
   stop(): Promise<void>
 }
+export type Refusal = { status: number; at: string }
 
 const LOCAL = "transformers"
 const DEFAULT_URLS: Record<string, string> = { deepseek: "https://api.deepseek.com" }
 const KEPT_HEADERS = ["content-type", "retry-after"]
+// The key is not accepted, or the account cannot pay.
+const REFUSALS = [401, 402]
 
 export function startForwarder(modelsYaml: string): Forwarder {
   const file = Bun.YAML.parse(modelsYaml) as ModelsFile
@@ -48,6 +53,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
   const calls: ForwardedCall[] = []
   const answers = new Map<string, Promise<Answer>[]>()
   const asked = new Map<string, number>()
+  let refusal: Refusal | null = null
 
   async function ask(url: string, request: Request, body: string, signal?: AbortSignal): Promise<Answer> {
     const headers = { "content-type": "application/json", authorization: request.headers.get("authorization") ?? "" }
@@ -88,6 +94,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
       self.timeout(request, 0)
       const [state = "", profile = "", ...rest] = new URL(request.url).pathname.slice(1).split("/")
       if (!profiles.has(profile)) return new Response(null, { status: 404 })
+      if (refusal) return new Response(null, { status: refusal.status })
       const url = `${upstreamOf(profile)}/${rest.join("/")}`
       const body = await request.text()
       const started = performance.now()
@@ -102,6 +109,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
           ? await share(state, key, () => ask(url, request, body))
           : { answer: await ask(url, request, body, request.signal), reused: false }
         note(answer.status, reused, answer)
+        if (REFUSALS.includes(answer.status)) refusal ??= { status: answer.status, at: new Date().toISOString() }
         return new Response(answer.body, { status: answer.status, headers: answer.headers })
       } catch {
         note(502, false)
@@ -119,6 +127,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
       return JSON.stringify({ ...file, profiles: { ...file.profiles, ...pointed }, roles: { ...file.roles, [ActorKind.Provider]: extraction } })
     },
     calls,
+    refusal: () => refusal,
     stop: () => server.stop(true),
   }
 }
