@@ -35,7 +35,7 @@ A repetition number runs once. A repetition that failed or ended early keeps its
 
 Nothing that a model sees names a world, a case, a reply or an expected action. `plan.json` holds no expected action, so the runner does not know them either.
 
-**What differs from a normal start.** The quiet window is shorter, which the report shows as a difference from the defaults. All model calls pass a local forwarder. It changes nothing in them, but gives the same answer to the same extraction request in every state of a repetition, so that the worlds differ in their feedback only. For this, the Providers use a profile of their own with the same model. Judgments and reviews are always fresh.
+**What differs from a normal start.** The quiet window is 5 minutes and not 10, which the report shows as a difference from the defaults. It must stay longer than one investigation. Otherwise a question is reviewed before the evidence of the same change is complete. All model calls pass a local forwarder. It changes nothing in them, but gives the same answer to the same extraction request in every state of a repetition, so that the worlds differ in their feedback only. For this, the Providers use a profile of their own with the same model. Judgments and reviews are always fresh.
 
 ## Checks
 
@@ -50,7 +50,7 @@ Nothing that a model sees names a world, a case, a reply or an expected action. 
 - For a case, one single decision rests on all required evidence.
 - The state ran to its end. Retries that recovered are listed and do not fail it.
 
-Checks of the whole group: identical databases and searches at the start, the same incoming Beliefs, the same instructions and tools, no words of the evaluator in any request, a restart between commit and publication, and old judgments, Tickets and Sources that resolve to identical bytes with every model disabled.
+Checks of the whole group: identical databases and searches at the start, the same incoming Beliefs, the same instructions and tools (apart from the Seeds that a tool lists), no words of the evaluator in any request, a restart between commit and publication, and old judgments, Tickets and Sources that resolve to identical bytes with every model disabled.
 
 A check without an occasion counts as `not checked`, and never as a pass.
 
