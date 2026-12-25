@@ -233,7 +233,8 @@ async function run(): Promise<void> {
       await composer(robin).getByLabel(`@${first!.name}`).check()
       await composer(robin).getByRole("button", { name: "Comment" }).click()
       await robin.getByLabel("Discussion").getByText(text).waitFor()
-      expect("an empty composer afterwards", (await composer(robin).getByLabel("Your words").inputValue()) === "")
+      // The composer is cleared once every query was read again, which can be after the comment is on the page.
+      await until("the composer is empty", async () => (await composer(robin).getByLabel("Your words").inputValue()) === "")
       await alex.getByLabel("Discussion").getByText(text).waitFor({ timeout: pollMilliseconds })
     })
 
