@@ -13,3 +13,62 @@ The [diagnostic](https://github.com/GareArc/beliefloop/blob/diag/duplicate-ticke
 - **Four findings should survive**: the web limit, the web scanner, the mobile limit and the mobile scanner. The diagnostic found them, and they are no target: a run in which the models do not raise one is recorded as such.
 - **A second assessor** sees the questions with their reasons and evidence, in random order and without states, groups or this file.
 - There is no target number of Tickets.
+
+## Result
+
+Five complete runs on three states of the runtime. **Only the two final ones ran on the frozen runtime.** The wording of the comparison was changed twice because of questions of this example, so the example is no longer blind for it. The scripts were the same apart from the export.
+
+| | Original | Reproduction | early-1 | early-2 | early-3 | **final-1** | **final-2** |
+|---|---|---|---|---|---|---|---|
+| Runtime | before | before | 629a60d | 629a60d | d2e0e3f | **41eb898** | **41eb898** |
+| Questions | 26 | 21 | 19 | 24 | 13 | **30** | **27** |
+| Published | 25 | 20 | 11 | 15 | 3 | **11** | **8** |
+| about the web client | 13 | 10 | 6 | 9 | 2 | **7** | **5** |
+| Suppressed | 1 | 1 | 8 | 9 | 10 | **19** | **19** |
+| **Published: same matter as an earlier Ticket** | 17 | 13 | 6 | 9 | 0 | **5** | **3** |
+| Published: complementary | 1 | 2 | 1 | 3 | 1 | **1** | **1** |
+| Published: unsupported | 3 | 1 | 0 | 0 | 0 | **2** | **0** |
+| Published: first of its matter | 4 | 4 | 4 | 3 | 2 | **3** | **4** |
+| **False suppressions** | not reviewed | 0 | 0 | 0 | 0 | **2, one finding lost** | **0** |
+| Model calls, failed | | 143, 1 | 122, 1 | 147, 2 | 81, 0 | **165, 1** | **144, 4** |
+| Known tokens | 1,165,674 | 1,015,797 | 868,670 | 1,095,994 | 645,321 | **1,219,627** | **1,132,310** |
+| Calls with unknown tokens | | 1 | 0 | 1 | 0 | **0** | **3** |
+| Minutes | | about 10 | 18 | 21 | 12 | **19** | **18** |
+
+All model calls went to `deepseek-flash`. The local embedding model made 215 to 401 calls per run and reports no tokens. The durations are not comparable: the machine was shared, and runs overlapped. Two more runs were stopped before their end, because the wording or the build under them had been replaced. They have no result. One had used 480,948 tokens, and the use of the other was not recorded.
+
+**What got better.** Questions on the same matter as an earlier Ticket fell from 17 and 13 to 5 and 3. In the two final runs 38 of 57 questions were held back, and each held-back question is in [runs.json](runs.json) with its reason.
+
+**What did not:**
+
+- **Duplicates remain.** In final-1 four Tickets ask whether the web scanner can take 50 MB or was assessed for it. The last three were kept because the comparison found one more detail that each asks for.
+- **One finding was lost in final-1.** Both questions about the mobile scanner (final-1-20 and final-1-28) were suppressed. The comparison was not the cause: it recorded that no open Ticket asks this. The evidence rule of the final review called them unsupported, because they rested "solely on not having found" an assessment. In the same run it approved four equivalent questions about the web scanner (04, 07, 11, 13). The review does not judge equal evidence equally, as the diagnostic had already seen.
+- **Two unsupported questions were published in final-1** (02 and 19). They ask whether a merged setting is deployed, only because nothing says so.
+- **early-3 has few Tickets because the models asked less.** Neither role raised a scanner question of its own there. Its three Tickets are no better result than eight.
+
+**Expected findings**
+
+| | early-1 | early-2 | early-3 | final-1 | final-2 |
+|---|---|---|---|---|---|
+| Web limit | yes | yes | yes | yes | yes |
+| Web scanner | yes | yes | not raised | yes | yes |
+| Mobile limit | yes | yes | yes | yes | yes |
+| Mobile scanner | yes | only inside another question | not raised | **suppressed** | yes |
+
+## Two assessors
+
+The first classification was committed before the second one was read. The second assessor was a separate agent that saw the shuffled questions of the two final runs with their reasons and evidence, and nothing else. It has the same kind of model behind it, so its agreement is weaker evidence than that of a person.
+
+| | final-1 | final-2 |
+|---|---|---|
+| Pairs of published questions | 55 | 28 |
+| Duplicate / complementary / independent / unsupported, first assessor | 8 / 4 / 34 / 9 | 4 / 1 / 23 / 0 |
+| The same, second assessor | 10 / 8 / 18 / 19 | 5 / 8 / 15 / 0 |
+| Same answer on duplicate or not | 53 of 55 | 27 of 28 |
+| Same category | 37 of 55 | 19 of 28 |
+| Published and unsupported, first / second | 02, 19 / 02, 19 | none / none |
+| False suppressions, first / second | 20, 28 / 20, 28 | none / none |
+
+Where they differ on duplicates, the first assessor called a question complementary because it also asks about deployment, and the second called it a duplicate. By the second assessor 6 and 4 Tickets of the final runs repeat an earlier one. The other differences are about words: the second calls the limit and the scanner of one client complementary, the first independent, and it marks every pair with an unsupported question.
+
+[runs.json](runs.json) holds every question of the five runs, [pairs.json](pairs.json) the first classification of pairs and [second-assessment.json](second-assessment.json) the second one.
