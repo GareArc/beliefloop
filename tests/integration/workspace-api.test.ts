@@ -479,28 +479,34 @@ describe("a resolution", () => {
   })
 
   test("holds exactly the comments that were accepted, and of two resolutions one stands", async () => {
-    let refused = 0
     for (let round = 0; round < 6; round += 1) {
       const finding = await createFinding(migrated.database, `race-${round}`)
       const servers = [serve(), serve({ database: other })] as const
       const { id } = await servers[0].publish(finding)
-      const comments = Array.from({ length: 6 }, async (_, turn) => {
-        await Bun.sleep(turn * 2)
-        const text = `Turn ${turn} in round ${round}`
-        const { status } = await servers[turn % 2]!.comment(id, "robin", { text })
-        expect([200, 409]).toContain(status)
-        return status === 200 ? [text] : []
-      })
-      const resolutions = [servers[0].resolve(id, "alex", "It was intended"), servers[1].resolve(id, "sam", "It was a mistake")]
-      const accepted = (await Promise.all(comments)).flat()
-      const outcomes = await Promise.all(resolutions)
+      const isUnderWay = Promise.withResolvers<void>()
+      // Each person goes on until the Ticket is closed.
+      const speak = async (server: Server, as: string) => {
+        const accepted: string[] = []
+        for (;;) {
+          const text = `Turn ${accepted.length} of ${as}`
+          const sent = await server.comment(id, as, { text })
+          if (sent.status !== 200) {
+            expect(errorOf(sent)).toEqual([409, "conflict"])
+            return accepted
+          }
+          accepted.push(text)
+          isUnderWay.resolve()
+        }
+      }
+      const speaking = Promise.all([speak(servers[0], "robin"), speak(servers[1], "jo")])
+      await isUnderWay.promise
+      const outcomes = await Promise.all([servers[0].resolve(id, "alex", "It was intended"), servers[1].resolve(id, "sam", "It was a mistake")])
+      const accepted = (await speaking).flat()
       expect(outcomes.map(({ status }) => status).sort()).toEqual([200, 409])
       const detail = await servers[0].ticket(id)
       expect(detail.discussion.map(({ text }) => text).sort()).toEqual(accepted.sort())
       expect(detail.finding.commentCount).toBe(accepted.length)
-      expect(detail.resolution!.resolver.id).toBe(outcomes[0]!.status === 200 ? "alex" : "sam")
-      refused += 6 - accepted.length
+      expect(detail.resolution!.resolver.id).toBe(outcomes[0].status === 200 ? "alex" : "sam")
     }
-    expect(refused).toBeGreaterThan(0)
   })
 })
