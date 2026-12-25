@@ -1,7 +1,7 @@
 // Gate 3 (issue #34): one fixed counterfactual group and its cases, from identical cognition, through the real
 // composition with real models. The steps, the checks and their limits are in evals/gate3/README.md.
 //
-//   bun run eval:gate3 prepare --group development|locked --out <dir> [--quiet-ms 60000] [--sha <sha>]
+//   bun run eval:gate3 prepare --group development|locked --out <dir> [--quiet-ms 300000] [--sha <sha>]
 //       [--states control,a]   a part of the development group, to spend less
 //   bun run eval:gate3 run --out <dir> --repetition <n> [--parallel 4]       REAL MODEL, paid
 //   bun run eval:gate3 replay --out <dir>       every model disabled, needs the databases
@@ -43,7 +43,7 @@ const { values, positionals } = parseArgs({
     group: { type: "string", default: "development" },
     sha: { type: "string" },
     states: { type: "string" },
-    "quiet-ms": { type: "string", default: "60000" },
+    "quiet-ms": { type: "string", default: "300000" },
     repetition: { type: "string", default: "1" },
     parallel: { type: "string", default: "4" },
   },

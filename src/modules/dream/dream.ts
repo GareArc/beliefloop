@@ -24,9 +24,10 @@ import { DreamAnswer, type FragmentsOf, hasLostPremise, TARGET, toChanges } from
 import { type MaintenanceOutcome, MaintenanceResult, type MaintenanceTarget } from "./outcome"
 import { INSTRUCTIONS, repairRequest, situation } from "./prompt"
 
-// Related records that the model sees. A search returns more, because records of the same capture are left out.
+// Related records that the model sees. A search returns many more: whatever was asked and concluded about a rule can rank
+// above the older rule itself.
 const RECORDS = 8
-const HITS = 20
+const HITS = 50
 // The source passages of one record.
 const FRAGMENTS = 2
 // Reasoning included, which varies widely.
@@ -187,12 +188,15 @@ async function collect(reads: TracedCognitiveRead, target: MaintenanceTarget["ta
   const own = evidence.beliefOf(TARGET)!
   await openSources(TARGET)
   for (const ref of own.basis.premise_refs) await openPremise(evidence.keyOf(ref))
-  const related: Key[] = []
+  const candidates: Key[] = []
   for (const key of new Set(await search(own))) {
-    if (related.length === RECORDS) break
     if (key === TARGET || !(await open(key)) || !evidence.isCurrent(key)) continue
-    if (isOfSameCapture(own, evidence.beliefOf(key)!)) continue
-    related.push(key)
+    if (!isOfSameCapture(own, evidence.beliefOf(key)!)) candidates.push(key)
+  }
+  // Only a record of the same kind can replace or be replaced by a factual one, so those come first.
+  const isPeer = (key: Key) => own.kind !== BeliefKind.Inferred && evidence.beliefOf(key)!.kind === own.kind
+  const related = [...candidates.filter(isPeer), ...candidates.filter(key => !isPeer(key))].slice(0, RECORDS)
+  for (const key of related) {
     shown.add(key)
     await openSources(key)
   }

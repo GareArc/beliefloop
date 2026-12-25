@@ -494,10 +494,12 @@ const requestsIn = (runs: RunRecord[]) =>
 
 // The first words tell the kinds of request of one role apart, such as an investigation and a final review.
 const KIND_LENGTH = 60
+// A tool lists the Seeds of its run. That is what is asked about, and not how.
+const withoutSeeds = (key: string, value: unknown) => (key === "enum" && Array.isArray(value) && value.every(item => /^S\d+$/.test(item)) ? [] : value)
 function promptsOf(runs: RunRecord[]): StateRecord["prompts"] {
   const hashes: Record<string, Set<string>> = {}
   const note = (key: string, value: unknown) => {
-    hashes[key] = (hashes[key] ?? new Set()).add(sha256(JSON.stringify(value)))
+    hashes[key] = (hashes[key] ?? new Set()).add(sha256(JSON.stringify(value, withoutSeeds)))
   }
   for (const { actorId, purpose, input } of requestsIn(runs)) {
     note(`${actorId}, ${purpose}: ${String(input.instructions).slice(0, KIND_LENGTH)}`, input.instructions)
