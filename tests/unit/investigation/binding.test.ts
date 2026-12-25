@@ -208,6 +208,14 @@ describe("a record that only the comparison names", () => {
     expect(problemsOf(aside)).toBe("")
   })
 
+  test("is opened for the Seed first if only a search had found it", async () => {
+    const asks = (messages: ModelMessage[]) => ({ ...oneSided(keysIn(messages)), seed: "S2", questions: [question({ about: "S2", evidence: ["S2"], against: null })] })
+    const binds = (messages: ModelMessage[]) => ({ ...different({ questions: [question({ about: "S2", evidence: ["S2"], against: keyOf(messages, RULE) })] }), seed: "S2" })
+    const run = await harness.investigate([change, other], [plan(), answering(messages => [seedAnswer("S1"), { ...asks(messages), evidence: ["S2", keyOf(messages, RULE)] }]), answering(messages => [binds(messages)])])
+    expect(outcomeOf(run).input.repaired.S2.join()).toContain("but no question cites it")
+    expect(evidenceOf(run.record, { resultIndex: 1, outputIndex: 0 }).basis.premise_refs).toEqual([other, rule])
+  })
+
   test("costs no valid question if the repair repeats it, is worse or cannot be paid", async () => {
     const stands = (run: Run) => {
       expect(run.results).toMatchObject([{ status: "covered", outputs: [{ classification: "open_question", basis: { premise_refs: [change] } }] }])

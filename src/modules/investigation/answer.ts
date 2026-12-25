@@ -254,7 +254,7 @@ function toResult(
   }
   // What only the comparison names reaches no reader of the outputs. The trace says so. It is a doubt about the answer if
   // a question names no other side, because then this record may be the one that it leaves out.
-  const compared = [...answer.evidence.filter(key => evidence.cite([key], seed).problems.length === 0), ...evidence.keysIn(answer.rationale)]
+  const compared = [...answer.evidence.filter(key => evidence.isKnown(key) || evidence.fragmentOf(key)), ...evidence.keysIn(answer.rationale)]
   const cited = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
   const unadopted = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...cited, ...setAside]))
   const isDoubtful = questions.some(question => question.against === null || isMissing(question))
