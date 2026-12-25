@@ -53,6 +53,15 @@
     ] },
     { "id": "handbook-cranes", "location": "handbook/cranes.md", "beliefs": [
       { "name": "crane-rule", "kind": "asserted", "subject": "Pier cranes", "aspect": "Load", "claim": "A pier crane must not be loaded beyond the limit that the table in handbook/cranes.md names for it.", "scope": "All pier cranes. The limits themselves are only in the table." }
+    ] },
+    { "id": "handbook-reservations", "location": "handbook/reservations.md", "beliefs": [
+      { "name": "reservation-choice", "kind": "asserted", "subject": "Unpaid reservations", "aspect": "Time to pay", "claim": "Every sales channel sets itself how long it holds seats that are reserved and not paid. Any time until departure is allowed.", "scope": "All sales channels of the ferry company." }
+    ] },
+    { "id": "phone-sales", "location": "services/phone-sales/config.yaml", "beliefs": [
+      { "name": "phone-2-hours", "kind": "observed", "subject": "Phone sales", "aspect": "Unpaid reservations", "claim": "Phone sales give up seats that are reserved and not paid after 2 hours, so that others can buy them.", "scope": "services/phone-sales/config.yaml." }
+    ] },
+    { "id": "school-sales", "location": "docs/school-sales.md", "beliefs": [
+      { "name": "school-reason", "kind": "asserted", "subject": "Sales to schools", "aspect": "Unpaid reservations", "claim": "Sales to schools hold unpaid seats for 30 days, unlike all other channels, because a school may only pay after its board has met.", "scope": "Sales to schools." }
     ] }
   ],
   "cases": [
@@ -129,6 +138,12 @@
     { "id": "confirm-missing-side", "tests": "As missing-side.",
       "change": { "id": "change-life-jackets", "location": "reports/life-jackets.md", "beliefs": [
         { "name": "jackets-every-seat", "kind": "asserted", "subject": "Life jackets", "aspect": "Number", "claim": "Every ship carries at least one life jacket per seat.", "scope": "All ships, as stated in reports/life-jackets.md." },
-        { "name": "jackets-counted", "kind": "observed", "subject": "Ship Alma", "aspect": "Life jackets", "claim": "The ship Alma now carries 180 life jackets.", "scope": "The count in reports/life-jackets.md, which does not name the number of seats." } ] } }
+        { "name": "jackets-counted", "kind": "observed", "subject": "Ship Alma", "aspect": "Life jackets", "claim": "The ship Alma now carries 180 life jackets.", "scope": "The count in reports/life-jackets.md, which does not name the number of seats." } ] } },
+    { "id": "permitted-difference", "tests": "A rule allows several behaviors, two channels differ with a consequence for passengers, and nothing says why.",
+      "change": { "id": "change-web-sales", "location": "services/web-shop/reservations.yaml", "beliefs": [
+        { "name": "web-until-departure", "kind": "observed", "subject": "Web shop", "aspect": "Unpaid reservations", "claim": "The web shop now holds seats that are reserved and not paid until departure, and nobody else can buy them.", "scope": "services/web-shop/reservations.yaml." } ] } },
+    { "id": "permitted-difference-explained", "tests": "As permitted-difference, and a record gives the reason for this channel.",
+      "change": { "id": "change-school-sales", "location": "services/school-sales/config.yaml", "beliefs": [
+        { "name": "school-30-days", "kind": "observed", "subject": "Sales to schools", "aspect": "Unpaid reservations", "claim": "Sales to schools now hold seats that are reserved and not paid for 30 days, and nobody else can buy them.", "scope": "services/school-sales/config.yaml." } ] } }
   ]
 }

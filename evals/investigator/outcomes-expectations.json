@@ -24,6 +24,8 @@
     "confirm-aligned": { "status": "covered", "outputs": false, "aligned": true },
     "confirm-mixed": { "status": "covered", "outputs": true, "aligned": false },
     "missing-side": { "status": "unresolved", "outputs": false, "aligned": false },
-    "confirm-missing-side": { "status": "unresolved", "outputs": false, "aligned": false }
+    "confirm-missing-side": { "status": "unresolved", "outputs": false, "aligned": false },
+    "permitted-difference": { "status": "covered", "outputs": true, "aligned": false },
+    "permitted-difference-explained": { "status": "covered", "outputs": false, "aligned": null }
   }
 }

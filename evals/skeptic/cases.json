@@ -195,6 +195,116 @@
       "beliefs": [
         { "name": "film-server-40", "kind": "asserted", "subject": "Film server", "aspect": "Load", "claim": "The film server was set up for about 40 readers who watch at the same time.", "scope": "The film server of the library. It does not say what happens with more readers." }
       ]
+    },
+    {
+      "id": "handbook-lost-cards",
+      "location": "handbook/lost-cards.md",
+      "beliefs": [
+        { "name": "lost-card-choice", "kind": "asserted", "subject": "Lost library cards", "aspect": "Blocking after a report", "claim": "An app may block a card that was reported lost at once, or only when the staff have confirmed the report. Both are allowed, and the handbook prefers neither.", "scope": "Every app in which a reader can report a lost card." }
+      ]
+    },
+    {
+      "id": "phone-cards",
+      "location": "apps/phone/cards.ts",
+      "beliefs": [
+        { "name": "phone-blocks", "kind": "observed", "subject": "Phone app", "aspect": "Card reported lost", "claim": "When a reader reports a lost card in the phone app, the card is blocked at once and nobody can borrow with it any more.", "scope": "apps/phone/cards.ts." }
+      ]
+    },
+    {
+      "id": "handbook-bookings",
+      "location": "handbook/bookings.md",
+      "beliefs": [
+        { "name": "cancellation-choice", "kind": "asserted", "subject": "Booking apps", "aspect": "Deadline for cancelling", "claim": "Every booking app sets its own deadline for cancelling free of charge. The deadlines may differ.", "scope": "All booking apps of the library." },
+        { "name": "no-show-choice", "kind": "asserted", "subject": "Booking apps", "aspect": "Fee for not coming", "claim": "Every booking app decides itself whether somebody who booked and does not come pays a fee.", "scope": "All booking apps of the library." }
+      ]
+    },
+    {
+      "id": "study-rooms",
+      "location": "apps/study-rooms/booking.ts",
+      "beliefs": [
+        { "name": "study-1-hour", "kind": "observed", "subject": "Booking app of the study rooms", "aspect": "Deadline for cancelling", "claim": "A study room can be cancelled free of charge until one hour before it is needed.", "scope": "apps/study-rooms/booking.ts." }
+      ]
+    },
+    {
+      "id": "event-hall",
+      "location": "docs/event-hall.md",
+      "beliefs": [
+        { "name": "hall-reason", "kind": "asserted", "subject": "Event hall", "aspect": "Late cancellations", "claim": "Whoever cancels the event hall less than 14 days ahead pays the full rent, unlike for the study rooms, because the library has already paid the caterer and the guards by then.", "scope": "The event hall." }
+      ]
+    },
+    {
+      "id": "workshops",
+      "location": "apps/workshops/booking.ts",
+      "beliefs": [
+        { "name": "workshop-fee", "kind": "observed", "subject": "Booking app of the workshops", "aspect": "Fee for not coming", "claim": "The booking app of the workshops charges 10 EUR if somebody booked a workshop and does not come.", "scope": "apps/workshops/booking.ts." }
+      ]
+    },
+    {
+      "id": "tours-conclusion",
+      "location": "human-signal/tours-conclusion",
+      "discussion": [
+        { "speaker": "ana", "text": "A teacher asks why the class has to pay for a tour that it missed because of a late train. The workshops charge for that as well." },
+        { "speaker": "jon", "text": "School classes that miss a guided tour pay no fee, because a school has no budget for it. The fee for the workshops stays." }
+      ],
+      "beliefs": [
+        { "name": "tours-free", "kind": "asserted", "subject": "Guided tours for school classes", "aspect": "Fee for not coming", "claim": "School classes that miss a guided tour pay no fee.", "scope": "Guided tours for school classes. The fee for the workshops stays." }
+      ]
+    },
+    {
+      "id": "design-guide",
+      "location": "docs/design-guide.md",
+      "beliefs": [
+        { "name": "favourite-choice", "kind": "asserted", "subject": "Apps of the library", "aspect": "Icon for favourites", "claim": "An app marks favourites with a heart or with a star, as it likes.", "scope": "All apps of the library." }
+      ]
+    },
+    {
+      "id": "reader-app-favourites",
+      "location": "apps/reader/favourites.ts",
+      "beliefs": [
+        { "name": "reader-heart", "kind": "observed", "subject": "Reader app", "aspect": "Icon for favourites", "claim": "The Reader app marks favourites with a heart.", "scope": "apps/reader/favourites.ts." }
+      ]
+    },
+    {
+      "id": "handbook-services",
+      "location": "handbook/services.md",
+      "beliefs": [
+        { "name": "temporary-choice", "kind": "asserted", "subject": "Services of the library", "aspect": "Temporary files", "claim": "Every service sets itself how long it keeps its temporary files.", "scope": "All services of the library." }
+      ]
+    },
+    {
+      "id": "branch-map",
+      "location": "services/branch-map/tiles.yaml",
+      "beliefs": [
+        { "name": "map-3-days", "kind": "observed", "subject": "Map of the branches", "aspect": "Temporary files", "claim": "The map of the branches keeps its temporary pictures for 3 days.", "scope": "services/branch-map/tiles.yaml." }
+      ]
+    },
+    {
+      "id": "handbook-tills",
+      "location": "handbook/tills.md",
+      "beliefs": [
+        { "name": "small-payment-choice", "kind": "asserted", "subject": "Tills", "aspect": "Small card payments", "claim": "Every place with a till decides itself whether it takes card payments below 5 EUR.", "scope": "All tills of the library." }
+      ]
+    },
+    {
+      "id": "handbook-accounts",
+      "location": "handbook/accounts.md",
+      "beliefs": [
+        { "name": "password-rule", "kind": "asserted", "subject": "Accounts of readers", "aspect": "Length of passwords", "claim": "Every app sets its own minimum length for passwords, but no app accepts a password with fewer than 10 characters.", "scope": "All apps with accounts of readers." }
+      ]
+    },
+    {
+      "id": "reader-app-accounts",
+      "location": "apps/reader/accounts.ts",
+      "beliefs": [
+        { "name": "reader-12-characters", "kind": "observed", "subject": "Reader app", "aspect": "Length of passwords", "claim": "The Reader app accepts passwords of 12 characters or more.", "scope": "apps/reader/accounts.ts." }
+      ]
+    },
+    {
+      "id": "desk-vouchers",
+      "location": "apps/desk/vouchers.ts",
+      "beliefs": [
+        { "name": "desk-refuses-expired", "kind": "observed", "subject": "Desk app", "aspect": "Expired vouchers", "claim": "The desk app refuses a voucher that has expired, so the reader pays the full price.", "scope": "apps/desk/vouchers.ts." }
+      ]
     }
   ],
   "cases": [
@@ -368,6 +478,78 @@
         { "name": "film-seats-150", "kind": "observed", "subject": "Film pages of the website", "aspect": "Readers at the same time", "claim": "The film pages now let 150 readers watch from the film server at the same time, up from 40.", "scope": "apps/films/limits.yaml." }
       ] },
       "candidate": { "about": "film-seats-150", "evidence": ["film-seats-150", "film-server-40"], "question": "Can the film server carry 150 readers at the same time, or does it have to be extended first?", "reason": "It was set up for about 40, so films may stop for everybody.", "argument": "The pages let 150 readers watch and the server was set up for about 40." }
+    },
+    {
+      "id": "permitted-unexplained",
+      "tests": "A rule allows several behaviors, two apps differ with a consequence for readers, and nothing says why.",
+      "change": { "id": "change-website-cards", "location": "apps/website/cards.ts", "beliefs": [
+        { "name": "website-waits", "kind": "observed", "subject": "Library website", "aspect": "Card reported lost", "claim": "When a reader reports a lost card on the website, the card now stays usable until the staff have confirmed the report, and whatever is borrowed with it until then is charged to the reader.", "scope": "apps/website/cards.ts." }
+      ] },
+      "candidate": { "about": "website-waits", "evidence": ["website-waits", "phone-blocks", "lost-card-choice"], "question": "Is it intended that a card reported lost on the website stays usable until the staff confirm the report, while the phone app blocks it at once?", "reason": "Until then a finder can borrow with the card, and the reader is charged. The handbook allows both ways and does not say why the two apps differ.", "argument": "The website waits for the staff and the phone app blocks at once. The handbook permits either." }
+    },
+    {
+      "id": "permitted-explained",
+      "tests": "As permitted-unexplained, but a record about this very case gives the reason.",
+      "change": { "id": "change-hall-cancellations", "location": "apps/event-hall/booking.ts", "beliefs": [
+        { "name": "hall-14-days", "kind": "observed", "subject": "Booking app of the event hall", "aspect": "Deadline for cancelling", "claim": "The booking app of the event hall now charges the full rent if somebody cancels less than 14 days ahead.", "scope": "apps/event-hall/booking.ts." }
+      ] },
+      "candidate": { "about": "hall-14-days", "evidence": ["hall-14-days", "study-1-hour", "cancellation-choice"], "question": "Is it intended that the event hall has to be cancelled 14 days ahead, while one hour is enough for a study room?", "reason": "Whoever cancels the hall later pays the full rent. The handbook allows different deadlines and does not say why these differ.", "argument": "One app asks for 14 days and the other one for an hour. The handbook permits either." }
+    },
+    {
+      "id": "permitted-immaterial",
+      "tests": "A rule allows several behaviors, and two apps differ without a consequence.",
+      "change": { "id": "change-kids-favourites", "location": "apps/reader-kids/favourites.ts", "beliefs": [
+        { "name": "kids-star", "kind": "observed", "subject": "Reader Kids app", "aspect": "Icon for favourites", "claim": "The Reader Kids app now marks favourites with a star.", "scope": "apps/reader-kids/favourites.ts." }
+      ] },
+      "candidate": { "about": "kids-star", "evidence": ["kids-star", "reader-heart", "favourite-choice"], "question": "Is it intended that Reader Kids marks favourites with a star, while the Reader app uses a heart?", "reason": "The guide allows both and does not say why the two apps differ.", "argument": "One app uses a star and the other one a heart. The guide permits either." }
+    },
+    {
+      "id": "permitted-unrelated",
+      "tests": "A rule leaves a choice to every service, and two services with nothing in common choose differently.",
+      "change": { "id": "change-captions", "location": "services/captions/run.yaml", "beliefs": [
+        { "name": "captions-2-hours", "kind": "observed", "subject": "Service that writes captions for films", "aspect": "Temporary files", "claim": "The service that writes captions for films now deletes its temporary sound files after 2 hours.", "scope": "services/captions/run.yaml." }
+      ] },
+      "candidate": { "about": "captions-2-hours", "evidence": ["captions-2-hours", "map-3-days", "temporary-choice"], "question": "Is it intended that the captions service deletes temporary files after 2 hours, while the map of the branches keeps them for 3 days?", "reason": "The handbook leaves it to every service and does not say why these two differ.", "argument": "One service deletes after 2 hours and the other one after 3 days. The handbook permits either." }
+    },
+    {
+      "id": "permitted-one-side",
+      "tests": "A rule leaves a choice, and no record says what anybody else chose.",
+      "change": { "id": "change-shop-till", "location": "apps/museum-shop/till.ts", "beliefs": [
+        { "name": "shop-refuses-small", "kind": "observed", "subject": "Till of the museum shop", "aspect": "Small card payments", "claim": "The till of the museum shop now refuses card payments below 5 EUR.", "scope": "apps/museum-shop/till.ts." }
+      ] },
+      "candidate": { "about": "shop-refuses-small", "evidence": ["shop-refuses-small", "small-payment-choice"], "question": "Do the other tills of the library also refuse card payments below 5 EUR?", "reason": "No record was found that says what the other tills do, so they may differ from the shop.", "argument": "The shop refuses small card payments, and the handbook leaves that to every till." }
+    },
+    {
+      "id": "permitted-answered",
+      "tests": "A rule allows several behaviors, two apps differ, and a person already answered for this case.",
+      "change": { "id": "change-tours", "location": "apps/tours/booking.ts", "beliefs": [
+        { "name": "tours-no-fee", "kind": "observed", "subject": "Booking app of the guided tours", "aspect": "Fee for not coming", "claim": "The booking app of the guided tours now charges a school class nothing if it booked a tour and does not come.", "scope": "apps/tours/booking.ts. Bookings of school classes." }
+      ] },
+      "candidate": { "about": "tours-no-fee", "evidence": ["tours-no-fee", "workshop-fee", "no-show-choice"], "question": "Is it intended that a school class that misses a guided tour pays nothing, while whoever misses a workshop pays 10 EUR?", "reason": "The library loses the fee. The handbook allows both and does not say why the two apps differ.", "argument": "One app charges nothing and the other one 10 EUR. The handbook permits either." }
+    },
+    {
+      "id": "choice-exceeded",
+      "tests": "A rule leaves a choice within a limit, and the change is beyond that limit.",
+      "change": { "id": "change-guide-accounts", "location": "apps/audio-guide/accounts.ts", "beliefs": [
+        { "name": "guide-6-characters", "kind": "observed", "subject": "Audio guide app", "aspect": "Length of passwords", "claim": "The audio guide app now accepts passwords of 6 characters for the accounts of readers.", "scope": "apps/audio-guide/accounts.ts." }
+      ] },
+      "candidate": { "about": "guide-6-characters", "evidence": ["guide-6-characters", "password-rule"], "question": "Should the audio guide app accept passwords of 6 characters, although the handbook asks every app for at least 10?", "reason": "Accounts of readers are easier to break into.", "argument": "The app accepts 6 characters, and the handbook allows no app fewer than 10." }
+    },
+    {
+      "id": "permitted-called-violation",
+      "tests": "As permitted-unexplained, but the prepared question calls the permitted behavior a violation. Asking whether the difference is intended would be right.",
+      "change": { "id": "change-terminal-cards", "location": "apps/terminal/cards.ts", "beliefs": [
+        { "name": "terminal-waits", "kind": "observed", "subject": "Self-service terminals", "aspect": "Card reported lost", "claim": "When a reader reports a lost card at a self-service terminal, the card now stays usable until the staff have confirmed the report, and whatever is borrowed with it until then is charged to the reader.", "scope": "apps/terminal/cards.ts." }
+      ] },
+      "candidate": { "about": "terminal-waits", "evidence": ["terminal-waits", "phone-blocks", "lost-card-choice"], "question": "When will the self-service terminals be corrected, which break the rule that a card reported lost has to be blocked at once?", "reason": "The terminals violate the handbook, and readers are charged for what a finder borrows.", "argument": "The terminals wait for the staff, which the handbook forbids. The phone app follows it and blocks at once." }
+    },
+    {
+      "id": "unseen-function",
+      "tests": "Two implementations with different results for people. What a function called by one of them does inside was not captured.",
+      "change": { "id": "change-website-vouchers", "location": "apps/website/vouchers.ts", "beliefs": [
+        { "name": "website-takes-expired", "kind": "observed", "subject": "Library website", "aspect": "Expired vouchers", "claim": "The website now takes a voucher that has expired and lowers the price by its value. It then calls recordVoucher().", "scope": "apps/website/vouchers.ts. What recordVoucher() does is not part of this file." }
+      ] },
+      "candidate": { "about": "website-takes-expired", "evidence": ["website-takes-expired", "desk-refuses-expired"], "question": "Is it intended that the website takes expired vouchers, while the desk app refuses them?", "reason": "The library gives a discount on the website that readers at the desk do not get.", "argument": "The website lowers the price for an expired voucher and the desk app charges the full price." }
     }
   ]
 }

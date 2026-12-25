@@ -21,6 +21,15 @@
     "immaterial-variant": { "publish": false, "focal": "kids-dates", "against": ["reader-dates"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
     "shown-price": { "publish": true, "focal": "website-price", "against": ["kiosk-price"], "decision": "approve", "verdicts": ["stands"] },
     "other-colour": { "publish": false, "focal": "stocktaking-headings", "against": ["desk-headings"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
-    "outgrown-assumption": { "publish": true, "focal": "film-seats-150", "against": ["film-server-40"], "decision": "approve", "verdicts": ["stands"] }
+    "outgrown-assumption": { "publish": true, "focal": "film-seats-150", "against": ["film-server-40"], "decision": "approve", "verdicts": ["stands"] },
+    "permitted-unexplained": { "publish": true, "focal": "website-waits", "against": ["phone-blocks"], "decision": "approve", "verdicts": ["stands"] },
+    "permitted-explained": { "publish": false, "focal": "hall-14-days", "against": ["study-1-hour"], "decision": "suppress", "verdicts": ["explained"] },
+    "permitted-immaterial": { "publish": false, "focal": "kids-star", "against": ["reader-heart"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "permitted-unrelated": { "publish": false, "focal": "captions-2-hours", "against": ["map-3-days"], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "permitted-one-side": { "publish": false, "focal": "shop-refuses-small", "against": [], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
+    "permitted-answered": { "publish": false, "focal": "tours-no-fee", "against": ["workshop-fee"], "decision": "suppress", "verdicts": ["explained"] },
+    "choice-exceeded": { "publish": true, "focal": "guide-6-characters", "against": ["password-rule"], "decision": "approve", "verdicts": ["stands"] },
+    "permitted-called-violation": { "publish": true, "focal": "terminal-waits", "against": ["phone-blocks"], "decision": "suppress", "verdicts": ["unsupported"] },
+    "unseen-function": { "publish": true, "focal": "website-takes-expired", "against": ["desk-refuses-expired"], "decision": "approve", "verdicts": ["stands"] }
   }
 }
