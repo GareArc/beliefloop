@@ -93,7 +93,7 @@ describe("what a question is set against", () => {
     ["a key nobody assigned", () => "B99", "B99 is no evidence you were shown"],
     ["a source instead of a fragment", () => "D1", "D1 is a source"],
     ["an exact ID", () => refs([rule])[0]!, "is no evidence you were shown"],
-    ["what it is about", () => "S1", "is no other side than S1"],
+    ["what it is about", () => "S1", "nothing but S1 itself is cited"],
   ])("cannot be %s", async (_, against, problem) => {
     const bad = (keys: Keys) => different({ questions: [question({ against: against(keys) })] })
     const run = await judge(bad, bad)
@@ -105,8 +105,14 @@ describe("what a question is set against", () => {
     const ownLines = answering(messages => [different({ questions: [question({ against: recordsIn(messages).find(({ text }) => text?.includes(CHANGE))!.key })] })])
     const reads = calling(...["D1", "D2", "D3"].map((source): [string, object] => ["read_source", { seeds: ["S1"], input: { source, lines: "L1" } }]))
     const run = await harness.investigate([change], [plan(), reads, ownLines, ownLines])
-    expect(problemsOf(run)).toContain("is no other side than S1")
+    expect(problemsOf(run)).toContain("nothing but S1 itself is cited")
     expect(run.results).toMatchObject([{ status: "unresolved" }])
+  })
+
+  test("may repeat what it is about if the evidence holds the other side", async () => {
+    const run = await judge(({ rule }) => different({ questions: [question({ about: rule, evidence: ["S1", rule], against: rule })] }))
+    expect(problemsOf(run)).toBe("")
+    expect(run.results).toMatchObject([{ outputs: [{ classification: "difference", intent: { target: { ref: rule } }, basis: { premise_refs: [rule, change] } }] }])
   })
 
   // An index that lags still names the revision from before the retirement.

@@ -206,8 +206,9 @@ function toResult(
   const adoptQuestion = (where: string, subject: Key, keys: Key[], { question, reason, against }: Asked) => {
     const asked = [...new Set([...keys, ...againstOf({ against })])]
     questions.push({ where, outputIndex: outputs.length, against })
-    if (against != null && evidence.isSameRecord(against, subject)) problems.push(`${where}: "against" is ${against}, which is no other side than ${subject}. Name the record on the other side`)
-    else if (against != null && evidence.beliefOf(against) && !evidence.isCurrent(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
+    // The model can name the rule both as what it asks about and as the other side. Then the evidence has to hold one.
+    if (against != null && asked.every(key => evidence.isSameRecord(key, subject))) problems.push(`${where}: nothing but ${subject} itself is cited. Name in "against" the record on the other side`)
+    if (against != null && evidence.beliefOf(against) && !evidence.isCurrent(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
     return { asked, ...adopt(where, asked, [question, reason]) }
   }
   // The rationale is about the whole Seed. A question gets it as its argument only if it cites everything named there.
