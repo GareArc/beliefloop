@@ -297,6 +297,20 @@ test("a priority question reaches the inbox although the board already asks the 
   expect(callsOf("compare")).toBe(0)
 })
 
+test("a board question that repeats an open priority Ticket is still suppressed", async () => {
+  isUrgent = true
+  skepticAsks = true
+  const { app, windowEnds } = await findOne()
+  await drained(app)
+  await app.database.db.update(candidates).set({ quietUntil: new Date(0).toISOString() }).where(sql`${candidates.operationId} like 'investigate-%'`)
+  windowEnds()
+  await drained(app)
+  const { findings } = await app.interaction.list()
+  expect(findings.map(({ ticket: { proposer, delivery } }) => [proposer.kind, delivery])).toEqual([["investigator", "notify"]])
+  const repeated = (await stored(app)).find(({ state }) => state === "suppressed")!
+  expect(repeated).toMatchObject({ operationId: expect.stringMatching(/^challenge-/), reason: expect.stringContaining(findings[0]!.ticket.id) })
+})
+
 // The answer of the workspace to one member, over HTTP.
 async function read<T>({ api }: Application, path: string, member: string): Promise<T> {
   const response = await api.request(path, { headers: { [MEMBER_HEADER]: member } })
