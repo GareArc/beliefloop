@@ -1,0 +1,2674 @@
+{
+ "note": "Written by a separate agent that saw only the shuffled questions with their reasons and evidence. Its ids were replaced by those of runs.json afterwards. Pairs that are not listed count as independent.",
+ "questions": {
+  "final-1-01": {
+   "decision": "Whether 50 MB replaces the documented 20 MB web-editor limit or the rule stays.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-02": {
+   "decision": "Whether the 50 MB web-editor setting is live in deployment.",
+   "unsupported": true,
+   "why": "Asked only because no deployment record was found; nothing in the evidence suggests that the deployed value differs from the merged one. The conflict it cites is a reason to ask which limit is meant, not whether it is live."
+  },
+  "final-1-03": {
+   "decision": "Which web-editor limit applies, 20 MB or 50 MB, and whether the change is meant to replace the rule.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-04": {
+   "decision": "Whether the scanner can handle 50 MB web-editor files within its memory.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-1-05": {
+   "decision": "Whether the web-editor limit should be 50 MB or remain 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-06": {
+   "decision": "Whether 50 MB is intended to replace the 20 MB web-editor rule, or a later rule or exception covers it.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-07": {
+   "decision": "Whether scanner memory was assessed for 50 MB web-editor files before the limit rose.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-1-08": {
+   "decision": "Whether 50 MB replaces the documented web-editor limit or the 20 MB rule still governs.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-09": {
+   "decision": "Whether the scanner was assessed for 50 MB web-editor files and what size it can handle.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-1-10": {
+   "decision": "Whether 50 MB is intended to replace the documented 20 MB web-editor limit, with approval or a rule update.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-11": {
+   "decision": "Whether the scanner was assessed for, and can scan, 50 MB web-editor files.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-1-12": {
+   "decision": "Whether the 50 MB web-editor limit is an approved departure or the 20 MB rule is still intended.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-13": {
+   "decision": "Whether scanner memory was assessed for 50 MB web-editor files (and, as a rider, whether the 20 MB rule was revisited).",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-1-14": {
+   "decision": "Whether the resolution's 50 MB web-editor allowance supersedes the documented 20 MB rule.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-1-15": {
+   "decision": "Whether raising the mobile-app limit to 50 MB was intended despite the 20 MB decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-16": {
+   "decision": "Whether the 50 MB mobile-app value was intended despite the 20 MB decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-17": {
+   "decision": "Whether removing the 20 MB mobile-app setting was intended despite the rule and the decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-18": {
+   "decision": "Whether the 50 MB mobile-app change was reviewed as superseding the 20 MB decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-19": {
+   "decision": "Whether an override or server-side check keeps mobile-app uploads at 20 MB, or 50 MB applies.",
+   "unsupported": true,
+   "why": "Asked only because no deployment record was found; nothing in the evidence suggests that the deployed value differs from the merged one. The conflict it cites is a reason to ask which limit is meant, not whether it is live."
+  },
+  "final-1-20": {
+   "decision": "Whether scanner memory was checked for unstreamed 50 MB mobile-app files.",
+   "unsupported": false,
+   "why": "Supported: mobile-app files are stated not to be streamed and the scanner loads whole files, so 50 MB conflicts with the recorded reason for the limit."
+  },
+  "final-1-21": {
+   "decision": "Whether raising the mobile-app limit to 50 MB was intended (and, as a rider, whether it is deployed).",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit. The deployment part alone rests only on a missing record."
+  },
+  "final-1-22": {
+   "decision": "Whether the 50 MB mobile-app value is intended to replace the 20 MB limit or should be rolled back (and, as a rider, whether it is deployed).",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit. The deployment part alone rests only on a missing record."
+  },
+  "final-1-23": {
+   "decision": "Whether the 50 MB mobile-app value is intended to replace the resolution's 20 MB limit.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-24": {
+   "decision": "Whether the 20 MB mobile-app decision was revisited or the 50 MB value was not meant to replace it.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-25": {
+   "decision": "Whether the 50 MB mobile-app value is active in the deployed configuration or overridden.",
+   "unsupported": true,
+   "why": "Asked only because no deployment record was found; nothing in the evidence suggests that the deployed value differs from the merged one. The conflict it cites is a reason to ask which limit is meant, not whether it is live."
+  },
+  "final-1-26": {
+   "decision": "Which mobile-app value the deployed configuration enforces, 20 MB or 50 MB.",
+   "unsupported": true,
+   "why": "Asked only because no deployment record was found; nothing in the evidence suggests that the deployed value differs from the merged one. The conflict it cites is a reason to ask which limit is meant, not whether it is live."
+  },
+  "final-1-27": {
+   "decision": "Whether the 50 MB mobile-app value is an approved exception to, or change of, the 20 MB decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-1-28": {
+   "decision": "Whether the scanner was assessed for loading a 50 MB mobile-app file into memory.",
+   "unsupported": false,
+   "why": "Supported: mobile-app files are stated not to be streamed and the scanner loads whole files, so 50 MB conflicts with the recorded reason for the limit."
+  },
+  "final-1-29": {
+   "decision": "Whether the 50 MB mobile-app value is deployed and enforced, or overridden at 20 MB.",
+   "unsupported": true,
+   "why": "Asked only because no deployment record was found; nothing in the evidence suggests that the deployed value differs from the merged one. The conflict it cites is a reason to ask which limit is meant, not whether it is live."
+  },
+  "final-1-30": {
+   "decision": "Whether the 50 MB mobile-app value is intended to supersede the 20 MB limit (and, as a rider, whether it is deployed).",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit. The deployment part alone rests only on a missing record."
+  },
+  "final-2-01": {
+   "decision": "Whether to raise the documented web-editor limit to 50 MB or keep the setting at 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-02": {
+   "decision": "Whether scanner memory was assessed for 50 MB web-editor files.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-2-03": {
+   "decision": "Whether the web-editor limit was meant to rise from 20 MB to 50 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-04": {
+   "decision": "Whether 50 MB replaces the documented 20 MB web-editor limit (and, as a rider, whether it is deployed).",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule. The deployment part alone rests only on a missing record."
+  },
+  "final-2-05": {
+   "decision": "Whether the 50 MB web-editor setting supersedes the documented 20 MB rule.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-06": {
+   "decision": "Which limit governs web-editor uploads, 20 MB or 50 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-07": {
+   "decision": "Whether the scanner can handle 50 MB web-editor files.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-2-08": {
+   "decision": "Whether to raise the documented web-editor limit to 50 MB or lower the setting to 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-09": {
+   "decision": "Whether scanner memory was reassessed for 50 MB web-editor files.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-2-10": {
+   "decision": "Whether the documented 20 MB or the configured 50 MB is the governing web-editor limit.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-11": {
+   "decision": "Whether the documented 20 MB or the configured 50 MB is the governing web-editor limit.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-12": {
+   "decision": "Whether the 50 MB web-editor value was intended, so that the rule changes, or must be lowered.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-13": {
+   "decision": "Whether scanner memory was checked for holding a whole 50 MB web-editor file.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-2-14": {
+   "decision": "Whether the 50 MB web-editor limit is intended and permitted by a rule change or waiver.",
+   "unsupported": false,
+   "why": "Supported: the merged web-editor setting (50 MB) contradicts the documented 20 MB rule."
+  },
+  "final-2-15": {
+   "decision": "Whether scanner memory (rationale or capacity) was reassessed for 50 MB web-editor files.",
+   "unsupported": false,
+   "why": "Supported: the rule ties the limits to the scanner loading whole files into memory, and the web-editor limit rose 2.5 times with the scanner setting unchanged."
+  },
+  "final-2-16": {
+   "decision": "Whether the 50 MB mobile-app value is intended despite the resolution's 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-17": {
+   "decision": "Whether the 50 MB mobile-app value is intended despite the resolution's 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-18": {
+   "decision": "Whether the mobile-app limit is 50 MB or still 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-19": {
+   "decision": "Whether the mobile app's limit should be 50 MB or stay at 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-20": {
+   "decision": "Whether the 50 MB mobile-app value was approved, against the resolution's 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-21": {
+   "decision": "Whether the 50 MB mobile-app value was approved to supersede the 20 MB limit.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-22": {
+   "decision": "Whether mobile-app scanning has changed so that it can handle 50 MB files.",
+   "unsupported": false,
+   "why": "Supported: mobile-app files are stated not to be streamed and the scanner loads whole files, so 50 MB conflicts with the recorded reason for the limit."
+  },
+  "final-2-23": {
+   "decision": "Whether the 50 MB mobile-app value was intended and approved or the limit should stay at 20 MB.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-24": {
+   "decision": "Whether streaming or more scanner memory was introduced so that 50 MB mobile-app files can be scanned safely.",
+   "unsupported": false,
+   "why": "Supported: mobile-app files are stated not to be streamed and the scanner loads whole files, so 50 MB conflicts with the recorded reason for the limit."
+  },
+  "final-2-25": {
+   "decision": "Whether the 50 MB mobile-app value was approved as an exception to, or replacement of, the 20 MB decision.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-26": {
+   "decision": "Whether the 50 MB mobile-app value was intended and the resolution amended or waived for it.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  },
+  "final-2-27": {
+   "decision": "Whether the 50 MB mobile-app value is intended to replace the confirmed 20 MB limit.",
+   "unsupported": false,
+   "why": "Supported: the merged mobile-app setting (50 MB) contradicts the confirmed or documented 20 MB mobile-app limit."
+  }
+ },
+ "pairs": [
+  {
+   "a": "final-2-05",
+   "b": "final-2-15",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-05 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15), and an answer to final-2-15 leaves open which web-editor limit is intended (final-2-05)."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-11",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-04",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-05 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02), and an answer to final-2-02 leaves open which web-editor limit is intended (final-2-05)."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-07",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-05 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07), and an answer to final-2-07 leaves open which web-editor limit is intended (final-2-05)."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-14",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-05 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-05)."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-05",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-05 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-05)."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-21",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-20",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-19 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-19)."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-19",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-19 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-19)."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-21",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-20",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-17 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-17)."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-17",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-17 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-17)."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-20",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-21 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-21)."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-21",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-21 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-21)."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-20",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-16 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-16)."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-16",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-16 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-16)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-11",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-11), and an answer to final-2-11 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-04",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-04), and an answer to final-2-04 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-02",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-07",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-08), and an answer to final-2-08 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-14",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-14), and an answer to final-2-14 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-01), and an answer to final-2-01 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-12), and an answer to final-2-12 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-10), and an answer to final-2-10 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-06), and an answer to final-2-06 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-15 leaves open which web-editor limit is intended (final-2-03), and an answer to final-2-03 leaves open whether the scanner copes with 50 MB web-editor files (final-2-15)."
+  },
+  {
+   "a": "final-2-15",
+   "b": "final-2-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-20 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-20)."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-20",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-20 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-20)."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-18 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22), and an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-18)."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-18",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-18 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-18)."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-04",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-11 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02), and an answer to final-2-02 leaves open which web-editor limit is intended (final-2-11)."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-07",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-11 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07), and an answer to final-2-07 leaves open which web-editor limit is intended (final-2-11)."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-14",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-11 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-11)."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-11",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-11 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-11)."
+  },
+  {
+   "a": "final-2-22",
+   "b": "final-2-27",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-27), and an answer to final-2-27 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22)."
+  },
+  {
+   "a": "final-2-22",
+   "b": "final-2-26",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-26), and an answer to final-2-26 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22)."
+  },
+  {
+   "a": "final-2-22",
+   "b": "final-2-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-25), and an answer to final-2-25 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22)."
+  },
+  {
+   "a": "final-2-22",
+   "b": "final-2-23",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-22 leaves open which mobile-app limit is intended (final-2-23), and an answer to final-2-23 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-22)."
+  },
+  {
+   "a": "final-2-22",
+   "b": "final-2-24",
+   "category": "duplicate",
+   "why": "Both ask whether 50 MB mobile-app files can be scanned safely without the old whole-file memory limit."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-04 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02), and an answer to final-2-02 leaves open which web-editor limit is intended (final-2-04)."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-07",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-04 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07), and an answer to final-2-07 leaves open which web-editor limit is intended (final-2-04)."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-14",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-04 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-04)."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way. The deployment part of final-2-04 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-2-04",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-04 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-04)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-07",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-08), and an answer to final-2-08 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-14",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-14), and an answer to final-2-14 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-01), and an answer to final-2-01 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-12), and an answer to final-2-12 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-10), and an answer to final-2-10 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-06), and an answer to final-2-06 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-02 leaves open which web-editor limit is intended (final-2-03), and an answer to final-2-03 leaves open whether the scanner copes with 50 MB web-editor files (final-2-02)."
+  },
+  {
+   "a": "final-2-02",
+   "b": "final-2-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-08), and an answer to final-2-08 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-14",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-14), and an answer to final-2-14 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-01), and an answer to final-2-01 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-12), and an answer to final-2-12 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-10), and an answer to final-2-10 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-06), and an answer to final-2-06 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-07 leaves open which web-editor limit is intended (final-2-03), and an answer to final-2-03 leaves open whether the scanner copes with 50 MB web-editor files (final-2-07)."
+  },
+  {
+   "a": "final-2-07",
+   "b": "final-2-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-27",
+   "b": "final-2-26",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-27",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-27",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-27",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-27 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-27)."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-14",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-08 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-08)."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-08",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-08 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-08)."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-14 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-14)."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-14",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-14 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-14)."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-01 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-01)."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-01",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-01 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-01)."
+  },
+  {
+   "a": "final-2-26",
+   "b": "final-2-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-26",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-26",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-26 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-26)."
+  },
+  {
+   "a": "final-2-12",
+   "b": "final-2-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-12",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-12",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-12 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-12)."
+  },
+  {
+   "a": "final-2-12",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-12",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-12 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-12)."
+  },
+  {
+   "a": "final-2-25",
+   "b": "final-2-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-2-25",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-25 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-25)."
+  },
+  {
+   "a": "final-2-23",
+   "b": "final-2-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-23 leaves open whether 50 MB mobile-app files can be scanned safely (final-2-24), and an answer to final-2-24 leaves open which mobile-app limit is intended (final-2-23)."
+  },
+  {
+   "a": "final-2-10",
+   "b": "final-2-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-10",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-10 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-10)."
+  },
+  {
+   "a": "final-2-10",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-10",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-10 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-10)."
+  },
+  {
+   "a": "final-2-06",
+   "b": "final-2-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-06 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09), and an answer to final-2-09 leaves open which web-editor limit is intended (final-2-06)."
+  },
+  {
+   "a": "final-2-06",
+   "b": "final-2-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-2-06",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-06 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-06)."
+  },
+  {
+   "a": "final-2-09",
+   "b": "final-2-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-09 leaves open which web-editor limit is intended (final-2-03), and an answer to final-2-03 leaves open whether the scanner copes with 50 MB web-editor files (final-2-09)."
+  },
+  {
+   "a": "final-2-09",
+   "b": "final-2-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-2-03",
+   "b": "final-2-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-2-03 leaves open whether the scanner copes with 50 MB web-editor files (final-2-13), and an answer to final-2-13 leaves open which web-editor limit is intended (final-2-03)."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-20",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-30 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20), and an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-30)."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-23",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-21",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 and final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-24",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-28",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-30 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28), and an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-30)."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "final-1-30 also touches on deployment, but an answer to final-1-26 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-22",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 and final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-30 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "final-1-30 also touches on deployment, but an answer to final-1-19 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "final-1-30 also touches on deployment, but an answer to final-1-29 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-30",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "final-1-30 also touches on deployment, but an answer to final-1-25 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-11",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11), and an answer to final-1-11 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-07",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07), and an answer to final-1-07 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-03",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13), and an answer to final-1-13 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09), and an answer to final-1-09 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-04",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04), and an answer to final-1-04 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-05",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-14 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open which web-editor limit is intended (final-1-14)."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-14",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-07",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-03), and an answer to final-1-03 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files. final-1-13's part about revisiting the rule belongs to the web-editor limit question."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-04",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-05",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-05), and an answer to final-1-05 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-12), and an answer to final-1-12 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-11",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-11 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the scanner copes with 50 MB web-editor files (final-1-11)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-03",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-03), and an answer to final-1-03 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-13",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files. final-1-13's part about revisiting the rule belongs to the web-editor limit question."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-04",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-05",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-05), and an answer to final-1-05 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-12), and an answer to final-1-12 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-07",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-07 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the scanner copes with 50 MB web-editor files (final-1-07)."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-13",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-03 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13), and an answer to final-1-13 leaves open which web-editor limit is intended (final-1-03)."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-09",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-03 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09), and an answer to final-1-09 leaves open which web-editor limit is intended (final-1-03)."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-04",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-03 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04), and an answer to final-1-04 leaves open which web-editor limit is intended (final-1-03)."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-05",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-03 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open which web-editor limit is intended (final-1-03)."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-03",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-09",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files. final-1-13's part about revisiting the rule belongs to the web-editor limit question."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-04",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files. final-1-13's part about revisiting the rule belongs to the web-editor limit question."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-05",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-05), and an answer to final-1-05 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-12), and an answer to final-1-12 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-13",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-13 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the scanner copes with 50 MB web-editor files (final-1-13)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-04",
+   "category": "duplicate",
+   "why": "Both ask whether the scanner's whole-file memory use is known to cope with 50 MB web-editor files."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-05",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-05), and an answer to final-1-05 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-12), and an answer to final-1-12 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-09",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-09 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the scanner copes with 50 MB web-editor files (final-1-09)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-05",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-05), and an answer to final-1-05 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-12",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-12), and an answer to final-1-12 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-04",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-04 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the scanner copes with 50 MB web-editor files (final-1-04)."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-12",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-05 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open which web-editor limit is intended (final-1-05)."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-05",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-23",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-23), and an answer to final-1-23 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-21",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-21), and an answer to final-1-21 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-24",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-24), and an answer to final-1-24 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-28",
+   "category": "duplicate",
+   "why": "Both ask whether 50 MB mobile-app files can be scanned safely without the old whole-file memory limit."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open whether the mobile-app value is live (final-1-26), and an answer to final-1-26 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-22), and an answer to final-1-22 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-17",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-17), and an answer to final-1-17 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-18",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-18), and an answer to final-1-18 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-16",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-16), and an answer to final-1-16 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-27",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-27), and an answer to final-1-27 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-15",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open which mobile-app limit is intended (final-1-15), and an answer to final-1-15 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-20",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-20 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-20)."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-21",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-24",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-28",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-23 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28), and an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-23)."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-23 leaves open whether the mobile-app value is live (final-1-26), and an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-23)."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-22",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-23 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-23)."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-23 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-23)."
+  },
+  {
+   "a": "final-1-23",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-23 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-23)."
+  },
+  {
+   "a": "final-1-12",
+   "b": "final-1-02",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-12 leaves open whether the web-editor value is live (final-1-02), and an answer to final-1-02 leaves open which web-editor limit is intended (final-1-12)."
+  },
+  {
+   "a": "final-1-12",
+   "b": "final-1-10",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-12",
+   "b": "final-1-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-12",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-12",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-24",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-28",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-21 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28), and an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-21)."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "final-1-21 also touches on deployment, but an answer to final-1-26 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-22",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 and final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-21 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "final-1-21 also touches on deployment, but an answer to final-1-19 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "final-1-21 also touches on deployment, but an answer to final-1-29 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-21",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "final-1-21 also touches on deployment, but an answer to final-1-25 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-02",
+   "b": "final-1-10",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-02 leaves open which web-editor limit is intended (final-1-10), and an answer to final-1-10 leaves open whether the web-editor value is live (final-1-02)."
+  },
+  {
+   "a": "final-1-02",
+   "b": "final-1-08",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-02 leaves open which web-editor limit is intended (final-1-08), and an answer to final-1-08 leaves open whether the web-editor value is live (final-1-02)."
+  },
+  {
+   "a": "final-1-02",
+   "b": "final-1-06",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-02 leaves open which web-editor limit is intended (final-1-06), and an answer to final-1-06 leaves open whether the web-editor value is live (final-1-02)."
+  },
+  {
+   "a": "final-1-02",
+   "b": "final-1-01",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-02 leaves open which web-editor limit is intended (final-1-01), and an answer to final-1-01 leaves open whether the web-editor value is live (final-1-02)."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-28",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-24 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28), and an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-24)."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-24 leaves open whether the mobile-app value is live (final-1-26), and an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-24)."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-22",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-24 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-24)."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-24 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-24)."
+  },
+  {
+   "a": "final-1-24",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-24 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-24)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-26",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open whether the mobile-app value is live (final-1-26), and an answer to final-1-26 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-22",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-22), and an answer to final-1-22 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-17",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-17), and an answer to final-1-17 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-18",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-18), and an answer to final-1-18 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-16",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-16), and an answer to final-1-16 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-27",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-27), and an answer to final-1-27 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-15",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open which mobile-app limit is intended (final-1-15), and an answer to final-1-15 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-28",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-28 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open whether 50 MB mobile-app files can be scanned safely (final-1-28)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-22",
+   "category": "complementary",
+   "why": "final-1-22 also touches on deployment, but an answer to final-1-26 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-17",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-17), and an answer to final-1-17 leaves open whether the mobile-app value is live (final-1-26)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-18",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-18), and an answer to final-1-18 leaves open whether the mobile-app value is live (final-1-26)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-16",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-16), and an answer to final-1-16 leaves open whether the mobile-app value is live (final-1-26)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-27",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-27), and an answer to final-1-27 leaves open whether the mobile-app value is live (final-1-26)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-15",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-26 leaves open which mobile-app limit is intended (final-1-15), and an answer to final-1-15 leaves open whether the mobile-app value is live (final-1-26)."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-19",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-29",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  },
+  {
+   "a": "final-1-26",
+   "b": "final-1-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-17",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit. The deployment part of final-1-22 is only a rider that rests on a missing record."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "final-1-22 also touches on deployment, but an answer to final-1-19 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "final-1-22 also touches on deployment, but an answer to final-1-29 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-22",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "final-1-22 also touches on deployment, but an answer to final-1-25 leaves open its main decision: which mobile-app limit is intended."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-18",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-17 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-17)."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-17 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-17)."
+  },
+  {
+   "a": "final-1-17",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-17 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-17)."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-16",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-18 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-18)."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-18 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-18)."
+  },
+  {
+   "a": "final-1-18",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-18 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-18)."
+  },
+  {
+   "a": "final-1-16",
+   "b": "final-1-27",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-16",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-16",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-16 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-16)."
+  },
+  {
+   "a": "final-1-16",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-16 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-16)."
+  },
+  {
+   "a": "final-1-16",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-16 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-16)."
+  },
+  {
+   "a": "final-1-10",
+   "b": "final-1-08",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-10",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-10",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-27",
+   "b": "final-1-15",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is meant to stand against the confirmed 20 MB limit."
+  },
+  {
+   "a": "final-1-27",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-27 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-27)."
+  },
+  {
+   "a": "final-1-27",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-27 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-27)."
+  },
+  {
+   "a": "final-1-27",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-27 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-27)."
+  },
+  {
+   "a": "final-1-08",
+   "b": "final-1-06",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-08",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-15",
+   "b": "final-1-19",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-15 leaves open whether the mobile-app value is live (final-1-19), and an answer to final-1-19 leaves open which mobile-app limit is intended (final-1-15)."
+  },
+  {
+   "a": "final-1-15",
+   "b": "final-1-29",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-15 leaves open whether the mobile-app value is live (final-1-29), and an answer to final-1-29 leaves open which mobile-app limit is intended (final-1-15)."
+  },
+  {
+   "a": "final-1-15",
+   "b": "final-1-25",
+   "category": "complementary",
+   "why": "Same setting, but an answer to final-1-15 leaves open whether the mobile-app value is live (final-1-25), and an answer to final-1-25 leaves open which mobile-app limit is intended (final-1-15)."
+  },
+  {
+   "a": "final-1-06",
+   "b": "final-1-01",
+   "category": "duplicate",
+   "why": "Both ask whether the web-editor limit is 50 MB or 20 MB and which record must give way."
+  },
+  {
+   "a": "final-1-19",
+   "b": "final-1-29",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  },
+  {
+   "a": "final-1-19",
+   "b": "final-1-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  },
+  {
+   "a": "final-1-29",
+   "b": "final-1-25",
+   "category": "duplicate",
+   "why": "Both ask whether the 50 MB mobile-app value is live in the deployed configuration."
+  }
+ ],
+ "distinct": {
+  "final-2": [
+   {
+    "id": "final-2-04",
+    "covers": [
+     "final-2-05",
+     "final-2-11",
+     "final-2-08",
+     "final-2-14",
+     "final-2-01",
+     "final-2-12",
+     "final-2-10",
+     "final-2-06",
+     "final-2-03"
+    ]
+   },
+   {
+    "id": "final-2-07",
+    "covers": [
+     "final-2-15",
+     "final-2-02",
+     "final-2-09",
+     "final-2-13"
+    ]
+   },
+   {
+    "id": "final-2-23",
+    "covers": [
+     "final-2-19",
+     "final-2-17",
+     "final-2-21",
+     "final-2-16",
+     "final-2-20",
+     "final-2-18",
+     "final-2-27",
+     "final-2-26",
+     "final-2-25"
+    ]
+   },
+   {
+    "id": "final-2-24",
+    "covers": [
+     "final-2-22"
+    ]
+   }
+  ],
+  "final-1": [
+   {
+    "id": "final-1-10",
+    "covers": [
+     "final-1-14",
+     "final-1-03",
+     "final-1-05",
+     "final-1-12",
+     "final-1-08",
+     "final-1-06",
+     "final-1-01"
+    ]
+   },
+   {
+    "id": "final-1-09",
+    "covers": [
+     "final-1-11",
+     "final-1-07",
+     "final-1-13",
+     "final-1-04"
+    ]
+   },
+   {
+    "id": "final-1-22",
+    "covers": [
+     "final-1-30",
+     "final-1-23",
+     "final-1-21",
+     "final-1-24",
+     "final-1-17",
+     "final-1-18",
+     "final-1-16",
+     "final-1-27",
+     "final-1-15"
+    ]
+   },
+   {
+    "id": "final-1-20",
+    "covers": [
+     "final-1-28"
+    ]
+   }
+  ]
+ }
+}

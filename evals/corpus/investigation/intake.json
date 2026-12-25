@@ -1,0 +1,3626 @@
+[
+ {
+  "document": "openspec/architecture/external-services-and-contracts.md",
+  "version": 1,
+  "state": "admitted",
+  "attempts": 1,
+  "failure": null,
+  "beliefs": [
+   {
+    "id": "B-427e6d5f-cb69-4c46-9614-87e16797f30c",
+    "kind": "asserted",
+    "subject": "External services and contracts document",
+    "aspect": "scope",
+    "claim": "The document's scope is every boundary where this repository talks to something it does not own or that is consumed by something else, including other services (billing, the plugin daemon, enterprise, knowledge and agent backends, model providers, MCP servers), the HTTP APIs the backend publishes, and the generated clients and schemas that describe them.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L3-L6; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L3-L6"
+    ]
+   },
+   {
+    "id": "B-873ea34a-b65f-416c-98ac-fe8395f59956",
+    "kind": "asserted",
+    "subject": "External services and contracts document",
+    "aspect": "reading references",
+    "claim": "The document says it is to be read with api/controllers/API_SCHEMA_GUIDE.md, the \"Billing And SaaS Calls\" section of api/AGENTS.md, and web/AGENTS.md › Package Contracts.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L8-L9; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L8-L9"
+    ]
+   },
+   {
+    "id": "B-4c0a1ebd-735f-48e1-ac3a-cf71b84c0376",
+    "kind": "asserted",
+    "subject": "Outbound request security",
+    "aspect": "related rule identifier",
+    "claim": "The document states that security of outbound requests is DIFY-SEC-08.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L9-L10; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L9-L10"
+    ]
+   },
+   {
+    "id": "B-aa3e2e87-4456-4f0e-83df-bc5bcc7b6fe1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "rule on calling another service",
+    "claim": "A call to another service MUST go through that service's one client module, as a typed function per operation that is listed in a reviewed registry.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L16-L19; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L16-L19"
+    ]
+   },
+   {
+    "id": "B-399b5646-5945-44c0-9ee0-e0c0c9f33481",
+    "kind": "asserted",
+    "subject": "Reviewed registry",
+    "aspect": "definition",
+    "claim": "The document describes a reviewed registry as an allow-list of operations with method, path, permission and size limits, or a client generated from the service's OpenAPI snapshot.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L17-L19; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L17-L19"
+    ]
+   },
+   {
+    "id": "B-57efdada-d745-4d07-99dd-4adc2c5c42ec",
+    "kind": "asserted",
+    "subject": "New upstream endpoint",
+    "aspect": "addition process",
+    "claim": "A new upstream endpoint is added by registering the operation and regenerating or extending the client.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L19-L20; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L19-L20"
+    ]
+   },
+   {
+    "id": "B-89a6f008-0e6f-4376-a779-bf0d8b3bc360",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "prohibition on forwarding caller-supplied request data",
+    "claim": "Code MUST NOT forward a caller-supplied path, method or body to another service.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L20-L21; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L20-L21"
+    ]
+   },
+   {
+    "id": "B-a251f26c-ec25-48c3-ae29-cb35a7afc314",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "prohibition on hand-written URLs or response types",
+    "claim": "Code MUST NOT hand-write a URL or response type outside the client module.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L21; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L21"
+    ]
+   },
+   {
+    "id": "B-51a2106c-3b20-4cee-ba8d-b52d2897accb",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "prohibition on reading service URL and secret settings elsewhere",
+    "claim": "Code MUST NOT read the service's URL and secret settings elsewhere.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L21-L22; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L21-L22"
+    ]
+   },
+   {
+    "id": "B-c72131d8-ef1f-484e-b237-2f5063d56e12",
+    "kind": "asserted",
+    "subject": "Declared but not executable operation",
+    "aspect": "failure behavior",
+    "claim": "An operation that is declared but not executable fails before any credential is issued or I/O happens.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L22-L23; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L22-L23"
+    ]
+   },
+   {
+    "id": "B-593fbc4b-ca3e-42fd-9984-a63528c98404",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "reason — raw pass-through",
+    "claim": "The document's reason for the rule is that a raw pass-through lets a console user reach upstream endpoints nobody reviewed, with a credential minted for them.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L25-L26; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L25-L26"
+    ]
+   },
+   {
+    "id": "B-49f8395b-669d-4dd9-8f0f-a04bcd8727e8",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01",
+    "aspect": "reason — hand-written call",
+    "claim": "The document's reason for the rule is that a hand-written call has no permission mapping, no size limit, no contract check and breaks silently when the upstream changes.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L26-L27; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L26-L27"
+    ]
+   },
+   {
+    "id": "B-977714fd-1cd1-458c-ab2b-451c363f45c9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 evidence",
+    "aspect": "api/AGENTS.md Billing And SaaS Calls statement",
+    "claim": "The document cites api/AGENTS.md › Billing And SaaS Calls as saying \"Call billing and saas only through the generated functions\" in api/services/billing_client.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L31-L32; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L31-L32"
+    ]
+   },
+   {
+    "id": "B-56e2e079-7ee1-458a-865b-d473f250b0a7",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 evidence",
+    "aspect": "ruff TID251 configuration",
+    "claim": "The document says api/.ruff.toml bans reading configs.dify_config.BILLING_API_URL outside that package with rule TID251.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L32-L33; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L32-L33"
+    ]
+   },
+   {
+    "id": "B-960a33bc-633e-49aa-ba9a-c4f117b2ec60",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 evidence",
+    "aspect": "commit 43d725a1ce1 implementation",
+    "claim": "The document says the first version in commit 43d725a1ce1 was a generic proxy controller.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L34-L35; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L34-L35"
+    ]
+   },
+   {
+    "id": "B-d159475c-7a17-43f8-98cc-cd737f0c147c",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 evidence",
+    "aspect": "commit 6a08c082a7d removal",
+    "claim": "The document says commit 6a08c082a7d removed KnowledgeFS and New Knowledge from main.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L35-L36; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L35-L36"
+    ]
+   },
+   {
+    "id": "B-ee865839-0d0a-42e5-a4ce-7805de9ff7dc",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 evidence",
+    "aspect": "commit fd2db631842 reintroduction",
+    "claim": "The document says commit fd2db631842 came back with KnowledgeFS and New Knowledge with a typed operation manifest.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L36-L37; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L36-L37"
+    ]
+   },
+   {
+    "id": "B-dd4a3999-920a-45d2-b0e0-894a488240be",
+    "kind": "asserted",
+    "subject": "api/services/knowledge_fs/product_operations.py",
+    "aspect": "quoted statement on declared operations",
+    "claim": "The document quotes api/services/knowledge_fs/product_operations.py as stating \"Declared operations without an executable transport remain explicit gaps and fail before token issuance or external I/O\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L37-L39; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L37-L39"
+    ]
+   },
+   {
+    "id": "B-46243c8b-a765-4e7a-b8f0-809c7360c656",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 test case",
+    "aspect": "billing client generation check",
+    "claim": "The document lists the test case `uv run --project api --dev python api/dev/generate_billing_client.py --check` under CI \"Check Billing Client Is Generated From Snapshot\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L41-L42; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L41-L42"
+    ]
+   },
+   {
+    "id": "B-326898f9-8433-47b4-916f-2bd69c4da25e",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 test case",
+    "aspect": "ruff TID251 lint check",
+    "claim": "The document lists ruff TID251 in make lint as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L42; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L42"
+    ]
+   },
+   {
+    "id": "B-59269ca1-5263-4f5b-9024-75dd75f13cb1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 test case",
+    "aspect": "unregistered product operations test",
+    "claim": "The document lists api/tests/unit_tests/services/knowledge_fs/test_product_operations.py › test_unregistered_product_operations_fail_closed as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L43-L44; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L43-L44"
+    ]
+   },
+   {
+    "id": "B-3f418865-62dc-4411-bd2c-c8a95e7fb356",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-01 test case",
+    "aspect": "raw console proxy registry removal test",
+    "claim": "The document lists api/tests/unit_tests/dev/test_generate_knowledge_fs_contract.py › test_raw_console_proxy_registry_is_removed as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L45-L46; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L45-L46"
+    ]
+   },
+   {
+    "id": "B-3729f71d-5c98-4a91-9408-b9fcc0deb814",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "rule on actions changing another service's state",
+    "claim": "An action that changes state owned by another service MUST be a single operation that the owning service executes.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L50-L51; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L50-L51"
+    ]
+   },
+   {
+    "id": "B-413e2f23-536c-4cc0-8687-a783610a947a",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "prohibition on caller-side composition",
+    "claim": "The caller MUST NOT implement an action on another service's data as \"read from upstream, transform locally, write back\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L51-L52; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L51-L52"
+    ]
+   },
+   {
+    "id": "B-636323ff-712b-450a-a859-b5969b5e7d22",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "missing operation process",
+    "claim": "If the operation does not exist, it is added to the owning service first, then registered under DIFY-EXT-01 and pinned under DIFY-EXT-05.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L52-L53; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L52-L53"
+    ]
+   },
+   {
+    "id": "B-d5405ba4-b3db-4864-b888-d315d953d807",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "reason — no transaction with owner",
+    "claim": "The document's reason is that a composition on the calling side has no transaction with the owner.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L55-L56; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L55-L56"
+    ]
+   },
+   {
+    "id": "B-60a03806-b5d2-49e5-ba5b-fda8c4f22487",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "reason — limited visibility",
+    "claim": "The document's reason is that a calling-side composition sees only what the public API exposes.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L55-L56; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L55-L56"
+    ]
+   },
+   {
+    "id": "B-851db52d-3d25-4bd8-8347-c899bc0b71e4",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "reason — partial cases",
+    "claim": "The document's reason is that a calling-side composition silently works for a subset of cases.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L56; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L56"
+    ]
+   },
+   {
+    "id": "B-6f243c48-a7af-43ec-b1b6-6581d0d2e1e7",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02 evidence",
+    "aspect": "commit 2127e0f308a implementation",
+    "claim": "The document says commit 2127e0f308a implemented conflict resolution in the API as read source, substitute text, upload a new revision.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L60-L61; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L60-L61"
+    ]
+   },
+   {
+    "id": "B-66025cee-6e01-4455-84f3-0c1b3c028d84",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02 evidence",
+    "aspect": "commit 2127e0f308a source-type limitation",
+    "claim": "The document says the implementation in commit 2127e0f308a only worked for Markdown and plain-text sources.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L61-L62; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L61-L62"
+    ]
+   },
+   {
+    "id": "B-a91ef30e-aeeb-4fc3-9710-5629ed677902",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02 evidence",
+    "aspect": "commit 6e049b1ad51 replacement",
+    "claim": "The document says one day later, in commit 6e049b1ad51, the module, its endpoint and their tests were deleted and the action became one upstream operation that works for every source type.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L63-L65; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L63-L65"
+    ]
+   },
+   {
+    "id": "B-29ad63e9-5d48-4650-84ef-addfde7f5f29",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02 test case",
+    "aspect": "tidy action test",
+    "claim": "The document lists api/tests/unit_tests/controllers/console/knowledge_fs/test_tidy.py › test_an_action_is_applied_to_the_finding_in_the_path as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L67-L68; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L67-L68"
+    ]
+   },
+   {
+    "id": "B-8cca2e77-a85b-4593-b439-ae0a6907487c",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "gap — structural check",
+    "claim": "The document states a gap: there is no structural check.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L68; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L68"
+    ]
+   },
+   {
+    "id": "B-cc7dcf47-9e9c-4dab-aaac-8af53168c939",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-02",
+    "aspect": "review criterion",
+    "claim": "The document states that a reviewer rejects a handler that calls more than one client method to perform one user action on another service's data.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L68-L70; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L68-L70"
+    ]
+   },
+   {
+    "id": "B-48b49b0a-9dad-4ed0-ae79-51fa37d7d24e",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "rule on relaying upstream failures",
+    "claim": "When another service refuses or fails, the API passes on only what a public failure model validates from the response (code, category, action, parameters, reference), with message text from its own safe-copy table.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L74-L76; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L74-L76"
+    ]
+   },
+   {
+    "id": "B-b10f97b2-a8d6-453f-9d5b-8c58337bc3fc",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "prohibition on str(exc) messages",
+    "claim": "The API MUST NOT build a user-facing message from str(exc).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L76; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L76"
+    ]
+   },
+   {
+    "id": "B-7d0c15a3-7131-4a77-a79c-07c28da0f544",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "prohibition on upstream diagnostic messages",
+    "claim": "The API MUST NOT build a user-facing message from an upstream diagnostic.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L76-L77; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L76-L77"
+    ]
+   },
+   {
+    "id": "B-4c752bdc-2e08-432c-aeb8-a1bd232215b3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "prohibition on bare status-code messages",
+    "claim": "The API MUST NOT build a user-facing message from a bare status code.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L77; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L77"
+    ]
+   },
+   {
+    "id": "B-d5529d4d-f2ab-48cb-9f99-75a42644c6a9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "prohibition on dropping failure object",
+    "claim": "The API MUST NOT drop the failure object on the way to the handler.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L77-L78; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L77-L78"
+    ]
+   },
+   {
+    "id": "B-891dd0d0-9d0a-48bc-9295-f8c371e1ced8",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "stable machine-readable code",
+    "claim": "A refusal the user can act on carries its reason as a stable machine-readable code, and the endpoint declares that outcome.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L78-L79; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L78-L79"
+    ]
+   },
+   {
+    "id": "B-a4da995d-4a52-472f-a5ac-740271250f60",
+    "kind": "asserted",
+    "subject": "Web client error handling",
+    "aspect": "known code mapping",
+    "claim": "The web maps the codes it knows to translated text using describeRequestError and the requestErrors catalogue.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L79-L80; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L79-L80"
+    ]
+   },
+   {
+    "id": "B-a4c19317-75ac-4f59-922e-a5fe4be708a3",
+    "kind": "asserted",
+    "subject": "Web client error handling",
+    "aspect": "unknown code fallback",
+    "claim": "The web falls back to a generic message for a code it does not know.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L80-L81; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L80-L81"
+    ]
+   },
+   {
+    "id": "B-0966f280-d183-4f06-9791-9ec37487dcb2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "reason — missing failure object",
+    "claim": "The document's reason is that without the failure object the UI can only say \"request rejected\" for a reason the user could have fixed.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L83-L84; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L83-L84"
+    ]
+   },
+   {
+    "id": "B-84e123a4-d80b-4f4c-bff8-03fca1c2dea3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "reason — internal detail exposure",
+    "claim": "The document's reason is that with raw upstream text, internal detail reaches the browser.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L84-L85; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L84-L85"
+    ]
+   },
+   {
+    "id": "B-f6601667-8517-4223-9e95-18dee3603f40",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "reason — English prose in localised UI",
+    "claim": "The document's reason is that with raw upstream text, English prose appears in a localised UI.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L84-L85; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L84-L85"
+    ]
+   },
+   {
+    "id": "B-0292ef99-22ac-4b37-bcc9-52e2d1cedfe6",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "reason — free text testability",
+    "claim": "The document's reason is that free text can be neither translated nor tested.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L85; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L85"
+    ]
+   },
+   {
+    "id": "B-20b1bfdc-e6f1-45d9-9c0d-2c249e2bcab2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit 03fe4879a43 failure details",
+    "claim": "The document says in commit 03fe4879a43 the failure was not part of the documented error shape, and the fix declares a details model and writes it.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L89-L90; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L89-L90"
+    ]
+   },
+   {
+    "id": "B-556f5e6a-5650-46d6-a074-94d49c330235",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit 3f72db6c4be message",
+    "claim": "The document lists the commit message fix(knowledge): show precise document failure reasons and stages (#45128).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L91; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L91"
+    ]
+   },
+   {
+    "id": "B-451167cc-f156-4814-a975-433f144174c9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit f37c8c8a8c1 message",
+    "claim": "The document lists the commit message refactor(web): resolve knowledge request errors by code (#47335).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L92; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L92"
+    ]
+   },
+   {
+    "id": "B-ee43ba08-8ee7-4ea0-8118-afb121a15d65",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit 3b6a76b580b message",
+    "claim": "The document lists the commit message refactor(web): resolve app, workflow and agent request errors by code (#47334).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L93; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L93"
+    ]
+   },
+   {
+    "id": "B-feb8a604-7191-4bc5-a768-a7af065c98ee",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit d91182a2748 message",
+    "claim": "The document lists the commit message refactor(web): resolve account, member and contact request errors by code (#47336).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L94; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L94"
+    ]
+   },
+   {
+    "id": "B-2f6ef5c3-8d28-4c7e-8259-b1098425b532",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 evidence",
+    "aspect": "commit 7cfaaa7da79 swallowed upstream failure",
+    "claim": "The document says commit 7cfaaa7da79 surfaced Notion database HTTP errors, which were an upstream failure that was swallowed.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L95-L96; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L95-L96"
+    ]
+   },
+   {
+    "id": "B-273adc7c-b744-4a56-91d1-b1a57e8c665d",
+    "kind": "asserted",
+    "subject": "web/docs/toasts.md Errors",
+    "aspect": "requestErrors guidance",
+    "claim": "The document cites web/docs/toasts.md › Errors as saying \"Add a requestErrors entry when the backend documents a new code\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L97-L98; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L97-L98"
+    ]
+   },
+   {
+    "id": "B-cc7a8dc0-48d4-459e-9e3e-e14ac6e8215b",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 test case",
+    "aspect": "safe BFF copy test",
+    "claim": "The document lists api/tests/unit_tests/services/knowledge_fs/test_product_remote_http.py › test_json_remote_replaces_registered_failure_messages_with_safe_bff_copy as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L100-L101; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L100-L101"
+    ]
+   },
+   {
+    "id": "B-9bbad1bf-f805-4f00-a56b-e6ac25439029",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 test case",
+    "aspect": "documented failure details test",
+    "claim": "The document lists api/tests/unit_tests/controllers/console/knowledge_fs/test_resources.py › test_console_settings_conflict_exposes_documented_failure_details as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L102-L103; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L102-L103"
+    ]
+   },
+   {
+    "id": "B-c80bd486-c3b6-4ab4-ad07-1c6f258b5ed9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03 test case",
+    "aspect": "web save error test",
+    "claim": "The document lists web/features/new-rag/settings/__tests__/save-error.spec.ts as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L104; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L104"
+    ]
+   },
+   {
+    "id": "B-bb82b549-17db-4bf5-bf2a-34d29ff219d9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-03",
+    "aspect": "gap — missing requestErrors test",
+    "claim": "The document states a gap: no test fails when a backend error code documented in the generated contract has no requestErrors entry.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L104-L105; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L104-L105"
+    ]
+   },
+   {
+    "id": "B-55577350-4d72-4d25-a3ac-680dcb046d1b",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "rule on client-visible schemas",
+    "claim": "Every schema shown to a client — OpenAPI for an endpoint or the input schema of a tool — MUST be generated from the Pydantic model that validates that input or serialises that output.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L109-L110; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L109-L110"
+    ]
+   },
+   {
+    "id": "B-122cb43e-8bf9-439d-a612-a7c8048a31ec",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "prohibited schema mechanisms",
+    "claim": "Hand-written schema dictionaries, new Flask-RESTX fields.* models and @marshal_with are not allowed.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L111-L112; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L111-L112"
+    ]
+   },
+   {
+    "id": "B-5f052b08-7c85-450e-8e99-ea1740803fb8",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "advertised operations and handlers",
+    "claim": "The set of advertised operations and the set of handlers are the same set.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L112-L113; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L112-L113"
+    ]
+   },
+   {
+    "id": "B-c8501625-ab24-4573-a94c-55a43d2283a2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "handler docstrings",
+    "claim": "Each handler carries a one-line docstring that states its effect and precondition, which becomes the operation description.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L112-L114; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L112-L114"
+    ]
+   },
+   {
+    "id": "B-e11f2d0a-c9b8-43c0-8440-3f479685dcfd",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "binary and multipart documentation",
+    "claim": "Binary and multipart bodies are documented as such.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L114; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L114"
+    ]
+   },
+   {
+    "id": "B-316a64d6-8146-4fc6-ad03-4df265df6c95",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "route-enumeration test",
+    "claim": "A test enumerates the routes of a controller so a new route cannot ship undescribed or uncovered.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L114-L115; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L114-L115"
+    ]
+   },
+   {
+    "id": "B-5c800710-a80a-44af-8ce4-0aa475705c61",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "reason — schema drift",
+    "claim": "The document's reason is that two descriptions of the same arguments drift.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L117; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L117"
+    ]
+   },
+   {
+    "id": "B-9d8f2742-1557-4456-a261-458bacdb1424",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "reason — unenforced promises",
+    "claim": "The document says the advertised schema promises names and ranges that validation does not enforce.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L117-L118; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L117-L118"
+    ]
+   },
+   {
+    "id": "B-90b1433d-6011-4eb1-908a-2a09c653cfdb",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "reason — failing client calls",
+    "claim": "The document says clients send calls that fail.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L118; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L118"
+    ]
+   },
+   {
+    "id": "B-9539c8be-232e-42ec-af83-d3400c6ea2aa",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "reason — unnoticed second spelling",
+    "claim": "The document says a second accepted spelling goes unnoticed under DIFY-SEC-02.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L118-L119; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L118-L119"
+    ]
+   },
+   {
+    "id": "B-57964d12-110f-4867-b660-2e8127a3ddf8",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04",
+    "aspect": "reason — undocumented operation",
+    "claim": "The document's reason is that an undocumented operation is used by guessing.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L119; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L119"
+    ]
+   },
+   {
+    "id": "B-c91b507b-6fd7-42f6-b96f-24497ca28be0",
+    "kind": "asserted",
+    "subject": "api/controllers/API_SCHEMA_GUIDE.md",
+    "aspect": "quoted principle",
+    "claim": "The document cites api/controllers/API_SCHEMA_GUIDE.md › Principles as saying \"Keep runtime validation and Swagger documentation wired to the same Pydantic model\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L123-L124; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L123-L124"
+    ]
+   },
+   {
+    "id": "B-834bccc9-b78c-4bcf-9048-ee42fdca35b6",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "commit aeb882288dd removed tool schema blocks",
+    "claim": "The document says commit aeb882288dd removed eleven hand-written tool schema blocks.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L125-L126; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L125-L126"
+    ]
+   },
+   {
+    "id": "B-8d1dea26-786a-470a-84c1-faa8076c41c4",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "generated tool input schemas statement",
+    "claim": "The document quotes the change as saying \"Tool input schemas are generated from the argument models.\"",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L125-L126; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L125-L126"
+    ]
+   },
+   {
+    "id": "B-cc100c6d-a23f-4704-a7f9-37e1561c61bd",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "commit 134eb1a2155 message",
+    "claim": "The document lists the commit message fix(api): document multipart upload bodies and binary download responses (#47067).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L127; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L127"
+    ]
+   },
+   {
+    "id": "B-e41a87b5-f090-4f25-9179-b67e3dc5b523",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "commit baabe8e1310 message",
+    "claim": "The document lists the commit message fix(apps): allow unset model selections in list and detail responses (#46593).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L128-L129; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L128-L129"
+    ]
+   },
+   {
+    "id": "B-fb976e50-9d35-45e1-8450-375eed0df083",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "commit baabe8e1310 response model issue",
+    "claim": "The document describes the issue as a response model stricter than the data it serialises.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L129; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L129"
+    ]
+   },
+   {
+    "id": "B-62de3c6a-f063-4b4f-8b41-e2ca20f71e35",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 evidence",
+    "aspect": "commit 56b627899eb docstring effect",
+    "claim": "The document says a generated operation description changed from a generic sentence to what the operation does because the handler gained a docstring.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L130-L131; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L130-L131"
+    ]
+   },
+   {
+    "id": "B-8587e111-7729-4288-9901-ea8b9112c5fa",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 test case",
+    "aspect": "response contract linter",
+    "claim": "The document lists `uv run --project api --dev python api/dev/lint_response_contracts.py --fail-on-mismatch` under CI \"Run Response Contract Linter\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L133-L134; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L133-L134"
+    ]
+   },
+   {
+    "id": "B-2cf4fd68-6032-47e8-9f09-fb876688c3e9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 test case",
+    "aspect": "advertised schema derived from arguments model test",
+    "claim": "The document lists api/tests/unit_tests/services/knowledge_agent/test_mcp_tool_contract.py › test_the_advertised_schema_is_the_one_derived_from_the_arguments_model as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L135-L136; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L135-L136"
+    ]
+   },
+   {
+    "id": "B-cdf5acfa-8a01-4525-a830-73b7d99759c3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 test case",
+    "aspect": "advertised tool and handler parity test",
+    "claim": "The document lists test_every_advertised_tool_has_a_handler_and_no_handler_is_unadvertised as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L137; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L137"
+    ]
+   },
+   {
+    "id": "B-3ee4329a-c1ac-4bbf-a81f-24bc4024f14e",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-04 test case",
+    "aspect": "endpoint table route coverage test",
+    "claim": "The document lists api/tests/unit_tests/controllers/console/knowledge_fs/test_tidy.py › test_the_endpoint_table_covers_every_tidy_route as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L138-L139; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L138-L139"
+    ]
+   },
+   {
+    "id": "B-29e4fb46-7612-4382-a437-4647701e9c05",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "rule on generated artefacts",
+    "claim": "A change to a source of generation MUST include the regenerated output in the same commit, produced by the generator and never edited by hand.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L143-L144; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L143-L144"
+    ]
+   },
+   {
+    "id": "B-63a4f07d-ccd3-4509-bdf7-a868fb9c651a",
+    "kind": "asserted",
+    "subject": "Request/response models",
+    "aspect": "generated outputs",
+    "claim": "Request/response models map to api/openapi/markdown/*.md and packages/contracts/generated/**.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L144-L145; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L144-L145"
+    ]
+   },
+   {
+    "id": "B-3a3f4838-311c-411a-b7c9-03e342afd323",
+    "kind": "asserted",
+    "subject": "Upstream service contract",
+    "aspect": "pinned artefacts",
+    "claim": "An upstream service's contract maps to its pinned snapshot, provenance and lock, exported from a clean, committed upstream checkout, with the pinned commit named in the message.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L145-L147; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L145-L147"
+    ]
+   },
+   {
+    "id": "B-347f5efe-d8bc-4f33-8d67-b34a044473fa",
+    "kind": "asserted",
+    "subject": "Billing OpenAPI snapshot",
+    "aspect": "generated output",
+    "claim": "The billing OpenAPI snapshot maps to api/services/billing_client.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L147; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L147"
+    ]
+   },
+   {
+    "id": "B-5f4aac9a-80fe-43b6-9919-d665d9c42215",
+    "kind": "asserted",
+    "subject": "Locale files",
+    "aspect": "generated output",
+    "claim": "Locale files map to web/i18n/resources.generated.d.ts.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L148; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L148"
+    ]
+   },
+   {
+    "id": "B-9d25da8d-b56f-470c-83c8-6ad512deef6c",
+    "kind": "asserted",
+    "subject": "pyproject.toml",
+    "aspect": "generated output",
+    "claim": "pyproject.toml maps to uv.lock.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L148; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L148"
+    ]
+   },
+   {
+    "id": "B-53b1c29e-7170-4a01-a4a9-f986e3d81cf7",
+    "kind": "asserted",
+    "subject": "Wire field names",
+    "aspect": "naming rule",
+    "claim": "Wire field names keep the upstream spelling and are marked as public names for the naming lint rather than renamed on one side.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L148-L150; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L148-L150"
+    ]
+   },
+   {
+    "id": "B-56b76224-345e-470b-88b9-52b390f7afb8",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "reason — consumers type-check",
+    "claim": "The document's reason is that consumers type-check against the generated output.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L152; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L152"
+    ]
+   },
+   {
+    "id": "B-4a2c66a4-0cec-4d0c-baca-484fcf5e7f7a",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "reason — stale output failure",
+    "claim": "The document says stale output compiles against an API that no longer exists and fails at runtime.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L152-L153; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L152-L153"
+    ]
+   },
+   {
+    "id": "B-dc96870f-d131-4d44-a2b8-96e27d2751c7",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "reason — late drift check",
+    "claim": "The document says the drift check fails the pull request after review is done.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L153-L154; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L153-L154"
+    ]
+   },
+   {
+    "id": "B-50029dc6-8b22-40af-8097-80013a271f32",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "reason — CI pin verification",
+    "claim": "The document says CI does not clone the other service, so the pin is the only description of the boundary it can verify.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L154-L155; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L154-L155"
+    ]
+   },
+   {
+    "id": "B-f8b12fe0-3ad5-4329-83ed-d6835b618588",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 evidence",
+    "aspect": "commit cec42af64f3 contract comparison",
+    "claim": "The document says in commit cec42af64f3 a feature commit left the contract comparison out of date and CI failed.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L159-L160; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L159-L160"
+    ]
+   },
+   {
+    "id": "B-ab89bb70-caa1-41f6-a553-6eb347de4656",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 evidence",
+    "aspect": "KnowledgeFS contract re-pins",
+    "claim": "The document says commits aeb882288dd, e7e8dde32fb and 1e3f770acea were three re-pins of the KnowledgeFS contract to e4a4b36 in one day of review fixes.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L161-L162; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L161-L162"
+    ]
+   },
+   {
+    "id": "B-cd74874e-5184-4143-9483-85af4bc476e0",
+    "kind": "asserted",
+    "subject": "DIFY-305 evidence",
+    "aspect": "last re-pin commit purpose",
+    "claim": "The document says the last commit exists only to bring the pin back in step.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L162-L163; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L162-L163"
+    ]
+   },
+   {
+    "id": "B-db4a3873-d8db-48fa-b76b-6fe82b66dec1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 evidence",
+    "aspect": "commit 1c1c4d0d158 message",
+    "claim": "The document lists the commit message fix(api): sync the lockfile with dify-agent server dependencies (#47535).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L164; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L164"
+    ]
+   },
+   {
+    "id": "B-2a65a445-1b6c-4994-9309-4f9a52d3d89c",
+    "kind": "asserted",
+    "subject": "api/README.md API contracts",
+    "aspect": "quoted guidance",
+    "claim": "The document cites api/README.md › API contracts as saying \"Update the backend schema owner and regenerate contracts instead of converting types manually or editing generated files\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L165-L166; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L165-L166"
+    ]
+   },
+   {
+    "id": "B-72710e71-444f-479a-b774-8290b8f8af0d",
+    "kind": "asserted",
+    "subject": "api/AGENTS.md",
+    "aspect": "quoted guidance",
+    "claim": "The document cites api/AGENTS.md as saying \"Never edit the generated modules or snapshots by hand\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L166-L167; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L166-L167"
+    ]
+   },
+   {
+    "id": "B-833098b4-dd57-4698-bf00-0a29824a5e68",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 evidence",
+    "aspect": "commit 4471b285c35 message",
+    "claim": "The document lists the commit message ci: enable Ruff N815 (#44118).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L167; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L167"
+    ]
+   },
+   {
+    "id": "B-32ab3232-e494-4197-addb-3949f4df1bf9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 test case",
+    "aspect": "UV lockfile check",
+    "claim": "The document lists `uv lock --project api --check` under CI \"Check UV lockfile\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L169; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L169"
+    ]
+   },
+   {
+    "id": "B-c2f086cc-b604-4735-8245-10ac2200a320",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 test case",
+    "aspect": "billing client generation check",
+    "claim": "The document lists api/dev/generate_billing_client.py --check as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L170; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L170"
+    ]
+   },
+   {
+    "id": "B-ed7a077b-5194-45f7-adb6-b930039c1ac9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 test case",
+    "aspect": "KnowledgeFS contract generation check",
+    "claim": "The document lists api/dev/generate_knowledge_fs_contract.py --check in .github/workflows/knowledge-fs-ci.yml as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L170-L171; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L170-L171"
+    ]
+   },
+   {
+    "id": "B-99e598ee-5b48-48f4-a2c4-def383ea06c1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 test case",
+    "aspect": "generated i18n types check",
+    "claim": "The document lists pnpm -C web i18n:check under CI \"Check generated i18n types\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L171-L172; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L171-L172"
+    ]
+   },
+   {
+    "id": "B-84882c79-056e-4ace-9beb-a443250fbe19",
+    "kind": "asserted",
+    "subject": ".github/workflows/autofix.yml",
+    "aspect": "generation behavior",
+    "claim": "The document states that .github/workflows/autofix.yml regenerates the OpenAPI markdown and contracts.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L172; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L172"
+    ]
+   },
+   {
+    "id": "B-aebfb056-f648-48a9-986f-38f41af127ca",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05",
+    "aspect": "gap — no blocking generated-contract job",
+    "claim": "The document states a gap: no blocking job fails when committed packages/contracts/generated/** differs from a fresh generation.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L172-L174; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L172-L174"
+    ]
+   },
+   {
+    "id": "B-6c637472-08e8-4560-902a-4753648e23b3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-05 autofix",
+    "aspect": "gap — pushes difference instead",
+    "claim": "The document says autofix pushes the difference instead of a blocking job failing.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L174; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L174"
+    ]
+   },
+   {
+    "id": "B-058fded2-e071-4c62-bc35-3aed1b435c97",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06",
+    "aspect": "rule on optional dependency outage",
+    "claim": "Failure of a dependency that is not needed for the task at hand (billing, usage metering, tracing, a marketplace, an optional package that is not installed) MUST NOT fail that task.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L178-L180; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L178-L180"
+    ]
+   },
+   {
+    "id": "B-174691d9-403a-44fb-ae92-21b3da42f87f",
+    "kind": "asserted",
+    "subject": "Dependent part of an optional dependency",
+    "aspect": "outage reporting",
+    "claim": "The dependent part reports \"unavailable\" with its own typed error or UI error state and a retry; the rest of the page or request proceeds.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L180-L181; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L180-L181"
+    ]
+   },
+   {
+    "id": "B-9e7a4fb3-1615-4a27-b670-beafd401ad01",
+    "kind": "asserted",
+    "subject": "Outage handling",
+    "aspect": "negative-answer prohibition",
+    "claim": "An outage is never recorded as a negative answer (no entitlement, quota zero, feature off).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L181-L182; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L181-L182"
+    ]
+   },
+   {
+    "id": "B-2d370cb5-9894-476d-8a25-85ec22c23322",
+    "kind": "asserted",
+    "subject": "Outage handling",
+    "aspect": "grant prohibition",
+    "claim": "An outage is conversely never read as a grant of something that needs the dependency's confirmation.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L182-L183; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L182-L183"
+    ]
+   },
+   {
+    "id": "B-43c0ee53-e863-467f-ae3e-a9e4ad3895cb",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06",
+    "aspect": "reason — side-service outage",
+    "claim": "The document's reason is that one slow or failing side service takes down features that do not need it.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L185-L186; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L185-L186"
+    ]
+   },
+   {
+    "id": "B-87db6e5b-1a76-44cc-a373-0d6412538ca2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06",
+    "aspect": "reason — metering outage example",
+    "claim": "The document's example is that a user's own credentials stop working because a metering service is down.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L185-L186; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L185-L186"
+    ]
+   },
+   {
+    "id": "B-3a154fe6-cf9d-4feb-82ae-90ca3568b7fd",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06",
+    "aspect": "reason — settings page example",
+    "claim": "The document's example is that a settings page cannot be opened because one usage number failed to load.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L186-L187; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L186-L187"
+    ]
+   },
+   {
+    "id": "B-ecf37881-3595-4fe1-8764-c116ee7afff9",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 evidence",
+    "aspect": "commit 3193f958dde billing outage",
+    "claim": "The document says commit 3193f958dde kept custom model providers usable during billing outages (#47226).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L191-L192; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L191-L192"
+    ]
+   },
+   {
+    "id": "B-67c45746-f6ca-4599-859d-a5caa67f940c",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 evidence",
+    "aspect": "quoted rule on outage and entitlement",
+    "claim": "The document quotes the change as saying \"never persist an outage as a negative entitlement\".",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L192; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L192"
+    ]
+   },
+   {
+    "id": "B-8349a068-2b6d-44f2-ace2-9a293aff5071",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 evidence",
+    "aspect": "commit 290e81258dc billing usability",
+    "claim": "The document says commit 290e81258dc kept Billing usable when storage usage fails (#47187).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L193; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L193"
+    ]
+   },
+   {
+    "id": "B-214e9eb8-a6e4-42ca-a5d1-a132cbc48414",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 evidence",
+    "aspect": "commit e11a20ace4a missing tracing dependencies",
+    "claim": "The document says commit e11a20ace4a handled missing optional tracing dependencies (#42724), turning a missing optional package into a typed \"provider unavailable\" error instead of an import failure.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L194-L195; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L194-L195"
+    ]
+   },
+   {
+    "id": "B-3a66e5d3-46d0-44ff-afff-90b2976deb86",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 test case",
+    "aspect": "billing outage custom credentials test",
+    "claim": "The document lists api/tests/unit_tests/core/test_provider_manager.py › test_billing_outage_preserves_custom_credentials_and_disables_hosting as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L197-L198; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L197-L198"
+    ]
+   },
+   {
+    "id": "B-ab9e4fce-c13c-409e-8b5c-99dfa6b21cad",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 test case",
+    "aspect": "unreserved hosted call test",
+    "claim": "The document lists api/tests/unit_tests/services/test_credit_pool_service.py › test_billing_outage_does_not_permit_an_unreserved_hosted_call as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L199-L200; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L199-L200"
+    ]
+   },
+   {
+    "id": "B-1836548e-208b-4b96-86e7-06772e2e1c5c",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-06 test case",
+    "aspect": "billing storage error browser test",
+    "claim": "The document lists web/app/components/header/account-setting/__tests__/billing-storage-error.browser.spec.tsx › \"keeps the billing deep link usable when storage usage fails and retries\" as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L201-L202; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L201-L202"
+    ]
+   },
+   {
+    "id": "B-38dbd53d-d179-48da-8efb-772c6ccf7852",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "rule on outbound timeouts",
+    "claim": "Every outbound call has an explicit timeout.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L206; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L206"
+    ]
+   },
+   {
+    "id": "B-27e5a1d9-3631-4809-baf3-2f58c651afd3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "shared deadline",
+    "claim": "A group of calls made for one request shares one deadline.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L206-L207; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L206-L207"
+    ]
+   },
+   {
+    "id": "B-3e9484c9-202e-486f-83df-ba74f515ac5a",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "wait-loop deadline",
+    "claim": "A wait loop stops when its deadline passes.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L207; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L207"
+    ]
+   },
+   {
+    "id": "B-2b705581-0cda-4aa4-8a22-a746604a98c1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "HTTP client reuse",
+    "claim": "HTTP clients are created once per process and request class and reused, never per call, with DIFY-DATA-14 governing what they may not share.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L207-L209; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L207-L209"
+    ]
+   },
+   {
+    "id": "B-ab0d9f7d-b62c-41bf-be96-00aaa8cb323a",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "closing responses on all paths",
+    "claim": "Every response body, stream and fallback connection is closed on all paths — success, error, cancellation and before switching to a fallback transport.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L209-L210; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L209-L210"
+    ]
+   },
+   {
+    "id": "B-e5abb670-a514-4e4b-9fcd-ecd9465485af",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "reason — per-call client cost",
+    "claim": "The document's reason is that a client built per call pays the TLS setup each time on admission paths.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L212; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L212"
+    ]
+   },
+   {
+    "id": "B-6436a1a9-c783-4161-8c6e-f1c5bcb5c7e2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "reason — unclosed body leak",
+    "claim": "The document's reason is that an unclosed body or a half-open stream leaks a connection until the pool is empty.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L212-L213; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L212-L213"
+    ]
+   },
+   {
+    "id": "B-fb4baced-8afc-41d7-8aa5-6691fccc59e2",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07",
+    "aspect": "reason — loop without deadline",
+    "claim": "The document's reason is that a loop without a deadline keeps a worker busy forever.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L213-L214; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L213-L214"
+    ]
+   },
+   {
+    "id": "B-ca609282-f70a-4a37-a4bb-eaecf9bb8911",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit 0ac99ea9f2c shared HTTP client",
+    "claim": "The document lists perf(api): reuse one HTTP client per enterprise request class (#46246).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L218; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L218"
+    ]
+   },
+   {
+    "id": "B-c86f96a2-5ae0-43a1-96e2-4fd321f049c1",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit 9ee668c94b5 Redis backend reuse",
+    "claim": "The document lists perf(api): build the Celery Redis result backend once per worker process (#46274).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L219; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L219"
+    ]
+   },
+   {
+    "id": "B-7629cc44-9489-423e-a55e-42c150cfe240",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit d79bb35e385 shared moderation deadline",
+    "claim": "The document lists perf(api): parallelize hosted moderation within a shared deadline (#47591).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L220; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L220"
+    ]
+   },
+   {
+    "id": "B-4018bdaa-ac97-486c-95ae-7aa56277b9f4",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit 81357116e2d poll deadline",
+    "claim": "The document lists fix(agent-sdk): stop polling when the wait deadline expires (#46515).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L221; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L221"
+    ]
+   },
+   {
+    "id": "B-39c27f47-a5c3-4750-aa2b-7750fd43fad0",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit a2d46e0f12f archive body closure",
+    "claim": "The document lists fix(storage): close archive download response bodies (#42908).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L222; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L222"
+    ]
+   },
+   {
+    "id": "B-dbad2419-3f15-4ff6-9d49-8522c3072e67",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit 5df8a4c89cc SSE connection closure",
+    "claim": "The document lists fix(api): close failed SSE connection before MCP fallback (#42761).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L223; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L223"
+    ]
+   },
+   {
+    "id": "B-f6cb87ac-872d-4600-9e40-74d5b178db09",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit 04241bee90b stream closure",
+    "claim": "The document lists fix(agent): close LLM gateway streams on context exit (#43967).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L224; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L224"
+    ]
+   },
+   {
+    "id": "B-5592de70-4cba-4d2f-9860-9b042ad059d3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 evidence",
+    "aspect": "commit db530adfa9d temp file closure",
+    "claim": "The document lists fix(rag): close downloaded temp file before reopening it in WordExtractor (#39894).",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L225; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L225"
+    ]
+   },
+   {
+    "id": "B-74403379-f8d9-4de1-a926-53d7e70cbb14",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 test case",
+    "aspect": "concurrent calls share one client test",
+    "claim": "The document lists api/tests/unit_tests/services/enterprise/test_base.py › test_concurrent_calls_share_one_client as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L227-L228; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L227-L228"
+    ]
+   },
+   {
+    "id": "B-b3e53030-99de-46d1-a37f-8fa8bb98018d",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 test case",
+    "aspect": "error response does not close shared client test",
+    "claim": "The document lists test_error_response_does_not_close_shared_client as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L228; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L228"
+    ]
+   },
+   {
+    "id": "B-b0145bfc-052a-4112-bf4b-d9118369d136",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 test case",
+    "aspect": "stream body closed on cancellation test",
+    "claim": "The document lists api/tests/unit_tests/libs/test_archive_storage.py › test_get_object_stream_closes_body_when_cancelled as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L229-L230; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L229-L230"
+    ]
+   },
+   {
+    "id": "B-1245d82b-401d-418b-ad49-987c2a4670f3",
+    "kind": "asserted",
+    "subject": "DIFY-EXT-07 test case",
+    "aspect": "download body closed after incomplete read test",
+    "claim": "The document lists test_download_closes_body_after_incomplete_read as a test case.",
+    "scope": "openspec/architecture/external-services-and-contracts.md v1 (whole document captured), lines L230-L231; claim rests only on the captured source; other versions and unshown content are unknown.",
+    "confidence": "high",
+    "lines": [
+     "L230-L231"
+    ]
+   }
+  ]
+ },
+ {
+  "repository": "langgenius/dify",
+  "number": 48215,
+  "state": "admitted",
+  "attempts": 1,
+  "failure": null,
+  "beliefs": [
+   {
+    "id": "B-baf555d2-d7c2-45c1-954f-14fd58766671",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py collections.abc import",
+    "aspect": "imported names",
+    "claim": "api/core/helper/ssrf_proxy.py imports Mapping from collections.abc together with Callable, Generator, and Iterator.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L10"
+    ]
+   },
+   {
+    "id": "B-8b085e4d-405d-4583-adb5-394182c7dd2b",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py types import",
+    "aspect": "imported name",
+    "claim": "api/core/helper/ssrf_proxy.py imports MappingProxyType from the types module.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L16"
+    ]
+   },
+   {
+    "id": "B-66489024-9d85-4623-871e-6aced4d68f73",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py typing import",
+    "aspect": "imported names",
+    "claim": "api/core/helper/ssrf_proxy.py imports Final from typing alongside Any and override.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L17"
+    ]
+   },
+   {
+    "id": "B-421db365-2036-442f-b135-801abf1c7f52",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py IDENTITY_ENCODING_HEADERS comment",
+    "aspect": "comment text",
+    "claim": "A comment above IDENTITY_ENCODING_HEADERS states that the pooled client offers gzip/br/zstd by default and that requests read through buffer_response must ask for identity.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L25"
+    ]
+   },
+   {
+    "id": "B-172f336c-5bf5-48c0-91cb-e7f998e862a6",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py IDENTITY_ENCODING_HEADERS type annotation",
+    "aspect": "declared type",
+    "claim": "IDENTITY_ENCODING_HEADERS is annotated as Final[Mapping[str, str]].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L26"
+    ]
+   },
+   {
+    "id": "B-931544d7-a0a0-4dff-864f-c72fc80bec6c",
+    "kind": "observed",
+    "subject": "api/core/helper/ssrf_proxy.py IDENTITY_ENCODING_HEADERS value",
+    "aspect": "assigned value",
+    "claim": "IDENTITY_ENCODING_HEADERS is assigned MappingProxyType({\"Accept-Encoding\": \"identity\"}).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/core/helper/ssrf_proxy.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L26"
+    ]
+   },
+   {
+    "id": "B-e9c1e9ad-0eca-4809-8908-63a941280dfc",
+    "kind": "observed",
+    "subject": "services/file_grant_gateways.py FileGrantRemoteFileGateway.fetch HEAD request",
+    "aspect": "request headers",
+    "claim": "In FileGrantRemoteFileGateway.fetch, the HEAD make_request call passes \"HEAD\", url=url, follow_redirects=True, and headers=ssrf_proxy.IDENTITY_ENCODING_HEADERS.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/services/file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L41-L43"
+    ]
+   },
+   {
+    "id": "B-5b06fff1-4a3e-4f59-b4a5-98cf35761715",
+    "kind": "observed",
+    "subject": "services/file_grant_gateways.py FileGrantRemoteFileGateway.fetch non-OK HEAD branch",
+    "aspect": "condition and close call",
+    "claim": "In FileGrantRemoteFileGateway.fetch, when metadata.status_code != httpx.codes.OK, metadata.close() is called.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/services/file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L44-L45"
+    ]
+   },
+   {
+    "id": "B-9e3d8b47-22a7-4a9d-9e3a-c70444fe1365",
+    "kind": "observed",
+    "subject": "services/file_grant_gateways.py FileGrantRemoteFileGateway.fetch fallback make_request call",
+    "aspect": "request arguments",
+    "claim": "In FileGrantRemoteFileGateway.fetch, the make_request call opened after metadata.close() passes timeout=3, follow_redirects=True, stream_response=True, and headers=ssrf_proxy.IDENTITY_ENCODING_HEADERS.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/services/file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L46",
+     "L48-L52"
+    ]
+   },
+   {
+    "id": "B-a23cca37-4198-4c9d-972b-22cdec3f94dc",
+    "kind": "observed",
+    "subject": "services/file_grant_gateways.py FileGrantRemoteFileGateway.fetch later make_request call",
+    "aspect": "request arguments",
+    "claim": "In FileGrantRemoteFileGateway.fetch, a later make_request call shown with timeout=3, follow_redirects=True, and stream_response=True also passes headers=ssrf_proxy.IDENTITY_ENCODING_HEADERS.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/services/file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L56-L60"
+    ]
+   },
+   {
+    "id": "B-daacbb85-4277-4eb8-aaa3-e9a16b6455e5",
+    "kind": "observed",
+    "subject": "services/remote_file_service.py RemoteFileService make_request call",
+    "aspect": "request headers",
+    "claim": "In api/services/remote_file_service.py, inside the try block of RemoteFileService, the code returns remote_fetcher.make_request(method, url=url, headers=ssrf_proxy.IDENTITY_ENCODING_HEADERS, **kwargs).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/services/remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L70-L72"
+    ]
+   },
+   {
+    "id": "B-92bffe14-d421-4b91-b5ec-6343a9157fca",
+    "kind": "observed",
+    "subject": "api/tests/e2e_tests/containers/services/test_human_input_delivery_test.py import",
+    "aspect": "imported name",
+    "claim": "The test module imports IDENTITY_ENCODING_HEADERS from core.helper.ssrf_proxy.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/e2e_tests/containers/services/test_human_input_delivery_test.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L84"
+    ]
+   },
+   {
+    "id": "B-ad1a8493-067e-4a3d-91e4-37df60161c95",
+    "kind": "observed",
+    "subject": "test_human_input_delivery_test_form_accepts_remote_file_upload expected HEAD call",
+    "aspect": "expected request arguments",
+    "claim": "The test expects a HEAD call in request_mock.call_args_list as call(\"HEAD\", url=remote_url, headers=IDENTITY_ENCODING_HEADERS).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/e2e_tests/containers/services/test_human_input_delivery_test.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L91",
+     "L94"
+    ]
+   },
+   {
+    "id": "B-af3653e8-0df0-400a-8569-3329653bb079",
+    "kind": "observed",
+    "subject": "test_human_input_delivery_test_form_accepts_remote_file_upload expected GET call",
+    "aspect": "expected request arguments",
+    "claim": "The test expects a GET call in request_mock.call_args_list as call(\"GET\", url=remote_url, headers=IDENTITY_ENCODING_HEADERS, follow_redirects=True, stream_response=True).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/e2e_tests/containers/services/test_human_input_delivery_test.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L91",
+     "L95"
+    ]
+   },
+   {
+    "id": "B-4a959dd3-38e8-4645-9107-c886a3d981c2",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/controllers/console/explore/test_trial.py import",
+    "aspect": "imported name",
+    "claim": "The test module imports IDENTITY_ENCODING_HEADERS from core.helper.ssrf_proxy.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/controllers/console/explore/test_trial.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L107"
+    ]
+   },
+   {
+    "id": "B-4508734b-f0f0-4bf8-a26e-af25852b3071",
+    "kind": "observed",
+    "subject": "TestTrialFileUploadCases expected HEAD request",
+    "aspect": "expected request arguments",
+    "claim": "In TestTrialFileUploadCases, the harness.io.requests assertion expects the HEAD request to be (\"HEAD\", _REMOTE_URL, {\"headers\": IDENTITY_ENCODING_HEADERS}).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/controllers/console/explore/test_trial.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L114",
+     "L116"
+    ]
+   },
+   {
+    "id": "B-e8f1e34b-5eaf-4b9e-81ee-7342eadc882a",
+    "kind": "observed",
+    "subject": "TestTrialFileUploadCases expected GET request when head_status == 200",
+    "aspect": "expected request arguments",
+    "claim": "In TestTrialFileUploadCases, the expected GET request for _REMOTE_URL has arguments {\"headers\": IDENTITY_ENCODING_HEADERS, \"follow_redirects\": True, \"stream_response\": True} when head_status == 200.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/controllers/console/explore/test_trial.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L118-L119",
+     "L121-L122"
+    ]
+   },
+   {
+    "id": "B-94c6aeec-6d76-4f34-9088-37486680f5c2",
+    "kind": "observed",
+    "subject": "TestTrialFileUploadCases expected GET request otherwise",
+    "aspect": "expected request arguments",
+    "claim": "In TestTrialFileUploadCases, the expected GET request for _REMOTE_URL otherwise uses arguments {\"headers\": IDENTITY_ENCODING_HEADERS, \"timeout\": 3, \"follow_redirects\": True, \"stream_response\": True}.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/controllers/console/explore/test_trial.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L118-L119",
+     "L124-L129"
+    ]
+   },
+   {
+    "id": "B-3ad08d39-2067-41ce-9b2a-9d07ac772977",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_file_grant_gateways.py import",
+    "aspect": "imported name",
+    "claim": "The test module imports IDENTITY_ENCODING_HEADERS from core.helper.ssrf_proxy.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L141"
+    ]
+   },
+   {
+    "id": "B-06cf5ff3-cf20-4cd2-abda-c20aa543a1b9",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request parametrization",
+    "aspect": "test parameters",
+    "claim": "The added test test_remote_file_gateway_negotiates_identity_on_every_request is parametrized over head_status with values [httpx.codes.OK, httpx.codes.METHOD_NOT_ALLOWED].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L151-L152"
+    ]
+   },
+   {
+    "id": "B-176918fb-7589-4f69-893a-3637cf88d8d4",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request configuration",
+    "aspect": "test setup",
+    "claim": "The added test overrides UPLOAD_FILE_SIZE_LIMIT=1 through config_overrides.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L156"
+    ]
+   },
+   {
+    "id": "B-63a42d00-d7d0-48d2-8ac9-1c91056d44c3",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request mock responses",
+    "aspect": "test setup",
+    "claim": "The test creates a HEAD response with status head_status for url \"https://example.com/report.pdf\" and a GET response with status 200 and content b\"pdf-bytes\" for the same url.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L157-L159"
+    ]
+   },
+   {
+    "id": "B-5409332d-4355-4e1c-b86f-763261fc5c64",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request make_request patch",
+    "aspect": "test setup",
+    "claim": "The test patches services.file_grant_gateways.remote_fetcher.make_request with side_effect=[head, download] and binds the mock as request.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L161"
+    ]
+   },
+   {
+    "id": "B-8099f3cf-9b0f-40d8-be76-ff7715d418e3",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request fetch assertion",
+    "aspect": "test assertion",
+    "claim": "The test asserts that FileGrantRemoteFileGateway().fetch(url) is not None.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L162"
+    ]
+   },
+   {
+    "id": "B-6dba2e71-1ff4-4816-ab34-75bde6401c83",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request call count",
+    "aspect": "test assertion",
+    "claim": "The test asserts request.call_count == 2.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L164"
+    ]
+   },
+   {
+    "id": "B-45973d6a-b67b-44b0-a024-3f0369e24003",
+    "kind": "observed",
+    "subject": "test_remote_file_gateway_negotiates_identity_on_every_request identity headers",
+    "aspect": "test assertion",
+    "claim": "The test asserts that every call in request.call_args_list has call.kwargs[\"headers\"] equal to IDENTITY_ENCODING_HEADERS.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_file_grant_gateways.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L165"
+    ]
+   },
+   {
+    "id": "B-61efef7e-2c78-4f4f-87b0-dbad7d27a1b9",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py collections.abc import",
+    "aspect": "imported names",
+    "claim": "The test module imports Callable and Iterator from collections.abc.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L172"
+    ]
+   },
+   {
+    "id": "B-eafa814b-e2b1-4380-897d-474f070e208a",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py ssrf_proxy import",
+    "aspect": "imported names",
+    "claim": "The test module imports IDENTITY_ENCODING_HEADERS and MaxRetriesExceededError from core.helper.ssrf_proxy.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L181"
+    ]
+   },
+   {
+    "id": "B-8c20333a-9f6d-46f7-a2d7-3888cddd550f",
+    "kind": "observed",
+    "subject": "test_remote_file_service.py PDF_BYTES constant",
+    "aspect": "value",
+    "claim": "The test module defines PDF_BYTES as b\"%PDF-1.4 remote report\".",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L189"
+    ]
+   },
+   {
+    "id": "B-6bcaafd1-8525-4c26-b0ab-85861e493b17",
+    "kind": "observed",
+    "subject": "test_remote_file_service.py REDIRECT_URL constant",
+    "aspect": "value",
+    "claim": "The test module defines REDIRECT_URL as \"https://example.com/latest-report\".",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L190"
+    ]
+   },
+   {
+    "id": "B-c6043d8c-066f-4aa9-98d5-13783a63465a",
+    "kind": "observed",
+    "subject": "test_remote_file_service.py COMPRESSING_CLIENT_HEADERS comment",
+    "aspect": "comment text",
+    "claim": "A comment above COMPRESSING_CLIENT_HEADERS states: \"The pooled SSRF client's default offer when brotli and zstandard are installed, as in production.\"",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L191"
+    ]
+   },
+   {
+    "id": "B-7998e51b-cbcd-4f6e-9a9a-ad445565f29e",
+    "kind": "observed",
+    "subject": "test_remote_file_service.py COMPRESSING_CLIENT_HEADERS constant",
+    "aspect": "value",
+    "claim": "The test module defines COMPRESSING_CLIENT_HEADERS as {\"Accept-Encoding\": \"gzip, deflate, br, zstd\"}.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L192"
+    ]
+   },
+   {
+    "id": "B-39333d39-4a4f-4a67-a4f5-dd74342f81a6",
+    "kind": "observed",
+    "subject": "test_fetch_info_uses_successful_head_response expected call",
+    "aspect": "expected request arguments",
+    "claim": "test_fetch_info_uses_successful_head_response asserts make_request was called once with \"HEAD\", url=REMOTE_URL, and headers=IDENTITY_ENCODING_HEADERS.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L201"
+    ]
+   },
+   {
+    "id": "B-d43a4228-5c1a-4ca4-95ad-732edcab9f58",
+    "kind": "observed",
+    "subject": "test_fetch_info_falls_back_to_get expected calls",
+    "aspect": "expected request arguments",
+    "claim": "test_fetch_info_falls_back_to_get expects make_request.call_args_list to equal [call(\"HEAD\", url=REMOTE_URL, headers=IDENTITY_ENCODING_HEADERS), call(\"GET\", url=REMOTE_URL, headers=IDENTITY_ENCODING_HEADERS, timeout=3, stream_response=True)].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L208",
+     "L211-L212"
+    ]
+   },
+   {
+    "id": "B-0dd7e9ac-3ec6-4a29-8a7d-c0aef62af138",
+    "kind": "observed",
+    "subject": "test_upload_reuses_get_fallback_content_and_returns_signed_result expected calls",
+    "aspect": "expected request arguments",
+    "claim": "test_upload_reuses_get_fallback_content_and_returns_signed_result expects a HEAD call with url=REMOTE_URL and headers=IDENTITY_ENCODING_HEADERS, followed by a GET call with url=REMOTE_URL, headers=IDENTITY_ENCODING_HEADERS, timeout=3, follow_redirects=True, and stream_response=True.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L219",
+     "L222",
+     "L223-L230"
+    ]
+   },
+   {
+    "id": "B-a2bfac75-8543-4190-9e23-483d4ed7f849",
+    "kind": "observed",
+    "subject": "test_upload_fetches_content_after_successful_head expected calls",
+    "aspect": "expected request arguments",
+    "claim": "test_upload_fetches_content_after_successful_head expects a HEAD call with url=REMOTE_URL and headers=IDENTITY_ENCODING_HEADERS, followed by a GET call with url=REMOTE_URL, headers=IDENTITY_ENCODING_HEADERS, follow_redirects=True, and stream_response=True.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L237",
+     "L240-L241"
+    ]
+   },
+   {
+    "id": "B-068e04d7-45ef-40e7-932d-4c91f0b12ec2",
+    "kind": "observed",
+    "subject": "test_upload_rejects_body_larger_than_successful_head_claim expected calls",
+    "aspect": "expected request arguments",
+    "claim": "test_upload_rejects_body_larger_than_successful_head_claim expects a HEAD call with url=REMOTE_URL and headers=IDENTITY_ENCODING_HEADERS, followed by a GET call with url=REMOTE_URL, headers=IDENTITY_ENCODING_HEADERS, follow_redirects=True, and stream_response=True.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L248",
+     "L251-L252"
+    ]
+   },
+   {
+    "id": "B-e3fa36f6-99c0-41a5-afb0-956d8cd2ecc0",
+    "kind": "observed",
+    "subject": "test_remote_file_service.py _NegotiatingOrigin docstring",
+    "aspect": "docstring text",
+    "claim": "The docstring of _NegotiatingOrigin states: \"Serves Brotli whenever a request offers it, the way the origin in the 502 report did.\"",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L263"
+    ]
+   },
+   {
+    "id": "B-e193d713-3275-483f-9658-7dfd49fa15fa",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.__init__ signature",
+    "aspect": "parameters",
+    "claim": "_NegotiatingOrigin.__init__ accepts keyword-only head_status: int and honours_identity: bool = True.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L265"
+    ]
+   },
+   {
+    "id": "B-79932890-e6a3-45a4-9bfa-2f9d4a485d7f",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.__init__ assignments",
+    "aspect": "initialization",
+    "claim": "_NegotiatingOrigin.__init__ assigns self._head_status = head_status, self._honours_identity = honours_identity, and self.accept_encodings: list[str] = [].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L266-L268"
+    ]
+   },
+   {
+    "id": "B-d1010611-15cf-40e4-bd5f-75e156a18d89",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle Accept-Encoding reading",
+    "aspect": "header handling",
+    "claim": "_NegotiatingOrigin.handle reads the Accept-Encoding request header with a default of \"\" and appends the resulting string to self.accept_encodings.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L271-L272"
+    ]
+   },
+   {
+    "id": "B-e821331d-29b7-4298-83aa-157c23cc9e21",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle redirect branch",
+    "aspect": "conditional behavior",
+    "claim": "When request.url equals httpx.URL(REDIRECT_URL), _NegotiatingOrigin.handle returns httpx.Response(httpx.codes.FOUND, headers={\"Location\": REMOTE_URL}).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L273-L274"
+    ]
+   },
+   {
+    "id": "B-de8356f5-e495-4112-a7bc-7026eaff28d8",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle non-OK HEAD branch",
+    "aspect": "conditional behavior",
+    "claim": "When request.method == \"HEAD\" and self._head_status != httpx.codes.OK, _NegotiatingOrigin.handle returns httpx.Response(self._head_status).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L275-L276"
+    ]
+   },
+   {
+    "id": "B-205405e9-ffbe-4fb8-bba5-2f267be765d1",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle Brotli or non-honouring branch",
+    "aspect": "conditional behavior",
+    "claim": "When \"br\" is in the request's Accept-Encoding value or self._honours_identity is false, _NegotiatingOrigin.handle sets headers to {\"Content-Type\": \"application/pdf\", \"Content-Encoding\": \"br\"} and body to b\"brotli-bytes\".",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L277-L279"
+    ]
+   },
+   {
+    "id": "B-fb9bf8e3-7ce6-4206-b8bb-ee7f9d3cdeb3",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle identity branch",
+    "aspect": "conditional behavior",
+    "claim": "Otherwise, _NegotiatingOrigin.handle sets headers to {\"Content-Type\": \"application/pdf\"} and body to PDF_BYTES.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L280-L282"
+    ]
+   },
+   {
+    "id": "B-29ef6ec5-d4bb-4a73-8d18-33eba66ee0d4",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle Content-Length header",
+    "aspect": "response header",
+    "claim": "_NegotiatingOrigin.handle sets headers[\"Content-Length\"] to str(len(body)).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L283"
+    ]
+   },
+   {
+    "id": "B-945319cf-de24-426f-9e93-05068c6836ff",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle HEAD response",
+    "aspect": "conditional behavior",
+    "claim": "When request.method == \"HEAD\", _NegotiatingOrigin.handle returns httpx.Response(httpx.codes.OK, headers=headers).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L284-L285"
+    ]
+   },
+   {
+    "id": "B-24382f2b-1656-4d54-abf0-8df9f8392065",
+    "kind": "observed",
+    "subject": "_NegotiatingOrigin.handle final return",
+    "aspect": "return value",
+    "claim": "The final return in _NegotiatingOrigin.handle is httpx.Response(httpx.codes.OK, headers=headers, stream=httpx.ByteStream(body)).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L286"
+    ]
+   },
+   {
+    "id": "B-358aa21c-29a5-4d46-8a19-1c109723bb9b",
+    "kind": "observed",
+    "subject": "ssrf_client fixture client list",
+    "aspect": "initialization",
+    "claim": "The ssrf_client fixture initializes clients as an empty list typed list[httpx.Client].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L291"
+    ]
+   },
+   {
+    "id": "B-3921db35-14ed-468f-b13d-3f2d81b4983e",
+    "kind": "observed",
+    "subject": "ssrf_client fixture route_to client creation",
+    "aspect": "client construction",
+    "claim": "Within ssrf_client.route_to, the fixture creates httpx.Client(transport=httpx.MockTransport(origin.handle), headers=COMPRESSING_CLIENT_HEADERS) and appends the client to clients.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L294-L295"
+    ]
+   },
+   {
+    "id": "B-1c7114ad-3408-4d90-a9d4-7e5b9c7cd504",
+    "kind": "observed",
+    "subject": "ssrf_client fixture monkeypatch",
+    "aspect": "monkeypatch target",
+    "claim": "Within ssrf_client.route_to, the fixture monkeypatches core.helper.ssrf_proxy._get_ssrf_client to lambda _: client.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L296"
+    ]
+   },
+   {
+    "id": "B-13e8733e-a870-4e79-9d54-b7b373540121",
+    "kind": "observed",
+    "subject": "ssrf_client fixture teardown",
+    "aspect": "yield and cleanup",
+    "claim": "The ssrf_client fixture yields route_to and, after the yield, closes every client stored in clients.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L298-L300"
+    ]
+   },
+   {
+    "id": "B-37a571c6-5f2c-410f-8aa2-c81a802c59d5",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin parametrization",
+    "aspect": "test parameters",
+    "claim": "test_upload_negotiates_identity_with_compressing_origin is parametrized over head_status with [httpx.codes.OK, httpx.codes.METHOD_NOT_ALLOWED] and over url with [REMOTE_URL, REDIRECT_URL].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L303-L305"
+    ]
+   },
+   {
+    "id": "B-7f91ba2a-370e-4eb2-ad57-1f2b15491b3e",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin origin setup",
+    "aspect": "test setup",
+    "claim": "The test creates _NegotiatingOrigin(head_status=head_status) and passes it to ssrf_client.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L313-L314"
+    ]
+   },
+   {
+    "id": "B-47a2cc0c-8224-4101-9555-f90e74cda05c",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin upload call",
+    "aspect": "test action",
+    "claim": "The test calls remote_file_service.upload_from_url(url=url, actor=_actor(), tenant_id=\"tenant-id\") and stores the result.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L316"
+    ]
+   },
+   {
+    "id": "B-f0285f00-c839-409e-8792-73c9af19d6bb",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin Accept-Encoding assertion",
+    "aspect": "test assertion",
+    "claim": "The test asserts set(origin.accept_encodings) == {\"identity\"}.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L318"
+    ]
+   },
+   {
+    "id": "B-dda22459-6204-49b6-8b27-59001e7dd9b1",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin upload file lookup",
+    "aspect": "test assertion",
+    "claim": "The test retrieves UploadFile with sqlite_session.get(UploadFile, result.id) and asserts that upload_file is not None.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L319-L320"
+    ]
+   },
+   {
+    "id": "B-0a77f0b6-dfda-4fbc-9acb-98e114922d15",
+    "kind": "observed",
+    "subject": "test_upload_negotiates_identity_with_compressing_origin stored content assertion",
+    "aspect": "test assertion",
+    "claim": "The test asserts storage.load_once(upload_file.key) == PDF_BYTES.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L321"
+    ]
+   },
+   {
+    "id": "B-ab7641ed-8312-4525-b169-3b72eef85b3c",
+    "kind": "observed",
+    "subject": "test_upload_rejects_origin_that_ignores_identity origin setup",
+    "aspect": "test setup",
+    "claim": "test_upload_rejects_origin_that_ignores_identity routes ssrf_client to _NegotiatingOrigin(head_status=httpx.codes.OK, honours_identity=False).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L329"
+    ]
+   },
+   {
+    "id": "B-1b368917-f98d-4899-8ef4-924d0fd56d7a",
+    "kind": "observed",
+    "subject": "test_upload_rejects_origin_that_ignores_identity exception assertion",
+    "aspect": "test assertion",
+    "claim": "test_upload_rejects_origin_that_ignores_identity expects RemoteFileInvalidResponseError when remote_file_service.upload_from_url is called with url=REMOTE_URL, actor=_actor(), and tenant_id=\"tenant-id\".",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L331-L332"
+    ]
+   },
+   {
+    "id": "B-490ffe15-7426-4f2e-be93-e9f523026cd3",
+    "kind": "observed",
+    "subject": "test_upload_rejects_origin_that_ignores_identity upload mock assertion",
+    "aspect": "test assertion",
+    "claim": "test_upload_rejects_origin_that_ignores_identity asserts upload.assert_not_called().",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L334"
+    ]
+   },
+   {
+    "id": "B-72b549e7-fe8d-4daa-b87f-d0c9f10510e0",
+    "kind": "observed",
+    "subject": "test_fetch_info_negotiates_identity origin setup",
+    "aspect": "test setup",
+    "claim": "test_fetch_info_negotiates_identity creates _NegotiatingOrigin(head_status=httpx.codes.OK) and passes it to ssrf_client.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L341-L342"
+    ]
+   },
+   {
+    "id": "B-991bee2f-2eda-4e0c-8c6b-bbdbeeed583b",
+    "kind": "observed",
+    "subject": "test_fetch_info_negotiates_identity fetch_info call",
+    "aspect": "test action",
+    "claim": "test_fetch_info_negotiates_identity calls remote_file_service.fetch_info(url=REMOTE_URL) and stores the result.",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L344"
+    ]
+   },
+   {
+    "id": "B-d184a971-0ef5-43d7-bc33-004188ecde60",
+    "kind": "observed",
+    "subject": "test_fetch_info_negotiates_identity Accept-Encoding assertion",
+    "aspect": "test assertion",
+    "claim": "test_fetch_info_negotiates_identity asserts origin.accept_encodings == [\"identity\"].",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L346"
+    ]
+   },
+   {
+    "id": "B-b72f70fc-de19-49a8-a222-4dd6ea168986",
+    "kind": "observed",
+    "subject": "test_fetch_info_negotiates_identity content length assertion",
+    "aspect": "test assertion",
+    "claim": "test_fetch_info_negotiates_identity asserts result.content_length == len(PDF_BYTES).",
+    "scope": "langgenius/dify PR #48215 at 8b0b3f2b670b622a0c4f13b4a269f821b1d8733e, file api/tests/unit_tests/services/test_remote_file_service.py; claim rests only on the captured diff and other code is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L347"
+    ]
+   }
+  ]
+ },
+ {
+  "repository": "langgenius/dify",
+  "number": 47241,
+  "state": "admitted",
+  "attempts": 1,
+  "failure": null,
+  "beliefs": [
+   {
+    "id": "B-27408f46-3220-4a01-8006-ed73260d16e4",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/__tests__/utils.spec.ts test title",
+    "aspect": "renamed test",
+    "claim": "The test previously titled 'should return default message for other errors' is renamed to 'should return the server message for other errors' in web/app/components/base/file-uploader/__tests__/utils.spec.ts.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L9",
+     "L10"
+    ]
+   },
+   {
+    "id": "B-af9bc5fa-b7a9-4315-950d-5b45be146427",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/__tests__/utils.spec.ts test 'should return the server message for other errors'",
+    "aspect": "expected result for an HTTP 413 file_too_large error",
+    "claim": "The test creates an HTTP error from new Response(null, { status: 413 }) with code 'file_too_large' and message 'File size exceeded. 15 MB maximum.', and expects getFileUploadErrorMessage(error, 'Upload failed', createMockT()) to return 'File size exceeded. 15 MB maximum.'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L11-L17"
+    ]
+   },
+   {
+    "id": "B-2e4bdd1b-584f-4e9d-94b2-07f83583fbdc",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/__tests__/utils.spec.ts test 'should return default message when the server returned no message'",
+    "aspect": "default fallback for an error with no message",
+    "claim": "The test creates an HTTP error from new Response(null, { status: 400 }) with code 'unknown_error' and expects getFileUploadErrorMessage(error, 'Upload failed', createMockT()) to return 'Upload failed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L20-L22"
+    ]
+   },
+   {
+    "id": "B-a9a7f632-0b77-48e5-bd13-0ea284afcdfd",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/__tests__/utils.spec.ts test 'should return default message for client-side failures'",
+    "aspect": "default fallback for a TypeError",
+    "claim": "The test passes new TypeError('Failed to fetch') to getFileUploadErrorMessage with default message 'Upload failed' and expects 'Upload failed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L25-L29"
+    ]
+   },
+   {
+    "id": "B-50a8eaf1-eb34-4b14-9e7f-3c767d0cbc79",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/__tests__/utils.spec.ts test 'should return default message when error has no response'",
+    "aspect": "default fallback for null error",
+    "claim": "The test passes null to getFileUploadErrorMessage with default message 'Upload failed' and expects 'Upload failed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L31-L32"
+    ]
+   },
+   {
+    "id": "B-bcd451d2-d564-4303-92fd-23aa04474fef",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts imports",
+    "aspect": "new helper import",
+    "claim": "web/app/components/base/file-uploader/utils.ts adds the import getRequestErrorMessage from '@/service/http-error'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L42"
+    ]
+   },
+   {
+    "id": "B-bcc9a87e-046f-4863-81cd-32d8aae53c52",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage JSDoc",
+    "aspect": "defaultMessage parameter description",
+    "claim": "The JSDoc for getFileUploadErrorMessage describes defaultMessage as 'Fallback when the server returned no message'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L51"
+    ]
+   },
+   {
+    "id": "B-4b0cd79f-92b1-46bd-b1df-f59ea51d2509",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage",
+    "aspect": "file_extension_blocked condition",
+    "claim": "In getFileUploadErrorMessage, the file_extension_blocked check is changed from checking an extracted errorCode to requiring error instanceof ORPCError && error.code === 'file_extension_blocked'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L63",
+     "L64"
+    ]
+   },
+   {
+    "id": "B-69a29f24-8c6f-4e79-a4f3-20243fa85d12",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage",
+    "aspect": "file_extension_blocked return value",
+    "claim": "When error is an ORPCError with code 'file_extension_blocked', getFileUploadErrorMessage returns t(($) => $['fileUploader.fileExtensionBlocked'], { ns: 'common' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L64-L65"
+    ]
+   },
+   {
+    "id": "B-5b5b3612-bba7-41dc-a1d0-f3a3b1dc0c0d",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage",
+    "aspect": "other errors fallback",
+    "claim": "For errors not handled by the file_extension_blocked branch, getFileUploadErrorMessage returns getRequestErrorMessage(error) ?? defaultMessage, so defaultMessage is used only when getRequestErrorMessage(error) is null or undefined.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L68"
+    ]
+   },
+   {
+    "id": "B-0b6a5f17-ddb6-4540-985c-e58b51225f39",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage",
+    "aspect": "removed errorCode variable",
+    "claim": "The change removes the local errorCode extraction from getFileUploadErrorMessage.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L59"
+    ]
+   },
+   {
+    "id": "B-5455165c-a9c7-4358-b954-eee70b6b543e",
+    "kind": "observed",
+    "subject": "web/app/components/base/file-uploader/utils.ts getFileUploadErrorMessage",
+    "aspect": "removed forbidden branch",
+    "claim": "The change removes the 'forbidden' branch from getFileUploadErrorMessage that returned error.message when error instanceof Error and defaultMessage otherwise.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L61"
+    ]
+   },
+   {
+    "id": "B-32d4138b-d21e-4688-aae9-077346484c90",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts imports",
+    "aspect": "new helper import",
+    "claim": "web/app/components/base/image-uploader/__tests__/utils.spec.ts adds the import createHttpError from '@/service/http-error'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L80"
+    ]
+   },
+   {
+    "id": "B-1e27813f-9434-4b89-92be-d02c962fd816",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts forbidden test case",
+    "aspect": "HTTP forbidden error expectation",
+    "claim": "The forbidden test case is changed from new ORPCError('forbidden', { message: 'Forbidden by policy' }) to an HTTP error from new Response(null, { status: 403 }) with code 'forbidden' and message 'Forbidden by policy', while still expecting 'Forbidden by policy'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L88",
+     "L89-L93"
+    ]
+   },
+   {
+    "id": "B-3effbbf1-b696-44d8-974c-5e36e4ab1726",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts file_too_large test case",
+    "aspect": "HTTP 413 file_too_large expectation",
+    "claim": "The test table adds an entry using an HTTP error from new Response(null, { status: 413 }) with code 'file_too_large' and message 'File size exceeded. 15 MB maximum.', expecting 'File size exceeded. 15 MB maximum.'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L96-L102"
+    ]
+   },
+   {
+    "id": "B-f18d56b0-60e7-44c2-9bd4-624829b54a60",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts file_extension_blocked test case",
+    "aspect": "localized message for HTTP file_extension_blocked",
+    "claim": "The file_extension_blocked test case is changed from new ORPCError('file_extension_blocked') to an HTTP error from new Response(null, { status: 400 }) with code 'file_extension_blocked' and message 'Blocked', and still expects 'This file type is blocked.'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L95",
+     "L103-L109"
+    ]
+   },
+   {
+    "id": "B-bc16ef96-a51c-4f34-8ecb-46df3ed05e2a",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts unexpected_error test case",
+    "aspect": "fallback expectation",
+    "claim": "The test table retains a case where new ORPCError('unexpected_error') expects 'Upload failed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L110"
+    ]
+   },
+   {
+    "id": "B-d13e610b-ba8b-43a5-b8ae-af24e2db5d34",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/__tests__/utils.spec.ts network error test case",
+    "aspect": "fallback expectation",
+    "claim": "The test table retains a case where new Error('Network unavailable') expects 'Upload failed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L111"
+    ]
+   },
+   {
+    "id": "B-9532dd45-68fd-4db5-83b2-ce978616be29",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts imports",
+    "aspect": "new helper import",
+    "claim": "web/app/components/base/image-uploader/utils.ts adds the import getRequestErrorMessage from '@/service/http-error'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L121"
+    ]
+   },
+   {
+    "id": "B-bc6e0a06-7aa3-4850-a8cb-71d326ded0b1",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage JSDoc",
+    "aspect": "defaultMessage parameter description",
+    "claim": "The JSDoc for getImageUploadErrorMessage describes defaultMessage as 'Fallback when the server returned no message'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L127"
+    ]
+   },
+   {
+    "id": "B-df5c3b2d-6a80-4eca-81ab-8078f50641ba",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage",
+    "aspect": "file_extension_blocked condition",
+    "claim": "In getImageUploadErrorMessage, the file_extension_blocked check is changed from checking an extracted errorCode to requiring error instanceof ORPCError && error.code === 'file_extension_blocked'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L139",
+     "L140"
+    ]
+   },
+   {
+    "id": "B-ebe01ef8-95be-467e-9430-26f4df3d5ed9",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage",
+    "aspect": "file_extension_blocked return value",
+    "claim": "When error is an ORPCError with code 'file_extension_blocked', getImageUploadErrorMessage returns t(($) => $['fileUploader.fileExtensionBlocked'], { ns: 'common' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L140-L141"
+    ]
+   },
+   {
+    "id": "B-bff8970c-4639-4632-9b8c-9e8265ff1018",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage",
+    "aspect": "other errors fallback",
+    "claim": "For errors not handled by the file_extension_blocked branch, getImageUploadErrorMessage returns getRequestErrorMessage(error) ?? defaultMessage, so defaultMessage is used only when getRequestErrorMessage(error) is null or undefined.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L144"
+    ]
+   },
+   {
+    "id": "B-a6daa5dc-a135-46b5-ac2a-80e3d6b78b1f",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage",
+    "aspect": "removed errorCode variable",
+    "claim": "The change removes the local errorCode extraction from getImageUploadErrorMessage.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L135"
+    ]
+   },
+   {
+    "id": "B-0b81999d-2ee6-4f51-9769-13711ed48b1a",
+    "kind": "observed",
+    "subject": "web/app/components/base/image-uploader/utils.ts getImageUploadErrorMessage",
+    "aspect": "removed forbidden branch",
+    "claim": "The change removes the 'forbidden' branch from getImageUploadErrorMessage that returned error.message when error instanceof Error and defaultMessage otherwise.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L137"
+    ]
+   },
+   {
+    "id": "B-31ce7be9-dc8a-415a-9339-43ced5b95f91",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts test translation helper",
+    "aspect": "identity translation setup",
+    "claim": "The billing error spec defines t as withSelectorKey((key: string) => key) cast as unknown as TFunction<['billing']>.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L161"
+    ]
+   },
+   {
+    "id": "B-fe8d68d1-e5a8-486a-8b07-79ff3b17f35d",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts describe block",
+    "aspect": "renamed suite",
+    "claim": "The describe block is changed from naming billingErrorMessageKey to naming getBillingErrorMessage.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L160",
+     "L163"
+    ]
+   },
+   {
+    "id": "B-d76fa92f-7a58-42bb-9c97-4f478f6b24af",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts annual_discount_active mapping",
+    "aspect": "declared error code translation",
+    "claim": "The parameterized test asserts that getBillingErrorMessage(new ORPCError('annual_discount_active', { defined: true, status: 409 }), t) returns the key 'errors.annualDiscountActive' through the identity t helper.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L165",
+     "L171"
+    ]
+   },
+   {
+    "id": "B-e23f4dfe-8abd-4908-bf6c-428cf6f1bd3c",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts billing_unavailable mapping",
+    "aspect": "declared error code translation",
+    "claim": "The parameterized test asserts that getBillingErrorMessage(new ORPCError('billing_unavailable', { defined: true, status: 503 }), t) returns the key 'errors.unavailable' through the identity t helper.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L166",
+     "L171"
+    ]
+   },
+   {
+    "id": "B-65b08e43-e2ff-4c0d-b54e-91a873e90527",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts billing_request_in_progress mapping",
+    "aspect": "declared error code translation",
+    "claim": "The parameterized test asserts that getBillingErrorMessage(new ORPCError('billing_request_in_progress', { defined: true, status: 429 }), t) returns the key 'errors.requestInProgress' through the identity t helper.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L167",
+     "L171"
+    ]
+   },
+   {
+    "id": "B-64b3bea9-dddb-4626-8660-b697845b3ccd",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts billing_operation_failed mapping",
+    "aspect": "declared error code translation",
+    "claim": "The parameterized test asserts that getBillingErrorMessage(new ORPCError('billing_operation_failed', { defined: true, status: 502 }), t) returns the key 'errors.operationFailed' through the identity t helper.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L168",
+     "L171"
+    ]
+   },
+   {
+    "id": "B-eb332ad6-6cd7-43cc-acba-95a6aa8b6647",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts undeclared account_not_found test",
+    "aspect": "server message display",
+    "claim": "The added test creates an HTTP error from new Response(null, { status: 400 }) with code 'account_not_found' and message 'Account not found.', and expects getBillingErrorMessage(error, t) to return 'Account not found.'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L174-L179"
+    ]
+   },
+   {
+    "id": "B-24c9f9ea-d19c-4683-80fb-6caebd7e9f4d",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts generic fallback for undefined ORPCError",
+    "aspect": "fallback when no server message",
+    "claim": "The fallback test expects getBillingErrorMessage(new ORPCError('billing_unavailable', { status: 503 }), t) to return 'errors.operationFailed' when the ORPCError is not marked defined.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L184-L187"
+    ]
+   },
+   {
+    "id": "B-48094218-fcf0-46f6-bfbe-d7c8d0e8e816",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts generic fallback for Error",
+    "aspect": "fallback when no server message",
+    "claim": "The fallback test expects getBillingErrorMessage(new Error('Failed to open new window'), t) to return 'errors.operationFailed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L192-L194"
+    ]
+   },
+   {
+    "id": "B-fc5a4ce9-abee-4bfd-aa4a-6dc606e70e39",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts account_not_found generic expectation",
+    "aspect": "removed old expectation",
+    "claim": "The change removes the assertion that billingErrorMessageKey applied to a defined ORPCError('account_not_found', { defined: true, status: 400 }) returned 'errors.operationFailed'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L188-L190"
+    ]
+   },
+   {
+    "id": "B-f91319a4-9539-4804-aaa5-e864081a2ce1",
+    "kind": "observed",
+    "subject": "web/app/components/billing/__tests__/billing-error.spec.ts fallback test title",
+    "aspect": "renamed test",
+    "claim": "The test title is changed from 'treats undeclared errors as a generic billing failure' to 'falls back to a generic billing failure when the server returned no message'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L182",
+     "L184"
+    ]
+   },
+   {
+    "id": "B-f4be3be5-6412-4480-aac8-05171708afd2",
+    "kind": "observed",
+    "subject": "web/app/components/billing/billing-error.ts getBillingErrorMessage comment",
+    "aspect": "documented error-message rule",
+    "claim": "The comment on getBillingErrorMessage states that declared billing failures get their localized text, anything else shows the server's message, and the generic billing failure is used only when the server returned none.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L218-L221"
+    ]
+   },
+   {
+    "id": "B-3aa198f9-80ea-4a3b-9e6c-264e19c42e0e",
+    "kind": "observed",
+    "subject": "web/app/components/billing/billing-error.ts billing error helper",
+    "aspect": "renamed and changed API",
+    "claim": "The change removes billingErrorMessageKey(error), which returned a message key, and adds getBillingErrorMessage(error, t), which takes a TFunction<['billing']> and returns a localized string.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L214",
+     "L222"
+    ]
+   },
+   {
+    "id": "B-95dd7a36-6391-4845-9325-d9cc13dd400a",
+    "kind": "observed",
+    "subject": "web/app/components/billing/billing-error.ts getBillingErrorMessage",
+    "aspect": "declared billing error branch",
+    "claim": "When error is an ORPCError for which isDefinedError(error) is true and isBillingErrorCode(error.code) is true, getBillingErrorMessage maps error.code through billingErrorMessageKeyByCode and returns t(($) => $[key], { ns: 'billing' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L223-L225"
+    ]
+   },
+   {
+    "id": "B-8639602c-af24-4902-a3f5-0bac87c06800",
+    "kind": "observed",
+    "subject": "web/app/components/billing/billing-error.ts getBillingErrorMessage",
+    "aspect": "fallback branch",
+    "claim": "For errors not handled by the declared billing error branch, getBillingErrorMessage returns getRequestErrorMessage(error) when that call yields a non-nullish value, and otherwise returns t(($) => $[billingErrorMessageKeyByCode.billing_operation_failed], { ns: 'billing' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L227-L230"
+    ]
+   },
+   {
+    "id": "B-812064cc-6f31-4857-b524-3a300108074b",
+    "kind": "observed",
+    "subject": "web/app/components/billing/billing-page/index.tsx Billing component",
+    "aspect": "billing error display",
+    "claim": "In web/app/components/billing/billing-page/index.tsx, when !billingUrl && billingQuery.isError is true, the Billing component displays getBillingErrorMessage(billingQuery.error, t); otherwise it displays t(($) => $.viewBillingDescription, { ns: 'billing' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L248",
+     "L250",
+     "L251"
+    ]
+   },
+   {
+    "id": "B-5c63248b-b93c-4122-ac43-1d453ee7a381",
+    "kind": "observed",
+    "subject": "web/app/components/billing/hooks/use-education-discount.ts",
+    "aspect": "education discount error notification",
+    "claim": "In useEducationDiscount, the catch block for an error changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to toast.error(getBillingErrorMessage(error, t)).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L271",
+     "L272"
+    ]
+   },
+   {
+    "id": "B-56e47b24-32c5-4789-b77b-41c73f2ab2cc",
+    "kind": "observed",
+    "subject": "web/app/components/billing/pricing/plans/cloud-plan-item/index.tsx onError callback",
+    "aspect": "billing error toast",
+    "claim": "In CloudPlanItem's mutation onError callback, the error toast changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to getBillingErrorMessage(error, t).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L293",
+     "L294"
+    ]
+   },
+   {
+    "id": "B-2b9f2d52-1804-46d6-9fc5-4702d66cd6dc",
+    "kind": "observed",
+    "subject": "web/app/components/billing/pricing/plans/cloud-plan-item/index.tsx catch block",
+    "aspect": "billing error toast",
+    "claim": "In CloudPlanItem's catch block for error, the toast error call changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to getBillingErrorMessage(error, t).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L302",
+     "L303"
+    ]
+   },
+   {
+    "id": "B-b7862d58-bb73-4e10-b225-60d39f1a9299",
+    "kind": "observed",
+    "subject": "web/app/components/custom/custom-web-app-brand/__tests__/index.spec.tsx imports",
+    "aspect": "changed test helper import",
+    "claim": "The spec removes the ORPCError import and adds the import createHttpError from '@/service/http-error'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L314",
+     "L320"
+    ]
+   },
+   {
+    "id": "B-1e0a94fe-fd8f-4fe3-a915-17dcc6ae3195",
+    "kind": "observed",
+    "subject": "web/app/components/custom/custom-web-app-brand/__tests__/index.spec.tsx forbidden upload test case",
+    "aspect": "HTTP forbidden error expectation",
+    "claim": "The forbidden upload test case is changed from new ORPCError('forbidden', { message: 'Workspace upload denied' }) to an HTTP error from new Response(null, { status: 403 }) with code 'forbidden' and message 'Workspace upload denied', while still expecting 'Workspace upload denied'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L328",
+     "L329-L333"
+    ]
+   },
+   {
+    "id": "B-ef7d25d2-9f7f-44e9-af59-d62aa1c83492",
+    "kind": "observed",
+    "subject": "web/app/components/custom/custom-web-app-brand/__tests__/index.spec.tsx file_too_large test case",
+    "aspect": "HTTP 413 file_too_large expectation",
+    "claim": "The test table adds an entry using an HTTP error from new Response(null, { status: 413 }) with code 'file_too_large' and message 'File size exceeded.', expecting 'File size exceeded.'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L335-L341"
+    ]
+   },
+   {
+    "id": "B-8f2bb403-6051-4245-abe7-6f9d603576bf",
+    "kind": "observed",
+    "subject": "web/app/components/custom/custom-web-app-brand/__tests__/index.spec.tsx network error test case",
+    "aspect": "generic upload error expectation",
+    "claim": "The test table retains a case where new Error('Network unavailable') expects 'common.imageUploader.uploadFromComputerUploadError'.",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L343-L344"
+    ]
+   },
+   {
+    "id": "B-e8dbffb5-991a-48fc-9d6d-21b7fc169c3e",
+    "kind": "observed",
+    "subject": "web/app/components/header/account-menu/compliance.tsx error handler",
+    "aspect": "final else toast",
+    "claim": "In the error handler, after the else if (code === 'compliance_rate_limit') branch, the final else branch changes from toast.error(t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' })) to toast.error(getBillingErrorMessage(error, t)).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L362",
+     "L363"
+    ]
+   },
+   {
+    "id": "B-56862540-becf-49d4-97ea-a676ffb1e797",
+    "kind": "observed",
+    "subject": "web/app/education/apply/application-form.tsx educationApplyErrorMessage",
+    "aspect": "default error message",
+    "claim": "The default branch of educationApplyErrorMessage changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to getBillingErrorMessage(error, t).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L384",
+     "L385"
+    ]
+   },
+   {
+    "id": "B-2f596926-5f16-4be1-90d3-7b8c112670d8",
+    "kind": "observed",
+    "subject": "web/app/education/apply/application-form.tsx onError callback",
+    "aspect": "error toast",
+    "claim": "In the education apply mutation's onError callback, the toast error call changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to getBillingErrorMessage(error, t).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L393",
+     "L394"
+    ]
+   },
+   {
+    "id": "B-ae2135c2-09aa-4f95-81f9-2896cab18c57",
+    "kind": "observed",
+    "subject": "web/app/education/verify/verify-flow.tsx educationVerifyErrorMessage",
+    "aspect": "default error message",
+    "claim": "The default branch of educationVerifyErrorMessage changes from t(($) => $[billingErrorMessageKey(error)], { ns: 'billing' }) to getBillingErrorMessage(error, t).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L415",
+     "L416"
+    ]
+   },
+   {
+    "id": "B-35ee19d9-d8f8-4c59-80b3-57ae521d79e5",
+    "kind": "observed",
+    "subject": "web/app/education/verify/verify-flow.tsx EducationVerifyFlow error state",
+    "aspect": "EducationVerifyError message prop",
+    "claim": "When educationStatusQuery.isError is true, EducationVerifyFlow renders EducationVerifyError with message={getBillingErrorMessage(educationStatusQuery.error, t)} instead of t(($) => $[billingErrorMessageKey(educationStatusQuery.error)], { ns: 'billing' }).",
+    "scope": "langgenius/dify pull request #47241 at 7ac7a3d5afe9dde18046b524861241067c6a1517 (merged into main; not deployed), based only on the captured 13-file diff; behavior outside these lines is unknown.",
+    "confidence": "high",
+    "lines": [
+     "L424-L427"
+    ]
+   }
+  ]
+ },
+ {
+  "repository": "langgenius/dify",
+  "number": 44273,
+  "state": "admitted",
+  "attempts": 1,
+  "failure": null,
+  "beliefs": [
+   {
+    "id": "B-5cc7b397-1ad4-499e-8eaa-577a0cf09fa5",
+    "kind": "observed",
+    "subject": "api/services/remote_file_service.py RemoteFileService file-size limit check",
+    "aspect": "extension argument passed to is_file_size_within_limit after this change",
+    "claim": "In api/services/remote_file_service.py, RemoteFileService passes extension=file_info.extension.lstrip(\".\").lower() to self._files.is_file_size_within_limit in the shown file-size limit check, so leading periods are stripped and the extension is lowercased before the check.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L8",
+     "L10"
+    ]
+   },
+   {
+    "id": "B-b0f98a9b-368f-4c44-aaf3-c46e1aae6079",
+    "kind": "observed",
+    "subject": "api/services/remote_file_service.py RemoteFileService file-size limit check",
+    "aspect": "removed raw extension argument",
+    "claim": "The diff removes the prior argument extension=file_info.extension from the RemoteFileService call to self._files.is_file_size_within_limit.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L9"
+    ]
+   },
+   {
+    "id": "B-8e13d729-9e1c-40a2-a80d-1dfe24f6779b",
+    "kind": "observed",
+    "subject": "api/services/remote_file_service.py RemoteFileService file-size limit check",
+    "aspect": "file_size argument passed to is_file_size_within_limit",
+    "claim": "The RemoteFileService file-size limit check passes file_size=file_info.size to self._files.is_file_size_within_limit.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L11"
+    ]
+   },
+   {
+    "id": "B-0da6a243-93be-4535-a52a-c1b79a903893",
+    "kind": "observed",
+    "subject": "api/services/remote_file_service.py RemoteFileService file-size limit check",
+    "aspect": "behavior when is_file_size_within_limit returns false",
+    "claim": "In api/services/remote_file_service.py, when self._files.is_file_size_within_limit evaluates false for the checked extension and file_info.size, RemoteFileService raises FileTooLargeError.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L8",
+     "L10",
+     "L11",
+     "L13"
+    ]
+   },
+   {
+    "id": "B-f8e70726-c190-4895-a971-90b37fad4149",
+    "kind": "observed",
+    "subject": "api/services/remote_file_service.py RemoteFileService filename validation",
+    "aspect": "error raised on a shown line",
+    "claim": "In the shown RemoteFileService code, a line raises RemoteFileInvalidResponseError with the message \"The remote response contains an invalid filename\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L6"
+    ]
+   },
+   {
+    "id": "B-6e688168-aa91-4f5c-b817-04c4d97e6805",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_reuses_get_fallback_content_and_returns_signed_result",
+    "aspect": "expected size_check extension after this change",
+    "claim": "After this change, test_upload_reuses_get_fallback_content_and_returns_signed_result asserts size_check.assert_called_once_with(extension=\"pdf\", file_size=14).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L18",
+     "L23"
+    ]
+   },
+   {
+    "id": "B-2dfbd3f9-cc18-48ea-8793-f45256620e9b",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_reuses_get_fallback_content_and_returns_signed_result",
+    "aspect": "removed size_check assertion",
+    "claim": "The diff removes the prior assertion size_check.assert_called_once_with(extension=\".pdf\", file_size=14) from test_upload_reuses_get_fallback_content_and_returns_signed_result.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L22"
+    ]
+   },
+   {
+    "id": "B-2625c753-3311-40ad-b2d0-41850513d058",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_reuses_get_fallback_content_and_returns_signed_result",
+    "aspect": "shown call list",
+    "claim": "The shown list in test_upload_reuses_get_fallback_content_and_returns_signed_result contains call(\"HEAD\", url=REMOTE_URL) followed by call(\"GET\", url=REMOTE_URL, timeout=3, follow_redirects=True).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L19",
+     "L20"
+    ]
+   },
+   {
+    "id": "B-7f5919fc-e21e-438e-9e1b-895323dac41b",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_reuses_get_fallback_content_and_returns_signed_result",
+    "aspect": "shown upload assertion arguments",
+    "claim": "The shown upload.assert_called_once_with statement in test_upload_reuses_get_fallback_content_and_returns_signed_result includes filename=\"report.pdf\" and content=b\"remote content\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L24",
+     "L25",
+     "L26"
+    ]
+   },
+   {
+    "id": "B-6e5168aa-f3f5-4f00-ae50-176f8912484f",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_file_that_exceeds_size_limit",
+    "aspect": "expected size_check extension after this change",
+    "claim": "After this change, test_upload_rejects_file_that_exceeds_size_limit asserts size_check.assert_called_once_with(extension=\"pdf\", file_size=1024).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L27",
+     "L32"
+    ]
+   },
+   {
+    "id": "B-9c367182-828a-4740-ae35-9fc8c562c3a8",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_file_that_exceeds_size_limit",
+    "aspect": "removed size_check assertion",
+    "claim": "The diff removes the prior assertion size_check.assert_called_once_with(extension=\".pdf\", file_size=1024) from test_upload_rejects_file_that_exceeds_size_limit.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L31"
+    ]
+   },
+   {
+    "id": "B-6ce99a50-7592-4836-842e-757a4367e2a1",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_file_that_exceeds_size_limit",
+    "aspect": "expected exception from upload_from_url",
+    "claim": "test_upload_rejects_file_that_exceeds_size_limit wraps remote_file_service.upload_from_url(url=REMOTE_URL, user=_account()) in pytest.raises(FileTooLargeError).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L28",
+     "L29"
+    ]
+   },
+   {
+    "id": "B-1b52f501-549a-4165-94d8-ff5d74bc24f9",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_file_that_exceeds_size_limit",
+    "aspect": "upload assertion",
+    "claim": "test_upload_rejects_file_that_exceeds_size_limit asserts upload.assert_not_called().",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L33"
+    ]
+   },
+   {
+    "id": "B-f08e880d-a452-4980-a4df-48e82465c741",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "parametrization",
+    "claim": "The added test test_upload_applies_media_limit_before_downloading is parametrized with filename values \"clip.mp4\", \"clip.MP4\", \"sound.wav\", and \"image.png\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L36",
+     "L37"
+    ]
+   },
+   {
+    "id": "B-de5184bf-f396-4477-b346-c84b2cfe4dfd",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "config_overrides call",
+    "claim": "test_upload_applies_media_limit_before_downloading calls config_overrides with UPLOAD_FILE_SIZE_LIMIT=1, UPLOAD_VIDEO_FILE_SIZE_LIMIT=3, UPLOAD_AUDIO_FILE_SIZE_LIMIT=3, and UPLOAD_IMAGE_FILE_SIZE_LIMIT=3.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L44-L48"
+    ]
+   },
+   {
+    "id": "B-306c6419-36af-47bb-aedd-bfdfe4a08bf6",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "content value",
+    "claim": "In test_upload_applies_media_limit_before_downloading, content is set to b\"a\" * (2 * 1024 * 1024).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L50"
+    ]
+   },
+   {
+    "id": "B-c0956f0e-e54c-475e-acba-03714839b471",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "URL value",
+    "claim": "In test_upload_applies_media_limit_before_downloading, url is set to f\"https://example.com/{filename}\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L51"
+    ]
+   },
+   {
+    "id": "B-75fd8d2c-32b9-4fe5-94dc-877a84ff4a8c",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "HEAD response construction",
+    "claim": "test_upload_applies_media_limit_before_downloading constructs head_response as an httpx.Response with status 200, request httpx.Request(\"HEAD\", url), and header Content-Length set to str(len(content)).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L52-L56"
+    ]
+   },
+   {
+    "id": "B-e0db38be-0b5e-4a33-ba3e-922a43187484",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "GET response construction",
+    "claim": "test_upload_applies_media_limit_before_downloading constructs get_response as an httpx.Response with status 200, request httpx.Request(\"GET\", url), and content=content.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L57"
+    ]
+   },
+   {
+    "id": "B-801db2d8-d429-4332-b35c-076dd8bdb2ac",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "make_request patch",
+    "claim": "test_upload_applies_media_limit_before_downloading patches services.remote_file_service.remote_fetcher.make_request with side_effect=[head_response, get_response] and binds the patched object as make_request.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L58-L61"
+    ]
+   },
+   {
+    "id": "B-31236543-a506-499c-ac4e-2967b8a34a2f",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "upload_from_url invocation",
+    "claim": "test_upload_applies_media_limit_before_downloading calls remote_file_service.upload_from_url(url=url, user=_account()) and stores the result in result.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L62"
+    ]
+   },
+   {
+    "id": "B-062be80d-d572-489d-9bb7-1f9dda3f5f75",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "make_request call assertions",
+    "claim": "test_upload_applies_media_limit_before_downloading asserts make_request.call_args_list == [call(\"HEAD\", url=url), call(\"GET\", url=url)].",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L64"
+    ]
+   },
+   {
+    "id": "B-37d1aac0-28e1-4c01-8525-626ed004e180",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "stored UploadFile retrieval",
+    "claim": "test_upload_applies_media_limit_before_downloading retrieves the UploadFile with sqlite_session.get(UploadFile, result.id) and asserts that the value is not None.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L65",
+     "L66"
+    ]
+   },
+   {
+    "id": "B-7f29320a-e004-4f13-8a80-d16626774490",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "stored UploadFile extension assertion",
+    "claim": "test_upload_applies_media_limit_before_downloading asserts upload_file.extension == filename.rsplit(\".\", 1)[1].lower().",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L67"
+    ]
+   },
+   {
+    "id": "B-ed60ae0f-98e0-463a-a131-4e0f20add8b2",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "stored UploadFile size assertion",
+    "claim": "test_upload_applies_media_limit_before_downloading asserts upload_file.size == len(content).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L68"
+    ]
+   },
+   {
+    "id": "B-6e601b78-8485-4c15-bbae-e3908a2b6aad",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_applies_media_limit_before_downloading",
+    "aspect": "stored upload content assertion",
+    "claim": "test_upload_applies_media_limit_before_downloading asserts storage.load_once(upload_file.key) == content.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L69"
+    ]
+   },
+   {
+    "id": "B-809915b9-dd38-4a7a-ab0c-d00c93432d6a",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "test function definition",
+    "claim": "The diff adds a test function named test_upload_rejects_oversized_media_before_get with parameters remote_file_service and config_overrides.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L72-L75"
+    ]
+   },
+   {
+    "id": "B-488594ef-1e09-447e-ab48-280087f8b6d6",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "config_overrides call",
+    "claim": "test_upload_rejects_oversized_media_before_get calls config_overrides with UPLOAD_FILE_SIZE_LIMIT=3 and UPLOAD_VIDEO_FILE_SIZE_LIMIT=1.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L76"
+    ]
+   },
+   {
+    "id": "B-01d0b711-8168-47b2-a623-42e80e839672",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "content value",
+    "claim": "In test_upload_rejects_oversized_media_before_get, content is set to b\"a\" * (2 * 1024 * 1024).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L77"
+    ]
+   },
+   {
+    "id": "B-e46d52dc-cc0a-4388-bdee-ecc92a17098c",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "URL value",
+    "claim": "In test_upload_rejects_oversized_media_before_get, url is set to \"https://example.com/clip.mp4\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L78"
+    ]
+   },
+   {
+    "id": "B-42a404b4-08d2-410b-8d76-8f0adf2fde26",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "HEAD response construction",
+    "claim": "test_upload_rejects_oversized_media_before_get constructs head_response as an httpx.Response with status 200, request httpx.Request(\"HEAD\", url), and header Content-Length set to str(len(content)).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L79-L83"
+    ]
+   },
+   {
+    "id": "B-9c6fa7da-ed17-4d51-8085-a4f83ed62760",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "GET response construction",
+    "claim": "test_upload_rejects_oversized_media_before_get constructs get_response as an httpx.Response with status 200, request httpx.Request(\"GET\", url), and content=content.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L84"
+    ]
+   },
+   {
+    "id": "B-ed4e792c-8b01-4dd8-8d75-d73e199db119",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "make_request patch",
+    "claim": "test_upload_rejects_oversized_media_before_get patches services.remote_file_service.remote_fetcher.make_request with side_effect=[head_response, get_response] and binds the patched object as make_request.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L85-L88"
+    ]
+   },
+   {
+    "id": "B-73a9532c-f0e4-4a41-8ec7-1c853dcd0033",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "expected exception from upload_from_url",
+    "claim": "test_upload_rejects_oversized_media_before_get wraps remote_file_service.upload_from_url(url=url, user=_account()) in pytest.raises(FileTooLargeError).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L89",
+     "L90"
+    ]
+   },
+   {
+    "id": "B-c041aefb-fd84-4292-963e-3f70e26416f6",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_rejects_oversized_media_before_get",
+    "aspect": "make_request call assertion",
+    "claim": "test_upload_rejects_oversized_media_before_get asserts make_request.assert_called_once_with(\"HEAD\", url=url).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L92"
+    ]
+   },
+   {
+    "id": "B-2bd963f0-c4e4-4567-bdf5-c1b87850aa6a",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_parameterized_content_type_uses_media_extension_and_mimetype",
+    "aspect": "expected size_check extension after this change",
+    "claim": "After this change, test_upload_parameterized_content_type_uses_media_extension_and_mimetype asserts size_check.assert_called_once_with(extension=\"pdf\", file_size=len(content)).",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L95",
+     "L103"
+    ]
+   },
+   {
+    "id": "B-3b5292df-a777-4455-87dd-25c4482903e4",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_parameterized_content_type_uses_media_extension_and_mimetype",
+    "aspect": "removed size_check assertion",
+    "claim": "The diff removes the prior assertion size_check.assert_called_once_with(extension=\".pdf\", file_size=len(content)) from test_upload_parameterized_content_type_uses_media_extension_and_mimetype.",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L102"
+    ]
+   },
+   {
+    "id": "B-6c384c02-6b0b-48d9-bef9-f2e0816121d1",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_parameterized_content_type_uses_media_extension_and_mimetype",
+    "aspect": "upload filename assertion",
+    "claim": "test_upload_parameterized_content_type_uses_media_extension_and_mimetype asserts upload.call_args.kwargs[\"filename\"] == \"download.pdf\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L104"
+    ]
+   },
+   {
+    "id": "B-3828a0f2-e193-44c6-bfa2-7f6d03683d1a",
+    "kind": "observed",
+    "subject": "api/tests/unit_tests/services/test_remote_file_service.py test_upload_parameterized_content_type_uses_media_extension_and_mimetype",
+    "aspect": "upload mimetype assertion",
+    "claim": "test_upload_parameterized_content_type_uses_media_extension_and_mimetype asserts upload.call_args.kwargs[\"mimetype\"] == \"application/pdf\".",
+    "scope": "langgenius/dify pull/44273 at version 61e284681bdfe34aecdbe64baeed9a3c645bf9bf; merged into main does not establish deployment; rests only on the captured diff for the named file and leaves code outside the diff unknown.",
+    "confidence": "high",
+    "lines": [
+     "L105"
+    ]
+   }
+  ]
+ }
+]

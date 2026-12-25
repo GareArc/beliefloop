@@ -1,0 +1,88 @@
+[
+ {
+  "operationId": "challenge-2-12",
+  "resultIndex": 4,
+  "outputIndex": 1,
+  "proposer": "skeptic",
+  "proposedAt": "2026-12-25T07:20:11.004Z",
+  "seed": {
+   "ref": "B-f18d56b0-60e7-44c2-9bd4-624829b54a60@1",
+   "claim": "The file_extension_blocked test case is changed from new ORPCError('file_extension_blocked') to an HTTP error from new Response(null, { status: 400 }) with code 'file_extension_blocked' and message 'Blocked', and still expects 'This file type is blocked.'."
+  },
+  "question": "For the image-uploader file_extension_blocked case, does createHttpError return an ORPCError instance so the HTTP 400 error satisfies the ORPCError check?",
+  "reason": "The answer determines whether the changed test reaches the localized file-extension-blocked branch or falls through to the shared request-error fallback.",
+  "classification": "open_question",
+  "delivery": "board",
+  "premises": [
+   {
+    "ref": "B-f18d56b0-60e7-44c2-9bd4-624829b54a60@1",
+    "claim": "The file_extension_blocked test case is changed from new ORPCError('file_extension_blocked') to an HTTP error from new Response(null, { status: 400 }) with code 'file_extension_blocked' and message 'Blocked', and still expects 'This file type is blocked.'."
+   },
+   {
+    "ref": "B-df5c3b2d-6a80-4eca-81ab-8078f50641ba@1",
+    "claim": "In getImageUploadErrorMessage, the file_extension_blocked check is changed from checking an extracted errorCode to requiring error instanceof ORPCError && error.code === 'file_extension_blocked'."
+   },
+   {
+    "ref": "B-32d4138b-d21e-4688-aae9-077346484c90@1",
+    "claim": "web/app/components/base/image-uploader/__tests__/utils.spec.ts adds the import createHttpError from '@/service/http-error'."
+   },
+   {
+    "ref": "B-ebe01ef8-95be-467e-9430-26f4df3d5ed9@1",
+    "claim": "When error is an ORPCError with code 'file_extension_blocked', getImageUploadErrorMessage returns t(($) => $['fileUploader.fileExtensionBlocked'], { ns: 'common' })."
+   },
+   {
+    "ref": "B-4b0cd79f-92b1-46bd-b1df-f59ea51d2509@1",
+    "claim": "In getFileUploadErrorMessage, the file_extension_blocked check is changed from checking an extracted errorCode to requiring error instanceof ORPCError && error.code === 'file_extension_blocked'."
+   }
+  ],
+  "sources": [],
+  "state": "reviewing",
+  "round": 1,
+  "ticketId": null,
+  "outcome": null,
+  "reviews": []
+ },
+ {
+  "operationId": "investigate-2-12",
+  "resultIndex": 4,
+  "outputIndex": 0,
+  "proposer": "investigator",
+  "proposedAt": "2026-12-25T07:22:30.335Z",
+  "seed": {
+   "ref": "B-f18d56b0-60e7-44c2-9bd4-624829b54a60@1",
+   "claim": "The file_extension_blocked test case is changed from new ORPCError('file_extension_blocked') to an HTTP error from new Response(null, { status: 400 }) with code 'file_extension_blocked' and message 'Blocked', and still expects 'This file type is blocked.'."
+  },
+  "question": "Does createHttpError return an ORPCError instance for the image-uploader file_extension_blocked test case?",
+  "reason": "The new HTTP file_extension_blocked test expects the localized message, while the image-uploader helper only returns it for error instanceof ORPCError with that code; the shared helper implementation was not read, so whether the test and production branch agree is unresolved.",
+  "classification": "open_question",
+  "delivery": "board",
+  "premises": [
+   {
+    "ref": "B-f18d56b0-60e7-44c2-9bd4-624829b54a60@1",
+    "claim": "The file_extension_blocked test case is changed from new ORPCError('file_extension_blocked') to an HTTP error from new Response(null, { status: 400 }) with code 'file_extension_blocked' and message 'Blocked', and still expects 'This file type is blocked.'."
+   },
+   {
+    "ref": "B-df5c3b2d-6a80-4eca-81ab-8078f50641ba@1",
+    "claim": "In getImageUploadErrorMessage, the file_extension_blocked check is changed from checking an extracted errorCode to requiring error instanceof ORPCError && error.code === 'file_extension_blocked'."
+   },
+   {
+    "ref": "B-32d4138b-d21e-4688-aae9-077346484c90@1",
+    "claim": "web/app/components/base/image-uploader/__tests__/utils.spec.ts adds the import createHttpError from '@/service/http-error'."
+   },
+   {
+    "ref": "B-7123129a-c160-4caa-8e18-a4acbb0bc58d@1",
+    "claim": "The new HTTP file_extension_blocked test expectation depends on createHttpError returning an ORPCError instance, because getImageUploadErrorMessage localizes only errors that are ORPCError with that code."
+   },
+   {
+    "ref": "B-ebe01ef8-95be-467e-9430-26f4df3d5ed9@1",
+    "claim": "When error is an ORPCError with code 'file_extension_blocked', getImageUploadErrorMessage returns t(($) => $['fileUploader.fileExtensionBlocked'], { ns: 'common' })."
+   }
+  ],
+  "sources": [],
+  "state": "waiting",
+  "round": 0,
+  "ticketId": null,
+  "outcome": null,
+  "reviews": []
+ }
+]

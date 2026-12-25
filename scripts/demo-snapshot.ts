@@ -6,15 +6,15 @@ import { MIGRATIONS_FOLDER } from "../tests/integration/support"
 
 // The rows of one finished run of the development demo, for a replay without models.
 type Row = Record<string, unknown>
-export type Snapshot = { capturedAt: string; revision: string; tables: Record<string, Row[]> }
+export type Snapshot = { recordedAt: string; revision: string; tables: Record<string, Row[]> }
 
-// Judgments, searches, opened records, dispositions and usage stay, because the screens show them. What a model was sent
-// and what it answered do not, and neither do the drafts that extraction worked on.
+// The screens show judgments, dispositions, usage and, of all calls, what was searched, opened and waited for. What a
+// model was sent, what it answered and every other intermediate result is left out.
 function sanitizeTrace(events: Row[]): Row[] {
   type Call = { callId?: string; operation?: string; model?: unknown }
   const callOf = ({ run_id, data }: Row) => `${run_id} ${(data as Call).callId}`
   const isStart = ({ name }: Row) => name === TraceEventName.CallStarted
-  const isHidden = ({ data }: Row) => Boolean((data as Call).model) || (data as Call).operation?.startsWith("ingestion.")
+  const isHidden = ({ data }: Row) => Boolean((data as Call).model) || !/^(read\.|projection\.wait$)/.test((data as Call).operation ?? "")
   const hidden = new Set(events.filter(event => isStart(event) && isHidden(event)).map(callOf))
   return events.map(event => {
     if (event.name !== TraceEventName.CallStarted && event.name !== TraceEventName.CallEnded) return event

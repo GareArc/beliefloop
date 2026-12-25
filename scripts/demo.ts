@@ -2,11 +2,12 @@
 //
 //   bun run demo:start      Serves the workspace on the demo's own databases, with real models. Starts again where it was.
 //   bun run demo:reset      Drops the databases of the demo and nothing else.
-//   bun run demo:capture    Writes the finished run to evals/demo/replay.json, without what models were sent or answered.
+//   bun run demo:capture    Writes the run that demo:walk finished to evals/demo, without what models were sent or answered.
 //   bun run demo:replay     Serves that file from a throwaway copy, without a model.
 //
 // PORT is 3100 unless it is set, and the GitHub double of `start` listens on the next one.
 import { fileURLToPath } from "node:url"
+import { gunzipSync, gzipSync } from "node:zlib"
 import { SQL } from "bun"
 import { ExecutionMode } from "../contracts/http"
 import { OperationError, OperationErrorCode } from "../contracts"
@@ -24,7 +25,10 @@ const PENDING = 2
 const DEMO = "beliefloop_demo"
 const REPLAY = "beliefloop_demo_replay"
 const PORT = Number(process.env.PORT ?? 3100)
-const REPLAY_FILE = fileURLToPath(new URL("../evals/demo/replay.json", import.meta.url))
+const REPLAY_FILE = fileURLToPath(new URL("../evals/demo/replay.json.gz", import.meta.url))
+// The record of the walk, from where demo:walk writes it to where demo:capture keeps it with its run.
+const WALK_FILE = fileURLToPath(new URL("../dist/demo-walk.json", import.meta.url))
+const CAPTURED_WALK_FILE = fileURLToPath(new URL("../evals/demo/walk.json", import.meta.url))
 const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 
@@ -35,8 +39,6 @@ const settings = {
   batch: { ...DEFAULT_SETTINGS.batch, maxAgeMs: 3_000 },
   candidates: { ...DEFAULT_SETTINGS.candidates, quietMs: QUIET_SECONDS * 1_000 },
 }
-
-const gitRevision = () => Bun.spawnSync(["git", "rev-parse", "--short=12", "HEAD"], { cwd: import.meta.dir }).stdout.toString().trim()
 
 async function start() {
   const isNew = !(await existsOwn(DEMO))
@@ -74,18 +76,24 @@ async function collected(): Promise<DemoPullRequest[]> {
 
 async function capture() {
   if (!(await existsOwn(DEMO))) throw new Error("There is no demo to capture. Run demo:start and demo:walk first.")
-  const snapshot: Snapshot = { capturedAt: new Date().toISOString(), revision: gitRevision(), tables: await readTables(urlOf(DEMO)) }
+  const walk = (await Bun.file(WALK_FILE).json()) as { revision: string; startedAt: string; failed: number; ids: { ticketId?: string } }
+  if (walk.failed > 0) throw new Error("The walk had failed checks. Capture a run whose walk passed.")
+  // The build and the date are those of the run, which may be older than this checkout.
+  const snapshot: Snapshot = { recordedAt: walk.startedAt, revision: walk.revision, tables: await readTables(urlOf(DEMO)) }
   checkSnapshot(snapshot)
-  // One row per line, so that a person can read it and a diff stays small.
+  if (!snapshot.tables.tickets?.some(({ id }) => id === walk.ids.ticketId)) throw new Error("The record of the walk belongs to another run")
+  // One row per line, so that a person can read it with zcat.
   const lines = Object.entries(snapshot.tables).map(([name, rows]) => ` ${JSON.stringify(name)}: [${rows.map(row => `\n  ${JSON.stringify(row)}`).join(",")}\n ]`)
-  await Bun.write(REPLAY_FILE, `{"capturedAt": ${JSON.stringify(snapshot.capturedAt)}, "revision": ${JSON.stringify(snapshot.revision)}, "tables": {\n${lines.join(",\n")}\n}}\n`)
+  const text = `{"recordedAt": ${JSON.stringify(snapshot.recordedAt)}, "revision": ${JSON.stringify(snapshot.revision)}, "tables": {\n${lines.join(",\n")}\n}}\n`
+  await Bun.write(REPLAY_FILE, gzipSync(text, { level: 9 }))
+  await Bun.write(CAPTURED_WALK_FILE, Bun.file(WALK_FILE))
   logToConsole("demo_captured", { file: REPLAY_FILE, rows: Object.fromEntries(Object.entries(snapshot.tables).map(([name, rows]) => [name, rows.length])) })
 }
 
 async function replay() {
   const file = Bun.file(REPLAY_FILE)
   if (!(await file.exists())) throw new Error("There is no captured run. Run demo:capture first.")
-  const snapshot = (await file.json()) as Snapshot
+  const snapshot = JSON.parse(gunzipSync(await file.bytes()).toString()) as Snapshot
   // No key, so that a call would fail even if something asked for one.
   const { profiles } = Bun.YAML.parse(await Bun.file(MODELS_FILE).text()) as { profiles: Record<string, { keyEnv?: string }> }
   for (const { keyEnv } of Object.values(profiles)) if (keyEnv) delete process.env[keyEnv]
@@ -101,13 +109,13 @@ async function replay() {
     github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse },
     session: {
       mode: ExecutionMode.Replay,
-      note: `Recorded on ${snapshot.capturedAt.slice(0, 10)} from build ${snapshot.revision} with real models and invented inputs. No model runs now. What you write goes to a throwaway copy: a new conclusion or document stays pending.`,
+      note: `Recorded on ${snapshot.recordedAt.slice(0, 10)} from build ${snapshot.revision.slice(0, 12)} with real models and invented inputs. No model runs now. What you write goes to a throwaway copy: a new conclusion or document stays pending.`,
     },
   })
   // Unlike `serve`, this starts neither dispatch, collection, resolutions nor the projection, so nothing is computed.
   const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
   const server = Bun.serve({ hostname: "127.0.0.1", port: PORT, fetch: http.fetch })
-  logToConsole("replaying", { url: server.url.href, capturedAt: snapshot.capturedAt, revision: snapshot.revision })
+  logToConsole("replaying", { url: server.url.href, recordedAt: snapshot.recordedAt, revision: snapshot.revision })
   const stop = async () => {
     server.stop(true).catch(() => {})
     await app.close()

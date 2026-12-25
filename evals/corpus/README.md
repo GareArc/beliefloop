@@ -64,3 +64,60 @@ They are admitted in the order in which they were merged, and the document last.
 | Roles, unit size, calls, tokens, concurrency, model | | the defaults | |
 
 Seeds that the limit holds back are reported as waiting. A pull request that was not investigated says nothing about whether it holds a conflict.
+
+# Results
+
+**The investigation is partial and open.** At 07:26:42 UTC on 2026-12-25 the model provider refused further calls because the account was out of credit (HTTP 402). Dispatch halted with that reason, the interrupted task went back to pending, and both waiting questions are kept. The run continues from its database. Until then no question was reviewed, nothing was published and no answer was given, so **publication, evidence of Tickets, reuse of an answer, Topics and Dream are not shown on real material.**
+
+## 1. The intake of ten pull requests and the document
+
+Complete. `intake/` holds every extracted claim and the usage.
+
+| | |
+|---|---|
+| Admitted, failed | 11, 0 |
+| Beliefs | 687: 114 asserted from the document, 573 observed from the pull requests |
+| Per pull request | 48763: 47, 48480: 46, 48442: 75, 48373: 102, 48215: 70, 47241: 56, 47067: 55, 46505: 67, 45885: 22, 44273: 33 |
+| About tests | 279 of 687 (41%), counted by the words test, assert, mock, fixture or spec in the claim |
+| Calls, known tokens, calls with unknown tokens | 14 (3 of them repairs), 522,049, 0 |
+| Duration | 566 seconds |
+
+## 2. The investigation of three pull requests, as far as it went
+
+Runtime `41eb898`, `deepseek-flash`. `investigation/` holds claims, questions, Seeds and usage.
+
+The three pull requests and the document were read again into a database of their own, since extraction is part of what is measured. The same inputs gave other counts than in the first intake: 39, 53 and 65 Beliefs instead of 33, 56 and 70, and 138 instead of 114 for the document. All 4 were admitted, in 447 seconds, 5 calls and 171,887 tokens.
+
+| Seeds as new evidence | Started | Waiting |
+|---|---|---|
+| 44273, 39 Beliefs in both roles | 78 | 0 |
+| 47241, 53 Beliefs in both roles | 106 | 0 |
+| 48215, 65 Beliefs in both roles | 0 | 130 |
+| Document, 138 Beliefs in both roles | 0 | 276 |
+
+| | |
+|---|---|
+| Judged | 174 of the 184 started: 173 covered, 1 unresolved. The other 10 are the interrupted task |
+| Questions | 2, one from each role, both waiting. Nothing published or suppressed |
+| Inferences | 3 |
+| Model calls | 77. 5 failed: 2 connections, 2 answers that were cut off, 1 refused for lack of credit |
+| Known tokens | 1,096,362, and 3 calls with unknown tokens |
+| Duration | 752 seconds in two steps |
+| **Measured cost** | 4,800 tokens per start for the first 20, about 6,000 over all 184. No review is in it yet. Demo run 1 cost about 21,000 per start with its reviews |
+
+## Assessment so far
+
+Read against the real code at the commits of the pull requests. One reader, not blind.
+
+**Restraint.** 170 of 174 judgments raised neither a question nor an inference. The dozen that were read say that a line of a diff agrees with its test, which is true and of little use.
+
+**Both questions ask the same thing:** whether `createHttpError` returns an `ORPCError`, on which the changed error helper of 47241 depends. Their premises are right, and the text says that the helper was not read. But the answer stands in `web/service/http-error.ts`: it does. A look into the code answers it, no person has to, and no gap between a rule and the code is involved. Neither should be published. The review has not decided yet.
+
+**A likely miss, and it matters more.** Rule DIFY-EXT-03 of the document says that the web "falls back to a generic message for a code it does not know". Pull request 47241 does the opposite for upload and billing: for such a code it now shows the message of the server. That is the kind of gap this system exists for, and no judgment names it. The rule is younger than the pull request, so a person would have to say which one holds.
+
+Why it was missed, from the trace:
+
+- **The search hardly ever reaches the document.** Of 538 searches 11 returned a Belief of it, 14 hits among 5,475. A pull request brings dozens of Beliefs with nearly the same words, and they fill the ten places of a search. The same effect kept Dream from an old rule in the demo.
+- **Seeing it was not enough.** One task of the Investigator opened that very claim and two other tasks opened neighbouring ones. None of the 174 judgments names a Belief of the document as a premise.
+
+The document's own Seeds have not started. They look from the rule to the code and may still find it. This was one observation on two pull requests and is no rate.
