@@ -5,6 +5,7 @@ import {
   type Candidate,
   type CandidateReview,
   type CandidateReviewer,
+  covers,
   Decision,
   type Disposition,
   evidenceOf,
@@ -56,8 +57,8 @@ const DECISION_OF: Record<Verdict, Decision> = {
   repeated: Decision.Suppress,
 }
 
-// What a question can rest on. That nobody explained something is none of them.
-const Link = { DepartsFromRule: "departs_from_rule", Contradicts: "contradicts", DependsOn: "depends_on", Ambiguous: "ambiguous" } as const
+// What a question can rest on. That nobody explained something is none of them. It is kept only in the trace of the review.
+const Link = { DepartsFromRule: "departs_from_rule", Contradicts: "contradicts", DependsOn: "depends_on", Differs: "differs", Ambiguous: "ambiguous" } as const
 
 const MAX_CITED = 12
 const ReviewAnswer = z.object({
@@ -69,7 +70,7 @@ const ReviewAnswer = z.object({
       kind: z
         .enum(Link)
         .describe(
-          "departs_from_rule: one record states a rule, requirement or decision, and another shows a departure from it. contradicts: two records about the same thing cannot both be true. depends_on: one record relies on what another says has changed. ambiguous: the words of one record allow two readings that lead to different actions",
+          "departs_from_rule: one record states a rule, requirement or decision, and another shows a departure from it. contradicts: two records about the same thing cannot both be true. depends_on: one record relies on what another says has changed, or states a limit that the change exceeds or strains. differs: two records show variants that behave differently in the same operation, and the difference matters. ambiguous: the words of one record allow two readings that lead to different actions",
         ),
       records: z.array(z.string()).min(1).max(MAX_CITED).describe("Keys of the records on both sides, or of the one that is ambiguous"),
     })
@@ -298,6 +299,13 @@ function findLinkProblems(evidence: Evidence, seed: Key, link: ReviewAnswer["lin
   if (link.kind !== Link.Ambiguous && sides < 2) return [`"${link.kind}" needs a record for each side`]
   if (link.kind === Link.DepartsFromRule && source_refs.length === 0 && !premise_refs.some(evidence.isRule)) {
     return [`"${link.kind}" needs an asserted record that states the rule`]
+  }
+  // An unconfirmed conclusion shows no behavior, and the source of a Belief is no other side of it.
+  if (link.kind === Link.Differs) {
+    const beliefs = link.records.flatMap(key => (evidence.isFactual(key) ? (evidence.beliefOf(key) ?? []) : []))
+    const own = beliefs.flatMap(({ basis }) => basis.source_refs)
+    const others = source_refs.filter(ref => !own.some(cited => covers(cited, ref)))
+    if (new Set(beliefs.map(({ id }) => id)).size + others.length < 2) return [`"${link.kind}" needs an observed or asserted record, or a source of its own, for each side`]
   }
   return []
 }
