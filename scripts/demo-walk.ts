@@ -371,6 +371,8 @@ async function verify(file: string) {
   const areOpen = await opens(sources)
   check("every adopted branch still ends in source lines", dead.length === 0 && trace.missing.length === 0 && areOpen, { dead, missing: trace.missing, areOpen })
   if (reuse) check("the later judgment still adopts the exact assertion", trace.reuse.some(({ operationId, belief: used }) => operationId === reuse.operationId && beliefKey(used) === beliefKey(reuse.belief)))
+  const { counts } = await call("listActivity")
+  check("the activity still shows intake, analysis, publication and the resolution", [counts.intake, counts.investigation, counts.publication, counts.feedback].every(count => count > 0), counts)
   if (!retired || !replacement) return notObserved("a retirement in the recorded walk")
   const old = await belief(retired)
   const head = await belief(old.head)

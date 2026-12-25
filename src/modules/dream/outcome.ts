@@ -43,17 +43,20 @@ export type MaintenanceOutcome = z.infer<typeof MaintenanceOutcome>
 // `outcome` is null while the run works and for one that failed.
 export type RecordedMaintenanceRun = MaintenanceTarget & { outcome: MaintenanceOutcome | null }
 
-// What one run of Dream was about and what came of it, from the events of that run. Null for any other run.
+// What one run of Dream was about and what came of it, from the events of that run. Null for any other run, and for one
+// whose target is not on record, such as in a capture that left it out.
 export function maintenanceIn(events: TraceEvent[]): RecordedMaintenanceRun | null {
   for (const { name, data } of events) {
     if (name !== TraceEventName.CallStarted) continue
     const { callId, operation, input } = TRACE_EVENT_DATA[TraceEventName.CallStarted].parse(data)
     if (operation !== MAINTAIN) continue
+    const target = MaintenanceTarget.safeParse(input).data
+    if (!target) return null
     const ends = events
       .filter(event => event.name === TraceEventName.CallEnded)
       .map(event => TRACE_EVENT_DATA[TraceEventName.CallEnded].parse(event.data))
     const end = ends.find(ended => ended.callId === callId)
-    return { ...MaintenanceTarget.parse(input), outcome: end && !end.failure ? MaintenanceOutcome.parse(end.output) : null }
+    return { ...target, outcome: end && !end.failure ? MaintenanceOutcome.parse(end.output) : null }
   }
   return null
 }
