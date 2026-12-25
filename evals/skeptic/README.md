@@ -1,6 +1,6 @@
 # Skeptic evaluation
 
-**Development material.** Twenty-one small invented cases that anybody may read and tune against. The last fourteen came with the rule that a demonstrated difference can justify a question: six that should be asked and eight that should not. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
+**Development material.** Thirty small invented cases that anybody may read and tune against. The eighth to the twenty-first came with the rule that a demonstrated difference can justify a question: six that should be asked and eight that should not. The last nine came with the rule that a general permission explains no difference: four with a finding and five without. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
 
 It compares two policies on the same frozen cognition and the same judgments:
 
@@ -49,6 +49,15 @@ One run takes one case on a database of its own, which it drops. The Investigato
 | 5 | 3 × 2 | 4 of 4 | 0 of 2 | 1: one of two questions about `outgrown-assumption` was suppressed |
 
 The proposing roles do not find everything each time: in runs 1, 3 and 4 one of the two missed a finding that the other one raised. The final wording ran only in run 5.
+
+**Results of the change that lets a permission explain nothing.** The last nine cases, one round of wording. A proposer has a chance if its case has an expected finding: the Investigator and the Skeptic each once per run.
+
+| Run | Cases × repetitions | Finding proposed where only a permission stands beside it | Other findings proposed | Something published in vain | Prepared reviews: decision, verdict |
+|---|---|---|---|---|---|
+| Before the change | 9 × 2 | 1 of 8 | 8 of 8 | 0 of 10 | 18 of 18, 14 of 18 |
+| After it | 9 × 1 | 4 of 4 | 4 of 4 | 0 of 5 | 9 of 9, 9 of 9 |
+
+The four other verdicts before the change were `explained`, on the ground of the permission alone. Of the 21 older cases, 11 ran once after it: 3 of 3 expected findings were published, nothing in vain, and 11 of 11 prepared reviews decided as expected. The other ten, `unrelated-exception`, `missing-evidence`, `later-fix`, `nothing-to-do`, `strained-dependency`, `scoped-assertion`, `no-deployment-record`, `no-test-record`, `shown-price` and `outgrown-assumption`, have not run with these words.
 
 ## Questions that repeat each other
 

@@ -80,8 +80,9 @@ Results per Seed, `deepseek-flash`, 2026-12-25. Most cases ran one to four times
 | `edcf247` | 0 of 26. 19 gave a question or an inference, 7 were silently covered | 31 of 31 |
 | `2d5afe2` with `88b3d4e` | 19 of 23. 3 gave a question or an inference, 1 was silently covered | 21 of 25. 3 were wrongly unresolved, 1 gave a needless inference |
 | `efa6e28` | not run | `mixed` alone, 3 of 3 |
+| `eaff191`, a permission explains no difference | 11 of 13. 2 were silently covered | 16 of 17. 1 gave a needless question |
 
-Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was not found was taken for a missing fact, and a clear departure from a rule was lost. `efa6e28` changes the words for that. The third was `strained-limit`, which has not run since. The cases whose names start with `confirm` ran only before and after the change, not in the trials in between.
+Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was not found was taken for a missing fact, and a clear departure from a rule was lost. `efa6e28` changes the words for that. The third was `strained-limit`, which has not run since. The needless question of `eaff191` was `aligned-uncertain`, which then ran four more times without one. Its row does not count these four. Before that change `permitted-difference` was silently covered in 2 of 2 runs, because the permission was taken for agreement. The cases whose names start with `confirm` ran only before and after the change, not in the trials in between.
 
 ## The live path
 
