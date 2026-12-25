@@ -2596,6 +2596,7 @@ Response:
       },
       "collectFrom": "2026-12-20T09:00:00.000Z",
       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+      "isSyncing": false,
       "nextSyncAt": "2026-12-20T09:15:00.000Z",
       "pausedUntil": null,
       "failure": null,
@@ -2640,6 +2641,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2674,6 +2676,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2716,6 +2719,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": null,
   "pausedUntil": null,
   "failure": null,
@@ -2756,6 +2760,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2796,6 +2801,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2838,6 +2844,7 @@ Response:
   },
   "collectFrom": "2026-12-20T09:00:00.000Z",
   "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+  "isSyncing": false,
   "nextSyncAt": "2026-12-20T09:15:00.000Z",
   "pausedUntil": null,
   "failure": null,
@@ -2891,7 +2898,8 @@ Response:
         "failure": null,
         "settledAt": "2026-12-20T09:11:00.000Z",
         "canRetry": false
-      }
+      },
+      "beliefCount": 1
     }
   ],
   "total": 1,
@@ -2926,7 +2934,8 @@ Response:
       "failure": null,
       "settledAt": "2026-12-20T09:11:00.000Z",
       "canRetry": false
-    }
+    },
+    "beliefCount": 1
   },
   "admitted": {
     "operationId": "pull-acme-gateway-412",
@@ -2992,7 +3001,8 @@ Response:
     "failure": null,
     "settledAt": null,
     "canRetry": false
-  }
+  },
+  "beliefCount": 0
 }
 ```
 
@@ -3030,6 +3040,7 @@ Response:
             "settledAt": "2026-12-20T09:01:00.000Z",
             "canRetry": false
           },
+          "beliefCount": 1,
           "maintenance": null
         }
       ]
@@ -3115,6 +3126,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3153,6 +3165,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3199,6 +3212,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": "pending"
     }
   ]
@@ -3247,6 +3261,7 @@ Response:
         "settledAt": null,
         "canRetry": false
       },
+      "beliefCount": 0,
       "maintenance": null
     },
     {
@@ -3265,6 +3280,7 @@ Response:
         "settledAt": "2026-12-20T09:01:00.000Z",
         "canRetry": false
       },
+      "beliefCount": 1,
       "maintenance": null
     }
   ]
@@ -3299,6 +3315,7 @@ Response:
       "settledAt": "2026-12-20T09:01:00.000Z",
       "canRetry": false
     },
+    "beliefCount": 1,
     "maintenance": null
   },
   "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
@@ -3368,6 +3385,7 @@ Response:
     "settledAt": "2026-12-20T09:01:00.000Z",
     "canRetry": false
   },
+  "beliefCount": 1,
   "maintenance": null
 }
 ```

@@ -7,6 +7,7 @@ export {
   type DeliveryKey,
   documentDeliveryId,
   type Drained,
+  type IntakeEvent,
   type Maintenance,
   pullRequestDeliveryId,
   type Sources,

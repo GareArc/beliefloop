@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm"
 import type { Timestamp } from "../../../contracts"
 import {
   AccessStatus,
@@ -15,6 +15,7 @@ import {
   type PullRequestCounts,
   pullRequestDeliveryId,
   type Repository,
+  type SettledDelivery,
   type VersionKey,
 } from "../../modules/sources"
 import type { Database } from "./database"
@@ -137,6 +138,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           access: { status: row.accessStatus, checkedAt: row.accessCheckedAt },
           collectFrom: row.collectFrom,
           lastSyncedAt: row.lastSyncedAt,
+          isCollecting: row.claim !== null,
           nextSyncAt: row.nextSyncAt,
           pausedUntil: row.pausedUntil,
           failure: row.failure,
@@ -146,15 +148,23 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       })
     },
 
-    async pullRequests(repository) {
-      const rows = await translated(() =>
-        db
+    async pullRequests(repository, { state, number, limit, offset } = {}) {
+      const matches = and(
+        eq(pullRequests.repository, repository),
+        state && eq(deliveries.state, state),
+        number === undefined ? undefined : eq(pullRequests.number, number),
+      )
+      const rows = await translated(() => {
+        const found = db
           .select()
           .from(pullRequests)
           .innerJoin(deliveries, eq(deliveries.id, pullRequests.deliveryId))
-          .where(eq(pullRequests.repository, repository))
-          .orderBy(desc(pullRequests.mergedAt), desc(pullRequests.number)),
-      )
+          .where(matches)
+          .orderBy(desc(pullRequests.mergedAt), desc(pullRequests.number))
+          .offset(offset ?? 0)
+          .$dynamic()
+        return limit === undefined ? found : found.limit(limit)
+      })
       return rows.map(({ intake_pull_requests: { deliveryId: _, ...pullRequest }, intake_deliveries: delivery }) => ({
         ...pullRequest,
         processing: toProcessing(delivery),
@@ -268,7 +278,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       const retried = await translated(() =>
         db
           .update(deliveries)
-          .set({ state: DeliveryState.Pending, attempts: 0, claimableAt: now.toISOString(), settledAt: null })
+          .set({ state: DeliveryState.Pending, attempts: 0, failure: null, claimableAt: now.toISOString(), settledAt: null })
           .where(and(eq(deliveries.id, id), waits))
           .returning({ id: deliveries.id }),
       )
@@ -278,6 +288,34 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
     async countPending() {
       const [row] = await translated(() => db.select({ pending: count() }).from(deliveries).where(isPending))
       return row!.pending
+    },
+
+    async settled(limit) {
+      const rows = await translated(() =>
+        db
+          .select({
+            delivery: deliveries,
+            pullRequest: { repository: pullRequests.repository, number: pullRequests.number, title: pullRequests.title },
+            version: { document: versions.document, version: versions.version },
+          })
+          .from(deliveries)
+          .leftJoin(pullRequests, eq(pullRequests.deliveryId, deliveries.id))
+          .leftJoin(versions, eq(versions.deliveryId, deliveries.id))
+          .where(ne(deliveries.state, DeliveryState.Pending))
+          .orderBy(desc(deliveries.settledAt), desc(deliveries.id))
+          .limit(limit),
+      )
+      return rows.map(({ delivery: { id, state, settledAt, operationId }, pullRequest, version }) => ({
+        id,
+        state: state as SettledDelivery["state"],
+        settledAt: settledAt!,
+        operationId,
+        subject: (pullRequest ?? version)!,
+      }))
+    },
+    async countSettled() {
+      const [row] = await translated(() => db.select({ settled: count() }).from(deliveries).where(ne(deliveries.state, DeliveryState.Pending)))
+      return row!.settled
     },
 
     createDocument: (name, guidance, content, now) =>
@@ -355,7 +393,6 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
               isVersion(key),
               isNull(versions.maintainedAt),
               inArray(versions.deliveryId, db.select({ id: deliveries.id }).from(deliveries).where(isAdmitted)),
-              inArray(versions.document, db.select({ name: documents.name }).from(documents).where(eq(documents.guidance, true))),
             ),
           )
           .returning({ version: versions.version }),
@@ -375,10 +412,11 @@ const toCounts = (counts: [DeliveryState, number][]): PullRequestCounts => ({
   ...Object.fromEntries(counts),
 })
 
-const toProcessing = ({ state, attempts, operationId, failure, settledAt }: typeof deliveries.$inferSelect): Processing => ({
+const toProcessing = ({ state, attempts, operationId, failure, settledAt, claim }: typeof deliveries.$inferSelect): Processing => ({
   state,
   attempts,
   operationId,
   failure,
   settledAt,
+  isRunning: claim !== null,
 })
