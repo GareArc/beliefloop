@@ -82,7 +82,7 @@ beforeAll(async () => {
 
   // The first attempt fails. The second one asks three things, of which the first is suppressed later.
   const failing = history.run(ActorKind.Investigator, "investigate-1", async () => {
-    throw new OperationError(OperationErrorCode.Unavailable, "The model did not answer")
+    throw new OperationError(OperationErrorCode.Unavailable, `The model said ${PRIVATE}`)
   })
   await failing.catch(() => {})
   const commit = await history.judge(
@@ -354,14 +354,11 @@ async function everyPath(current: Application): Promise<string[]> {
   return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
 }
 
-const NOT_WIRED = /^\/api\/topics/
-
 describe("private candidates", () => {
   test("their text and their reviews are in no response of any operation", async () => {
     const paths = await everyPath(app)
     for (const path of paths) {
       const { status, text } = await answered(app, path)
-      if (NOT_WIRED.test(path)) continue
       expect([path, status]).toEqual([path, 200])
       if (path.includes(`=${PRIVATE}`)) expect([path, JSON.stringify(JSON.parse(text)).match(/"total":[1-9]/)]).toEqual([path, null])
       expect([path, text.toLowerCase().includes(PRIVATE)]).toEqual([path, false])
@@ -484,7 +481,7 @@ test("a few hundred Beliefs and judgments answer in well under a second", async 
 })
 
 test("another process without a model answers everything the same", async () => {
-  const paths = (await everyPath(app)).filter(path => !NOT_WIRED.test(path) && path !== "/api/session")
+  const paths = (await everyPath(app)).filter(path => path !== "/api/session")
   const before = modelCalls
   const replay = await open(database.url, "http://127.0.0.1:1/v1")
   try {
@@ -501,7 +498,7 @@ test("a store from before version 0.6 is shown with its several wordings, and it
   const old = await open(legacy.url)
   try {
     for (const path of await everyPath(old)) {
-      if (!NOT_WIRED.test(path)) expect([path, (await answered(old, path)).status]).toEqual([path, 200])
+      expect([path, (await answered(old, path)).status]).toEqual([path, 200])
     }
     const [first] = (await get(old, "listBeliefs", "/api/beliefs?limit=200")).items.filter(({ ref }) => ref.belief_id === "B-conclusion")
     expect(first!.ref.revision).toBe(3)
