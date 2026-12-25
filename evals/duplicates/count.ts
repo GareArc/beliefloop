@@ -30,6 +30,25 @@ export function citesBothSides({ matters }: Reading, leaves: Leaf[]): boolean | 
   return known.every(({ change, statement }) => leaves.some(change) && leaves.some(statement))
 }
 
+type Refs = { source_refs: { source_id: string; locator?: string }[]; premise_refs: { belief_id: string; revision: number }[] }
+
+// The captures to which this evidence leads only as a whole, through every premise. Each reference is valid, but none of
+// them shows a reader the line that counts. Whether a line that is named is the right one is not counted here.
+export function wholeOnly(evidence: Refs, basisOf: (ref: string) => Refs | undefined): string[] {
+  const [whole, located, seen] = [new Set<string>(), new Set<string>(), new Set<string>()]
+  const follow = ({ source_refs, premise_refs }: Refs) => {
+    for (const { source_id, locator } of source_refs) (locator ? located : whole).add(source_id)
+    for (const { belief_id, revision } of premise_refs) {
+      const ref = `${belief_id}@${revision}`
+      const basis = seen.has(ref) ? undefined : basisOf(ref)
+      seen.add(ref)
+      if (basis) follow(basis)
+    }
+  }
+  follow(evidence)
+  return [...whole].filter(id => !located.has(id))
+}
+
 const clientOf = ({ matters }: Reading) => matters[0]!.split("_")[0]
 
 // The questions stand in the order in which they were published or asked.

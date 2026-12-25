@@ -7,8 +7,8 @@
 // A reading is what a person or another assessor wrote about a question: see evals/duplicates/count.ts.
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import type { Belief } from "../contracts"
-import { citesBothSides, count, type Leaf, type Reading } from "../evals/duplicates/count"
+import type { Belief, SourceRef } from "../contracts"
+import { citesBothSides, count, type Leaf, type Reading, wholeOnly } from "../evals/duplicates/count"
 import type { createRunReport } from "./run-report"
 
 type Report = ReturnType<typeof createRunReport>
@@ -35,25 +35,29 @@ async function read(name: string, directory: string) {
   )
   const isFromAnswer = (ref: string) => answers.has(ref.split("@")[0]!)
 
-  // The captured lines on which records rest, through every inference between them.
-  function leavesOf(refs: string[]): Leaf[] {
+  // The captured lines on which records rest, through every inference between them, and those that are cited themselves.
+  function leavesOf(refs: string[], cited: SourceRef[]): Leaf[] {
     const leaves = new Map<string, Leaf>()
     const seen = new Set<string>()
+    const add = ({ source_id, locator }: SourceRef) => {
+      const [first, last] = [...(locator ?? "").matchAll(/L(\d+)/g)].map(([, line]) => Number(line))
+      for (let line = first ?? null; ; line! += 1) {
+        leaves.set(`${source_id} ${line}`, { location: origins[source_id] ?? source_id, line })
+        if (line === null || line >= (last ?? line)) break
+      }
+    }
+    const named = (sources: SourceRef[]) => sources.filter(({ locator }) => locator !== undefined)
     const follow = (ref: string) => {
       const belief = byRef.get(ref)
       if (!belief || seen.has(ref)) return
       seen.add(ref)
-      // An inference names whole Sources next to its premises. Only its premises say which lines it used.
-      if (belief.kind === "inferred") return belief.basis.premise_refs.forEach(({ belief_id, revision }) => follow(`${belief_id}@${revision}`))
-      for (const { source_id, locator } of belief.basis.source_refs) {
-        const [first, last] = [...(locator ?? "").matchAll(/L(\d+)/g)].map(([, line]) => Number(line))
-        for (let line = first ?? null; ; line! += 1) {
-          leaves.set(`${source_id} ${line}`, { location: origins[source_id] ?? source_id, line })
-          if (line === null || line >= (last ?? line)) break
-        }
-      }
+      // An inference can name whole Sources next to its premises, and these do not say which lines it used.
+      const isInferred = belief.kind === "inferred"
+      if (isInferred) belief.basis.premise_refs.forEach(({ belief_id, revision }) => follow(`${belief_id}@${revision}`))
+      ;(isInferred ? named(belief.basis.source_refs) : belief.basis.source_refs).forEach(add)
     }
     refs.forEach(follow)
+    named(cited).forEach(add)
     return [...leaves.values()]
   }
 
@@ -81,7 +85,7 @@ async function read(name: string, directory: string) {
       entries.map(({ model, purpose, calls, failed, tokens }) => ({ role, model, purpose, calls, failed, tokens })),
     ),
     rows: candidates.map((candidate, index) => {
-      const { proposer, question, reason, premises, delivery, state, ticketId, reviews } = candidate
+      const { proposer, question, reason, premises, sources, delivery, state, ticketId, reviews } = candidate
       const last = reviews.at(-1)
       const ticket = ticketId ? ticketOf.get(ticketId) : undefined
       return {
@@ -96,8 +100,10 @@ async function read(name: string, directory: string) {
         repeats: last?.repeats ? (idOfTicket.get(last.repeats) ?? last.repeats) : null,
         comparison: last?.compared ?? null,
         // What the proposing judgment bound itself, and what the approval stands on.
-        proposed: leavesOf(premises.map(({ ref }) => ref)),
-        approved: ticket ? leavesOf([...ticket.basis.premise_refs.map(({ belief_id, revision }) => `${belief_id}@${revision}`)]) : null,
+        proposed: leavesOf(premises.map(({ ref }) => ref), sources),
+        approved: ticket ? leavesOf([...ticket.basis.premise_refs.map(({ belief_id, revision }) => `${belief_id}@${revision}`)], ticket.basis.source_refs) : null,
+        // The captures that the approval names without any line of them.
+        approvedWithoutLines: ticket ? wholeOnly(ticket.basis, ref => byRef.get(ref)?.basis).map(id => origins[id] ?? id) : null,
       }
     }),
   }
@@ -149,6 +155,10 @@ async function report([readings, ...names]: string[]) {
         relations: Object.fromEntries([...related].map(([relation, ids]) => [relation, [...ids]])),
         // Of the Tickets about one of the four findings: which of them miss a side, at the proposal and at the approval.
         evidence: { checked: sides.filter(({ proposed }) => proposed !== null).length, proposalMissesASide: missing("proposed"), approvalMissesASide: missing("approved") },
+        // Of all Tickets. Null for a run that was added before this was counted.
+        ticketsWithACaptureWithoutLines: rows.every(({ approvedWithoutLines }) => approvedWithoutLines !== undefined)
+          ? rows.flatMap(({ id, approvedWithoutLines }) => (approvedWithoutLines?.length ? [`${id}: ${approvedWithoutLines.join(", ")}`] : []))
+          : null,
         ticketsWithBrokenEvidence,
         answer,
         judged,

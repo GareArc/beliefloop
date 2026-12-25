@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import readings from "../../evals/duplicates/readings-earlier.json"
 import { runs } from "../../evals/duplicates/runs.json"
-import { citesBothSides, count, type Leaf, type Reading, Relation } from "../../evals/duplicates/count"
+import { citesBothSides, count, type Leaf, type Reading, Relation, wholeOnly } from "../../evals/duplicates/count"
 
 const read = readings as Record<string, Reading>
 const countOf = (name: string) => count(runs.find(run => run.name === name)!.rows, id => read[id]!)
@@ -43,4 +43,11 @@ test("a question needs the change and the statement that it departs from", () =>
   expect(citesBothSides(about("mobile_limit"), [change, otherRule])).toBe(false)
   expect(citesBothSides(about("web_limit"), [change, otherRule])).toBe(false)
   expect(citesBothSides(about("mobile_deployment"), [change])).toBeNull()
+})
+
+test("a capture without any line of it is counted, unless a premise beneath the evidence names one", () => {
+  const cites = (locator?: string, ...premises: string[]) => ({ source_refs: [{ source_id: "pull", locator }], premise_refs: premises.map(belief_id => ({ belief_id, revision: 1 })) })
+  const records: Record<string, ReturnType<typeof cites>> = { "vague@1": cites(undefined), "step@1": cites(undefined, "exact"), "exact@1": cites("L6-L7") }
+  const count = (...evidence: Parameters<typeof cites>) => wholeOnly(cites(...evidence), ref => records[ref])
+  expect([count(undefined), count(undefined, "vague"), count(undefined, "step"), count("L6", "vague")]).toEqual([["pull"], ["pull"], [], []])
 })
