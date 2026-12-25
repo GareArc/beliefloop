@@ -72,3 +72,28 @@ The first classification was committed before the second one was read. The secon
 Where they differ on duplicates, the first assessor called a question complementary because it also asks about deployment, and the second called it a duplicate. By the second assessor 6 and 4 Tickets of the final runs repeat an earlier one. The other differences are about words: the second calls the limit and the scanner of one client complementary, the first independent, and it marks every pair with an unsupported question.
 
 [runs.json](runs.json) holds every question of the five runs, [pairs.json](pairs.json) the first classification of pairs and [second-assessment.json](second-assessment.json) the second one.
+
+# Repeat on the final build of #80
+
+**Written before the first run.** The [review of #80](https://github.com/GareArc/beliefloop/pull/80) changed what may be asked, how evidence is bound and when a check counts as unresolved, so the number of questions may change in either direction. The results above stay as they are.
+
+- **Same method**: the example, script, settings and definitions above. The script now also writes out judgments and the origin of each Source.
+- **Two runs**, one after the other, and both are reported, also if one is aborted. No run is repeated because of its result, and there is no target number of Tickets.
+- **Build**: one SHA for both runs. A change of the product code after them makes them earlier runs.
+- **A reader writes two things about each question**: which matters it asks about, and whether it is unsupported. `bun scripts/duplicates.ts count` derives everything else, the same way for each run and each reader. A second reader works on the shuffled questions without states or results.
+- **A question is unsupported** if it rests only on something that was not found. Asking whether the scanner can take a larger file is supported, since a rule names its memory as the reason for the limit. Asking whether a merged setting is deployed, only because nothing says so, is not.
+
+| Reported per run | How |
+|---|---|
+| Questions, published, suppressed | recorded |
+| Published: first of its matter, duplicate, complementary, unsupported. The same for pairs | derived from the reading |
+| Incorrect suppressions, and whole findings lost by them | derived: supported, and no Ticket asks for the same |
+| Web limit, web scanner, mobile limit, mobile scanner | published, suppressed or not raised |
+| Unsupported questions about deployment | published and suppressed |
+| Correct evidence on both sides | derived: the premises lead to the line of the change **and** to the line of the rule or the answer. Counted for the proposal and for the approved Ticket |
+| Reuse of the human answer | judgments of something else, and questions, that name its Belief by ID |
+| Calls, tokens, unknown usage, per model. Duration and USD | recorded, balance of the provider |
+
+**The count was checked on the two final runs above.** From a reading of their 57 questions it repeats every number per Ticket, both false suppressions, the lost finding and all pairs of final-2. In final-1 three pairs differ: 13 against 04, 07 and 11 is complementary here and was called a duplicate, because 13 asks one thing more.
+
+**The new check of evidence finds something in those runs that the report did not say.** Three of the 17 published questions about the four findings miss a line that they need. final-1-15 and final-2-16 ask about the confirmed decision for the mobile app and name only the change as premises, at the proposal and in the approved Ticket. This is the fault that change 2 of the review is about. final-1-13 asks about the limit of the rule and names only the reason for it.
