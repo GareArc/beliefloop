@@ -12,7 +12,7 @@ import {
   type SourceRef,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
-import { Answer, checkAnswer, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
+import { Answer, checkAnswer, citationsIn, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"
 import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
@@ -131,14 +131,20 @@ async function judge(session: Session, progress: Progress): Promise<Map<Key, Rej
 // One call that is shown only the Seeds without a valid result, their evidence and what was wrong. The others stay
 // exactly as they were. What a rejected result cited without a read for its Seed is opened for it first.
 async function repair(session: Session, progress: Progress, rejected: Map<Key, Rejected>): Promise<void> {
-  const { retrieval } = session
+  const { evidence, retrieval } = session
   progress.repaired = Object.fromEntries([...rejected].map(([seed, { problems }]) => [seed, problems]))
   for (const [seed, { cited }] of rejected) {
     await retrieval.openCited(seed, cited, progress.rounds)
   }
   const seeds = [...rejected.keys()]
   const request = repairRequest([...rejected].map(([seed, { problems, entry }]) => ({ seed, problems, entry })))
-  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session)), seeds)
+  const answer = await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session))
+  // It sees the evidence of all these Seeds at once. What it saw for one and cites for another gets a read for that one,
+  // because no further call could correct it.
+  for (const { seed, cited } of citationsIn(answer)) {
+    if (seeds.includes(seed)) await retrieval.openCited(seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), progress.rounds)
+  }
+  accept(session, progress, answer, seeds)
 }
 
 function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, termination: Termination): SeedResult[] {

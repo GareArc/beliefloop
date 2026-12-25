@@ -158,6 +158,13 @@ const citedBy = ({ evidence, inferences, questions }: SeedAnswer): Key[] => [
   ]),
 ]
 
+// What each entry cites, whether it is valid or not.
+export const citationsIn = ({ results }: Answer): { seed: Key; cited: Key[] }[] =>
+  results.flatMap(entry => {
+    const { data } = SeedAnswer.safeParse(entry)
+    return data ? [{ seed: data.seed, cited: citedBy(data) }] : []
+  })
+
 const countOf = ({ source_refs, premise_refs }: Pick<Citation, "source_refs" | "premise_refs">) => source_refs.length + premise_refs.length
 
 const withUnknown = (reason: string, unknown: string) =>

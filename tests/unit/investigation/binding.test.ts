@@ -139,6 +139,41 @@ describe("what a question is set against", () => {
   })
 })
 
+// The model can read a source for one Seed and cite it for another, also in the repair, which no further call corrects.
+describe("lines that were read for another Seed", () => {
+  const reads = calling(...["D1", "D2", "D3", "D4"].map((source): [string, object] => ["read_source", { seeds: ["S1"], input: { source, lines: "L1" } }]))
+  const linesIn = (messages: ModelMessage[]) => recordsIn(messages).find(({ text }) => text?.includes(RULE))!.key as string
+  const asks = (messages: ModelMessage[]) => ({ ...different({ questions: [question({ about: "S2", evidence: ["S2"], against: linesIn(messages) })] }), seed: "S2" })
+  const readsAgain = (run: Run) => run.calls.filter(({ input }) => input?.origin === "repair" && input.tool === "read_source")
+  const expectBound = (run: Run) => {
+    const { basis, reads } = evidenceOf(run.record, { resultIndex: 1, outputIndex: 0 })
+    expect(basis).toMatchObject({ premise_refs: [other], source_refs: [{ locator: "L1" }] })
+    expect(readsAgain(run)).toMatchObject([{ input: { seeds: ["S2"] }, output: { status: "ok" } }])
+    // The read behind it is the one that was made for this Seed.
+    expect(reads.at(-1)).toEqual(readsAgain(run)[0]!.output.reads[0])
+  }
+
+  test("are read for this one before the repair", async () => {
+    const run = await harness.investigate([change, other], [plan(), reads, answering(messages => [seedAnswer("S1"), asks(messages)]), answering(messages => [asks(messages)])])
+    expect(outcomeOf(run).input.repaired.S2.join()).toMatch(/F\d+ was not opened for S2/)
+    expectBound(run)
+  })
+
+  test("are read for this one if only the repair cites them", async () => {
+    // Both Seeds go to the repair, so it is shown what was read for either.
+    const empty = answering(() => [different({}), { ...different({}), seed: "S2" }])
+    const run = await harness.investigate([change, other], [plan(), reads, empty, answering(messages => [seedAnswer("S1"), asks(messages)])])
+    expect(Object.keys(outcomeOf(run).input.repaired)).toEqual(["S1", "S2"])
+    expectBound(run)
+  })
+
+  test("do not carry a record that the model was never shown", async () => {
+    const unseen = () => ({ ...different({ questions: [question({ about: "S2", evidence: ["S2"], against: "F99" })] }), seed: "S2" })
+    const run = await harness.investigate([change, other], [plan(), answering(() => [seedAnswer("S1"), unseen()]), answering(() => [unseen()])])
+    expect(run.results[1]).toMatchObject({ status: "unresolved", outputs: [] })
+  })
+})
+
 describe("several outputs of one Seed", () => {
   test("each adopt their own premises, and none gets an argument about records that it does not cite", async () => {
     const run = await judge(({ rule, lockers }) =>
