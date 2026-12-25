@@ -69,6 +69,8 @@ For example, a new PR adds a field to one account creation path. **Investigator*
 
 **Feedback.** Discuss a Ticket, then resolve it once with a conclusion. The complete attributed snapshot goes to the Human Provider. Later checks can cite a new scoped assertion. Read status is personal. A read-only query never writes cognition.
 
+See the [48-hour MVP plan](docs/mvp-sprint.md) for parallel ownership, current scope and integration checks.
+
 ## Getting started
 
 New to the project? Read these in order.

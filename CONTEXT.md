@@ -101,7 +101,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Ticket / Finding.** Published question with immutable rationale, evidence and Tag references. An Alert is its priority presentation. Read status belongs to the person.
 
-**Tag / Topic.** One stable classification in the product catalog. Topic Lifecycle aggregates distinct published Tickets. Clusters are replaceable search aids.
+**Tag / Topic.** One stable classification in the product catalog. Topic Lifecycle aggregates distinct published Tickets. Clusters are replaceable search aids. The default promotion threshold is two distinct published Tickets. A Topic never becomes a Belief field.
 
 **Resolution.** One explicit conclusion freezes the original question and all attributed turns as one input. No reopening. See [interaction](docs/interaction.md).
 

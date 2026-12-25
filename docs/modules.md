@@ -86,7 +86,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 
 **Own** Deduplicator, Curator and Synthesizer strategies. Reuse the shared work unit, retrieval and mutation ports. No hard deletion or full-space audit. **C5, C7, C15.**
 
-- Exercise periodic random coverage and direct dependency checks. Reset only after coverage. A guidance document targets new Seeds. Regular admission does not enqueue dedicated Dream work.
+- Exercise bounded random sampling, empty input and direct dependent checks. Repeats across ticks are allowed. Explicit guidance targets admitted IDs. Ordinary admission does not enqueue dedicated Dream work.
 - Consolidate equivalent Inferred claims with source coverage intact; keep equivalent Observed/Asserted as independent historical claims. Preserve distinct scopes and concrete claims when synthesizing a higher-level inference.
 - Retire an explicitly superseded claim without modifying its original scope or basis. Retain an old but supported claim and a low-confidence claim without contrary evidence. Verify historical access.
 - Simulate a competing retirement, skip stale writes and reconsider only direct dependents. Verify that an independently supported conclusion can survive.
@@ -97,7 +97,7 @@ Implemented in [ingestion](../src/modules/ingestion/index.ts), with simulated-mo
 
 - Publish ordinary and priority findings exactly once. Keep read receipts personal. Retry after interruption and expose every adopted evidence branch.
 - Race a comment against resolution. Verify one frozen transcript with explicit conclusion, failed retry, empty admission and no reopen. Show actual subsequent adoption, distinct from retrieval.
-- Exercise searchable candidates, duplicate proposals, unpublished suppression, activation by distinct Tickets, unchanged earlier references, stable pins and retired Tag history after projection rebuild.
+- Exercise normalized candidate reuse, zero votes on suppression, promotion at two distinct published Tickets by default, no backfill, stable pins and counts after restart. Defer Topic retirement and semantic merging.
 - Confirm a single Workspace and unchanged cognitive access across personnel Groups.
 
 **Status.** Publication, personal read state, discussion, resolution, its processing and the reads for a feed and an inbox are [implemented](architecture.md#tickets-in-m6). Run `bun test tests/integration/interaction.test.ts` with the database started. It takes an approved finding of the [development scenario](../evals/development/scenario.ts) through the real stores and the real Human Provider, with races between two connection pools and a simulated model. [Another test](../tests/integration/interaction-serving.test.ts) runs it in the composed application. Pending: Topic Lifecycle (every Ticket has an empty Tag set unless the composition supplies IDs), HTTP routes and the user interface.
@@ -138,3 +138,5 @@ Use authorized sanitized inputs and fixed expectations. Test I/O deterministical
 3. **Reuse.** Run the same held-out enterprise publishing entry point in three isolated evaluation states from identical initial cognition. Control has no feedback; World A says enterprise must default to restricted; World B says enterprise must default to public. Admit each world's feedback through the same Provider. Hold input, tools, prompt, model and configuration fixed. Verify Formation, Retrieval, Adoption of exact revisions, and the corresponding Decision; expose unresolved results and actual failures. This is the one fixed Counterfactual Evaluation group (product §9.5). A read Alert, a closed Ticket or a successful submission alone cannot pass.
 4. **Challenge.** Use a scope-outside counterexample to ensure a learned exception does not suppress unrelated findings, and a single-product intent change. No global suppression or special domain engine.
 5. **Recover.** Repeat with a lagging index, a competing edit, duplicate delivery and interrupted publication. After Dream consolidation, show both historical evidence and current scoped answers.
+
+Execute the [four integrated scenarios](mvp-sprint.md) on one recorded SHA. Work on #36, #37 and #61 can overlap #34. Keep the locked learning proof independent of development examples. Record gaps and defer quality tuning to #69.
