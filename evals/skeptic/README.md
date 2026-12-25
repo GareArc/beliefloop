@@ -37,6 +37,19 @@ One run takes one case on a database of its own, which it drops. The Investigato
 
 **Limits.** No model extracted the records. The Belief Space holds about 30 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
 
+**Results of the change that lets a difference justify a question.** Every run is listed. The wording was corrected twice because of these cases, so they are no longer blind for it.
+
+| Run | Cases × repetitions | Expected finding published | Something published in vain | Reviews that decided otherwise than expected |
+|---|---|---|---|---|
+| Before the change | 4 × 1 | 1 of 3 | 0 of 1 | 2: both differences between variants were called unsupported |
+| 1 | 9 × 2 | 8 of 8 | 0 of 10 | 0 |
+| 2 | 10 × 1 | 3 of 3 | 1 of 7: `immaterial-variant` | 3, all of that case. Since then a difference needs a consequence that can be named |
+| 3 | 4 × 2 | 4 of 4 | 0 of 4 | 0 |
+| 4 | 10 × 1 | 6 of 6 | 0 of 4 | 1: an equal question about `strained-dependency` was suppressed. Corrected afterwards |
+| 5 | 3 × 2 | 4 of 4 | 0 of 2 | 1: one of two questions about `outgrown-assumption` was suppressed |
+
+The proposing roles do not find everything each time: in runs 1, 3 and 4 one of the two missed a finding that the other one raised. The final wording ran only in run 5.
+
 ## Questions that repeat each other
 
 `repeats.json` holds scenarios with prepared questions, some of which ask in other words what an earlier one asks. `repeats-expectations.json` is **evaluator only**. Each scenario runs through the real dispatch, final review and publication of the application, so the order of the reviews and the choice of Tickets to compare with are those of a normal start. Only the judgment that proposes the questions is prepared, and the clock is moved ahead.
