@@ -57,7 +57,7 @@ The proposing roles do not find everything each time: in runs 1, 3 and 4 one of 
 | Before the change | 9 × 2 | 1 of 8 | 8 of 8 | 0 of 10 | 18 of 18, 14 of 18 |
 | After it | 9 × 1 | 4 of 4 | 4 of 4 | 0 of 5 | 9 of 9, 9 of 9 |
 
-The four other verdicts before the change were `explained`, on the ground of the permission alone. Of the 21 older cases, 11 ran once after it: 3 of 3 expected findings were published, nothing in vain, and 11 of 11 prepared reviews decided as expected. The other ten, `unrelated-exception`, `missing-evidence`, `later-fix`, `nothing-to-do`, `strained-dependency`, `scoped-assertion`, `no-deployment-record`, `no-test-record`, `shown-price` and `outgrown-assumption`, have not run with these words.
+The four other verdicts before the change were `explained`, on the ground of the permission alone. The 21 older cases ran once after it, 11 on the change alone and the other ten on `2ad6edb`: 8 of 8 expected findings were published, nothing in vain, and 21 of 21 prepared reviews decided as expected.
 
 ## Questions that repeat each other
 

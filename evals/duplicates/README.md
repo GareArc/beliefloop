@@ -134,7 +134,7 @@ The local embedding model made 475 and 342 calls and reports no tokens. All four
 
 **One unsupported question was published**: pr80-2-25 asks whether a deployment or a flag overrides the merged setting, only because nothing says so.
 
-**One Ticket misses a line.** pr80-1-35 names the 50 MB limit of the mobile app and cites the rule and the decision, but not the change. The count also marks pr80-1-17. That one is right as it is: it sets the answer against the rule and needs no change, which the expectation does not know.
+**One Ticket misses a line** ([repaired since](#the-mobile-scanner-again)). pr80-1-35 names the 50 MB limit of the mobile app and cites the rule and the decision, but not the change. The count also marks pr80-1-17. That one is right as it is: it sets the answer against the rule and needs no change, which the expectation does not know.
 
 **Two runs are two observations.** They differ from each other more than the averages do.
 
@@ -158,3 +158,49 @@ The local embedding model made 475 and 342 calls and reports no tokens. All four
 - **The harder check on the present wording**: 6 of 75 questions were held back, the 73 and the two that final-1 had lost. All six ask about the web limit, and all six were matched to pr80-1-12. That Ticket asks two things in one: whether the scanner was assessed, and whether the higher limit with this scanner is intended. No Ticket that asks about the scanner alone, or about the other client, held anything back. Whether the six are wrong is open to dispute. If such a double Ticket comes first, a separate question about the limit may not reach people.
 
 [comparisons.json](comparisons.json) holds the 70 answers with the present wording.
+
+# One more run after the change
+
+One complete run on `2ad6edb`, with the present comparison, the lines of a change among the evidence and the new wording about general permissions. Method, example, settings and count are those of the repeat. It was planned as one run and is the only one.
+
+| | pr80-1 | pr80-2 | **pr80-3** |
+|---|---|---|---|
+| Questions | 43 | 30 | **22** |
+| Published | 16 | 11 | **8** |
+| Suppressed | 27 | 19 | **14** |
+| **Published: same matter as an earlier Ticket** | 12 (75%) | 6 (55%) | **5 (63%)** |
+| Published: unsupported | 0 | 1 | **0** |
+| False suppressions, whole findings lost by them | 0, 0 | 0, 0 | **0, 0** |
+| Findings that were published | 4 of 4 | 4 of 4 | **3 of 4**, nobody asked about the mobile scanner |
+| Tickets that miss a side they need | 1 of 16 | 0 of 10 | **0 of 8** |
+| Tickets that name a capture without any line of it | 2 of 16 | 0 of 11 | **0 of 8** |
+| Judgments of something else that adopt the answer by ID | 21 | 27 | **16** |
+| Calls to `deepseek-flash`, failed, with unknown tokens | 184, 2, 0 | 142, 1, 0 | **127, 2, 1** |
+| Known tokens | 1,513,611 | 1,073,878 | **1,076,982** |
+| of them cached input, other input, output | 684,416 / 417,028 / 412,167 | 559,104 / 226,625 / 288,149 | **514,816 / 232,476 / 329,690** |
+| Minutes, USD by the balance | 20, 0.31 | 14, 0.21 | **18, 0.23** |
+
+- **Fewer Tickets, but no smaller part of them repeats.** 5 of 8 are superfluous, before 18 of 27. Part of the drop comes from fewer questions, 22 and not 43 or 30, and one run cannot tell chance from effect.
+- **Every later board question that asks only whether a limit is intended or approved was recognized**, 13 of them, for both clients.
+- **What still passes is the scanner of the web editor**: pr80-3-06, 10, 11 and 13. 06 and 11 ask two matters in one, which two Tickets share between them, and the comparison looks at one Ticket at a time. 10 and 13 name concurrency or streaming as something of their own.
+- **pr80-3-15 is a priority question**, compared with priority Tickets only, on purpose. The board already held pr80-3-14 on the same matter.
+- **The mobile scanner was not raised**, so this run says nothing about pr80-1-35. [Its recorded state was investigated again](#the-mobile-scanner-again).
+
+**The reader** was a separate agent that saw the shuffled questions with reasons and premises only, and wrote [readings-pr80-3.json](readings-pr80-3.json) before anybody combined it with the states. It read pr80-3-18, which asks whether the limit was approved although the scanner loads whole files, as a question about the limit. Whoever reads it as a question about the scanner finds a lost finding here.
+
+## The mobile scanner again
+
+pr80-1-35 asks whether the scanner can take 50 MB from the mobile app and says that pull request 46 raised the limit. Its evidence held a reference to that pull request, but to the whole capture. The reference is valid, and nobody gets from it to the changed line. The Belief that states the change was not cited, and no premise led to it.
+
+| Evidence of the Ticket | Recorded in pr80-1 | Now, the same answer replayed with a simulated model |
+|---|---|---|
+| Upload rules, lines 3 and 4 | yes | yes |
+| Confirmed conclusion, line 15 | yes | yes |
+| Pull request 46 | whole capture only | whole capture **and L6-L7**: `-max_attachment_mb: 20`, `+max_attachment_mb: 50` |
+
+The replay is `tests/unit/investigation/change-evidence.test.ts`. In addition the real model got the restored records and the same Seed on `2ad6edb`, twice, with one investigation and one final review each. Both times one Ticket came of it. Its public trace leads to L6 and L7 of pull request 46, to L4 of the rules and to the confirmed conclusion, and nothing is missing.
+
+- **Both Tickets ask whether the limit was intended while the scanner still loads whole files**, and not whether the scanner has the capacity. A question about the capacity itself, with the changed line among its evidence, was published twice in [run 5 of the demo](../demo/README.md#runs-with-real-models).
+- **In all these live runs the model cited the Belief that states the change by itself.** So the part where code adds the lines is shown by tests only.
+- The restored records stand in for the recorded ones: the text of the discussion before the conclusion was left out, and nothing was extracted again.
+

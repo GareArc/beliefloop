@@ -49,9 +49,22 @@ Every walk that was started on the integrated build is listed, whatever its resu
 | 1 | `8f083a1`, `41eb898` | **Failed at *maintain***: 30 passed, 1 failed, 2 not observed ([record](runs/1-failed.json)) | 15 | 1,328,635, and 2 calls unknown | 7, 19 |
 | 2 | `437f515`, `84881f1` | **Aborted by the provider**, out of credit (HTTP 402), in *inspect*. All checks until then passed. Neither passed nor failed | 2 | 159,591, and 23 calls unknown | none |
 | 3 | `372d87d`, `84881f1` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](runs/3-passed.json)). It was the captured run until run 4 | 23 | 1,909,957 with the browser test and the restart, and 5 calls unknown | 11, 34 |
-| 4 | `f840efe`, `a17d288` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](walk.json)). **This is the captured run** | 12 | 1,197,602 with the browser test, the restart and the last tasks, and 1 call unknown | 7, 19 |
+| 4 | `f840efe`, `a17d288` | **Passed**: 39 passed, 0 failed, 1 not observed ([record](runs/4-passed.json)). It was the captured run until run 5 | 12 | 1,197,602 with the browser test, the restart and the last tasks, and 1 call unknown | 7, 19 |
+| 5 | `2ad6edb` | **Passed**: 37 passed, 0 failed, 2 not observed ([record](walk.json)). **This is the captured run** | 18 | 2,390,669 with the browser test, the restart and the last tasks, and 4 calls unknown | 8, 37, and 10 outdated |
 
-**Run 4** ran on the final build of #80. It observed no priority finding.
+**Run 5** ran on the build with the three last repairs of #80: the lines of a change among the evidence, general permissions, and the comparison of questions.
+
+- **The mobile scanner was asked about, with its evidence.** Two published questions ask whether the scanner can take 50 MB from the mobile app. The trace of both leads to the changed line of pull request 46 (`max_attachment_mb: 50`), to the line of the rule about the scanner and to the confirmed conclusion. In an earlier run this question had no line of the change, see [pr80-1-35](../duplicates/README.md#the-mobile-scanner-again).
+- **No published question names a capture without a line of it**, 0 of 8.
+- **A priority finding was published after the later pull request**, over the whole path. The walk looks for one only in *inspect*, before that, so it reports it as not observed. The browser test then used it.
+- **Not observed was also a Topic with enough published findings** at the time of the check.
+- `bun run test:web --close` against its live server: exit 0, 18 checks, none skipped. `demo:walk --verify` after a restart: 7 of 7.
+- `demo:replay` without a key: `--verify` 7 of 7, `test:web` exit 0 without comments and resolutions, and every record that a list or a reference names could be read. The capture was searched for keys, addresses and local paths and holds none.
+- **Four of the 8 questions repeat an earlier one**: two ask again about the web limit, one about the mobile scanner, and the priority question about the mobile limit, which is compared with priority Tickets only.
+
+It cost about 0.50 USD by the balance, more than run 4: 55 questions were raised and not 26. Of its input 1,089,152 tokens were cached and 601,253 were not, and it wrote 700,264 tokens, of which 604,662 were reasoning.
+
+**Run 4** ran on the build before the last repairs. It observed no priority finding.
 
 - `bun run test:web --close` against its live server: exit 0, 18 checks. One of them was skipped, because there was no priority finding. The conclusion that this test writes holds no assertion, and it was read as such.
 - `demo:walk --verify` after a restart: 7 of 7.
