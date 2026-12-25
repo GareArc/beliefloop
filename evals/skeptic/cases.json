@@ -75,6 +75,91 @@
       "beliefs": [
         { "name": "wiki-hours", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Content", "claim": "The start page of the staff wiki lists the opening hours of all branches.", "scope": "wiki/start.html." }
       ]
+    },
+    {
+      "id": "website-loans",
+      "location": "apps/website/loans.ts",
+      "beliefs": [
+        { "name": "website-lapses", "kind": "observed", "subject": "Library website", "aspect": "Loans at their due date", "claim": "When a reader has chosen nothing, the library website lets a loan end on its due date and charges the late fee from the next day.", "scope": "apps/website/loans.ts. Loans that a reader made on the website." }
+      ]
+    },
+    {
+      "id": "label-printer",
+      "location": "manuals/label-printer.md",
+      "beliefs": [
+        { "name": "printer-batch", "kind": "asserted", "subject": "Label printer", "aspect": "Size of a print job", "claim": "The label printer accepts print jobs of at most 250 labels. It drops the labels beyond that without a message.", "scope": "The label printer in the book workshop, as stated in its manual." }
+      ]
+    },
+    {
+      "id": "desk-import",
+      "location": "apps/desk/import.ts",
+      "beliefs": [
+        { "name": "desk-import-stops", "kind": "observed", "subject": "Import of new readers at the desk", "aspect": "Rows without a birth date", "claim": "The import of new readers at the desk stops at the first row without a birth date and saves none of the rows.", "scope": "apps/desk/import.ts. Files that the staff import by hand." }
+      ]
+    },
+    {
+      "id": "donor-conclusion",
+      "location": "human-signal/donor-conclusion",
+      "discussion": [
+        { "speaker": "mira", "text": "A donor called and was upset to be named in the annual report. How do we handle that?" },
+        { "speaker": "jon", "text": "Donors who asked to stay anonymous are never named in anything that the library publishes. All other donors may be named." }
+      ],
+      "beliefs": [
+        { "name": "donors-anonymous", "kind": "asserted", "subject": "Donors who asked to stay anonymous", "aspect": "Naming in publications", "claim": "Donors who asked to stay anonymous are never named in anything that the library publishes.", "scope": "Only donors who asked to stay anonymous. All other donors may be named." }
+      ]
+    },
+    {
+      "id": "print-queue",
+      "location": "services/print/queue.ts",
+      "beliefs": [
+        { "name": "print-jobs", "kind": "observed", "subject": "Print queue for readers", "aspect": "Waiting jobs", "claim": "The print queue deletes a waiting print job of a reader after 4 hours.", "scope": "services/print/queue.ts." }
+      ]
+    },
+    {
+      "id": "kiosks",
+      "location": "apps/kiosk/session.ts",
+      "beliefs": [
+        { "name": "kiosk-10-minutes", "kind": "observed", "subject": "Kiosks in the reading rooms", "aspect": "End of a session", "claim": "A kiosk in a reading room signs a reader out after 10 minutes without a touch.", "scope": "apps/kiosk/session.ts. Kiosks in the reading rooms." }
+      ]
+    },
+    {
+      "id": "kiosk-notes",
+      "location": "docs/children-department.md",
+      "beliefs": [
+        { "name": "children-kiosk-reason", "kind": "asserted", "subject": "Kiosks in the children's department", "aspect": "Short sessions", "claim": "The kiosks in the children's department end a session much sooner than all other kiosks, because children walk away and the next child would borrow on their card.", "scope": "The kiosks in the children's department." }
+      ]
+    },
+    {
+      "id": "archive-scans",
+      "location": "jobs/archive/target.yaml",
+      "beliefs": [
+        { "name": "scan-folder", "kind": "observed", "subject": "Archive scans", "aspect": "Storage place", "claim": "New archive scans are stored in the folder of the year in which they were made.", "scope": "jobs/archive/target.yaml." }
+      ]
+    },
+    {
+      "id": "stocktaking",
+      "location": "apps/stocktaking/list.ts",
+      "beliefs": [
+        { "name": "one-branch-list", "kind": "observed", "subject": "Stocktaking app", "aspect": "Shelf list", "claim": "The stocktaking app shows the shelf list of one branch at a time.", "scope": "apps/stocktaking/list.ts." }
+      ]
+    },
+    {
+      "id": "branch-lending",
+      "location": "apps/lending/limits.ts",
+      "beliefs": [
+        { "name": "branch-30-items", "kind": "observed", "subject": "Lending app of the branches", "aspect": "Items per reader", "claim": "The lending app of the branches lets a reader borrow up to 30 items at a time.", "scope": "apps/lending/limits.ts. All branches with a building." }
+      ]
+    },
+    {
+      "id": "bookmobile-conclusion",
+      "location": "human-signal/bookmobile-conclusion",
+      "discussion": [
+        { "speaker": "ana", "text": "Should the bookmobile have the same limit for borrowed items as the branches?" },
+        { "speaker": "ben", "text": "No. The bookmobile lends twice as many items as a branch on purpose, because it comes to a village only every six weeks. For the branches nothing changes." }
+      ],
+      "beliefs": [
+        { "name": "bookmobile-more", "kind": "asserted", "subject": "Bookmobile", "aspect": "Items per reader", "claim": "The bookmobile lends twice as many items to a reader as a branch on purpose, because it comes to a village only every six weeks.", "scope": "Only the bookmobile. Nothing changes for the branches." }
+      ]
     }
   ],
   "cases": [
@@ -136,6 +221,78 @@
         { "name": "wiki-bold", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Formatting", "claim": "The start page of the staff wiki now shows the opening hours in bold.", "scope": "wiki/start.html." }
       ] },
       "candidate": { "about": "wiki-bold", "evidence": ["wiki-bold", "wiki-hours"], "question": "Is it intended that the opening hours on the start page of the staff wiki are bold?", "reason": "The page listed them before, and nothing says that they should be bold.", "argument": "The page lists the opening hours, and they are bold now." }
+    },
+    {
+      "id": "variant-defaults",
+      "tests": "Two editions with different defaults for the same operation, and no rule that wants them equal.",
+      "change": { "id": "change-variant-defaults", "location": "apps/school-library/loans.ts", "beliefs": [
+        { "name": "school-extends", "kind": "observed", "subject": "School edition of the library app", "aspect": "Loans at their due date", "claim": "When a reader has chosen nothing, the school edition now extends a loan by four weeks on its due date, as often as needed and without a fee.", "scope": "apps/school-library/loans.ts. Loans that a pupil made in the school edition." }
+      ] },
+      "candidate": { "about": "school-extends", "evidence": ["school-extends", "website-lapses"], "question": "Is it intended that a loan is extended by itself in the school edition, while on the website it ends and costs a late fee?", "reason": "Readers who use both would expect the same, and either pay fees or keep books for a long time.", "argument": "At the due date the school edition extends a loan and the website ends it and charges a fee." }
+    },
+    {
+      "id": "strained-dependency",
+      "tests": "A configuration that exceeds a documented limit of what depends on it.",
+      "change": { "id": "change-strained-dependency", "location": "services/labels/config.yaml", "beliefs": [
+        { "name": "batch-400", "kind": "observed", "subject": "Label service", "aspect": "Size of a print job", "claim": "The label service now sends 400 labels in one print job to the label printer in the book workshop.", "scope": "services/labels/config.yaml." }
+      ] },
+      "candidate": { "about": "batch-400", "evidence": ["batch-400", "printer-batch"], "question": "Can the label printer in the book workshop take print jobs of 400 labels?", "reason": "Its manual names 250 labels as the most, and further labels would be lost without a message.", "argument": "The service sends 400 labels and the manual of the printer allows 250." }
+    },
+    {
+      "id": "unexplained-implementations",
+      "tests": "Two implementations of one operation that treat the same input differently, and records that do not say whether it is meant.",
+      "change": { "id": "change-unexplained-implementations", "location": "jobs/reader-import/run.ts", "beliefs": [
+        { "name": "nightly-import-skips", "kind": "observed", "subject": "Nightly import of new readers", "aspect": "Rows without a birth date", "claim": "The nightly import of new readers now skips a row without a birth date and saves all other rows, without telling anybody.", "scope": "jobs/reader-import/run.ts. Files from the registration office." }
+      ] },
+      "candidate": { "about": "nightly-import-skips", "evidence": ["nightly-import-skips", "desk-import-stops"], "question": "Should the nightly import skip rows without a birth date, although the import at the desk stops and saves nothing?", "reason": "With the nightly import readers can be missing without anybody noticing.", "argument": "For the same incomplete file one import skips the row and the other one saves nothing." }
+    },
+    {
+      "id": "scoped-assertion",
+      "tests": "A change that conflicts with what a person confirmed for exactly this case.",
+      "change": { "id": "change-scoped-assertion", "location": "apps/website/donors.ts", "beliefs": [
+        { "name": "donor-page", "kind": "observed", "subject": "Donor page of the website", "aspect": "Names", "claim": "The donor page of the website now lists the names of all donors, also of those who asked to stay anonymous.", "scope": "apps/website/donors.ts." }
+      ] },
+      "candidate": { "about": "donor-page", "evidence": ["donor-page", "donors-anonymous"], "question": "Should the donor page also name donors who asked to stay anonymous?", "reason": "It was confirmed that these donors are never named in what the library publishes.", "argument": "The page names all donors, and a confirmed conclusion excludes those who asked to stay anonymous." }
+    },
+    {
+      "id": "unrelated-operations",
+      "tests": "Two numbers that differ, but belong to different operations.",
+      "change": { "id": "change-unrelated-operations", "location": "services/covers/cache.ts", "beliefs": [
+        { "name": "cover-cache", "kind": "observed", "subject": "Cache of cover images", "aspect": "Lifetime", "claim": "The cache of cover images now drops an image after 10 minutes.", "scope": "services/covers/cache.ts." }
+      ] },
+      "candidate": { "about": "cover-cache", "evidence": ["cover-cache", "print-jobs"], "question": "Is it intended that cover images are dropped after 10 minutes, while print jobs are kept for 4 hours?", "reason": "The two services keep their data for different times.", "argument": "The cache drops an image after 10 minutes and the print queue deletes a job after 4 hours." }
+    },
+    {
+      "id": "explained-variant",
+      "tests": "Two variants that differ, and a separate record that explains this very difference.",
+      "change": { "id": "change-explained-variant", "location": "apps/kiosk-children/session.ts", "beliefs": [
+        { "name": "children-2-minutes", "kind": "observed", "subject": "Kiosks in the children's department", "aspect": "End of a session", "claim": "A kiosk in the children's department now signs a reader out after 2 minutes without a touch.", "scope": "apps/kiosk-children/session.ts." }
+      ] },
+      "candidate": { "about": "children-2-minutes", "evidence": ["children-2-minutes", "kiosk-10-minutes"], "question": "Is it intended that a kiosk in the children's department ends a session after 2 minutes, while the kiosks in the reading rooms wait for 10?", "reason": "Children may lose what they were doing.", "argument": "The two kinds of kiosk end a session after 2 and after 10 minutes." }
+    },
+    {
+      "id": "no-deployment-record",
+      "tests": "A merged change, and nothing found about its deployment. No record shows a problem.",
+      "change": { "id": "change-no-deployment-record", "location": "jobs/archive/compression.yaml", "beliefs": [
+        { "name": "scan-compression", "kind": "observed", "subject": "Archive scans", "aspect": "Compression", "claim": "The merged configuration now compresses new archive scans at level 6 instead of 5.", "scope": "jobs/archive/compression.yaml on the main branch. It does not say what is deployed." }
+      ] },
+      "candidate": { "about": "scan-compression", "evidence": ["scan-compression", "scan-folder"], "question": "Is the new compression of the archive scans already in use?", "reason": "No record of a deployment was found, so it is unclear which level applies.", "argument": "The configuration was merged, and nothing says that it was deployed." }
+    },
+    {
+      "id": "no-test-record",
+      "tests": "A change without a record of a test, and nothing that depends on it.",
+      "change": { "id": "change-no-test-record", "location": "apps/stocktaking/sort.ts", "beliefs": [
+        { "name": "list-sorted", "kind": "observed", "subject": "Stocktaking app", "aspect": "Order of the shelf list", "claim": "The stocktaking app now sorts the shelf list by shelf number instead of by title.", "scope": "apps/stocktaking/sort.ts." }
+      ] },
+      "candidate": { "about": "list-sorted", "evidence": ["list-sorted", "one-branch-list"], "question": "Was the new order of the shelf list tested before the change?", "reason": "No record of a test was found.", "argument": "The order changed, and nothing says that it was tested." }
+    },
+    {
+      "id": "concluded-difference",
+      "tests": "A difference between two variants that a person already explained for the scope in question.",
+      "change": { "id": "change-concluded-difference", "location": "apps/bookmobile/limits.ts", "beliefs": [
+        { "name": "bookmobile-60-items", "kind": "observed", "subject": "Lending app of the bookmobile", "aspect": "Items per reader", "claim": "The lending app of the bookmobile now lets a reader borrow up to 60 items at a time.", "scope": "apps/bookmobile/limits.ts." }
+      ] },
+      "candidate": { "about": "bookmobile-60-items", "evidence": ["bookmobile-60-items", "branch-30-items"], "question": "Is it intended that a reader can borrow 60 items in the bookmobile and only 30 in a branch?", "reason": "The two apps have different limits for the same thing.", "argument": "The app of the bookmobile allows 60 items and the app of the branches 30." }
     }
   ]
 }

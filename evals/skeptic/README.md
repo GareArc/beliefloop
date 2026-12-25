@@ -1,6 +1,6 @@
 # Skeptic evaluation
 
-**Development material.** Seven small invented cases that anybody may read and tune against. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
+**Development material.** Sixteen small invented cases that anybody may read and tune against. The last nine came with the rule that a demonstrated difference can justify a question: four that should be asked and five that should not. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
 
 It compares two policies on the same frozen cognition and the same judgments:
 
@@ -35,7 +35,7 @@ One run takes one case on a database of its own, which it drops. The Investigato
 - `dispositions`: for prepared candidates the expected decision and verdict, for found ones only the decision.
 - `usage`: calls and tokens per role, model and purpose. `known` adds up what was reported, and `unknownCalls` counts the calls that reported nothing. The local embedding model never reports tokens.
 
-**Limits.** No model extracted the records. The Belief Space holds fewer than 20 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
+**Limits.** No model extracted the records. The Belief Space holds fewer than 30 of them, so the search finds nearly everything, and nothing is shown about retrieval in a large space. Two questions about the same conflict count as two, because each is reviewed without the others and without Tickets. The next section covers that.
 
 ## Questions that repeat each other
 
