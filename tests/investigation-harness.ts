@@ -115,6 +115,7 @@ type Options = {
   read?: (read: CognitiveRead) => CognitiveRead
   now?: () => number
   signal?: AbortSignal
+  topics?: InvestigatorPorts["topics"]
 }
 
 // The real roles of M4 over simulated reads, a simulated trace and a scripted model that keeps what it was asked.
@@ -124,7 +125,7 @@ export function investigationHarness(core = new SimulatedCore()) {
   let task = 0
 
   async function run<T>(actor: ActorKind, work: (ports: InvestigatorPorts, context: ExecutionContext) => Promise<T>, steps: ScriptedStep[] | ModelGateway, options: Options) {
-    const { budget, capabilities = [], read = (own: CognitiveRead) => own, now, signal } = options
+    const { budget, capabilities = [], read = (own: CognitiveRead) => own, now, signal, topics } = options
     const own: CognitiveRead = {
       search: query => simulated.search(query),
       get: ref => simulated.get(ref),
@@ -144,7 +145,7 @@ export function investigationHarness(core = new SimulatedCore()) {
     const taskId = `task-${++task}`
     const context = simulatedExecution({ taskId, ...as(actor), trace, budget: { maxTokens: 1_000_000, ...budget }, signal })
     const events = () => trace.eventsOf(context.runId)
-    const result = await work({ read: read(own), gateway, now }, context).catch(error => Promise.reject(Object.assign(error, { requests, events: events() })))
+    const result = await work({ read: read(own), gateway, now, topics }, context).catch(error => Promise.reject(Object.assign(error, { requests, events: events() })))
     return { result, requests, context, events: events(), calls: callsIn(events()) }
   }
 

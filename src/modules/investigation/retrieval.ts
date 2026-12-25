@@ -17,7 +17,8 @@ import {
 import { systemClock, within } from "../../shared/clock"
 import { tracedCall } from "../trace"
 import type { Evidence, Key } from "./evidence"
-import { GetInput, ReadSourceInput, StableTool, type Tool, type Toolbox, withExactReferences } from "./tools"
+import { GetInput, GetTopicsInput, ReadSourceInput, SearchTopicsInput, StableTool, type Tool, type Toolbox, TopicTool, withExactReferences } from "./tools"
+import type { TopicShelf } from "./topics"
 
 export const RETRIEVE = "investigation.retrieve"
 
@@ -68,11 +69,12 @@ export type RetrievalPorts = {
   reads: TracedCognitiveRead
   evidence: Evidence
   toolbox: Toolbox
+  topics: TopicShelf | null
 }
 
 // Everything the run reads after its Seeds. Each step is one `investigation.retrieve` in the trace, which says for whom
 // and why; the reads inside it are recorded as they happen.
-export function createRetrieval({ context, reads, evidence, toolbox }: RetrievalPorts) {
+export function createRetrieval({ context, reads, evidence, toolbox, topics }: RetrievalPorts) {
   const { seedKeys } = evidence
   const searched = new Map<Key, TraceRef[]>(seedKeys.map(seed => [seed, []]))
   const missed = new Set<Key>()
@@ -219,6 +221,12 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     }
   }
 
+  // Never a gain: a Topic is no evidence, so rounds that only look for one end the exploration.
+  function filed(entries: Awaited<ReturnType<TopicShelf["search"]>>): Answered {
+    if (!entries) return unanswered("failed", "The Topics cannot be read now. Ask without one.")
+    return { outcome: { status: "ok", gained: false, hits: [], opened: [], reads: [], notes: [] }, content: { topics: entries } }
+  }
+
   async function run(tool: Tool, input: JsonValue, seeds: Key[]): Promise<Answered> {
     const parse = <T>(schema: z.ZodType<T, unknown>) => schema.safeParse(input)
     if (tool.capability !== null) return invoke({ ...tool, capability: tool.capability }, input, seeds)
@@ -229,6 +237,14 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     if (tool.name === StableTool.Get) {
       const wanted = parse(GetInput)
       return wanted.success ? get(wanted.data.keys, seeds) : rejected(z.prettifyError(wanted.error))
+    }
+    if (topics && tool.name === TopicTool.Search) {
+      const query = parse(SearchTopicsInput)
+      return query.success ? filed(await topics.search(query.data.text)) : rejected(z.prettifyError(query.error))
+    }
+    if (topics && tool.name === TopicTool.Get) {
+      const wanted = parse(GetTopicsInput)
+      return wanted.success ? filed(await topics.get(wanted.data.keys)) : rejected(z.prettifyError(wanted.error))
     }
     const wanted = parse(ReadSourceInput)
     return wanted.success ? readSource(wanted.data, seeds) : rejected(z.prettifyError(wanted.error))

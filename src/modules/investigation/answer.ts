@@ -19,6 +19,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import type { Citation, Evidence, Key } from "./evidence"
+import { TopicChoices, type TopicShelf } from "./topics"
 
 // How a Seed relates to what is recorded. Code derives the outcome from it and rejects an outcome that contradicts it.
 export const Comparison = {
@@ -38,6 +39,7 @@ const Question = {
   question: Text.describe("One question a person can answer, naming the case it is about"),
   reason: Text.describe("Why the answer matters and why the records do not settle it"),
   delivery: z.enum(ReviewDelivery),
+  topics: TopicChoices,
 }
 const Inference = z.object({
   subject: Text,
@@ -77,15 +79,27 @@ export const SeedAnswer = z.object({
 })
 export type SeedAnswer = z.infer<typeof SeedAnswer>
 
-const { $schema: _, ...seedAnswerSchema } = z.toJSONSchema(SeedAnswer, { io: "input", target: "draft-7" })
+function seedAnswerSchema(hasTopics: boolean) {
+  const { $schema: _, ...schema } = z.toJSONSchema(SeedAnswer, {
+    io: "input",
+    target: "draft-7",
+    override({ jsonSchema }) {
+      if (!hasTopics) delete jsonSchema.properties?.topics
+    },
+  })
+  return schema
+}
 
 // The model gets the whole schema. The gateway checks only the list, so that one malformed entry costs that Seed a
-// repair and leaves the others as they are.
-export const Answer = z.object({ results: z.array(z.unknown().meta(seedAnswerSchema)) })
+// repair and leaves the others as they are. Topics are asked for only if there is a catalog.
+const answer = (hasTopics: boolean) => z.object({ results: z.array(z.unknown().meta(seedAnswerSchema(hasTopics))) })
+export const Answer = answer(false)
+export const FiledAnswer = answer(true)
 export type Answer = z.infer<typeof Answer>
 
-// `dropped` names citations that could not be bound and that the decision does not need.
-export type Settled = { result: SeedResult; answer: SeedAnswer; dropped: string[] }
+// `dropped` names citations that could not be bound and that the decision does not need, and `ignoredTopics` suggested
+// Topics that could not be used.
+export type Settled = { result: SeedResult; answer: SeedAnswer; dropped: string[]; ignoredTopics: unknown[] }
 export type Rejected = { problems: string[]; entry: unknown; cited: Key[] }
 export type Checked = { settled: Map<Key, Settled>; rejected: Map<Key, Rejected>; ignored: unknown[] }
 
@@ -93,7 +107,7 @@ const seedOf = (entry: unknown): unknown => (typeof entry === "object" && entry 
 
 // Splits an answer into what can be recorded and what needs a repair, one entry per asked Seed. A Seed without an answer
 // is rejected, and so is one with two. An entry for anything else is ignored: an answer cannot add a Seed.
-export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidence, isSearched: (seed: Key) => boolean, actor: ActorKind): Checked {
+export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidence, isSearched: (seed: Key) => boolean, actor: ActorKind, topics: TopicShelf | null): Checked {
   const checked: Checked = {
     settled: new Map(),
     rejected: new Map(),
@@ -114,8 +128,8 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
       continue
     }
     const answer = parsed.data
-    const { result, problems, dropped } = toResult(answer, seed, evidence, isSearched(seed), actor)
-    if (result && problems.length === 0) checked.settled.set(seed, { result, answer, dropped })
+    const { result, problems, dropped, ignoredTopics } = toResult(answer, seed, evidence, isSearched(seed), actor, topics)
+    if (result && problems.length === 0) checked.settled.set(seed, { result, answer, dropped, ignoredTopics })
     else checked.rejected.set(seed, { problems, entry, cited: citedBy(answer) })
   }
   return checked
@@ -132,7 +146,14 @@ const withUnknown = (reason: string, unknown: string) =>
 
 // Turns the model's selection into one SeedResult: exact references, the reads behind them, output positions and every
 // field that has only one right value.
-function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched: boolean, actor: ActorKind): { result: SeedResult | null; problems: string[]; dropped: string[] } {
+function toResult(
+  answer: SeedAnswer,
+  seed: Key,
+  evidence: Evidence,
+  isSearched: boolean,
+  actor: ActorKind,
+  shelf: TopicShelf | null,
+): { result: SeedResult | null; problems: string[]; dropped: string[]; ignoredTopics: unknown[] } {
   const ref = evidence.refOf(seed)!
   const problems = findContradictions(answer, seed)
   const cite = (where: string, keys: Key[]) => {
@@ -145,6 +166,12 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   // A Skeptic asks only on the board, and its question names what it is about as one side of the conflict.
   const isSkeptic = actor === ActorKind.Skeptic
   const deliver = (delivery: ReviewDelivery) => (isSkeptic ? ReviewDelivery.Board : delivery)
+  const ignoredTopics: unknown[] = []
+  const file = (choices: SeedAnswer["questions"][number]["topics"]) => {
+    const { topics, ignored } = shelf?.select(choices) ?? { topics: [], ignored: choices }
+    ignoredTopics.push(...ignored)
+    return topics.length > 0 && { topics }
+  }
   const outputs: JudgmentOutput[] = []
   for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
     const { reads, ...refs } = cite("inference evidence", keys)
@@ -158,9 +185,9 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
     const { problems: _, reads: askedReads, ...askedRefs } = evidence.cite(asked, seed)
     const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: named(answer.rationale, asked) } }
     const intent = { target: { outputIndex }, delivery: deliver(ask.delivery), question: named(ask.question, asked), reason: named(ask.reason, asked) }
-    outputs.push({ type: OutputType.Review, intent, ...own, reads: own ? askedReads : [] })
+    outputs.push({ type: OutputType.Review, intent, ...file(ask.topics), ...own, reads: own ? askedReads : [] })
   }
-  for (const { about, evidence: keys, question, reason, delivery } of answer.questions) {
+  for (const { about, evidence: keys, question, reason, delivery, topics } of answer.questions) {
     const target = evidence.refOf(about)
     const { reads, ...refs } = cite("question evidence", isSkeptic ? [about, ...keys] : keys)
     const { reads: opened } = cite("question about", [about])
@@ -169,6 +196,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
     outputs.push({
       type: OutputType.Review,
       intent: { target: { ref: target }, question: named(question, asked), reason: named(reason, asked), delivery: deliver(delivery) },
+      ...file(topics),
       basis: { ...refs, reason: named(answer.rationale, [...asked, ...answer.evidence]) },
       reads: [...reads, ...opened.filter(read => !reads.includes(read))],
     })
@@ -204,7 +232,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
-    return { result: null, dropped, problems: [...problems, ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
+    return { result: null, dropped, ignoredTopics, problems: [...problems, ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
   }
   const problem = findJudgmentProblem(
     { seeds: [ref], minWatermark: 0 },
@@ -212,7 +240,7 @@ function toResult(answer: SeedAnswer, seed: Key, evidence: Evidence, isSearched:
     { actor, returned: evidence.returned },
   )
   // The contract names what the ledger already found, so its words add nothing then.
-  return { result: parsed.data, dropped, problems: problem && problems.length === 0 ? [problem] : problems }
+  return { result: parsed.data, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : problems }
 }
 
 // Each question gets its own class. It is about a difference if the Seed departs from a record and the question itself

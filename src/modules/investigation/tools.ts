@@ -5,8 +5,14 @@ import type { Evidence, Key } from "./evidence"
 // The stable Cognitive Interface operations, which exist in every run.
 export const StableTool = { Search: "search", Get: "get", ReadSource: "read_source" } as const
 
+// Only with a topic catalog. They find where a question can be filed and are no evidence.
+export const TopicTool = { Search: "search_topics", Get: "get_topics" } as const
+
 export const GetInput = z.object({ keys: z.array(z.string()).min(1).max(10) })
 export const ReadSourceInput = z.object({ source: z.string(), lines: z.string().optional() })
+
+export const SearchTopicsInput = z.object({ text: z.string().min(1) })
+export const GetTopicsInput = z.object({ keys: z.array(z.string()).min(1).max(10) })
 
 const toSchema = (schema: z.ZodType): JsonSchema => {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, { io: "input", target: "draft-7" })
@@ -37,6 +43,19 @@ const STABLE: CapabilityDescriptor[] = [
   },
 ]
 
+const TOPICS: CapabilityDescriptor[] = [
+  {
+    name: TopicTool.Search,
+    description: "Find existing Topics by name or area, only to file a question that you are about to ask.",
+    input_schema: toSchema(SearchTopicsInput),
+  },
+  {
+    name: TopicTool.Get,
+    description: "Read the full description of Topics by their T keys and see how many published questions they hold.",
+    input_schema: toSchema(GetTopicsInput),
+  },
+]
+
 // Vendors accept only these names for a tool.
 const TOOL_NAME_CHARS = 64
 const toToolName = (capability: string) => capability.replace(/[^A-Za-z0-9_-]/g, "_")
@@ -51,10 +70,11 @@ export type Toolbox = { tools: Map<string, Tool>; withheld: { capability: string
 // What the model may call in this run: the stable operations and whatever optional capabilities exist right now, each
 // with its own description and input schema. Two that would get the same name are both withheld, so that a call can never
 // reach another capability than the model meant, and none can take the place of a stable operation.
-export function buildToolbox(capabilities: CapabilityDescriptor[], seeds: Key[]): Toolbox {
-  const names = [...STABLE.map(({ name }) => name), ...capabilities.map(({ name }) => toToolName(name))]
+export function buildToolbox(capabilities: CapabilityDescriptor[], seeds: Key[], hasTopics = false): Toolbox {
+  const own = hasTopics ? [...STABLE, ...TOPICS] : STABLE
+  const names = [...own.map(({ name }) => name), ...capabilities.map(({ name }) => toToolName(name))]
   const withheld: Toolbox["withheld"] = []
-  const tools = new Map(STABLE.map(tool => [tool.name, toTool(tool, null, seeds)]))
+  const tools = new Map(own.map(tool => [tool.name, toTool(tool, null, seeds)]))
   for (const capability of capabilities) {
     const name = toToolName(capability.name)
     const why =
