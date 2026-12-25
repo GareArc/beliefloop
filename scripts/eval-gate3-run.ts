@@ -35,12 +35,18 @@ import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-s
 import { CandidateState } from "../src/runtime/candidates"
 import { administer, memoryUrlOf } from "../tests/integration/support"
 import type { Forwarder } from "./eval-gate3-forwarder"
+import type { GroupName } from "./eval-gate3-group"
 
 // ---- What to run. `reply` and `id` name something for the evaluator, so neither ever reaches the application.
 
 export type Branch = { name: string; known: string[]; incoming: string; reply: string | null }
 export type Plan = {
-  group: string
+  group: GroupName
+  // Only for a group from outside the repository.
+  folder?: string
+  hash?: string
+  // What a run on this group may be called. The plans of the first runs do not have it.
+  evidence?: string
   isLocked: boolean
   sha: string
   isClean: boolean

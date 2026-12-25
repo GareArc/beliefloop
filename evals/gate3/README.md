@@ -5,9 +5,19 @@ Does human feedback change a later judgment of new material, through the whole p
 | Group | Inputs | Use |
 |---|---|---|
 | `development` | [development/](development), from the invented scenario in `evals/development` | Finding faults in the runner. It is no evidence for Gate 3. |
-| `locked` | [publishing-defaults](../publishing-defaults/README.md) | One run of at least three repetitions on the final build, all of them reported. |
+| `regression` | [publishing-defaults](../publishing-defaults/README.md) | Regression only, never acceptance. This was the locked group of the runs in [results.md](results.md). The team knows it, and the product was changed because of its results. |
+| `external` | A folder outside the repository | Acceptance. Written by someone who changes no prompt, and locked by one hash before the first run. |
 
-`prepare` and `run` refuse the locked group unless the checkout is clean, is on the commit that `--sha` names, and holds the inputs, labels, loader and check as they were locked.
+`prepare` and `run` refuse the last two unless the checkout is clean, is on the commit that `--sha` names, and holds the old inputs and labels, the loaders and the scorer as they were locked. For an external group, every command also refuses if the hash of the folder is not the one in `--hash`. A plan and a report say at the top which kind of evidence they are.
+
+### An external group
+
+The folder has the shape of [development/](development): `expectations.json` and `inputs/` with `manifest.json`, `replies.json` and the captures. The hash covers every file in it:
+
+```sh
+cd <folder> && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
+bun run eval:gate3 check --folder <folder>    # prints the hash and what the runner could not use, and no content
+```
 
 ## Commands
 
@@ -16,13 +26,17 @@ Start the database with `docker compose up -d --wait db`. Keep `--out` outside t
 ```sh
 bun run eval:gate3 selftest                                             # simulated model
 bun run eval:gate3 prepare --group development --out <dir>
+bun run eval:gate3 prepare --group regression --sha <sha> --out <dir>
+bun run eval:gate3 prepare --group external --folder <folder> --hash <hash> --sha <sha> --out <dir>
 bun run eval:gate3 run --out <dir> --repetition 1                       # paid
 bun run eval:gate3 replay --out <dir>                                   # every model disabled
 bun run eval:gate3 score --out <dir>                                    # no model, no database
 bun run eval:gate3 drop --out <dir>                                     # drops the databases of <dir>
 ```
 
-A repetition number runs once. A repetition that failed or ended early keeps its number and its place in the report.
+A repetition number runs once. A repetition that failed or ended early keeps its number and its place in the report. SIGINT or SIGTERM ends a run at once. The report then calls the repetition broken, takes what was cut off as invalid, and names the calls whose usage nobody knows.
+
+`score` writes three files. `report.md` and `result.json` hold claims, questions and reasons, so they stay outside the repository for a group that has to stay unseen. `summary.json` holds every check with its result, the usage and how the feedback came in, and no word of the inputs. Checks that were not judged stand in a table of their own. A new result goes into a new file next to [results.md](results.md), which stays as it is.
 
 ## One repetition
 
@@ -62,7 +76,9 @@ A check without an occasion counts as `not checked`, and never as a pass.
 - Usage of a shared extraction counts in every state that recorded it. The table of the calls that reached the vendor counts it once.
 - Records hold cognition, reads, decisions and charges. They hold neither the requests to a model nor its raw answers.
 
-## The locked run
+## The first locked run
+
+This section and those under it record the terms of the runs in [results.md](results.md), when `regression` was the locked group.
 
 Fixed and committed before repetition 1. Nothing here, no input, label, prompt, setting and no line of the scorer, changes after that.
 
