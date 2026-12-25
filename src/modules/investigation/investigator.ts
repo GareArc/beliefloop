@@ -18,6 +18,7 @@ import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
 import { makePlan } from "./plan"
 import { INVESTIGATOR, repairRequest, type Role, SKEPTIC } from "./prompts"
+import type { Origin } from "./retrieval"
 import { type InvestigatorPorts, openSession, type Session, type Termination, terminationOf, unusableProblem } from "./session"
 
 export const OUTCOME = "investigation.outcome"
@@ -108,6 +109,15 @@ function ownWords({ evidence }: Session, seed: Key): string {
 
 const answerOf = ({ topics }: Session) => (topics ? FiledAnswer : Answer)
 
+// The model sees the evidence of all Seeds at once and can cite for one what was opened for another. It saw the exact record,
+// so this Seed only lacks a read of its own. Code makes it, because a repair for that alone costs a call and can lose what
+// the answer rested on.
+async function bindShown({ evidence, retrieval }: Session, { rounds }: Progress, origin: Origin, answer: Answer, seeds: Key[]): Promise<void> {
+  for (const { seed, cited } of citationsIn(answer)) {
+    if (seeds.includes(seed)) await retrieval.openCited(origin, seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), rounds)
+  }
+}
+
 // Keeps what is valid in this answer and returns the rest.
 function accept({ evidence, retrieval, role, topics }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
   const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched, role.actor, topics)
@@ -121,7 +131,9 @@ function accept({ evidence, retrieval, role, topics }: Session, progress: Progre
 
 async function judge(session: Session, progress: Progress): Promise<Map<Key, Rejected>> {
   try {
-    return accept(session, progress, await explore(session, session.seeds, progress, answerOf(session)), session.seeds)
+    const answer = await explore(session, session.seeds, progress, answerOf(session))
+    await bindShown(session, progress, "answer", answer, session.seeds)
+    return accept(session, progress, answer, session.seeds)
   } catch (error) {
     const problems = [unusableProblem(error)]
     return new Map(session.seeds.map(seed => [seed, { problems, entry: null, cited: [], usable: null }]))
@@ -131,19 +143,15 @@ async function judge(session: Session, progress: Progress): Promise<Map<Key, Rej
 // One call that is shown only the Seeds without a valid result, their evidence and what was wrong. The others stay
 // exactly as they were. What a rejected result cited without a read for its Seed is opened for it first.
 async function repair(session: Session, progress: Progress, rejected: Map<Key, Rejected>): Promise<void> {
-  const { evidence, retrieval } = session
+  const { retrieval } = session
   progress.repaired = Object.fromEntries([...rejected].map(([seed, { problems }]) => [seed, problems]))
   for (const [seed, { cited }] of rejected) {
-    await retrieval.openCited(seed, cited, progress.rounds)
+    await retrieval.openCited("repair", seed, cited, progress.rounds)
   }
   const seeds = [...rejected.keys()]
   const request = repairRequest([...rejected].map(([seed, { problems, entry }]) => ({ seed, problems, entry })))
   const answer = await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session))
-  // It sees the evidence of all these Seeds at once. What it saw for one and cites for another gets a read for that one,
-  // because no further call could correct it.
-  for (const { seed, cited } of citationsIn(answer)) {
-    if (seeds.includes(seed)) await retrieval.openCited(seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), progress.rounds)
-  }
+  await bindShown(session, progress, "repair", answer, seeds)
   accept(session, progress, answer, seeds)
 }
 

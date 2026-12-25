@@ -263,7 +263,7 @@ async function judge(session: Session, reopened: Reopened, seed: Key, progress: 
   }
   if (answer && problems.length === 0) return answer
   progress.repaired = problems
-  if (answer) await session.retrieval.openCited(seed, [...answer.evidence, ...(answer.link?.records ?? [])], progress.rounds)
+  if (answer) await session.retrieval.openCited("repair", seed, [...answer.evidence, ...(answer.link?.records ?? [])], progress.rounds)
   const repaired = await conclude(session, [seed], reviewRepairRequest(problems, answer), ModelPurpose.Repair, ReviewAnswer)
   if (findProblems(session, reopened, seed, repaired).length === 0) return repaired
   throw new OperationError(OperationErrorCode.MalformedOutput, "The repaired verdict is not carried by its evidence either")
