@@ -446,6 +446,16 @@ describe("a resolution", () => {
     expect((await server.ticket(id)).resolution!.processing).toMatchObject({ state: "failed", canRetry: true, lastFailure: { message: "Lifecycle rejected the admission: forbidden" } })
   })
 
+  test("that failed on an unusable answer does not quote it", async () => {
+    const finding = await createFinding(migrated.database)
+    const failure = { code: OperationErrorCode.MalformedOutput, message: "It cited a secret plan", retryable: false }
+    const server = serve({ ports: { deliver: async () => ({ status: "failed", failure }) } })
+    const { id } = await server.publish(finding)
+    await server.resolve(id, "robin")
+    await server.interaction.processResolutions()
+    expect((await server.ticket(id)).resolution!.processing.lastFailure).toEqual({ ...failure, message: "The model gave no answer that could be used" })
+  })
+
   test("that waits for a correct configuration promises no next attempt", async () => {
     const finding = await createFinding(migrated.database)
     const server = serve({ steps: [{ error: OperationErrorCode.Misconfigured }] })

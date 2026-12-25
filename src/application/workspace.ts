@@ -57,11 +57,15 @@ const POLL_SECONDS = 10
 
 const noTicket = () => new ApiError(ApiErrorCode.NotFound, "There is no such Ticket")
 
-const lastFailureOf = (admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null => {
-  if (admission?.status === AdmissionStatus.Failed) return admission.failure
-  if (admission?.status !== AdmissionStatus.Rejected) return earlier
-  const message = `Lifecycle rejected the admission: ${admission.rejection.status}`
-  return { code: OperationErrorCode.InvalidInput, message, retryable: false }
+function lastFailureOf(admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null {
+  if (admission?.status === AdmissionStatus.Rejected) {
+    const message = `Lifecycle rejected the admission: ${admission.rejection.status}`
+    return { code: OperationErrorCode.InvalidInput, message, retryable: false }
+  }
+  const failure = admission?.status === AdmissionStatus.Failed ? admission.failure : earlier
+  // The recorded message can quote an answer that nobody accepted.
+  if (failure?.code !== OperationErrorCode.MalformedOutput) return failure
+  return { ...failure, message: "The model gave no answer that could be used" }
 }
 
 const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] => {

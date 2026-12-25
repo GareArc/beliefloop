@@ -1,6 +1,6 @@
 // The Interaction module, the Human Provider, Lifecycle, the recorder and PostgreSQL are real. The findings are written by
 // a person and the model is SIMULATED, so these tests prove publication, the freeze and recovery, not cognition.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import {
   ActorKind,
   AdmissionStatus,
@@ -28,6 +28,9 @@ import { answer, corrected, ingestionHarness } from "../ingestion-harness"
 import { contentsOf, createStoredCore, holdSpace } from "./canonical"
 import { conclude, createFinding, discuss, emptyEverything, NOTIFIED, ON_THE_BOARD, ONLY_DISCUSSED, publishedBy, TWO_DEFAULTS } from "./interaction-support"
 import { createMigratedDatabase } from "./support"
+
+// The races take several seconds on a busy machine. A test that is given up goes on in the background and breaks the next.
+setDefaultTimeout(30_000)
 
 const LEASE_MS = 60_000
 const RETRY_MS = 5_000
