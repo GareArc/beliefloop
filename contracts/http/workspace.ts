@@ -25,7 +25,7 @@ export type Group = z.infer<typeof Group>
 
 export const Session = z.strictObject({
   mode: z.enum(ExecutionMode),
-  // Says where a replay or a fixture comes from. Null in live mode.
+  // Says where a replay, a fixture or a demonstration comes from. Null in an ordinary live run.
   modeNote: Text.nullable(),
   workspace: z.strictObject({ id: Id, name: Text }),
   // The member that `X-Member-Id` selected, or the first one without the header.
@@ -79,17 +79,18 @@ export type FindingSort = ValueOf<typeof FindingSort>
 
 // Every filter narrows the list, and one that is left out does nothing. The list and the counts take the same ones.
 export const findingFilters = {
-  // Words that the question or the reason contains, in any case.
+  // Every word of it occurs in the question or in the reason, in any case.
   text: Text.optional(),
   delivery: z.enum(ReviewDelivery).optional(),
   classification: z.enum(Classification).optional(),
   status: z.enum(FindingStatus).optional(),
   // Whether the viewer has not read it.
   unread: queryFlag.optional(),
+  // Lets nothing through if there is no such active Topic.
   topic: Id.optional(),
   // Whether it has no active Topic.
   untagged: queryFlag.optional(),
-  // A member who commented, was mentioned or resolved.
+  // A member who commented, was mentioned or resolved. One that does not exist is `invalid_input`.
   participant: Id.optional(),
   // Published at or after `from` and before `to`.
   from: Timestamp.optional(),
@@ -121,6 +122,8 @@ export const CitedBeliefView = z.strictObject({
   isActive: z.boolean(),
   // Its head now, with the reason and the replacement if it was retired. Null if it cannot be found.
   current: Belief.nullable(),
+  // What the cited revision cites directly. `location` is where the capture came from, or null if it cannot be found.
+  sources: z.array(z.strictObject({ ref: SourceRef, displayId: Text, location: Text.nullable() })),
 })
 export type CitedBeliefView = z.infer<typeof CitedBeliefView>
 
@@ -130,8 +133,9 @@ export const ProcessingView = z.strictObject({
   lastFailure: OperationFailure.nullable(),
   nextAttemptAt: Timestamp.nullable(),
   canRetry: z.boolean(),
-  // The asserted Beliefs that the conclusion led to, and the captured transcript.
-  beliefs: z.array(BeliefRef),
+  // The asserted Beliefs that the conclusion led to, as they were recorded, and the captured transcript. `belief` is null
+  // if it cannot be found.
+  beliefs: z.array(z.strictObject({ ref: BeliefRef, displayId: Text, belief: Belief.nullable() })),
   sources: z.array(SourceRef),
 })
 export type ProcessingView = z.infer<typeof ProcessingView>
@@ -215,7 +219,7 @@ export const WORKSPACE_OPERATIONS = {
   retryResolution: operation({
     method: HttpMethod.Post,
     path: "/api/tickets/:ticketId/resolution/retry",
-    summary: "Reads a conclusion again whose processing failed. Changes nothing else",
+    summary: "Reads a conclusion again whose processing failed. Changes nothing in any other state, and is a `conflict` on an open Ticket",
     params: ticketId,
     body: z.strictObject({}),
     response: TicketDetail,

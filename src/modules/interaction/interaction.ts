@@ -27,11 +27,22 @@ import {
   ticketContent,
   type TicketPublisher,
   type TicketReader,
-  type Timestamp,
+  type TicketRecord,
+  Timestamp,
   type ValueOf,
 } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
-import type { FindingPage, FindingQuery, Handoff, InteractionStore, StoredFinding } from "./ports"
+import {
+  type FindingCounts,
+  type FindingFilters,
+  FindingOrder,
+  type FindingPage,
+  type FindingQuery,
+  type Handoff,
+  type InteractionStore,
+  type StoredFinding,
+  type TaggedFinding,
+} from "./ports"
 
 export type InteractionPorts = {
   store: InteractionStore
@@ -49,7 +60,7 @@ export type InteractionPorts = {
   leaseMs: number
 }
 
-export type FindingFilter = Partial<FindingQuery>
+export type FindingListFilter = Partial<FindingQuery>
 
 // One Belief that a finding or its discussion cites. `belief` is the exact revision that was cited and never changes.
 // `current` is the head of the same Belief today, so a retirement shows its reason and its replacement there. Both are
@@ -75,13 +86,21 @@ export type ResolveResult =
 // M6. Input that breaks a contract rejects with `invalid_input`. The identity of a person comes from trusted wiring.
 export type Interaction = TicketPublisher &
   TicketReader & {
-    list(filter?: FindingFilter): Promise<FindingPage>
-    // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
-    citing(beliefs: BeliefRef[]): Promise<Id[]>
+    // The published Tickets of many judgments at once. Those of one judgment stand together, in output order.
+    findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
+    // Newest first unless `order` says otherwise.
+    list(filter?: FindingListFilter): Promise<FindingPage>
+    count(filters?: FindingFilters): Promise<FindingCounts>
+    // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
+    // directly, the oldest first.
+    citing(beliefs: BeliefRef[], sourceIds?: Id[]): Promise<Id[]>
+    // For the topic catalog: the Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a
+    // person none is unread.
+    tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
     // One Ticket with its discussion, its resolution, the state of its processing and what became of the cited Beliefs.
     inspect(ticketId: Id, personId?: Id): Promise<ReadOutcome<FindingDetail>>
-    // Personal. Changes neither the finding nor cognition. False if there is no such Ticket.
-    setRead(ticketId: Id, personId: Id, isRead: boolean): Promise<boolean>
+    // Personal. Changes neither the finding nor cognition. Returns the Tickets among these that exist.
+    setRead(ticketIds: Id[], personId: Id, isRead: boolean): Promise<Id[]>
     comment(ticketId: Id, input: CommentInput): Promise<CommentResult>
     // Ends the discussion for good. The same resolution submitted again gets the stored one.
     resolve(ticketId: Id, input: { personId: Id; conclusion: string }): Promise<ResolveResult>
@@ -98,21 +117,31 @@ export type Interaction = TicketPublisher &
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
-const FindingFilter = z
+const filters = {
+  ids: z.array(Id).optional(),
+  personId: Id.optional(),
+  unread: z.boolean().optional(),
+  delivery: Ticket.shape.delivery.optional(),
+  classification: Ticket.shape.classification.optional(),
+  resolved: z.boolean().optional(),
+  text: Text.optional(),
+  anyOf: z.array(Id).optional(),
+  noneOf: z.array(Id).optional(),
+  participant: Id.optional(),
+  from: Timestamp.optional(),
+  to: Timestamp.optional(),
+}
+const namesReader = ({ unread, personId }: FindingFilters) => unread === undefined || personId !== undefined
+const nobodyReads = { path: ["unread"], error: "needs the person whose read state it is about" }
+const FiltersInput = z.strictObject(filters).refine(namesReader, nobodyReads)
+const QueryInput = z
   .strictObject({
-    personId: Id.optional(),
-    unread: z.boolean().optional(),
-    delivery: Ticket.shape.delivery.optional(),
-    classification: Ticket.shape.classification.optional(),
-    resolved: z.boolean().optional(),
-    text: Text.optional(),
+    ...filters,
+    order: z.enum(FindingOrder).default(FindingOrder.Newest),
     limit: z.int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
     offset: z.int().nonnegative().default(0),
   })
-  .refine(({ unread, personId }) => unread === undefined || personId !== undefined, {
-    path: ["unread"],
-    error: "needs the person whose read state it is about",
-  })
+  .refine(namesReader, nobodyReads)
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
@@ -227,10 +256,13 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       const found = await store.find(ticketId)
       return outcome(found && { ticket: found.ticket, resolution: found.resolution, intake: found.intake })
     },
-    findByOperation: operationId => store.findByOperation(operationId),
+    findByOperation: operationId => store.findByOperations([operationId]),
+    findByOperations: operationIds => store.findByOperations(operationIds),
 
-    list: async (filter = {}) => store.list(parse(FindingFilter, filter)),
-    citing: beliefs => store.citing(beliefs),
+    list: async (filter = {}) => store.list(parse<FindingQuery>(QueryInput, filter)),
+    count: async (filter = {}) => store.count(parse<FindingFilters>(FiltersInput, filter)),
+    citing: (beliefs, sourceIds = []) => store.citing(beliefs, sourceIds),
+    tagged: (tagIds, personId) => store.tagged(tagIds, personId),
 
     async inspect(ticketId, personId) {
       const found = await store.find(ticketId, personId)
@@ -240,7 +272,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       return { status: ReadStatus.Ok, value: { ...found, cited: await Promise.all(uniqueRefs(refs).map(inspectCited)) } }
     },
 
-    setRead: async (ticketId, personId, isRead) => store.setRead(ticketId, parse(Id, personId), isRead),
+    setRead: async (ticketIds, personId, isRead) => store.setRead(ticketIds, parse(Id, personId), isRead),
 
     async comment(ticketId, { personId, text, mentions, references }) {
       const contribution = parse(DiscussionTurn.omit({ createdAt: true }), {

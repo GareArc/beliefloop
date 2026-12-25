@@ -20,8 +20,10 @@ import {
   type TicketReader,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../contracts/http"
+import { API_OPERATIONS, EVIDENCE_OPERATIONS, ExecutionMode, TOPIC_OPERATIONS } from "../contracts/http"
+import type { TopicNames } from "./application/findings"
 import { createIntakeService } from "./application/intake"
+import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
@@ -172,6 +174,8 @@ export type CompositionOptions = {
   // Replaces the REST API of GitHub.
   github?: GitHubReader
   sourcesPolicy?: Partial<SourcesPolicy>
+  // What the workspace says about this process, for a replay or a demonstration. An ordinary live run unless it is set.
+  session?: WorkspacePorts["session"]
 }
 
 export type Investigations = {
@@ -398,11 +402,21 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic(skepticPorts), publisher: interaction, tickets: interaction }
   }
 
+  // No Ticket has a Tag yet.
+  const topicNames: TopicNames = { activeOf: async () => [], activeIds: async () => [] }
+
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
     {
-      ...notBuilt(WORKSPACE_OPERATIONS),
+      ...createWorkspaceHandlers({
+        directory,
+        interaction,
+        topics: topicNames,
+        canonical: core,
+        clock,
+        session: options.session ?? { mode: ExecutionMode.Live, note: null },
+      }),
       ...notBuilt(EVIDENCE_OPERATIONS),
       ...notBuilt(TOPIC_OPERATIONS),
       ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
