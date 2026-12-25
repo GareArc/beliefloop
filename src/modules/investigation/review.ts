@@ -70,7 +70,7 @@ const ReviewAnswer = z.object({
       kind: z
         .enum(Link)
         .describe(
-          "departs_from_rule: one record states a rule, requirement or decision, and another shows a departure from it. contradicts: two records about the same thing cannot both be true. depends_on: one record relies on what another says has changed, or states a limit that the change exceeds or strains. differs: two records show variants that behave differently in the same operation, and the difference matters. ambiguous: the words of one record allow two readings that lead to different actions",
+          "departs_from_rule: one record states a rule, requirement or decision, and another shows a departure from it. contradicts: two records about the same thing cannot both be true. depends_on: one record relies on what another says has changed, or states a limit that the change exceeds or strains. differs: two records show variants that behave differently in the same operation, with a consequence beyond being unlike. ambiguous: the words of one record allow two readings that lead to different actions",
         ),
       records: z.array(z.string()).min(1).max(MAX_CITED).describe("Keys of the records on both sides, or of the one that is ambiguous"),
     })
