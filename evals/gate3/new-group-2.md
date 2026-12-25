@@ -2,7 +2,7 @@
 
 **This is not the acceptance of Gate 3, and the group did not pass.** Acceptance is a decision of the reviewer. This is the second new group. The [first one](new-group.md) had failed and was read, the product was repaired, and so only a fresh group could test the repairs. One complete repetition ran, and one repetition says nothing about variance.
 
-The group was frozen before the run by the hash `e29067a085b72b27f4d8f184a135782d6b94b8047c84b770e2c8c95d322970bd`. Before that, a reader without the labels had judged its inputs, and one case was corrected because of it. The inputs are not in the repository. This page and [new-group-2.json](new-group-2.json) describe them in general terms and replace the names of the cases by numbers.
+The group was frozen before the run by the hash `e29067a085b72b27f4d8f184a135782d6b94b8047c84b770e2c8c95d322970bd`. Before that, a reader had judged its inputs before opening the labels: 7 of 8 states matched. The author then corrected the material of `case-2` and made every capture name its side in its own text. The same reader judged the new inputs again, now knowing the earlier labels, and all 8 states matched. The inputs are not in the repository. This page and [new-group-2.json](new-group-2.json) describe them in general terms and replace the names of the cases by numbers.
 
 One repetition on 2026-12-25 with `deepseek-flash`, on commit `a17d288516ed38959dd386a4134429e191d36d22`, with the unchanged scorer. One setting differs from the defaults: the quiet window is 5 minutes and not 10.
 
@@ -58,5 +58,5 @@ The run was cheaper than the first new group mostly because fewer questions were
 - The author of the group is an agent of the same session as those who changed the product. The group was kept from them, but this is no outside party. The word "independent" in the JSON means no more than that.
 - The causes, the reading of the written reasons and the check of the forbidden grounds are the judgment of the agent that ran the evaluation. No human has checked them.
 - The feedback was given as a statement in four states. What they show about its use does not count for the feedback path.
-- `case-4` is an easy negative.
+- `case-4` is a near miss and harder than its counterpart in the first new group, so the two do not compare directly.
 - The group has been read now. After a change of the product because of these results, it is regression only.
