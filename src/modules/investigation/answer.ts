@@ -38,6 +38,13 @@ const Cited = z.array(z.string()).max(MAX_CITED).describe("S, B or F keys this s
 const Question = {
   question: Text.describe("One question a person can answer, naming the case it is about"),
   reason: Text.describe("Why the answer matters and why the records do not settle it"),
+  // Without it the evidence has to show both sides by itself.
+  against: z
+    .string()
+    .nullish()
+    .describe(
+      "Key of the record on the other side of the question: the rule, requirement or decision that is departed from, the statement that is contradicted, or what depends on the change. It counts as evidence of this question. Null only if the question is about the wording of one record alone",
+    ),
   delivery: z.enum(ReviewDelivery),
   topics: TopicChoices,
 }
@@ -78,6 +85,7 @@ export const SeedAnswer = z.object({
     .describe("Relevant evidence that was not adopted, with a short reason"),
 })
 export type SeedAnswer = z.infer<typeof SeedAnswer>
+type Asked = Pick<SeedAnswer["questions"][number], "question" | "reason" | "against">
 
 function seedAnswerSchema(hasTopics: boolean) {
   const { $schema: _, ...schema } = z.toJSONSchema(SeedAnswer, {
@@ -85,6 +93,8 @@ function seedAnswerSchema(hasTopics: boolean) {
     target: "draft-7",
     override({ jsonSchema }) {
       if (!hasTopics) delete jsonSchema.properties?.topics
+      // The model always has to say it, if only by null.
+      if (jsonSchema.properties?.against) jsonSchema.required = [...(jsonSchema.required ?? []), "against"]
     },
   })
   return schema
@@ -135,8 +145,13 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
   return checked
 }
 
+const againstOf = ({ against }: { against?: string | null }): Key[] => (against == null ? [] : [against])
 const citedBy = ({ evidence, inferences, questions }: SeedAnswer): Key[] => [
-  ...new Set([...evidence, ...inferences.flatMap(item => item.evidence), ...questions.flatMap(item => [item.about, ...item.evidence])]),
+  ...new Set([
+    ...evidence,
+    ...inferences.flatMap(item => [...item.evidence, ...(item.ask ? againstOf(item.ask) : [])]),
+    ...questions.flatMap(item => [item.about, ...againstOf(item), ...item.evidence]),
+  ]),
 ]
 
 const countOf = ({ source_refs, premise_refs }: Pick<Citation, "source_refs" | "premise_refs">) => source_refs.length + premise_refs.length
@@ -173,33 +188,71 @@ function toResult(
     return topics.length > 0 && { topics }
   }
   const outputs: JudgmentOutput[] = []
-  for (const { ask, evidence: keys, reason, ...stated } of answer.inferences) {
-    const { reads, ...refs } = cite("inference evidence", keys)
+  const questions: { where: string; outputIndex: number; against: Key | null | undefined }[] = []
+  const adopted = new Set<Key>()
+  const setAside = answer.set_aside.map(({ key }) => key)
+  const isAmong = (key: Key, cited: Key[]) => cited.some(other => evidence.isSameRecord(key, other))
+  // Resolves what one output rests on. Its text may name no other record, because a reader could not get from there to it.
+  const adopt = (where: string, keys: Key[], texts: string[]) => {
+    for (const key of keys) adopted.add(key)
+    const uncited = evidence.keysIn(texts.join("\n")).filter(key => !isAmong(key, keys))
+    if (uncited.length > 0) problems.push(`${where} names ${uncited.join(", ")} without citing it. Cite what it depends on, and leave out the rest`)
+    return cite(where, keys)
+  }
+  const adoptQuestion = (where: string, subject: Key, keys: Key[], { question, reason, against }: Asked) => {
+    const asked = [...new Set([...keys, ...againstOf({ against })])]
+    questions.push({ where, outputIndex: outputs.length, against })
+    if (against != null && evidence.isSameRecord(against, subject)) problems.push(`${where}: "against" is ${against}, which is no other side than ${subject}. Name the record on the other side`)
+    else if (against != null && evidence.beliefOf(against) && !evidence.isCurrent(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
+    return { asked, ...adopt(where, asked, [question, reason]) }
+  }
+  // The rationale is about the whole Seed. A question gets it as its argument only if it cites everything named there.
+  const argumentOf = (reason: string, asked: Key[]) => {
+    const compared = evidence.keysIn(answer.rationale)
+    return compared.every(key => isAmong(key, [seed, ...asked, ...setAside])) ? named(answer.rationale, compared) : named(reason, asked)
+  }
+  for (const [index, { ask, evidence: keys, reason, ...stated }] of answer.inferences.entries()) {
+    const { reads, ...refs } = adopt(`inferences.${index}`, keys, [stated.claim, stated.scope, reason])
     const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
     const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
     const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state: BeliefState.Active, basis }, reads }) - 1
     if (!ask) continue
-    // The question shares the evidence of its inference. What only the comparison cites, such as the record that the
-    // Seed departs from, does not support the claim but is why the question arises, so then the question cites both.
-    const asked = [...keys, ...answer.evidence]
-    const { problems: _, reads: askedReads, ...askedRefs } = evidence.cite(asked, seed)
-    const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: named(answer.rationale, asked) } }
+    // The question shares the evidence of its inference. What it is set against, such as the rule that the Seed departs
+    // from, does not support the claim but is why the question arises, so then the question gets a basis with both.
+    const { asked, reads: askedReads, ...askedRefs } = adoptQuestion(`inferences.${index}.ask`, seed, keys, ask)
+    const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: argumentOf(ask.reason, asked) } }
     const intent = { target: { outputIndex }, delivery: deliver(ask.delivery), question: named(ask.question, asked), reason: named(ask.reason, asked) }
     outputs.push({ type: OutputType.Review, intent, ...file(ask.topics), ...own, reads: own ? askedReads : [] })
   }
-  for (const { about, evidence: keys, question, reason, delivery, topics } of answer.questions) {
+  for (const [index, { about, evidence: keys, ...item }] of answer.questions.entries()) {
     const target = evidence.refOf(about)
-    const { reads, ...refs } = cite("question evidence", isSkeptic ? [about, ...keys] : keys)
-    const { reads: opened } = cite("question about", [about])
+    // What a question is about is evidence of it, like what it is set against.
+    const { asked, reads, ...refs } = adoptQuestion(`questions.${index}`, about, [about, ...keys], item)
     if (!target) continue
-    const asked = [about, ...keys]
     outputs.push({
       type: OutputType.Review,
-      intent: { target: { ref: target }, question: named(question, asked), reason: named(reason, asked), delivery: deliver(delivery) },
-      ...file(topics),
-      basis: { ...refs, reason: named(answer.rationale, [...asked, ...answer.evidence]) },
-      reads: [...reads, ...opened.filter(read => !reads.includes(read))],
+      intent: { target: { ref: target }, question: named(item.question, asked), reason: named(item.reason, asked), delivery: deliver(item.delivery) },
+      ...file(item.topics),
+      basis: { ...refs, reason: argumentOf(item.reason, asked) },
+      reads,
     })
+  }
+  const judged = { results: [{ seed: ref, status: SeedStatus.Covered, outputs }] }
+  const showsBothSides = (outputIndex: number) => outputs[outputIndex] !== undefined && citesBothSides(judged, { resultIndex: 0, outputIndex })
+  // The contract asks a Skeptic for two facts in any case.
+  for (const { where, outputIndex, against } of questions) {
+    if (against === undefined && !isSkeptic && !showsBothSides(outputIndex)) problems.push(`${where}: "against" is missing. Name the record on the other side, or give null if the question is about the wording of one record alone`)
+  }
+  if (answer.comparison === Comparison.Different && questions.length > 0 && questions.every(({ against }) => against === null)) {
+    problems.push(`the comparison is "different", but no question says in "against" which record the Seed differs from. Name that record, or use "insufficient" if only the wording of one record is unclear`)
+  }
+  // What the comparison rests on reaches a reader only through an output that cites it.
+  const compared = [...answer.evidence.filter(key => evidence.cite([key], seed).problems.length === 0), ...evidence.keysIn(answer.rationale)]
+  const settling = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
+  const lost = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...settling, ...setAside]))
+  if (lost.length > 0) {
+    const where = outputs.length > 0 ? "no inference or question cites it" : `"evidence" does not cite it`
+    problems.push(`the comparison names ${lost.join(", ")}, but ${where}. Cite it where the result depends on it, or say in set_aside why it does not`)
   }
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
@@ -211,16 +264,24 @@ function toResult(
   // record really states a rule is the judgment of the model. Otherwise the result stands without an assessment.
   const complied = answer.rule && answer.rule !== seed && answer.evidence.includes(answer.rule) ? evidence.refOf(answer.rule) : undefined
   // The comparison is of the Seed, so code adds it to the evidence if the model did not cite it.
-  const compared = evidence.cite([seed, ...answer.evidence], seed)
+  const both = evidence.cite([seed, ...answer.evidence], seed)
   const isAligned =
     answer.comparison === Comparison.Consistent &&
     isSearched &&
     complied !== undefined &&
     evidence.isRule(complied) &&
-    adoptsComparison(ref, compared.premise_refs, evidence.isRule)
-  const { problems: _, reads, ...refs } = isAligned ? compared : bound
+    adoptsComparison(ref, both.premise_refs, evidence.isRule)
+  const { problems: _, reads, ...refs } = isAligned ? both : bound
+  // Each question gets its own class. It is about a difference if the Seed departs from a record, the question names
+  // another side and itself cites both.
+  const classified = (output: JudgmentOutput, outputIndex: number): JudgmentOutput => {
+    if (output.type !== OutputType.Review) return output
+    const isOneSided = questions.some(question => question.outputIndex === outputIndex && question.against === null)
+    const isDifference = answer.comparison === Comparison.Different && !isOneSided && showsBothSides(outputIndex)
+    return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
+  }
   const draft = (): unknown => {
-    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: classified(ref, outputs, answer.comparison) }
+    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: outputs.map(classified) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)
     if (answer.comparison === Comparison.Insufficient) return unresolved(ref, reason)
     // Nothing found is a finding only if something was searched.
@@ -232,7 +293,7 @@ function toResult(
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
-    return { result: null, dropped, ignoredTopics, problems: [...problems, ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
+    return { result: null, dropped, ignoredTopics, problems: [...new Set(problems), ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
   }
   const problem = findJudgmentProblem(
     { seeds: [ref], minWatermark: 0 },
@@ -240,18 +301,7 @@ function toResult(
     { actor, returned: evidence.returned },
   )
   // The contract names what the ledger already found, so its words add nothing then.
-  return { result: parsed.data, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : problems }
-}
-
-// Each question gets its own class. It is about a difference if the Seed departs from a record and the question itself
-// cites both sides.
-function classified(seed: BeliefRef, outputs: JudgmentOutput[], comparison: Comparison): JudgmentOutput[] {
-  const judgment = { results: [{ seed, status: SeedStatus.Covered, outputs }] }
-  return outputs.map((output, outputIndex) => {
-    if (output.type !== OutputType.Review) return output
-    const isDifference = comparison === Comparison.Different && citesBothSides(judgment, { resultIndex: 0, outputIndex })
-    return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
-  })
+  return { result: parsed.data, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : [...new Set(problems)] }
 }
 
 const settles = ({ comparison }: SeedAnswer) => comparison === Comparison.Consistent || comparison === Comparison.Explained
@@ -271,7 +321,7 @@ function findContradictions(answer: SeedAnswer, seed: Key): string[] {
     problems.push(`"different" needs an inference or a question; use another comparison if the difference does not matter`)
   }
   if (inferences.some(item => !besidesSeed(item.evidence))) problems.push("an inference must rest on more than the Seed itself")
-  if (questions.some(item => item.delivery === ReviewDelivery.Notify && !besidesSeed([item.about, ...item.evidence]))) {
+  if (questions.some(item => item.delivery === ReviewDelivery.Notify && !besidesSeed([item.about, ...againstOf(item), ...item.evidence]))) {
     problems.push("a notification must rest on more than the Seed itself")
   }
   return problems

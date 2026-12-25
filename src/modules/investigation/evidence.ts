@@ -173,12 +173,31 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return `"${start === claim ? claim : `${start.trimEnd()}…`}"`
   }
 
-  // Keys mean nothing after the run, so recorded text gets the claim or the source location in their place. Only a key
-  // that this statement cites is replaced, and none that a record uses as a word, such as a storage service "S3".
-  function withNames(text: string, cited: Key[]): string {
+  // What looks like a key but is a word of some record, such as a storage service "S3".
+  function wordsLikeKeys(): Set<string> {
     const words = [...beliefs.values()].flatMap(({ opened }) => (opened ? [opened.belief.subject, opened.belief.aspect, opened.belief.claim, opened.belief.scope] : []))
-    const used = new Set([...words, ...[...fragments.values()].map(({ text }) => text)].flatMap(shown => shown.match(/[SBF]\d+/g) ?? []))
-    return text.replace(KEY_WORD, key => (cited.includes(key) && !used.has(key) ? (nameOf(key) ?? key) : key))
+    return new Set([...words, ...[...fragments.values()].map(({ text }) => text)].flatMap(shown => shown.match(/[SBF]\d+/g) ?? []))
+  }
+
+  // Keys mean nothing after the run, so recorded text gets the claim or the source location in their place. Only a key
+  // that this statement cites is replaced, and none that a record uses as a word.
+  function withNames(text: string, cited: Key[]): string {
+    const words = wordsLikeKeys()
+    return text.replace(KEY_WORD, key => (cited.includes(key) && !words.has(key) ? (nameOf(key) ?? key) : key))
+  }
+
+  // The records that a text names by their keys.
+  function keysIn(text: string): Key[] {
+    const words = wordsLikeKeys()
+    return [...new Set(text.match(KEY_WORD) ?? [])].filter(key => (beliefs.has(key) || fragments.has(key)) && !words.has(key))
+  }
+
+  // Whether the first key names nothing beside the second: the same Belief, or only lines that this Belief itself cites.
+  function isSameRecord(key: Key, other: Key): boolean {
+    if (key === other) return true
+    const [ref, fragment, known] = [beliefs.get(key)?.ref, fragments.get(key), beliefs.get(other)]
+    if (ref) return ref.belief_id === known?.ref.belief_id
+    return fragment !== undefined && (known?.opened?.belief.basis.source_refs ?? []).some(cited => covers(cited, fragment.ref))
   }
 
   const several = seedKeys.length > 1
@@ -236,6 +255,8 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     openCitation,
     cite,
     withNames,
+    keysIn,
+    isSameRecord,
     keyOf,
     // Notes that a search for these Seeds returned the hit, and names it.
     retrieve(ref: BeliefRef, forSeeds: Key[]): Key {
