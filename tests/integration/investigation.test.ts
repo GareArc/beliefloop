@@ -177,7 +177,7 @@ test("two questions about existing Beliefs become candidates without a commit", 
     ]),
   )
   await investigate("manual-2", [seeds[0]])
-  expect((await candidatesOf("manual-2")).map(({ dependencies }) => dependencies)).toEqual([[seeds[0], rule], [seeds[0], rule]])
+  expect((await candidatesOf("manual-2")).map(({ dependencies }) => dependencies)).toEqual([[seeds[0], rule], [rule, seeds[0]]])
   expect((await app.core.snapshot()).watermark).toBe(before)
 })
 

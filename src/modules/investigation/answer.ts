@@ -43,7 +43,7 @@ const Question = {
     .string()
     .nullish()
     .describe(
-      "Key of the record on the other side of the question: the rule, requirement or decision that is departed from, the statement that is contradicted, or what depends on the change. It counts as evidence of this question. Null only if the question is about the wording of one record alone",
+      "Key of the record on the other side of the question: the rule, requirement or decision that is departed from, the statement that is contradicted, what depends on the change, or the variant that behaves differently. It counts as evidence of this question. Null only if the question is about the wording of one record alone",
     ),
   delivery: z.enum(ReviewDelivery),
   topics: TopicChoices,
@@ -107,10 +107,12 @@ export const Answer = answer(false)
 export const FiledAnswer = answer(true)
 export type Answer = z.infer<typeof Answer>
 
-// `dropped` names citations that could not be bound and that the decision does not need, and `ignoredTopics` suggested
-// Topics that could not be used.
+// `dropped` names citations that could not be bound and that the decision does not need, and records that only the
+// comparison names. `ignoredTopics` holds suggested Topics that could not be used.
 export type Settled = { result: SeedResult; answer: SeedAnswer; dropped: string[]; ignoredTopics: unknown[] }
-export type Rejected = { problems: string[]; entry: unknown; cited: Key[] }
+// `usable` is the result if its outputs are sound and only the comparison names a record that none of them cites. It stands
+// if the repair gives nothing better.
+export type Rejected = { problems: string[]; entry: unknown; cited: Key[]; usable: Settled | null }
 export type Checked = { settled: Map<Key, Settled>; rejected: Map<Key, Rejected>; ignored: unknown[] }
 
 const seedOf = (entry: unknown): unknown => (typeof entry === "object" && entry !== null && "seed" in entry ? entry.seed : null)
@@ -128,19 +130,21 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
     const [entry] = entries
     if (entries.length !== 1) {
       const problems = [entries.length === 0 ? "it has no result" : "it has more than one result"]
-      checked.rejected.set(seed, { problems, entry: entries, cited: [] })
+      checked.rejected.set(seed, { problems, entry: entries, cited: [], usable: null })
       continue
     }
     const parsed = SeedAnswer.safeParse(entry)
     if (!parsed.success) {
       const problems = parsed.error.issues.map(({ path, message }) => `${path.join(".") || "entry"}: ${message}`)
-      checked.rejected.set(seed, { problems, entry, cited: [] })
+      checked.rejected.set(seed, { problems, entry, cited: [], usable: null })
       continue
     }
     const answer = parsed.data
-    const { result, problems, dropped, ignoredTopics } = toResult(answer, seed, evidence, isSearched(seed), actor, topics)
-    if (result && problems.length === 0) checked.settled.set(seed, { result, answer, dropped, ignoredTopics })
-    else checked.rejected.set(seed, { problems, entry, cited: citedBy(answer) })
+    const { result, problems, unadopted, dropped, ignoredTopics } = toResult(answer, seed, evidence, isSearched(seed), actor, topics)
+    const usable = result && problems.length === 0 ? { result, answer, dropped: [...dropped, ...unadopted], ignoredTopics } : null
+    if (usable && unadopted.length === 0) checked.settled.set(seed, usable)
+    // What it only names in a text is opened for this Seed as well, so that the repair can cite it.
+    else checked.rejected.set(seed, { problems: [...problems, ...unadopted], entry, cited: [...new Set([...citedBy(answer), ...evidence.keysIn(JSON.stringify(answer))])], usable })
   }
   return checked
 }
@@ -168,7 +172,7 @@ function toResult(
   isSearched: boolean,
   actor: ActorKind,
   shelf: TopicShelf | null,
-): { result: SeedResult | null; problems: string[]; dropped: string[]; ignoredTopics: unknown[] } {
+): { result: SeedResult | null; problems: string[]; unadopted: string[]; dropped: string[]; ignoredTopics: unknown[] } {
   const ref = evidence.refOf(seed)!
   const problems = findContradictions(answer, seed)
   const cite = (where: string, keys: Key[]) => {
@@ -250,10 +254,8 @@ function toResult(
   const compared = [...answer.evidence.filter(key => evidence.cite([key], seed).problems.length === 0), ...evidence.keysIn(answer.rationale)]
   const settling = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
   const lost = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...settling, ...setAside]))
-  if (lost.length > 0) {
-    const where = outputs.length > 0 ? "no inference or question cites it" : `"evidence" does not cite it`
-    problems.push(`the comparison names ${lost.join(", ")}, but ${where}. Cite it where the result depends on it, or say in set_aside why it does not`)
-  }
+  const missing = outputs.length > 0 ? "no inference or question cites it" : `"evidence" does not cite it`
+  const unadopted = lost.map(key => `the comparison names ${key}, but ${missing}. Cite it where the result depends on it, or say in set_aside why it does not`)
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
   const bound = evidence.cite(answer.evidence, seed)
@@ -293,7 +295,7 @@ function toResult(
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
-    return { result: null, dropped, ignoredTopics, problems: [...new Set(problems), ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
+    return { result: null, unadopted, dropped, ignoredTopics, problems: [...new Set(problems), ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
   }
   const problem = findJudgmentProblem(
     { seeds: [ref], minWatermark: 0 },
@@ -301,7 +303,7 @@ function toResult(
     { actor, returned: evidence.returned },
   )
   // The contract names what the ledger already found, so its words add nothing then.
-  return { result: parsed.data, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : [...new Set(problems)] }
+  return { result: parsed.data, unadopted, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : [...new Set(problems)] }
 }
 
 const settles = ({ comparison }: SeedAnswer) => comparison === Comparison.Consistent || comparison === Comparison.Explained

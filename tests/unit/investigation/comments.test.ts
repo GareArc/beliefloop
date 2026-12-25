@@ -81,6 +81,14 @@ describe("a comment of a discussion", () => {
     expect(citedSources(run)).toEqual([{ source_id: "S-resolution", locator: LAST }])
   })
 
+  test("is no other side of a question", async () => {
+    const question = (overrides: object) => ({ about: "S1", ...ask(), evidence: ["S1"], ...overrides })
+    const against = answering(messages => [seedAnswer("S1", { comparison: "different", rationale: "A comment says otherwise", questions: [question({ against: keyOf(messages, COMMENT) })] })])
+    const run = await harness.investigate([scanner], [plan(), calling(["search", { seeds: ["S1"], input: { text: "Web editor attachment" } }]), reads(), against, against])
+    expect(run.requests.at(-1)!.messages[0]!.content).toContain("holds comments that nobody confirmed")
+    expect(run.results).toMatchObject([{ status: "unresolved", outputs: [] }])
+  })
+
   test("leaves the Seed open if the repair cites it again", async () => {
     const citing = concludes(messages => [keyOf(messages, COMMENT)])
     const run = await harness.investigate([answer], [plan(), reads(), citing, citing])

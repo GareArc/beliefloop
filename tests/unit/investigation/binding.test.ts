@@ -1,0 +1,217 @@
+// SIMULATED model: the tests write its answers. They check that what a question depends on is bound to this very question,
+// with the exact revision and the read behind it, and what happens to an answer that leaves it out.
+import { beforeEach, describe, expect, test } from "bun:test"
+import { ActorKind, type BeliefRef, evidenceOf, type ModelMessage, MutationStatus, MutationType } from "../../../contracts"
+import { OUTCOME } from "../../../src/modules/investigation"
+import { Answer } from "../../../src/modules/investigation/answer"
+import { as } from "../../contract/examples"
+import { admitLines, answering, ask, calling, inference, investigationHarness, keyOf, plan, recordsIn, refs, seedAnswer } from "../../investigation-harness"
+
+const RULE = "Parcels above 30 kg need two couriers"
+const LOCKERS = "Parcels in lockers may weigh at most 20 kg"
+const CHANGE = "The tour planner assigns one courier to parcels of 40 kg"
+
+let harness: ReturnType<typeof investigationHarness>
+let rule: BeliefRef
+let lockers: BeliefRef
+let change: BeliefRef
+let other: BeliefRef
+beforeEach(async () => {
+  harness = investigationHarness()
+  // One operation each, so that a rule can be retired without the others.
+  ;[rule] = (await admitLines(harness.core, "couriers", [{ claim: RULE, kind: "asserted" }])) as [BeliefRef]
+  ;[lockers] = (await admitLines(harness.core, "lockers", [{ claim: LOCKERS, kind: "asserted" }])) as [BeliefRef]
+  ;[change] = (await admitLines(harness.core, "planner", [{ claim: CHANGE }])) as [BeliefRef]
+  ;[other] = (await admitLines(harness.core, "invoices", [{ claim: "Invoices are printed in blue" }])) as [BeliefRef]
+})
+
+type Run = Awaited<ReturnType<typeof harness.investigate>>
+type Keys = { rule: string; lockers: string }
+const keysIn = (messages: ModelMessage[]): Keys => ({ rule: keyOf(messages, RULE), lockers: keyOf(messages, LOCKERS) })
+const different = (overrides: object) => seedAnswer("S1", { comparison: "different", rationale: "One courier is fewer than the rule asks for", ...overrides })
+const question = (overrides: object = {}) => ({ about: "S1", ...ask({ question: "Is one courier intended?", reason: "The rule asks for two" }), evidence: ["S1"], ...overrides })
+// One answer after another. The last one is the repair, if there is more than one.
+const judge = (...results: ((keys: Keys) => object)[]) => harness.investigate([change], [plan(), ...results.map(write => answering(messages => [write(keysIn(messages))]))])
+const outcomeOf = (run: Run) => run.calls.find(({ operation }) => operation === OUTCOME)!
+const problemsOf = (run: Run): string => (outcomeOf(run).input.repaired?.S1 ?? []).join("; ")
+const basisOf = (run: Run, outputIndex = 0) => evidenceOf(run.record, { resultIndex: 0, outputIndex })
+// The Beliefs that the reads of one output opened, from the recorded calls.
+const readBy = (run: Run, outputIndex = 0) =>
+  basisOf(run, outputIndex).reads.map(({ sequence }) => (run.events[sequence]!.data as any).output.value.belief).map(({ id, revision }) => ({ belief_id: id, revision }))
+
+const bound = ({ rule }: Keys) => different({ questions: [question({ against: rule })] })
+
+describe("a question about an existing Belief", () => {
+  test("adopts what it is about and the rule that it is set against, each with its own read, and nothing else", async () => {
+    const run = await judge(bound)
+    expect(problemsOf(run)).toBe("")
+    expect(run.results).toMatchObject([{ outputs: [{ classification: "difference", intent: { target: { ref: change } } }] }])
+    expect(basisOf(run).basis).toMatchObject({ premise_refs: [change, rule], source_refs: [] })
+    expect(readBy(run)).toEqual([change, rule])
+    // The other rule was opened too. That adopts nothing.
+    expect(outcomeOf(run).output.seeds[0].evidence).toContainEqual({ key: expect.any(String), belief: lockers, use: "omitted", why: null })
+  })
+
+  test("is sent back if only the comparison cites the rule, and the repair binds it", async () => {
+    const run = await judge(({ rule }) => different({ evidence: ["S1", rule], questions: [question()] }), bound)
+    expect(problemsOf(run)).toContain('"against" is missing')
+    expect(problemsOf(run)).toMatch(/the comparison names B\d+, but no inference or question cites it/)
+    expect(run.requests.map(({ purpose }) => purpose)).toEqual(["planning", "judgment", "repair"])
+    expect(refs(basisOf(run).basis.premise_refs)).toEqual(refs([change, rule]))
+  })
+
+  test("is not recorded if the repair does not bind it either, and nothing is adopted for it", async () => {
+    const unbound = ({ rule }: Keys) => different({ evidence: ["S1", rule], questions: [question()] })
+    const run = await judge(unbound, unbound)
+    expect(run.results).toMatchObject([{ status: "unresolved", reason: expect.stringContaining('"against" is missing'), outputs: [] }])
+    expect(outcomeOf(run).output.seeds[0].evidence.map(({ use }: { use: string }) => use)).not.toContain("adopted")
+  })
+
+  test("may name no record that it does not cite", async () => {
+    const run = await judge(({ rule, lockers }) => different({ questions: [question({ against: rule, reason: `${rule} asks for two, and ${lockers} for less weight` })] }), bound)
+    expect(problemsOf(run)).toMatch(/questions\.0 names B\d+ without citing it/)
+    expect(run.results).toMatchObject([{ status: "covered" }])
+  })
+
+  test("that has no other side contradicts a difference, and may still ask about the wording of one record", async () => {
+    const alone = question({ against: null })
+    const run = await judge(() => different({ questions: [alone] }), () => seedAnswer("S1", { comparison: "insufficient", questions: [alone] }))
+    expect(problemsOf(run)).toContain('no question says in "against"')
+    expect(run.results).toMatchObject([{ outputs: [{ classification: "open_question", basis: { premise_refs: [change] } }] }])
+  })
+
+  // A LIMIT, not a wish. Code sees keys. That these words speak of a rule is up to the model, and the instructions ask for it.
+  test("that describes a rule in words and denies another side is accepted if no key gives it away", async () => {
+    const run = await judge(() => seedAnswer("S1", { comparison: "insufficient", questions: [question({ against: null, reason: "The courier rule asks for two" })] }))
+    expect(problemsOf(run)).toBe("")
+    expect(basisOf(run).basis.premise_refs).toEqual([change])
+  })
+})
+
+describe("what a question is set against", () => {
+  test.each<[string, (keys: Keys) => string, string]>([
+    ["a key nobody assigned", () => "B99", "B99 is no evidence you were shown"],
+    ["a source instead of a fragment", () => "D1", "D1 is a source"],
+    ["an exact ID", () => refs([rule])[0]!, "is no evidence you were shown"],
+    ["what it is about", () => "S1", "is no other side than S1"],
+  ])("cannot be %s", async (_, against, problem) => {
+    const bad = (keys: Keys) => different({ questions: [question({ against: against(keys) })] })
+    const run = await judge(bad, bad)
+    expect(problemsOf(run)).toContain(problem)
+    expect(run.results).toMatchObject([{ status: "unresolved", outputs: [] }])
+  })
+
+  test("cannot be the very lines that the record in question cites", async () => {
+    const ownLines = answering(messages => [different({ questions: [question({ against: recordsIn(messages).find(({ text }) => text?.includes(CHANGE))!.key })] })])
+    const reads = calling(...["D1", "D2", "D3"].map((source): [string, object] => ["read_source", { seeds: ["S1"], input: { source, lines: "L1" } }]))
+    const run = await harness.investigate([change], [plan(), reads, ownLines, ownLines])
+    expect(problemsOf(run)).toContain("is no other side than S1")
+    expect(run.results).toMatchObject([{ status: "unresolved" }])
+  })
+
+  // An index that lags still names the revision from before the retirement.
+  test("cannot be a record that is no longer held", async () => {
+    const { watermark } = await harness.core.snapshot()
+    const retire = { type: MutationType.Retire, target: rule, reason: "The rule was dropped" }
+    const retired = await harness.core.commit({ operation_id: "op-drop", ...as(ActorKind.Dream), causes: [], mutations: [retire] }, as(ActorKind.Dream))
+    expect(retired.status).toBe(MutationStatus.Committed)
+    harness.simulated.holdAt(watermark)
+    const run = await judge(bound, bound)
+    expect(problemsOf(run)).toContain("is no longer held")
+    expect(run.results).toMatchObject([{ status: "unresolved", outputs: [] }])
+  })
+
+  test("needs a read for this Seed, which the repair makes", async () => {
+    // The rule was found for the change alone. The second Seed names it without having opened it.
+    const asks = answering(messages => [seedAnswer("S1"), { ...different({ questions: [question({ about: "S2", evidence: ["S2"], against: keyOf(messages, RULE) })] }), seed: "S2" }])
+    const repaired = answering(messages => [{ ...different({ questions: [question({ about: "S2", evidence: ["S2"], against: keyOf(messages, RULE) })] }), seed: "S2" }])
+    const run = await harness.investigate([change, other], [plan(), asks, repaired])
+    expect(outcomeOf(run).input.repaired.S2.join()).toContain("was not opened for S2")
+    const { basis, reads } = evidenceOf(run.record, { resultIndex: 1, outputIndex: 0 })
+    expect(basis.premise_refs).toEqual([other, rule])
+    expect(reads.at(-1)!.sequence).toBeGreaterThan(run.events.findIndex(({ data }) => (data as any).input?.origin === "repair"))
+  })
+})
+
+describe("several outputs of one Seed", () => {
+  test("each adopt their own premises, and none gets an argument about records that it does not cite", async () => {
+    const run = await judge(({ rule, lockers }) =>
+      different({
+        rationale: `S1 departs from ${rule} and touches ${lockers}`,
+        evidence: ["S1", rule, lockers],
+        questions: [question({ against: rule }), question({ question: "Does the planner send such parcels to lockers?", reason: "Lockers hold less", against: lockers })],
+      }),
+    )
+    expect(problemsOf(run)).toBe("")
+    expect([0, 1].map(index => basisOf(run, index).basis)).toMatchObject([
+      { premise_refs: [change, rule], reason: "The rule asks for two" },
+      { premise_refs: [change, lockers], reason: "Lockers hold less" },
+    ])
+    expect([0, 1].map(index => readBy(run, index))).toEqual([[change, rule], [change, lockers]])
+  })
+
+  test("a question about a new inference adopts its other side, and neither the inference nor its neighbor does", async () => {
+    const run = await judge(({ rule, lockers }) =>
+      different({
+        evidence: ["S1", rule, lockers],
+        inferences: [
+          inference(["S1", lockers], { claim: "Parcels of 40 kg never go to lockers" }),
+          inference(["S1", lockers], { claim: "The planner looks at no weight", ask: ask({ against: rule }) }),
+        ],
+      }),
+    )
+    expect(problemsOf(run)).toBe("")
+    expect([0, 1, 2].map(index => basisOf(run, index).basis.premise_refs)).toEqual([[change, lockers], [change, lockers], [change, lockers, rule]])
+    expect(run.results[0]!.outputs[2]).toMatchObject({ classification: "difference", intent: { target: { outputIndex: 1 } } })
+  })
+
+  // An unresolved result can hold no outputs, and a covered one could not say that a question is missing.
+  test("one that stays unbound after the repair leaves the whole Seed open, and other Seeds as they were", async () => {
+    const mixed = answering(messages => [different({ questions: [question({ against: keyOf(messages, RULE) }), question({ against: "B99" })] }), seedAnswer("S2")])
+    const run = await harness.investigate([change, other], [plan(), mixed, mixed])
+    expect(run.results).toMatchObject([{ status: "unresolved", reason: expect.stringContaining("questions.1: B99 is no evidence"), outputs: [] }, { status: "covered" }])
+  })
+
+  test("the repair can drop the unbound one and keep the other as it was", async () => {
+    const run = await judge(({ rule }) => different({ questions: [question({ against: rule }), question({ against: "B99" })] }), bound)
+    expect(run.results[0]!.outputs).toHaveLength(1)
+    expect(problemsOf(run)).toContain("questions.1: B99")
+  })
+})
+
+describe("a record that only the comparison names", () => {
+  const extra = ({ rule, lockers }: Keys) => different({ evidence: ["S1", rule, lockers], questions: [question({ against: rule })] })
+  const droppedIn = (run: Run) => outcomeOf(run).output.seeds[0].dropped
+
+  test("is asked about once, and then the sound question stands with the gap in the trace", async () => {
+    const run = await judge(extra, extra)
+    expect(run.requests).toHaveLength(3)
+    expect(basisOf(run).basis.premise_refs).toEqual([change, rule])
+    expect(droppedIn(run)).toEqual([expect.stringMatching(/^the comparison names B\d+, but no inference or question cites it/)])
+  })
+
+  test("costs nothing if set_aside says why it does not count", async () => {
+    const run = await judge(keys => ({ ...extra(keys), set_aside: [{ key: keys.lockers, why: "No locker is involved" }] }))
+    expect(problemsOf(run)).toBe("")
+    expect(droppedIn(run)).toEqual([])
+  })
+
+  test("does not lose the sound question if the repair is worse", async () => {
+    const run = await judge(extra, () => different({ questions: [question({ against: "B99" })] }))
+    expect(run.results).toMatchObject([{ status: "covered", outputs: [{ basis: { premise_refs: [change, rule] } }] }])
+    const spent = await harness.investigate([change], [plan(), answering(messages => [extra(keysIn(messages))])], { budget: { maxModelCalls: 2 } })
+    expect(spent.results).toMatchObject([{ status: "covered", outputs: [{ basis: { premise_refs: [change, rule] } }] }])
+  })
+
+  test("is noticed in an explanation without outputs as well", async () => {
+    const explained = (fields: object) => ({ rule, lockers }: Keys) => seedAnswer("S1", { comparison: "explained", rationale: `${rule} covers it, like ${lockers}`, evidence: [rule], ...fields })
+    const run = await judge(explained({}), ({ rule, lockers }) => explained({ evidence: [rule, lockers] })({ rule, lockers }))
+    expect(problemsOf(run)).toMatch(/the comparison names B\d+, but "evidence" does not cite it/)
+    expect(run.results).toMatchObject([{ basis: { premise_refs: [rule, lockers] } }])
+  })
+})
+
+test("the model is shown that every question has to say it, if only by null", () => {
+  const question = (Answer.toJSONSchema({ io: "input" }) as any).properties.results.items.properties.questions.items
+  expect(question.required).toContain("against")
+})
