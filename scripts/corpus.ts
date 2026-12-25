@@ -2,20 +2,24 @@
 // whole path. Read evals/corpus/README.md first: it says how the inputs were chosen and what differs from GitHub.
 //
 //   bun scripts/corpus.ts select
-//   bun scripts/corpus.ts intake --run <name> [--limit <n>]
+//   bun scripts/corpus.ts intake --run <name> [--limit <n>]          The document and the <n> oldest pull requests
+//   bun scripts/corpus.ts investigate --run <name> --seeds <n> [--investigator-only]
+//   bun scripts/corpus.ts answer --run <name> --answers <file>       Simulated people resolve published Tickets
 //   bun scripts/corpus.ts report --run <name> --out <dir>
 //   bun scripts/corpus.ts drop --run <name>
 //
 // `--clone` names the clone of the repository. Each run has a database of its own, `beliefloop_corpus_<name>`, which
-// stays until `drop`. `intake` is paid. It exits with 2, without a call, if the key of the profile is not set.
+// stays until `drop`, so the steps can be repeated: a second `intake` with a higher limit admits only what is new.
+// `intake`, `investigate` and `answer` are paid. They exit with 2, without a call, if the key of the profile is not set.
+// `--seeds` bounds the cost: so many Seeds may start in one day, each once per role. What it holds back is reported.
 import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import { type Application, compose, DEFAULT_SETTINGS } from "../src/composition"
+import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../src/composition"
 import { logToConsole } from "../src/shared/log"
 import { createGitReader, git, readSquash, type SquashCommit, squashCommits } from "./git-reader"
-import { configOf, createOwn, dropOwn } from "./own-database"
+import { configOf, createOwn, dropOwn, existsOwn } from "./own-database"
 import { createRunReport } from "./run-report"
 
 const PENDING = 2
@@ -52,6 +56,9 @@ const { values, positionals } = parseArgs({
     run: { type: "string" },
     out: { type: "string" },
     limit: { type: "string" },
+    seeds: { type: "string", default: "0" },
+    "investigator-only": { type: "boolean", default: false },
+    answers: { type: "string" },
   },
 })
 const { clone } = values
@@ -88,19 +95,26 @@ const databaseOf = () => {
   return `beliefloop_corpus_${values.run}`
 }
 
-async function open(selection: Selection) {
-  const limit = values.limit === undefined ? selection.pullRequests.length : Number(values.limit)
-  // The oldest first, so that a small run and the first part of a whole one read the same pull requests.
-  const selected = selection.pullRequests.toReversed().slice(0, limit)
-  return compose(configOf(databaseOf()), {
-    log: logToConsole,
-    settings: DEFAULT_SETTINGS,
-    github: createGitReader(clone, REPOSITORY, selected),
-  })
+const DAY_MS = 24 * 60 * 60_000
+// A question waits this long in real time. No clock is moved.
+const QUIET_MS = 2 * 60_000
+const seedLimit = Number(values.seeds)
+const settings: Settings = {
+  ...DEFAULT_SETTINGS,
+  // Inferences get a third, so that they do not take the place of the pull requests.
+  allowance: { periodMs: DAY_MS, seeds: seedLimit, internalSeeds: Math.floor(seedLimit / 3) },
+  skepticDiscovery: !values["investigator-only"],
+  candidates: { ...DEFAULT_SETTINGS.candidates, quietMs: QUIET_MS },
 }
 
-async function intake() {
-  await createOwn(databaseOf())
+async function open(selection: Selection) {
+  const limit = values.limit === undefined ? selection.pullRequests.length : Number(values.limit)
+  const selected = selection.pullRequests.toReversed().slice(0, limit)
+  return compose(configOf(databaseOf()), { log: logToConsole, settings, github: createGitReader(clone, REPOSITORY, selected) })
+}
+
+// Runs one paid step and logs how long it took.
+async function paid(step: string, run: (app: Application) => Promise<object>) {
   const app = await open(await readSelection())
   try {
     if (app.models.missingSecrets.length > 0) {
@@ -109,17 +123,49 @@ async function intake() {
       return
     }
     const started = Date.now()
-    const content = await git(clone, ["show", `${BACKGROUND.commit}:${BACKGROUND.path}`])
-    await app.sources.addDocument({ name: BACKGROUND.path, content, guidance: true })
-    await app.sources.addRepository(REPOSITORY)
-    await app.sources.backfill(REPOSITORY, { since: new Date(RULE.since) })
-    const drained = await app.sources.drain()
-    logToConsole("corpus_intake_ended", { ...drained, seconds: Math.round((Date.now() - started) / 1000) })
-    if (drained.failed + drained.pending > 0) process.exitCode = 1
+    const result = await run(app)
+    logToConsole("corpus_step_ended", { step, ...result, seconds: Math.round((Date.now() - started) / 1000) })
   } finally {
     await app.close()
   }
 }
+
+async function intake() {
+  if (!(await existsOwn(databaseOf()))) await createOwn(databaseOf())
+  await paid("intake", async ({ sources }) => {
+    const content = await git(clone, ["show", `${BACKGROUND.commit}:${BACKGROUND.path}`])
+    await sources.addDocument({ name: BACKGROUND.path, content, guidance: true })
+    await sources.addRepository(REPOSITORY)
+    await sources.backfill(REPOSITORY, { since: new Date(RULE.since) })
+    return sources.drain()
+  })
+}
+
+const investigate = () =>
+  paid("investigate", async ({ investigations: { runtime } }) => {
+    if (seedLimit < 1) throw new Error("--seeds <n> is required")
+    for (;;) {
+      const drained = await runtime.drain()
+      if (drained.halted || drained.waitingCandidates === 0) return drained
+      await Bun.sleep(QUIET_MS)
+    }
+  })
+
+// SIMULATED. Each answer names the Ticket, says who speaks and what is concluded.
+type Answer = { ticketId: string; comments: { personId: string; text: string }[]; resolver: string; conclusion: string }
+
+const answer = () =>
+  paid("answer", async ({ interaction }) => {
+    if (!values.answers) throw new Error("--answers <file> is required")
+    const answers = (await Bun.file(values.answers).json()) as Answer[]
+    const statuses = []
+    for (const { ticketId, comments, resolver, conclusion } of answers) {
+      for (const comment of comments) await interaction.comment(ticketId, comment)
+      const { status } = await interaction.resolve(ticketId, { personId: resolver, conclusion })
+      statuses.push({ ticketId, status })
+    }
+    return { statuses, processed: await interaction.processResolutions() }
+  })
 
 async function intakeReport(app: Application) {
   const documents = (await app.sources.documents()).flatMap(({ versions }) => versions)
@@ -150,7 +196,7 @@ async function report() {
   }
 }
 
-const COMMANDS: Record<string, () => Promise<void>> = { select, intake, report, drop: () => dropOwn(databaseOf()) }
+const COMMANDS: Record<string, () => Promise<void>> = { select, intake, investigate, answer, report, drop: () => dropOwn(databaseOf()) }
 const command = COMMANDS[positionals[0] ?? ""]
 if (!command) throw new Error(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
 await command()
