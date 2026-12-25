@@ -112,6 +112,14 @@ describe("publication", () => {
     expect(await interaction.citing([change, importing])).toEqual([ticket.id])
     expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
     for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.citing(refs)).toEqual([])
+
+    // The open ones for the final review: what shares the most comes first, up to the limit, and a resolution ends it.
+    expect(await interaction.findOpen([limit, change], 5)).toEqual([ticket, onTheBoard])
+    expect(await interaction.findOpen([limit, change], 1)).toEqual([ticket])
+    for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.findOpen(refs, 5)).toEqual([])
+    await interaction.resolve(ticket.id, { personId: "ana", conclusion: "The higher limit is intended." })
+    expect(await interaction.findOpen([limit, change], 5)).toEqual([onTheBoard])
+    expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
   })
 
   test("binds the Tag IDs that the composition supplies, and none twice", async () => {

@@ -14,12 +14,14 @@ import {
   OperationError,
   OperationErrorCode,
   SourceRef,
+  type Ticket,
   ticketContent,
   TraceEventName,
 } from "../../../contracts"
 import { createCandidateReviewer, REVIEW } from "../../../src/modules/investigation"
 import { as, draft } from "../../contract/examples"
 import { simulatedExecution } from "../../doubles/execution"
+import type { ScriptedStep } from "../../doubles/model"
 import { admitLines, answering, ask, calling, inference, investigationHarness, keyOf, plan, recordsIn, seedAnswer } from "../../investigation-harness"
 
 const RULE = "Export files are deleted after 30 days"
@@ -175,6 +177,70 @@ describe("counterevidence outside the premises", () => {
   test("cannot be an inference that nobody confirmed", async () => {
     const run = await harness.review(input, [plan(), says("explained", messages => [keyOf(messages, CONCLUSION)]), says("explained", messages => [keyOf(messages, CONCLUSION)])])
     expect(run.result.disposition).toMatchObject({ decision: "recheck", reason: expect.stringContaining("no usable answer") })
+  })
+})
+
+describe("a question that an open Ticket may already ask", () => {
+  const ticket = (id: string, question: string): Ticket => ({
+    id,
+    candidate: { operationId: `op-${id}`, output: { resultIndex: 0, outputIndex: 0 } },
+    proposer: as(ActorKind.Skeptic).actor,
+    target: job,
+    question,
+    reason: "The rule names a shorter period",
+    classification: "difference",
+    delivery: "board",
+    basis: { source_refs: [], premise_refs: [job, rule], reason: "60 days against 30" },
+    reads: [],
+    approval: { runId: `run-${id}`, sequence: 1 },
+    tags: [],
+    publishedAt: "2026-01-01T00:00:00.000Z",
+  })
+  const related = () => [ticket("ticket-disk", "Is there enough space for 60 days?"), ticket("ticket-period", "Was the period of 60 days approved?")]
+  const compares = (overrides: object = {}) => ({
+    output: { asks: "Whether 60 days are meant", closest: "T2", left_open: null, verdict: "repeated", why: "Both ask whether 60 days are meant.", ...overrides },
+  })
+  const comparedIn = (run: Awaited<ReturnType<typeof harness.review>>) => outcomeOf(run).input.compared
+
+  test("is suppressed as its repetition, before any search, and names it", async () => {
+    const run = await harness.review({ ...input, related: related() }, [compares()])
+    expect(run.requests).toHaveLength(1)
+    const prompt = run.requests[0]!.messages[0]!.content
+    expect(prompt).toContain("Is there enough space for 60 days?")
+    expect(prompt).toContain("Is the longer period intended?")
+    // Neither the model nor the reason needs an ID, but the record does.
+    expect(prompt).not.toContain("ticket-period")
+    expect(run.result.disposition).toMatchObject({
+      decision: "suppress",
+      repeats: "ticket-period",
+      basis: { premise_refs: [job, rule, conclusion], reason: `The open Ticket ticket-period already asks this: "Was the period of 60 days approved?" Both ask whether 60 days are meant.` },
+    })
+    expect(outcomeOf(run)).toMatchObject({ input: { compared: { tickets: ["ticket-disk", "ticket-period"], repeats: "ticket-period", skipped: null } }, output: { verdict: "repeated" } })
+  })
+
+  test.each<[string, ScriptedStep, object]>([
+    ["the model finds it distinct", compares({ verdict: "distinct", left_open: "Who has to change the rule" }), { closest: "ticket-period", leftOpen: "Who has to change the rule" }],
+    ["something stays open, whatever the verdict says", compares({ left_open: "Who has to change the rule" }), { closest: "ticket-period" }],
+    ["the model names no Ticket that it was given", compares({ closest: "T9" }), { closest: null }],
+    ["the model names none", compares({ closest: null }), { closest: null }],
+    ["the answer cannot be used", { error: OperationErrorCode.MalformedOutput }, { skipped: "malformed_output" }],
+    ["the model refuses", { error: OperationErrorCode.Refused }, { skipped: "refused" }],
+  ])("is checked like any other if %s", async (_, step, compared) => {
+    const run = await harness.review({ ...input, related: related() }, [step, plan(), says("stands")])
+    expect(run.result.disposition.decision).toBe("approve")
+    expect(run.result.disposition).not.toHaveProperty("repeats")
+    expect(comparedIn(run)).toMatchObject({ repeats: null, ...compared })
+  })
+
+  test("costs no comparison if no related Ticket is open", async () => {
+    const run = await harness.review({ ...input, related: [] }, [plan(), says("stands")])
+    expect(comparedIn(run)).toMatchObject({ tickets: [], repeats: null })
+  })
+
+  test("is tried again after an outage of the comparison", async () => {
+    const failed = await harness.review({ ...input, related: related() }, [{ error: OperationErrorCode.Unavailable }]).catch(error => error)
+    expect(failed).toMatchObject({ code: OperationErrorCode.Unavailable })
+    expect(named(failed, TraceEventName.DispositionRecorded)).toEqual([])
   })
 })
 
