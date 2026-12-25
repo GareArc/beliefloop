@@ -9,7 +9,10 @@ const OUTPUT_TOKENS = 6_000
 const RepeatAnswer = z.object({
   asks: Text.describe("What the new question wants to have settled, in one sentence"),
   closest: z.string().nullable().describe("Key of the open question that comes closest, or null if none asks anything similar"),
-  left_open: Text.nullable().describe("What the new question itself asks, a full answer to that open question would leave unanswered and somebody needs to know. Null if nothing"),
+  // Asked before what is left, so that the new question is held against a complete answer and not against the words of
+  // the open one. Compared with words alone, nearly every question leaves some shade open.
+  full_answer: Text.nullable().describe("What a complete answer to that open question covers, with its reason and what has to be corrected because of it. One or two sentences. Null if there is no such question"),
+  left_open: Text.nullable().describe("The fact, decision, investigation or correction of its own that the new question needs and that is still missing once that full answer is given. Null if only a shade, a detail or a consequence of that answer is left"),
   verdict: z.enum(["repeated", "distinct"]),
   why: Text.describe("One sentence"),
 })

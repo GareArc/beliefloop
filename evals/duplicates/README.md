@@ -139,3 +139,21 @@ The local embedding model made 475 and 342 calls and reports no tokens. All four
 **Two runs are two observations.** They differ from each other more than the averages do.
 
 **One reader.** The questions of both runs were read in random order without run, state or review, and the reading was committed before the states were opened. Nobody else read them, so there is no second opinion this time. The reader also wrote the earlier first assessment. [runs/](runs) holds every question with its state and evidence, [readings-pr80.json](readings-pr80.json) the reading.
+
+# Replay of the comparison alone
+
+**Why.** 17 of the 18 repeats above passed because the comparison was asked what the open Ticket leaves open, and nearly always found a nuance. It now first says what a complete answer to that Ticket covers, and then which fact, decision, investigation or correction of its own the new question still needs.
+
+**What was run.** 70 of the 73 questions had related open Tickets. The real model compared each of them again with exactly these Tickets, before and after the change. This is no full run: the order, the evidence check and the proposals are those of the recorded runs. The reading decides what repeats. **Development material**: these questions caused the change.
+
+| | Before | **After** |
+|---|---|---|
+| Repeats held back, of 62 | 45 | **54** |
+| Of the 17 that were published after a comparison | 2 | **12** |
+| Questions with a matter of their own held back, of 6 | 0 | **0** |
+
+- **Still let through**: pr80-1-12, 16, 24, 28, 38 and 40, pr80-2-09 and 18. 38, 40 and 18 were held back before. pr80-2-09 asks two matters that two Tickets share between them, and one Ticket alone does not answer it.
+- **Each of the 15 questions that the comparison held back now and not in the recorded runs was read against its Ticket.** No independent finding would be lost. The closest call is pr80-2-07: it asks whether the scanner can take 50 MB, and its Ticket whether the scanner was adapted for more than 20 MB.
+- **One sentence more was tried and dropped.** It told the model that an answer includes what a check found, who decided and what that means for an earlier rule. It held back 56 and 55 of 62 in two replays. Then each question was compared with only those Tickets of its run that ask about other matters. Five of 73 were held back wrongly, four of them by pr80-1-12, which also asks whether something is intended, and one by pr80-2-07. The full answer had grown to include the decision about the limit. **This harder check was not repeated for the present wording**, so the same fault may remain in it to some degree.
+
+[comparisons.json](comparisons.json) holds the 70 answers with the present wording.
