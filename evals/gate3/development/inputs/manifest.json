@@ -1,0 +1,46 @@
+[
+  {
+    "id": "D-01",
+    "file": "D-01.txt",
+    "media_type": "text/markdown",
+    "captured_at": "2026-03-01T09:00:00.000Z",
+    "origin": {
+      "location": "docs/upload-rules.md",
+      "version": "1"
+    },
+    "coverage": "The whole document."
+  },
+  {
+    "id": "D-02",
+    "file": "D-02.txt",
+    "media_type": "text/x-diff",
+    "captured_at": "2026-03-02T09:00:00.000Z",
+    "origin": {
+      "location": "example/harbor/pull/41",
+      "version": "a41f"
+    },
+    "coverage": "The complete diff of one changed file."
+  },
+  {
+    "id": "D-03",
+    "file": "D-03.txt",
+    "media_type": "text/x-diff",
+    "captured_at": "2026-03-05T09:00:00.000Z",
+    "origin": {
+      "location": "example/harbor/pull/46",
+      "version": "f46f"
+    },
+    "coverage": "The complete diff of one changed file."
+  },
+  {
+    "id": "D-04",
+    "file": "D-04.txt",
+    "media_type": "text/x-diff",
+    "captured_at": "2026-03-03T11:00:00.000Z",
+    "origin": {
+      "location": "example/harbor/pull/45",
+      "version": "e45f"
+    },
+    "coverage": "The complete diff of one changed file."
+  }
+]

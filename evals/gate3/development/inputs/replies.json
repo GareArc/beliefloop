@@ -1,0 +1,5 @@
+{
+  "both-raised": "Attachments from the web editor and from the mobile app may have up to 50 MB.",
+  "both-kept": "Attachments from the web editor and from the mobile app may have up to 20 MB.",
+  "web-only": "Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream."
+}

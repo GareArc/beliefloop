@@ -1,0 +1,4 @@
+# Upload rules
+Attachments sent from the web editor are limited to 20 MB.
+Attachments sent from the mobile app are limited to 20 MB.
+The limits exist because the virus scanner loads a whole file into memory.
