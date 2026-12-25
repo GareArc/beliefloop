@@ -110,13 +110,15 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   const currentOf = (id: string) => beliefs.findLast(({ belief }) => belief.id === id)?.belief ?? null
   const exact = (ref: BeliefRef) => beliefs.find(({ belief }) => keyOf(refOf(belief)) === keyOf(ref)) ?? null
   const heads = () => unique(beliefs, ({ belief }) => belief.id).map(({ belief }) => belief).sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+  const locationOf = (ref: SourceRef) => sources.get(ref.source_id)!.source.origin.location
   // The words of the cited revision with the state of the present head.
   const summaryOf = (belief: Belief) => {
     const head = currentOf(belief.id)!
     const { kind, subject, aspect, claim, scope, confidence, basis } = belief
-    const origins = unique(basis.source_refs.map(ref => sources.get(ref.source_id)!.source.origin.location), String)
+    const origins = unique(basis.source_refs.map(locationOf), String)
     return { ref: refOf(head), displayId: displayId("B", belief.id), kind, state: head.state, subject, aspect, claim, scope, confidence, recordedAt: head.recorded_at, origins }
   }
+  const citedBelief = (ref: BeliefRef) => ({ ref, belief: exact(ref) && summaryOf(exact(ref)!.belief) })
   const citedSource = (ref: SourceRef) => ({ ref, displayId: displayId("S", ref.source_id), source: sources.get(ref.source_id)?.source ?? null })
 
   const tickets = new Map<string, FixtureTicket>()
@@ -200,7 +202,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
         ...processing,
         lastFailure: processing.canRetry ? { code: "malformed_output", message: "The fixture fails because the conclusion says #fail", retryable: false } : null,
         nextAttemptAt: processing.state === ProcessingState.Pending ? new Date(resolution.pendingUntil).toISOString() : null,
-        beliefs: isAdmitted ? [answerOf(id)] : [],
+        beliefs: isAdmitted ? [{ ref: answerOf(id), displayId: displayId("B", answerOf(id).belief_id), belief: exact(answerOf(id))!.belief }] : [],
         sources: isAdmitted ? [{ source_id: transcriptOf(id) }] : [],
       },
     }
@@ -223,6 +225,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
           displayId: displayId("B", ref.belief_id),
           roles: (["target", "premise", "discussion"] as const).filter(role => roles[role]),
           belief: exact(ref)?.belief ?? null,
+          sources: (exact(ref)?.belief.basis.source_refs ?? []).map(source => ({ ref: source, displayId: displayId("S", source.source_id), location: locationOf(source) })),
           isActive: current?.state === "active" && current.revision === ref.revision,
           current,
         }
@@ -235,8 +238,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   function judgments(): JudgmentDetail[] {
     const base = example.judgment
     const [run] = base.runs
-    const questionOf = ({ finding: { id, question, classification, delivery }, judgment, premises, sources, reason }: TicketDetail) =>
-      ({ type: "review" as const, position: judgment.output, ticketId: id, question, classification, delivery, premises, sources, reason })
+    const questionOf = ({ finding: { id, question, classification, delivery }, premises, sources, reason }: TicketDetail) =>
+      ({ type: "review" as const, ticketId: id, question, classification, delivery, premises, sources, reason })
     const second = questionOf(ticketOf("ticket-2").detail)
     const third = questionOf(ticketOf("ticket-3").detail)
     const answer = answerOf("ticket-3")
@@ -248,6 +251,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       results: [{ seed: refOf(mobile), belief: summaryOf(mobile), status: "covered", assessment: null, reason: null, premises: [], sources: [], outputs: [], ...result }],
       runs: [{ ...run!, runId, startedAt: summary.recordedAt, endedAt: summary.recordedAt, searches: [], evidence: evidence.map(belief => ({ record: { belief }, stage: "adopted", seeds: [refOf(mobile)] })) }],
       recordedBy: runId,
+      beliefs: unique([refOf(mobile), ...evidence], keyOf).map(citedBelief),
+      sources: [],
     })
     const { operationId, recordedAt, actor } = example.aligned
     return [
@@ -281,7 +286,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       reuse: judgments().flatMap(({ summary, results }) =>
         results
           .filter(({ premises }) => premises.some(ref => keyOf(ref) === keyOf(answer)))
-          .map(({ assessment }) => ({ ...example.trace.reuse[0]!, belief: answer, operationId: summary.operationId, judgmentDisplayId: summary.displayId, recordedAt: summary.recordedAt, assessment })),
+          .map(({ assessment, belief }) => ({ ...example.trace.reuse[0]!, headline: belief?.claim ?? null, belief: answer, operationId: summary.operationId, judgmentDisplayId: summary.displayId, recordedAt: summary.recordedAt, assessment })),
       ),
     }
   }
@@ -316,7 +321,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
         at: recordedAt,
         actor,
         headline: headline ?? operationId,
-        outcome: aligned > 0 ? "aligned" : "published",
+        outcome: aligned > 0 ? "aligned" : "finding",
         judgmentId: operationId,
         ticketIds,
       })),
@@ -422,8 +427,9 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
         revisions: beliefs
           .filter(entry => entry.belief.id === belief.id)
           .map(({ belief, operationId, actor, ticketId }) => ({ belief, origin: { operationId, actor: { kind: actor, id: actor }, at: belief.recorded_at, ticketId } })),
+        replacedBy: belief.replaced_by ? summaryOf(exact(belief.replaced_by)!.belief) : null,
         replaces: heads().filter(({ replaced_by }) => replaced_by?.belief_id === belief.id).map(summaryOf),
-        premises: belief.basis.premise_refs.map(ref => ({ ref, belief: summaryOf(exact(ref)!.belief) })),
+        premises: belief.basis.premise_refs.map(citedBelief),
         sources: belief.basis.source_refs.map(citedSource),
         citedBy: heads().filter(({ basis }) => has(basis.premise_refs, belief)).map(summaryOf),
         findings: findingsOf(viewerId, isAbout(belief)),
@@ -472,8 +478,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     },
     search: async ({ query: { q, kind, limit }, viewerId }) => {
       const matching = <T>(of: typeof kind, items: T[]) => {
-        const hits = kind === undefined || kind === of ? items.filter(item => mentions(item, q)) : []
-        return { items: hits.slice(0, limit), total: hits.length }
+        const hits = items.filter(item => mentions(item, q))
+        return { items: kind === undefined || kind === of ? hits.slice(0, limit) : [], total: hits.length }
       }
       return {
         findings: matching("finding", findingsOf(viewerId)),
