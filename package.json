@@ -30,6 +30,11 @@
     "smoke:compose": "scripts/smoke-compose.sh",
     "simulate:dispatch": "bun scripts/simulate-dispatch.ts",
     "investigate:demo": "bun scripts/investigate-demo.ts",
+    "demo:start": "bun run build:web && bun scripts/demo.ts start",
+    "demo:reset": "bun scripts/demo.ts reset",
+    "demo:capture": "bun scripts/demo.ts capture",
+    "demo:replay": "bun run build:web && bun scripts/demo.ts replay",
+    "demo:walk": "bun scripts/demo-walk.ts",
     "smoke:embedding": "bun scripts/smoke-embedding.ts",
     "smoke:generation": "bun scripts/smoke-generation.ts"
   },
