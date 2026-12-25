@@ -30,9 +30,9 @@ One run of D or R is one observation, not a rate.
 | C3 Associations | A change retrieves related Beliefs, or the gap is named | I `bun test tests/integration/memory-retrieval.test.ts`; `bun run eval:retrieval`; G retrieval | I: 5 passed. `eval:retrieval` on `ab42d6a`: all related Beliefs among the first five hits in 9 of 10 cases, 3 of 5 in the other, none missed entirely. That space holds 12 Beliefs. R, with about 290: only 11 of 538 searches reached the team document | `partial` |
 | C4 Inference | A conflict from real premises that names what is unknown, and no question where nothing differs | D *inspect*; `bun run eval:investigator`; R assessment of each question | D: passed, the conflict of the web limit was raised. R: a likely gap between rule and code was missed, and the only two questions need no person. `eval:investigator` has not run here | `partial` |
 | C5 Lifecycle | A new claim, a retirement with reason and link, unchanged history | I `bun test tests/integration/lifecycle.test.ts`; D *maintain* | I: 26 passed. D: passed. Run 1 had **failed** here on `41eb898`, before the search of Dream was fixed | `passed` |
-| C6 Reuse | Control, World A and World B differ only by feedback, checked for formation, retrieval, adoption and decision | G only. D *learn* shows one adoption by exact ID and is no control | G is open here. D showed one adoption by exact ID in *learn*, without a control | `pending` |
-| C7 Scope | A known exception is used in its scope and not outside | `bun run eval:investigator`; `bun run eval:skeptic`; G counterexamples | Not run here | `pending` |
-| C8 Generality | A second scenario through the same contracts | G second scenario; R, a repository that the code does not know | R: a second repository went through the same contracts. Only a reader for a local clone was added, because this environment refuses the REST API. G is open | `partial` |
+| C6 Reuse | Control, World A and World B differ only by feedback, checked for formation, retrieval, adoption and decision | G only. D *learn* shows one adoption by exact ID and is no control | G: **not passed**. One complete repetition: 44 of 58 checks passed, 8 failed, 6 had no occasion ([results](../evals/gate3/results.md)). The worlds led to different outcomes, but no feedback came through a Ticket, and the judgment in World B does not cite the feedback | `failed` |
+| C7 Scope | A known exception is used in its scope and not outside | `bun run eval:investigator`; `bun run eval:skeptic`; G counterexamples | G, one repetition: the statement did not spread to an unrelated scope, and a real violation still led to a Ticket. A missing observation was not shown as unresolved. The other evaluations have not run here | `partial` |
+| C8 Generality | A second scenario through the same contracts | G second scenario; R, a repository that the code does not know | R: a second repository went through the same contracts. Only a reader for a local clone was added, because this environment refuses the REST API. G has cases on other products, but it did not pass as a whole | `partial` |
 | C9 Trace | From a finding to source lines, premises, feedback and old revisions | I `bun test tests/integration/ticket-trace.test.ts`; D *inspect*, *learn*, `--verify` | I: 4 passed. D: passed, and `--verify` 6 of 6 | `passed` |
 | C10 Two worlds | An answer does not change what was observed | I `bun test tests/integration/finding-loop.test.ts`; the state of the observations after D | I: 6 passed. After D run 3 all 8 observations of both pull requests were still Active, read from its database. The walk has no check for it | `passed` |
 | C11 Replacement | One projection rebuilt or replaced, with the same IDs and revisions | I `bun test tests/integration/memory-sync.test.ts tests/integration/memory-cutover.test.ts` | I: 9 passed | `passed` |
@@ -64,9 +64,10 @@ Recorded per run, by model. A call that reported no tokens is counted as unknown
 | Demo run 1, failed | `41eb898` | 15 min | 191 | 1,328,635 | 2 |
 | Demo run 2, aborted | `84881f1` | 2 min | 49 | 159,591 | 23 |
 | Demo run 3, passed, with browser test and restart | `372d87d` | 23 min | 255 | 1,909,957 | 5 |
+| Gate 3, repetition 3, complete | `2b54444`, product code of `41eb898` | 22 min | 351 | 2,735,225 | 1 |
 | Comparison, final-1 | `41eb898` | 19 min | 165 | 1,219,627 | 0 |
 | Comparison, final-2 | `41eb898` | 18 min | 144 | 1,132,310 | 3 |
 | Corpus, intake of eleven | before integration | 9 min | 14 | 522,049 | 0 |
 | Corpus, investigation, partial | `41eb898` | 20 min | 82 | 1,268,249 | 3 |
 
-All generation is `deepseek-flash`. Embeddings are computed locally and report no tokens.
+The balance of the account shows what two of them cost: demo run 3 took 0.73 USD and repetition 3 of Gate 3 took 0.86 USD. All generation is `deepseek-flash`. Embeddings are computed locally and report no tokens.
