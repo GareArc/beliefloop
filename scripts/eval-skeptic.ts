@@ -25,10 +25,8 @@ import {
   type InvocationContext,
   MutationStatus,
   type Mutation,
-  MutationType,
   outputsOf,
   OutputType,
-  type PreparedSource,
   type RecordedJudgment,
   reviewTarget,
   type RunBudget,
@@ -47,6 +45,7 @@ import { systemClock } from "../src/shared/clock"
 import { RecordingReviewDesk } from "../tests/doubles/interaction"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { indexCorpus } from "./joint-corpus"
+import { admitCapture } from "./skeptic-records"
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -124,27 +123,14 @@ async function investigateAndReview(own: Case, repeat: number, app: Application)
     const result = await runner.run(invocation, work).catch((error: unknown) => (errors.push(`${role}: ${String(error)}`), null))
     return { taskId, result }
   }
-  const commit = async (kind: Kind, operation_id: string, mutations: Mutation[], sources?: PreparedSource[]): Promise<Commit> => {
+  const commit = async (kind: Kind, operation_id: string, mutations: Mutation[]): Promise<Commit> => {
     const actor = { kind, id: kind }
-    const result = await app.core.commit({ operation_id, actor, causes: [], sources, mutations }, { actor })
+    const result = await app.core.commit({ operation_id, actor, causes: [], mutations }, { actor })
     if (result.status !== MutationStatus.Committed) throw new Error(`${operation_id} was ${result.status}`)
     return result.commit
   }
-  // Commits written records as a Provider would, each citing its own line of the capture.
-  async function admit({ id, location, beliefs }: Capture) {
-    const bytes = new TextEncoder().encode(beliefs.map(({ claim }) => `${claim}\n`).join(""))
-    const content_hash = `sha256:${new Bun.CryptoHasher("sha256").update(bytes).digest("hex")}`
-    const source = { id: `source-${id}`, media_type: "text/plain", content_hash, captured_at: now().toISOString(), origin: { location }, coverage: "The complete file" }
-    const { changes } = await commit(
-      ActorKind.Provider,
-      `admit-${id}`,
-      beliefs.map(({ name: _, ...stated }, line) => ({
-        type: MutationType.Create,
-        draft: { ...stated, state: "active", confidence: "high", basis: { source_refs: [{ source_id: source.id, locator: `L${line + 1}` }], premise_refs: [], reason: "The line states it" } },
-      })),
-      [{ source, bytes }],
-    )
-    changes.forEach(({ after }, index) => (names.set(beliefKey(after), beliefs[index]!.name), refs.set(beliefs[index]!.name, after)))
+  async function admit(capture: Capture) {
+    for (const [name, ref] of await admitCapture(app.core, capture, now())) (names.set(beliefKey(ref), name), refs.set(name, ref))
   }
 
   for (const capture of [...background, own.change]) await admit(capture)
