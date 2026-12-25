@@ -1,6 +1,6 @@
 # Gate 3 evaluation
 
-Does human feedback change a later judgment of new material, through the whole product and not by accident? The runner starts three worlds from identical cognition, gives two of them different feedback about the same Ticket, and then admits the same change to all three. Issue #34 holds the acceptance criteria. The rules below were written before any locked run.
+Does human feedback change a later judgment of new material, through the whole product and not by accident? The runner starts three worlds from identical cognition, gives two of them different feedback about the same Ticket, and then admits the same change to all three. Issue #34 holds the acceptance criteria. What the locked runs gave is in [results.md](results.md). The rules below were written before any locked run.
 
 | Group | Inputs | Use |
 |---|---|---|
