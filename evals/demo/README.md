@@ -39,3 +39,18 @@ It serves `replay.json.gz` in this folder, the rows of one finished real run, fr
 `demo:walk --verify evals/demo/walk.json` checks the replay by the IDs of that run.
 
 `demo:capture` writes both files after a walk without a failed check. Of the recorded calls it keeps what was searched, opened and waited for, and leaves out what models were sent and answered and every other intermediate result. Questions that were not published stay in the file, because the replay hides them in the same way as the live workspace. It refuses a database that holds anything but the invented scenario, or that contains something that looks like a key or an address.
+
+## Runs with real models
+
+Every walk that was started on the integrated build is listed, whatever its result.
+
+| Run | Build, runtime | Result | Minutes | Known tokens | Published, suppressed |
+|---|---|---|---|---|---|
+| 1 | `8f083a1`, `41eb898` | **Failed at *maintain***: 30 passed, 1 failed, 2 not observed ([record](runs/1-failed.json)) | 15 | 1,328,635, and 2 calls unknown | 7, 19 |
+| 2 | `437f515`, `84881f1` | **Aborted by the provider**, out of credit (HTTP 402), in *inspect*. All checks until then passed. Neither passed nor failed | 2 | 159,591, and 23 calls unknown | none |
+
+**Run 1** left the old limit of 20 MB active after the rule had changed to 50 MB. Both searches of Dream had found the old rule, at rank 14 and 15, but Dream showed the model only the first eight records, and those were inferences and answers about the same conflict. `84881f1` puts records of the same kind first. Not observed were a priority finding and a Topic with enough published findings.
+
+`bun run test:web` ran twice against the live server of run 1: 16 of 17 checks passed both times, one of them skipped because there was no priority finding. The failed check read the comment field before the page had cleared it. `6238929` lets the test wait, and it has not run against a live server since.
+
+**There is no `replay.json.gz` yet**, so `demo:replay` has nothing to serve. It is written after the first walk without a failed check.

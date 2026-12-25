@@ -1,0 +1,72 @@
+{
+ "provider": [
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "judgment",
+   "calls": 11,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 90272,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 11264,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 309767,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 137838,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 400039,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "repair",
+   "calls": 3,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 95989,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 3072,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 26021,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 19652,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 122010,
+     "unknownCalls": 0
+    }
+   }
+  }
+ ]
+}

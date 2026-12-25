@@ -1,0 +1,86 @@
+[
+ {
+  "role": "investigator",
+  "origin": "inference",
+  "cause": "challenge-2-12",
+  "started": 0,
+  "waiting": 1
+ },
+ {
+  "role": "skeptic",
+  "origin": "inference",
+  "cause": "challenge-2-12",
+  "started": 0,
+  "waiting": 1
+ },
+ {
+  "role": "investigator",
+  "origin": "inference",
+  "cause": "investigate-2-52",
+  "started": 0,
+  "waiting": 2
+ },
+ {
+  "role": "skeptic",
+  "origin": "inference",
+  "cause": "investigate-2-52",
+  "started": 0,
+  "waiting": 2
+ },
+ {
+  "role": "investigator",
+  "origin": "evidence",
+  "cause": "ingest-pr-56be7b50b56241ddd2c1c5ce",
+  "started": 39,
+  "waiting": 0
+ },
+ {
+  "role": "skeptic",
+  "origin": "evidence",
+  "cause": "ingest-pr-56be7b50b56241ddd2c1c5ce",
+  "started": 39,
+  "waiting": 0
+ },
+ {
+  "role": "investigator",
+  "origin": "evidence",
+  "cause": "ingest-pr-78b22560327459a4dfe0e0ee",
+  "started": 53,
+  "waiting": 0
+ },
+ {
+  "role": "skeptic",
+  "origin": "evidence",
+  "cause": "ingest-pr-78b22560327459a4dfe0e0ee",
+  "started": 53,
+  "waiting": 0
+ },
+ {
+  "role": "investigator",
+  "origin": "evidence",
+  "cause": "ingest-pr-78f5378b70871aa5321c4f2b",
+  "started": 0,
+  "waiting": 65
+ },
+ {
+  "role": "skeptic",
+  "origin": "evidence",
+  "cause": "ingest-pr-78f5378b70871aa5321c4f2b",
+  "started": 0,
+  "waiting": 65
+ },
+ {
+  "role": "investigator",
+  "origin": "evidence",
+  "cause": "ingest-text-3c425a9b563728aa91dab770",
+  "started": 0,
+  "waiting": 138
+ },
+ {
+  "role": "skeptic",
+  "origin": "evidence",
+  "cause": "ingest-text-3c425a9b563728aa91dab770",
+  "started": 0,
+  "waiting": 138
+ }
+]
