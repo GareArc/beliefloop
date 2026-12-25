@@ -16,7 +16,7 @@ import {
   TraceEventName,
 } from "../contracts"
 import type { Application } from "../src/composition"
-import { candidates } from "../src/infrastructure/postgres/schema/scheduling"
+import { candidates, seeds } from "../src/infrastructure/postgres/schema/scheduling"
 import { traceRuns } from "../src/infrastructure/postgres/schema/trace"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { breakDownUsage } from "../src/modules/trace"
@@ -80,6 +80,20 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
   return {
     events,
     beliefs,
+
+    // How many Seeds of which signal started per role, and how many still wait. The cause is the operation that recorded them.
+    async seeds() {
+      const rows = await database.db.select().from(seeds)
+      const counts = new Map<string, { role: string; origin: string; cause: string | null; started: number; waiting: number }>()
+      for (const { role, origin, cause, startedAt } of rows) {
+        const key = `${role} ${origin} ${cause}`
+        const count = counts.get(key) ?? { role, origin, cause, started: 0, waiting: 0 }
+        if (startedAt) count.started += 1
+        else count.waiting += 1
+        counts.set(key, count)
+      }
+      return [...counts.values()]
+    },
 
     // Every question that was ever recorded, with what became of it.
     async candidates() {

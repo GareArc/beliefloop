@@ -2,14 +2,14 @@
 // whole path. Read evals/corpus/README.md first: it says how the inputs were chosen and what differs from GitHub.
 //
 //   bun scripts/corpus.ts select
-//   bun scripts/corpus.ts intake --run <name> [--limit <n>]          The document and the <n> oldest pull requests
+//   bun scripts/corpus.ts intake --run <name> [--only <n>,<n>]       These pull requests in this order, then the document
 //   bun scripts/corpus.ts investigate --run <name> --seeds <n> [--investigator-only]
 //   bun scripts/corpus.ts answer --run <name> --answers <file>       Simulated people resolve published Tickets
 //   bun scripts/corpus.ts report --run <name> --out <dir>
 //   bun scripts/corpus.ts drop --run <name>
 //
 // `--clone` names the clone of the repository. Each run has a database of its own, `beliefloop_corpus_<name>`, which
-// stays until `drop`, so the steps can be repeated: a second `intake` with a higher limit admits only what is new.
+// stays until `drop`, so the steps can be repeated. `intake` without `--only` takes the document and all of them.
 // `intake`, `investigate` and `answer` are paid. They exit with 2, without a call, if the key of the profile is not set.
 // `--seeds` bounds the cost: so many Seeds may start in one day, each once per role. What it holds back is reported.
 import { createHash } from "node:crypto"
@@ -55,7 +55,7 @@ const { values, positionals } = parseArgs({
     clone: { type: "string", default: "/home/user/langgenius/dify" },
     run: { type: "string" },
     out: { type: "string" },
-    limit: { type: "string" },
+    only: { type: "string" },
     seeds: { type: "string", default: "0" },
     "investigator-only": { type: "boolean", default: false },
     answers: { type: "string" },
@@ -107,15 +107,13 @@ const settings: Settings = {
   candidates: { ...DEFAULT_SETTINGS.candidates, quietMs: QUIET_MS },
 }
 
-async function open(selection: Selection) {
-  const limit = values.limit === undefined ? selection.pullRequests.length : Number(values.limit)
-  const selected = selection.pullRequests.toReversed().slice(0, limit)
+async function open(selected: Selection["pullRequests"]) {
   return compose(configOf(databaseOf()), { log: logToConsole, settings, github: createGitReader(clone, REPOSITORY, selected) })
 }
 
 // Runs one paid step and logs how long it took.
-async function paid(step: string, run: (app: Application) => Promise<object>) {
-  const app = await open(await readSelection())
+async function paid(step: string, run: (app: Application) => Promise<object>, selected: Selection["pullRequests"] = []) {
+  const app = await open(selected)
   try {
     if (app.models.missingSecrets.length > 0) {
       console.log(`PENDING: no live call was made. Set ${app.models.missingSecrets.join(", ")}.`)
@@ -132,13 +130,28 @@ async function paid(step: string, run: (app: Application) => Promise<object>) {
 
 async function intake() {
   if (!(await existsOwn(databaseOf()))) await createOwn(databaseOf())
-  await paid("intake", async ({ sources }) => {
+  const { pullRequests } = await readSelection()
+  const admitDocument = async ({ sources }: Application) => {
     const content = await git(clone, ["show", `${BACKGROUND.commit}:${BACKGROUND.path}`])
     await sources.addDocument({ name: BACKGROUND.path, content, guidance: true })
+  }
+  const collect = async ({ sources }: Application) => {
     await sources.addRepository(REPOSITORY)
     await sources.backfill(REPOSITORY, { since: new Date(RULE.since) })
     return sources.drain()
+  }
+  if (!values.only) return paid("intake", async app => (await admitDocument(app), collect(app)), pullRequests)
+  // One after the other, because the order of admission is the order of the investigation.
+  const only = values.only.split(",").map(number => {
+    const found = pullRequests.find(each => each.number === Number(number))
+    if (!found) throw new Error(`${number} is not in the selection`)
+    return found
   })
+  for (const pullRequest of only) {
+    await paid(`intake ${pullRequest.number}`, collect, [pullRequest])
+    if (process.exitCode) return
+  }
+  await paid("intake document", async app => (await admitDocument(app), app.sources.drain()))
 }
 
 const investigate = () =>
@@ -185,10 +198,10 @@ async function intakeReport(app: Application) {
 
 async function report() {
   if (!values.out) throw new Error("--out <dir> is required")
-  const app = await open(await readSelection())
+  const app = await open([])
   try {
     const run = createRunReport(app)
-    const files = { intake: await intakeReport(app), candidates: await run.candidates(), tickets: await run.tickets(), usage: await run.usage() }
+    const files = { intake: await intakeReport(app), seeds: await run.seeds(), candidates: await run.candidates(), tickets: await run.tickets(), usage: await run.usage() }
     await mkdir(values.out, { recursive: true })
     for (const [name, content] of Object.entries(files)) await Bun.write(join(values.out, `${name}.json`), `${JSON.stringify(content, null, 1)}\n`)
   } finally {
