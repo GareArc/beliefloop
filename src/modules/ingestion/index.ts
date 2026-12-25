@@ -8,4 +8,4 @@ export {
   PROVIDER_ACTORS,
 } from "./ingestion"
 export { linesOf, MAX_BELIEFS } from "./interpreter"
-export { humanCapture, humanTaskIdOf, PullRequestSignal, TextSignal } from "./providers"
+export { confirmedLines, humanCapture, humanTaskIdOf, isConversation, PullRequestSignal, TextSignal } from "./providers"

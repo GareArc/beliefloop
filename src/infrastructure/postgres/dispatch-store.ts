@@ -3,7 +3,7 @@ import { type BeliefRef, OperationError, OperationErrorCode, TraceEventName, typ
 import type { TraceStore } from "../../modules/trace"
 import { explorationTasks, partition, periodOf, SeedOrigin, seedsLeft, selectBatch, type SeedAllowance, type WaitingSeed } from "../../runtime/batches"
 import { historyOf } from "../../runtime/budget"
-import { CandidateState, reviewTaskId } from "../../runtime/candidates"
+import { CandidateState, independentOf, reviewTaskId } from "../../runtime/candidates"
 import { DispatchState, type DispatchStore, type DispatchTask, TakeStatus, type TaskOwner } from "../../runtime/dispatch-store"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
@@ -200,6 +200,10 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
     startReviews: now =>
       transaction(async queries => {
         const watermark = await lockSchedule(queries)
+        const reviewing = await queries
+          .select({ dependencies: candidates.dependencies })
+          .from(candidates)
+          .where(eq(candidates.state, CandidateState.Reviewing))
         const due = await queries
           .select()
           .from(candidates)
@@ -207,7 +211,8 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
           .orderBy(asc(candidates.quietUntil), asc(candidates.operationId), asc(candidates.resultIndex), asc(candidates.outputIndex))
           .limit(REVIEWS_AT_ONCE)
           .for("update")
-        const tasks = due.map(({ operationId, resultIndex, outputIndex, round }): DispatchTask => {
+        const free = independentOf(due, reviewing.flatMap(({ dependencies }) => dependencies))
+        const tasks = free.map(({ operationId, resultIndex, outputIndex, round }): DispatchTask => {
           const review = { candidate: { operationId, output: { resultIndex, outputIndex } }, round: round + 1 }
           const unit = { seeds: [], minWatermark: watermark }
           return { taskId: reviewTaskId(review), role: "skeptic", unit, causes: [operationId], review }

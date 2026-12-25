@@ -64,7 +64,7 @@ export type SimulationOptions = ReviewerOptions & {
 
 export function simulatedServices(
   { core, models }: Platform,
-  tickets: Pick<RecordingTickets, "publish" | "get" | "findByOperation">,
+  tickets: Pick<RecordingTickets, "publish" | "get" | "findByOperation" | "findOpen">,
   { around = investigator => investigator, aroundReviewer = reviewer => reviewer, skeptic = false, ...reviewing }: SimulationOptions = {},
 ): CognitiveServices {
   const reads = new SimulatedRead(core)
