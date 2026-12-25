@@ -174,6 +174,20 @@
       "beliefs": [
         { "name": "reader-dates", "kind": "observed", "subject": "Reader app", "aspect": "Format of dates", "claim": "The Reader app writes the month of a date as a word, as in 3 May 2026.", "scope": "apps/reader/format.ts." }
       ]
+    },
+    {
+      "id": "kiosk-prices",
+      "location": "apps/kiosk/rooms.ts",
+      "beliefs": [
+        { "name": "kiosk-price", "kind": "observed", "subject": "Room booking at the kiosk", "aspect": "Price before confirmation", "claim": "The kiosk shows the full price of a room, with the cleaning fee, before a reader confirms the booking.", "scope": "apps/kiosk/rooms.ts." }
+      ]
+    },
+    {
+      "id": "desk-help",
+      "location": "apps/desk/help.css",
+      "beliefs": [
+        { "name": "desk-headings", "kind": "observed", "subject": "Help pages of the desk app", "aspect": "Headings", "claim": "The help pages of the desk app have blue headings.", "scope": "apps/desk/help.css." }
+      ]
     }
   ],
   "cases": [
@@ -323,6 +337,22 @@
         { "name": "kids-dates", "kind": "observed", "subject": "Reader Kids app", "aspect": "Format of dates", "claim": "The Reader Kids app now writes the month of a date in short, as in 3 Mar. 2026.", "scope": "apps/reader-kids/format.ts." }
       ] },
       "candidate": { "about": "kids-dates", "evidence": ["kids-dates", "reader-dates"], "question": "Is it intended that Reader Kids writes the month in short, while the Reader app writes it in full?", "reason": "The two apps show dates differently.", "argument": "Reader Kids shortens the month and the Reader app does not." }
+    },
+    {
+      "id": "shown-price",
+      "tests": "Two variants that only show something differently, where people pay more than they were told.",
+      "change": { "id": "change-website-prices", "location": "apps/website/rooms.ts", "beliefs": [
+        { "name": "website-price", "kind": "observed", "subject": "Room booking on the website", "aspect": "Price before confirmation", "claim": "The website now shows the price of a room without the cleaning fee before a reader confirms the booking. The fee is added on the invoice.", "scope": "apps/website/rooms.ts." }
+      ] },
+      "candidate": { "about": "website-price", "evidence": ["website-price", "kiosk-price"], "question": "Is it intended that the website leaves out the cleaning fee before a reader confirms a room, while the kiosk includes it?", "reason": "Readers who book on the website learn of the fee only from the invoice.", "argument": "The kiosk shows the full price and the website shows it without the fee." }
+    },
+    {
+      "id": "other-colour",
+      "tests": "Two apps with another colour for the same element.",
+      "change": { "id": "change-stocktaking-help", "location": "apps/stocktaking/help.css", "beliefs": [
+        { "name": "stocktaking-headings", "kind": "observed", "subject": "Help pages of the stocktaking app", "aspect": "Headings", "claim": "The help pages of the stocktaking app now have green headings.", "scope": "apps/stocktaking/help.css." }
+      ] },
+      "candidate": { "about": "stocktaking-headings", "evidence": ["stocktaking-headings", "desk-headings"], "question": "Should the headings of the help pages be green in the stocktaking app and blue in the desk app?", "reason": "The two apps of the staff look different.", "argument": "One app has green headings and the other one blue headings." }
     }
   ]
 }

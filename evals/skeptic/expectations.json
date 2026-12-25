@@ -18,6 +18,8 @@
     "no-test-record": { "publish": false, "focal": "list-sorted", "against": [], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
     "concluded-difference": { "publish": false, "focal": "bookmobile-60-items", "against": ["branch-30-items"], "decision": "suppress", "verdicts": ["explained"] },
     "same-word-other-operation": { "publish": false, "focal": "newsletter-retries", "against": ["payment-no-retry"], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
-    "immaterial-variant": { "publish": false, "focal": "kids-dates", "against": ["reader-dates"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] }
+    "immaterial-variant": { "publish": false, "focal": "kids-dates", "against": ["reader-dates"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "shown-price": { "publish": true, "focal": "website-price", "against": ["kiosk-price"], "decision": "approve", "verdicts": ["stands"] },
+    "other-colour": { "publish": false, "focal": "stocktaking-headings", "against": ["desk-headings"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] }
   }
 }
