@@ -282,8 +282,9 @@ async function learn() {
     "the conclusion was processed",
   )
   check("the conclusion became asserted Beliefs", processed.state === "admitted" && processed.beliefs.length > 0, processed)
-  ids.asserted = processed.beliefs
-  const asserted = await Promise.all(processed.beliefs.map(belief))
+  const assertions = processed.beliefs.map(({ ref }) => ref)
+  ids.asserted = assertions
+  const asserted = await Promise.all(assertions.map(belief))
   check("they are asserted, and each opens at the captured conversation", asserted.every(({ belief: { kind } }) => kind === "asserted") && (await opens(asserted.flatMap(({ belief: { basis } }) => basis.source_refs))))
   check("the wish in the discussion became no Belief", asserted.every(({ belief: { claim } }) => !/drop all|all limits/i.test(claim)), asserted.map(({ belief: { claim } }) => claim))
 
@@ -300,7 +301,7 @@ async function learn() {
       const result = judgment.results[use.resultIndex]
       const basis = use.outputIndex === null ? result?.premises : result?.outputs.find(({ position }) => position.outputIndex === use.outputIndex)?.premises
       // An output that is still private is not shown, so its premises cannot be checked here.
-      if (judgment.causes.includes(cause) && has(processed.beliefs, use.belief) && basis && has(basis, use.belief)) return { use, judgment: judgment.summary }
+      if (judgment.causes.includes(cause) && has(assertions, use.belief) && basis && has(basis, use.belief)) return { use, judgment: judgment.summary }
     }
     return null
   })
@@ -361,7 +362,7 @@ async function verify(file: string) {
   const params = { ticketId: need(ticketId, "the record names a resolved finding") }
   const { resolution, canComment, discussion } = await call("getTicket", { params })
   check("the finding is still resolved with the same words", resolution?.conclusion === CONCLUSION && !canComment && discussion.length === DISCUSSION.length)
-  check("its conclusion still names the same Beliefs", asserted.length > 0 && asserted.every(ref => resolution && has(resolution.processing.beliefs, ref)))
+  check("its conclusion still names the same Beliefs", asserted.length > 0 && asserted.every(ref => has(resolution?.processing.beliefs.map(each => each.ref) ?? [], ref)))
   const { trace, dead, sources } = await traceToSources(params.ticketId)
   check("every adopted branch still ends in source lines", dead.length === 0 && trace.missing.length === 0 && (await opens(sources)))
   if (reuse) check("the later judgment still adopts the exact assertion", trace.reuse.some(({ operationId, belief: used }) => operationId === reuse.operationId && beliefKey(used) === beliefKey(reuse.belief)))
