@@ -74,3 +74,11 @@ Fixed and committed before repetition 1. Nothing here, no input, label, prompt, 
 - **Report.** Every repetition that was started. A repetition is repeated only if it broke for an infrastructure reason: the process ended, or a state could not finish because the vendor, the network or the database failed. It then stays in the report as broken, with the reason. A wrong or missing judgment is a result.
 - **Budget.** If the spent tokens show that the next repetition will not fit, it is not started without a new decision, and the report says so.
 - **Scorer.** If it turns out to be wrong after results were seen, it stays as it is. The report describes the fault next to the original score.
+
+### Interruption by the provider
+
+Written on 2026-12-25 after repetitions 1 and 2 were stopped and before anyone scored either. The model vendor refused calls for lack of credit (HTTP 402, reported from about 07:26:39 UTC). Seen until then: the progress log, with its steps, durations and token counts, which also shows that worlds A and B got their feedback as a statement because no Ticket was there to resolve.
+
+- **What is invalid.** A state with a refused call of its own, a state that was cut off, and every state built on an invalid one. It counts as neither passed nor failed. So does a check of the group that needs such a state. A state that ended before the first refusal keeps its result, whatever it is.
+- **How it goes on.** A repetition cannot be resumed. The answers that all its states share live in the process, so a state that runs later would get another extraction of the incoming change than the other worlds. Both repetitions therefore stay in the report as aborted by the provider, with the results of their valid states. Three whole repetitions with the numbers 3, 4 and 5 take their place, whatever repetitions 1 and 2 show.
+- **What changes.** Only that the runner stops at the first refusal that no retry can mend (401 or 402). The product, inputs, labels, prompts, settings and scorer stay as fixed above.
