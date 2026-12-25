@@ -2,7 +2,7 @@
 
 BeliefLoop is an organizational cognition system. It turns authorized sources (PRs, code, docs, human feedback) into traceable Beliefs, finds meaningful gaps between what is observed and what the organization believes, asks the right people, and reuses their feedback in later judgments. This repository is an internal Hackfest proof of concept with a window of under 20 days.
 
-**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M8 with the Skeptic and built-in sources are implemented and bound in a normal start. Topic Lifecycle and the HTTP routes of M6 are pending.
+**Target v0.6** · TypeScript + Bun modular monolith. Read [interaction invariants](docs/interaction.md) and [migration boundary](docs/architecture.md#target-and-implementation). M1–M8 with the Skeptic and built-in sources are implemented and bound in a normal start. The HTTP operations for evidence and the user interface are pending.
 
 Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). Reuse owner services and shared infrastructure. Enforce role-write constraints, budget limits, exact reference and Seed coverage checks in code, even when a Harness also describes them. One shared Belief Space, no POC tenancy or user access-control model; use approved shared material only.
 

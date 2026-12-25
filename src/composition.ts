@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url"
 import type { Hono } from "hono"
 import {
   ActorKind,
+  type Belief,
   type BeliefRef,
   type CandidateReviewer,
   type CanonicalReader,
@@ -18,12 +19,13 @@ import {
   ReadStatus,
   type TicketPublisher,
   type TicketReader,
+  topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, ExecutionMode, TOPIC_OPERATIONS } from "../contracts/http"
-import type { TopicNames } from "./application/findings"
+import { API_OPERATIONS, EVIDENCE_OPERATIONS, ExecutionMode } from "../contracts/http"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createIntakeService } from "./application/intake"
+import { createTopicHandlers } from "./application/topics"
 import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
@@ -35,6 +37,7 @@ import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
@@ -43,6 +46,7 @@ import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
+import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
 import type { AttemptPorts } from "./runtime/attempt"
 import type { BatchPolicy, ExplorationPolicy, InvestigatingRole, SeedAllowance } from "./runtime/batches"
@@ -93,6 +97,8 @@ export type Settings = {
   clusterMs: number
   // How long a resolution waits for another process if the one that hands it over has died.
   handoffLeaseMs: number
+  // How many distinct published Tickets make a Topic public.
+  topicActiveAt: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
@@ -133,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   projectionSyncMs: 1_000,
   clusterMs: 60_000,
   handoffLeaseMs: 60_000,
+  topicActiveAt: 2,
 }
 
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
@@ -215,6 +222,8 @@ export type Application = Platform & {
   collection: PeriodicTrigger
   // M6: Tickets, their discussion and resolution, and what a feed or an inbox reads.
   interaction: Interaction
+  // M6: the topic catalog.
+  topics: Topics
   // The preset workspace with its members.
   directory: Directory
   // The HTTP operations of `contracts/http`.
@@ -269,8 +278,16 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
     now,
   })
+  const topics = createTopics({
+    store: createTopicStore(database),
+    tickets: { tagged: (tagIds, personId) => interaction.tagged(tagIds, personId) },
+    headsOf: ids => headsOf(core, ids),
+    clock,
+    activeAt: settings.topicActiveAt,
+  })
   const interaction = createInteraction({
     store: createInteractionStore(database),
+    tagsOf: ({ record, approval }) => topics.bind(topicsOf(record, approval.disposition.candidate.output)),
     beliefs: core,
     deliver: ingestion.human.deliver,
     clock,
@@ -319,7 +336,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function connect(services: CognitiveServices): Investigations {
     const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
-      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
+      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator), topics })
     const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
@@ -424,11 +441,10 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   function defaultServices(): CognitiveServices {
     const skepticPorts = { read: memory.read, gateway: models.generation(ActorKind.Skeptic) }
     const reviewer = createCandidateReviewer(skepticPorts)
-    return { reviewer, skeptic: createSkeptic(skepticPorts), publisher: interaction, tickets: interaction }
+    return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
   // No Ticket has a Tag yet.
-  const topicNames: TopicNames = { activeOf: async () => [], activeIds: async () => [] }
 
   // One application service per group of operations.
   const api = createApi(
@@ -437,14 +453,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createWorkspaceHandlers({
         directory,
         interaction,
-        topics: topicNames,
+        topics,
         canonical: core,
         clock,
         session: options.session ?? { mode: ExecutionMode.Live, note: null },
       }),
       ...notBuilt(EVIDENCE_OPERATIONS),
-      ...notBuilt(TOPIC_OPERATIONS),
       ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
+      ...createTopicHandlers(topics),
     },
     { log, memberOf: directory.memberOf },
   )
@@ -457,6 +473,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     sources,
     collection,
     interaction,
+    topics,
     database,
     memoryStorage,
     async readiness() {
@@ -486,6 +503,19 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ])
     },
   }
+}
+
+// The present heads of these Beliefs. Every Belief has a first revision, and reading it names the head.
+async function headsOf(core: CanonicalReader, beliefIds: Id[]): Promise<Belief[]> {
+  const heads = await Promise.all(
+    beliefIds.map(async belief_id => {
+      const first = await core.get({ belief_id, revision: 1 })
+      if (first.status !== ReadStatus.Ok) return []
+      const head = await core.get(first.value.head)
+      return head.status === ReadStatus.Ok ? [head.value.belief] : []
+    }),
+  )
+  return heads.flat()
 }
 
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A

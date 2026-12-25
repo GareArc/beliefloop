@@ -9,7 +9,7 @@
 | M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
 | M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done: see [built-in sources](#built-in-sources). |
 | M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Done: an allowance per period and Seed, periodic exploration, and private candidates with a final review before publication. See [dispatch](#lifecycle-and-trigger-policy). |
-| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts). Pending: Topic Lifecycle, which owns persistent classifications. See [behavior and cases](interaction.md). |
+| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts), and Topic Lifecycle in [topics](../src/modules/topics/index.ts). See [behavior and cases](interaction.md). |
 
 No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
 
@@ -579,12 +579,21 @@ M6 owns the product records described in [Finding, feedback and topic contracts]
 - *Two processes.* A claim has a lease of one minute, and the process that works on it renews it. **Why.** A lease that covers the longest extraction would block the feedback for half an hour after a crash. If two attempts overlap all the same, they have one operation ID and therefore one commit. A crash after the admission is recovered from that commit without a model call.
 - *Reads.* `list` serves the feed and the inbox, and `count` the badges. Both use one set of filters, so they cannot disagree. A page and its total are read in one snapshot. `citing` names the Tickets that are about given Beliefs, rest on them or cite given captures. Every other service shows findings through [FindingViews](../src/application/findings.ts). The position of a published question stays out of the views, because a gap would say that another one was withheld. `inspect` shows one Ticket with its discussion, its processing and each cited Belief: the exact revision that was cited, and beside it what the Belief is today.
 
+### Topics in M6
+
+[topics](../src/modules/topics/index.ts) owns the catalog of Tags and the pins. Tickets stay with `interaction`, which gives it the Tickets that carry a Tag and gets the IDs to freeze from it.
+
+- *Proposal.* The Investigator and the Skeptic in discovery may suggest up to three Topics per question, recorded with it in the judgment: an existing Tag, or a new name with a description. One search from the words of the Seeds puts a few entries into the prompt, and two tools find and read more. An entry has a short key like any other record, so an ID that the run was not shown cannot be named. A suggestion that cannot be used is dropped and never costs a repair. Without the port the role gets the prompts it had before.
+- *Binding.* Publication turns the suggestions into Tag IDs and freezes them. Equal normalized names (NFKC, whitespace, case) are one row through a unique key, also in two processes, so a repeated publication creates nothing new. A new name gets its row only then: two questions that wait for review at the same time share a Topic only if they name it equally.
+- *Active or pending.* Counted from the published Tickets on every read and never stored. **Why.** Nothing can get out of step, and a promotion shows on earlier Tickets without a write. Every read loads the Tickets that carry a Tag, which is fine for hundreds of them. The threshold is `topicActiveAt`.
+- *Privacy.* A pending Tag is answered like an unknown one everywhere but in the two reads for the proposing roles, `suggest` and `describe`. A suggestion in a judgment and the trace calls `topics.search` and `topics.get` are private too.
+
 ### Contract gaps after T11
 
 - `Review` and `ReviewDesk` are the earlier contract. Only Trace still reads them, for findings from before Tickets. `reviewId` of a submission keeps its name and holds the Ticket ID.
 
 - Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
-- Offer bounded Topic search, detail and proposal by capability. Proposals are requests to Lifecycle. Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
+- Proposals are requests to [Topic Lifecycle](#topics-in-m6). Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
 
 ## Instrumentation and Trace
 

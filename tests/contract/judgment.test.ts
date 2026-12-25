@@ -24,6 +24,7 @@ import {
   type SeedResult,
   SeedStatus,
   type SourceRef,
+  topicsOf,
   TraceEventName,
   type TraceRef,
 } from "../../contracts"
@@ -351,4 +352,18 @@ test("a Skeptic's invalid judgment is never recorded, and the same judgment of a
   await expect(fabricated).rejects.toMatchObject({ message: expect.stringContaining(beliefKey(unread)) })
   // Finding nothing needs no pair.
   expect((await judge(context, [])).record.results).toEqual([covered(seed)])
+})
+
+test("a question may suggest a few Topics, and a judgment without any is as valid as before", () => {
+  const question = ask({ ref: belief(1) }, [belief(1)])
+  const suggesting = (topics: unknown) => Judgment.safeParse({ results: [covered(belief(1), { ...question, topics } as JudgmentOutput)] })
+  const proposals = [{ tagId: "topic-1" }, { name: "Retention", description: "How long data is kept" }]
+  const judgment = suggesting(proposals).data!
+  expect(topicsOf(judgment, { resultIndex: 0, outputIndex: 0 })).toEqual(proposals)
+  expect(topicsOf(MIXED, { resultIndex: 0, outputIndex: 0 })).toEqual([])
+  expect(topicsOf(MIXED, { resultIndex: 0, outputIndex: 1 })).toEqual([])
+  const named = (name: string) => ({ name, description: "An area" })
+  for (const refused of [[...proposals, named("a"), named("b")], [named("x".repeat(61))], [{ name: "Retention" }], [{ tagId: "topic-1", name: "Retention" }]]) {
+    expect(suggesting(refused).success).toBe(false)
+  }
 })
