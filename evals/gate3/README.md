@@ -84,3 +84,12 @@ Written on 2026-12-25 after repetitions 1 and 2 were stopped and before anyone s
 - **What changes.** Only that the runner stops at the first refusal that no retry can mend (401 or 402). The product, inputs, labels, prompts, settings and scorer stay as fixed above.
 - **Commit of repetitions 3 to 5.** `2b544444cb29132147d5243ca1d256fcdd172b06`. Against `5abe04b` it changes the runner's stop, the marks for invalid states and this file. `src`, `contracts`, the migrations, `models.yaml`, the locked inputs and the scorer are identical.
 - **What was known by then.** The valid states of repetition 1 had been scored when the stop was written. It cannot change a result: it acts only after a refusal.
+
+### Reduced plan
+
+Written on 2026-12-25 before repetition 3 was started, so before any result of it exists. The failures of repetition 1 were known.
+
+- **What changes.** Repetition 3 runs alone and complete, on the same commit and terms, and is reported whatever it shows. Repetitions 4 and 5 are open: not started, and neither passed nor failed. They need a decision of their own.
+- **Why.** Cost. In repetition 1 the final review suppressed questions about a difference that no recorded rule forbids, as its policy says. The owner decides whether that policy stays. Two more repetitions of a policy that may change would spend the budget too early.
+- **What follows.** One complete repetition does not meet the three that this evaluation planned. A report on it has to say so, and it shows nothing about variance.
+- **If the policy or a prompt changes because of these results,** the locked inputs are no longer unseen for that change. A later run has to say so or use new inputs.
