@@ -11,6 +11,7 @@ import type {
   PreparedSource,
   ReadOutcome,
   Source,
+  SourceRef,
   Watermark,
 } from "../../../contracts"
 
@@ -57,7 +58,7 @@ export type BeliefQuery = {
   kind?: BeliefKind
   // Words that the claim, the subject, the aspect or the scope contains. All of them have to occur, in any case.
   text?: string
-  // Beliefs that cite this capture directly.
+  // Beliefs of which any revision cites this capture directly.
   sourceId?: Id
   limit: number
   offset: number
@@ -75,6 +76,14 @@ export interface BeliefCatalog {
   citing(beliefId: Id): Promise<Belief[]>
   // The retired Beliefs whose replacement is this one.
   replacedBy(beliefId: Id): Promise<Belief[]>
+  // The heads of these Beliefs, in no particular order. One that does not exist is left out.
+  headsOf(beliefIds: Id[]): Promise<Belief[]>
+  // These exact revisions, in no particular order. One that does not exist is left out.
+  exactly(refs: BeliefRef[]): Promise<Belief[]>
+  // The metadata of these captures, in no particular order. One that does not exist is left out.
+  sourcesOf(sourceIds: Id[]): Promise<Source[]>
+  // Each way in which a revision cites this capture directly, once per Belief, with the head of that Belief.
+  citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief }[]>
   // At most `limit` Active Beliefs, chosen at random. Two calls can return the same ones.
   sampleActive(limit: number): Promise<Belief[]>
 }
