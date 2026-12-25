@@ -1,4 +1,5 @@
 import type {
+  ActorKind,
   Belief,
   BeliefKind,
   BeliefRead,
@@ -84,6 +85,10 @@ export interface BeliefCatalog {
   sourcesOf(sourceIds: Id[]): Promise<Source[]>
   // Each way in which a revision cites this capture directly, once per Belief, with the head of that Belief.
   citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief }[]>
+  // What these operations wrote, in no particular order. One that wrote nothing is left out.
+  commitsOf(operationIds: Id[]): Promise<CommitFeedEntry[]>
+  // What this role wrote, the last first, and how many operations of it wrote anything.
+  commitsBy(kind: ActorKind, limit: number): Promise<{ entries: CommitFeedEntry[]; total: number }>
   // At most `limit` Active Beliefs, chosen at random. Two calls can return the same ones.
   sampleActive(limit: number): Promise<Belief[]>
 }
