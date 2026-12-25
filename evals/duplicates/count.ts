@@ -14,13 +14,13 @@ export type Leaf = { location: string; line: number | null }
 const RESOLUTION = "resolution-"
 const RULE = "upload-rules.md"
 type Side = (leaf: Leaf) => boolean
-const from = (part: string, line?: number): Side => leaf => leaf.location.includes(part) && (line === undefined || leaf.line === line)
+const cites = (part: string, line?: number): Side => leaf => leaf.location.includes(part) && (line === undefined || leaf.line === line)
 const either = (...sides: Side[]): Side => leaf => sides.some(side => side(leaf))
 export const FINDINGS: Record<string, { change: Side; statement: Side }> = {
-  web_limit: { change: from("pull/41"), statement: either(from(RULE, 2), from(RESOLUTION)) },
-  web_scanner: { change: from("pull/41"), statement: from(RULE, 4) },
-  mobile_limit: { change: from("pull/46"), statement: either(from(RULE, 3), from(RESOLUTION)) },
-  mobile_scanner: { change: from("pull/46"), statement: either(from(RULE, 4), from(RESOLUTION)) },
+  web_limit: { change: cites("pull/41"), statement: either(cites(RULE, 2), cites(RESOLUTION)) },
+  web_scanner: { change: cites("pull/41"), statement: cites(RULE, 4) },
+  mobile_limit: { change: cites("pull/46"), statement: either(cites(RULE, 3), cites(RESOLUTION)) },
+  mobile_scanner: { change: cites("pull/46"), statement: either(cites(RULE, 4), cites(RESOLUTION)) },
 }
 
 // `null` if the question is about none of the four findings, so that nobody wrote down what it has to cite.
