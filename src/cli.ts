@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { type Application, compose, type CompositionOptions } from "./composition"
@@ -42,10 +43,11 @@ const aborted = (signal: AbortSignal) =>
   })
 
 const DEFAULT_COMMAND = "serve"
+const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const COMMANDS: Readonly<Record<string, Command>> = {
   // The application itself.
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
-    const http = createHttpApp(() => app.readiness())
+    const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR })
     const server = listen(config, http.fetch)
     app.projections.start()
     app.collection.start()
