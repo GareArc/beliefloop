@@ -61,3 +61,16 @@ A check without an occasion counts as `not checked`, and never as a pass.
 - The incoming extraction is shared within a repetition. Its variance shows only between repetitions.
 - Usage of a shared extraction counts in every state that recorded it. The table of the calls that reached the vendor counts it once.
 - Records hold cognition, reads, decisions and charges. They hold neither the requests to a model nor its raw answers.
+
+## The locked run
+
+Fixed and committed before repetition 1. Nothing here, no input, label, prompt, setting and no line of the scorer, changes after that.
+
+- **Build.** Commit `5abe04bac3b77103a89d90c9fa111eee25cb273f`, run from a clean checkout of exactly this commit. Its product code is that of the integration build `41eb898`.
+- **Scoring version.** Git blobs at that commit: `scripts/eval-gate3-score.ts` `ef987f4c`, `evals/expectations.ts` `debcf173`, `scripts/eval-gate3-run.ts` `b6344473`, `scripts/eval-gate3-replay.ts` `5a96e4fd`, `scripts/eval-gate3-forwarder.ts` `86bfffed`. Locked inputs: tree `332eeb64` of `evals/publishing-defaults`.
+- **Model.** `deepseek-flash` for every role and the local embedding, from `models.yaml` blob `9630fcdb`.
+- **Settings.** The defaults, except `candidates.quietMs`: 300000 and not 600000. This is a deviation from the product.
+- **Repetitions.** Three, each the whole group of 8 states on 4 prepared states, with a budget of 15 million tokens for all. At most 4 states run at the same time in one repetition, and repetitions may overlap.
+- **Report.** Every repetition that was started. A repetition is repeated only if it broke for an infrastructure reason: the process ended, or a state could not finish because the vendor, the network or the database failed. It then stays in the report as broken, with the reason. A wrong or missing judgment is a result.
+- **Budget.** If the spent tokens show that the next repetition will not fit, it is not started without a new decision, and the report says so.
+- **Scorer.** If it turns out to be wrong after results were seen, it stays as it is. The report describes the fault next to the original score.
