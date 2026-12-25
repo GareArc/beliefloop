@@ -9,7 +9,7 @@ const OUTPUT_TOKENS = 6_000
 const RepeatAnswer = z.object({
   asks: Text.describe("What the new question wants to have settled, in one sentence"),
   closest: z.string().nullable().describe("Key of the open question that comes closest, or null if none asks anything similar"),
-  left_open: Text.nullable().describe("What a full answer to that open question would leave unanswered here and somebody needs to know. Null if nothing"),
+  left_open: Text.nullable().describe("What the new question itself asks, a full answer to that open question would leave unanswered and somebody needs to know. Null if nothing"),
   verdict: z.enum(["repeated", "distinct"]),
   why: Text.describe("One sentence"),
 })
