@@ -9,15 +9,14 @@
 import { fileURLToPath } from "node:url"
 import { SQL } from "bun"
 import { ExecutionMode } from "../contracts/http"
-import { OperationError, OperationErrorCode, TraceEventName } from "../contracts"
-import { DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
+import { OperationError, OperationErrorCode } from "../contracts"
+import { PULL_REQUESTS } from "../evals/development/scenario"
 import { runCli } from "../src/cli"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createGitHubReader } from "../src/infrastructure/github/reader"
 import { createHttpApp } from "../src/infrastructure/http/app"
-import { migrateDatabase } from "../src/infrastructure/postgres/database"
 import { logToConsole } from "../src/shared/log"
-import { MIGRATIONS_FOLDER } from "../tests/integration/support"
+import { checkSnapshot, readTables, restoreTables, type Snapshot } from "./demo-snapshot"
 import { type DemoPullRequest, serveGitHubDouble } from "./github-double"
 import { configOf, createOwn, dropOwn, existsOwn, urlOf } from "./own-database"
 
@@ -73,87 +72,14 @@ async function collected(): Promise<DemoPullRequest[]> {
   }
 }
 
-type Row = Record<string, unknown>
-type Snapshot = { capturedAt: string; revision: string; tables: Record<string, Row[]> }
-
-// Judgments, searches, opened records, dispositions and usage stay, because the screens show them. What a model was sent
-// and what it answered do not, and neither do the drafts that extraction worked on.
-function sanitizeTrace(events: Row[]): Row[] {
-  type Call = { callId?: string; operation?: string; model?: unknown }
-  const callOf = ({ run_id, data }: Row) => `${run_id} ${(data as Call).callId}`
-  const isStart = ({ name }: Row) => name === TraceEventName.CallStarted
-  const isHidden = ({ data }: Row) => Boolean((data as Call).model) || (data as Call).operation?.startsWith("ingestion.")
-  const hidden = new Set(events.filter(event => isStart(event) && isHidden(event)).map(callOf))
-  return events.map(event => {
-    if (event.name !== TraceEventName.CallStarted && event.name !== TraceEventName.CallEnded) return event
-    if (!hidden.has(callOf(event))) return event
-    return { ...event, data: { ...(event.data as object), ...(isStart(event) ? { input: "Left out of the replay" } : { output: null }) } }
-  })
-}
-
-const FORBIDDEN = [/\bsk-[A-Za-z0-9_-]{16,}/, /\bBearer\s+\S/i, /proxy-injected/, /postgres(ql)?:\/\//, /reasoning_content/, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i]
-
-function check({ tables }: Snapshot) {
-  const documents = new Set<unknown>(Object.values(DOCUMENTS).map(({ name }) => name))
-  const numbers = new Set<unknown>(Object.values(PULL_REQUESTS).map(({ number }) => number))
-  const foreign = [
-    ...(tables.intake_documents ?? []).filter(({ name }) => !documents.has(name)).map(({ name }) => `document ${name}`),
-    ...(tables.intake_pull_requests ?? []).filter(({ number, repository }) => !numbers.has(number) || repository !== "example/harbor").map(({ repository, number }) => `${repository}#${number}`),
-  ]
-  if (foreign.length > 0) throw new Error(`Only the invented scenario may be captured. Found: ${foreign.join(", ")}`)
-  const text = JSON.stringify(tables)
-  const found = FORBIDDEN.flatMap(pattern => pattern.exec(text)?.[0].slice(0, 12) ?? [])
-  if (found.length > 0) throw new Error(`The capture holds something that looks like a secret or an address: ${found.join(", ")}`)
-  const pending = [...(tables.dispatches ?? []), ...(tables.intake_deliveries ?? [])].filter(({ state }) => state === "pending").length
-  if (pending > 0) throw new Error(`${pending} tasks or deliveries are still pending. Capture a finished run.`)
-}
-
 async function capture() {
   if (!(await existsOwn(DEMO))) throw new Error("There is no demo to capture. Run demo:start and demo:walk first.")
-  const sql = new SQL(urlOf(DEMO), { max: 1 })
-  try {
-    const names: { name: string }[] = await sql`select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`
-    const tables: Snapshot["tables"] = {}
-    await sql.begin("isolation level repeatable read read only", async tx => {
-      for (const { name } of names) {
-        const [found] = await tx.unsafe(`select coalesce(json_agg(t), '[]')::text as rows from "${name}" t`)
-        const rows = JSON.parse(found.rows) as Row[]
-        tables[name] = name === "trace_events" ? sanitizeTrace(rows) : rows
-      }
-    })
-    const snapshot: Snapshot = { capturedAt: new Date().toISOString(), revision: gitRevision(), tables }
-    check(snapshot)
-    // One row per line, so that a person can read it and a diff stays small.
-    const lines = Object.entries(tables).map(([name, rows]) => ` ${JSON.stringify(name)}: [${rows.map(row => `\n  ${JSON.stringify(row)}`).join(",")}\n ]`)
-    await Bun.write(REPLAY_FILE, `{"capturedAt": ${JSON.stringify(snapshot.capturedAt)}, "revision": ${JSON.stringify(snapshot.revision)}, "tables": {\n${lines.join(",\n")}\n}}\n`)
-    logToConsole("demo_captured", { file: REPLAY_FILE, rows: Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length])) })
-  } finally {
-    await sql.close()
-  }
-}
-
-async function restore({ tables }: Snapshot) {
-  await dropOwn(REPLAY)
-  await createOwn(REPLAY)
-  await migrateDatabase(urlOf(REPLAY), MIGRATIONS_FOLDER)
-  const sql = new SQL(urlOf(REPLAY), { max: 1 })
-  try {
-    await sql.begin(async tx => {
-      // The rows were consistent when they were captured, so neither their order nor a trigger matters.
-      await tx.unsafe("set local session_replication_role = replica")
-      for (const [name, rows] of Object.entries(tables)) {
-        await tx.unsafe(`truncate "${name}"`)
-        await tx.unsafe(`insert into "${name}" overriding system value select * from json_populate_recordset(null::"${name}", $1::text::json)`, [JSON.stringify(rows)])
-      }
-    })
-    const identities: { table: string; column: string }[] =
-      await sql`select table_name as table, column_name as column from information_schema.columns where table_schema = 'public' and is_identity = 'YES'`
-    for (const { table, column } of identities) {
-      await sql.unsafe(`select setval(pg_get_serial_sequence('"${table}"', '${column}'), (select coalesce(max("${column}"), 0) + 1 from "${table}"), false)`)
-    }
-  } finally {
-    await sql.close()
-  }
+  const snapshot: Snapshot = { capturedAt: new Date().toISOString(), revision: gitRevision(), tables: await readTables(urlOf(DEMO)) }
+  checkSnapshot(snapshot)
+  // One row per line, so that a person can read it and a diff stays small.
+  const lines = Object.entries(snapshot.tables).map(([name, rows]) => ` ${JSON.stringify(name)}: [${rows.map(row => `\n  ${JSON.stringify(row)}`).join(",")}\n ]`)
+  await Bun.write(REPLAY_FILE, `{"capturedAt": ${JSON.stringify(snapshot.capturedAt)}, "revision": ${JSON.stringify(snapshot.revision)}, "tables": {\n${lines.join(",\n")}\n}}\n`)
+  logToConsole("demo_captured", { file: REPLAY_FILE, rows: Object.fromEntries(Object.entries(snapshot.tables).map(([name, rows]) => [name, rows.length])) })
 }
 
 async function replay() {
@@ -163,7 +89,9 @@ async function replay() {
   // No key, so that a call would fail even if something asked for one.
   const { profiles } = Bun.YAML.parse(await Bun.file(MODELS_FILE).text()) as { profiles: Record<string, { keyEnv?: string }> }
   for (const { keyEnv } of Object.values(profiles)) if (keyEnv) delete process.env[keyEnv]
-  await restore(snapshot)
+  await dropOwn(REPLAY)
+  await createOwn(REPLAY)
+  await restoreTables(urlOf(REPLAY), snapshot.tables)
   const refuse = async () => {
     throw new OperationError(OperationErrorCode.Unavailable, "A replay asks no GitHub")
   }
