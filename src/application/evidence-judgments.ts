@@ -38,10 +38,14 @@ import { type BeliefViews, refOf } from "./evidence-beliefs"
 // public, whatever was asked about it.
 export type PublicJudgment = { entry: JudgmentEntry; record: JudgmentRecord; tickets: Ticket[]; ticketOf: Map<JudgmentOutput, Ticket> }
 
+// M4 names what was wrong with an answer that it did not accept, and so with questions that nobody was asked.
+const isRefused = (reason: string) => reason.startsWith("No valid result")
+const REFUSED = "The investigation gave no valid result for this Seed"
+
 function publicPart(entry: JudgmentEntry, { operationId, results }: JudgmentRecord, published: TicketRecord[]): PublicJudgment {
   const ticketOf = new Map<JudgmentOutput, Ticket>()
   const shown = results.map((result, resultIndex): SeedResult => {
-    if (result.status === SeedStatus.Unresolved) return result
+    if (result.status === SeedStatus.Unresolved) return isRefused(result.reason) ? { ...result, reason: REFUSED } : result
     const kept = result.outputs.flatMap((output, outputIndex): { output: JudgmentOutput; outputIndex: number; ticket: Ticket | null }[] => {
       if (output.type === OutputType.Inferred) return [{ output, outputIndex, ticket: null }]
       const ticket = published.find(
