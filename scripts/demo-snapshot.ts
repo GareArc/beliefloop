@@ -8,13 +8,13 @@ import { MIGRATIONS_FOLDER } from "../tests/integration/support"
 type Row = Record<string, unknown>
 export type Snapshot = { recordedAt: string; revision: string; tables: Record<string, Row[]> }
 
-// The screens show judgments, dispositions, usage and, of all calls, what was searched, opened and waited for. What a
-// model was sent, what it answered and every other intermediate result is left out.
+// The screens show judgments, dispositions, usage and, of all calls, what was searched, opened and waited for and what
+// Dream checked. What a model was sent, what it answered and every other intermediate result is left out.
 function sanitizeTrace(events: Row[]): Row[] {
   type Call = { callId?: string; operation?: string; model?: unknown }
   const callOf = ({ run_id, data }: Row) => `${run_id} ${(data as Call).callId}`
   const isStart = ({ name }: Row) => name === TraceEventName.CallStarted
-  const isHidden = ({ data }: Row) => Boolean((data as Call).model) || !/^(read\.|projection\.wait$)/.test((data as Call).operation ?? "")
+  const isHidden = ({ data }: Row) => Boolean((data as Call).model) || !/^(read\.|projection\.wait$|dream\.maintain$)/.test((data as Call).operation ?? "")
   const hidden = new Set(events.filter(event => isStart(event) && isHidden(event)).map(callOf))
   return events.map(event => {
     if (event.name !== TraceEventName.CallStarted && event.name !== TraceEventName.CallEnded) return event

@@ -2,6 +2,15 @@
 
 For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. The client, the hooks and a harness exist, so a screen needs no route, no schema and no `fetch`. [api.md](api.md) lists every operation with an example. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
+## What is ready
+
+| Part | State |
+|---|---|
+| Backend and HTTP API | Ready to bind. Every operation in [api.md](api.md) answers from real modules, and tests call each of them over HTTP. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
+| Typed client and hooks, `web/src/api` | Ready. The harness and its browser test use them |
+| Harness, `/harness` | Ready as a tool. It is no product interface |
+| Product screens, `web/src/features` | None exists. The folder is empty, `/` shows only the name, and so no screen uses the API yet |
+
 ## Start
 
 | Mode | Server | Web |
@@ -9,6 +18,8 @@ For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. 
 | Fixture | `bun run dev:fixtures` | `bun run dev:web` |
 | Live | `docker compose up --build --wait`, or `bun run start` | `bun run dev:web`, or the built client on `http://127.0.0.1:3000` |
 | Replay | A server that was started as a replay | `bun run dev:web` |
+
+A live server with a key calls a paid model on its own. `BACKGROUND_WORK=reduced` or `off` limits that, see [what costs money](paid-work.md). The two other modes cost nothing.
 
 Every server listens on port 3000, so switching the mode means switching the server. For one that runs elsewhere, name it: `VITE_API_TARGET=http://127.0.0.1:3190 bun run dev:web`.
 

@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
-import { type Application, compose, type CompositionOptions } from "./composition"
+import { ExecutionMode } from "../contracts/http"
+import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, reduced } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { type Config, loadConfig } from "./shared/config"
+import { BackgroundWork, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
@@ -12,7 +13,7 @@ const ExitCode = { Done: 0, Failed: 1 } as const
 type ExitCode = ValueOf<typeof ExitCode>
 
 // `stop` aborts on SIGTERM and SIGINT.
-type Run = (call: { app: Application; config: Config; log: Log; stop: AbortSignal }) => Promise<ExitCode>
+type Run = (call: { app: Application; config: ServerConfig; log: Log; stop: AbortSignal }) => Promise<ExitCode>
 type Command = (argv: string[]) => Run
 
 // Something that stops the start, with a message that an operator needs.
@@ -27,7 +28,7 @@ class StartupError extends Error {
   }
 }
 
-function listen({ host, port }: Config, fetch: (request: Request) => Response | Promise<Response>) {
+function listen({ host, port }: ServerConfig, fetch: (request: Request) => Response | Promise<Response>) {
   try {
     return Bun.serve({ hostname: host, port, fetch })
   } catch (error) {
@@ -52,8 +53,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     app.projections.start()
     app.collection.start()
     app.resolutions.start()
-    app.investigations.runtime.start()
-    app.investigations.maintenance.start()
+    // What they would take up stays stored, and a later start with them takes it up.
+    if (config.backgroundWork !== BackgroundWork.Off) {
+      app.investigations.runtime.start()
+      app.investigations.maintenance.start()
+    }
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
@@ -196,13 +200,27 @@ function toSeed(text: string): BeliefRef | null {
 
 export type CliOptions = Partial<CompositionOptions>
 
+// What the workspace says, so that nobody waits for a finding that no role looks for.
+const BACKGROUND_NOTES: Readonly<Record<BackgroundWork, string | null>> = {
+  [BackgroundWork.Full]: null,
+  [BackgroundWork.Reduced]: "Development setting: background work is reduced. Only one role looks for findings, at most 20 Beliefs per hour.",
+  [BackgroundWork.Off]: "Development setting: background work is off. New documents and conclusions are read, but nothing looks for findings.",
+}
+
+function withBackgroundWork(options: CliOptions & { log: Log }, work: BackgroundWork): CompositionOptions {
+  if (work === BackgroundWork.Full) return options
+  const { settings = DEFAULT_SETTINGS, session = { mode: ExecutionMode.Live, note: null } } = options
+  const note = [BACKGROUND_NOTES[work], session.note].filter(Boolean).join(" ")
+  return { ...options, settings: work === BackgroundWork.Reduced ? reduced(settings) : settings, session: { ...session, note } }
+}
+
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
   if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
-  const app = await compose(config, options)
+  const app = await compose(config, withBackgroundWork(options, config.backgroundWork))
   const stop = new AbortController()
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {

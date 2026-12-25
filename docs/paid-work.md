@@ -1,0 +1,45 @@
+# What costs money, and how to limit it
+
+A running server with `DEEPSEEK_API_KEY` calls a paid model on its own. This page lists every place, its default limits and the switches for development. The limits stand in `DEFAULT_SETTINGS` in [composition.ts](../src/composition.ts). Embeddings and clusters are computed locally and cost nothing.
+
+## Switches
+
+| Switch | Effect |
+|---|---|
+| No `DEEPSEEK_API_KEY` | No call at all. The server starts, and documents, pull requests, conclusions and Seeds wait. A later start with the key takes them up |
+| `BACKGROUND_WORK=off` | The server only reads what comes in: documents, pull requests and conclusions. Nothing looks for findings, nothing is reviewed and Dream does not run |
+| `BACKGROUND_WORK=reduced` | Only the Investigator takes new Seeds, at most 20 per hour and 5 of them from inferences. No discovery by the Skeptic, no exploration, no random sample of Dream. Questions still get their final review, and new guidance is still checked |
+| `BACKGROUND_WORK=full` | The default |
+| Disable a repository, `PATCH /api/integrations/github/repositories/:owner/:name` with `{"enabled": false}` or `bun run start sources disable <owner/name>` | Nothing more is collected from it |
+
+Set `BACKGROUND_WORK` in the shell or in `.env`, for `bun run start`, `bun run demo:start` and Compose. `GET /api/session` says in `modeNote` when it is not `full`. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
+
+With `off` you can still do single steps by hand: `bun run start investigate`, `bun run start drain` and `bun run start maintain`. A drain works off everything that waits, so choose `reduced` with it. What waited while the setting was `off` starts with the next start on `full` or `reduced`, within the hourly allowance. What was dispatched under `reduced` is not offered to the Skeptic later.
+
+## Every paid operation
+
+"Calls" counts requests to the model, with repairs and transport retries. All of them are hard limits.
+
+| Operation | When | Default limit | Reduce or stop it |
+|---|---|---|---|
+| Extraction of a document version | After an upload | 4 calls per attempt, 3 attempts. Usually one call | Do not upload. A preview is free |
+| Extraction of a pull request | Every 5 minutes the server asks GitHub for newly merged ones in each enabled repository. A backfill can bring many at once | 4 calls per attempt, 3 attempts | Disable the repository, choose a late date for the backfill |
+| Extraction of a conclusion | After a resolution. Comments cost nothing | 4 calls per attempt, 3 attempts | Do not resolve |
+| Investigation of new Beliefs | At most 30 seconds after they were admitted, in units of up to 10 Seeds | 10 calls per unit in all attempts together. 200 Seeds per hour for both roles together, 80 of them for inferences and exploration | `off`, `reduced` |
+| Discovery by the Skeptic | For the same Seeds, as a second pass that counts against the same allowance | 8 calls per unit | `off`, `reduced` |
+| Exploration | Every 6 hours, 5 Active Beliefs, by both roles | As above, and from the share for inferences | `off`, `reduced` |
+| Final review of a question | 10 minutes after the question. Its first call compares the question with open findings that share evidence | 6 calls per review, 3 reviews per question | `off` |
+| Dream, new guidance | Every minute it looks for new versions of documents marked as guidance and checks what they brought in | 4 calls per Belief, 10 checks per minute | `off`, or do not mark the document |
+| Dream, random sample | 5 Active Beliefs in every period of 6 hours. The first server start in a period does it at once | 4 calls per check | `off`, `reduced` |
+| Dream, inferences on a retired Belief | After a retirement | 4 calls per check, 5 checks per retirement | `off` |
+
+- **Topics** cost no call of their own. A role suggests them in the answer that asks the question.
+- **Retries.** An investigation, a review and a check of Dream share their calls between all attempts. A failed extraction starts again with its 4 calls, also when somebody presses "Try again".
+- **Tokens** are a soft limit: 500,000 for an extraction, 60,000 for a unit, 40,000 for a review and for a check of Dream. The last call can pass it.
+- A refused key or an unknown model stops the work of this process until a restart, and the tasks wait.
+
+## What it comes to
+
+The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. There is no total over all operations.
+
+Paid commands that a person starts, such as the evaluations, `demo:walk` and `smoke:generation`, are marked in [AGENTS.md](../AGENTS.md#build-test-verify).

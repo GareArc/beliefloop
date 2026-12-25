@@ -1,12 +1,17 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { gunzipSync } from "node:zlib"
 import { SQL } from "bun"
 import { ActorKind, TraceEventName } from "../../contracts"
-import { checkSnapshot, readTables, restoreTables } from "../../scripts/demo-snapshot"
+import { checkSnapshot, readTables, restoreTables, type Snapshot } from "../../scripts/demo-snapshot"
+import { compose } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { MAINTAIN } from "../../src/modules/dream"
 import { createTraceRecorder, tracedCall } from "../../src/modules/trace"
+import { FakeGitHub } from "../github"
 import { admitEvidence } from "../simulated-services"
 import { createStoredCore } from "./canonical"
-import { createEmptyDatabase, createMigratedDatabase } from "./support"
+import { encoderA } from "./memory-support"
+import { createEmptyDatabase, createMigratedDatabase, memoryUrlOf } from "./support"
 
 setDefaultTimeout(60_000)
 const drops: (() => Promise<void>)[] = []
@@ -24,16 +29,33 @@ test("a capture restores the same records and leaves out what models were sent a
   await recorder.record({ name: TraceEventName.CallStarted, data: { callId: "call-1", operation: "judgment", input: "SENT TO THE MODEL", model } })
   await recorder.record({ name: TraceEventName.CallEnded, data: { callId: "call-1", output: "ANSWER OF THE MODEL", failure: null } })
   await tracedCall(recorder, "read.search", "a search", async () => "a hit")
+  await tracedCall(recorder, MAINTAIN, "a target of Dream", async () => "an outcome of Dream")
 
   const tables = await readTables(origin.url)
   checkSnapshot({ tables })
   const text = JSON.stringify(tables)
   for (const hidden of ["SENT TO THE MODEL", "ANSWER OF THE MODEL"]) expect(text).not.toContain(hidden)
-  for (const kept of ["a search", "a hit"]) expect(text).toContain(kept)
+  for (const kept of ["a search", "a hit", "a target of Dream", "an outcome of Dream"]) expect(text).toContain(kept)
   expect(tables.belief_revisions?.length).toBeGreaterThan(0)
 
   await restoreTables(copy.url, tables)
   expect(await readTables(copy.url)).toEqual(tables)
+})
+
+test("the committed run answers every list of the workspace", async () => {
+  const { url, drop } = await createEmptyDatabase()
+  drops.push(drop)
+  const snapshot = JSON.parse(gunzipSync(await Bun.file(new URL("../../evals/demo/replay.json.gz", import.meta.url)).bytes()).toString()) as Snapshot
+  await restoreTables(url, snapshot.tables)
+  const config = { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 }
+  const app = await compose(config, { log: () => {}, encoder: encoderA(), github: new FakeGitHub([]) })
+  drops.unshift(app.close)
+  for (const list of ["findings", "beliefs?state=active", "judgments", "activity", "topics", "documents"]) {
+    const answer = await app.api.request(`/api/${list}`)
+    expect([list, answer.status]).toEqual([list, 200])
+  }
+  const { counts } = (await (await app.api.request("/api/activity")).json()) as { counts: Record<string, number> }
+  expect(Object.values(counts).every(count => count > 0)).toBe(true)
 })
 
 test("a capture is refused if it holds other documents, an address or unfinished work", async () => {

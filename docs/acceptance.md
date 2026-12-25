@@ -40,20 +40,31 @@ One run of D or R is one observation, not a rate.
 | C13 Runtime | Count and time triggers, no repeated effect, no silent overwrite, bounded fan-out | I `bun test tests/integration/dispatch*.test.ts tests/integration/transaction.test.ts` | I: 163 passed. The refusal of the provider halted dispatch in two real runs, and the interrupted tasks went back to pending | `passed` |
 | C14 Projection sync | Two checkpoints, a bounded wait, a rebuild that changes no canonical ID | I `bun test tests/integration/memory-freshness.test.ts tests/integration/memory-sync.test.ts` | I: 13 passed | `passed` |
 | C15 Dream | A bounded sample, a guidance check and a supported retirement with readable history | I tests of M5; D *maintain* | I: 4 passed. D: passed, with a sample of five, the guidance check and the retirement. Run 1 had **failed** at the retirement on `41eb898`. The Dream evaluation on `84881f1`, reported by the Coordinator: first run 16 of 24, with 8 failures to load the embedding model, second run 24 of 24 | `passed` |
-| C16 Tickets | Priority and ordinary findings, personal read state, one resolution, reuse, Topics with a threshold and pins | I `bun test tests/integration/interaction.test.ts` and those of Topics; D *inspect* and *learn* | I: 45 passed. D: ordinary findings, read state, one resolution, reuse, a Topic from two findings on and pins passed. **No walk has shown a priority finding** | `partial` |
+| C16 Tickets | Priority and ordinary findings, personal read state, one resolution, reuse, Topics with a threshold and pins | I `bun test tests/integration/interaction.test.ts` and those of Topics; D *inspect* and *learn* | I: 45 passed. D: ordinary findings, read state, one resolution, reuse, a Topic from two findings on and pins passed. **No walk has shown a priority finding.** One reason was a fault: an earlier board question of the Skeptic suppressed the priority question about the same matter. It is fixed, and `finding-loop.test.ts` shows the way from the answer of the model to the inbox over HTTP. In one live run on invented cases the Investigator chose `notify` for two of its questions about a severe case. The cost cap ended that run before they were reviewed | `partial` |
 
 ## The integrated paths
 
 | Path of [#38](https://github.com/GareArc/beliefloop/issues/38) | Command | Status |
 |---|---|---|
 | One-command start from a fresh clone | `bun install && docker compose up -d --wait db && bun run demo:start` | `passed` from a fresh clone, with the database already running |
+| `docker compose up --build --wait` from a fresh clone | `scripts/smoke-compose.sh` | `passed` on `edcf247` and `efba0c0`, both databases, the loss of the database and a clean stop included. The proxy of the test environment needed its certificate in the build |
+| A paid call from inside the container | An uploaded document over HTTP, then `GET /api/judgments` | `passed` on `edcf247`: admitted with two Beliefs after 12 s and investigated. The container needs the proxy settings and the certificate of the host here |
 | Bootstrap, inspect, learn, maintain | `bun run demo:walk` | `passed` in run 3. Run 1 failed on `41eb898`, run 2 was aborted by the provider ([runs](../evals/demo/README.md#runs-with-real-models)) |
 | The same records after a restart | `bun run demo:walk --verify dist/demo-walk.json` | `passed`, 6 of 6 |
 | Reset that touches the demo only | `bun run demo:reset`, `bun test tests/unit/demo.test.ts` | `passed`: 8 unit tests, and used between the runs |
-| Replay without a model | `bun run demo:replay` | `passed` without a key, `--verify` 6 of 6 |
+| Replay without a model | `bun run demo:replay` | `passed` without a key. On `edcf247` the activity **failed** for every filter, because the capture left out what Dream checked. Fixed: on `efba0c0` `--verify` passed 7 of 7, and every record that a list or a reference names could be read. The committed run still lacks the checks of Dream that changed nothing |
 | Lag, competing writes, repeated delivery, interrupted publication | `bun run test:integration` | `passed`: all 46 files, run in parts |
 | Duplicate and missed questions, false suppressions | [Comparison](../evals/duplicates/README.md) | `passed` as a measurement, on `41eb898`. Duplicates remain, and one finding was lost |
 | 10 to 20 real pull requests | [Real corpus](../evals/corpus/README.md) | `partial`: ten admitted, two of three chosen ones investigated, nothing reviewed. Paused by the owner's budget |
+
+## Readiness of the interface
+
+| Part | State |
+|---|---|
+| Backend | The modules run together. Tests cover the rules, and the rows above say what real models showed |
+| HTTP API | Every operation is served by real modules and called over HTTP in `tests/integration` |
+| Harness, `/harness` | `bun run test:web` passed with two viewers on fixtures and on the replay (`efba0c0`). It is a tool and no product interface |
+| Product screens | **None.** `web/src/features` is empty, `/` shows only the name, and nothing outside the harness uses the API |
 
 ## Usage and duration
 

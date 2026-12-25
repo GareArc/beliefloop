@@ -81,7 +81,7 @@ New to the project? Read these in order.
 
 Then pick a task from the GitHub issues.
 
-To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. One PostgreSQL server holds two databases: Core (`DATABASE_URL`) and the derived Memory database (`MEMORY_DATABASE_URL`), which the app creates if it is missing. To run from source, copy `.env.example` to `.env`. The app starts without model credentials, but it extracts and investigates only with `DEEPSEEK_API_KEY`, which Compose passes on from your shell or `.env`. The [demo](evals/demo/README.md) runs one story from a document to a reused answer. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
+To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. One PostgreSQL server holds two databases: Core (`DATABASE_URL`) and the derived Memory database (`MEMORY_DATABASE_URL`), which the app creates if it is missing. To run from source, copy `.env.example` to `.env`. The app starts without model credentials, but it extracts and investigates only with `DEEPSEEK_API_KEY`, which Compose passes on from your shell or `.env`. With the key it calls a paid model on its own: [what costs money, and how to limit it](docs/paid-work.md). The [demo](evals/demo/README.md) runs one story from a document to a reused answer. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
 
 <br>
 

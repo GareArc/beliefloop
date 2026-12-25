@@ -1,4 +1,10 @@
 import { z } from "zod"
+import type { ValueOf } from "../../contracts"
+
+// How much the server does with a paid model on its own, for development. What a person hands in is read in any case.
+// See docs/paid-work.md.
+export const BackgroundWork = { Full: "full", Reduced: "reduced", Off: "off" } as const
+export type BackgroundWork = ValueOf<typeof BackgroundWork>
 
 const Port = z
   .string()
@@ -14,6 +20,7 @@ const Environment = z.object({
   MEMORY_DATABASE_URL: PostgresUrl,
   HOST: z.string().min(1, "must not be empty").default("127.0.0.1"),
   PORT: Port.default(3000),
+  BACKGROUND_WORK: z.enum(BackgroundWork, "must be full, reduced or off").default(BackgroundWork.Full),
 })
 
 export type Config = {
@@ -24,13 +31,14 @@ export type Config = {
   host: string
   port: number
 }
+export type ServerConfig = Config & { backgroundWork: BackgroundWork }
 
 export class ConfigurationError extends Error {
   override name = "ConfigurationError"
 }
 
 // Diagnostics name the variable and the rule it broke, never the value: it may hold a credential.
-export function loadConfig(environment: Record<string, string | undefined>): Config {
+export function loadConfig(environment: Record<string, string | undefined>): ServerConfig {
   const parsed = Environment.safeParse(environment)
   if (!parsed.success) {
     const problems = parsed.error.issues.map(issue => {
@@ -39,11 +47,11 @@ export function loadConfig(environment: Record<string, string | undefined>): Con
     })
     throw new ConfigurationError(`Invalid configuration: ${problems.join("; ")}`)
   }
-  const { DATABASE_URL, MEMORY_DATABASE_URL, HOST, PORT } = parsed.data
+  const { DATABASE_URL, MEMORY_DATABASE_URL, HOST, PORT, BACKGROUND_WORK } = parsed.data
   if (sameDatabase(DATABASE_URL, MEMORY_DATABASE_URL)) {
     throw new ConfigurationError("Invalid configuration: MEMORY_DATABASE_URL must name another database than DATABASE_URL")
   }
-  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, host: HOST, port: PORT }
+  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
 }
 
 // The same server and database name. Credentials and options do not make it another database.

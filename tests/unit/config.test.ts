@@ -22,6 +22,7 @@ describe("loadConfig", () => {
       memoryDatabaseUrl: MEMORY_DATABASE_URL,
       host: "127.0.0.1",
       port: 3000,
+      backgroundWork: "full",
     })
   })
 
@@ -51,6 +52,7 @@ describe("loadConfig", () => {
     ["non-numeric port", { ...BOTH, PORT: "hunter2" }, "PORT"],
     ["out of range port", { ...BOTH, PORT: "70000" }, "PORT"],
     ["empty host", { ...BOTH, HOST: "" }, "HOST"],
+    ["unknown amount of background work", { ...BOTH, BACKGROUND_WORK: "hunter2" }, "BACKGROUND_WORK"],
   ])("rejects %s without echoing the value", (_, environment, variable) => {
     const diagnostic = diagnosticFor(environment)
     expect(diagnostic).toContain(variable)
