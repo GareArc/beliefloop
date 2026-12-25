@@ -110,8 +110,8 @@ export type Answer = z.infer<typeof Answer>
 // `dropped` names citations that could not be bound and that the decision does not need, and records that only the
 // comparison names. `ignoredTopics` holds suggested Topics that could not be used.
 export type Settled = { result: SeedResult; answer: SeedAnswer; dropped: string[]; ignoredTopics: unknown[] }
-// `usable` is the result if its outputs are sound and only the comparison names a record that none of them cites. It stands
-// if the repair gives nothing better.
+// `usable` is the result if nothing is wrong with it and there is only a doubt, which the model may answer in the repair. It
+// stands if the repair gives nothing better.
 export type Rejected = { problems: string[]; entry: unknown; cited: Key[]; usable: Settled | null }
 export type Checked = { settled: Map<Key, Settled>; rejected: Map<Key, Rejected>; ignored: unknown[] }
 
@@ -140,11 +140,11 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
       continue
     }
     const answer = parsed.data
-    const { result, problems, unadopted, dropped, ignoredTopics } = toResult(answer, seed, evidence, isSearched(seed), actor, topics)
-    const usable = result && problems.length === 0 ? { result, answer, dropped: [...dropped, ...unadopted], ignoredTopics } : null
-    if (usable && unadopted.length === 0) checked.settled.set(seed, usable)
+    const { result, problems, doubts, dropped, ignoredTopics } = toResult(answer, seed, evidence, isSearched(seed), actor, topics)
+    const usable = result && problems.length === 0 ? { result, answer, dropped, ignoredTopics } : null
+    if (usable && doubts.length === 0) checked.settled.set(seed, usable)
     // What it only names in a text is opened for this Seed as well, so that the repair can cite it.
-    else checked.rejected.set(seed, { problems: [...problems, ...unadopted], entry, cited: [...new Set([...citedBy(answer), ...evidence.keysIn(JSON.stringify(answer))])], usable })
+    else checked.rejected.set(seed, { problems: [...problems, ...doubts], entry, cited: [...new Set([...citedBy(answer), ...evidence.keysIn(JSON.stringify(answer))])], usable })
   }
   return checked
 }
@@ -172,7 +172,7 @@ function toResult(
   isSearched: boolean,
   actor: ActorKind,
   shelf: TopicShelf | null,
-): { result: SeedResult | null; problems: string[]; unadopted: string[]; dropped: string[]; ignoredTopics: unknown[] } {
+): { result: SeedResult | null; problems: string[]; doubts: string[]; dropped: string[]; ignoredTopics: unknown[] } {
   const ref = evidence.refOf(seed)!
   const problems = findContradictions(answer, seed)
   const cite = (where: string, keys: Key[]) => {
@@ -244,23 +244,25 @@ function toResult(
   }
   const judged = { results: [{ seed: ref, status: SeedStatus.Covered, outputs }] }
   const showsBothSides = (outputIndex: number) => outputs[outputIndex] !== undefined && citesBothSides(judged, { resultIndex: 0, outputIndex })
+  const isMissing = ({ outputIndex, against }: (typeof questions)[number]) => against === undefined && !showsBothSides(outputIndex)
   // The contract asks a Skeptic for two facts in any case.
-  for (const { where, outputIndex, against } of questions) {
-    if (against === undefined && !isSkeptic && !showsBothSides(outputIndex)) problems.push(`${where}: "against" is missing. Name the record on the other side, or give null if the question is about the wording of one record alone`)
+  for (const question of isSkeptic ? [] : questions.filter(isMissing)) {
+    problems.push(`${question.where}: "against" is missing. Name the record on the other side, or give null if the question is about the wording of one record alone`)
   }
   if (answer.comparison === Comparison.Different && questions.length > 0 && questions.every(({ against }) => against === null)) {
     problems.push(`the comparison is "different", but no question says in "against" which record the Seed differs from. Name that record, or use "insufficient" if only the wording of one record is unclear`)
   }
-  // What the comparison rests on reaches a reader only through an output that cites it.
+  // What only the comparison names reaches no reader of the outputs. The trace says so. It is a doubt about the answer if
+  // a question names no other side, because then this record may be the one that it leaves out.
   const compared = [...answer.evidence.filter(key => evidence.cite([key], seed).problems.length === 0), ...evidence.keysIn(answer.rationale)]
-  const settling = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
-  const lost = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...settling, ...setAside]))
-  const missing = outputs.length > 0 ? "no inference or question cites it" : `"evidence" does not cite it`
-  const unadopted = lost.map(key => `the comparison names ${key}, but ${missing}. Cite it where the result depends on it, or say in set_aside why it does not`)
+  const cited = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
+  const unadopted = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...cited, ...setAside]))
+  const isDoubtful = questions.some(question => question.against === null || isMissing(question))
+  const doubts = isDoubtful ? unadopted.map(key => `the comparison names ${key}, but no question cites it. Name it in "against" if a question depends on it, or say in set_aside why none does`) : []
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
   const bound = evidence.cite(answer.evidence, seed)
-  const dropped = settles(answer) ? [] : bound.problems
+  const dropped = [...(settles(answer) ? [] : bound.problems), ...unadopted.map(key => `${key} is named by the comparison alone`)]
   if (settles(answer)) problems.push(...bound.problems.map(problem => `evidence: ${problem}`))
   // Agreement alone is no compliance, and neither is an asserted record that is only cited beside it. The model has to name
   // the rule that the Seed complies with, and code checks that it is a cited and current asserted record. Whether that
@@ -296,7 +298,7 @@ function toResult(
   }
   const parsed = SeedResult.safeParse(draft())
   if (!parsed.success) {
-    return { result: null, unadopted, dropped, ignoredTopics, problems: [...new Set(problems), ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
+    return { result: null, doubts, dropped, ignoredTopics, problems: [...new Set(problems), ...parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`)] }
   }
   const problem = findJudgmentProblem(
     { seeds: [ref], minWatermark: 0 },
@@ -304,7 +306,7 @@ function toResult(
     { actor, returned: evidence.returned },
   )
   // The contract names what the ledger already found, so its words add nothing then.
-  return { result: parsed.data, unadopted, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : [...new Set(problems)] }
+  return { result: parsed.data, doubts, dropped, ignoredTopics, problems: problem && problems.length === 0 ? [problem] : [...new Set(problems)] }
 }
 
 const settles = ({ comparison }: SeedAnswer) => comparison === Comparison.Consistent || comparison === Comparison.Explained

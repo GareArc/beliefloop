@@ -55,7 +55,7 @@ describe("a question about an existing Belief", () => {
   test("is sent back if only the comparison cites the rule, and the repair binds it", async () => {
     const run = await judge(({ rule }) => different({ evidence: ["S1", rule], questions: [question()] }), bound)
     expect(problemsOf(run)).toContain('"against" is missing')
-    expect(problemsOf(run)).toMatch(/the comparison names B\d+, but no inference or question cites it/)
+    expect(problemsOf(run)).toMatch(/the comparison names B\d+, but no question cites it/)
     expect(run.requests.map(({ purpose }) => purpose)).toEqual(["planning", "judgment", "repair"])
     expect(refs(basisOf(run).basis.premise_refs)).toEqual(refs([change, rule]))
   })
@@ -187,33 +187,41 @@ describe("several outputs of one Seed", () => {
 
 describe("a record that only the comparison names", () => {
   const extra = ({ rule, lockers }: Keys) => different({ evidence: ["S1", rule, lockers], questions: [question({ against: rule })] })
+  const oneSided = ({ rule }: Keys) => seedAnswer("S1", { comparison: "insufficient", evidence: ["S1", rule], questions: [question({ against: null })] })
   const droppedIn = (run: Run) => outcomeOf(run).output.seeds[0].dropped
+  const ALONE = expect.stringMatching(/^B\d+ is named by the comparison alone$/)
 
-  test("is asked about once, and then the sound question stands with the gap in the trace", async () => {
-    const run = await judge(extra, extra)
-    expect(run.requests).toHaveLength(3)
-    expect(basisOf(run).basis.premise_refs).toEqual([change, rule])
-    expect(droppedIn(run)).toEqual([expect.stringMatching(/^the comparison names B\d+, but no inference or question cites it/)])
-  })
-
-  test("costs nothing if set_aside says why it does not count", async () => {
-    const run = await judge(keys => ({ ...extra(keys), set_aside: [{ key: keys.lockers, why: "No locker is involved" }] }))
+  test("costs nothing beside a question that names its other side, and the trace says that nothing adopted it", async () => {
+    const run = await judge(extra)
     expect(problemsOf(run)).toBe("")
-    expect(droppedIn(run)).toEqual([])
+    expect(basisOf(run).basis.premise_refs).toEqual([change, rule])
+    expect(droppedIn(run)).toEqual([ALONE])
+    const aside = await judge(keys => ({ ...extra(keys), set_aside: [{ key: keys.lockers, why: "No locker is involved" }] }))
+    expect(droppedIn(aside)).toEqual([])
   })
 
-  test("does not lose the sound question if the repair is worse", async () => {
-    const run = await judge(extra, () => different({ questions: [question({ against: "B99" })] }))
-    expect(run.results).toMatchObject([{ status: "covered", outputs: [{ basis: { premise_refs: [change, rule] } }] }])
-    const spent = await harness.investigate([change], [plan(), answering(messages => [extra(keysIn(messages))])], { budget: { maxModelCalls: 2 } })
-    expect(spent.results).toMatchObject([{ status: "covered", outputs: [{ basis: { premise_refs: [change, rule] } }] }])
+  test("is asked about once if a question names no other side, and then bound or set aside", async () => {
+    const run = await judge(oneSided, bound)
+    expect(problemsOf(run)).toMatch(/^the comparison names B\d+, but no question cites it/)
+    expect(basisOf(run).basis.premise_refs).toEqual([change, rule])
+    const aside = await judge(keys => ({ ...oneSided(keys), set_aside: [{ key: keys.rule, why: "It is about another matter" }] }))
+    expect(problemsOf(aside)).toBe("")
   })
 
-  test("is noticed in an explanation without outputs as well", async () => {
-    const explained = (fields: object) => ({ rule, lockers }: Keys) => seedAnswer("S1", { comparison: "explained", rationale: `${rule} covers it, like ${lockers}`, evidence: [rule], ...fields })
-    const run = await judge(explained({}), ({ rule, lockers }) => explained({ evidence: [rule, lockers] })({ rule, lockers }))
-    expect(problemsOf(run)).toMatch(/the comparison names B\d+, but "evidence" does not cite it/)
-    expect(run.results).toMatchObject([{ basis: { premise_refs: [rule, lockers] } }])
+  test("costs no valid question if the repair repeats it, is worse or cannot be paid", async () => {
+    const stands = (run: Run) => {
+      expect(run.results).toMatchObject([{ status: "covered", outputs: [{ classification: "open_question", basis: { premise_refs: [change] } }] }])
+      expect(droppedIn(run)).toEqual([ALONE])
+    }
+    stands(await judge(oneSided, oneSided))
+    stands(await judge(oneSided, () => different({ questions: [question({ against: "B99" })] })))
+    stands(await harness.investigate([change], [plan(), answering(messages => [oneSided(keysIn(messages))])], { budget: { maxModelCalls: 2 } }))
+  })
+
+  test("is noted for an explanation without outputs as well", async () => {
+    const run = await judge(({ rule, lockers }) => seedAnswer("S1", { comparison: "explained", rationale: `${rule} covers it, like ${lockers}`, evidence: [rule] }))
+    expect(run.results).toMatchObject([{ basis: { premise_refs: [rule] } }])
+    expect(droppedIn(run)).toEqual([ALONE])
   })
 })
 
