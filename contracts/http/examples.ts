@@ -139,7 +139,7 @@ const output = { resultIndex: 0, outputIndex: 1 }
 const openTicket = {
   finding: openFinding,
   reason: "The rule covers all clients and names no exception for the web.",
-  judgment: { operationId: judgmentId, displayId: displayId("J", judgmentId), output },
+  judgment: { operationId: judgmentId, displayId: displayId("J", judgmentId) },
   target: refOf(inferred),
   premises: [refOf(rule), refOf(observed)],
   sources: [],

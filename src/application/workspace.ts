@@ -140,7 +140,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     if (found.status !== ReadStatus.Ok) throw noTicket()
     const detail = found.value
     const { ticket, resolution, discussion } = detail
-    const { operationId, output } = ticket.candidate
+    const { operationId } = ticket.candidate
     const [[finding], cited, processing] = await Promise.all([
       summariesOf([detail], topics),
       Promise.all(detail.cited.map(belief => citedView(detail, belief))),
@@ -149,7 +149,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     return {
       finding: finding!,
       reason: ticket.reason,
-      judgment: { operationId, displayId: displayId(DisplayKind.Judgment, operationId), output },
+      judgment: { operationId, displayId: displayId(DisplayKind.Judgment, operationId) },
       target: ticket.target,
       premises: ticket.basis.premise_refs,
       sources: ticket.basis.source_refs,
