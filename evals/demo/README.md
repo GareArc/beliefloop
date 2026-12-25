@@ -56,7 +56,7 @@ Every walk that was started on the integrated build is listed, whatever its resu
 - `demo:walk --verify` after a restart: 6 of 6.
 - `demo:replay` without a key, and `--verify` against it: 6 of 6.
 
-It cost about 0.71 USD by the balance of the provider. Of its input 957,568 tokens were cached and 478,222 were not, and it wrote 474,167 tokens, of which 396,300 were reasoning. Published questions still repeat each other: several of the 11 ask about the approval of the same web limit.
+It cost about 0.73 USD by the balance of the provider. Of its input 957,568 tokens were cached and 478,222 were not, and it wrote 474,167 tokens, of which 396,300 were reasoning. Published questions still repeat each other: several of the 11 ask about the approval of the same web limit.
 
 **Run 1** left the old limit of 20 MB active after the rule had changed to 50 MB. Both searches of Dream had found the old rule, at rank 14 and 15, but Dream showed the model only the first eight records, and those were inferences and answers about the same conflict. `84881f1` puts records of the same kind first. Not observed were a priority finding and a Topic with enough published findings.
 
