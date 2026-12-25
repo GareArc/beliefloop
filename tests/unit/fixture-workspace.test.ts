@@ -17,7 +17,7 @@ function open() {
   const send = async (method: string, path: string, body?: object, member = "alex") => {
     const init = { method, headers: { [MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) }
     const response = await api.fetch(new Request(`http://local${path}`, init))
-    return { status: response.status, body: await response.json() }
+    return { status: response.status, body: (await response.json()) as any }
   }
   const get = async <K extends keyof ApiOperations>(_: K, path: string, member?: string) => {
     const { status, body } = await send("GET", path, undefined, member)

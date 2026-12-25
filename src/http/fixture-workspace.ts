@@ -131,7 +131,6 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   publish(example.ticket.finding, {})
   publish(EXAMPLES.listFindings.response.items[1]!, {
     reason: "The rule promises 50 MB, and no record says that the scanner was ever tried with that size.",
-    judgment: { ...example.ticket.judgment, output: { resultIndex: 0, outputIndex: 2 } },
     target: refOf(rule),
     premises: [refOf(rule)],
     discussion: [],
@@ -141,7 +140,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     { id: "ticket-3", question: "The mobile gateway accepts 50 MB. Does the rule for all clients cover it?", classification: "open_question", publishedAt: minute(6) },
     {
       reason: "The rule names all clients, but the configuration does not refer to it.",
-      judgment: { operationId: "investigate-2-1", displayId: displayId("J", "investigate-2-1"), output: { resultIndex: 0, outputIndex: 0 } },
+      judgment: { operationId: "investigate-2-1", displayId: displayId("J", "investigate-2-1") },
       target: refOf(mobile),
       premises: [refOf(mobile), refOf(rule)],
       discussion: [{ speaker: human("robin"), text: "I set it to the same value on purpose.", createdAt: minute(7) }],
