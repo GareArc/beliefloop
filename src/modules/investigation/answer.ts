@@ -35,6 +35,7 @@ const MAX_OUTPUTS = 4
 const MAX_CITED = 12
 
 const Cited = z.array(z.string()).max(MAX_CITED).describe("S, B or F keys this statement rests on")
+const MAX_SET_ASIDE = 5
 const Question = {
   question: Text.describe("One question a person can answer, naming the case it is about"),
   reason: Text.describe("Why the answer matters and why the records do not settle it"),
@@ -80,7 +81,7 @@ export const SeedAnswer = z.object({
     .describe("Questions about a Belief that already exists"),
   set_aside: z
     .array(z.object({ key: z.string(), why: Text }))
-    .max(5)
+    .max(MAX_SET_ASIDE)
     .default([])
     .describe("Relevant evidence that was not adopted, with a short reason"),
 })
@@ -100,9 +101,37 @@ function seedAnswerSchema(hasTopics: boolean) {
   return schema
 }
 
+const Misplaced = z.object({
+  results: z.array(z.looseObject({ seed: z.string(), questions: z.array(z.unknown()).default([]), set_aside: z.array(z.unknown()).default([]) })).min(1),
+  questions: z.array(z.unknown()).default([]),
+  set_aside: z.array(z.unknown()).default([]),
+})
+const Naming = z.object({ about: z.string(), against: z.string().nullish(), evidence: z.array(z.string()) })
+
+// The model sometimes writes "questions" and "set_aside" beside the results instead of into the result of their Seed. A
+// question goes to the first Seed that it names, where it is checked like any other. If it names none, the first result gets
+// it, so that it is not lost without a word. What was set aside belongs to a Seed only if there is just one.
+function withQuestionsInPlace(given: unknown): unknown {
+  const { data } = Misplaced.safeParse(given)
+  if (!data || data.questions.length + data.set_aside.length === 0) return given
+  const { results, questions, set_aside } = data
+  const ownerOf = (question: unknown) => {
+    const { data: naming } = Naming.safeParse(question)
+    const named = naming ? [naming.about, ...againstOf(naming), ...naming.evidence] : []
+    return named.map(key => results.find(({ seed }) => seed === key)).find(Boolean) ?? results[0]
+  }
+  return {
+    results: results.map(result => ({
+      ...result,
+      questions: [...result.questions, ...questions.filter(question => ownerOf(question) === result)],
+      set_aside: results.length === 1 ? [...result.set_aside, ...set_aside].slice(0, MAX_SET_ASIDE) : result.set_aside,
+    })),
+  }
+}
+
 // The model gets the whole schema. The gateway checks only the list, so that one malformed entry costs that Seed a
 // repair and leaves the others as they are. Topics are asked for only if there is a catalog.
-const answer = (hasTopics: boolean) => z.object({ results: z.array(z.unknown().meta(seedAnswerSchema(hasTopics))) })
+const answer = (hasTopics: boolean) => z.preprocess(withQuestionsInPlace, z.object({ results: z.array(z.unknown().meta(seedAnswerSchema(hasTopics))) }))
 export const Answer = answer(false)
 export const FiledAnswer = answer(true)
 export type Answer = z.infer<typeof Answer>
@@ -149,7 +178,9 @@ export function checkAnswer({ results }: Answer, asked: Key[], evidence: Evidenc
   return checked
 }
 
-const againstOf = ({ against }: { against?: string | null }): Key[] => (against == null ? [] : [against])
+function againstOf({ against }: { against?: string | null }): Key[] {
+  return against == null ? [] : [against]
+}
 const citedBy = ({ evidence, inferences, questions }: SeedAnswer): Key[] => [
   ...new Set([
     ...evidence,

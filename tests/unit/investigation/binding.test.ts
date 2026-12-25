@@ -139,6 +139,33 @@ describe("what a question is set against", () => {
   })
 })
 
+// The real model does this in some answers. The question was then lost, and "different" had nothing to show for it.
+describe("a question beside the results", () => {
+  const beside = (write: (keys: Keys) => { results: object[] } & Record<string, unknown>) => ({ output: (messages: ModelMessage[]) => write(keysIn(messages)) })
+
+  test("is taken into the only result, with what was set aside", async () => {
+    const run = await harness.investigate([change], [plan(), beside(({ rule, lockers }) => ({ results: [different({ questions: undefined })], questions: [question({ against: rule })], set_aside: [{ key: lockers, why: "No locker is involved" }] }))])
+    expect(problemsOf(run)).toBe("")
+    expect(basisOf(run).basis.premise_refs).toEqual([change, rule])
+    expect(outcomeOf(run).output.seeds[0].evidence).toContainEqual({ key: expect.any(String), belief: lockers, use: "omitted", why: "No locker is involved" })
+  })
+
+  test("goes to the Seed that it names, and the others stay as they are", async () => {
+    const asked = ({ rule }: Keys) => question({ about: rule, against: "S2", evidence: [rule] })
+    const run = await harness.investigate([other, change], [plan(), beside(keys => ({ results: [seedAnswer("S1"), { ...different({}), seed: "S2" }], questions: [asked(keys)] }))])
+    expect(run.results).toMatchObject([{ status: "covered", outputs: [] }, { outputs: [{ intent: { target: { ref: rule } }, basis: { premise_refs: [rule, change] } }] }])
+  })
+
+  test("is checked like any other, and is not lost if it names no Seed", async () => {
+    const invalid = beside(({ rule }) => ({ results: [different({})], questions: [question({ against: "B99", evidence: [rule] })] }))
+    const run = await harness.investigate([change], [plan(), invalid, invalid])
+    expect(run.results).toMatchObject([{ status: "unresolved", outputs: [] }])
+    const stray = beside(({ rule }) => ({ results: [seedAnswer("S1"), seedAnswer("S2")], questions: [question({ about: rule, against: null, evidence: [rule] })] }))
+    const sent = await harness.investigate([change, other], [plan(), stray, answering(() => [seedAnswer("S1")])])
+    expect(Object.keys(outcomeOf(sent).input.repaired)).toEqual(["S1"])
+  })
+})
+
 // The model can read a source for one Seed and cite it for another, also in the repair, which no further call corrects.
 describe("lines that were read for another Seed", () => {
   const reads = calling(...["D1", "D2", "D3", "D4"].map((source): [string, object] => ["read_source", { seeds: ["S1"], input: { source, lines: "L1" } }]))
