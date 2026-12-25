@@ -15,6 +15,7 @@ import {
   type TracedCognitiveRead,
   type TraceRef,
 } from "../../../contracts"
+import { confirmedLines, isConversation } from "../ingestion"
 
 // Short names that code hands out and the model selects from: S1 a Seed, B1 another Belief, D1 a captured source and F1
 // a fragment of one that was read. A model never writes an identifier, so it cannot invent or misspell one that counts.
@@ -30,7 +31,9 @@ const KEY_WORD = /(?<![\w.-])[SBF]\d+(?![\w-]|\.\w)/g
 
 type Opened = { belief: Belief; head: BeliefRef }
 type BeliefEntry = { key: Key; ref: BeliefRef; opened: Opened | null; retrievedFor: Set<Key>; reads: Map<Key, TraceRef> }
-type FragmentEntry = { key: Key; ref: SourceRef; source: Source; text: string; reads: Map<Key, TraceRef> }
+// `confirmed` is set on a fragment that holds comments of a discussion: what its final turn confirmed, by the lines and,
+// once they were read, by the fragment that holds only them.
+type FragmentEntry = { key: Key; ref: SourceRef; source: Source; text: string; reads: Map<Key, TraceRef>; confirmed: string | null }
 
 export type Citation = { source_refs: SourceRef[]; premise_refs: BeliefRef[]; reads: TraceRef[]; problems: string[] }
 export type SourceReading = { fragment: Key; isNew: boolean; note?: string } | { problem: string }
@@ -51,6 +54,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
   const captures = new Map<Key, string>()
   const fragments = new Map<Key, FragmentEntry>()
   const returned = new Map<string, ReturnedReferences>()
+  const conclusions = new Map<string, { start: number; end: number } | null>()
 
   const add = (key: Key, ref: BeliefRef) => {
     beliefs.set(key, { key, ref, opened: null, retrievedFor: new Set(), reads: new Map() })
@@ -85,6 +89,19 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return true
   }
 
+  // The lines that a person confirmed, if this fragment of a discussion holds others too. What a comment says is known to
+  // code from its place alone, so the model cannot take it for evidence. The line that names the last speaker may stand in.
+  async function conclusionBeyond({ source_id, locator }: SourceRef, source: Source): Promise<{ start: number; end: number } | null> {
+    if (!isConversation(source)) return null
+    if (!conclusions.has(source_id)) {
+      const { result } = await reads.readSource({ source_id })
+      conclusions.set(source_id, result.status === ReadStatus.Ok ? confirmedLines(new TextDecoder().decode(result.value.bytes)) : null)
+    }
+    const confirmed = conclusions.get(source_id)!
+    const start = locator === undefined ? 1 : parseLocator(locator)!.start
+    return confirmed && start < confirmed.start - 1 ? confirmed : null
+  }
+
   // Reads the named lines, or the whole capture if they do not exist or none are named. A fragment that is too long is read again up to its last whole line,
   // because a cut read supports no citation.
   async function openSource(capture: Key, lines: string | undefined, forSeeds: Key[]): Promise<SourceReading> {
@@ -111,10 +128,15 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     }
     returned.set(traceKey(trace), { candidates: [], beliefs: [], sources: [{ ref, complete }] })
     const known = [...fragments.values()].find(entry => fragmentId(entry.ref) === fragmentId(ref))
-    const entry = known ?? { key: `F${fragments.size + 1}`, ref, source, text, reads: new Map() }
+    const entry: FragmentEntry = known ?? { key: `F${fragments.size + 1}`, ref, source, text, reads: new Map(), confirmed: null }
     fragments.set(entry.key, entry)
     for (const seed of forSeeds) if (!entry.reads.has(seed)) entry.reads.set(seed, trace)
-    return { fragment: entry.key, isNew: !known }
+    const conclusion = await conclusionBeyond(ref, source)
+    if (!conclusion) return { fragment: entry.key, isNew: !known }
+    const own = `L${conclusion.start}-L${conclusion.end}`
+    const reading = await openSource(capture, own, forSeeds)
+    entry.confirmed = "fragment" in reading ? reading.fragment : own
+    return { fragment: entry.key, isNew: !known, note: `${entry.key} is context only, because it holds comments. What was confirmed is ${own}, which is ${entry.confirmed}.` }
   }
 
   // Resolves the keys that a statement about one Seed rests on. Whatever was not opened for that Seed is a problem.
@@ -126,9 +148,10 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
       if (!entry) found.problems.push(captures.has(key) ? `${key} is a source: cite a fragment of it that was read` : `${key} is no evidence you were shown`)
       else if (!read) found.problems.push(`${key} was not opened for ${seed}`)
       else {
-        if ("text" in entry) found.source_refs.push(entry.ref)
-        else found.premise_refs.push(entry.ref)
         found.reads = append(found.reads, read)
+        if (!("text" in entry)) found.premise_refs.push(entry.ref)
+        else if (!entry.confirmed) found.source_refs.push(entry.ref)
+        else found.problems.push(`${key} holds comments that nobody confirmed, so it is no evidence. Cite ${entry.confirmed} for what was confirmed, and state nothing as a fact that only a comment says`)
       }
     }
     return found
@@ -197,6 +220,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
       location: source.origin.location,
       ...(source.origin.version && { version: source.origin.version }),
       coverage: clip(source.coverage),
+      ...(entry.confirmed && { context_only: `Holds comments that nobody confirmed. Only ${entry.confirmed} is confirmed` }),
       text: lines.map((line, index) => `L${start + index}| ${line}`).join("\n"),
       ...audience(entry),
     }
