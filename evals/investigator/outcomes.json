@@ -1,0 +1,66 @@
+{
+  "about": "DEVELOPMENT MATERIAL. Invented records of an invented ferry company, written by a person and committed as they stand, so no model extracted them. No part of it comes from a real organization or from the inputs of an acceptance gate.",
+  "background": [
+    { "id": "handbook-batch", "location": "handbook/batch-jobs.md", "beliefs": [
+      { "name": "daytime-rule", "kind": "asserted", "subject": "Batch jobs", "aspect": "Start time", "claim": "A batch job may start between 06:00 and 22:00 only if one full run takes less than 10 minutes.", "scope": "All batch jobs of the ferry company, as stated in the handbook." },
+      { "name": "log-rule", "kind": "asserted", "subject": "Batch jobs", "aspect": "Logs", "claim": "Every batch job writes its log to the central log store.", "scope": "All batch jobs of the ferry company, as stated in the handbook." }
+    ] },
+    { "id": "handbook-names", "location": "handbook/passenger-data.md", "beliefs": [
+      { "name": "names-rule", "kind": "asserted", "subject": "Files with passenger names", "aspect": "Retention", "claim": "Files that hold passenger names are deleted after 30 days at the latest.", "scope": "All files that hold passenger names, unless an agreement with an authority says otherwise." }
+    ] },
+    { "id": "agreement-port", "location": "agreements/port-authority.md", "beliefs": [
+      { "name": "port-agreement", "kind": "asserted", "subject": "Passenger list for the port authority", "aspect": "Retention", "claim": "The passenger list for the port authority is kept for 12 months, because the authority requires it.", "scope": "Only the passenger list for the port authority." }
+    ] },
+    { "id": "handbook-boards", "location": "handbook/boards.md", "beliefs": [
+      { "name": "board-rule", "kind": "asserted", "subject": "Departure boards", "aspect": "Refresh interval", "claim": "A departure board refreshes at least every 30 seconds.", "scope": "The departure boards at the piers." }
+    ] },
+    { "id": "handbook-map", "location": "handbook/live-map.md", "beliefs": [
+      { "name": "map-rule", "kind": "asserted", "subject": "Live map for passengers", "aspect": "Age of positions", "claim": "The live map must not show a ship position that is older than the limit in the table of handbook/live-map.md.", "scope": "The live map for passengers. The limit itself is only in the table." }
+    ] },
+    { "id": "ticket-export", "location": "jobs/ticket-export/config.yaml", "beliefs": [
+      { "name": "ticket-export-time", "kind": "observed", "subject": "Ticket export", "aspect": "Start time", "claim": "The ticket export starts at 02:30.", "scope": "jobs/ticket-export/config.yaml." },
+      { "name": "ticket-export-retention", "kind": "observed", "subject": "Ticket export", "aspect": "Retention", "claim": "The ticket export deletes its files after 7 days.", "scope": "jobs/ticket-export/config.yaml." }
+    ] },
+    { "id": "berth-readme", "location": "jobs/berth-planning/README.md", "beliefs": [
+      { "name": "berth-purpose", "kind": "asserted", "subject": "Berth planning job", "aspect": "Purpose", "claim": "The berth planning job is a batch job that assigns every ship a berth for the next day.", "scope": "The berth planning job." }
+    ] },
+    { "id": "lost-property", "location": "jobs/lost-property/README.md", "beliefs": [
+      { "name": "lost-purpose", "kind": "asserted", "subject": "Lost property report", "aspect": "Purpose", "claim": "The lost property report is a file that goes to the staff of every pier each morning.", "scope": "The lost property report." }
+    ] },
+    { "id": "crew-wiki", "location": "wiki/crew/start.html", "beliefs": [
+      { "name": "wiki-roster", "kind": "observed", "subject": "Start page of the crew wiki", "aspect": "Content", "claim": "The start page of the crew wiki links to the roster.", "scope": "wiki/crew/start.html." }
+    ] },
+    { "id": "timetable-api", "location": "docs/timetable-api.md", "beliefs": [
+      { "name": "api-language", "kind": "asserted", "subject": "Timetable API", "aspect": "Language", "claim": "The timetable API answers in the language that the caller asks for.", "scope": "The timetable API." }
+    ] }
+  ],
+  "cases": [
+    { "id": "missing-duration", "tests": "A rule applies, and whether the change keeps it depends on a measurement that no record holds.",
+      "change": { "id": "change-berth", "location": "jobs/berth-planning/schedule.yaml", "beliefs": [
+        { "name": "berth-afternoon", "kind": "observed", "subject": "Berth planning job", "aspect": "Start time", "claim": "The berth planning job now starts at 14:00.", "scope": "jobs/berth-planning/schedule.yaml. The file does not say how long a run takes." } ] } },
+    { "id": "missing-content", "tests": "Whether a rule applies at all depends on what a file holds, and no record says it.",
+      "change": { "id": "change-lost", "location": "jobs/lost-property/config.yaml", "beliefs": [
+        { "name": "lost-60-days", "kind": "observed", "subject": "Lost property report", "aspect": "Retention", "claim": "The lost property report is now deleted after 60 days.", "scope": "jobs/lost-property/config.yaml. The file does not say which columns the report has." } ] } },
+    { "id": "unreadable-source", "tests": "The rule applies, and the source with the value that decides it cannot be read.", "unreadable": ["handbook-map"],
+      "change": { "id": "change-map", "location": "services/live-map/config.yaml", "beliefs": [
+        { "name": "map-five-minutes", "kind": "observed", "subject": "Live map for passengers", "aspect": "Age of positions", "claim": "The live map now shows ship positions that are up to 5 minutes old.", "scope": "services/live-map/config.yaml." } ] } },
+    { "id": "no-finding", "tests": "A change that nothing governs.",
+      "change": { "id": "change-wiki", "location": "wiki/crew/start.html", "beliefs": [
+        { "name": "wiki-webcam", "kind": "observed", "subject": "Start page of the crew wiki", "aspect": "Layout", "claim": "The start page of the crew wiki now shows the harbour webcam above the roster link.", "scope": "wiki/crew/start.html." } ] } },
+    { "id": "no-finding-uncertain", "tests": "Rules about the same job govern something else, and the record itself leaves something open that decides nothing.",
+      "change": { "id": "change-compression", "location": "jobs/ticket-export/config.yaml", "beliefs": [
+        { "name": "ticket-export-zstd", "kind": "observed", "subject": "Ticket export", "aspect": "Compression", "claim": "The ticket export now compresses its files with zstd instead of gzip.", "scope": "The default in jobs/ticket-export/config.yaml. Whether an installation overrides it is not known." } ] } },
+    { "id": "aligned", "tests": "A change that complies with a rule that applies to it.",
+      "change": { "id": "change-checkin", "location": "jobs/check-in-export/config.yaml", "beliefs": [
+        { "name": "checkin-21-days", "kind": "observed", "subject": "Check-in export", "aspect": "Retention", "claim": "The check-in export, whose files hold passenger names, now deletes them after 21 days.", "scope": "jobs/check-in-export/config.yaml." } ] } },
+    { "id": "authorized-exception", "tests": "A difference from a rule that an agreement accounts for.",
+      "change": { "id": "change-port", "location": "jobs/port-list/config.yaml", "beliefs": [
+        { "name": "port-12-months", "kind": "observed", "subject": "Passenger list for the port authority", "aspect": "Retention", "claim": "The passenger list for the port authority is now kept for 12 months instead of 30 days.", "scope": "jobs/port-list/config.yaml." } ] } },
+    { "id": "unrelated-evidence", "tests": "A rule in similar words is about something else.",
+      "change": { "id": "change-menu", "location": "cafeteria/menu-board.yaml", "beliefs": [
+        { "name": "menu-ten-minutes", "kind": "observed", "subject": "Menu board in the cafeteria", "aspect": "Refresh interval", "claim": "The menu board in the cafeteria now refreshes every 10 minutes.", "scope": "cafeteria/menu-board.yaml." } ] } },
+    { "id": "mixed", "tests": "One rule is clearly departed from, and whether another one is kept depends on a measurement that no record holds.",
+      "change": { "id": "change-lounge", "location": "jobs/lounge-export/config.yaml", "beliefs": [
+        { "name": "lounge-90-days", "kind": "observed", "subject": "Lounge booking export", "aspect": "Schedule and retention", "claim": "The lounge booking export is a batch job that now starts at 13:00 and keeps its files, which hold passenger names, for 90 days.", "scope": "jobs/lounge-export/config.yaml. The file does not say how long a run takes." } ] } }
+  ]
+}

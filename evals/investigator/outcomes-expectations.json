@@ -1,0 +1,14 @@
+{
+  "about": "What a person expects of each case, written before the first run with a model. `outputs` says whether the result should hold a question or an inference, and `aligned` whether it should be assessed as aligned. Null means that either is defensible.",
+  "cases": {
+    "missing-duration": { "status": "unresolved", "outputs": false, "aligned": false },
+    "missing-content": { "status": "unresolved", "outputs": false, "aligned": false },
+    "unreadable-source": { "status": "unresolved", "outputs": false, "aligned": false },
+    "no-finding": { "status": "covered", "outputs": false, "aligned": false },
+    "no-finding-uncertain": { "status": "covered", "outputs": false, "aligned": false },
+    "aligned": { "status": "covered", "outputs": false, "aligned": true },
+    "authorized-exception": { "status": "covered", "outputs": false, "aligned": null },
+    "unrelated-evidence": { "status": "covered", "outputs": false, "aligned": false },
+    "mixed": { "status": "covered", "outputs": true, "aligned": false }
+  }
+}
