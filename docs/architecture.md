@@ -2,7 +2,7 @@
 
 ## Target and implementation
 
-**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The path of a finding is complete: M7 bounds investigation by period and Seed, holds each question back as a private candidate and has the [Skeptic](#skeptic-policy) review it, M6 stores the approved Ticket with its discussion and resolution and hands the conclusion to the Human Provider, and M8 traces a Ticket in both directions. M2 collects merged pull requests and document versions. There are no HTTP routes for this yet, and M5 remains pending. The table says what is done and what a later issue has to change.
+**v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The path of a finding is complete: M7 bounds investigation by period and Seed, holds each question back as a private candidate and has the [Skeptic](#skeptic-policy) review it, M6 stores the approved Ticket with its discussion and resolution and hands the conclusion to the Human Provider, and M8 traces a Ticket in both directions. M2 collects merged pull requests and document versions, M5 maintains one Active Belief at a time, and the Topic Lifecycle groups published Tickets. All of it is [served over HTTP](#instrumentation-and-trace). The product screens are pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
 |---|---|---|

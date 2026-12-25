@@ -57,11 +57,15 @@ const POLL_SECONDS = 10
 
 const noTicket = () => new ApiError(ApiErrorCode.NotFound, "There is no such Ticket")
 
-const lastFailureOf = (admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null => {
-  if (admission?.status === AdmissionStatus.Failed) return admission.failure
-  if (admission?.status !== AdmissionStatus.Rejected) return earlier
-  const message = `Lifecycle rejected the admission: ${admission.rejection.status}`
-  return { code: OperationErrorCode.InvalidInput, message, retryable: false }
+function lastFailureOf(admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null {
+  if (admission?.status === AdmissionStatus.Rejected) {
+    const message = `Lifecycle rejected the admission: ${admission.rejection.status}`
+    return { code: OperationErrorCode.InvalidInput, message, retryable: false }
+  }
+  const failure = admission?.status === AdmissionStatus.Failed ? admission.failure : earlier
+  // The recorded message can quote an answer that nobody accepted.
+  if (failure?.code !== OperationErrorCode.MalformedOutput) return failure
+  return { ...failure, message: "The model gave no answer that could be used" }
 }
 
 const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] => {
@@ -72,6 +76,12 @@ const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] 
     ["discussion", discussion.flatMap(({ references = [] }) => references)],
   ]
   return roles.filter(([, refs]) => isCited(refs)).map(([role]) => role)
+}
+
+const HALTED: OperationFailure = {
+  code: OperationErrorCode.Misconfigured,
+  message: "The model configuration is wrong or incomplete. The conclusion waits until it is corrected and the application restarted",
+  retryable: false,
 }
 
 export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof WORKSPACE_OPERATIONS> {
@@ -117,13 +127,14 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     const { admission } = intake!
     const state = processingStateOf(intake!)
     const admitted = admission?.status === AdmissionStatus.Admitted ? admission : null
+    // Without a usable model configuration this process tries nothing until it is started again.
+    const isWaiting = state === ProcessingState.Pending && interaction.isHalted()
     const created = admitted?.commit.changes.filter(({ before }) => before === null) ?? []
     return {
       state,
       attempts,
-      lastFailure: lastFailureOf(admission, lastFailure),
-      // Without a usable model configuration this process tries nothing until it is started again.
-      nextAttemptAt: interaction.isHalted() ? null : nextAttemptAt,
+      lastFailure: isWaiting ? HALTED : lastFailureOf(admission, lastFailure),
+      nextAttemptAt: isWaiting ? null : nextAttemptAt,
       canRetry: state === ProcessingState.Failed,
       beliefs: await Promise.all(
         created.map(async ({ after: ref }) => {

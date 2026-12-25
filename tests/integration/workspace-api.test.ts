@@ -446,13 +446,26 @@ describe("a resolution", () => {
     expect((await server.ticket(id)).resolution!.processing).toMatchObject({ state: "failed", canRetry: true, lastFailure: { message: "Lifecycle rejected the admission: forbidden" } })
   })
 
-  test("that waits for a correct configuration promises no next attempt", async () => {
+  test("that failed on an unusable answer does not quote it", async () => {
     const finding = await createFinding(migrated.database)
-    const server = serve({ steps: [{ error: OperationErrorCode.Misconfigured }] })
+    const failure = { code: OperationErrorCode.MalformedOutput, message: "It cited a secret plan", retryable: false }
+    const server = serve({ ports: { deliver: async () => ({ status: "failed", failure }) } })
     const { id } = await server.publish(finding)
     await server.resolve(id, "robin")
     await server.interaction.processResolutions()
-    expect((await server.ticket(id)).resolution!.processing).toMatchObject({ state: "pending", lastFailure: { code: "misconfigured" }, nextAttemptAt: null, canRetry: false })
+    expect((await server.ticket(id)).resolution!.processing.lastFailure).toEqual({ ...failure, message: "The model gave no answer that could be used" })
+  })
+
+  test("that waits for a correct configuration says so, also if it was given after the process had noticed", async () => {
+    const finding = await createFinding(migrated.database)
+    const server = serve({ steps: [{ error: OperationErrorCode.Misconfigured }] })
+    const [first, second] = [await server.publish(finding), await server.publish(finding, ON_THE_BOARD)]
+    await server.resolve(first.id, "robin")
+    await server.interaction.processResolutions()
+    await server.resolve(second.id, "robin")
+    for (const { id } of [first, second]) {
+      expect((await server.ticket(id)).resolution!.processing).toMatchObject({ state: "pending", lastFailure: { code: "misconfigured" }, nextAttemptAt: null, canRetry: false })
+    }
   })
 
   test("never waits for the model", async () => {

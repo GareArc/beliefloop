@@ -17,6 +17,11 @@
     "workshop-validity-again": { "repeats": "workshop-validity", "publish": false },
     "announced": { "repeats": null, "publish": false },
     "south-belt": { "repeats": null, "publish": true },
-    "south-intended": { "repeats": null, "publish": false }
+    "south-intended": { "repeats": null, "publish": false },
+    "consent": { "repeats": null, "publish": true },
+    "consent-again": { "repeats": "consent", "publish": false },
+    "cost": { "repeats": null, "publish": true },
+    "cost-again": { "repeats": "cost", "publish": false },
+    "button": { "repeats": null, "publish": false }
   }
 }

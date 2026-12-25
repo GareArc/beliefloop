@@ -1,0 +1,7 @@
+diff --git a/thumbnails/config.yaml b/thumbnails/config.yaml
+--- a/thumbnails/config.yaml
++++ b/thumbnails/config.yaml
+@@ -1,2 +1,2 @@
+ component: thumbnails
+-quality: 90
++quality: 75
