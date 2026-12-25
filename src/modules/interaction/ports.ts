@@ -29,8 +29,8 @@ export type FindingFilters = {
   resolved?: boolean
   // Every word of it occurs in the question or in the reason, in any case.
   text?: string
-  // Carries this Tag, or none of those.
-  tag?: Id
+  // Carries one of these Tags, or none of those.
+  anyOf?: Id[]
   noneOf?: Id[]
   // Commented, was mentioned or resolved.
   participant?: Id

@@ -330,7 +330,8 @@ Response:
           ],
           "reason": "The gateway is stricter than the rule."
         }
-      }
+      },
+      "sources": []
     },
     {
       "ref": {
@@ -385,7 +386,17 @@ Response:
           "premise_refs": [],
           "reason": "The document states the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-upload-rules-1",
+            "locator": "L3"
+          },
+          "displayId": "S-YQ5AI",
+          "location": "document:upload-rules.md"
+        }
+      ]
     },
     {
       "ref": {
@@ -441,7 +452,17 @@ Response:
           "premise_refs": [],
           "reason": "The diff sets the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          },
+          "displayId": "S-9GCKE",
+          "location": "https://github.com/acme/gateway/pull/412"
+        }
+      ]
     }
   ],
   "discussion": [
@@ -609,7 +630,8 @@ Response:
           ],
           "reason": "The gateway is stricter than the rule."
         }
-      }
+      },
+      "sources": []
     },
     {
       "ref": {
@@ -664,7 +686,17 @@ Response:
           "premise_refs": [],
           "reason": "The document states the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-upload-rules-1",
+            "locator": "L3"
+          },
+          "displayId": "S-YQ5AI",
+          "location": "document:upload-rules.md"
+        }
+      ]
     },
     {
       "ref": {
@@ -720,7 +752,17 @@ Response:
           "premise_refs": [],
           "reason": "The diff sets the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          },
+          "displayId": "S-9GCKE",
+          "location": "https://github.com/acme/gateway/pull/412"
+        }
+      ]
     }
   ],
   "discussion": [
@@ -879,7 +921,8 @@ Response:
           ],
           "reason": "The gateway is stricter than the rule."
         }
-      }
+      },
+      "sources": []
     },
     {
       "ref": {
@@ -934,7 +977,17 @@ Response:
           "premise_refs": [],
           "reason": "The document states the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-upload-rules-1",
+            "locator": "L3"
+          },
+          "displayId": "S-YQ5AI",
+          "location": "document:upload-rules.md"
+        }
+      ]
     },
     {
       "ref": {
@@ -990,7 +1043,17 @@ Response:
           "premise_refs": [],
           "reason": "The diff sets the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          },
+          "displayId": "S-9GCKE",
+          "location": "https://github.com/acme/gateway/pull/412"
+        }
+      ]
     }
   ],
   "discussion": [
@@ -1040,7 +1103,7 @@ Response:
 
 ### POST /api/tickets/:ticketId/resolution/retry
 
-Reads a conclusion again whose processing failed. Changes nothing else. Operation `retryResolution`.
+Reads a conclusion again whose processing failed. Changes nothing in any other state, and is a `conflict` on an open Ticket. Operation `retryResolution`.
 
 <details><summary>Example</summary>
 
@@ -1163,7 +1226,8 @@ Response:
           ],
           "reason": "The gateway is stricter than the rule."
         }
-      }
+      },
+      "sources": []
     },
     {
       "ref": {
@@ -1218,7 +1282,17 @@ Response:
           "premise_refs": [],
           "reason": "The document states the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-upload-rules-1",
+            "locator": "L3"
+          },
+          "displayId": "S-YQ5AI",
+          "location": "document:upload-rules.md"
+        }
+      ]
     },
     {
       "ref": {
@@ -1274,7 +1348,17 @@ Response:
           "premise_refs": [],
           "reason": "The diff sets the limit."
         }
-      }
+      },
+      "sources": [
+        {
+          "ref": {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          },
+          "displayId": "S-9GCKE",
+          "location": "https://github.com/acme/gateway/pull/412"
+        }
+      ]
     }
   ],
   "discussion": [
@@ -1314,8 +1398,33 @@ Response:
       "canRetry": false,
       "beliefs": [
         {
-          "belief_id": "belief-answer",
-          "revision": 1
+          "ref": {
+            "belief_id": "belief-answer",
+            "revision": 1
+          },
+          "displayId": "B-48O2P",
+          "belief": {
+            "id": "belief-answer",
+            "revision": 1,
+            "state": "active",
+            "confidence": "high",
+            "recorded_at": "2026-12-20T09:31:00.000Z",
+            "subject": "Web gateway",
+            "aspect": "Upload limit",
+            "claim": "The web gateway has to accept uploads of up to 50 MB.",
+            "scope": "Web client",
+            "kind": "asserted",
+            "basis": {
+              "source_refs": [
+                {
+                  "source_id": "source-resolution-1",
+                  "locator": "L6"
+                }
+              ],
+              "premise_refs": [],
+              "reason": "Alex Chen confirmed it."
+            }
+          }
         }
       ],
       "sources": [

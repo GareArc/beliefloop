@@ -49,7 +49,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       .where(and(eq(ticketResolutions.ticketId, tickets.id), sql`${ticketResolutions.snapshot} -> 'resolver' ->> 'id' = ${personId}`))
 
   // The one place that says what a filter means, so that a page, its total and the counts cannot disagree.
-  function matching({ ids, personId, unread, delivery, classification, resolved, text = "", tag, noneOf, participant, from, to }: FindingFilters) {
+  function matching({ ids, personId, unread, delivery, classification, resolved, text = "", anyOf, noneOf, participant, from, to }: FindingFilters) {
     const having = (wanted: boolean, condition: SQL) => (wanted ? condition : not(condition))
     return and(
       ids && inArray(tickets.id, ids),
@@ -58,8 +58,8 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       resolved === undefined ? undefined : having(resolved, exists(resolutionOf)),
       unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
       ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
-      tag ? sql`${tickets.tags} @> ${asJson([tag])}` : undefined,
-      noneOf && sql`not exists (select from jsonb_array_elements(${tickets.tags}) as tag where ${asJson(noneOf)} @> tag)`,
+      anyOf && carriesOneOf(anyOf),
+      noneOf && not(carriesOneOf(noneOf)),
       participant ? or(exists(turnsWith(participant)), exists(resolutionBy(participant))) : undefined,
       from ? gte(tickets.publishedAt, from) : undefined,
       to ? lt(tickets.publishedAt, to) : undefined,
@@ -307,6 +307,9 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
 const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter(word => word !== "")
+
+const carriesOneOf = (tagIds: Id[]): SQL =>
+  sql`exists (select from jsonb_array_elements(${tickets.tags}) as tag where ${asJson(tagIds)} @> tag)`
 
 // Not LIKE, so that no character of the text is a wildcard.
 const contains = (column: typeof tickets.question | typeof tickets.reason, text: string): SQL =>

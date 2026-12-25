@@ -133,7 +133,7 @@ const ordinary = {
   commentCount: 0,
 }
 const comment = { speaker: person("robin"), text: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", createdAt: at(28), mentions: [person("alex")], references: [refOf(observed)] }
-const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record })
+const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
 const judgmentId = "challenge-2-1"
 const output = { resultIndex: 0, outputIndex: 1 }
 const openTicket = {
@@ -153,7 +153,7 @@ const processing = { state: "pending" as const, attempts: 0, lastFailure: null, 
 const resolvedTicket = {
   ...openTicket,
   finding: resolvedFinding,
-  resolution: { resolver: person("alex"), conclusion, resolvedAt: at(30), processing: { ...processing, state: "admitted" as const, attempts: 1, nextAttemptAt: null, beliefs: [refOf(answer)], sources: [{ source_id: answerSource.id }] } },
+  resolution: { resolver: person("alex"), conclusion, resolvedAt: at(30), processing: { ...processing, state: "admitted" as const, attempts: 1, nextAttemptAt: null, beliefs: [{ ref: refOf(answer), displayId: displayId("B", answer.id), belief: answer }], sources: [{ source_id: answerSource.id }] } },
   canComment: false,
 }
 

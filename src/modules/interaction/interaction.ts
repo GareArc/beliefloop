@@ -125,7 +125,7 @@ const filters = {
   classification: Ticket.shape.classification.optional(),
   resolved: z.boolean().optional(),
   text: Text.optional(),
-  tag: Id.optional(),
+  anyOf: z.array(Id).optional(),
   noneOf: z.array(Id).optional(),
   participant: Id.optional(),
   from: Timestamp.optional(),
