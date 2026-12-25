@@ -144,6 +144,16 @@ export const DEFAULT_SETTINGS: Settings = {
   topicActiveAt: 2,
 }
 
+// The same with less paid work, for development: one role takes the new Seeds, few of them per hour, and nothing looks
+// again at what is known without a reason. Every question still gets its final review.
+export const reduced = (settings: Settings): Settings => ({
+  ...settings,
+  skepticDiscovery: false,
+  allowance: { ...settings.allowance, seeds: 20, internalSeeds: 5 },
+  exploration: { ...settings.exploration, seeds: 0 },
+  maintenance: { ...settings.maintenance, sample: 0 },
+})
+
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
 const SOURCES_POLL_MS = 5_000
 

@@ -52,6 +52,23 @@ test("without a model key the server starts and says so, dispatch halts, and the
   expect(await dispatched()).toEqual({ cursor: 1, tasks: ["pending", "pending"] })
 }, 60_000)
 
+test("with background work off or reduced, the server and a drain start less of it, and what was left waits", async () => {
+  await admitEvidence(createStoredCore(migrated.database), "evidence")
+  const start = (work: string, ...command: string[]) => spawnApp({ DATABASE_URL: migrated.url, BACKGROUND_WORK: work }, ["src/main.ts", ...command])
+
+  const app = start("off")
+  const url = await app.waitUntilListening()
+  expect(await (await fetch(`${url}/api/session`)).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
+  // Dispatch reads the Commit Log with its first poll, so this is long enough to see that it does not run.
+  await Bun.sleep(1_500)
+  expect((await app.exit("SIGTERM")).code).toBe(0)
+  expect(await dispatched()).toEqual({ cursor: 0, tasks: [] })
+
+  // Only the Investigator takes the Seed. Without a model key it stays pending.
+  expect((await start("reduced", "drain").exit()).output).toContain(`"dispatch_halted"`)
+  expect(await dispatched()).toEqual({ cursor: 1, tasks: ["pending"] })
+}, 60_000)
+
 test.each([
   ["an unknown command", ["constructor"]],
   ["no task", ["investigate", "--seed", "B-1@1"]],
