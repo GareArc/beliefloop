@@ -97,7 +97,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Classification.** What one question is about: a difference that the cited records show, or an open question. It belongs to the output, never to the Seed.
 
-**Disposition.** What a Skeptic decided about one candidate: approve, suppress, or recheck because the check was incomplete. It is recorded apart from the judgment.
+**Disposition.** What a Skeptic decided about one candidate: approve, suppress, or recheck because the check was incomplete. A suppressed repetition names the open Ticket that already asks the question. It is recorded apart from the judgment.
 
 **Ticket / Finding.** Published question with immutable rationale, evidence and Tag references. An Alert is its priority presentation. Read status belongs to the person.
 
