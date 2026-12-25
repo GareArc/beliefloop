@@ -190,6 +190,7 @@ describe("a disposition", () => {
   test.each<[string, (admitted: Findings["admitted"]) => [open: BeliefRef[], search: string | undefined, decide: (reads: TraceRef[]) => Disposition], string]>([
     ["approves without a search", ({ gateway, limit }) => [[gateway, limit], undefined, deciding("approve", DIFFERENCE, gateway)], "without a search"],
     ["approves without opening all evidence again", ({ gateway }) => [[gateway], "limit", deciding("approve", DIFFERENCE, gateway)], "all evidence of the candidate"],
+    ["calls an approved question a repetition", ({ gateway, limit }) => [[gateway, limit], "limit", reads => ({ ...deciding("approve", DIFFERENCE, gateway)(reads), repeats: "T-1" }) as Disposition], "approves a repetition"],
     ["cites what it did not open", ({ gateway, limit }) => [[gateway], "limit", deciding("suppress", DIFFERENCE, limit)], "none of its reads"],
     ["is about an inference", ({ gateway, limit }) => [[gateway, limit], "limit", deciding("approve", candidate(0), gateway)], "no recorded question"],
     ["is about an unknown operation", ({ gateway, limit }) => [[gateway, limit], "limit", deciding("approve", { ...DIFFERENCE, operationId: "op-404" }, gateway)], "no recorded question"],

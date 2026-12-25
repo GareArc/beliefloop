@@ -9,6 +9,7 @@ import {
   isExactText,
   type PreparedSource,
   ReadStatus,
+  type Source,
   Text,
   Timestamp,
   type TraceRecorder,
@@ -104,6 +105,8 @@ const actorKey = ({ kind, id }: ActorRef) => `${kind}/${id}`
 // Conversation lines carry this marker, so that no line of a turn can pass for a line of metadata.
 const TURN_MARKER = ">"
 
+const HUMAN_ORIGIN = "human-signal/"
+
 type HumanCapture = { text: string; lines: LineRule[]; contribution: { start: number; end: number } }
 
 // The structured capture of one submission: metadata lines that the Provider writes, then each turn under a line
@@ -135,6 +138,18 @@ export function humanCapture(signal: HumanSignal): HumanCapture {
   }
 }
 
+// Whether a capture is one that `humanCapture` wrote.
+export const isConversation = ({ origin }: Pick<Source, "origin">) => origin.location.startsWith(HUMAN_ORIGIN)
+
+// The lines of the final turn in the whole text of such a capture, if other turns come before it. The author confirmed
+// only these; the others are comments. Null if there is nothing but the final turn. No line of a turn can pass for the
+// line that begins one, because each is marked.
+export function confirmedLines(text: string): { start: number; end: number } | null {
+  const rows = text.replace(/\n$/, "").split("\n")
+  const heading = rows.findLastIndex(row => /^Turn (\d+) of \1, by /.test(row))
+  return heading < 0 || rows[heading]!.startsWith("Turn 1 of 1,") ? null : { start: heading + 2, end: rows.length }
+}
+
 export const humanPlan = (reader: Pick<CanonicalReader, "get">): ProviderPlan<HumanSignal> => ({
   parse: input => HumanSignal.parse(input),
   operationOf: async ({ submissionId }) => humanTaskIdOf(submissionId),
@@ -143,7 +158,7 @@ export const humanPlan = (reader: Pick<CanonicalReader, "get">): ProviderPlan<Hu
     return capture(operationId, humanCapture(signal).text, {
       media_type: "text/plain",
       captured_at: now.toISOString(),
-      origin: { location: `human-signal/${submissionId}` },
+      origin: { location: `${HUMAN_ORIGIN}${submissionId}` },
       coverage: `The complete conversation supplied with ${reviewId ? `the Final Resolution of Review ${reviewId}` : "the statement"} in submission ${submissionId}: ${turns.length} ${turns.length === 1 ? "turn" : "turns"} in order, the final one by ${actorKey(author)}.`,
     })
   },

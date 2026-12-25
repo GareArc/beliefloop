@@ -56,6 +56,21 @@ export type CandidateOutcome =
   // Another review, after another quiet window.
   | { state: typeof CandidateState.Waiting; quietUntil: Date; reason: string }
 
+// Of these candidates, in the order in which they are due, the ones whose review may start while the reviews of the
+// candidates with the dependencies `busy` run. Two that share a dependency may ask the same, so the later one waits until
+// the earlier one has its outcome. It then meets either an open Ticket or nothing, never another undecided question: no
+// two can suppress each other, and none is dropped for one that is never published. One that waits holds its place, so a
+// later one cannot overtake it again and again.
+export function independentOf<T extends Pick<StoredCandidate, "dependencies">>(due: T[], busy: BeliefRef[]): T[] {
+  const taken = new Set(busy.map(beliefKey))
+  return due.filter(({ dependencies }) => {
+    const keys = dependencies.map(beliefKey)
+    const isFree = !keys.some(key => taken.has(key))
+    for (const key of keys) taken.add(key)
+    return isFree
+  })
+}
+
 export interface CandidateStore {
   // Stores what is not stored yet. The operation and the position of the question are the key, so a repetition changes
   // nothing.

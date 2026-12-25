@@ -92,6 +92,8 @@ export interface InteractionStore {
   citing(beliefs: BeliefRef[], sourceIds: Id[]): Promise<Id[]>
   // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
   tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
+  // Those of open Tickets only, by premise or target, those that share the most of these Beliefs first.
+  findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]>
   // Returns those that exist.
   setRead(ticketIds: Id[], personId: Id, isRead: boolean): Promise<Id[]>
   // Runs `work` in one transaction that locks the Ticket. Null if there is no such Ticket.

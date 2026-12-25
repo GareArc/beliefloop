@@ -14,6 +14,7 @@ import {
   type HumanSignal,
   Id,
   isCurrent,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type OperationFailure,
@@ -85,7 +86,8 @@ export type ResolveResult =
 
 // M6. Input that breaks a contract rejects with `invalid_input`. The identity of a person comes from trusted wiring.
 export type Interaction = TicketPublisher &
-  TicketReader & {
+  TicketReader &
+  OpenTicketReader & {
     // The published Tickets of many judgments at once. Those of one judgment stand together, in output order.
     findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
     // Newest first unless `order` says otherwise.
@@ -263,6 +265,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
     count: async (filter = {}) => store.count(parse<FindingFilters>(FiltersInput, filter)),
     citing: (beliefs, sourceIds = []) => store.citing(beliefs, sourceIds),
     tagged: (tagIds, personId) => store.tagged(tagIds, personId),
+    findOpen: (beliefs, limit) => store.findOpen(beliefs, limit),
 
     async inspect(ticketId, personId) {
       const found = await store.find(ticketId, personId)
