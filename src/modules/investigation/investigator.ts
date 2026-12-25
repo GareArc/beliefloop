@@ -12,7 +12,7 @@ import {
   type SourceRef,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
-import { Answer, checkAnswer, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
+import { Answer, checkAnswer, citationsIn, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"
 import { conclude, explore } from "./judge"
 import type { Limit } from "./pacing"
@@ -32,6 +32,8 @@ const ENDED: Record<Termination, string | null> = {
 
 type Progress = {
   settled: Map<Key, Settled>
+  // What stands for a Seed if its repair gives nothing better.
+  usable: Map<Key, Settled>
   // Why a Seed has no valid result yet.
   failed: Map<Key, string>
   rounds: number
@@ -45,9 +47,10 @@ type Progress = {
 const createRole = (role: Role, ports: InvestigatorPorts): Investigator => ({
   async investigate(unit, context) {
     const session = await openSession(ports, role, unit, context)
-    const progress: Progress = { settled: new Map(), failed: new Map(), rounds: 0, limit: null, repaired: null }
+    const progress: Progress = { settled: new Map(), usable: new Map(), failed: new Map(), rounds: 0, limit: null, repaired: null }
     const termination = await decide(session, progress)
     context.signal.throwIfAborted()
+    for (const [seed, result] of progress.usable) if (!progress.settled.has(seed)) progress.settled.set(seed, result)
     const results = resultsOf(session, progress, termination)
     await recordOutcome(session, progress, termination, results)
     return (await context.trace.recordJudgment(unit, { results })).record
@@ -109,7 +112,10 @@ const answerOf = ({ topics }: Session) => (topics ? FiledAnswer : Answer)
 function accept({ evidence, retrieval, role, topics }: Session, progress: Progress, answer: Answer, seeds: Key[]): Map<Key, Rejected> {
   const { settled, rejected } = checkAnswer(answer, seeds, evidence, retrieval.isSearched, role.actor, topics)
   for (const [seed, result] of settled) progress.settled.set(seed, result)
-  for (const [seed, { problems }] of rejected) progress.failed.set(seed, `No valid result: ${problems.join("; ")}`)
+  for (const [seed, { problems, usable }] of rejected) {
+    progress.failed.set(seed, `No valid result: ${problems.join("; ")}`)
+    if (usable) progress.usable.set(seed, usable)
+  }
   return rejected
 }
 
@@ -118,21 +124,27 @@ async function judge(session: Session, progress: Progress): Promise<Map<Key, Rej
     return accept(session, progress, await explore(session, session.seeds, progress, answerOf(session)), session.seeds)
   } catch (error) {
     const problems = [unusableProblem(error)]
-    return new Map(session.seeds.map(seed => [seed, { problems, entry: null, cited: [] }]))
+    return new Map(session.seeds.map(seed => [seed, { problems, entry: null, cited: [], usable: null }]))
   }
 }
 
 // One call that is shown only the Seeds without a valid result, their evidence and what was wrong. The others stay
 // exactly as they were. What a rejected result cited without a read for its Seed is opened for it first.
 async function repair(session: Session, progress: Progress, rejected: Map<Key, Rejected>): Promise<void> {
-  const { retrieval } = session
+  const { evidence, retrieval } = session
   progress.repaired = Object.fromEntries([...rejected].map(([seed, { problems }]) => [seed, problems]))
   for (const [seed, { cited }] of rejected) {
     await retrieval.openCited(seed, cited, progress.rounds)
   }
   const seeds = [...rejected.keys()]
   const request = repairRequest([...rejected].map(([seed, { problems, entry }]) => ({ seed, problems, entry })))
-  accept(session, progress, await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session)), seeds)
+  const answer = await conclude(session, seeds, request, ModelPurpose.Repair, answerOf(session))
+  // It sees the evidence of all these Seeds at once. What it saw for one and cites for another gets a read for that one,
+  // because no further call could correct it.
+  for (const { seed, cited } of citationsIn(answer)) {
+    if (seeds.includes(seed)) await retrieval.openCited(seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), progress.rounds)
+  }
+  accept(session, progress, answer, seeds)
 }
 
 function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, termination: Termination): SeedResult[] {

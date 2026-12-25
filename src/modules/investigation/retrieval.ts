@@ -10,6 +10,7 @@ import {
   ProjectionStatus,
   SearchQuery,
   type SearchQueryInput,
+  type SourceRef,
   type ToolCall,
   type TracedCognitiveRead,
   type TraceRef,
@@ -192,6 +193,13 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
     }
   }
 
+  // Reads for one Seed a fragment that was shown for another.
+  async function readAgain(ref: SourceRef, seed: Key): Promise<Answered> {
+    const key = await evidence.openCitation(ref, [seed])
+    if (!key) return rejected("This fragment can no longer be shown")
+    return { outcome: { status: "ok", gained: false, hits: [], opened: [key], reads: readsOf([key], seed), notes: [] }, content: { shown_before: key } }
+  }
+
   // An optional capability can fail in any way without failing the investigation: the model hears of it and goes on.
   async function invoke({ capability, schema }: Tool & { capability: string }, given: JsonValue, seeds: Key[]): Promise<Answered> {
     const input = withExactReferences(given, schema, evidence)
@@ -277,11 +285,16 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
         searchAll(texts.map(text => ({ text })), [seed], openLimit),
       ),
 
-    // Opens for a Seed what a rejected answer cited without having read it for that Seed.
+    // Opens for a Seed what an answer cited without having read it for that Seed.
     async openCited(seed: Key, cited: Key[], round: number): Promise<void> {
       const opened = evidence.openedFor([seed])
-      const keys = cited.filter(key => evidence.isKnown(key) && key !== seed && !opened.includes(key)).slice(0, REPAIR_OPENS)
+      const lacking = cited.filter(key => key !== seed && !opened.includes(key)).slice(0, REPAIR_OPENS)
+      const keys = lacking.filter(evidence.isKnown)
       if (keys.length > 0) await step({ origin: "repair", round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed]))
+      for (const key of lacking) {
+        const ref = evidence.fragmentOf(key)?.ref
+        if (ref) await step({ origin: "repair", round, tool: StableTool.ReadSource, seeds: [seed], input: { key } }, () => readAgain(ref, seed))
+      }
     },
 
     // Answers the tool calls of one round. Each gets a result, also one that cannot be served.
