@@ -24,6 +24,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
+import { chooseChange } from "./answer"
 import type { Citation, Evidence, Key } from "./evidence"
 import { requireActor } from "./investigator"
 import { conclude, explore } from "./judge"
@@ -85,8 +86,6 @@ const ReviewAnswer = z.object({
 })
 type ReviewAnswer = z.infer<typeof ReviewAnswer>
 
-// Beliefs that code opens beneath an inferred one, so that a finding on a conclusion that lost its ground is noticed.
-const MAX_BENEATH = 10
 // Records whose subject and aspect code searches for, beside the words of the question.
 const MAX_TOPICS = 4
 // Hits that code opens after each of its own searches.
@@ -163,7 +162,8 @@ async function decide(session: Session, subject: Subject, progress: Progress): P
   const repeated = subject.related.find(({ id }) => id === progress.compared?.repeats)
   if (repeated) return byRule(suppressRepeated(session, subject.candidate, seed, reopened, repeated, progress.compared!))
 
-  await openBeneath(session, seed, [seed, target, ...cited])
+  // What it means if a conclusion lost its ground is for the model to say, because it may still hold.
+  await evidence.openBeneath(seed, [seed, target, ...cited])
   session.topic = topicOf(subject, reopened)
   const topics = [...new Set([target, ...cited])].flatMap(key => evidence.beliefOf(key) ?? []).slice(0, MAX_TOPICS)
   await retrieval.search("initial", seed, [subject.question.intent.question, ...new Set(topics.map(({ subject, aspect }) => `${subject}. ${aspect}`))], OPENED)
@@ -213,18 +213,6 @@ async function reopen({ evidence }: Session, { target, basis }: Subject, seed: K
 }
 const describe = ({ source_id, locator }: SourceRef) => [source_id, locator].filter(Boolean).join(" ")
 
-// Opens the premises of inferred records, theirs in turn, and the head of each that was retired. What it means if one
-// was is for the model to say, because the conclusion may still hold.
-async function openBeneath({ evidence }: Session, seed: Key, from: Key[]): Promise<void> {
-  const met = new Set(from)
-  for (const key of met) {
-    if (met.size > from.length + MAX_BENEATH) return
-    const head = evidence.headOf(key)
-    const next = [...(evidence.beliefOf(key)?.basis.premise_refs ?? []), ...(head ? [head] : [])].map(evidence.keyOf)
-    for (const beneath of next) if (await evidence.open(beneath, [seed])) met.add(beneath)
-  }
-}
-
 async function suppressRetired({ evidence }: Session, candidate: Candidate, seed: Key, retired: Key[]): Promise<Disposition> {
   const facts: string[] = []
   const heads: Key[] = []
@@ -257,6 +245,7 @@ async function judge(session: Session, reopened: Reopened, seed: Key, progress: 
   let problems: string[]
   try {
     answer = await explore(session, [seed], progress, ReviewAnswer)
+    await openChanges(session, reopened, seed, answer)
     problems = findProblems(session, reopened, seed, answer)
   } catch (error) {
     problems = [unusableProblem(error)]
@@ -265,12 +254,25 @@ async function judge(session: Session, reopened: Reopened, seed: Key, progress: 
   progress.repaired = problems
   if (answer) await session.retrieval.openCited("repair", seed, [...answer.evidence, ...(answer.link?.records ?? [])], progress.rounds)
   const repaired = await conclude(session, [seed], reviewRepairRequest(problems, answer), ModelPurpose.Repair, ReviewAnswer)
+  await openChanges(session, reopened, seed, repaired)
   if (findProblems(session, reopened, seed, repaired).length === 0) return repaired
   throw new OperationError(OperationErrorCode.MalformedOutput, "The repaired verdict is not carried by its evidence either")
 }
 
+// All evidence of the candidate, and beyond it only what is current, because publication refuses an approval that rests on
+// a retired record.
+const approvedBy = ({ evidence }: Session, { cited }: Reopened, { evidence: keys, link }: ReviewAnswer): Key[] =>
+  [...cited, ...[...keys, ...(link?.records ?? [])].filter(key => !evidence.beliefOf(key) || evidence.isCurrent(key))]
+
+async function openChanges(session: Session, reopened: Reopened, seed: Key, answer: ReviewAnswer): Promise<void> {
+  if (answer.verdict === Verdict.Stands) await session.evidence.openChanges([{ seed, cited: approvedBy(session, reopened, answer) }])
+}
+
 // Where a verdict and the evidence it cites cannot both be right.
-function findProblems({ evidence }: Session, { cited }: Reopened, seed: Key, { verdict, evidence: keys, link }: ReviewAnswer): string[] {
+function findProblems(session: Session, reopened: Reopened, seed: Key, answer: ReviewAnswer): string[] {
+  const { evidence } = session
+  const { cited } = reopened
+  const { verdict, evidence: keys, link, set_aside } = answer
   const { problems, source_refs, premise_refs } = evidence.cite(keys, seed)
   if (problems.length > 0) return problems
   if (DECISION_OF[verdict] === Decision.Suppress && source_refs.length + premise_refs.length === 0) {
@@ -278,7 +280,11 @@ function findProblems({ evidence }: Session, { cited }: Reopened, seed: Key, { v
   }
   // Nothing found, a retired record or an unconfirmed conclusion explains nothing and settles nothing.
   const counts = (key: Key) => !evidence.beliefOf(key) || (evidence.isFactual(key) && evidence.isCurrent(key))
-  if (verdict === Verdict.Stands) return findLinkProblems(evidence, seed, link ?? null)
+  if (verdict === Verdict.Stands) {
+    // Nobody can answer a question about a change that its evidence does not show.
+    const open = evidence.changesBehind(approvedBy(session, reopened, answer), seed).filter(({ capture, parts }) => parts.length > 1 && !set_aside.some(({ key }) => key === capture))
+    return [...findLinkProblems(evidence, seed, link ?? null), ...open.map(({ capture, parts }) => `the question rests on ${capture}, which holds several changes, and no record shows which one it is about. ${chooseChange(capture, parts)}`)]
+  }
   if (verdict === Verdict.Explained && !keys.some(counts)) {
     return [`"explained" needs a current observed or asserted record that explains the case`]
   }
@@ -310,18 +316,22 @@ function findLinkProblems(evidence: Evidence, seed: Key, link: ReviewAnswer["lin
   return []
 }
 
-// Adds the exact references. An approval adopts all evidence of the candidate, and beyond it only what is current,
-// because publication refuses an approval that rests on a retired record.
-function toDisposition(session: Session, { candidate }: Subject, { target, cited }: Reopened, seed: Key, answer: ReviewAnswer): Disposition {
+// Adds the exact references. An approval adopts all evidence of the candidate, with the lines of a change that this
+// evidence names only as a whole diff.
+function toDisposition(session: Session, { candidate }: Subject, reopened: Reopened, seed: Key, answer: ReviewAnswer): Disposition {
+  const { target, cited } = reopened
   const { evidence } = session
   const decision = DECISION_OF[answer.verdict]
   const named = (text: string) => evidence.withNames(text, [seed, ...evidence.openedFor([seed])])
   const reason = [named(answer.rationale), answer.missing && `Not established: ${named(answer.missing)}`].filter(Boolean).join(" ")
   if (decision === Decision.Recheck) return { decision, candidate, reason, reads: readsOf(session, seed, [...cited, target, ...answer.evidence]) }
   const isApproval = decision === Decision.Approve
-  const adopted = isApproval ? [...cited, ...[...answer.evidence, ...(answer.link?.records ?? [])].filter(key => !evidence.beliefOf(key) || evidence.isCurrent(key))] : answer.evidence
+  const adopted = isApproval ? approvedBy(session, reopened, answer) : answer.evidence
   const { source_refs, premise_refs }: Citation = evidence.cite(adopted, seed)
-  return { decision, candidate, basis: { source_refs, premise_refs, reason }, reads: readsOf(session, seed, isApproval ? [...adopted, target] : adopted) }
+  const basis = { source_refs, premise_refs, reason }
+  if (!isApproval) return { decision, candidate, basis, reads: readsOf(session, seed, adopted) }
+  const exact = evidence.withChange(basis, seed)
+  return { decision, candidate, basis: exact.basis, reads: [...readsOf(session, seed, [...adopted, target]), ...exact.reads] }
 }
 
 // The reads behind these keys and every search that was answered.

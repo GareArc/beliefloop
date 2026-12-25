@@ -111,11 +111,13 @@ const answerOf = ({ topics }: Session) => (topics ? FiledAnswer : Answer)
 
 // The model sees the evidence of all Seeds at once and can cite for one what was opened for another. It saw the exact record,
 // so this Seed only lacks a read of its own. Code makes it, because a repair for that alone costs a call and can lose what
-// the answer rested on.
+// the answer rested on. For the same reason it reads the changed lines of a diff that an output cites only as a whole.
 async function bindShown({ evidence, retrieval }: Session, { rounds }: Progress, origin: Origin, answer: Answer, seeds: Key[]): Promise<void> {
-  for (const { seed, cited } of citationsIn(answer)) {
-    if (seeds.includes(seed)) await retrieval.openCited(origin, seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), rounds)
+  const given = citationsIn(answer).filter(({ seed }) => seeds.includes(seed))
+  for (const { seed, cited } of given) {
+    await retrieval.openCited(origin, seed, cited.filter(key => evidence.isShown(key) || evidence.fragmentOf(key)), rounds)
   }
+  await evidence.openChanges(given.flatMap(({ seed, outputs }) => outputs.map(cited => ({ seed, cited }))))
 }
 
 // Keeps what is valid in this answer and returns the rest.

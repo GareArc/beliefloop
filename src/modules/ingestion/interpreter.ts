@@ -12,6 +12,7 @@ import {
   OperationErrorCode,
   parseLocator,
   type PreparedSource,
+  type Source,
   Text,
 } from "../../../contracts"
 import { tracedCall } from "../trace"
@@ -124,6 +125,22 @@ export function diffLineRules(lines: string[]): LineRule[] {
     }
     return { citable: true }
   })
+}
+
+// Each run of added and removed lines in a diff, as a locator. Null for a source that is no diff.
+export function changedLines({ media_type }: Pick<Source, "media_type">, text: string): string[] | null {
+  if (!DIFF_MEDIA_TYPES.has(media_type)) return null
+  const lines = linesOf(text)
+  const runs: { start: number; end: number }[] = []
+  for (const [index, { marker }] of diffLineRules(lines).entries()) {
+    if (marker !== "+" && marker !== "-") continue
+    // The note that a file ends without a line break can stand between its old and its new last line.
+    const before = lines[index - 1]?.startsWith("\\") ? index - 1 : index
+    const last = runs.at(-1)
+    if (last && last.end === before) last.end = index + 1
+    else runs.push({ start: index + 1, end: index + 1 })
+  }
+  return runs.map(({ start, end }) => (start === end ? `L${start}` : `L${start}-L${end}`))
 }
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim()

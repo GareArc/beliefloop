@@ -7,5 +7,5 @@ export {
   type Intake,
   PROVIDER_ACTORS,
 } from "./ingestion"
-export { linesOf, MAX_BELIEFS } from "./interpreter"
+export { changedLines, linesOf, MAX_BELIEFS } from "./interpreter"
 export { confirmedLines, humanCapture, humanTaskIdOf, isConversation, PullRequestSignal, TextSignal } from "./providers"

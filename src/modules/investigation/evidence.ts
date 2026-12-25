@@ -1,4 +1,5 @@
 import {
+  type Basis,
   type Belief,
   beliefKey,
   BeliefKind,
@@ -15,7 +16,7 @@ import {
   type TracedCognitiveRead,
   type TraceRef,
 } from "../../../contracts"
-import { confirmedLines, isConversation } from "../ingestion"
+import { changedLines, confirmedLines, isConversation } from "../ingestion"
 
 // Short names that code hands out and the model selects from: S1 a Seed, B1 another Belief, D1 a captured source and F1
 // a fragment of one that was read. A model never writes an identifier, so it cannot invent or misspell one that counts.
@@ -26,6 +27,11 @@ const FRAGMENT_BYTES = 4_000
 const FIELD_CHARS = 2_000
 // Characters of a claim that stands for a key in recorded text.
 const NAME_CHARS = 120
+// Beliefs that code opens beneath the cited ones, so that a conclusion which lost its ground is noticed and a line that only a
+// premise names is found.
+const MAX_BENEATH = 10
+// Separate changes of one diff that code reads by themselves, as many as one statement can cite.
+const MAX_CHANGES = 12
 // A key as a word of its own, so not part of "S3-compatible" or "S3.example".
 const KEY_WORD = /(?<![\w.-])[SBF]\d+(?![\w-]|\.\w)/g
 
@@ -55,7 +61,17 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
   const fragments = new Map<Key, FragmentEntry>()
   const returned = new Map<string, ReturnedReferences>()
   const conclusions = new Map<string, { start: number; end: number } | null>()
+  // The changed lines of each diff that something cites as a whole. Null for any other capture.
+  const changes = new Map<string, string[] | null>()
+  // Keys that an answer cited without having been shown them. None of them may name something afterwards.
+  const invented = new Set<Key>()
 
+  function newKey(kind: "B" | "F"): Key {
+    for (let number = 1 + (kind === "F" ? fragments.size : beliefs.size - seedKeys.length); ; number += 1) {
+      const key = `${kind}${number}`
+      if (!beliefs.has(key) && !fragments.has(key) && !invented.has(key)) return key
+    }
+  }
   const add = (key: Key, ref: BeliefRef) => {
     beliefs.set(key, { key, ref, opened: null, retrievedFor: new Set(), reads: new Map() })
     keys.set(beliefKey(ref), key)
@@ -64,7 +80,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
   seeds.forEach((ref, index) => add(`S${index + 1}`, ref))
   const seedKeys = [...beliefs.keys()]
 
-  const keyOf = (ref: BeliefRef): Key => keys.get(beliefKey(ref)) ?? add(`B${beliefs.size - seedKeys.length + 1}`, ref)
+  const keyOf = (ref: BeliefRef): Key => keys.get(beliefKey(ref)) ?? add(newKey("B"), ref)
 
   function captureKey(sourceId: string): Key {
     const known = [...captures].find(([, id]) => id === sourceId)?.[0]
@@ -128,7 +144,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     }
     returned.set(traceKey(trace), { candidates: [], beliefs: [], sources: [{ ref, complete }] })
     const known = [...fragments.values()].find(entry => fragmentId(entry.ref) === fragmentId(ref))
-    const entry: FragmentEntry = known ?? { key: `F${fragments.size + 1}`, ref, source, text, reads: new Map(), confirmed: null }
+    const entry: FragmentEntry = known ?? { key: newKey("F"), ref, source, text, reads: new Map(), confirmed: null }
     fragments.set(entry.key, entry)
     for (const seed of forSeeds) if (!entry.reads.has(seed)) entry.reads.set(seed, trace)
     const conclusion = await conclusionBeyond(ref, source)
@@ -161,6 +177,87 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
   async function openCitation(ref: SourceRef, forSeeds: Key[]): Promise<Key | null> {
     const reading = await openSource(captureKey(ref.source_id), ref.locator, forSeeds)
     return "fragment" in reading && covers(fragments.get(reading.fragment)!.ref, ref) ? reading.fragment : null
+  }
+
+  // Opens the premises of inferred records, theirs in turn, and the head of each that was retired.
+  async function openBeneath(seed: Key, from: Key[]): Promise<void> {
+    const met = new Set(from)
+    for (const key of met) {
+      if (met.size > from.length + MAX_BENEATH) return
+      const opened = beliefs.get(key)?.opened
+      const next = [...(opened?.belief.basis.premise_refs ?? []), ...(opened ? [opened.head] : [])].map(keyOf)
+      for (const beneath of next) if (await open(beneath, [seed])) met.add(beneath)
+    }
+  }
+
+  // Every source reference to which these keys lead, also through the premises of a conclusion.
+  function groundsOf(cited: Key[]): SourceRef[] {
+    const met = new Set(cited)
+    const found: SourceRef[] = []
+    for (const key of met) {
+      const basis = beliefs.get(key)?.opened?.belief.basis
+      found.push(...(fragments.has(key) ? [fragments.get(key)!.ref] : (basis?.source_refs ?? [])))
+      for (const ref of basis?.premise_refs ?? []) if (keys.has(beliefKey(ref))) met.add(keys.get(beliefKey(ref))!)
+    }
+    return found
+  }
+
+  // The captures to which these keys lead only as a whole, so that nobody gets from there to the line that counts. In a diff
+  // that is a changed line: one that stayed as it was does not show the change.
+  function unlocated(cited: Key[]): string[] {
+    const grounds = groundsOf(cited)
+    const counts = ({ source_id, locator }: SourceRef) => {
+      const changed = changes.get(source_id)
+      return !changed || changed.some(lines => overlap(lines, locator!))
+    }
+    const located = new Set(grounds.filter(ref => ref.locator !== undefined && counts(ref)).map(({ source_id }) => source_id))
+    return [...new Set(grounds.filter(({ locator }) => locator === undefined).map(({ source_id }) => source_id))].filter(id => !located.has(id))
+  }
+
+  async function findChanges(cited: Key[]): Promise<void> {
+    for (const { source_id, locator } of groundsOf(cited)) {
+      if (locator !== undefined || changes.has(source_id)) continue
+      const shown = [...fragments.values()].find(({ ref }) => fragmentId(ref) === fragmentId({ source_id }))
+      if (shown) changes.set(source_id, changedLines(shown.source, shown.text))
+      else {
+        const { result } = await reads.readSource({ source_id }, { maxBytes: FRAGMENT_BYTES })
+        const isWhole = result.status === ReadStatus.Ok && result.value.complete
+        changes.set(source_id, isWhole ? changedLines(result.value.source, new TextDecoder().decode(result.value.bytes)) : null)
+      }
+    }
+  }
+
+  // Reads the changed lines of each diff that one of these statements of an answer rests on only as a whole.
+  async function openChanges(statements: { seed: Key; cited: Key[] }[]): Promise<void> {
+    for (const key of statements.flatMap(({ cited }) => cited)) if (!beliefs.has(key) && !fragments.has(key)) invented.add(key)
+    for (const { seed, cited } of statements) {
+      await findChanges(cited)
+      if (unlocated(cited).length === 0) continue
+      // A premise that nobody opened yet can name the line.
+      await openBeneath(seed, cited)
+      await findChanges(cited)
+      for (const source_id of unlocated(cited)) {
+        for (const lines of (changes.get(source_id) ?? []).slice(0, MAX_CHANGES)) await openSource(captureKey(source_id), lines, [seed])
+      }
+    }
+  }
+
+  // The diffs that these keys name only as a whole, each with the fragments of its changes that were read for this Seed.
+  function changesBehind(cited: Key[], seed: Key): { capture: Key; parts: Key[] }[] {
+    const partsOf = (id: string) =>
+      [...fragments.values()].filter(({ ref, reads }) => ref.source_id === id && ref.locator !== undefined && changes.get(id)?.includes(ref.locator) && reads.has(seed))
+    return unlocated(cited).flatMap(id => {
+      const parts = partsOf(id).map(({ key }) => key)
+      return parts.length > 0 ? [{ capture: captureKey(id), parts }] : []
+    })
+  }
+
+  // A diff with a single change leaves no doubt which one a statement means that rests on it. So code adds the exact lines
+  // to its basis, which narrows what is cited and adds no other evidence.
+  function withChange<T extends Basis>(basis: T, seed: Key): { basis: T; reads: TraceRef[] } {
+    const cited = [...basis.premise_refs.map(keyOf), ...[...fragments.values()].filter(({ ref }) => basis.source_refs.some(cited => fragmentId(cited) === fragmentId(ref))).map(({ key }) => key)]
+    const { source_refs, reads } = cite(changesBehind(cited, seed).flatMap(({ parts }) => (parts.length === 1 ? parts : [])), seed)
+    return { basis: { ...basis, source_refs: [...basis.source_refs, ...source_refs] }, reads }
   }
 
   function nameOf(key: Key): string | undefined {
@@ -200,12 +297,14 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return fragment !== undefined && (known?.opened?.belief.basis.source_refs ?? []).some(cited => covers(cited, fragment.ref))
   }
 
-  // The current Asserted Beliefs opened for this Seed that state these very lines.
-  function statedBy(key: Key, seed: Key): Key[] {
-    const fragment = fragments.get(key)
-    if (!fragment) return []
+  // The current Asserted Beliefs opened for this Seed that state these very lines. Of a whole capture they are those that
+  // state any line, unless something else among the cited keys leads to one.
+  function statedBy(key: Key, cited: Key[], seed: Key): Key[] {
+    const ref = fragments.get(key)?.ref
+    if (!ref || (ref.locator === undefined && !unlocated(cited).includes(ref.source_id))) return []
+    const isStated = (cited: SourceRef) => (ref.locator === undefined ? cited.source_id === ref.source_id : covers(cited, ref))
     const states = ({ opened, reads }: BeliefEntry) =>
-      opened !== null && reads.has(seed) && opened.belief.kind === BeliefKind.Asserted && isCurrent(opened) && opened.belief.basis.source_refs.some(cited => covers(cited, fragment.ref))
+      opened !== null && reads.has(seed) && opened.belief.kind === BeliefKind.Asserted && isCurrent(opened) && opened.belief.basis.source_refs.some(isStated)
     return [...beliefs.values()].filter(states).map(({ key }) => key)
   }
 
@@ -267,6 +366,11 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     keysIn,
     isSameRecord,
     statedBy,
+    openBeneath,
+    openChanges,
+    changesBehind,
+    withChange,
+    isWhole: (key: Key): boolean => fragments.has(key) && fragments.get(key)!.ref.locator === undefined,
     keyOf,
     // Notes that a search for these Seeds returned the hit, and names it.
     retrieve(ref: BeliefRef, forSeeds: Key[]): Key {
@@ -324,4 +428,10 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     returned: (read: TraceRef): ReturnedReferences | null => returned.get(traceKey(read)) ?? null,
   }
 }
+
+function overlap(a: string, b: string): boolean {
+  const [first, second] = [parseLocator(a)!, parseLocator(b)!]
+  return first.start <= second.end && second.start <= first.end
+}
+
 export type Evidence = ReturnType<typeof createEvidence>

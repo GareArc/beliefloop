@@ -189,12 +189,19 @@ const citedBy = ({ evidence, inferences, questions }: SeedAnswer): Key[] => [
   ]),
 ]
 
-// What each entry cites, whether it is valid or not.
-export const citationsIn = ({ results }: Answer): { seed: Key; cited: Key[] }[] =>
+// What each entry cites, whether it is valid or not, and what each of its outputs rests on.
+export const citationsIn = ({ results }: Answer): { seed: Key; cited: Key[]; outputs: Key[][] }[] =>
   results.flatMap(entry => {
     const { data } = SeedAnswer.safeParse(entry)
-    return data ? [{ seed: data.seed, cited: citedBy(data) }] : []
+    if (!data) return []
+    const inferred = data.inferences.flatMap(({ evidence, ask }) => [evidence, ...(ask ? [[...evidence, ...againstOf(ask)]] : [])])
+    const asked = data.questions.map(item => [item.about, ...item.evidence, ...againstOf(item)])
+    return [{ seed: data.seed, cited: citedBy(data), outputs: [...inferred, ...asked] }]
   })
+
+// How a statement that rests on a whole diff can say which of its changes it means.
+export const chooseChange = (capture: Key, parts: Key[]) =>
+  `Cite the change that it depends on, which is one of ${parts.join(", ")}, or the record that states it. If it depends on none, name ${capture} in set_aside and say why`
 
 const countOf = ({ source_refs, premise_refs }: Pick<Citation, "source_refs" | "premise_refs">) => source_refs.length + premise_refs.length
 
@@ -245,10 +252,15 @@ function toResult(
   // Lines alone show where a rule is written, but not that the statement which people confirmed was used. Which of the Beliefs
   // from these lines an output rests on is for the model to say, so code names them and binds none.
   const doubtLines = (where: string, keys: Key[]) => {
-    if (keys.some(key => evidence.beliefOf(key)?.kind === BeliefKind.Asserted)) return
+    const isAsserted = keys.some(key => evidence.beliefOf(key)?.kind === BeliefKind.Asserted)
     for (const key of new Set(keys)) {
-      const stated = evidence.statedBy(key, seed).filter(other => !setAside.includes(other))
+      // A whole capture shows no reader which of its lines counts, whatever else is cited.
+      if (isAsserted && !evidence.isWhole(key)) continue
+      const stated = evidence.statedBy(key, keys, seed).filter(other => !setAside.includes(other))
       if (stated.length > 0) doubts.push(`${where} cites ${key}, but not what was asserted from these lines: ${stated.join(", ")}. Cite each one that it rests on as well, or say in set_aside why it rests on none`)
+    }
+    for (const { capture, parts } of evidence.changesBehind(keys, seed)) {
+      if (parts.length > 1 && !setAside.includes(capture)) doubts.push(`${where} rests on ${capture}, which holds several changes, and cites none of them. ${chooseChange(capture, parts)}`)
     }
   }
   const adoptQuestion = (where: string, subject: Key, keys: Key[], { question, reason, against }: Asked) => {
@@ -337,8 +349,16 @@ function toResult(
     const isDifference = answer.comparison === Comparison.Different && !isOneSided && showsBothSides(outputIndex)
     return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
   }
+  // Last, so that the lines of a change never count as another side of it.
+  const located = (output: JudgmentOutput): JudgmentOutput => {
+    const basis = output.type === OutputType.Inferred ? output.draft.basis : output.basis
+    if (!basis) return output
+    const exact = evidence.withChange(basis, seed)
+    const reads = [...output.reads, ...exact.reads]
+    return output.type === OutputType.Inferred ? { ...output, draft: { ...output.draft, basis: exact.basis }, reads } : { ...output, basis: exact.basis, reads }
+  }
   const draft = (): unknown => {
-    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: outputs.map(classified) }
+    if (outputs.length > 0) return { seed: ref, status: SeedStatus.Covered, outputs: outputs.map(classified).map(located) }
     const reason = withUnknown(named(answer.rationale, answer.evidence), unknown)
     if (answer.comparison === Comparison.Insufficient) return unresolved(ref, reason)
     // Nothing found is a finding only if something was searched.
