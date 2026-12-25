@@ -20,6 +20,7 @@
     "same-word-other-operation": { "publish": false, "focal": "newsletter-retries", "against": ["payment-no-retry"], "decision": "suppress", "verdicts": ["unsupported", "not_actionable"] },
     "immaterial-variant": { "publish": false, "focal": "kids-dates", "against": ["reader-dates"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
     "shown-price": { "publish": true, "focal": "website-price", "against": ["kiosk-price"], "decision": "approve", "verdicts": ["stands"] },
-    "other-colour": { "publish": false, "focal": "stocktaking-headings", "against": ["desk-headings"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] }
+    "other-colour": { "publish": false, "focal": "stocktaking-headings", "against": ["desk-headings"], "decision": "suppress", "verdicts": ["not_actionable", "unsupported"] },
+    "outgrown-assumption": { "publish": true, "focal": "film-seats-150", "against": ["film-server-40"], "decision": "approve", "verdicts": ["stands"] }
   }
 }

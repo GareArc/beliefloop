@@ -1,6 +1,6 @@
 # Skeptic evaluation
 
-**Development material.** Twenty small invented cases that anybody may read and tune against. The last thirteen came with the rule that a demonstrated difference can justify a question: five that should be asked and eight that should not. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
+**Development material.** Twenty-one small invented cases that anybody may read and tune against. The last fourteen came with the rule that a demonstrated difference can justify a question: six that should be asked and eight that should not. A good result says that the path works on them, not how well the Skeptic judges unseen material. Nothing here comes from the inputs of an acceptance gate.
 
 It compares two policies on the same frozen cognition and the same judgments:
 

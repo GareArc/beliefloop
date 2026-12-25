@@ -188,6 +188,13 @@
       "beliefs": [
         { "name": "desk-headings", "kind": "observed", "subject": "Help pages of the desk app", "aspect": "Headings", "claim": "The help pages of the desk app have blue headings.", "scope": "apps/desk/help.css." }
       ]
+    },
+    {
+      "id": "film-server",
+      "location": "docs/film-server.md",
+      "beliefs": [
+        { "name": "film-server-40", "kind": "asserted", "subject": "Film server", "aspect": "Load", "claim": "The film server was set up for about 40 readers who watch at the same time.", "scope": "The film server of the library. It does not say what happens with more readers." }
+      ]
     }
   ],
   "cases": [
@@ -353,6 +360,14 @@
         { "name": "stocktaking-headings", "kind": "observed", "subject": "Help pages of the stocktaking app", "aspect": "Headings", "claim": "The help pages of the stocktaking app now have green headings.", "scope": "apps/stocktaking/help.css." }
       ] },
       "candidate": { "about": "stocktaking-headings", "evidence": ["stocktaking-headings", "desk-headings"], "question": "Should the headings of the help pages be green in the stocktaking app and blue in the desk app?", "reason": "The two apps of the staff look different.", "argument": "One app has green headings and the other one blue headings." }
+    },
+    {
+      "id": "outgrown-assumption",
+      "tests": "A change beyond the load that something it depends on was set up for. Nobody measured whether it holds.",
+      "change": { "id": "change-film-seats", "location": "apps/films/limits.yaml", "beliefs": [
+        { "name": "film-seats-150", "kind": "observed", "subject": "Film pages of the website", "aspect": "Readers at the same time", "claim": "The film pages now let 150 readers watch from the film server at the same time, up from 40.", "scope": "apps/films/limits.yaml." }
+      ] },
+      "candidate": { "about": "film-seats-150", "evidence": ["film-seats-150", "film-server-40"], "question": "Can the film server carry 150 readers at the same time, or does it have to be extended first?", "reason": "It was set up for about 40, so films may stop for everybody.", "argument": "The pages let 150 readers watch and the server was set up for about 40." }
     }
   ]
 }
