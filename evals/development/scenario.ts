@@ -45,6 +45,14 @@ Harbor Lite keeps deleted attachments for 7 days. This shorter period is intende
   },
 } as const
 
+// The second version of `DOCUMENTS.rule`, after the discussion about the web editor. It replaces one value and keeps the
+// other one, so a check of older Beliefs has something to retire and something to leave alone.
+export const RULE_UPDATE = `# Upload rules
+Attachments sent from the web editor are limited to 50 MB. This replaces the earlier limit of 20 MB.
+Attachments sent from the mobile app are limited to 20 MB.
+The virus scanner reads files from the web editor as a stream. It still loads a whole file from the mobile app into memory.
+`
+
 // Merged pull requests, each with the whole diff.
 export const PULL_REQUESTS = {
   // Departs from the rule for the web editor.

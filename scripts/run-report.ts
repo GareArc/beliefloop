@@ -6,6 +6,7 @@ import {
   type Disposition,
   evidenceOf,
   type InvocationContext,
+  type JsonValue,
   type JudgmentRecord,
   OutputType,
   ReadStatus,
@@ -96,12 +97,22 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
         const output = result?.outputs[row.outputIndex]
         if (output?.type !== OutputType.Review) throw new Error(`The candidate of ${row.operationId} is no question`)
         const { basis } = evidenceOf(judgment, position)
-        const reviews = all.flatMap(({ name, data, timestamp }) => {
+        const reviews = all.flatMap(({ name, data, timestamp, runId }) => {
           if (name !== TraceEventName.DispositionRecorded) return []
           const disposition = data as unknown as Disposition
           const { operationId, output: at } = disposition.candidate
           if (operationId !== row.operationId || at.resultIndex !== row.resultIndex || at.outputIndex !== row.outputIndex) return []
-          return [{ at: timestamp, decision: disposition.decision, reason: "basis" in disposition ? disposition.basis.reason : disposition.reason }]
+          const checked = all.findLast(event => event.runId === runId && (event.data as { operation?: string }).operation === "investigation.review")
+          return [
+            {
+              at: timestamp,
+              decision: disposition.decision,
+              reason: "basis" in disposition ? disposition.basis.reason : disposition.reason,
+              // The open Ticket that it repeats, and which ones it was compared with.
+              repeats: (data as { repeats?: string }).repeats ?? null,
+              compared: (checked?.data as { input?: { compared?: JsonValue } } | undefined)?.input?.compared ?? null,
+            },
+          ]
         })
         return {
           operationId: row.operationId,

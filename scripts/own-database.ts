@@ -1,3 +1,4 @@
+import { SQL } from "bun"
 import { administer } from "../tests/integration/support"
 
 // Databases that belong to one script and to nothing else. Every name starts with one of these, so no command here can
@@ -17,6 +18,14 @@ export const configOf = (name: string, port = 0) => ({ databaseUrl: urlOf(name),
 
 export async function createOwn(name: string): Promise<void> {
   await administer(`create database ${checkOwn(name)}`)
+}
+export async function existsOwn(name: string): Promise<boolean> {
+  const sql = new SQL(`${SERVER}/postgres`, { max: 1 })
+  try {
+    return (await sql`select 1 from pg_database where datname = ${checkOwn(name)}`).length > 0
+  } finally {
+    await sql.close()
+  }
 }
 // Drops the Core database and its Memory database.
 export async function dropOwn(name: string): Promise<void> {

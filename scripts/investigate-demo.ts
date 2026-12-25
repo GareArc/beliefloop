@@ -5,26 +5,27 @@
 // from it. It ends with one round of exploration. SIMULATED: GitHub, the people, and the clock, which is moved ahead
 // instead of waiting. It judges nothing and proves nothing: read what it prints. Not part of any evaluation.
 //
-//   bun run investigate:demo [--fix] [--empty]
+//   bun run investigate:demo [--fix] [--empty] [--out <dir>]
 //
-// `--fix` merges a fix during the quiet window. `--empty` resolves with a conclusion that states nothing.
+// `--fix` merges a fix during the quiet window. `--empty` resolves with a conclusion that states nothing. `--out` writes
+// every question with what became of it, the Tickets, the Beliefs, the usage and the duration, before the database goes.
 // Exits with 2, without a call, if the key of the profile is not set.
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
 import { parseArgs } from "node:util"
-import { type ActorKind, type Belief, type BeliefRef, type JudgmentRecord, OutputType, ReadStatus, type InvocationContext, type TraceEvent, TraceEventName } from "../contracts"
+import { type Belief, type BeliefRef, type JudgmentRecord, OutputType, ReadStatus, TraceEventName } from "../contracts"
 import { CONCLUSIONS, DISCUSSION, DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { candidates } from "../src/infrastructure/postgres/schema/scheduling"
-import { traceRuns } from "../src/infrastructure/postgres/schema/trace"
-import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
-import { breakDownUsage } from "../src/modules/trace"
 import { systemClock } from "../src/shared/clock"
 import { logToConsole } from "../src/shared/log"
 import { FakeGitHub, fromScenario } from "../tests/github"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
+import { createRunReport } from "./run-report"
 
 const PENDING = 2
 const REPOSITORY = PULL_REQUESTS.webLimit.repository
-const { values } = parseArgs({ options: { fix: { type: "boolean", default: false }, empty: { type: "boolean", default: false } } })
+const { values } = parseArgs({ options: { fix: { type: "boolean", default: false }, empty: { type: "boolean", default: false }, out: { type: "string" } } })
 const conclusion = values.empty ? CONCLUSIONS.empty : CONCLUSIONS.scoped
 
 const settings = { ...DEFAULT_SETTINGS, pollMs: 200 }
@@ -49,7 +50,7 @@ const app = await compose(
   },
 )
 const { core, interaction, sources, investigations } = app
-const store = createPostgresTraceStore(app.database)
+const report = createRunReport(app)
 
 const show = (step: string, content: object) => console.log(JSON.stringify({ step, ...content }, null, 2))
 
@@ -59,11 +60,6 @@ async function claimOf(ref: BeliefRef) {
 }
 const claimsOf = (refs: BeliefRef[]) => Promise.all(refs.map(claimOf))
 const describe = ({ kind, claim, scope }: Belief) => ({ kind, claim, scope })
-
-async function eventsOfAllRuns(): Promise<TraceEvent[]> {
-  const runs = await app.database.db.select({ runId: traceRuns.runId }).from(traceRuns)
-  return (await Promise.all(runs.map(({ runId }) => store.findRun(runId)))).flatMap(found => found?.events ?? [])
-}
 
 let watermark = 0
 // What the last step added to the Belief Space.
@@ -86,7 +82,7 @@ async function merge(name: keyof typeof PULL_REQUESTS) {
 async function investigate(step: string) {
   const result = await investigations.runtime.drain()
   const rows = await app.database.db.select().from(candidates)
-  const events = await eventsOfAllRuns()
+  const events = await report.events()
   const questions = await Promise.all(
     rows.map(async ({ operationId, resultIndex, outputIndex, state, round, reason, dependencies }) => {
       const judgment = events.find(({ name, data }) => name === TraceEventName.JudgmentRecorded && (data as unknown as JudgmentRecord).operationId === operationId)
@@ -137,7 +133,7 @@ async function run() {
   } else show("no Ticket", { note: "Nothing was approved, so there is nothing to discuss." })
 
   await explore()
-  await usage()
+  show("usage", await report.usage())
 }
 
 // Without any new input, as the server would after six hours. Only the timer explores, so this starts it.
@@ -149,19 +145,28 @@ async function explore() {
   await review("exploration without new input, and its review")
 }
 
-// Tokens by the role that acted and the model. A call that reported nothing counts as unknown.
-async function usage() {
-  const events = await eventsOfAllRuns()
-  const roleOf = new Map(events.flatMap(({ name, runId, data }) => (name === TraceEventName.RunStarted ? [[runId, (data as unknown as { invocation: InvocationContext }).invocation.actor.kind] as const] : [])))
-  const roles = [...new Set(roleOf.values())] as ActorKind[]
-  show("usage", Object.fromEntries(roles.map(role => [role, breakDownUsage(events.filter(({ runId }) => roleOf.get(runId) === role))])))
+async function writeOut(directory: string, seconds: number) {
+  const revision = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: import.meta.dir }).stdout.toString().trim()
+  const files = {
+    run: { revision, seconds, options: { fix: values.fix, empty: values.empty } },
+    candidates: await report.candidates(),
+    tickets: await report.tickets(),
+    beliefs: await report.beliefs(),
+    usage: await report.usage(),
+  }
+  await mkdir(directory, { recursive: true })
+  for (const [name, content] of Object.entries(files)) await Bun.write(join(directory, `${name}.json`), `${JSON.stringify(content, null, 1)}\n`)
 }
 
 try {
   if (app.models.missingSecrets.length > 0) {
     console.log(`PENDING: no live call was made. Set ${app.models.missingSecrets.join(", ")} and run this command again.`)
     process.exitCode = PENDING
-  } else await run()
+  } else {
+    const started = Date.now()
+    await run()
+    if (values.out) await writeOut(values.out, Math.round((Date.now() - started) / 1000))
+  }
 } finally {
   await investigations.runtime.stop()
   await app.close()
