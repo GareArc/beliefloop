@@ -78,6 +78,12 @@ const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] 
   return roles.filter(([, refs]) => isCited(refs)).map(([role]) => role)
 }
 
+const HALTED: OperationFailure = {
+  code: OperationErrorCode.Misconfigured,
+  message: "The model configuration is wrong or incomplete. The conclusion waits until it is corrected and the application restarted",
+  retryable: false,
+}
+
 export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof WORKSPACE_OPERATIONS> {
   const { directory, interaction, topics, canonical, clock, session } = ports
 
@@ -121,13 +127,14 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     const { admission } = intake!
     const state = processingStateOf(intake!)
     const admitted = admission?.status === AdmissionStatus.Admitted ? admission : null
+    // Without a usable model configuration this process tries nothing until it is started again.
+    const isWaiting = state === ProcessingState.Pending && interaction.isHalted()
     const created = admitted?.commit.changes.filter(({ before }) => before === null) ?? []
     return {
       state,
       attempts,
-      lastFailure: lastFailureOf(admission, lastFailure),
-      // Without a usable model configuration this process tries nothing until it is started again.
-      nextAttemptAt: interaction.isHalted() ? null : nextAttemptAt,
+      lastFailure: isWaiting ? HALTED : lastFailureOf(admission, lastFailure),
+      nextAttemptAt: isWaiting ? null : nextAttemptAt,
       canRetry: state === ProcessingState.Failed,
       beliefs: await Promise.all(
         created.map(async ({ after: ref }) => {
