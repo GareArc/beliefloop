@@ -135,7 +135,6 @@ const ordinary = {
 const comment = { speaker: person("robin"), text: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", createdAt: at(28), mentions: [person("alex")], references: [refOf(observed)] }
 const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
 const judgmentId = "challenge-2-1"
-const output = { resultIndex: 0, outputIndex: 1 }
 const openTicket = {
   finding: openFinding,
   reason: "The rule covers all clients and names no exception for the web.",
