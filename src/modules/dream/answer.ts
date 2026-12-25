@@ -166,8 +166,9 @@ function retirementOf(evidence: Evidence, fragmentsOf: FragmentsOf, retirement: 
   const outdated = evidence.beliefOf(record)!
   const cited = [record, ...(by ? [by, ...fragmentsOf(by)] : [])]
   const named = (text: string, keys: Key[]) => evidence.withNames(text, keys)
-  const words = because === Because.Stated && quote ? ` It says: "${quote.trim()}"` : ""
-  const retire = { type: MutationType.Retire, target: refOf(outdated), reason: `${named(reason, [record, ...(by ? [by] : [])])}${words}` } as const
+  const why = named(reason, [record, ...(by ? [by] : [])])
+  const stated = because === Because.Stated && quote ? `${why.replace(/[\s.]*$/, "")}. It says: "${quote.trim()}"` : why
+  const retire = { type: MutationType.Retire, target: refOf(outdated), reason: stated } as const
   const { reads } = evidence.cite(cited, TARGET)
   if (!correction) {
     return [{ mutation: { ...retire, ...(by && { replacement: { ref: refOf(evidence.beliefOf(by)!) } }) }, reads }]
