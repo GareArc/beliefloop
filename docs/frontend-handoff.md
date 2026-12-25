@@ -63,7 +63,7 @@ const { member, members, groups, nameOf, select } = useViewer()
 | Finding, timeline | `getTicket`, `getTicketTrace` | Asked: `judgment`. Review: `trace.review`. Resolved: `resolution`. Reused: `trace.reuse[]` with `headline` and `assessment`. |
 | Confirm the conclusion (确认并提交反馈) | `resolveTicket`, `retryResolution` | `resolution.processing.state`, `beliefs[]` with their claims, `canRetry`, `lastFailure`. |
 | Analysis drawer (分析过程) | `getJudgment` | See [below](#analysis-drawer). |
-| Source drawer (原始证据) | `getSourceFragment`, `getSource` | `lines[]` with `number`, `text`, `isCited`. `source.origin`, `captured_at`, `content_hash`, `coverage`. Other uses: `citedBy[]`. |
+| Source drawer (原始证据) | `getSourceFragment`, `getSource` | `lines[]` with `number`, `text`, `isCited`. A citation of a whole source has no `locator`, and then no line is marked. `source.origin`, `captured_at`, `content_hash`, `coverage`. Other uses: `citedBy[]`. |
 | Knowledge (团队认知库) | `listBeliefs` | `counts` for the tabs. Archive: `state: "retired"`. Origin: `origins[]`, empty for an inference. |
 | Belief | `getBelief` | `revisions[]` with `origin`, `replacedBy`, `replaces[]`, `premises[]`, `sources[]`, `citedBy[]`, `findings[]`. |
 | All Topics (全部主题) | `listTopics`, `pinTopic` | `findings`, `beliefs.active`, `beliefs.retired`, `unreadPriority`, `isPinned`. |

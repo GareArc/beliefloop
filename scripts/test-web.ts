@@ -190,7 +190,8 @@ async function run(): Promise<void> {
     const { items } = await read("listFindings", "/api/findings", first!.id)
     if (!items[0]) return "skipped: there is no finding"
     await alex.goto(harness("ticket", { id: items[0].id }))
-    const source = alex.getByLabel("Evidence graph").locator('a[href*="view=source"]').first()
+    // A citation of a whole source names no line, so none is marked there. The Beliefs behind the finding cite lines.
+    const source = alex.getByLabel("Evidence graph").locator('a[href*="view=source"][href*="locator="]').first()
     await source.click()
     const cited = alex.locator('[data-cited="true"]')
     await cited.first().waitFor()
