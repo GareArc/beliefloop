@@ -125,8 +125,9 @@ test("two processes that poll at the same time share the work without a second m
   await one.sources.addRepository(REPOSITORY)
   await one.sources.backfill(REPOSITORY)
   await Promise.all([one, two].flatMap(({ sources }) => [sources.poll(), sources.drain()]))
-  // A drain does not wait for what others work on.
-  while ((await one.sources.drain()).pending > 0) await Bun.sleep(5)
+  // Neither a poll nor a drain waits for what others collect or work on.
+  const isListed = async () => (await one.sources.repositories())[0]!.backfill!.finishedAt !== null
+  while (!(await isListed()) || (await one.sources.drain()).pending > 0) await Bun.sleep(5)
   expect(Object.values(await one.statesOf())).toEqual(Array(3).fill(DeliveryState.Admitted))
   expect(reads(github).sort()).toEqual(["read 41", "read 42", "read 45"])
   expect(await commitCount()).toBe(3)
