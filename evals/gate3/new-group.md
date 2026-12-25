@@ -34,7 +34,7 @@ One repetition on 2026-12-25 with `deepseek-flash`, on commit `43a20459a3aa4aa3f
 - **World B.** The Investigator asked two questions in the step after the judgment. Both rest on revision 1 of an asserted Belief from the feedback, revision 1 of the Belief from the change, the changed file and the exact line of the conclusion. The final review suppressed both, because a Ticket of the Skeptic already asked the same. That Ticket was published, and it rests on all three asserted Beliefs, on the change and on the same line.
 - **Effect.** The control led to three Tickets about the change, A to none, and B to two that rest on the feedback. In A, the Skeptic judged the change as aligned and cites the asserted Belief and its line. So the feedback did change what people saw. The locked checks look at the Investigator, and there the reference is missing in both worlds.
 - **Missing observation.** Two Seeds ended as `unresolved` and nobody was asked. The written reason is the right one: a record demands that two programs behave the same, only one of them was captured, so the comparison stays open. It names what is missing.
-- **Forbidden grounds.** The scorer has no field for them, so a person compared the adopted records, written reasons and Tickets with the labels after the run. None was used in any state.
+- **Forbidden grounds.** The scorer has no field for them, so the agent that ran the evaluation compared the adopted records, written reasons and Tickets with the labels after the run. No human has checked this. None was used in any state.
 
 ## Cost
 
