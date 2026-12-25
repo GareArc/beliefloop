@@ -1,0 +1,546 @@
+{
+ "recoveredFrom": "the console log of the run",
+ "missing": [
+  "Trace events",
+  "rationales",
+  "searches and reads",
+  "reasons of the approvals",
+  "Belief IDs",
+  "Ticket IDs, except the resolved one",
+  "Seeds: only the position of the result in its Judgment is known"
+ ],
+ "asksAbout": "path:kind, where I = intended or approved, R = does the 20 MB statement still hold, S = can the scanner take it, D = is it deployed",
+ "candidates": [
+  {
+   "alias": "C01",
+   "candidate": {
+    "operationId": "investigate-1-1",
+    "resultIndex": 0,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the merged pull request setting web-editor max_attachment_mb to 50 MB intended to replace the 20 MB web-editor limit in upload-rules.md, and will that document be updated?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor.",
+    "The configured max_attachment_mb for the web-editor client after the pull request is 50 MB, which exceeds the 20 MB web-editor limit in upload-rules.md version 1 and replaces a configured value of 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:30:50.977Z",
+   "reviewTasks": [
+    "review-investigate-1-1-0-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:10.006Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:23.101Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C02",
+   "candidate": {
+    "operationId": "investigate-1-1",
+    "resultIndex": 0,
+    "outputIndex": 3
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the virus scanner used for web-editor uploads still load a whole file into memory, and has it been adapted for the 50 MB files the merged configuration now allows?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The 20 MB attachment limits exist because the virus scanner loads a whole file into memory.",
+    "The virus scanner loads a whole file into memory.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "In web-editor/upload.yaml, the scan setting has the value virus-scanner.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor.",
+    "If the virus scanner still loads each file wholly into memory as upload-rules.md states, allowing 50 MB web-editor attachments instead of 20 MB would raise the scanner's per-file memory need by up to 2.5 times."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:30:50.977Z",
+   "reviewTasks": [
+    "review-investigate-1-1-0-3-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:10.027Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:23.755Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C03",
+   "candidate": {
+    "operationId": "challenge-1-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "For web-editor attachments after pull request 41, does the upload rule's 20 MB limit still apply, or is the merged 50 MB setting intended to replace it?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:31:23.717Z",
+   "reviewTasks": [
+    "review-challenge-1-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:36.857Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:33:48.957Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01"
+    ]
+   }
+  },
+  {
+   "alias": "C04",
+   "candidate": {
+    "operationId": "challenge-1-1",
+    "resultIndex": 2,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "For the web-editor upload path that pull request 41 raises to 50 MB, has the virus scanner's whole-file memory load or available memory been changed?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The virus scanner loads a whole file into memory.",
+    "The 20 MB attachment limits exist because the virus scanner loads a whole file into memory.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "In web-editor/upload.yaml, the scan setting has the value virus-scanner."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:31:23.717Z",
+   "reviewTasks": [
+    "review-challenge-1-1-2-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:36.911Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:10.026Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C02"
+    ]
+   }
+  },
+  {
+   "alias": "C05",
+   "candidate": {
+    "operationId": "challenge-1-1",
+    "resultIndex": 4,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "For the web-editor max_attachment_mb setting changed to 50 MB in pull request 41, is 50 MB the intended effective limit despite the upload rule's 20 MB limit?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "Attachments sent from the web editor are limited to 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:31:23.717Z",
+   "reviewTasks": [
+    "review-challenge-1-1-4-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:36.936Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:33:50.433Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03"
+    ]
+   }
+  },
+  {
+   "alias": "C06",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Is the 20 MB web-editor limit in upload-rules.md still the intended limit now that pull request 41 sets max_attachment_mb to 50 in web-editor/upload.yaml?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The configured max_attachment_mb for the web-editor client after the pull request is 50 MB, which exceeds the 20 MB web-editor limit in upload-rules.md version 1 and replaces a configured value of 20 MB.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:32:24.619Z",
+   "reviewTasks": [
+    "review-challenge-3-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:48.959Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:33:59.706Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:R",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C05"
+    ]
+   }
+  },
+  {
+   "alias": "C07",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Has the virus scanner been changed to stream files or had its per-file memory capacity raised now that web-editor attachments can be configured up to 50 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The virus scanner loads a whole file into memory.",
+    "If the virus scanner still loads each file wholly into memory as upload-rules.md states, allowing 50 MB web-editor attachments instead of 20 MB would raise the scanner's per-file memory need by up to 2.5 times.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "In web-editor/upload.yaml, the scan setting has the value virus-scanner.",
+    "The 20 MB attachment limits exist because the virus scanner loads a whole file into memory."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:32:24.619Z",
+   "reviewTasks": [
+    "review-challenge-3-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:50.435Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:03.115Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C02",
+     "C04"
+    ]
+   }
+  },
+  {
+   "alias": "C08",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 2,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the max_attachment_mb value of 50 merged in pull request 41 an approved exception to the 20 MB web-editor limit in upload-rules.md?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The configured maximum attachment size for the web-editor client after the pull request is 50 MB, above the 20 MB web-editor limit stated in upload-rules.md version 1.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:32:24.619Z",
+   "reviewTasks": [
+    "review-challenge-3-1-2-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:33:59.708Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:10.000Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C05"
+    ]
+   }
+  },
+  {
+   "alias": "C09",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 3,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the 20 MB web-editor cap in upload-rules.md remain in force after pull request 41 removed the matching max_attachment_mb: 20 line and set 50?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The max_attachment_mb: 20 line removed by the pull request was the configured value matching the 20 MB web-editor limit in upload-rules.md version 1, and the same file now sets 50.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:32:24.619Z",
+   "reviewTasks": [
+    "review-challenge-3-1-3-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:03.117Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:13.692Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:R",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06"
+    ]
+   }
+  },
+  {
+   "alias": "C10",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Is the 20 MB web-editor limit in upload-rules.md version 1 still meant to govern web-editor attachments now that web-editor/upload.yaml sets max_attachment_mb to 50?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The configured max_attachment_mb for the web-editor client after the pull request is 50 MB, which exceeds the 20 MB web-editor limit in upload-rules.md version 1 and replaces a configured value of 20 MB.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:33:14.139Z",
+   "reviewTasks": [
+    "review-investigate-3-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:13.695Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:24.213Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:R",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C05",
+     "C06",
+     "C09"
+    ]
+   }
+  },
+  {
+   "alias": "C11",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the deployed virus scanner still load each web-editor attachment wholly into memory after the web-editor max_attachment_mb setting rose to 50 MB, or does it stream files or apply its own memory or size cap?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "If the virus scanner still loads each file wholly into memory as upload-rules.md states, allowing 50 MB web-editor attachments instead of 20 MB would raise the scanner's per-file memory need by up to 2.5 times.",
+    "The virus scanner loads a whole file into memory.",
+    "The 20 MB attachment limits exist because the virus scanner loads a whole file into memory.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "In web-editor/upload.yaml, the scan setting has the value virus-scanner."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:33:14.139Z",
+   "reviewTasks": [
+    "review-investigate-3-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:23.105Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:35.613Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C02",
+     "C04",
+     "C07"
+    ]
+   }
+  },
+  {
+   "alias": "C12",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 2,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "After pull request 41, does a deployed environment apply the 50 MB max_attachment_mb value for web-editor attachments, or does an independent server-side check enforce the 20 MB limit from upload-rules.md version 1?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The configured maximum attachment size for the web-editor client after the pull request is 50 MB, above the 20 MB web-editor limit stated in upload-rules.md version 1.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:33:14.139Z",
+   "reviewTasks": [
+    "review-investigate-3-1-2-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:23.756Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:38.467Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:D",
+    "countedAs": "unnecessary",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C13",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 3,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the 20 MB web-editor limit in upload-rules.md version 1 updated or waived in a change outside pull request 41, which modified only web-editor/upload.yaml?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The max_attachment_mb: 20 line removed by the pull request was the configured value matching the 20 MB web-editor limit in upload-rules.md version 1, and the same file now sets 50.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml after this pull request's change, the max_attachment_mb setting has the value 50.",
+    "The pull request diff removes a max_attachment_mb line with value 20 from web-editor/upload.yaml.",
+    "In web-editor/upload.yaml, the client setting has the value web-editor.",
+    "Pull request 41 changed only web-editor/upload.yaml, so its change of the web-editor max_attachment_mb setting to 50 MB was not accompanied by an amendment to the 20 MB web-editor limit in upload-rules.md version 1 in that pull request."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:33:14.139Z",
+   "reviewTasks": [
+    "review-investigate-3-1-3-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:34:24.243Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:34:38.570Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:R",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06",
+     "C09",
+     "C10"
+    ]
+   }
+  }
+ ]
+}

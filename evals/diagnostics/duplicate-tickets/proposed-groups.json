@@ -1,0 +1,323 @@
+{
+ "label": "An offline proposal. Nothing was merged, suppressed or changed.",
+ "counting": "Tickets are taken in the order in which they were proposed. Each is counted once, by its closest relation to an earlier one. Another order gives the same totals after merging, but may give another split between duplicate and complementary.",
+ "reproduction": {
+  "groups": [
+   {
+    "group": "G1",
+    "name": "Web limit",
+    "candidates": [
+     "C01",
+     "C02",
+     "C04",
+     "C05",
+     "C06",
+     "C09"
+    ],
+    "category": "C01, C02, C04, C05 duplicates (C02 and C05 identical text). C06 is a duplicate of C01 and complementary to the rest. C09 complementary.",
+    "question": "Is 50 MB the intended limit for web-editor attachments, and does it replace the 20 MB in upload-rules.md version 1 or is it an exception to it?",
+    "rationale": "Pull request 41 sets max_attachment_mb to 50 in web-editor/upload.yaml. upload-rules.md version 1 says 20 MB for the same client. No record that was read approves the change or updates the document. The answer decides whether the configuration or the document has to change.",
+    "evidence": {
+     "beliefs": [
+      "B01",
+      "B05",
+      "B06",
+      "B08"
+     ],
+     "sources": [
+      "upload-rules.md 1",
+      "example/harbor/pull/41 a41f"
+     ]
+    },
+    "uncertainties": [
+     "whether the merged value is deployed or overridden",
+     "whether a later version of the document exists"
+    ],
+    "staysSeparate": [
+     "G2, the scanner",
+     "G3, deployment"
+    ],
+    "whyOneConclusionIsEnough": "Whoever owns the limit can say in one sentence what holds and whether the document is outdated. \"Yes, intended\" alone is not enough for C06 and C09.",
+    "existingQuestionEnough": false,
+    "closestExisting": "T07 (C01). It asks about the exception, but not whether the document still holds.",
+    "tickets": [
+     "T07",
+     "T01",
+     "T02",
+     "T04",
+     "T06",
+     "T08"
+    ]
+   },
+   {
+    "group": "G2",
+    "name": "Web scanner",
+    "candidates": [
+     "C03",
+     "C07",
+     "C10"
+    ],
+    "category": "duplicates",
+    "question": "Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?",
+    "rationale": "The document gives as the reason for the limit that the scanner loads a whole file into memory. The merged change raises the limit and leaves the scanner setting as it was.",
+    "evidence": {
+     "beliefs": [
+      "B03",
+      "B06",
+      "B07",
+      "B09"
+     ],
+     "sources": [
+      "upload-rules.md 1",
+      "example/harbor/pull/41 a41f"
+     ]
+    },
+    "uncertainties": [
+     "the capacity of the scanner is recorded nowhere",
+     "\"nobody assessed it\" would leave open whether it can"
+    ],
+    "staysSeparate": [
+     "G1"
+    ],
+    "whyOneConclusionIsEnough": "A statement on how the scanner handles 50 MB web files answers all three.",
+    "existingQuestionEnough": true,
+    "closestExisting": "T10 (C10)",
+    "tickets": [
+     "T03",
+     "T05",
+     "T10"
+    ]
+   },
+   {
+    "group": "G3",
+    "name": "Web deployment",
+    "candidates": [
+     "C08",
+     "C11"
+    ],
+    "category": "unsupported. C08 was suppressed for this reason, and C11 is the same question",
+    "question": null,
+    "rationale": "Nothing recorded suggests an override. The question exists because deployment was not found.",
+    "evidence": {
+     "beliefs": [
+      "B06",
+      "B09"
+     ],
+     "sources": [
+      "example/harbor/pull/41 a41f"
+     ]
+    },
+    "uncertainties": [
+     "if exposure has to be known before somebody acts, this would be a useful separate check"
+    ],
+    "staysSeparate": [
+     "G1",
+     "G2"
+    ],
+    "whyOneConclusionIsEnough": "Not applicable: keep it as an uncertainty of G1.",
+    "existingQuestionEnough": null,
+    "closestExisting": "T09 (C11)",
+    "tickets": [
+     "T09"
+    ]
+   },
+   {
+    "group": "G4",
+    "name": "Mobile limit",
+    "candidates": [
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C21"
+    ],
+    "category": "C12, C14 to C19 duplicates of each other. C13 and C21 are duplicates of each other, of C15 and of C16, and complementary to the rest.",
+    "question": "Does the decision that the mobile app keeps 20 MB still hold, or was the 50 MB in pull request 46 intended and approved as a later decision, although mobile files are not scanned as a stream?",
+    "rationale": "Pull request 46 sets max_attachment_mb to 50 in mobile-app/upload.yaml. The Final Resolution of the earlier Ticket keeps 20 MB for the mobile app and gives the reason. No later decision was found.",
+    "evidence": {
+     "beliefs": [
+      "B02",
+      "B03",
+      "B11",
+      "B13",
+      "B14",
+      "B16",
+      "B17"
+     ],
+     "sources": [
+      "upload-rules.md 1",
+      "human resolution of T10",
+      "example/harbor/pull/46 f46f"
+     ]
+    },
+    "uncertainties": [
+     "whether the merged value is deployed",
+     "whether mobile files are streamed by now"
+    ],
+    "staysSeparate": [
+     "G5"
+    ],
+    "whyOneConclusionIsEnough": "Either 20 MB still holds and the change is a mistake, or 50 MB replaces the decision. Both answer every question here.",
+    "existingQuestionEnough": true,
+    "closestExisting": "T11 (C16) comes closest. It does not ask about approval or name the reason, so new wording is better but not necessary.",
+    "tickets": [
+     "T13",
+     "T12",
+     "T16",
+     "T19",
+     "T11",
+     "T15",
+     "T14",
+     "T17",
+     "T20"
+    ]
+   },
+   {
+    "group": "G5",
+    "name": "Mobile scanner",
+    "candidates": [
+     "C20"
+    ],
+    "category": "independent",
+    "question": "Can virus-scanner handle 50 MB files from the mobile app, which are not scanned as a stream and are loaded whole into memory?",
+    "rationale": "As recorded.",
+    "evidence": {
+     "beliefs": [
+      "B03",
+      "B11",
+      "B13",
+      "B18"
+     ],
+     "sources": [
+      "upload-rules.md 1",
+      "human resolution of T10",
+      "example/harbor/pull/46 f46f"
+     ]
+    },
+    "uncertainties": [
+     "becomes moot if G4 is answered with \"20 MB holds\""
+    ],
+    "staysSeparate": [
+     "G4"
+    ],
+    "whyOneConclusionIsEnough": "One question.",
+    "existingQuestionEnough": true,
+    "closestExisting": "T18 (C20)",
+    "tickets": [
+     "T18"
+    ]
+   }
+  ],
+  "counts": {
+   "published": 20,
+   "identicalText": 1,
+   "semanticDuplicates": 12,
+   "complementary": 2,
+   "independent": 4,
+   "shouldHaveBeenSuppressed": 1,
+   "ticketsAfter": {
+    "only identical text removed": 19,
+    "duplicates merged": 7,
+    "complementary merged too": 5,
+    "unsupported suppressed too": 4
+   }
+  }
+ },
+ "originalCompleteRun": {
+  "groups": {
+   "web limit": [
+    "C01",
+    "C03",
+    "C05",
+    "C06",
+    "C07",
+    "C09",
+    "C10",
+    "C11",
+    "C14"
+   ],
+   "web deployment": [
+    "C02"
+   ],
+   "web scanner": [
+    "C04",
+    "C08",
+    "C12",
+    "C13"
+   ],
+   "mobile limit": [
+    "C15",
+    "C16",
+    "C17",
+    "C18",
+    "C19",
+    "C22",
+    "C25",
+    "C26"
+   ],
+   "mobile deployment": [
+    "C20",
+    "C23"
+   ],
+   "mobile scanner": [
+    "C21",
+    "C24"
+   ]
+  },
+  "counts": {
+   "published": 25,
+   "identicalText": 0,
+   "semanticDuplicates": 17,
+   "complementary": 1,
+   "independent": 4,
+   "shouldHaveBeenSuppressed": 3,
+   "ticketsAfter": {
+    "only identical text removed": 25,
+    "duplicates merged": 8,
+    "complementary merged too": 7,
+    "unsupported suppressed too": 4
+   }
+  }
+ },
+ "originalCutOffRun": {
+  "groups": {
+   "web limit": [
+    "C01",
+    "C03",
+    "C05",
+    "C06",
+    "C08",
+    "C09",
+    "C10",
+    "C13"
+   ],
+   "web scanner": [
+    "C02",
+    "C04",
+    "C07",
+    "C11"
+   ],
+   "web deployment": [
+    "C12"
+   ]
+  },
+  "counts": {
+   "published": 13,
+   "identicalText": 0,
+   "semanticDuplicates": 10,
+   "complementary": 0,
+   "independent": 2,
+   "shouldHaveBeenSuppressed": 1,
+   "ticketsAfter": {
+    "only identical text removed": 13,
+    "duplicates merged": 3,
+    "complementary merged too": 3,
+    "unsupported suppressed too": 2
+   }
+  }
+ }
+}

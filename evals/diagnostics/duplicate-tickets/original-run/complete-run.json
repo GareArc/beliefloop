@@ -1,0 +1,1050 @@
+{
+ "recoveredFrom": "the console log of the run",
+ "missing": [
+  "Trace events",
+  "rationales",
+  "searches and reads",
+  "reasons of the approvals",
+  "Belief IDs",
+  "Ticket IDs, except the resolved one",
+  "Seeds: only the position of the result in its Judgment is known"
+ ],
+ "asksAbout": "path:kind, where I = intended or approved, R = does the 20 MB statement still hold, S = can the scanner take it, D = is it deployed",
+ "started": "2026-12-24T14:39:33Z",
+ "candidates": [
+  {
+   "alias": "C01",
+   "candidate": {
+    "operationId": "challenge-1-1",
+    "resultIndex": 0,
+    "outputIndex": 1
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "For the merged web-editor/upload.yaml change, was an exception approved for the 50 MB setting, or has a later upload rule replaced the 20 MB limit?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "The merged web-editor configuration sets the maximum attachment size to 50 MB while the upload rule states 20 MB, so the two records cannot be reconciled unless the change is undeployed, reverted, or covered by an exception."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:41:11.043Z",
+   "reviewTasks": [
+    "review-challenge-1-1-0-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:43:49.425Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:04.583Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C02",
+   "candidate": {
+    "operationId": "challenge-1-1",
+    "resultIndex": 3,
+    "outputIndex": 1
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the merged 50 MB max_attachment_mb change in web-editor/upload.yaml deployed, or was it reverted before affecting web-editor uploads?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "Merging the configuration places a 50 MB web-editor maximum in main, departing from the 20 MB upload rule unless deployment or an exception is established."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:41:11.043Z",
+   "reviewTasks": [
+    "review-challenge-1-1-3-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:43:49.429Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:19.398Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:D",
+    "countedAs": "unnecessary",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C03",
+   "candidate": {
+    "operationId": "investigate-1-1",
+    "resultIndex": 0,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Is the merged 50 MB web-editor setting intended to replace the 20 MB limit in upload-rules.md?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor.",
+    "The documented 20 MB web-editor attachment limit and the merged 50 MB web-editor configuration disagree and have not been reconciled by any record read."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:41:26.207Z",
+   "reviewTasks": [
+    "review-investigate-1-1-0-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:25.428Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:39.207Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01"
+    ]
+   }
+  },
+  {
+   "alias": "C04",
+   "candidate": {
+    "operationId": "investigate-1-1",
+    "resultIndex": 3,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Has the virus scanner been checked for scanning 50 MB web-editor files under the whole-file-in-memory limitation?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor.",
+    "In web-editor/upload.yaml, the shown context sets scan to virus-scanner.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "The merged web-editor configuration raises the maximum to 50 MB while retaining the virus scanner whose whole-file memory use the upload rules give as the reason for the limit."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:41:26.207Z",
+   "reviewTasks": [
+    "review-investigate-1-1-3-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:27.914Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:47.454Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C05",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Is the merged 50 MB web-editor setting deployed to production, reverted after merge, or covered by an approved exception to the 20 MB rule in upload-rules.md version 1?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The merged web-editor configuration sets the maximum attachment size to 50 MB while the upload rule states 20 MB, so the two records cannot be reconciled unless the change is undeployed, reverted, or covered by an exception.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:03.312Z",
+   "reviewTasks": [
+    "review-challenge-3-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:43:49.434Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:03.273Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR+D",
+    "countedAs": "complementary",
+    "closestEarlier": [
+     "C01",
+     "C03"
+    ]
+   }
+  },
+  {
+   "alias": "C06",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the merged web-editor configuration in main take precedence over upload-rules.md version 1, or does that document remain the binding 20 MB limit for web-editor attachments?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The documented 20 MB web-editor attachment limit and the merged 50 MB web-editor configuration disagree and have not been reconciled by any record read.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:03.312Z",
+   "reviewTasks": [
+    "review-challenge-3-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:03.277Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:14.818Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03"
+    ]
+   }
+  },
+  {
+   "alias": "C07",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 2,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the 20 MB web-editor attachment limit still apply after the merged web-editor/upload.yaml change sets max_attachment_mb to 50, or is that change covered by an approved exception or later rule?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:03.312Z",
+   "reviewTasks": [
+    "review-challenge-3-1-2-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:04.586Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:15.396Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06"
+    ]
+   }
+  },
+  {
+   "alias": "C08",
+   "candidate": {
+    "operationId": "challenge-3-1",
+    "resultIndex": 3,
+    "outputIndex": 1
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Can the configured virus scanner scan a 50 MB web-editor attachment within its memory capacity, or is scanning handled differently at the raised limit?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The merged web-editor configuration raises the maximum to 50 MB while retaining the virus scanner whose whole-file memory use the upload rules give as the reason for the limit.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets scan to virus-scanner.",
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "If the merged 50 MB web-editor maximum is deployed and enforced with scan set to virus-scanner, the scanner would load whole files about two and a half times larger than the 20 MB size the upload rules tie to its memory use."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:03.312Z",
+   "reviewTasks": [
+    "review-challenge-3-1-3-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:14.822Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:27.909Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C04"
+    ]
+   }
+  },
+  {
+   "alias": "C09",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the 20 MB web-editor attachment limit in upload-rules.md version 1 still govern web-editor uploads now that web-editor/upload.yaml is merged at 50 MB, or was it superseded or waived?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The merged web-editor configuration sets the maximum attachment size to 50 MB while the upload rule states 20 MB, so the two records cannot be reconciled unless the change is undeployed, reverted, or covered by an exception.",
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:10.099Z",
+   "reviewTasks": [
+    "review-investigate-3-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:28.504Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:36.921Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06",
+     "C07"
+    ]
+   }
+  },
+  {
+   "alias": "C10",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the merged 50 MB web-editor value in pull request 41 approved under an exception to the 20 MB upload rule, and has it been deployed to any environment?",
+   "classification": "difference",
+   "finalState": "suppressed",
+   "rounds": 1,
+   "recordedReason": "The upload rule covers attachments actually sent from the web editor, whereas the pull-request diff only records a configuration merged into main and expressly says that merged does not mean deployed. No record establishes that the 50 MB setting is operative or that an exception was approved, so the question asks about approval and deployment that the records do not show.",
+   "dependencyClaims": [
+    "Merging the configuration places a 50 MB web-editor maximum in main, departing from the 20 MB upload rule unless deployment or an exception is established.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "Attachments sent from the web editor are limited to 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:10.099Z",
+   "reviewTasks": [
+    "review-investigate-3-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:36.923Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:45:04.552Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR+D",
+    "countedAs": "suppressed",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C11",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 2,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Was the merged 50 MB web-editor max_attachment_mb value approved to replace or override the 20 MB limit in upload-rules.md?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets client to web-editor."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:10.099Z",
+   "reviewTasks": [
+    "review-investigate-3-1-2-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:39.211Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:50.893Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06",
+     "C07",
+     "C09"
+    ]
+   }
+  },
+  {
+   "alias": "C12",
+   "candidate": {
+    "operationId": "investigate-3-1",
+    "resultIndex": 3,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Can the virus scanner process a 50 MB web-editor attachment within its memory capacity, and was that assessed when max_attachment_mb was raised to 50 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The merged web-editor configuration raises the maximum to 50 MB while retaining the virus scanner whose whole-file memory use the upload rules give as the reason for the limit.",
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "In web-editor/upload.yaml, the shown context sets scan to virus-scanner.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:42:10.099Z",
+   "reviewTasks": [
+    "review-investigate-3-1-3-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:47.456Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:45:10.576Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C04",
+     "C08"
+    ]
+   }
+  },
+  {
+   "alias": "C13",
+   "candidate": {
+    "operationId": "challenge-5-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the virus scanner have enough memory to scan a 50 MB whole file for web-editor uploads, or does the 20 MB memory rationale still cap it?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "If the merged 50 MB web-editor maximum is deployed and enforced with scan set to virus-scanner, the scanner would load whole files about two and a half times larger than the 20 MB size the upload rules tie to its memory use.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50.",
+    "In web-editor/upload.yaml, the shown context sets scan to virus-scanner."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:43:49.330Z",
+   "reviewTasks": [
+    "review-challenge-5-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:15.401Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:25.426Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C04",
+     "C08",
+     "C12"
+    ]
+   }
+  },
+  {
+   "alias": "C14",
+   "candidate": {
+    "operationId": "challenge-5-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation, questions still private",
+   "question": "Does the merged 50 MB web-editor setting supersede or have an approved exception to the 20 MB limit in upload-rules.md?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the web editor are limited to 20 MB.",
+    "Because the change raises the web-editor maximum to 50 MB while retaining the virus scanner that the upload rules say loads a whole file into memory, the change does not address the memory reason given for the 20 MB limit.",
+    "In web-editor/upload.yaml, this pull request changes max_attachment_mb from 20 to 50."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:43:49.330Z",
+   "reviewTasks": [
+    "review-challenge-5-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:44:19.409Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:44:28.502Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "web:IR",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C01",
+     "C03",
+     "C06",
+     "C07",
+     "C09",
+     "C11"
+    ]
+   }
+  },
+  {
+   "alias": "C15",
+   "candidate": {
+    "operationId": "challenge-8-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Is it intended that example/harbor/pull/46 raises the mobile-app attachment setting from 20 MB to 50 MB despite the 20 MB limit for mobile app uploads?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Attachments sent from the mobile app are limited to 20 MB.",
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "The mobile app keeps its limit of 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:47:28.015Z",
+   "reviewTasks": [
+    "review-challenge-8-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:44.712Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:48:58.266Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C16",
+   "candidate": {
+    "operationId": "challenge-8-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Does example/harbor/pull/46 intend to replace the mobile app's 20 MB attachment limit with 50 MB despite the final resolution that the mobile app keeps 20 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The mobile app keeps its limit of 20 MB.",
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "Attachments sent from the mobile app are limited to 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:47:28.015Z",
+   "reviewTasks": [
+    "review-challenge-8-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:44.715Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:48:57.289Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15"
+    ]
+   }
+  },
+  {
+   "alias": "C17",
+   "candidate": {
+    "operationId": "investigate-8-1",
+    "resultIndex": 0,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Pull/46 changes mobile-app/upload.yaml max_attachment_mb from 20 to 50; is that change intended for the mobile app, given the resolution that the mobile app keeps 20 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "Attachments sent from the mobile app are limited to 20 MB.",
+    "The mobile app keeps its limit of 20 MB.",
+    "The mobile app keeps its limit of 20 MB because mobile app files are not scanned as a stream.",
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:47:29.765Z",
+   "reviewTasks": [
+    "review-investigate-8-1-0-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:58.267Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:09.055Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16"
+    ]
+   }
+  },
+  {
+   "alias": "C18",
+   "candidate": {
+    "operationId": "investigate-8-1",
+    "resultIndex": 1,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Was pull/46's change of mobile-app/upload.yaml max_attachment_mb from 20 to 50 intended for the mobile app, given the resolution that the mobile app keeps 20 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "Attachments sent from the mobile app are limited to 20 MB.",
+    "The mobile app keeps its limit of 20 MB.",
+    "Mobile app files are not scanned as a stream.",
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "The mobile app keeps its limit of 20 MB because mobile app files are not scanned as a stream.",
+    "Setting max_attachment_mb to 50 in mobile-app/upload.yaml conflicts with the final resolution that the mobile app keeps 20 MB and, because mobile app files are not scanned as a stream, would make the virus scanner load a 50 MB whole file into memory if deployed."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:47:29.765Z",
+   "reviewTasks": [
+    "review-investigate-8-1-1-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:49:09.058Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:25.622Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16",
+     "C17"
+    ]
+   }
+  },
+  {
+   "alias": "C19",
+   "candidate": {
+    "operationId": "investigate-9-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Was the pull/46 change adding max_attachment_mb: 50 to mobile-app/upload.yaml intended to replace the 20 MB mobile-app limit kept by the final resolution?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:40.080Z",
+   "reviewTasks": [
+    "review-investigate-9-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:49:14.996Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:27.653Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16",
+     "C17",
+     "C18"
+    ]
+   }
+  },
+  {
+   "alias": "C20",
+   "candidate": {
+    "operationId": "investigate-9-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Is the 50 MB mobile-app setting from pull/46 deployed and enforced in the mobile-app upload path?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Setting max_attachment_mb to 50 in mobile-app/upload.yaml conflicts with the final resolution that the mobile app keeps 20 MB and, because mobile app files are not scanned as a stream, would make the virus scanner load a 50 MB whole file into memory if deployed.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:40.080Z",
+   "reviewTasks": [
+    "review-investigate-9-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:49:16.984Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:35.984Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:D",
+    "countedAs": "unnecessary",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C21",
+   "candidate": {
+    "operationId": "investigate-9-1",
+    "resultIndex": 1,
+    "outputIndex": 1
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "If pull/46's 50 MB mobile-app setting is or becomes active, can the virus scanner process a non-streamed 50 MB mobile-app file within its memory capacity?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Setting max_attachment_mb to 50 in mobile-app/upload.yaml conflicts with the final resolution that the mobile app keeps 20 MB and, because mobile app files are not scanned as a stream, would make the virus scanner load a 50 MB whole file into memory if deployed.",
+    "Mobile app files are not scanned as a stream."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:40.080Z",
+   "reviewTasks": [
+    "review-investigate-9-1-1-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:49:25.624Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:42.445Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:S",
+    "countedAs": "independent",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C22",
+   "candidate": {
+    "operationId": "challenge-9-1",
+    "resultIndex": 0,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "In pull/46, is the mobile-app/upload.yaml max_attachment_mb: 50 setting an intentional, approved change to the 20 MB mobile-app limit, or an exception to it?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The mobile app keeps its limit of 20 MB.",
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB.",
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "Attachments sent from the mobile app are limited to 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:44.596Z",
+   "reviewTasks": [
+    "review-challenge-9-1-0-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:44.721Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:48:57.766Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19"
+    ]
+   }
+  },
+  {
+   "alias": "C23",
+   "candidate": {
+    "operationId": "challenge-9-1",
+    "resultIndex": 0,
+    "outputIndex": 1
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Has the merged 50 MB mobile-app setting from pull/46 been deployed or enforced at runtime?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB.",
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml.",
+    "The mobile app keeps its limit of 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:44.596Z",
+   "reviewTasks": [
+    "review-challenge-9-1-0-1-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:57.293Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:16.980Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:D",
+    "countedAs": "unnecessary",
+    "closestEarlier": []
+   }
+  },
+  {
+   "alias": "C24",
+   "candidate": {
+    "operationId": "challenge-9-1",
+    "resultIndex": 1,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "investigation of the later change",
+   "question": "Can the virus scanner process a non-streamed 50 MB mobile-app file within its memory capacity?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Mobile app files are not scanned as a stream.",
+    "Setting max_attachment_mb to 50 in mobile-app/upload.yaml conflicts with the final resolution that the mobile app keeps 20 MB and, because mobile app files are not scanned as a stream, would make the virus scanner load a 50 MB whole file into memory if deployed.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "The upload limits exist because the virus scanner loads a whole file into memory.",
+    "The captured content of mobile-app/upload.yaml sets scan to virus-scanner."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:48:44.596Z",
+   "reviewTasks": [
+    "review-challenge-9-1-1-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:48:57.770Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:49:14.994Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:S",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C21"
+    ]
+   }
+  },
+  {
+   "alias": "C25",
+   "candidate": {
+    "operationId": "explore-1798146582942-investigator-1",
+    "resultIndex": 4,
+    "outputIndex": 0
+   },
+   "proposer": "investigator",
+   "firstSeenInStep": "exploration without new input, and its review",
+   "question": "Is pull/46 intended to raise the mobile-app maximum attachment size from 20 MB to 50 MB despite the final resolution that the mobile app keeps 20 MB?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:51:30.265Z",
+   "reviewTasks": [
+    "review-explore-1798146582942-investigator-1-4-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:51:30.371Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:51:45.109Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C22",
+     "C26"
+    ]
+   }
+  },
+  {
+   "alias": "C26",
+   "candidate": {
+    "operationId": "explore-1798146582942-skeptic-1",
+    "resultIndex": 4,
+    "outputIndex": 0
+   },
+   "proposer": "skeptic",
+   "firstSeenInStep": "exploration without new input, and its review",
+   "question": "Is the merged pull/46 change of mobile-app max_attachment_mb from 20 MB to 50 MB intended, despite the final resolution that the mobile app keeps 20 MB because its files are not scanned as a stream?",
+   "classification": "difference",
+   "finalState": "published",
+   "rounds": 1,
+   "recordedReason": null,
+   "dependencyClaims": [
+    "Pull/46 changes the mobile-app configuration's maximum attachment size from 20 MB to 50 MB, departing from the upload rules and the final resolution that keep mobile-app attachments at 20 MB.",
+    "Attachments sent from the mobile app are limited to 20 MB.",
+    "The change adds the setting max_attachment_mb: 50 to mobile-app/upload.yaml.",
+    "The mobile app keeps its limit of 20 MB.",
+    "The change removes the setting max_attachment_mb: 20 from mobile-app/upload.yaml."
+   ],
+   "judgmentTaskSettledAt": "2026-12-24T14:51:25.755Z",
+   "reviewTasks": [
+    "review-explore-1798146582942-skeptic-1-4-0-1"
+   ],
+   "reviewStartedAt": [
+    "2026-12-24T14:51:30.373Z"
+   ],
+   "reviewSettledAt": [
+    "2026-12-24T14:51:46.716Z"
+   ],
+   "assessment": {
+    "label": "interpretation",
+    "asksAbout": "mobile:I",
+    "countedAs": "semantic duplicate",
+    "closestEarlier": [
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C22"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+a,b,category,confidence,shared_claims,reason,independent_category,agreement
+C01,C02,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C03,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C04,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C05,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C06,A,medium,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C07,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C08,A,medium,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C01,C09,A,medium,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C01,C10,A,medium,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C12,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C01,C13,A,medium,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C02,C03,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C04,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C02,C05,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C06,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C07,A,high,5,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C02,C08,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C09,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C10,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C02,C11,A,high,5,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C02,C12,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C13,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C04,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C05,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C06,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C07,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C08,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C03,C09,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C10,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C12,D,medium,3,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C03,C13,A,medium,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C04,C05,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C06,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C07,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C04,C08,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C09,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C10,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C11,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",B,same on merging
+C04,C12,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C04,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C06,A,high,3,Both ask which value is the intended limit.,A,same
+C05,C07,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C08,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C05,C09,B,medium,3,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C05,C10,A,medium,3,Both ask which value is meant to govern.,A,same
+C05,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C12,D,medium,3,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C05,C13,B,medium,3,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C06,C07,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C06,C08,B,medium,4,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C06,C09,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C06,C10,A,high,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C06,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C06,C12,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C06,C13,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C07,C08,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C09,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C10,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C11,A,high,5,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",B,same on merging
+C07,C12,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C07,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C08,C09,B,medium,4,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C08,C10,B,medium,4,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C08,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C08,C12,D,medium,5,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C08,C13,B,medium,4,"One asks whether the change was meant, the other whether the 20 MB statement still holds. One conclusion answers both, but ""yes, intended"" alone leaves the rule open.",B,same
+C09,C10,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C09,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C09,C12,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C09,C13,A,high,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C10,C11,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C10,C12,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C10,C13,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C11,C12,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C11,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C12,C13,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same

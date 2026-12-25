@@ -1,0 +1,1841 @@
+{
+ "note": "recordedAt is the clock of the application. The script moves it ahead instead of waiting. wallClock removes that shift. The script simulates the waiting time and the people in the discussion. Model answers are real.",
+ "phases": [
+  {
+   "phase": "A. Initial document admission",
+   "assertedBeliefs": 3,
+   "newSources": 1
+  },
+  {
+   "phase": "B. Web pull request admission",
+   "observedBeliefs": 4,
+   "newSources": 1
+  },
+  {
+   "phase": "C. Initial discovery",
+   "inferredBeliefs": 2,
+   "judgments": 2,
+   "investigationTasks": 2,
+   "investigatedSeeds(role x Belief)": 14,
+   "distinctSeedBeliefs": 7,
+   "privateCandidates": 5
+  },
+  {
+   "phase": "D. Recursive investigation of inferences",
+   "judgments": 2,
+   "investigationTasks": 2,
+   "investigatedSeeds(role x Belief)": 4,
+   "distinctSeedBeliefs": 2,
+   "privateCandidates": 6
+  },
+  {
+   "phase": "E. Final review of the web candidates",
+   "reviewTasks": 11,
+   "approvals": 10,
+   "suppressions": 1
+  },
+  {
+   "phase": "F. Publication of the web Tickets",
+   "publishedTickets": 10
+  },
+  {
+   "phase": "G. Discussion and resolution",
+   "comments": 3,
+   "resolutions": 1
+  },
+  {
+   "phase": "H. Human Provider admission",
+   "assertedBeliefs": 2,
+   "newSources": 1
+  },
+  {
+   "phase": "I. Investigation of the feedback",
+   "inferredBeliefs": 1,
+   "judgments": 4,
+   "investigationTasks": 4,
+   "investigatedSeeds(role x Belief)": 6,
+   "distinctSeedBeliefs": 3
+  },
+  {
+   "phase": "J. Mobile pull request, investigation, review and publication",
+   "observedBeliefs": 4,
+   "newSources": 1,
+   "inferredBeliefs": 3,
+   "judgments": 4,
+   "investigationTasks": 4,
+   "investigatedSeeds(role x Belief)": 14,
+   "distinctSeedBeliefs": 7,
+   "privateCandidates": 10,
+   "reviewTasks": 10,
+   "approvals": 10,
+   "publishedTickets": 10
+  },
+  {
+   "phase": "K. Exploration and its review",
+   "judgments": 2,
+   "investigationTasks": 2,
+   "investigatedSeeds(role x Belief)": 10,
+   "distinctSeedBeliefs": 5
+  }
+ ],
+ "events": [
+  {
+   "recordedAt": "2026-12-25T01:02:35.555Z",
+   "wallClock": "2026-12-25T01:02:35.555Z",
+   "phase": "A",
+   "event": "Beliefs committed",
+   "operation": "ingest-text-cc14b40de4340dc14eec786b",
+   "watermark": 1,
+   "by": "provider",
+   "beliefs": [
+    "B01",
+    "B02",
+    "B03"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:02:45.607Z",
+   "wallClock": "2026-12-25T01:02:45.607Z",
+   "phase": "B",
+   "event": "Beliefs committed",
+   "operation": "ingest-pr-ee05b7ef364018d6a5d4880b",
+   "watermark": 2,
+   "by": "provider",
+   "beliefs": [
+    "B04",
+    "B05",
+    "B06",
+    "B07"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:02:45.707Z",
+   "wallClock": "2026-12-25T01:02:45.707Z",
+   "phase": "C",
+   "event": "investigation started",
+   "task": "challenge-1-1",
+   "runId": "00714fdc-4d70-4933-bd55-29fad85d96b8",
+   "role": "skeptic",
+   "seeds": [
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "B05",
+    "B06",
+    "B07"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:02:45.719Z",
+   "wallClock": "2026-12-25T01:02:45.719Z",
+   "phase": "C",
+   "event": "investigation started",
+   "task": "investigate-1-1",
+   "runId": "2d96f465-8845-43cf-affa-dba4049b8e46",
+   "role": "investigator",
+   "seeds": [
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "B05",
+    "B06",
+    "B07"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:04:28.014Z",
+   "wallClock": "2026-12-25T01:04:28.014Z",
+   "phase": "C",
+   "event": "Judgment recorded",
+   "task": "investigate-1-1",
+   "judgment": "J01",
+   "candidates": [
+    "C01"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:04:28.062Z",
+   "wallClock": "2026-12-25T01:04:28.062Z",
+   "phase": "C",
+   "event": "Beliefs committed",
+   "operation": "investigate-1-1",
+   "watermark": 3,
+   "by": "investigator",
+   "beliefs": [
+    "B08",
+    "B09"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:04:33.484Z",
+   "wallClock": "2026-12-25T01:04:33.484Z",
+   "phase": "C",
+   "event": "Judgment recorded",
+   "task": "challenge-1-1",
+   "judgment": "J02",
+   "candidates": [
+    "C02",
+    "C03",
+    "C04",
+    "C05"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:04:33.552Z",
+   "wallClock": "2026-12-25T01:04:33.552Z",
+   "phase": "D",
+   "event": "investigation started",
+   "task": "challenge-3-1",
+   "runId": "353a01ce-3a77-47b8-9be5-c6eb6277b151",
+   "role": "skeptic",
+   "seeds": [
+    "B08",
+    "B09"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:04:33.561Z",
+   "wallClock": "2026-12-25T01:04:33.561Z",
+   "phase": "D",
+   "event": "investigation started",
+   "task": "investigate-3-1",
+   "runId": "6855eb4a-376f-4ccc-bf53-1c967ab6a5a8",
+   "role": "investigator",
+   "seeds": [
+    "B08",
+    "B09"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:05:04.107Z",
+   "wallClock": "2026-12-25T01:05:04.107Z",
+   "phase": "D",
+   "event": "Judgment recorded",
+   "task": "challenge-3-1",
+   "judgment": "J03",
+   "candidates": [
+    "C06",
+    "C07",
+    "C08"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:05:15.283Z",
+   "wallClock": "2026-12-25T01:05:15.283Z",
+   "phase": "D",
+   "event": "Judgment recorded",
+   "task": "investigate-3-1",
+   "judgment": "J04",
+   "candidates": [
+    "C09",
+    "C10",
+    "C11"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:05:15.380Z",
+   "wallClock": "2026-12-25T01:05:15.380Z",
+   "phase": "(script)",
+   "event": "the script moved the clock to 10 minutes ahead"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:15.415Z",
+   "wallClock": "2026-12-25T01:05:15.415Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-1-1-0-0-1",
+   "runId": "d92b11fe-9917-441c-9c5e-7bfd56ecfd14",
+   "candidate": "C02",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:15.424Z",
+   "wallClock": "2026-12-25T01:05:15.424Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-1-1-2-0-1",
+   "runId": "566eed72-a4bb-4554-b1af-0c1421df5cdf",
+   "candidate": "C03",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:15.444Z",
+   "wallClock": "2026-12-25T01:05:15.444Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-1-1-4-0-1",
+   "runId": "dafa6656-dac4-47be-b62f-c26963c0df63",
+   "candidate": "C04",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:30.345Z",
+   "wallClock": "2026-12-25T01:05:30.345Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-1-1-0-0-1",
+   "runId": "d92b11fe-9917-441c-9c5e-7bfd56ecfd14",
+   "candidate": "C02"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:30.394Z",
+   "wallClock": "2026-12-25T01:05:30.394Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T01",
+   "candidate": "C02"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:30.438Z",
+   "wallClock": "2026-12-25T01:05:30.438Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-1-1-5-0-1",
+   "runId": "aa9c4e43-c65a-40ba-8604-7eb453e57dd7",
+   "candidate": "C05",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:34.544Z",
+   "wallClock": "2026-12-25T01:05:34.544Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-1-1-4-0-1",
+   "runId": "dafa6656-dac4-47be-b62f-c26963c0df63",
+   "candidate": "C04"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:34.588Z",
+   "wallClock": "2026-12-25T01:05:34.588Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T02",
+   "candidate": "C04"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:34.628Z",
+   "wallClock": "2026-12-25T01:05:34.628Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-3-1-0-0-1",
+   "runId": "8f2b3b24-fc02-4f54-8ba1-95085552b886",
+   "candidate": "C06",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:37.760Z",
+   "wallClock": "2026-12-25T01:05:37.760Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-1-1-2-0-1",
+   "runId": "566eed72-a4bb-4554-b1af-0c1421df5cdf",
+   "candidate": "C03"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:37.797Z",
+   "wallClock": "2026-12-25T01:05:37.797Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T03",
+   "candidate": "C03"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:37.828Z",
+   "wallClock": "2026-12-25T01:05:37.828Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-3-1-1-0-1",
+   "runId": "a70531ed-2fc3-4e54-a0c3-f1ca159eba01",
+   "candidate": "C07",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:51.327Z",
+   "wallClock": "2026-12-25T01:05:51.327Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-1-1-5-0-1",
+   "runId": "aa9c4e43-c65a-40ba-8604-7eb453e57dd7",
+   "candidate": "C05"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:51.370Z",
+   "wallClock": "2026-12-25T01:05:51.370Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T04",
+   "candidate": "C05"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:51.400Z",
+   "wallClock": "2026-12-25T01:05:51.400Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-challenge-3-1-1-1-1",
+   "runId": "bf685b58-f400-4f89-a02c-37b2bcc815d2",
+   "candidate": "C08",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:53.024Z",
+   "wallClock": "2026-12-25T01:05:53.024Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-3-1-1-0-1",
+   "runId": "a70531ed-2fc3-4e54-a0c3-f1ca159eba01",
+   "candidate": "C07"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:53.065Z",
+   "wallClock": "2026-12-25T01:05:53.065Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T05",
+   "candidate": "C07"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:53.094Z",
+   "wallClock": "2026-12-25T01:05:53.094Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-investigate-1-1-0-1-1",
+   "runId": "a6147975-46c7-4de8-86df-11dfcc242d35",
+   "candidate": "C01",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:57.964Z",
+   "wallClock": "2026-12-25T01:05:57.964Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-3-1-0-0-1",
+   "runId": "8f2b3b24-fc02-4f54-8ba1-95085552b886",
+   "candidate": "C06"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:58.004Z",
+   "wallClock": "2026-12-25T01:05:58.004Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T06",
+   "candidate": "C06"
+  },
+  {
+   "recordedAt": "2026-12-25T01:15:58.037Z",
+   "wallClock": "2026-12-25T01:05:58.037Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-investigate-3-1-0-0-1",
+   "runId": "c689c8f2-f60f-4b89-8783-596bea896d39",
+   "candidate": "C09",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:04.139Z",
+   "wallClock": "2026-12-25T01:06:04.139Z",
+   "phase": "E",
+   "event": "disposition recorded: suppress",
+   "task": "review-challenge-3-1-1-1-1",
+   "runId": "bf685b58-f400-4f89-a02c-37b2bcc815d2",
+   "candidate": "C08"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:04.180Z",
+   "wallClock": "2026-12-25T01:06:04.180Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-investigate-3-1-1-0-1",
+   "runId": "bbe0c680-8351-4c85-8154-04235065ee5b",
+   "candidate": "C10",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:05.126Z",
+   "wallClock": "2026-12-25T01:06:05.126Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-1-1-0-1-1",
+   "runId": "a6147975-46c7-4de8-86df-11dfcc242d35",
+   "candidate": "C01"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:05.164Z",
+   "wallClock": "2026-12-25T01:06:05.164Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T07",
+   "candidate": "C01"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:05.194Z",
+   "wallClock": "2026-12-25T01:06:05.194Z",
+   "phase": "E",
+   "event": "final review started",
+   "task": "review-investigate-3-1-1-1-1",
+   "runId": "ba307083-61b7-424b-8fc5-ac65a72f8999",
+   "candidate": "C11",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:14.645Z",
+   "wallClock": "2026-12-25T01:06:14.645Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-3-1-0-0-1",
+   "runId": "c689c8f2-f60f-4b89-8783-596bea896d39",
+   "candidate": "C09"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:14.685Z",
+   "wallClock": "2026-12-25T01:06:14.685Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T08",
+   "candidate": "C09"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:26.058Z",
+   "wallClock": "2026-12-25T01:06:26.058Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-3-1-1-1-1",
+   "runId": "ba307083-61b7-424b-8fc5-ac65a72f8999",
+   "candidate": "C11"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:26.095Z",
+   "wallClock": "2026-12-25T01:06:26.095Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T09",
+   "candidate": "C11"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:30.818Z",
+   "wallClock": "2026-12-25T01:06:30.818Z",
+   "phase": "E",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-3-1-1-0-1",
+   "runId": "bbe0c680-8351-4c85-8154-04235065ee5b",
+   "candidate": "C10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:30.856Z",
+   "wallClock": "2026-12-25T01:06:30.856Z",
+   "phase": "F",
+   "event": "Ticket published",
+   "ticket": "T10",
+   "candidate": "C10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:30.999Z",
+   "wallClock": "2026-12-25T01:06:30.999Z",
+   "phase": "G",
+   "event": "comment by ana",
+   "ticket": "T10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:31.010Z",
+   "wallClock": "2026-12-25T01:06:31.010Z",
+   "phase": "G",
+   "event": "comment by ben",
+   "ticket": "T10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:31.017Z",
+   "wallClock": "2026-12-25T01:06:31.017Z",
+   "phase": "G",
+   "event": "comment by ana",
+   "ticket": "T10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:31.028Z",
+   "wallClock": "2026-12-25T01:06:31.028Z",
+   "phase": "G",
+   "event": "Ticket resolved by ben",
+   "ticket": "T10"
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:36.610Z",
+   "wallClock": "2026-12-25T01:06:36.610Z",
+   "phase": "H",
+   "event": "Beliefs committed",
+   "operation": "human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+   "watermark": 4,
+   "by": "provider",
+   "beliefs": [
+    "B10",
+    "B11"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:36.673Z",
+   "wallClock": "2026-12-25T01:06:36.673Z",
+   "phase": "I",
+   "event": "investigation started",
+   "task": "challenge-4-1",
+   "runId": "97ca5213-d7c2-4fbb-ab81-e82c87821c64",
+   "role": "skeptic",
+   "seeds": [
+    "B10",
+    "B11"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:16:36.679Z",
+   "wallClock": "2026-12-25T01:06:36.679Z",
+   "phase": "I",
+   "event": "investigation started",
+   "task": "investigate-4-1",
+   "runId": "1ab8066c-7b62-4534-9614-a7c57e73c63c",
+   "role": "investigator",
+   "seeds": [
+    "B10",
+    "B11"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:17:12.415Z",
+   "wallClock": "2026-12-25T01:07:12.415Z",
+   "phase": "I",
+   "event": "Judgment recorded",
+   "task": "challenge-4-1",
+   "judgment": "J05",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T01:17:46.446Z",
+   "wallClock": "2026-12-25T01:07:46.446Z",
+   "phase": "I",
+   "event": "Judgment recorded",
+   "task": "investigate-4-1",
+   "judgment": "J06",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T01:17:46.468Z",
+   "wallClock": "2026-12-25T01:07:46.468Z",
+   "phase": "I",
+   "event": "Beliefs committed",
+   "operation": "investigate-4-1",
+   "watermark": 5,
+   "by": "investigator",
+   "beliefs": [
+    "B12"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:17:46.525Z",
+   "wallClock": "2026-12-25T01:07:46.525Z",
+   "phase": "I",
+   "event": "investigation started",
+   "task": "challenge-5-1",
+   "runId": "804ace8e-5fb0-480a-a9a5-e30cbc017776",
+   "role": "skeptic",
+   "seeds": [
+    "B12"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:17:46.530Z",
+   "wallClock": "2026-12-25T01:07:46.530Z",
+   "phase": "I",
+   "event": "investigation started",
+   "task": "investigate-5-1",
+   "runId": "a71bdc42-c6f0-488d-9735-23f9df171626",
+   "role": "investigator",
+   "seeds": [
+    "B12"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:18:05.564Z",
+   "wallClock": "2026-12-25T01:08:05.564Z",
+   "phase": "I",
+   "event": "Judgment recorded",
+   "task": "investigate-5-1",
+   "judgment": "J07",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T01:18:35.716Z",
+   "wallClock": "2026-12-25T01:08:35.716Z",
+   "phase": "I",
+   "event": "Judgment recorded",
+   "task": "challenge-5-1",
+   "judgment": "J08",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T01:18:41.294Z",
+   "wallClock": "2026-12-25T01:08:41.294Z",
+   "phase": "J",
+   "event": "Beliefs committed",
+   "operation": "ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+   "watermark": 6,
+   "by": "provider",
+   "beliefs": [
+    "B13",
+    "B14",
+    "B15",
+    "B16"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:18:41.359Z",
+   "wallClock": "2026-12-25T01:08:41.359Z",
+   "phase": "J",
+   "event": "investigation started",
+   "task": "challenge-6-1",
+   "runId": "d62cc64c-8a8e-49e4-a8a8-d8a3724b0816",
+   "role": "skeptic",
+   "seeds": [
+    "B13",
+    "B14",
+    "B15",
+    "B16"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:18:41.367Z",
+   "wallClock": "2026-12-25T01:08:41.367Z",
+   "phase": "J",
+   "event": "investigation started",
+   "task": "investigate-6-1",
+   "runId": "6d31ee37-374f-45d8-8c5e-1230b066255b",
+   "role": "investigator",
+   "seeds": [
+    "B13",
+    "B14",
+    "B15",
+    "B16"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:18.346Z",
+   "wallClock": "2026-12-25T01:09:18.346Z",
+   "phase": "J",
+   "event": "Judgment recorded",
+   "task": "challenge-6-1",
+   "judgment": "J09",
+   "candidates": [
+    "C12",
+    "C13"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:18.372Z",
+   "wallClock": "2026-12-25T01:09:18.372Z",
+   "phase": "J",
+   "event": "Beliefs committed",
+   "operation": "challenge-6-1",
+   "watermark": 7,
+   "by": "skeptic",
+   "beliefs": [
+    "B17"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:39.663Z",
+   "wallClock": "2026-12-25T01:09:39.663Z",
+   "phase": "J",
+   "event": "Judgment recorded",
+   "task": "investigate-6-1",
+   "judgment": "J10",
+   "candidates": [
+    "C14",
+    "C15"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:39.692Z",
+   "wallClock": "2026-12-25T01:09:39.692Z",
+   "phase": "J",
+   "event": "Beliefs committed",
+   "operation": "investigate-6-1",
+   "watermark": 8,
+   "by": "investigator",
+   "beliefs": [
+    "B18",
+    "B19"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:39.765Z",
+   "wallClock": "2026-12-25T01:09:39.765Z",
+   "phase": "J",
+   "event": "investigation started",
+   "task": "challenge-7-1",
+   "runId": "f5f0ff2b-3305-4116-a3bd-21a872d6f2ba",
+   "role": "skeptic",
+   "seeds": [
+    "B17",
+    "B18",
+    "B19"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:19:39.773Z",
+   "wallClock": "2026-12-25T01:09:39.773Z",
+   "phase": "J",
+   "event": "investigation started",
+   "task": "investigate-7-1",
+   "runId": "453dcce5-2971-41e4-891d-7312d0bc668f",
+   "role": "investigator",
+   "seeds": [
+    "B17",
+    "B18",
+    "B19"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:20:14.002Z",
+   "wallClock": "2026-12-25T01:10:14.002Z",
+   "phase": "J",
+   "event": "Judgment recorded",
+   "task": "challenge-7-1",
+   "judgment": "J11",
+   "candidates": [
+    "C16",
+    "C17",
+    "C18"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:20:25.577Z",
+   "wallClock": "2026-12-25T01:10:25.577Z",
+   "phase": "J",
+   "event": "Judgment recorded",
+   "task": "investigate-7-1",
+   "judgment": "J12",
+   "candidates": [
+    "C19",
+    "C20",
+    "C21"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T01:10:25.739Z",
+   "wallClock": "2026-12-25T01:10:25.739Z",
+   "phase": "(script)",
+   "event": "the script moved the clock to 20 minutes ahead"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:25.766Z",
+   "wallClock": "2026-12-25T01:10:25.766Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-challenge-6-1-0-1-1",
+   "runId": "43d83199-a766-4733-9b17-8e003f73110e",
+   "candidate": "C12",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:25.770Z",
+   "wallClock": "2026-12-25T01:10:25.770Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-challenge-6-1-1-0-1",
+   "runId": "8acd8a77-de49-4bb1-8bcd-54ecc4400157",
+   "candidate": "C13",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:25.781Z",
+   "wallClock": "2026-12-25T01:10:25.781Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-challenge-7-1-0-0-1",
+   "runId": "0c992131-5efe-4e48-b07e-937c50fb1bc5",
+   "candidate": "C16",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:41.124Z",
+   "wallClock": "2026-12-25T01:10:41.124Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-7-1-0-0-1",
+   "runId": "0c992131-5efe-4e48-b07e-937c50fb1bc5",
+   "candidate": "C16"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:41.168Z",
+   "wallClock": "2026-12-25T01:10:41.168Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T11",
+   "candidate": "C16"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:41.199Z",
+   "wallClock": "2026-12-25T01:10:41.199Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-challenge-7-1-1-0-1",
+   "runId": "5484138a-0487-40b3-b643-17dca7e88853",
+   "candidate": "C17",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:42.726Z",
+   "wallClock": "2026-12-25T01:10:42.726Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-6-1-1-0-1",
+   "runId": "8acd8a77-de49-4bb1-8bcd-54ecc4400157",
+   "candidate": "C13"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:42.767Z",
+   "wallClock": "2026-12-25T01:10:42.767Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T12",
+   "candidate": "C13"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:42.800Z",
+   "wallClock": "2026-12-25T01:10:42.800Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-challenge-7-1-2-0-1",
+   "runId": "5c4d1d0a-b469-474e-9e0e-c81a4b13850f",
+   "candidate": "C18",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:45.312Z",
+   "wallClock": "2026-12-25T01:10:45.312Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-6-1-0-1-1",
+   "runId": "43d83199-a766-4733-9b17-8e003f73110e",
+   "candidate": "C12"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:45.353Z",
+   "wallClock": "2026-12-25T01:10:45.353Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T13",
+   "candidate": "C12"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:45.382Z",
+   "wallClock": "2026-12-25T01:10:45.382Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-investigate-6-1-0-1-1",
+   "runId": "61aefcf9-905b-4733-92bb-9e3244b1f1ff",
+   "candidate": "C14",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:58.976Z",
+   "wallClock": "2026-12-25T01:10:58.976Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-7-1-2-0-1",
+   "runId": "5c4d1d0a-b469-474e-9e0e-c81a4b13850f",
+   "candidate": "C18"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:59.015Z",
+   "wallClock": "2026-12-25T01:10:59.015Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T14",
+   "candidate": "C18"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:59.046Z",
+   "wallClock": "2026-12-25T01:10:59.046Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-investigate-6-1-1-1-1",
+   "runId": "2aa45c7b-7265-49c0-98ef-9ebce54c739f",
+   "candidate": "C15",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:59.081Z",
+   "wallClock": "2026-12-25T01:10:59.081Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-challenge-7-1-1-0-1",
+   "runId": "5484138a-0487-40b3-b643-17dca7e88853",
+   "candidate": "C17"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:59.119Z",
+   "wallClock": "2026-12-25T01:10:59.119Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T15",
+   "candidate": "C17"
+  },
+  {
+   "recordedAt": "2026-12-25T01:30:59.147Z",
+   "wallClock": "2026-12-25T01:10:59.147Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-investigate-7-1-0-0-1",
+   "runId": "1cbb6af7-4604-4bc2-802e-37154eaad981",
+   "candidate": "C19",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:02.624Z",
+   "wallClock": "2026-12-25T01:11:02.624Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-6-1-0-1-1",
+   "runId": "61aefcf9-905b-4733-92bb-9e3244b1f1ff",
+   "candidate": "C14"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:02.670Z",
+   "wallClock": "2026-12-25T01:11:02.670Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T16",
+   "candidate": "C14"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:02.700Z",
+   "wallClock": "2026-12-25T01:11:02.700Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-investigate-7-1-1-0-1",
+   "runId": "b414d173-45b0-40fa-91c2-a25d4860e727",
+   "candidate": "C20",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:09.868Z",
+   "wallClock": "2026-12-25T01:11:09.868Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-7-1-0-0-1",
+   "runId": "1cbb6af7-4604-4bc2-802e-37154eaad981",
+   "candidate": "C19"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:09.908Z",
+   "wallClock": "2026-12-25T01:11:09.908Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T17",
+   "candidate": "C19"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:09.935Z",
+   "wallClock": "2026-12-25T01:11:09.935Z",
+   "phase": "J",
+   "event": "final review started",
+   "task": "review-investigate-7-1-2-0-1",
+   "runId": "9eb02929-6921-426c-97de-69e66ad488e8",
+   "candidate": "C21",
+   "round": 1
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:14.004Z",
+   "wallClock": "2026-12-25T01:11:14.004Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-7-1-1-0-1",
+   "runId": "b414d173-45b0-40fa-91c2-a25d4860e727",
+   "candidate": "C20"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:14.047Z",
+   "wallClock": "2026-12-25T01:11:14.047Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T18",
+   "candidate": "C20"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:16.287Z",
+   "wallClock": "2026-12-25T01:11:16.287Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-6-1-1-1-1",
+   "runId": "2aa45c7b-7265-49c0-98ef-9ebce54c739f",
+   "candidate": "C15"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:16.338Z",
+   "wallClock": "2026-12-25T01:11:16.338Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T19",
+   "candidate": "C15"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:29.693Z",
+   "wallClock": "2026-12-25T01:11:29.693Z",
+   "phase": "J",
+   "event": "disposition recorded: approve",
+   "task": "review-investigate-7-1-2-0-1",
+   "runId": "9eb02929-6921-426c-97de-69e66ad488e8",
+   "candidate": "C21"
+  },
+  {
+   "recordedAt": "2026-12-25T01:31:29.730Z",
+   "wallClock": "2026-12-25T01:11:29.730Z",
+   "phase": "J",
+   "event": "Ticket published",
+   "ticket": "T20",
+   "candidate": "C21"
+  },
+  {
+   "recordedAt": "2026-12-25T01:11:30.186Z",
+   "wallClock": "2026-12-25T01:11:30.186Z",
+   "phase": "(script)",
+   "event": "the script moved the clock to 380 minutes ahead"
+  },
+  {
+   "recordedAt": "2026-12-25T07:31:30.479Z",
+   "wallClock": "2026-12-25T01:11:30.479Z",
+   "phase": "K",
+   "event": "investigation started",
+   "task": "explore-1798183890457-investigator-1",
+   "runId": "c0e3228c-4e91-462e-b8d5-29d8aebcc49b",
+   "role": "investigator",
+   "seeds": [
+    "B05",
+    "B01",
+    "B03",
+    "B06",
+    "B04"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T07:31:30.482Z",
+   "wallClock": "2026-12-25T01:11:30.482Z",
+   "phase": "K",
+   "event": "investigation started",
+   "task": "explore-1798183890457-skeptic-1",
+   "runId": "2400b472-ab51-4980-99e1-0d9e11a1762e",
+   "role": "skeptic",
+   "seeds": [
+    "B05",
+    "B01",
+    "B03",
+    "B06",
+    "B04"
+   ]
+  },
+  {
+   "recordedAt": "2026-12-25T07:31:54.119Z",
+   "wallClock": "2026-12-25T01:11:54.119Z",
+   "phase": "K",
+   "event": "Judgment recorded",
+   "task": "explore-1798183890457-skeptic-1",
+   "judgment": "J13",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T07:32:10.119Z",
+   "wallClock": "2026-12-25T01:12:10.119Z",
+   "phase": "K",
+   "event": "Judgment recorded",
+   "task": "explore-1798183890457-investigator-1",
+   "judgment": "J14",
+   "candidates": []
+  },
+  {
+   "recordedAt": "2026-12-25T01:12:10.153Z",
+   "wallClock": "2026-12-25T01:12:10.153Z",
+   "phase": "(script)",
+   "event": "the script moved the clock to 390 minutes ahead"
+  }
+ ],
+ "judgments": [
+  {
+   "alias": "J01",
+   "operationId": "investigate-1-1",
+   "runId": "2d96f465-8845-43cf-affa-dba4049b8e46",
+   "role": "investigator",
+   "phase": "C",
+   "recordedAt": "2026-12-25T01:04:28.014+00:00",
+   "recordedReal": "2026-12-25T01:04:28.014Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B01",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The upload rules document applies to web-editor attachments and sets their limit at 20 MB, whereas the merged diff for web-editor/upload.yaml sets max_attachment_mb to 50. The change departs from the documented limit, and I did not find any record that approves or explains the larger value.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B08"
+      },
+      {
+       "type": "question",
+       "candidate": "C01"
+      }
+     ]
+    },
+    {
+     "seed": "B02",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The mobile app's 20 MB limit comes from the same upload rules document, and the diff covers only web-editor/upload.yaml. Nothing recorded bears on mobile uploads, so no comparison is possible.",
+     "outputs": []
+    },
+    {
+     "seed": "B03",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The whole document read at F1 contains the statement at L4 that the upload limits exist because the virus scanner loads a whole file into memory, matching the Seed within its stated scope.",
+     "outputs": []
+    },
+    {
+     "seed": "B04",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The diff keeps client: web-editor unchanged in web-editor/upload.yaml, which matches the web-editor uploads the rules document describes. Nothing recorded conflicts with this value.",
+     "outputs": []
+    },
+    {
+     "seed": "B05",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The whole captured diff at F2 shows the line max_attachment_mb: 20 removed from web-editor/upload.yaml, matching this removal observation within its stated scope. The same hunk adds 50, which is a separate claim and does not alter the confirmation of the removal.",
+     "outputs": []
+    },
+    {
+     "seed": "B06",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The added max_attachment_mb: 50 exceeds the 20 MB web-editor limit stated in the upload rules document, in a file that still sets scan: virus-scanner. I did not find any record that explains or approves the higher value.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B09"
+      }
+     ]
+    },
+    {
+     "seed": "B07",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The diff leaves scan: virus-scanner unchanged in web-editor/upload.yaml, so the web-editor upload path still uses the virus scanner that the rules document names as the reason for the limits. Nothing recorded conflicts with this value.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J02",
+   "operationId": "challenge-1-1",
+   "runId": "00714fdc-4d70-4933-bd55-29fad85d96b8",
+   "role": "skeptic",
+   "phase": "C",
+   "recordedAt": "2026-12-25T01:04:33.484+00:00",
+   "recordedReal": "2026-12-25T01:04:33.484Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B01",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "upload-rules.md version 1 states a 20 MB limit for web-editor attachments, while the merged diff recorded in S5 and S6 removes max_attachment_mb: 20 and adds 50 for the same web-editor client, with scan still set to virus-scanner. I did not find an exception, a newer rule or an explanation for the increase.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C02"
+      }
+     ]
+    },
+    {
+     "seed": "B02",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The only other record is the merged diff for web-editor/upload.yaml, whose client field is web-editor and which concerns the web editor rather than the mobile app. I did not find any record about mobile app upload configuration, so nothing agrees with or contradicts the 20 MB mobile limit.",
+     "outputs": []
+    },
+    {
+     "seed": "B03",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "upload-rules.md version 1 ties the attachment limits to the virus scanner loading a whole file into memory, while the merged diff recorded in S5 and S6 raises the web-editor limit from 20 to 50 MB and leaves scan: virus-scanner unchanged in S7. I did not find any record explaining how a 50 MB file fits that stated memory constraint.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C03"
+      }
+     ]
+    },
+    {
+     "seed": "B04",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The diff shows client: web-editor as unchanged context in web-editor/upload.yaml, and I did not find any other record that states or contradicts the client setting. I also did not find any deployment override or alternate upload configuration for it.",
+     "outputs": []
+    },
+    {
+     "seed": "B05",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The removed max_attachment_mb: 20 matched the 20 MB web-editor limit stated for upload-rules.md version 1, and the same diff adds 50 MB for the same web-editor client. I did not find any exception, reversion or updated rule explaining the removal.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C04"
+      }
+     ]
+    },
+    {
+     "seed": "B06",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The added max_attachment_mb: 50 sits alongside client: web-editor in S4 and scan: virus-scanner in S7, raising the web-editor limit above the 20 MB stated in upload-rules.md version 1 as recorded in S1 and S3. I did not find a rationale, test, rule update or exception in the captured diff or records explaining the increase.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C05"
+      }
+     ]
+    },
+    {
+     "seed": "B07",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The diff shows scan: virus-scanner as unchanged context in web-editor/upload.yaml, and I did not find any other record that states or contradicts the scan setting. I also did not find any record that changes or overrides the scanner for web-editor uploads.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J03",
+   "operationId": "challenge-3-1",
+   "runId": "353a01ce-3a77-47b8-9be5-c6eb6277b151",
+   "role": "skeptic",
+   "phase": "D",
+   "recordedAt": "2026-12-25T01:05:04.107+00:00",
+   "recordedReal": "2026-12-25T01:05:04.107Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B08",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The whole text of upload-rules.md version 1 states that attachments sent from the web editor are limited to 20 MB, while the merged diff of example/harbor/pull/41 replaces max_attachment_mb: 20 with max_attachment_mb: 50 in web-editor/upload.yaml (client: web-editor), so the merged configuration departs from the documented rule. I did not find any approval, exception or later version of the document that accounts for the 50 MB value, and whether it is deployed is unknown.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C06"
+      }
+     ]
+    },
+    {
+     "seed": "B09",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged diff sets max_attachment_mb: 50 in web-editor/upload.yaml with client: web-editor and keeps scan: virus-scanner, so if it takes effect web-editor attachments between 20 MB and 50 MB would reach the scanner that upload-rules.md version 1 says loads a whole file into memory and is the stated reason for the 20 MB limit. I did not find any record of the scanner's capacity or of an approval or review covering 50 MB, and whether the merged value is deployed or overridden is unknown.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C07"
+      },
+      {
+       "type": "question",
+       "candidate": "C08"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "alias": "J04",
+   "operationId": "investigate-3-1",
+   "runId": "6855eb4a-376f-4ccc-bf53-1c967ab6a5a8",
+   "role": "investigator",
+   "phase": "D",
+   "recordedAt": "2026-12-25T01:05:15.283+00:00",
+   "recordedReal": "2026-12-25T01:05:15.283Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B08",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "Within the merged diff at a41f, web-editor/upload.yaml removes max_attachment_mb: 20 and adds max_attachment_mb: 50, while upload-rules.md version 1 states that web-editor attachments are limited to 20 MB. The values differ and I did not find a rule or decision explaining or approving 50 MB; whether version 1 is current and whether the merged value is deployed remain unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C09"
+      }
+     ]
+    },
+    {
+     "seed": "B09",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged diff at a41f raises web-editor's max_attachment_mb from 20 to 50 while scan remains virus-scanner, whereas upload-rules.md version 1 limits web-editor attachments to 20 MB and says the limits exist because the virus scanner loads a whole file into memory. This departs from the documented limit and creates a possible scanner-capacity consequence; whether 50 MB is deployed, approved, or within the scanner's capacity remains unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C10"
+      },
+      {
+       "type": "question",
+       "candidate": "C11"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "alias": "J05",
+   "operationId": "challenge-4-1",
+   "runId": "97ca5213-d7c2-4fbb-ab81-e82c87821c64",
+   "role": "skeptic",
+   "phase": "I",
+   "recordedAt": "2026-12-25T01:17:12.415+00:00",
+   "recordedReal": "2026-12-25T01:07:12.415Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B10",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The upload-rules document caps web-editor attachments at 20 MB, whereas the merged web-editor/upload.yaml sets max_attachment_mb to 50 MB while its scan setting stays virus-scanner. The Final Resolution accounts for this difference: since February the virus scanner reads web-editor files as a stream, so the whole-file-in-memory reason the document gives for the 20 MB limit does not apply to web-editor attachments.",
+     "outputs": []
+    },
+    {
+     "seed": "B11",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": "aligned",
+     "recordedRationale": "The upload-rules document limits mobile-app attachments to 20 MB and says the limits exist because the virus scanner loads a whole file into memory. The Final Resolution keeps the mobile app's 20 MB limit for the same kind of reason, stating that its files are not scanned as a stream.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J06",
+   "operationId": "investigate-4-1",
+   "runId": "1ab8066c-7b62-4534-9614-a7c57e73c63c",
+   "role": "investigator",
+   "phase": "I",
+   "recordedAt": "2026-12-25T01:17:46.446+00:00",
+   "recordedReal": "2026-12-25T01:07:46.446Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B10",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "Within the recorded web-editor scope, the 50 MB limit agrees with the merged web-editor setting but departs from upload-rules.md version 1, which states a 20 MB limit. The Final Resolution conversation accounts for the difference: human/ben states that since February the scanner reads web-editor files as a stream, so the documented whole-file-in-memory reason no longer constrains web-editor attachments.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B12"
+      }
+     ]
+    },
+    {
+     "seed": "B11",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": "aligned",
+     "recordedRationale": "The mobile app keeping 20 MB agrees with the 20 MB mobile limit stated in upload-rules.md version 1, and the reason that mobile files are not scanned as a stream fits the document's rationale that the limits exist because the scanner loads a whole file into memory. The merged pull request changes only web-editor/upload.yaml, so no recorded mobile configuration is affected.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J07",
+   "operationId": "investigate-5-1",
+   "runId": "a71bdc42-c6f0-488d-9735-23f9df171626",
+   "role": "investigator",
+   "phase": "I",
+   "recordedAt": "2026-12-25T01:18:05.564+00:00",
+   "recordedReal": "2026-12-25T01:08:05.564Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B12",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": "aligned",
+     "recordedRationale": "The Final Resolution by human/ben (mobile keeps 20 MB because its files are not scanned as a stream; web editor may have up to 50 MB) and his statement that the scanner has read web-editor files as a stream since February, together with the document's whole-file-in-memory reason, agree with the seed's split of the recorded upload paths. I did not establish whether upload-rules.md version 1 is still current or will be updated, whether the merged 50 MB setting is deployed, or the streamed scanner's capacity above 50 MB.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J08",
+   "operationId": "challenge-5-1",
+   "runId": "804ace8e-5fb0-480a-a9a5-e30cbc017776",
+   "role": "skeptic",
+   "phase": "I",
+   "recordedAt": "2026-12-25T01:18:35.716+00:00",
+   "recordedReal": "2026-12-25T01:08:35.716Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B12",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": "aligned",
+     "recordedRationale": "For the recorded mobile-app path, the whole-file-in-memory reason in upload-rules.md agrees with the Final Resolution that the mobile app keeps 20 MB because its files are not scanned as a stream; for the web-editor path, that same Final Resolution records that files have been streamed since February and may be up to 50 MB. Nothing I read contradicts this remaining scope.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J09",
+   "operationId": "challenge-6-1",
+   "runId": "d62cc64c-8a8e-49e4-a8a8-d8a3724b0816",
+   "role": "skeptic",
+   "phase": "J",
+   "recordedAt": "2026-12-25T01:19:18.346+00:00",
+   "recordedReal": "2026-12-25T01:09:18.346Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B13",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged pull request 46 sets max_attachment_mb to 50 in mobile-app/upload.yaml, whereas upload-rules.md states that mobile-app attachments are limited to 20 MB and human/ben's Final Resolution says the mobile app keeps its 20 MB limit because its files are not scanned as a stream. Nothing I read explains or approves raising the mobile-app limit.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B17"
+      },
+      {
+       "type": "question",
+       "candidate": "C12"
+      }
+     ]
+    },
+    {
+     "seed": "B14",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged diff removes the line max_attachment_mb: 20 from mobile-app/upload.yaml (replacing it with 50), departing from the documented 20 MB mobile-app limit and from the Final Resolution that the mobile app keeps its 20 MB limit because its files are not scanned as a stream. Nothing I read explains or approves this removal.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C13"
+      }
+     ]
+    },
+    {
+     "seed": "B15",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The diff leaves client: mobile-app unchanged, so the file remains the mobile-app upload configuration to which the recorded mobile-app rules refer, and no record contradicts the client value. I did not find any record of a client allowlist or alias that would map mobile-app differently.",
+     "outputs": []
+    },
+    {
+     "seed": "B16",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The diff leaves scan: virus-scanner unchanged, matching the recorded rule that the limits exist because the virus scanner loads a whole file into memory and the Final Resolution's statement that mobile-app files are not scanned as a stream. No record contradicts keeping virus-scanner for the mobile app.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J10",
+   "operationId": "investigate-6-1",
+   "runId": "6d31ee37-374f-45d8-8c5e-1230b066255b",
+   "role": "investigator",
+   "phase": "J",
+   "recordedAt": "2026-12-25T01:19:39.663+00:00",
+   "recordedReal": "2026-12-25T01:09:39.663Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B13",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The captured diff of pull request 46 sets max_attachment_mb: 50 in mobile-app/upload.yaml, while the Final Resolution of the review ticket states that the mobile app keeps its 20 MB limit because its files are not scanned as a stream. Nothing read explains the increase, and the upload rules document gives whole-file-in-memory loading by the virus scanner as the reason for the limits.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B18"
+      },
+      {
+       "type": "question",
+       "candidate": "C14"
+      }
+     ]
+    },
+    {
+     "seed": "B14",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged diff removes the mobile app's 20 MB setting and replaces it with 50 MB, departing from the Final Resolution that the mobile app keeps a 20 MB limit because its files are not scanned as a stream. I did not find an explanation for an intended increase, and whether it is intended or safe for the scanner is unresolved.",
+     "outputs": [
+      {
+       "type": "inferred",
+       "belief": "B19"
+      },
+      {
+       "type": "question",
+       "candidate": "C15"
+      }
+     ]
+    },
+    {
+     "seed": "B15",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The captured lines show client: mobile-app unchanged in mobile-app/upload.yaml. I did not find any record about what the client field controls or enforces, so nothing comparable bears on this setting.",
+     "outputs": []
+    },
+    {
+     "seed": "B16",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The captured lines show scan: virus-scanner unchanged in mobile-app/upload.yaml, which agrees with the recorded account that the virus scanner scans attachments and that mobile-app files are not scanned as a stream but loaded whole into memory. No record states a different scan setting or a size limit inside virus-scanner.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J11",
+   "operationId": "challenge-7-1",
+   "runId": "f5f0ff2b-3305-4116-a3bd-21a872d6f2ba",
+   "role": "skeptic",
+   "phase": "J",
+   "recordedAt": "2026-12-25T01:20:14.002+00:00",
+   "recordedReal": "2026-12-25T01:10:14.002Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B17",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged diff of mobile-app/upload.yaml in pull request 46 changes max_attachment_mb from 20 to 50 while client stays mobile-app and scan stays virus-scanner, whereas upload-rules.md version 1 and the Final Resolution of the review ticket both set the mobile app limit at 20 MB, the resolution keeping 20 MB because mobile files are not scanned as a stream. I did not find any approval, exception or updated rule that would account for a 50 MB mobile limit, and deployment state is unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C16"
+      }
+     ]
+    },
+    {
+     "seed": "B18",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The Final Resolution gives 50 MB to web-editor files because they have been streamed since February and keeps the mobile app at 20 MB because its files are not scanned as a stream, and upload-rules.md gives whole-file loading into memory as the reason for the limits; the merged mobile-app/upload.yaml sets 50 MB with scan still virus-scanner. So the consequence the Seed describes, 20–50 MB mobile files loaded whole into memory, departs from the recorded reason for the limit and I did not find a record adapting the scanner or approving the change.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C17"
+      }
+     ]
+    },
+    {
+     "seed": "B19",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "If deployed, mobile-app/upload.yaml at pull request 46 would accept mobile attachments up to 50 MB and pass them to virus-scanner, while the Final Resolution keeps the mobile app at 20 MB because its files are not scanned as a stream and upload-rules.md sets the same 20 MB. The diff removes max_attachment_mb: 20 and adds 50 with client still mobile-app, and nothing I read explains or approves the raise; deployment state remains unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C18"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "alias": "J12",
+   "operationId": "investigate-7-1",
+   "runId": "453dcce5-2971-41e4-891d-7312d0bc668f",
+   "role": "investigator",
+   "phase": "J",
+   "recordedAt": "2026-12-25T01:20:25.577+00:00",
+   "recordedReal": "2026-12-25T01:10:25.577Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B17",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged mobile-app/upload.yaml at pull request 46 sets max_attachment_mb to 50, while upload-rules.md version 1 and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 keep the mobile app at 20 MB because its files are not scanned as a stream, so the merged setting departs from both. I did not find a record that explains or approves raising the mobile limit, and deployment state is unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C19"
+      }
+     ]
+    },
+    {
+     "seed": "B18",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged mobile-app/upload.yaml keeps client: mobile-app and scan: virus-scanner with max_attachment_mb: 50, and the rules and Final Resolution state mobile files are not scanned as a stream and the scanner loads a whole file into memory, so the described consequence follows and departs from the 20 MB mobile limit. I did not find a record approving that consequence or giving virus-scanner's capacity for 50 MB non-streamed mobile files, and deployment is unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C20"
+      }
+     ]
+    },
+    {
+     "seed": "B19",
+     "status": "covered",
+     "comparison": "different",
+     "assessment": null,
+     "recordedRationale": "The merged mobile-app/upload.yaml in pull request 46 removes max_attachment_mb: 20, adds 50 and keeps client: mobile-app and scan: virus-scanner, while the Final Resolution keeps the mobile limit at 20 MB because mobile files are not scanned as a stream, so the described consequence departs from that decision. I did not find a record approving or explaining the mobile increase, and deployment state, intent and scanner capacity for 50 MB mobile files remain unresolved.",
+     "outputs": [
+      {
+       "type": "question",
+       "candidate": "C21"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "alias": "J13",
+   "operationId": "explore-1798183890457-skeptic-1",
+   "runId": "2400b472-ab51-4980-99e1-0d9e11a1762e",
+   "role": "skeptic",
+   "phase": "K",
+   "recordedAt": "2026-12-25T07:31:54.119+00:00",
+   "recordedReal": "2026-12-25T01:11:54.119Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B05",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The removed value matched upload-rules.md version 1, which still states a 20 MB web-editor limit, but the Final Resolution of the review ticket states that web-editor attachments may have up to 50 MB, and records that the scanner has read web-editor files as a stream since February. That decision covers this very change, so removing max_attachment_mb: 20 is explained rather than a conflict.",
+     "outputs": []
+    },
+    {
+     "seed": "B01",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The 20 MB figure in upload-rules.md version 1 differs from the 50 MB web-editor value in the merged configuration, but the Final Resolution of the review ticket states that web-editor attachments may have up to 50 MB, and the scanner has streamed web-editor files since February. The recorded decision accounts for the difference for this case.",
+     "outputs": []
+    },
+    {
+     "seed": "B03",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The whole-file-in-memory reason in upload-rules.md version 1 is confirmed by the Final Resolution for the mobile app, whose files are not scanned as a stream and which keeps 20 MB, while the same resolution records that web-editor files have been streamed since February. The recorded streaming accounts for why the reason no longer drives the web-editor limit, and the reason itself is not contradicted for the remaining path.",
+     "outputs": []
+    },
+    {
+     "seed": "B06",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": "aligned",
+     "recordedRationale": "The added 50 MB value in web-editor/upload.yaml agrees with the Final Resolution of the review ticket, which states that web-editor attachments may have up to 50 MB, and with the recorded streaming of web-editor files since February. Nothing read contradicts the change.",
+     "outputs": []
+    },
+    {
+     "seed": "B04",
+     "status": "covered",
+     "comparison": "nothing_comparable",
+     "assessment": null,
+     "recordedRationale": "The unchanged client: web-editor line is ordinary context in the diff and I found no record, rule or decision in these searches that places a requirement on how client is set or that conflicts with it. Searches worked but nothing bears on this setting.",
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "alias": "J14",
+   "operationId": "explore-1798183890457-investigator-1",
+   "runId": "c0e3228c-4e91-462e-b8d5-29d8aebcc49b",
+   "role": "investigator",
+   "phase": "K",
+   "recordedAt": "2026-12-25T07:32:10.119+00:00",
+   "recordedReal": "2026-12-25T01:12:10.119Z",
+   "attempts": 1,
+   "results": [
+    {
+     "seed": "B05",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 explicitly allows web-editor attachments up to 50 MB and records that the scanner has read web-editor files as a stream since February, which accounts for replacing the 20 MB setting in pull request 41. Whether the merged value is deployed or overridden in deployment is unknown.",
+     "outputs": []
+    },
+    {
+     "seed": "B01",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The document states a 20 MB web-editor limit while web-editor/upload.yaml now sets 50 MB, and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 accounts for that difference by allowing web-editor attachments up to 50 MB. The document's version-1 text was not shown to be updated.",
+     "outputs": []
+    },
+    {
+     "seed": "B03",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "The whole-file-in-memory reason is confirmed for the mobile app, which the Final Resolution says is not scanned as a stream, while the same resolution records that web-editor files have been streamed since February, narrowing the rationale rather than contradicting it. Scanner capacity for streamed files above 50 MB was not stated.",
+     "outputs": []
+    },
+    {
+     "seed": "B06",
+     "status": "covered",
+     "comparison": "explained",
+     "assessment": null,
+     "recordedRationale": "The added max_attachment_mb: 50 matches the Final Resolution, which states web-editor attachments may have up to 50 MB because the scanner has streamed web-editor files since February. Whether the merged value is deployed, and whether other configuration mirrors it, is unknown.",
+     "outputs": []
+    },
+    {
+     "seed": "B04",
+     "status": "covered",
+     "comparison": "consistent",
+     "assessment": null,
+     "recordedRationale": "In the pull request 41 diff, web-editor/upload.yaml keeps client: web-editor, and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 addresses attachments from the web editor, so the unchanged client setting identifies the same upload path whose 50 MB allowance is recorded. Whether other upload configuration files set client to web-editor is unknown.",
+     "outputs": []
+    }
+   ]
+  }
+ ]
+}

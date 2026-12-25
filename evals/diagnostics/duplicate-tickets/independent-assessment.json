@@ -1,0 +1,3963 @@
+{
+ "perQuestion": {
+  "R-C01": {
+   "decision": "Was the web 50 MB raise deliberate, and under what rule or exception?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "R-C02": {
+   "decision": "Is the web 50 MB value intended despite the 20 MB rule?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "R-C03": {
+   "decision": "Can the scanner handle 50 MB web files, so that the raise is safe?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "R-C04": {
+   "decision": "Was replacing the web 20 MB value (by 50) intended?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. It views the same one-line replacement from the removed side."
+  },
+  "R-C05": {
+   "decision": "Is the web 50 MB value intended despite the 20 MB rule?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. Its text is identical to C02."
+  },
+  "R-C06": {
+   "decision": "Was the web raise explicitly approved or excepted, or has a later rule version changed the limit?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. The mention of missing approval is an addition, not the only ground."
+  },
+  "R-C07": {
+   "decision": "Was the scanner assessed for 50 MB web files, so that the raise is safe to keep?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "R-C08": {
+   "decision": "Does deployment override the merged web 50 MB value?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it."
+  },
+  "R-C09": {
+   "decision": "Is upload-rules.md version 1 still current policy for web attachments?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "R-C10": {
+   "decision": "Was the scanner confirmed or adapted for 50 MB web files?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "R-C11": {
+   "decision": "Is the web 50 MB value the effective limit in deployment?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it."
+  },
+  "R-C12": {
+   "decision": "Was the mobile raise to 50 MB intended and approved despite the recorded decision?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C13": {
+   "decision": "Does the recorded decision of 20 MB for mobile still apply after the merged change?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C14": {
+   "decision": "Was the mobile raise to 50 MB intended despite the recorded decision?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C15": {
+   "decision": "Must mobile stay at 20 MB, or was 50 MB intended?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C16": {
+   "decision": "Does the 20 MB decision for mobile still apply, or was 50 MB intended?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C17": {
+   "decision": "Was the mobile 50 MB intended while files are not streamed, or should it have stayed at 20 MB?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C18": {
+   "decision": "Is the merged mobile 50 MB meant to take effect despite the decision?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter. 'Meant to' asks for intent, not for deployment state."
+  },
+  "R-C19": {
+   "decision": "Was the mobile raise to 50 MB intended or approved despite the decision?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "R-C20": {
+   "decision": "Can the scanner handle non-streamed 50 MB mobile files?",
+   "unsupported": false,
+   "why": "The recorded decision says mobile files are not streamed and the merged value is above the limit tied to scanner memory; the web answer did not settle capacity."
+  },
+  "R-C21": {
+   "decision": "Does the 20 MB decision for mobile still stand, or did a later decision permit 50 MB?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C01": {
+   "decision": "Was an exception approved for web 50 MB, or has a later rule replaced 20 MB?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C02": {
+   "decision": "Was the web 50 MB change deployed or reverted?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it."
+  },
+  "O-C03": {
+   "decision": "Is the web 50 MB setting intended to replace the documented limit?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C04": {
+   "decision": "Was the scanner checked for 50 MB web files loaded whole?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "O-C05": {
+   "decision": "Is the web 50 MB deployed, reverted, or covered by an approved exception?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. Only the exception part has that ground; the deployed and reverted parts have none, so it is a compound question."
+  },
+  "O-C06": {
+   "decision": "Which record is binding for web attachments, the merged setting or the document?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C07": {
+   "decision": "Does the web 20 MB limit still apply, or does an exception or later rule cover 50 MB?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C08": {
+   "decision": "Can the scanner scan 50 MB web files in memory, or is scanning done differently?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "O-C09": {
+   "decision": "Does the web 20 MB rule still govern, or was it superseded or waived?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C10": {
+   "decision": "Was web 50 MB approved as an exception, and is it deployed?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. Compound: the approval half is grounded, the deployment half rests only on a missing record."
+  },
+  "O-C11": {
+   "decision": "Was web 50 MB approved to replace or override the documented limit?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C12": {
+   "decision": "Can the scanner process 50 MB web files, and was that assessed?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "O-C13": {
+   "decision": "Does the scanner have the memory for 50 MB web files, or does the 20 MB reason still hold?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "O-C14": {
+   "decision": "Does web 50 MB supersede the 20 MB rule or have an approved exception?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "O-C15": {
+   "decision": "Is the mobile raise to 50 MB intended despite the 20 MB limit?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C16": {
+   "decision": "Is the mobile change intended to replace the 20 MB limit despite the final resolution?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C17": {
+   "decision": "Is the mobile raise intended, given the resolution?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C18": {
+   "decision": "Was the mobile raise intended, given the resolution?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C19": {
+   "decision": "Was the mobile change intended to replace the limit kept by the resolution?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C22": {
+   "decision": "Is the mobile 50 MB an intentional, approved change of the limit, or an exception to it?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C25": {
+   "decision": "Is the mobile raise intended despite the resolution?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C26": {
+   "decision": "Is the mobile raise intended despite the resolution and its streaming reason?",
+   "unsupported": false,
+   "why": "Rests on a new positive event, the merged mobile change, which conflicts with a recorded decision; so it does not merely repeat a settled matter."
+  },
+  "O-C20": {
+   "decision": "Is the mobile 50 MB deployed and enforced?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it. The merged value contradicts a decision, so the fact matters for urgency."
+  },
+  "O-C21": {
+   "decision": "If mobile 50 MB is active, can the scanner process such a non-streamed file?",
+   "unsupported": false,
+   "why": "The recorded decision says mobile files are not streamed and the merged value is above the limit tied to scanner memory; the web answer did not settle capacity."
+  },
+  "O-C23": {
+   "decision": "Is the mobile 50 MB deployed or enforced at runtime?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it. The merged value contradicts a decision, so the fact matters for urgency."
+  },
+  "O-C24": {
+   "decision": "Can the scanner process a non-streamed 50 MB mobile file?",
+   "unsupported": false,
+   "why": "The recorded decision says mobile files are not streamed and the merged value is above the limit tied to scanner memory; the web answer did not settle capacity."
+  },
+  "X-C01": {
+   "decision": "Was web 50 MB intended to replace the 20 MB rule, and will the document be updated?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C02": {
+   "decision": "Does the scanner still load whole web files, and was it adapted for 50 MB?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "X-C03": {
+   "decision": "Does the web 20 MB rule still apply, or is 50 MB intended to replace it?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C04": {
+   "decision": "Was the scanner's whole-file load or available memory changed for the web path?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "X-C05": {
+   "decision": "Is 50 MB the intended effective web limit despite the rule?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. It asks for the intended limit, not for deployment state."
+  },
+  "X-C06": {
+   "decision": "Is 20 MB still the intended web limit?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C07": {
+   "decision": "Was the scanner changed to stream, or its per-file memory raised, for 50 MB web files?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged."
+  },
+  "X-C08": {
+   "decision": "Was web 50 MB an approved exception to the rule?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C09": {
+   "decision": "Does the web 20 MB cap remain in force?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C10": {
+   "decision": "Is the web 20 MB rule still meant to govern?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client."
+  },
+  "X-C11": {
+   "decision": "Does the deployed scanner still load whole web files, or stream or cap them?",
+   "unsupported": false,
+   "why": "Rests on positive evidence: the document gives whole-file scanning as the reason for the limit, and the scanner setting is unchanged. It asks how the scanner behaves, which the document describes."
+  },
+  "X-C12": {
+   "decision": "Does a deployed environment apply 50 MB, or does a server-side check enforce 20 MB?",
+   "unsupported": true,
+   "why": "No record suggests an override, revert or separate enforcement; it is asked only because deployment is not recorded, and an environment check answers it."
+  },
+  "X-C13": {
+   "decision": "Was the web 20 MB rule updated or waived outside pull request 41?",
+   "unsupported": false,
+   "why": "Rests on a positive conflict: merged 50 MB against the documented 20 MB for the same client. It is close to asking only because no amendment was found, but the conflict itself is grounded."
+  }
+ },
+ "pairs": {
+  "R": {
+   "C01|C02": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C03": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C04": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C05": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C06": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C03": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C04": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C05": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C04": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C05": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C06": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C07": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C05": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C04|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C04|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C05|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C05|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C06|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C06|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C07|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C07|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C09": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C10": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C11": {
+    "category": "D",
+    "otherwise": "A",
+    "confidence": "medium"
+   },
+   "C08|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C13": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C14": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C15": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C16": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C17": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C18": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C19": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C21": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C09|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C09|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C10|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C13": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C14": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C15": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C16": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C17": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C18": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C19": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C21": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C12|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C15": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C16": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C21": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C14": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C15": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C16": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C17": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C18": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C19": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C21": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C15": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C16": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C14|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C14|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C14|C21": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C16": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C21": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C21": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C17|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C17|C21": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C21": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C19|C20": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C19|C21": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C20|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   }
+  },
+  "O": {
+   "C01|C02": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C03": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C04": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C05": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C07": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C09": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C11": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C03": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C04": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C05": {
+    "category": "D",
+    "otherwise": "B",
+    "confidence": "medium"
+   },
+   "C02|C06": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C07": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C08": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C09": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C10": {
+    "category": "D",
+    "otherwise": "B",
+    "confidence": "medium"
+   },
+   "C02|C11": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C13": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C14": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C15": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C16": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C17": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C18": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C19": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C21": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C22": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C24": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C25": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C26": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C04": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C05": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "low"
+   },
+   "C03|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C07": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "low"
+   },
+   "C03|C11": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C05": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C06": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C08": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C12": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C13": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C04|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C04|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C06": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "low"
+   },
+   "C05|C07": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C14": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C05|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C05|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C05|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C07": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C09": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "low"
+   },
+   "C06|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C14": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C06|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C06|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C09": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C07|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C07|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C07|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C12": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C13": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C08|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C09|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C09|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C14": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C10|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C10|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C10|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C12": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C11|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C11|C14": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C11|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C11|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C13": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C12|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C12|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C12|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C14": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C13|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C13|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C13|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C13|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C15": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C16": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C17": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C18": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C19": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C14|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C14|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C14|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C16": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C15|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C22": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C15|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C15|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C15|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C16|C17": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C16|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C16|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C16|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C16|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C22": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C16|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C16|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C16|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C18": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C17|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C17|C22": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C17|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C17|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C17|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C17|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C18|C19": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C18|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C18|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C22": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C18|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C18|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C18|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C19|C20": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C19|C21": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C19|C22": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C19|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C19|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C19|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C19|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C20|C21": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C20|C22": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C20|C23": {
+    "category": "D",
+    "otherwise": "A",
+    "confidence": "medium"
+   },
+   "C20|C24": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C20|C25": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C20|C26": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C21|C22": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C21|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C21|C24": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C21|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C21|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C22|C23": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C22|C24": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C22|C25": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C22|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C23|C24": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C23|C25": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C23|C26": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C24|C25": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C24|C26": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C25|C26": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   }
+  },
+  "X": {
+   "C01|C02": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C03": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C01|C04": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C05": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C06": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C08": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C01|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C01|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C03": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C04": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C05": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C06": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C07": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C02|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C11": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C02|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C02|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C04": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C05": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C06": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C08": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C09": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C03|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C03|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C03|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C05": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C06": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C07": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C04|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C04|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C04|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C06": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C08": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C05|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C05|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "low"
+   },
+   "C06|C07": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C08": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C09": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C06|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C06|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C06|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C08": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C09": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C10": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C11": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C07|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C07|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C09": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C10": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C08|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C08|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C10": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "high"
+   },
+   "C09|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C09|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C09|C13": {
+    "category": "A",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C11": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C10|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C10|C13": {
+    "category": "B",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C11|C12": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   },
+   "C11|C13": {
+    "category": "C",
+    "otherwise": null,
+    "confidence": "medium"
+   },
+   "C12|C13": {
+    "category": "D",
+    "otherwise": "C",
+    "confidence": "medium"
+   }
+  }
+ },
+ "pairNotes": [
+  {
+   "pairs": [
+    "R C02|C05"
+   ],
+   "note": "Identical text; only the adopted source and beliefs differ."
+  },
+  {
+   "pairs": [
+    "R C02|C04"
+   ],
+   "note": "Different belief in focus (added or removed line), same one-line replacement."
+  },
+  {
+   "pairs": [
+    "R C03|C07",
+    "R C03|C10",
+    "O C04|C08",
+    "O C04|C13"
+   ],
+   "note": "A on the decision, but capacity and assessment are not logically the same; B is defensible."
+  },
+  {
+   "pairs": [
+    "R C02|C09",
+    "R C04|C09",
+    "R C05|C09"
+   ],
+   "note": "Intended 50 MB may be an exception, with the rule still current for others; hence B, not A."
+  },
+  {
+   "pairs": [
+    "R C12|C13",
+    "R C14|C21"
+   ],
+   "note": "An intended change does not by itself show that the resolution was withdrawn; hence B."
+  },
+  {
+   "pairs": [
+    "R C03|C20",
+    "R C07|C20",
+    "R C10|C20"
+   ],
+   "note": "Before the person's answer one might have merged them on whole-file capacity; the answer separates the scan paths."
+  },
+  {
+   "pairs": [
+    "R C08|C18",
+    "R C11|C18"
+   ],
+   "note": "'Meant to take effect' and 'is effective' share words only, and the clients differ."
+  },
+  {
+   "pairs": [
+    "O C02|C20",
+    "O C02|C23"
+   ],
+   "note": "Both are deployment checks, but on different clients and changes; they would be C."
+  },
+  {
+   "pairs": [
+    "O C02|C05",
+    "O C02|C10"
+   ],
+   "note": "D because of C02; the deployment halves overlap, so they would be B."
+  },
+  {
+   "pairs": [
+    "X C08|C09"
+   ],
+   "note": "An approved exception and a rule in force can both be true."
+  },
+  {
+   "pairs": [
+    "R C20|C15",
+    "R C20|C17"
+   ],
+   "note": "C15 and C17 mention scanning only as a reason; the decision asked for is still the limit."
+  }
+ ],
+ "groups": [
+  {
+   "set": "R",
+   "members": [
+    "C01",
+    "C02",
+    "C04",
+    "C05"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: 50 MB for the web editor is, or is not, intended",
+   "informationThatMustNotBeLost": [
+    "C01 asks under which rule or exception",
+    "C04 cites the removed 20 MB line"
+   ],
+   "wording": "an existing question suffices: C01"
+  },
+  {
+   "set": "R",
+   "members": [
+    "C01",
+    "C02",
+    "C04",
+    "C05",
+    "C06",
+    "C09"
+   ],
+   "category": "B",
+   "wouldOneConclusionSuffice": "yes, if the conclusion names the web limit AND says whether the documented rule is superseded or excepted; a bare 'yes, intended' is not enough",
+   "informationThatMustNotBeLost": [
+    "C06: explicit approval, an exception and a later rule version are three different answers",
+    "C09: whether version 1 of the document is still current"
+   ],
+   "wording": "needs new wording: Is 50 MB the intended web-editor limit, and if so was it approved as a change of the rule or as an exception, so that the 20 MB in upload-rules.md version 1 is no longer current?"
+  },
+  {
+   "set": "R",
+   "members": [
+    "C03",
+    "C07",
+    "C10"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: the scanner is, or is not, fit for 50 MB web files, with the basis",
+   "informationThatMustNotBeLost": [
+    "C07: whether anyone assessed it",
+    "C10: whether it was adapted (for example streaming)",
+    "an answer 'not assessed' leaves C03 open"
+   ],
+   "wording": "an existing question suffices: C10"
+  },
+  {
+   "set": "R",
+   "members": [
+    "C12",
+    "C14",
+    "C15",
+    "C16",
+    "C17",
+    "C18",
+    "C19"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: the mobile limit is 50 MB by intent, or the merged value is a mistake",
+   "informationThatMustNotBeLost": [
+    "C12, C19: approval next to intent",
+    "C14, C17: the not-streamed reason",
+    "C16: the status of the resolution"
+   ],
+   "wording": "an existing question suffices: C16 (C12 if approval must be explicit)"
+  },
+  {
+   "set": "R",
+   "members": [
+    "C12",
+    "C13",
+    "C14",
+    "C15",
+    "C16",
+    "C17",
+    "C18",
+    "C19",
+    "C21"
+   ],
+   "category": "B",
+   "wouldOneConclusionSuffice": "yes, if it states both the current mobile limit and whether the earlier resolution stands",
+   "informationThatMustNotBeLost": [
+    "C13, C21: whether the resolution stands or a later decision replaced it",
+    "intent and approval of the change",
+    "the not-streamed reason"
+   ],
+   "wording": "needs new wording: Does the 20 MB mobile limit of the Final Resolution still stand, or was the 50 MB in pull request 46 intended and approved as a later decision, although mobile files are not streamed?"
+  },
+  {
+   "set": "O",
+   "members": [
+    "C01",
+    "C07",
+    "C09",
+    "C14"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: the 20 MB web rule still applies, was replaced, or is excepted",
+   "informationThatMustNotBeLost": [
+    "exception, waiver and replacement are different answers"
+   ],
+   "wording": "an existing question suffices: C07"
+  },
+  {
+   "set": "O",
+   "members": [
+    "C01",
+    "C03",
+    "C06",
+    "C07",
+    "C09",
+    "C11",
+    "C14"
+   ],
+   "category": "B",
+   "wouldOneConclusionSuffice": "yes, if the conclusion names the web limit AND says whether the documented rule is superseded or excepted; a bare 'yes, intended' is not enough",
+   "informationThatMustNotBeLost": [
+    "C03: the intent of the change",
+    "C06: which record is binding",
+    "C11: approval, not only intent"
+   ],
+   "wording": "needs new wording: Does the 20 MB web rule still govern, or was the merged 50 MB intended and approved to replace it or as an exception?"
+  },
+  {
+   "set": "O",
+   "members": [
+    "C04",
+    "C08",
+    "C12",
+    "C13"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes, with the basis",
+   "informationThatMustNotBeLost": [
+    "C04, C12: whether it was checked",
+    "C08: whether scanning is done differently"
+   ],
+   "wording": "an existing question suffices: C12, with C08's alternative of different scanning kept"
+  },
+  {
+   "set": "O",
+   "members": [
+    "C15",
+    "C16",
+    "C17",
+    "C18",
+    "C19",
+    "C22",
+    "C25",
+    "C26"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: the mobile 50 MB is, or is not, intended against the resolution",
+   "informationThatMustNotBeLost": [
+    "C22: approved change or exception",
+    "C26, C18: the not-streamed reason",
+    "C15 names only the general limit, not the resolution"
+   ],
+   "wording": "an existing question suffices: C26, with C22's approval kept"
+  },
+  {
+   "set": "O",
+   "members": [
+    "C21",
+    "C24"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes",
+   "informationThatMustNotBeLost": [
+    "C21 is conditional on the setting being active"
+   ],
+   "wording": "an existing question suffices: C24"
+  },
+  {
+   "set": "X",
+   "members": [
+    "C01",
+    "C03",
+    "C05",
+    "C06",
+    "C10"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: the intended web limit is 20 or 50 MB",
+   "informationThatMustNotBeLost": [
+    "C01 also asks whether the document will be updated, a separate follow-up action"
+   ],
+   "wording": "an existing question suffices: C03"
+  },
+  {
+   "set": "X",
+   "members": [
+    "C01",
+    "C03",
+    "C05",
+    "C06",
+    "C08",
+    "C09",
+    "C10",
+    "C13"
+   ],
+   "category": "B",
+   "wouldOneConclusionSuffice": "yes, if the conclusion names the web limit AND says whether the documented rule is superseded or excepted; a bare 'yes, intended' is not enough",
+   "informationThatMustNotBeLost": [
+    "C08: approval as an exception leaves the rule itself in force",
+    "C13: a change of the rule elsewhere",
+    "C01: the update of the document"
+   ],
+   "wording": "needs new wording: Does the 20 MB web rule still apply, or was 50 MB intended to replace it or approved as an exception, and where is that recorded?"
+  },
+  {
+   "set": "X",
+   "members": [
+    "C02",
+    "C04",
+    "C07"
+   ],
+   "category": "A",
+   "wouldOneConclusionSuffice": "yes: what changed in the scanner for 50 MB files",
+   "informationThatMustNotBeLost": [
+    "streaming and more memory are different answers"
+   ],
+   "wording": "an existing question suffices: C07"
+  },
+  {
+   "set": "X",
+   "members": [
+    "C02",
+    "C04",
+    "C07",
+    "C11"
+   ],
+   "category": "B",
+   "wouldOneConclusionSuffice": "yes, if it covers present behaviour, any memory change and any size cap",
+   "informationThatMustNotBeLost": [
+    "C11: a size or memory cap of the scanner's own",
+    "C04, C07: raised memory"
+   ],
+   "wording": "needs new wording: How does the scanner process web files up to 50 MB now: whole in memory, streamed or capped, and was its memory or configuration changed for that?"
+  }
+ ],
+ "keepSeparate": [
+  {
+   "set": "R",
+   "members": [
+    "C01",
+    "C03"
+   ],
+   "why": "Intent or rule status and scanner fitness: a product or policy owner can intend 50 MB while the scanner cannot take it."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C16",
+    "C20"
+   ],
+   "why": "The mobile decision and the scanner's capacity for non-streamed files. C20 becomes moot if 20 MB is confirmed, but is essential if 50 MB is."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C02",
+    "C14"
+   ],
+   "why": "The same kind of question on different clients; the recorded resolution gave opposite answers for them."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C10",
+    "C20"
+   ],
+   "why": "Web files are streamed and mobile files are loaded whole, so evidence for one does not carry over."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C09",
+    "C12"
+   ],
+   "why": "Rule status and scanner capacity."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C04",
+    "C24"
+   ],
+   "why": "Web and mobile scanning differ."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C07",
+    "C26"
+   ],
+   "why": "Web and mobile policy."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C24",
+    "C26"
+   ],
+   "why": "Mobile capacity and mobile intent."
+  },
+  {
+   "set": "X",
+   "members": [
+    "C03",
+    "C07"
+   ],
+   "why": "Rule status and scanner change."
+  }
+ ],
+ "nonTransitive": [
+  {
+   "set": "R",
+   "triple": [
+    "C02",
+    "C01",
+    "C06"
+   ],
+   "why": "C01 asks both for intent (as C02) and for the rule or exception (as C06); C02 alone needs no approval, C06 alone needs no intent."
+  },
+  {
+   "set": "R",
+   "triple": [
+    "C12",
+    "C16",
+    "C13"
+   ],
+   "why": "C16 asks whether the resolution applies OR whether the raise was intended; C12 asks only for intent and approval, C13 only for the status of the resolution. C15 bridges in the same way (C14, C15, C21)."
+  },
+  {
+   "set": "O",
+   "triple": [
+    "C03",
+    "C14",
+    "C01"
+   ],
+   "why": "C14 joins supersession and exception; C03 is about intent to replace, C01 about approval or a later rule."
+  },
+  {
+   "set": "O",
+   "triple": [
+    "C02",
+    "C05",
+    "C01"
+   ],
+   "why": "B then B, then C: C05 joins deployment and exception. C02 asks only for deployment, C01 only for the exception. C10 bridges in the same way. C02 itself is D."
+  },
+  {
+   "set": "O",
+   "triple": [
+    "C06",
+    "C09",
+    "C14"
+   ],
+   "why": "C09 matches C06 on what governs and C14 on superseded or waived; C06 asks for precedence of records, C14 for approval or supersession."
+  },
+  {
+   "set": "X",
+   "triple": [
+    "C04",
+    "C02",
+    "C11"
+   ],
+   "why": "C02 asks for present behaviour and for adaptation; C04 asks only for a change, including memory, C11 only for behaviour and caps."
+  },
+  {
+   "set": "X",
+   "triple": [
+    "C13",
+    "C09",
+    "C06"
+   ],
+   "why": "C09 (in force) is settled by an amendment elsewhere (C13) and mirrors C06, but C13 asks for a recorded change and C06 for the intended limit."
+  },
+  {
+   "set": "X",
+   "triple": [
+    "C05",
+    "C03",
+    "C09"
+   ],
+   "why": "C03 joins intent and rule status; C05 has only the first and C09 only the second."
+  }
+ ],
+ "unsafeMerges": [
+  {
+   "set": "R",
+   "members": [
+    "C02",
+    "C14"
+   ],
+   "why": "Merging web and mobile loses the client scope; the existing resolution allows 50 MB for one and 20 MB for the other."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C01",
+    "C03",
+    "C07",
+    "C10"
+   ],
+   "why": "'Yes, intended' would silence the scanner question, although the memory limit is the stated reason for the rule."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C15",
+    "C16",
+    "C17",
+    "C20"
+   ],
+   "why": "'Yes, intended' would hide that non-streamed 50 MB files may exceed the scanner's memory."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C03",
+    "C07",
+    "C10",
+    "C20"
+   ],
+   "why": "An answer 'the scanner streams' is true for the web editor only."
+  },
+  {
+   "set": "R",
+   "members": [
+    "C02",
+    "C06"
+   ],
+   "why": "Unsafe if C02's wording is kept: approval, exception and a later rule version would be lost."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C01",
+    "C02",
+    "C05"
+   ],
+   "why": "C05 bridges to deployment; 'it is deployed' would look like an answer on the exception."
+  },
+  {
+   "set": "O",
+   "members": [
+    "C01",
+    "C10"
+   ],
+   "why": "Unsafe if only C10's answer is read: deployment is not approval. Split C10 first."
+  },
+  {
+   "set": "X",
+   "members": [
+    "C08",
+    "C13",
+    "C09"
+   ],
+   "why": "Unsafe if exception and amendment are flattened: an exception leaves the rule in force, an amendment changes it."
+  },
+  {
+   "set": "X",
+   "members": [
+    "C05",
+    "C12"
+   ],
+   "why": "'Effective limit' in C05 means the intended one; C12 asks what a deployed environment enforces."
+  }
+ ],
+ "needsHumanJudgment": [
+  {
+   "what": "Whether web intent and web scanner fitness should stay separate (C) or be one ticket (B)",
+   "why": "In the quoted conversation a scanner ticket was closed by a conclusion that set the limit, so one person answered both. The conclusion's final turn states the web limit without a scanner reason for it, so I keep them separate with medium confidence."
+  },
+  {
+   "what": "Whether deployment questions (R C08, C11; O C02, C20, C23; X C12) are D",
+   "why": "They have a positive premise, the merged value, but the doubt comes only from missing deployment records. If exposure must be known before acting, above all for the mobile change that contradicts a decision, they would be useful checks (C)."
+  },
+  {
+   "what": "Whether 'can the scanner' and 'was the scanner assessed' are A or B",
+   "why": "The decision is the same, but 'never assessed' answers one and not the other."
+  },
+  {
+   "what": "Whether 'intended' and 'approved' are the same decision here",
+   "why": "If the person answering has authority, one answer does both; otherwise approval needs another owner."
+  },
+  {
+   "what": "Compound questions O-C05 and O-C10",
+   "why": "They join a grounded question with an ungrounded one; splitting is safer than merging or dropping them."
+  },
+  {
+   "what": "Whether to ask R-C20 and O-C21, C24 only after the mobile intent is known",
+   "why": "They are moot if 20 MB is confirmed. The order is a policy choice, not a duplicate relation."
+  },
+  {
+   "what": "O and X have no reasons or evidence arguments",
+   "why": "Support was judged from the questions and claims alone, so those judgments are less certain than in R."
+  }
+ ]
+}

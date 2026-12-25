@@ -1,0 +1,1813 @@
+{
+ "mechanisms": {
+  "reproduction": {
+   "candidates": 21,
+   "published": 20,
+   "byRole": {
+    "investigator": 9,
+    "skeptic": 12
+   },
+   "bySeedKind": {
+    "asserted": 3,
+    "observed": 6,
+    "inferred": 12
+   },
+   "bySeedKindAndRole": {
+    "asserted / investigator": 1,
+    "asserted / skeptic": 2,
+    "observed / skeptic": 4,
+    "inferred / skeptic": 6,
+    "inferred / investigator": 6,
+    "observed / investigator": 2
+   },
+   "excessTickets": 15,
+   "mechanisms(overlapping)": {
+    "1 other role, same Seed": 6,
+    "2a other Seed, same run": 6,
+    "2b other Seed, other run": 11,
+    "4 a Seed that is an inference repeats a question of an earlier generation": 9,
+    "5 second generation of inference or later": 1
+   },
+   "perTicket": [
+    {
+     "candidate": "C02",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed"
+     ]
+    },
+    {
+     "candidate": "C04",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C02"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C05",
+     "countedAs": "verbatim duplicate",
+     "closestEarlier": [
+      "C02"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run"
+     ]
+    },
+    {
+     "candidate": "C06",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C07",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C03"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C09",
+     "countedAs": "complementary",
+     "closestEarlier": [
+      "C01",
+      "C02",
+      "C04",
+      "C05",
+      "C06"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C10",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C03",
+      "C07"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C13",
+     "countedAs": "complementary",
+     "closestEarlier": [
+      "C12"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run"
+     ]
+    },
+    {
+     "candidate": "C14",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed"
+     ]
+    },
+    {
+     "candidate": "C15",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12",
+      "C13",
+      "C14"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2a other Seed, same run",
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C16",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12",
+      "C13",
+      "C14",
+      "C15"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C17",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12",
+      "C14",
+      "C15",
+      "C16"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation",
+      "5 second generation of inference or later"
+     ]
+    },
+    {
+     "candidate": "C18",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12",
+      "C14",
+      "C15",
+      "C16",
+      "C17"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C19",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C12",
+      "C14",
+      "C15",
+      "C16",
+      "C17",
+      "C18"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C21",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C13",
+      "C15",
+      "C16"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    }
+   ]
+  },
+  "originalCompleteRun": {
+   "candidates": 26,
+   "published": 25,
+   "byRole": {
+    "skeptic": 14,
+    "investigator": 12
+   },
+   "bySeedKind": {
+    "source Belief": 8,
+    "inferred": 16,
+    "exploration": 2
+   },
+   "bySeedKindAndRole": {
+    "source Belief / skeptic": 4,
+    "source Belief / investigator": 4,
+    "inferred / skeptic": 9,
+    "inferred / investigator": 7,
+    "exploration / investigator": 1,
+    "exploration / skeptic": 1
+   },
+   "excessTickets": 18,
+   "mechanisms(overlapping)": {
+    "1 other role, same Seed": 7,
+    "2a other Seed, same run": 4,
+    "2b other Seed, other run": 15,
+    "4 a Seed that is an inference repeats a question of an earlier generation": 11,
+    "5 second generation of inference or later": 2,
+    "7 exploration": 2
+   },
+   "perTicket": [
+    {
+     "candidate": "C03",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed"
+     ]
+    },
+    {
+     "candidate": "C05",
+     "countedAs": "complementary",
+     "closestEarlier": [
+      "C01",
+      "C03"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C06",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C07",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C08",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C04"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C09",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06",
+      "C07"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C11",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06",
+      "C07",
+      "C09"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C12",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C04",
+      "C08"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C13",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C04",
+      "C08",
+      "C12"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation",
+      "5 second generation of inference or later"
+     ]
+    },
+    {
+     "candidate": "C14",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06",
+      "C07",
+      "C09",
+      "C11"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation",
+      "5 second generation of inference or later"
+     ]
+    },
+    {
+     "candidate": "C16",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run"
+     ]
+    },
+    {
+     "candidate": "C17",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C18",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16",
+      "C17"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2a other Seed, same run",
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C19",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16",
+      "C17",
+      "C18"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C22",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C24",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C21"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed"
+     ]
+    },
+    {
+     "candidate": "C26",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "C22"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "7 exploration"
+     ]
+    },
+    {
+     "candidate": "C25",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "C22",
+      "C26"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "7 exploration"
+     ]
+    }
+   ]
+  },
+  "originalCutOffRun": {
+   "candidates": 13,
+   "published": 13,
+   "byRole": {
+    "investigator": 6,
+    "skeptic": 7
+   },
+   "bySeedKind": {
+    "source Belief": 5,
+    "inferred": 8
+   },
+   "bySeedKindAndRole": {
+    "source Belief / investigator": 2,
+    "source Belief / skeptic": 3,
+    "inferred / skeptic": 4,
+    "inferred / investigator": 4
+   },
+   "excessTickets": 10,
+   "mechanisms(overlapping)": {
+    "1 other role, same Seed": 4,
+    "2a other Seed, same run": 3,
+    "2b other Seed, other run": 9,
+    "4 a Seed that is an inference repeats a question of an earlier generation": 7
+   },
+   "perTicket": [
+    {
+     "candidate": "C03",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed"
+     ]
+    },
+    {
+     "candidate": "C04",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C02"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C05",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run"
+     ]
+    },
+    {
+     "candidate": "C06",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C05"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C07",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C02",
+      "C04"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C08",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C05"
+     ],
+     "mechanisms": [
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C09",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06"
+     ],
+     "mechanisms": [
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C10",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C05",
+      "C06",
+      "C09"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C11",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C02",
+      "C04",
+      "C07"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    },
+    {
+     "candidate": "C13",
+     "countedAs": "semantic duplicate",
+     "closestEarlier": [
+      "C01",
+      "C03",
+      "C06",
+      "C09",
+      "C10"
+     ],
+     "mechanisms": [
+      "1 other role, same Seed",
+      "2a other Seed, same run",
+      "2b other Seed, other run",
+      "4 a Seed that is an inference repeats a question of an earlier generation"
+     ]
+    }
+   ]
+  }
+ },
+ "poolTiming": {
+  "reproduction": {
+   "publishedTickets": 20,
+   "pool: related candidate waited in the pool at the same time (demo timing)": 15,
+   "open Tickets, asked when the question is proposed": 0,
+   "open Tickets, asked when the final review starts": 12,
+   "open Tickets, asked in the publication step": 15,
+   "both": 15
+  },
+  "originalCompleteRun": {
+   "publishedTickets": 25,
+   "pool: related candidate waited in the pool at the same time (demo timing)": 17,
+   "open Tickets, asked when the question is proposed": 2,
+   "open Tickets, asked when the final review starts": 14,
+   "open Tickets, asked in the publication step": 18,
+   "both": 18
+  },
+  "originalCutOffRun": {
+   "publishedTickets": 13,
+   "pool: related candidate waited in the pool at the same time (demo timing)": 10,
+   "open Tickets, asked when the question is proposed": 0,
+   "open Tickets, asked when the final review starts": 8,
+   "open Tickets, asked in the publication step": 10,
+   "both": 10
+  }
+ },
+ "filters": {
+  "reproduction": [
+   {
+    "filter": "as recorded",
+    "tickets": 20,
+    "decisionsCovered": [
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 6,
+     "web scanner": 3,
+     "web deployment": 1,
+     "mobile limit": 9,
+     "mobile scanner": 1
+    }
+   },
+   {
+    "filter": "only the Investigator",
+    "tickets": 9,
+    "decisionsCovered": [
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 2,
+     "web scanner": 1,
+     "web deployment": 1,
+     "mobile limit": 4,
+     "mobile scanner": 1
+    }
+   },
+   {
+    "filter": "only the Skeptic",
+    "tickets": 11,
+    "decisionsCovered": [
+     "mobile limit",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 4,
+     "web scanner": 2,
+     "mobile limit": 5
+    }
+   },
+   {
+    "filter": "no questions from Seeds that are inferences",
+    "tickets": 9,
+    "decisionsCovered": [
+     "mobile limit",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 4,
+     "web scanner": 1,
+     "mobile limit": 4
+    }
+   },
+   {
+    "filter": "no questions from exploration",
+    "tickets": 20,
+    "decisionsCovered": [
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 6,
+     "web scanner": 3,
+     "web deployment": 1,
+     "mobile limit": 9,
+     "mobile scanner": 1
+    }
+   },
+   {
+    "filter": "only the Investigator, no questions from inferences",
+    "tickets": 3,
+    "decisionsCovered": [
+     "mobile limit",
+     "web limit"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 1,
+     "mobile limit": 2
+    }
+   }
+  ],
+  "originalCompleteRun": [
+   {
+    "filter": "as recorded",
+    "tickets": 25,
+    "decisionsCovered": [
+     "mobile deployment",
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 8,
+     "web deployment": 1,
+     "web scanner": 4,
+     "mobile limit": 8,
+     "mobile deployment": 2,
+     "mobile scanner": 2
+    }
+   },
+   {
+    "filter": "only the Investigator",
+    "tickets": 11,
+    "decisionsCovered": [
+     "mobile deployment",
+     "mobile limit",
+     "mobile scanner",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 3,
+     "web scanner": 2,
+     "mobile limit": 4,
+     "mobile deployment": 1,
+     "mobile scanner": 1
+    }
+   },
+   {
+    "filter": "only the Skeptic",
+    "tickets": 14,
+    "decisionsCovered": [
+     "mobile deployment",
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 5,
+     "web deployment": 1,
+     "web scanner": 2,
+     "mobile limit": 4,
+     "mobile deployment": 1,
+     "mobile scanner": 1
+    }
+   },
+   {
+    "filter": "no questions from Seeds that are inferences",
+    "tickets": 10,
+    "decisionsCovered": [
+     "mobile limit",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 2,
+     "web deployment": 1,
+     "web scanner": 1,
+     "mobile limit": 6
+    }
+   },
+   {
+    "filter": "no questions from exploration",
+    "tickets": 23,
+    "decisionsCovered": [
+     "mobile deployment",
+     "mobile limit",
+     "mobile scanner",
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 8,
+     "web deployment": 1,
+     "web scanner": 4,
+     "mobile limit": 6,
+     "mobile deployment": 2,
+     "mobile scanner": 2
+    }
+   },
+   {
+    "filter": "only the Investigator, no questions from inferences",
+    "tickets": 5,
+    "decisionsCovered": [
+     "mobile limit",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 1,
+     "web scanner": 1,
+     "mobile limit": 3
+    }
+   }
+  ],
+  "originalCutOffRun": [
+   {
+    "filter": "as recorded",
+    "tickets": 13,
+    "decisionsCovered": [
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 8,
+     "web scanner": 4,
+     "web deployment": 1
+    }
+   },
+   {
+    "filter": "only the Investigator",
+    "tickets": 6,
+    "decisionsCovered": [
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 3,
+     "web scanner": 2,
+     "web deployment": 1
+    }
+   },
+   {
+    "filter": "only the Skeptic",
+    "tickets": 7,
+    "decisionsCovered": [
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 5,
+     "web scanner": 2
+    }
+   },
+   {
+    "filter": "no questions from Seeds that are inferences",
+    "tickets": 5,
+    "decisionsCovered": [
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 3,
+     "web scanner": 2
+    }
+   },
+   {
+    "filter": "no questions from exploration",
+    "tickets": 13,
+    "decisionsCovered": [
+     "web deployment",
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 8,
+     "web scanner": 4,
+     "web deployment": 1
+    }
+   },
+   {
+    "filter": "only the Investigator, no questions from inferences",
+    "tickets": 2,
+    "decisionsCovered": [
+     "web limit",
+     "web scanner"
+    ],
+    "ticketsPerDecision": {
+     "web limit": 1,
+     "web scanner": 1
+    }
+   }
+  ]
+ },
+ "agreement": {
+  "reproduction": {
+   "pairs": 210,
+   "sameCategory": 190,
+   "sameOnMerging": 210,
+   "table(first|independent)": {
+    "A|A": 36,
+    "B|B": 18,
+    "C|C": 117,
+    "C|D": 20,
+    "D|D": 19
+   }
+  },
+  "originalCompleteRun": {
+   "pairs": 325,
+   "sameCategory": 278,
+   "sameOnMerging": 325,
+   "table(first|independent)": {
+    "A|A": 48,
+    "A|B": 9,
+    "B|B": 14,
+    "C|C": 182,
+    "C|D": 38,
+    "D|D": 34
+   }
+  },
+  "originalCutOffRun": {
+   "pairs": 78,
+   "sameCategory": 68,
+   "sameOnMerging": 78,
+   "table(first|independent)": {
+    "A|A": 18,
+    "A|B": 10,
+    "B|B": 6,
+    "C|C": 32,
+    "D|D": 12
+   }
+  }
+ },
+ "retrieval": {
+  "all": [
+   {
+    "method": "same target",
+    "pairsReturned": 18,
+    "ofPairs": 190,
+    "mergeablePairs": 54,
+    "found": 9,
+    "missed": [
+     [
+      "C01",
+      "C09"
+     ],
+     [
+      "C02",
+      "C01"
+     ],
+     [
+      "C02",
+      "C04"
+     ],
+     [
+      "C02",
+      "C06"
+     ],
+     [
+      "C02",
+      "C09"
+     ],
+     [
+      "C03",
+      "C07"
+     ],
+     [
+      "C03",
+      "C10"
+     ],
+     [
+      "C04",
+      "C01"
+     ],
+     [
+      "C04",
+      "C05"
+     ],
+     [
+      "C04",
+      "C06"
+     ],
+     [
+      "C04",
+      "C09"
+     ],
+     [
+      "C05",
+      "C01"
+     ],
+     [
+      "C05",
+      "C06"
+     ],
+     [
+      "C05",
+      "C09"
+     ],
+     [
+      "C06",
+      "C09"
+     ],
+     [
+      "C07",
+      "C10"
+     ],
+     [
+      "C12",
+      "C14"
+     ],
+     [
+      "C12",
+      "C15"
+     ],
+     [
+      "C12",
+      "C17"
+     ],
+     [
+      "C12",
+      "C18"
+     ],
+     [
+      "C12",
+      "C19"
+     ],
+     [
+      "C12",
+      "C21"
+     ],
+     [
+      "C13",
+      "C12"
+     ],
+     [
+      "C13",
+      "C14"
+     ],
+     [
+      "C13",
+      "C17"
+     ],
+     [
+      "C13",
+      "C18"
+     ],
+     [
+      "C13",
+      "C19"
+     ],
+     [
+      "C14",
+      "C15"
+     ],
+     [
+      "C14",
+      "C19"
+     ],
+     [
+      "C14",
+      "C21"
+     ],
+     [
+      "C16",
+      "C12"
+     ],
+     [
+      "C16",
+      "C14"
+     ],
+     [
+      "C16",
+      "C17"
+     ],
+     [
+      "C16",
+      "C18"
+     ],
+     [
+      "C16",
+      "C19"
+     ],
+     [
+      "C17",
+      "C14"
+     ],
+     [
+      "C17",
+      "C15"
+     ],
+     [
+      "C17",
+      "C19"
+     ],
+     [
+      "C17",
+      "C21"
+     ],
+     [
+      "C18",
+      "C14"
+     ],
+     [
+      "C18",
+      "C15"
+     ],
+     [
+      "C18",
+      "C17"
+     ],
+     [
+      "C18",
+      "C21"
+     ],
+     [
+      "C19",
+      "C15"
+     ],
+     [
+      "C19",
+      "C21"
+     ]
+    ],
+    "missedDuplicates(A)": [
+     [
+      "C02",
+      "C01"
+     ],
+     [
+      "C02",
+      "C04"
+     ],
+     [
+      "C03",
+      "C07"
+     ],
+     [
+      "C03",
+      "C10"
+     ],
+     [
+      "C04",
+      "C01"
+     ],
+     [
+      "C04",
+      "C05"
+     ],
+     [
+      "C05",
+      "C01"
+     ],
+     [
+      "C07",
+      "C10"
+     ],
+     [
+      "C12",
+      "C14"
+     ],
+     [
+      "C12",
+      "C15"
+     ],
+     [
+      "C12",
+      "C17"
+     ],
+     [
+      "C12",
+      "C18"
+     ],
+     [
+      "C12",
+      "C19"
+     ],
+     [
+      "C14",
+      "C15"
+     ],
+     [
+      "C14",
+      "C19"
+     ],
+     [
+      "C16",
+      "C12"
+     ],
+     [
+      "C16",
+      "C14"
+     ],
+     [
+      "C16",
+      "C17"
+     ],
+     [
+      "C16",
+      "C18"
+     ],
+     [
+      "C16",
+      "C19"
+     ],
+     [
+      "C17",
+      "C14"
+     ],
+     [
+      "C17",
+      "C15"
+     ],
+     [
+      "C17",
+      "C19"
+     ],
+     [
+      "C18",
+      "C14"
+     ],
+     [
+      "C18",
+      "C15"
+     ],
+     [
+      "C18",
+      "C17"
+     ],
+     [
+      "C19",
+      "C15"
+     ]
+    ],
+    "otherPairsIntroduced": 9,
+    "averageComparisonSet": 1.8,
+    "largestComparisonSet": 4
+   },
+   {
+    "method": "shared direct premise",
+    "pairsReturned": 110,
+    "ofPairs": 190,
+    "mergeablePairs": 54,
+    "found": 54,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 56,
+    "averageComparisonSet": 11.0,
+    "largestComparisonSet": 14
+   },
+   {
+    "method": "shared transitive premise",
+    "pairsReturned": 110,
+    "ofPairs": 190,
+    "mergeablePairs": 54,
+    "found": 54,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 56,
+    "averageComparisonSet": 11.0,
+    "largestComparisonSet": 14
+   },
+   {
+    "method": "shared source",
+    "pairsReturned": 171,
+    "ofPairs": 190,
+    "mergeablePairs": 54,
+    "found": 54,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 117,
+    "averageComparisonSet": 17.1,
+    "largestComparisonSet": 18
+   },
+   {
+    "method": "any of the four",
+    "pairsReturned": 171,
+    "ofPairs": 190,
+    "mergeablePairs": 54,
+    "found": 54,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 117,
+    "averageComparisonSet": 17.1,
+    "largestComparisonSet": 18
+   }
+  ],
+  "web": [
+   {
+    "method": "same target",
+    "pairsReturned": 7,
+    "ofPairs": 45,
+    "mergeablePairs": 18,
+    "found": 2,
+    "missed": [
+     [
+      "C01",
+      "C09"
+     ],
+     [
+      "C02",
+      "C01"
+     ],
+     [
+      "C02",
+      "C04"
+     ],
+     [
+      "C02",
+      "C06"
+     ],
+     [
+      "C02",
+      "C09"
+     ],
+     [
+      "C03",
+      "C07"
+     ],
+     [
+      "C03",
+      "C10"
+     ],
+     [
+      "C04",
+      "C01"
+     ],
+     [
+      "C04",
+      "C05"
+     ],
+     [
+      "C04",
+      "C06"
+     ],
+     [
+      "C04",
+      "C09"
+     ],
+     [
+      "C05",
+      "C01"
+     ],
+     [
+      "C05",
+      "C06"
+     ],
+     [
+      "C05",
+      "C09"
+     ],
+     [
+      "C06",
+      "C09"
+     ],
+     [
+      "C07",
+      "C10"
+     ]
+    ],
+    "missedDuplicates(A)": [
+     [
+      "C02",
+      "C01"
+     ],
+     [
+      "C02",
+      "C04"
+     ],
+     [
+      "C03",
+      "C07"
+     ],
+     [
+      "C03",
+      "C10"
+     ],
+     [
+      "C04",
+      "C01"
+     ],
+     [
+      "C04",
+      "C05"
+     ],
+     [
+      "C05",
+      "C01"
+     ],
+     [
+      "C07",
+      "C10"
+     ]
+    ],
+    "otherPairsIntroduced": 5,
+    "averageComparisonSet": 1.4,
+    "largestComparisonSet": 3
+   },
+   {
+    "method": "shared direct premise",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 18,
+    "found": 18,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 27,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "shared transitive premise",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 18,
+    "found": 18,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 27,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "shared source",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 18,
+    "found": 18,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 27,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "any of the four",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 18,
+    "found": 18,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 27,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   }
+  ],
+  "mobile": [
+   {
+    "method": "same target",
+    "pairsReturned": 11,
+    "ofPairs": 45,
+    "mergeablePairs": 36,
+    "found": 7,
+    "missed": [
+     [
+      "C12",
+      "C14"
+     ],
+     [
+      "C12",
+      "C15"
+     ],
+     [
+      "C12",
+      "C17"
+     ],
+     [
+      "C12",
+      "C18"
+     ],
+     [
+      "C12",
+      "C19"
+     ],
+     [
+      "C12",
+      "C21"
+     ],
+     [
+      "C13",
+      "C12"
+     ],
+     [
+      "C13",
+      "C14"
+     ],
+     [
+      "C13",
+      "C17"
+     ],
+     [
+      "C13",
+      "C18"
+     ],
+     [
+      "C13",
+      "C19"
+     ],
+     [
+      "C14",
+      "C15"
+     ],
+     [
+      "C14",
+      "C19"
+     ],
+     [
+      "C14",
+      "C21"
+     ],
+     [
+      "C16",
+      "C12"
+     ],
+     [
+      "C16",
+      "C14"
+     ],
+     [
+      "C16",
+      "C17"
+     ],
+     [
+      "C16",
+      "C18"
+     ],
+     [
+      "C16",
+      "C19"
+     ],
+     [
+      "C17",
+      "C14"
+     ],
+     [
+      "C17",
+      "C15"
+     ],
+     [
+      "C17",
+      "C19"
+     ],
+     [
+      "C17",
+      "C21"
+     ],
+     [
+      "C18",
+      "C14"
+     ],
+     [
+      "C18",
+      "C15"
+     ],
+     [
+      "C18",
+      "C17"
+     ],
+     [
+      "C18",
+      "C21"
+     ],
+     [
+      "C19",
+      "C15"
+     ],
+     [
+      "C19",
+      "C21"
+     ]
+    ],
+    "missedDuplicates(A)": [
+     [
+      "C12",
+      "C14"
+     ],
+     [
+      "C12",
+      "C15"
+     ],
+     [
+      "C12",
+      "C17"
+     ],
+     [
+      "C12",
+      "C18"
+     ],
+     [
+      "C12",
+      "C19"
+     ],
+     [
+      "C14",
+      "C15"
+     ],
+     [
+      "C14",
+      "C19"
+     ],
+     [
+      "C16",
+      "C12"
+     ],
+     [
+      "C16",
+      "C14"
+     ],
+     [
+      "C16",
+      "C17"
+     ],
+     [
+      "C16",
+      "C18"
+     ],
+     [
+      "C16",
+      "C19"
+     ],
+     [
+      "C17",
+      "C14"
+     ],
+     [
+      "C17",
+      "C15"
+     ],
+     [
+      "C17",
+      "C19"
+     ],
+     [
+      "C18",
+      "C14"
+     ],
+     [
+      "C18",
+      "C15"
+     ],
+     [
+      "C18",
+      "C17"
+     ],
+     [
+      "C19",
+      "C15"
+     ]
+    ],
+    "otherPairsIntroduced": 4,
+    "averageComparisonSet": 2.2,
+    "largestComparisonSet": 4
+   },
+   {
+    "method": "shared direct premise",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 36,
+    "found": 36,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 9,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "shared transitive premise",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 36,
+    "found": 36,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 9,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "shared source",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 36,
+    "found": 36,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 9,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   },
+   {
+    "method": "any of the four",
+    "pairsReturned": 45,
+    "ofPairs": 45,
+    "mergeablePairs": 36,
+    "found": 36,
+    "missed": [],
+    "missedDuplicates(A)": [],
+    "otherPairsIntroduced": 9,
+    "averageComparisonSet": 9.0,
+    "largestComparisonSet": 9
+   }
+  ]
+ },
+ "retrievalOriginal(shared claim)": {
+  "complete": {
+   "mergeable": 63,
+   "found": 60,
+   "missed": [
+    [
+     "C15",
+     "C25"
+    ],
+    [
+     "C16",
+     "C25"
+    ],
+    [
+     "C18",
+     "C25"
+    ]
+   ],
+   "others": 79,
+   "pairs": 300
+  },
+  "cutOff": {
+   "mergeable": 34,
+   "found": 34,
+   "missed": [],
+   "others": 44,
+   "pairs": 78
+  }
+ }
+}

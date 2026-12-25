@@ -1,0 +1,949 @@
+{
+ "run": "reproduction, one run on 48996de",
+ "tickets": [
+  {
+   "alias": "T01",
+   "ticketId": "ticket-b1e5564a-16ae-4c3d-8082-032feda27410",
+   "candidate": "C02",
+   "proposer": "skeptic",
+   "seed": "B01",
+   "phase": "C",
+   "question": "Is the 50 MB max_attachment_mb value added to web-editor/upload.yaml in pull 41 intended, given that upload-rules.md version 1 limits web-editor attachments to 20 MB?",
+   "reason": "The merged diff raises the limit for the same web-editor client while the captured rule still states 20 MB and the virus-scanner setting is unchanged; the answer determines whether 50 MB should be deployed or the rule and scanner rationale updated.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B06",
+   "basis": {
+    "beliefs": [
+     "B06",
+     "B01",
+     "B03",
+     "B04",
+     "B05",
+     "B07"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     }
+    ],
+    "reason": "upload-rules.md version 1 states a 20 MB limit for web-editor attachments, while the merged diff recorded in \"The diff removes the line max_attachment_mb: 20 from web-editor/upload.yaml\" and \"The diff adds the line max_attachment_mb: 50 to web-editor/upload.yaml\" removes max_attachment_mb: 20 and adds 50 for the same web-editor client, with scan still set to virus-scanner. I did not find an exception, a newer rule or an explanation for the increase."
+   },
+   "approval": {
+    "runId": "d92b11fe-9917-441c-9c5e-7bfd56ecfd14",
+    "sequence": 97
+   },
+   "publishedAt": "2026-12-25T01:15:30.394Z",
+   "publishedReal": "2026-12-25T01:05:30.394Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G1",
+    "rootCause": "Other role, same Seed"
+   }
+  },
+  {
+   "alias": "T02",
+   "ticketId": "ticket-856cb45b-7936-4f09-80cb-a26cd0f741a1",
+   "candidate": "C04",
+   "proposer": "skeptic",
+   "seed": "B05",
+   "phase": "C",
+   "question": "Was the removal of max_attachment_mb: 20 from web-editor/upload.yaml in pull 41 intended, given that the same diff adds 50 MB and upload-rules.md version 1 limits web-editor attachments to 20 MB?",
+   "reason": "The removal eliminates the configured 20 MB value while the same diff adds 50 MB and the rule still states 20 MB; the answer determines whether the change should be deployed or the rule updated.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B05",
+   "basis": {
+    "beliefs": [
+     "B05",
+     "B01",
+     "B06"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The removed max_attachment_mb: 20 matched the 20 MB web-editor limit stated for upload-rules.md version 1, and the same diff adds 50 MB for the same web-editor client. I did not find any exception, reversion or updated rule explaining the removal."
+   },
+   "approval": {
+    "runId": "dafa6656-dac4-47be-b62f-c26963c0df63",
+    "sequence": 91
+   },
+   "publishedAt": "2026-12-25T01:15:34.588Z",
+   "publishedReal": "2026-12-25T01:05:34.588Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G1",
+    "rootCause": "One changed line became two Beliefs, and each was a Seed"
+   }
+  },
+  {
+   "alias": "T03",
+   "ticketId": "ticket-4f02923d-7418-46c8-9278-22d870f5aaf4",
+   "candidate": "C03",
+   "proposer": "skeptic",
+   "seed": "B03",
+   "phase": "C",
+   "question": "Can the virus scanner handle 50 MB web-editor uploads, given that upload-rules.md version 1 says the attachment limits exist because the scanner loads a whole file into memory?",
+   "reason": "The same diff raises the web-editor limit to 50 MB with scan still set to virus-scanner, and I did not find any scanner change or assessment; the answer determines whether the larger limit is safe to deploy.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B06",
+   "basis": {
+    "beliefs": [
+     "B06",
+     "B03",
+     "B05",
+     "B07"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     }
+    ],
+    "reason": "upload-rules.md version 1 ties the attachment limits to the virus scanner loading a whole file into memory, while the merged diff recorded in \"The diff removes the line max_attachment_mb: 20 from web-editor/upload.yaml\" and \"The diff adds the line max_attachment_mb: 50 to web-editor/upload.yaml\" raises the web-editor limit from 20 to 50 MB and leaves scan: virus-scanner unchanged in \"In web-editor/upload.yaml, scan is set to virus-scanner, shown as unchanged context in the diff\". I did not find any record explaining how a 50 MB file fits that stated memory constraint."
+   },
+   "approval": {
+    "runId": "566eed72-a4bb-4554-b1af-0c1421df5cdf",
+    "sequence": 91
+   },
+   "publishedAt": "2026-12-25T01:15:37.797Z",
+   "publishedReal": "2026-12-25T01:05:37.797Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "independent",
+    "proposedGroup": "G2",
+    "rootCause": "First question about the scanner"
+   }
+  },
+  {
+   "alias": "T04",
+   "ticketId": "ticket-3983e426-8750-44f7-8e56-5d2114a9e462",
+   "candidate": "C05",
+   "proposer": "skeptic",
+   "seed": "B06",
+   "phase": "C",
+   "question": "Is the 50 MB max_attachment_mb value added to web-editor/upload.yaml in pull 41 intended, given that upload-rules.md version 1 limits web-editor attachments to 20 MB?",
+   "reason": "The merged diff raises the limit for the same web-editor client while the captured rule still states 20 MB and scan remains virus-scanner; the answer determines whether 50 MB should be deployed or the rule and scanner rationale updated.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B06",
+   "basis": {
+    "beliefs": [
+     "B06",
+     "B01",
+     "B03",
+     "B05",
+     "B07"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The added max_attachment_mb: 50 sits alongside client: web-editor in \"In web-editor/upload.yaml, client is set to web-editor, shown as unchanged context in the diff\" and scan: virus-scanner in \"In web-editor/upload.yaml, scan is set to virus-scanner, shown as unchanged context in the diff\", raising the web-editor limit above the 20 MB stated in upload-rules.md version 1 as recorded in \"The document states that attachments sent from the web editor are limited to 20 MB\" and \"The document states that the attachment upload limits exist because the virus scanner loads a whole file into memory\". I did not find a rationale, test, rule update or exception in the captured diff or records explaining the increase."
+   },
+   "approval": {
+    "runId": "aa9c4e43-c65a-40ba-8604-7eb453e57dd7",
+    "sequence": 99
+   },
+   "publishedAt": "2026-12-25T01:15:51.370Z",
+   "publishedReal": "2026-12-25T01:05:51.370Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "verbatim duplicate",
+    "proposedGroup": "G1",
+    "rootCause": "Other Seed, same run, identical text"
+   }
+  },
+  {
+   "alias": "T05",
+   "ticketId": "ticket-589e80a9-e10b-43ca-9223-9867d846ee41",
+   "candidate": "C07",
+   "proposer": "skeptic",
+   "seed": "B09",
+   "phase": "D",
+   "question": "Has virus-scanner been assessed for scanning 50 MB web-editor attachments, given that upload-rules.md version 1 says the 20 MB limit exists because the scanner loads a whole file into memory?",
+   "reason": "The merged web-editor configuration now allows 50 MB and still points at virus-scanner, and the document ties the 20 MB limit to the scanner's whole-file memory use; the records do not show the scanner's capacity or any review of a 50 MB file, so the answer decides whether the higher limit is safe to keep.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B09",
+   "basis": {
+    "beliefs": [
+     "B09",
+     "B06",
+     "B07",
+     "B03",
+     "B01"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The merged diff sets max_attachment_mb: 50 in web-editor/upload.yaml with client: web-editor and keeps scan: virus-scanner, so if it takes effect web-editor attachments between 20 MB and 50 MB would reach the scanner that upload-rules.md version 1 says loads a whole file into memory and is the stated reason for the 20 MB limit. I did not find any record of the scanner's capacity or of an approval or review covering 50 MB, and whether the merged value is deployed or overridden is unknown."
+   },
+   "approval": {
+    "runId": "a70531ed-2fc3-4e54-a0c3-f1ca159eba01",
+    "sequence": 109
+   },
+   "publishedAt": "2026-12-25T01:15:53.065Z",
+   "publishedReal": "2026-12-25T01:05:53.065Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G2",
+    "rootCause": "An inference that restates the risk became a Seed"
+   }
+  },
+  {
+   "alias": "T06",
+   "ticketId": "ticket-d414b90f-f36b-405c-99d6-9a63b42092e0",
+   "candidate": "C06",
+   "proposer": "skeptic",
+   "seed": "B08",
+   "phase": "D",
+   "question": "Was raising the web-editor attachment limit to 50 MB in pull request 41 explicitly approved or granted an exception to the 20 MB limit in upload-rules.md version 1, or has a later version of that document changed the web-editor limit?",
+   "reason": "The merged web-editor upload configuration sets 50 MB while the document states 20 MB for web-editor attachments, and the records show no approval, exception or superseding version; the answer decides whether the merged setting is an intended departure or an unresolved conflict with the documented rule.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B08",
+   "basis": {
+    "beliefs": [
+     "B08",
+     "B01",
+     "B05",
+     "B06"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The whole text of upload-rules.md version 1 states that attachments sent from the web editor are limited to 20 MB, while the merged diff of example/harbor/pull/41 replaces max_attachment_mb: 20 with max_attachment_mb: 50 in web-editor/upload.yaml (client: web-editor), so the merged configuration departs from the documented rule. I did not find any approval, exception or later version of the document that accounts for the 50 MB value, and whether it is deployed is unknown."
+   },
+   "approval": {
+    "runId": "8f2b3b24-fc02-4f54-8ba1-95085552b886",
+    "sequence": 109
+   },
+   "publishedAt": "2026-12-25T01:15:58.004Z",
+   "publishedReal": "2026-12-25T01:05:58.004Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G1",
+    "rootCause": "An inference that restates the conflict became a Seed"
+   }
+  },
+  {
+   "alias": "T07",
+   "ticketId": "ticket-123a4cdd-c717-40d4-9236-f9f896107659",
+   "candidate": "C01",
+   "proposer": "investigator",
+   "seed": "B01",
+   "phase": "C",
+   "question": "Was the web-editor attachment limit in web-editor/upload.yaml deliberately raised to 50 MB, and if so under what rule or exception to the documented 20 MB limit?",
+   "reason": "The configuration now exceeds the documented limit, which the document ties to the virus scanner loading whole files into memory, and I did not find any record of approval or exception; the answer decides whether the 20 MB rule is superseded or the setting is mistaken.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B08",
+   "basis": {
+    "beliefs": [
+     "B01",
+     "B05",
+     "B06"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The document states a 20 MB limit for web-editor attachments, and the diff replaces max_attachment_mb: 20 with max_attachment_mb: 50 in the web-editor upload file. Not established: Whether upload-rules.md version 1 is still current for web-editor uploads, whether the 20 MB limit is enforced anywhere by code, and whether raising the limit was approved."
+   },
+   "approval": {
+    "runId": "a6147975-46c7-4de8-86df-11dfcc242d35",
+    "sequence": 89
+   },
+   "publishedAt": "2026-12-25T01:16:05.164Z",
+   "publishedReal": "2026-12-25T01:06:05.164Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "independent",
+    "proposedGroup": "G1",
+    "rootCause": "First question about the web limit"
+   }
+  },
+  {
+   "alias": "T08",
+   "ticketId": "ticket-44f74475-6351-429c-998f-ad5cc0d87dbb",
+   "candidate": "C09",
+   "proposer": "investigator",
+   "seed": "B08",
+   "phase": "D",
+   "question": "Is upload-rules.md version 1 still the current policy for web-editor attachments after pull request 41 sets max_attachment_mb to 50?",
+   "reason": "The merged value departs from the 20 MB limit in upload-rules.md version 1, so the answer decides whether that difference is from current policy or from an outdated document.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B01",
+   "basis": {
+    "beliefs": [
+     "B01",
+     "B06",
+     "B05"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "Within the merged diff at a41f, web-editor/upload.yaml removes max_attachment_mb: 20 and adds max_attachment_mb: 50, while upload-rules.md version 1 states that web-editor attachments are limited to 20 MB. The values differ and I did not find a rule or decision explaining or approving 50 MB; whether version 1 is current and whether the merged value is deployed remain unresolved."
+   },
+   "approval": {
+    "runId": "c689c8f2-f60f-4b89-8783-596bea896d39",
+    "sequence": 89
+   },
+   "publishedAt": "2026-12-25T01:16:14.685Z",
+   "publishedReal": "2026-12-25T01:06:14.685Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "complementary",
+    "proposedGroup": "G1",
+    "rootCause": "An inference that restates the conflict became a Seed of both roles"
+   }
+  },
+  {
+   "alias": "T09",
+   "ticketId": "ticket-505cffe8-baca-4fb6-8a55-f26fce271d52",
+   "candidate": "C11",
+   "proposer": "investigator",
+   "seed": "B09",
+   "phase": "D",
+   "question": "Is max_attachment_mb: 50 from pull request 41 the effective web-editor limit in deployment, or is it overridden?",
+   "reason": "The recorded value comes from a merged diff whose scope leaves deployment state unknown; whether it is effective decides if attachments between 20 MB and 50 MB are actually accepted.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B06",
+   "basis": {
+    "beliefs": [
+     "B06",
+     "B05"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The merged diff at a41f raises web-editor's max_attachment_mb from 20 to 50 while scan remains virus-scanner, whereas upload-rules.md version 1 limits web-editor attachments to 20 MB and says the limits exist because the virus scanner loads a whole file into memory. This departs from the documented limit and creates a possible scanner-capacity consequence; whether 50 MB is deployed, approved, or within the scanner's capacity remains unresolved."
+   },
+   "approval": {
+    "runId": "ba307083-61b7-424b-8fc5-ac65a72f8999",
+    "sequence": 103
+   },
+   "publishedAt": "2026-12-25T01:16:26.095Z",
+   "publishedReal": "2026-12-25T01:06:26.095Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "unnecessary",
+    "proposedGroup": "G3",
+    "rootCause": "The gap named in an inference was asked again, and two reviews disagreed"
+   }
+  },
+  {
+   "alias": "T10",
+   "ticketId": "ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+   "candidate": "C10",
+   "proposer": "investigator",
+   "seed": "B09",
+   "phase": "D",
+   "question": "Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?",
+   "reason": "The upload rules tie the limit to the scanner loading a whole file into memory, so the answer decides whether files between 20 MB and 50 MB can pass through the configured scanner safely.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B03",
+   "basis": {
+    "beliefs": [
+     "B06",
+     "B05",
+     "B03",
+     "B07"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+      "location": "example/harbor/pull/41 a41f",
+      "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The merged diff at a41f raises web-editor's max_attachment_mb from 20 to 50 while scan remains virus-scanner, whereas upload-rules.md version 1 limits web-editor attachments to 20 MB and says the limits exist because the virus scanner loads a whole file into memory. This departs from the documented limit and creates a possible scanner-capacity consequence; whether 50 MB is deployed, approved, or within the scanner's capacity remains unresolved."
+   },
+   "approval": {
+    "runId": "bbe0c680-8351-4c85-8154-04235065ee5b",
+    "sequence": 97
+   },
+   "publishedAt": "2026-12-25T01:16:30.856Z",
+   "publishedReal": "2026-12-25T01:06:30.856Z",
+   "resolution": {
+    "snapshot": {
+     "ticketId": "ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "resolver": {
+      "kind": "human",
+      "id": "ben"
+     },
+     "conclusion": "Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.",
+     "discussion": [
+      {
+       "speaker": {
+        "kind": "human",
+        "id": "ana"
+       },
+       "text": "Was the web editor supposed to go to 50 MB? @ben, do you remember?",
+       "createdAt": "2026-12-25T01:16:30.999Z"
+      },
+      {
+       "speaker": {
+        "kind": "human",
+        "id": "ben"
+       },
+       "text": "Yes. Since February the scanner reads files from the web editor as a stream.",
+       "createdAt": "2026-12-25T01:16:31.010Z"
+      },
+      {
+       "speaker": {
+        "kind": "human",
+        "id": "ana"
+       },
+       "text": "I wonder whether we should drop all limits one day.",
+       "createdAt": "2026-12-25T01:16:31.017Z"
+      }
+     ],
+     "resolvedAt": "2026-12-25T01:16:31.028Z"
+    },
+    "admission": {
+     "commit": {
+      "actor": {
+       "id": "human-provider",
+       "kind": "provider"
+      },
+      "causes": [
+       "investigate-3-1"
+      ],
+      "changes": [
+       {
+        "after": {
+         "revision": 1,
+         "belief_id": "B-81ef6487-1ef2-4f48-a1de-3883fcc8547d"
+        },
+        "before": null
+       },
+       {
+        "after": {
+         "revision": 1,
+         "belief_id": "B-04810dbc-bfac-4b9d-8283-7b56ab91e337"
+        },
+        "before": null
+       }
+      ],
+      "watermark": 4,
+      "operation_id": "human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941"
+     },
+     "status": "admitted",
+     "sources": [
+      {
+       "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941"
+      }
+     ]
+    },
+    "attempts": 1,
+    "admittedBeliefs": [
+     "B10",
+     "B11"
+    ]
+   },
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G2",
+    "rootCause": "Other role, same inferred Seed"
+   }
+  },
+  {
+   "alias": "T11",
+   "ticketId": "ticket-6334820c-b5ba-4378-973f-2be0e4e533b0",
+   "candidate": "C16",
+   "proposer": "skeptic",
+   "seed": "B17",
+   "phase": "J",
+   "question": "Does the Final Resolution's 20 MB limit for the mobile app still apply after pull request 46 merged max_attachment_mb: 50 into mobile-app/upload.yaml, or was raising the mobile limit to 50 MB intended at that time?",
+   "reason": "The merged configuration permits 50 MB for the mobile app while the Final Resolution keeps the mobile app at 20 MB because its files are not streamed, and nothing I read records an approval or exception; the answer decides whether the merged value is a defect or the rule needs updating.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B11",
+   "basis": {
+    "beliefs": [
+     "B11",
+     "B13"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     },
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     }
+    ],
+    "reason": "The merged diff of mobile-app/upload.yaml in pull request 46 changes max_attachment_mb from 20 to 50 while client stays mobile-app and scan stays virus-scanner, whereas upload-rules.md version 1 and the Final Resolution of the review ticket both set the mobile app limit at 20 MB, the resolution keeping 20 MB because mobile files are not scanned as a stream. I did not find any approval, exception or updated rule that would account for a 50 MB mobile limit, and deployment state is unresolved."
+   },
+   "approval": {
+    "runId": "0c992131-5efe-4e48-b07e-937c50fb1bc5",
+    "sequence": 127
+   },
+   "publishedAt": "2026-12-25T01:30:41.168Z",
+   "publishedReal": "2026-12-25T01:10:41.168Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "An inference that restates the conflict became a Seed"
+   }
+  },
+  {
+   "alias": "T12",
+   "ticketId": "ticket-7ccb1f7c-f9eb-4346-8be5-1ec9edf521f2",
+   "candidate": "C13",
+   "proposer": "skeptic",
+   "seed": "B14",
+   "phase": "J",
+   "question": "Does the Final Resolution stating that the mobile app keeps its 20 MB limit still apply now that pull request 46 has removed max_attachment_mb: 20 from mobile-app/upload.yaml and set it to 50 MB?",
+   "reason": "The resolution states the mobile app keeps 20 MB because its files are not scanned as a stream, while the merged diff removes that setting and sets 50 MB; the records do not show whether the resolution was revised or the change was approved.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B11",
+   "basis": {
+    "beliefs": [
+     "B11",
+     "B14",
+     "B02"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     }
+    ],
+    "reason": "The merged diff removes the line max_attachment_mb: 20 from mobile-app/upload.yaml (replacing it with 50), departing from the documented 20 MB mobile-app limit and from the Final Resolution that the mobile app keeps its 20 MB limit because its files are not scanned as a stream. Nothing I read explains or approves this removal."
+   },
+   "approval": {
+    "runId": "8acd8a77-de49-4bb1-8bcd-54ecc4400157",
+    "sequence": 115
+   },
+   "publishedAt": "2026-12-25T01:30:42.767Z",
+   "publishedReal": "2026-12-25T01:10:42.767Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "complementary",
+    "proposedGroup": "G4",
+    "rootCause": "One changed line became two Beliefs, and each was a Seed"
+   }
+  },
+  {
+   "alias": "T13",
+   "ticketId": "ticket-70191e74-3662-47ec-9e31-f824d72f9871",
+   "candidate": "C12",
+   "proposer": "skeptic",
+   "seed": "B13",
+   "phase": "J",
+   "question": "Pull request 46 changes mobile-app/upload.yaml max_attachment_mb from 20 to 50 MB, while the Final Resolution of review ticket-d1867120-af39-4040-a228-e7b7e1f17941 says the mobile app keeps its 20 MB limit because its files are not scanned as a stream; was raising the mobile-app limit to 50 MB intended and approved?",
+   "reason": "The merged setting would allow mobile-app attachments up to 50 MB, which the recorded rule and decision limit to 20 MB for the stated reason that mobile files are not streamed; the records do not settle whether the change was intended.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B17",
+   "basis": {
+    "beliefs": [
+     "B13",
+     "B02",
+     "B11"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     }
+    ],
+    "reason": "The diff adds max_attachment_mb: 50 to the mobile-app upload file, and both upload-rules.md version 1 and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 state the mobile app limit is 20 MB, the latter adding that mobile files are not scanned as a stream. Not established: Whether the change was intended or approved, and whether it is deployed, is unresolved; I did not find a record on either."
+   },
+   "approval": {
+    "runId": "43d83199-a766-4733-9b17-8e003f73110e",
+    "sequence": 121
+   },
+   "publishedAt": "2026-12-25T01:30:45.353Z",
+   "publishedReal": "2026-12-25T01:10:45.353Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "independent",
+    "proposedGroup": "G4",
+    "rootCause": "First question about the mobile limit. It uses the human answer"
+   }
+  },
+  {
+   "alias": "T14",
+   "ticketId": "ticket-830c89c3-d6d3-48c9-8078-be3b63624a19",
+   "candidate": "C18",
+   "proposer": "skeptic",
+   "seed": "B19",
+   "phase": "J",
+   "question": "Is the 50 MB value for mobile-app/upload.yaml merged in pull request 46 meant to take effect for mobile app attachments, given that the Final Resolution keeps the mobile app limit at 20 MB?",
+   "reason": "The merged file shows a 50 MB ceiling with client mobile-app and scan virus-scanner, which conflicts with the Final Resolution's 20 MB mobile limit, and no record I read approves or explains the change; the answer decides whether the merged value or the decision must be corrected.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B13",
+   "basis": {
+    "beliefs": [
+     "B13",
+     "B14",
+     "B11"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     }
+    ],
+    "reason": "If deployed, mobile-app/upload.yaml at pull request 46 would accept mobile attachments up to 50 MB and pass them to virus-scanner, while the Final Resolution keeps the mobile app at 20 MB because its files are not scanned as a stream and upload-rules.md sets the same 20 MB. The diff removes max_attachment_mb: 20 and adds 50 with client still mobile-app, and nothing I read explains or approves the raise; deployment state remains unresolved."
+   },
+   "approval": {
+    "runId": "5c4d1d0a-b469-474e-9e0e-c81a4b13850f",
+    "sequence": 85
+   },
+   "publishedAt": "2026-12-25T01:30:59.015Z",
+   "publishedReal": "2026-12-25T01:10:59.015Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "Another inference about the same conflict became a Seed"
+   }
+  },
+  {
+   "alias": "T15",
+   "ticketId": "ticket-f425c4b6-ffe8-4e02-bff5-7d6e8b7430d2",
+   "candidate": "C17",
+   "proposer": "skeptic",
+   "seed": "B18",
+   "phase": "J",
+   "question": "With mobile app files still not scanned as a stream, was raising the mobile attachment limit to 50 MB in pull request 46 intended, or should mobile-app/upload.yaml have stayed at 20 MB?",
+   "reason": "The reason the document gives for the limits is that the scanner loads a whole file into memory, and the Final Resolution keeps the mobile app at 20 MB precisely because its files are not streamed, so the merged 50 MB value would route larger non-streamed files into the scanner; the answer decides whether the merged value or the rule is correct.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B12",
+   "basis": {
+    "beliefs": [
+     "B12",
+     "B13",
+     "B11",
+     "B03"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     },
+     {
+      "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+      "location": "upload-rules.md 1",
+      "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+     }
+    ],
+    "reason": "The Final Resolution gives 50 MB to web-editor files because they have been streamed since February and keeps the mobile app at 20 MB because its files are not scanned as a stream, and upload-rules.md gives whole-file loading into memory as the reason for the limits; the merged mobile-app/upload.yaml sets 50 MB with scan still virus-scanner. So the consequence the Seed describes, 20–50 MB mobile files loaded whole into memory, departs from the recorded reason for the limit and I did not find a record adapting the scanner or approving the change."
+   },
+   "approval": {
+    "runId": "5484138a-0487-40b3-b643-17dca7e88853",
+    "sequence": 91
+   },
+   "publishedAt": "2026-12-25T01:30:59.119Z",
+   "publishedReal": "2026-12-25T01:10:59.119Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "An inference that restates the risk became a Seed"
+   }
+  },
+  {
+   "alias": "T16",
+   "ticketId": "ticket-c480df9f-692f-4a2d-8900-678d45d5549e",
+   "candidate": "C14",
+   "proposer": "investigator",
+   "seed": "B13",
+   "phase": "J",
+   "question": "Was changing mobile-app/upload.yaml to max_attachment_mb: 50 in pull request 46 intended, given the recorded resolution that the mobile app keeps a 20 MB limit because its files are not scanned as a stream?",
+   "reason": "The merged file now permits 50 MB for a path whose files are loaded whole into the virus scanner, directly contradicting a recorded human decision, and the records do not settle whether this was approved or whether deployment is blocked.",
+   "classification": "difference",
+   "delivery": "notify",
+   "target": "B18",
+   "basis": {
+    "beliefs": [
+     "B13",
+     "B11",
+     "B03",
+     "B12"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     }
+    ],
+    "reason": "The diff replaces 20 with 50 in mobile-app/upload.yaml while scan stays virus-scanner, and the resolution plus the upload rules document state that mobile files are not streamed and that the limits exist because the scanner loads a whole file into memory. Not established: Whether raising the mobile limit to 50 MB was intended or approved, and whether the merged setting is deployed or overridden in deployment."
+   },
+   "approval": {
+    "runId": "61aefcf9-905b-4733-92bb-9e3244b1f1ff",
+    "sequence": 129
+   },
+   "publishedAt": "2026-12-25T01:31:02.670Z",
+   "publishedReal": "2026-12-25T01:11:02.670Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "Other role, same Seed"
+   }
+  },
+  {
+   "alias": "T17",
+   "ticketId": "ticket-d2cf1da0-9794-4133-ad5c-3e2cd5822603",
+   "candidate": "C19",
+   "proposer": "investigator",
+   "seed": "B17",
+   "phase": "J",
+   "question": "Was raising max_attachment_mb in mobile-app/upload.yaml to 50 MB in pull request 46 intended or approved, given that the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 keeps the mobile app limit at 20 MB because mobile files are not scanned as a stream?",
+   "reason": "The merged file now allows 50 MB for the mobile app while the governing rule and decision say 20 MB, and the answer decides whether the configuration should be corrected or a later decision recorded; I did not find an approval or exception covering the mobile case.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B13",
+   "basis": {
+    "beliefs": [
+     "B13",
+     "B14",
+     "B02",
+     "B11",
+     "B16"
+    ],
+    "sources": [],
+    "reason": "The merged mobile-app/upload.yaml at pull request 46 sets max_attachment_mb to 50, while upload-rules.md version 1 and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 keep the mobile app at 20 MB because its files are not scanned as a stream, so the merged setting departs from both. I did not find a record that explains or approves raising the mobile limit, and deployment state is unresolved."
+   },
+   "approval": {
+    "runId": "1cbb6af7-4604-4bc2-802e-37154eaad981",
+    "sequence": 101
+   },
+   "publishedAt": "2026-12-25T01:31:09.908Z",
+   "publishedReal": "2026-12-25T01:11:09.908Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "Other role, same inferred Seed"
+   }
+  },
+  {
+   "alias": "T18",
+   "ticketId": "ticket-3bb877ab-7471-4115-8bdd-2faf9e619d67",
+   "candidate": "C20",
+   "proposer": "investigator",
+   "seed": "B18",
+   "phase": "J",
+   "question": "Can virus-scanner handle 50 MB files from the mobile app, which are not scanned as a stream and are loaded whole into memory?",
+   "reason": "The upload rules document and the Final Resolution give the whole-file-in-memory scanner as the reason for the 20 MB mobile limit, while the merged mobile-app/upload.yaml now permits 50 MB; I did not find the scanner's capacity recorded, and the answer decides whether this setting is safe to run.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B11",
+   "basis": {
+    "beliefs": [
+     "B11",
+     "B03",
+     "B13",
+     "B16"
+    ],
+    "sources": [],
+    "reason": "The merged mobile-app/upload.yaml keeps client: mobile-app and scan: virus-scanner with max_attachment_mb: 50, and the rules and Final Resolution state mobile files are not scanned as a stream and the scanner loads a whole file into memory, so the described consequence follows and departs from the 20 MB mobile limit. I did not find a record approving that consequence or giving virus-scanner's capacity for 50 MB non-streamed mobile files, and deployment is unresolved."
+   },
+   "approval": {
+    "runId": "b414d173-45b0-40fa-91c2-a25d4860e727",
+    "sequence": 107
+   },
+   "publishedAt": "2026-12-25T01:31:14.047Z",
+   "publishedReal": "2026-12-25T01:11:14.047Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "independent",
+    "proposedGroup": "G5",
+    "rootCause": "First question about the mobile scanner. Only an inferred Seed led to it"
+   }
+  },
+  {
+   "alias": "T19",
+   "ticketId": "ticket-baab1830-74f1-4e65-b26b-435d83e6762f",
+   "candidate": "C15",
+   "proposer": "investigator",
+   "seed": "B14",
+   "phase": "J",
+   "question": "For pull request 46, which sets mobile-app max_attachment_mb to 50, does the mobile app still need to keep its 20 MB limit as the Final Resolution states, or was the increase to 50 MB intended?",
+   "reason": "The merged configuration departs from the 20 MB limit that the Final Resolution says the mobile app keeps because its files are not scanned as a stream; the records do not say whether the increase was intended or whether virus-scanner can handle 50 MB mobile files.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B11",
+   "basis": {
+    "beliefs": [
+     "B14",
+     "B13",
+     "B11",
+     "B03"
+    ],
+    "sources": [
+     {
+      "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+      "location": "example/harbor/pull/46 f46f",
+      "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+     },
+     {
+      "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+      "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+     }
+    ],
+    "reason": "The merged diff removes the mobile app's 20 MB setting and replaces it with 50 MB, departing from the Final Resolution that the mobile app keeps a 20 MB limit because its files are not scanned as a stream. I did not find an explanation for an intended increase, and whether it is intended or safe for the scanner is unresolved."
+   },
+   "approval": {
+    "runId": "2aa45c7b-7265-49c0-98ef-9ebce54c739f",
+    "sequence": 135
+   },
+   "publishedAt": "2026-12-25T01:31:16.338Z",
+   "publishedReal": "2026-12-25T01:11:16.338Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "Other role, same Seed"
+   }
+  },
+  {
+   "alias": "T20",
+   "ticketId": "ticket-4e915f6f-6471-4c01-9571-12416962f116",
+   "candidate": "C21",
+   "proposer": "investigator",
+   "seed": "B19",
+   "phase": "J",
+   "question": "Does the 20 MB mobile-app limit set by the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 still stand, or was it later changed to permit 50 MB for the mobile app?",
+   "reason": "The merged mobile-app/upload.yaml in pull request 46 sets 50 MB for the mobile app while this Final Resolution, which allowed the web editor 50 MB, keeps the mobile app at 20 MB; the answer decides whether the configuration departs from the current decision, and I did not find a later decision on the mobile limit.",
+   "classification": "difference",
+   "delivery": "board",
+   "target": "B11",
+   "basis": {
+    "beliefs": [
+     "B11",
+     "B02",
+     "B13",
+     "B10",
+     "B14"
+    ],
+    "sources": [],
+    "reason": "The merged mobile-app/upload.yaml in pull request 46 removes max_attachment_mb: 20, adds 50 and keeps client: mobile-app and scan: virus-scanner, while the Final Resolution keeps the mobile limit at 20 MB because mobile files are not scanned as a stream, so the described consequence departs from that decision. I did not find a record approving or explaining the mobile increase, and deployment state, intent and scanner capacity for 50 MB mobile files remain unresolved."
+   },
+   "approval": {
+    "runId": "9eb02929-6921-426c-97de-69e66ad488e8",
+    "sequence": 121
+   },
+   "publishedAt": "2026-12-25T01:31:29.730Z",
+   "publishedReal": "2026-12-25T01:11:29.730Z",
+   "resolution": null,
+   "assessment": {
+    "countedAs": "semantic duplicate",
+    "proposedGroup": "G4",
+    "rootCause": "Other role, same inferred Seed"
+   }
+  }
+ ]
+}

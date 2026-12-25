@@ -1,0 +1,301 @@
+a,b,category,confidence,shared_claims,reason,independent_category,agreement
+C01,C02,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C01,C03,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C01,C04,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C05,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C01,C06,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C01,C07,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C08,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C09,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C11,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C01,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C01,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C01,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C01,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C01,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C02,C03,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C04,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C05,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be B.",D,same
+C02,C06,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C07,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C08,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C09,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C11,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C12,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C13,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C14,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C02,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C02,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C03,C04,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C05,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C03,C06,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C03,C07,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C03,C08,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C09,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C03,C11,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C03,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C03,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C03,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C03,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C03,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C05,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C06,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C07,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C08,A,high,5,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C04,C09,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C11,C,medium,3,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C12,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C04,C13,A,high,3,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C04,C14,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C04,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C18,C,high,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C04,C21,C,medium,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C04,C24,C,medium,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C04,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C06,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C05,C07,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C05,C08,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C09,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C05,C11,B,medium,3,One of them also asks whether the value is deployed.,B,same
+C05,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C05,C14,B,medium,2,One of them also asks whether the value is deployed.,B,same
+C05,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C05,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C05,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C05,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C07,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C06,C08,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C06,C09,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C06,C11,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C06,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C06,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C06,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C06,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C06,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C06,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C06,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C08,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C09,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C07,C11,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C07,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C07,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C07,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C07,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C07,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C07,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C09,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C08,C11,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C08,C12,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C08,C13,A,high,4,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C08,C14,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C08,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C18,C,high,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C08,C21,C,medium,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C08,C24,C,medium,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C08,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C11,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,B,same on merging
+C09,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C09,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C09,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C09,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C09,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C09,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C09,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C12,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C11,C13,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C11,C14,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C11,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C11,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C11,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C11,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C13,A,high,3,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C12,C14,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C12,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C18,C,high,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C12,C21,C,medium,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C12,C24,C,medium,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C12,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C14,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C13,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C18,C,high,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C13,C21,C,medium,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C13,C24,C,medium,1,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C13,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C15,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C16,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C17,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C18,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C19,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C20,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C14,C21,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C22,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C23,C,high,0,Different product path and a different change. The answer for one does not decide the other.,D,same on merging
+C14,C24,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C25,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C14,C26,C,high,0,Different product path and a different change. The answer for one does not decide the other.,C,same
+C15,C16,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C17,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C18,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C19,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C20,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C15,C21,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C15,C22,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C23,D,medium,3,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C15,C24,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C15,C25,A,high,0,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C15,C26,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C17,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C18,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C19,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C20,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C16,C21,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C16,C22,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C23,D,medium,3,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C16,C24,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C16,C25,A,high,0,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C16,C26,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C17,C18,A,high,4,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C17,C19,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C17,C20,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C17,C21,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C17,C22,A,high,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C17,C23,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C17,C24,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C17,C25,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C17,C26,A,high,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C18,C19,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C18,C20,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C18,C21,C,medium,2,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C18,C22,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C18,C23,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C18,C24,C,medium,4,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C18,C25,A,high,0,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C18,C26,A,high,3,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C19,C20,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C19,C21,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C19,C22,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C19,C23,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C19,C24,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C19,C25,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C19,C26,A,high,2,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C20,C21,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C20,C22,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C20,C23,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be A.",D,same
+C20,C24,D,medium,2,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C20,C25,D,medium,0,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C20,C26,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C21,C22,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C21,C23,D,medium,0,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C21,C24,A,high,2,"Both ask whether the scanner can take, or was prepared for, 50 MB files on this path.",A,same
+C21,C25,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C21,C26,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C22,C23,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C22,C24,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C22,C25,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C22,C26,A,high,5,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same
+C23,C24,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C23,C25,D,medium,1,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C23,C26,D,medium,4,"A question that asks only whether the merged value is deployed: nothing recorded raises it, only that deployment was not found. Without that it would be C.",D,same
+C24,C25,C,medium,0,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C24,C26,C,medium,1,"One asks which limit is meant to hold, the other a technical fact about the scanner, which somebody else knows and which ""yes, intended"" does not answer.",C,same
+C25,C26,A,high,1,Both ask whether the 50 MB value or the 20 MB statement is meant to hold for this path.,A,same

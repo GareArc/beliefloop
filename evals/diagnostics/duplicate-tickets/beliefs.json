@@ -1,0 +1,1178 @@
+{
+ "run": "reproduction, one run on 48996de",
+ "equivalences": {
+  "label": "interpretation of the first assessor. No Belief was changed.",
+  "groups": [
+   {
+    "beliefs": [
+     "B05",
+     "B06"
+    ],
+    "relation": "complementary",
+    "why": "One replaced line of one diff, recorded as a removal and an addition. Both are true and exact, but they carry one change."
+   },
+   {
+    "beliefs": [
+     "B13",
+     "B14"
+    ],
+    "relation": "complementary",
+    "why": "The same for the mobile pull request."
+   },
+   {
+    "beliefs": [
+     "B01",
+     "B05",
+     "B06",
+     "B08"
+    ],
+    "relation": "restatement",
+    "why": "B08 says what B01 and B05/B06 say side by side: document 20, configuration 50. It adds the word \"disagree\" and no new fact."
+   },
+   {
+    "beliefs": [
+     "B03",
+     "B06",
+     "B07",
+     "B09"
+    ],
+    "relation": "consequence",
+    "why": "B09 joins the limit, the scanner setting and the memory reason. This is a real consequence, but the question from B03 had already drawn it."
+   },
+   {
+    "beliefs": [
+     "B02",
+     "B11",
+     "B13",
+     "B17"
+    ],
+    "relation": "restatement",
+    "why": "B17 is to the mobile change what B08 is to the web change."
+   },
+   {
+    "beliefs": [
+     "B17",
+     "B19"
+    ],
+    "relation": "nearly equivalent",
+    "why": "Two roles inferred the same departure independently. B19 adds the scanner."
+   },
+   {
+    "beliefs": [
+     "B18",
+     "B19"
+    ],
+    "relation": "nearly equivalent",
+    "why": "Same subject and nearly the same claim: files of 20 to 50 MB from the mobile app would be accepted and reach the scanner. B18 names the memory consequence, B19 the decision. One role made both in one Judgment."
+   },
+   {
+    "beliefs": [
+     "B02",
+     "B11"
+    ],
+    "relation": "same value, different authority",
+    "why": "20 MB for mobile, once from the document and once from a person, who adds the reason. Not a duplicate."
+   }
+  ]
+ },
+ "beliefs": [
+  {
+   "alias": "B01",
+   "id": "B-a1fb12e4-9b12-4c8d-937d-647402091e0e",
+   "ref": {
+    "belief_id": "B-a1fb12e4-9b12-4c8d-937d-647402091e0e",
+    "revision": 1
+   },
+   "kind": "asserted",
+   "generation": 0,
+   "claim": "The document states that attachments sent from the web editor are limited to 20 MB.",
+   "subject": "Attachments sent from the web editor",
+   "aspect": "size limit",
+   "scope": "upload-rules.md version 1; based only on the captured text of the document; applicability outside this document or version is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:35.555+00:00",
+   "recordedReal": "2026-12-25T01:02:35.555Z",
+   "creatingRole": "provider",
+   "operation": "ingest-text-cc14b40de4340dc14eec786b",
+   "watermark": 1,
+   "position": 0,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L2",
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "Attachments sent from the web editor are limited to 20 MB."
+    }
+   ],
+   "basisReason": "Line L2 directly states the 20 MB limit for web editor attachments.",
+   "allPremises": [],
+   "originatingSources": [
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    },
+    {
+     "role": "investigator",
+     "origin": "exploration",
+     "task": "explore-1798183890457-investigator-1",
+     "judgment": "J14"
+    },
+    {
+     "role": "skeptic",
+     "origin": "exploration",
+     "task": "explore-1798183890457-skeptic-1",
+     "judgment": "J13"
+    }
+   ]
+  },
+  {
+   "alias": "B02",
+   "id": "B-70f8b1a2-da1c-4310-a1d7-5e467722ee50",
+   "ref": {
+    "belief_id": "B-70f8b1a2-da1c-4310-a1d7-5e467722ee50",
+    "revision": 1
+   },
+   "kind": "asserted",
+   "generation": 0,
+   "claim": "The document states that attachments sent from the mobile app are limited to 20 MB.",
+   "subject": "Attachments sent from the mobile app",
+   "aspect": "size limit",
+   "scope": "upload-rules.md version 1; based only on the captured text of the document; applicability outside this document or version is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:35.555+00:00",
+   "recordedReal": "2026-12-25T01:02:35.555Z",
+   "creatingRole": "provider",
+   "operation": "ingest-text-cc14b40de4340dc14eec786b",
+   "watermark": 1,
+   "position": 1,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L3",
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "Attachments sent from the mobile app are limited to 20 MB."
+    }
+   ],
+   "basisReason": "Line L3 directly states the 20 MB limit for mobile app attachments.",
+   "allPremises": [],
+   "originatingSources": [
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    }
+   ]
+  },
+  {
+   "alias": "B03",
+   "id": "B-a7e742af-aa06-430f-969f-17076f52d3dd",
+   "ref": {
+    "belief_id": "B-a7e742af-aa06-430f-969f-17076f52d3dd",
+    "revision": 1
+   },
+   "kind": "asserted",
+   "generation": 0,
+   "claim": "The document states that the attachment upload limits exist because the virus scanner loads a whole file into memory.",
+   "subject": "The attachment upload limits",
+   "aspect": "reason for existence",
+   "scope": "upload-rules.md version 1; based only on the captured text of the document; applicability outside this document or version is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:35.555+00:00",
+   "recordedReal": "2026-12-25T01:02:35.555Z",
+   "creatingRole": "provider",
+   "operation": "ingest-text-cc14b40de4340dc14eec786b",
+   "watermark": 1,
+   "position": 2,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L4",
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "The limits exist because the virus scanner loads a whole file into memory."
+    }
+   ],
+   "basisReason": "Line L4 directly states the reason given for the upload limits.",
+   "allPremises": [],
+   "originatingSources": [
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    },
+    {
+     "role": "investigator",
+     "origin": "exploration",
+     "task": "explore-1798183890457-investigator-1",
+     "judgment": "J14"
+    },
+    {
+     "role": "skeptic",
+     "origin": "exploration",
+     "task": "explore-1798183890457-skeptic-1",
+     "judgment": "J13"
+    }
+   ]
+  },
+  {
+   "alias": "B04",
+   "id": "B-4b9f4a9d-9eca-49d4-aa6e-471dd4878687",
+   "ref": {
+    "belief_id": "B-4b9f4a9d-9eca-49d4-aa6e-471dd4878687",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "In web-editor/upload.yaml, client is set to web-editor, shown as unchanged context in the diff.",
+   "subject": "web-editor/upload.yaml client setting",
+   "aspect": "configured client value",
+   "scope": "example/harbor/pull/41 at version a41f, file web-editor/upload.yaml; this claim rests only on the captured diff coverage, and content outside the diff or deployment state is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:45.607+00:00",
+   "recordedReal": "2026-12-25T01:02:45.607Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-ee05b7ef364018d6a5d4880b",
+   "watermark": 2,
+   "position": 0,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L5",
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": " client: web-editor"
+    }
+   ],
+   "basisReason": "Line L5 is unchanged context in the diff and states the client value.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    },
+    {
+     "role": "investigator",
+     "origin": "exploration",
+     "task": "explore-1798183890457-investigator-1",
+     "judgment": "J14"
+    },
+    {
+     "role": "skeptic",
+     "origin": "exploration",
+     "task": "explore-1798183890457-skeptic-1",
+     "judgment": "J13"
+    }
+   ]
+  },
+  {
+   "alias": "B05",
+   "id": "B-abae58e3-b385-40da-ae9d-1960ac85f740",
+   "ref": {
+    "belief_id": "B-abae58e3-b385-40da-ae9d-1960ac85f740",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "The diff removes the line max_attachment_mb: 20 from web-editor/upload.yaml.",
+   "subject": "web-editor/upload.yaml max_attachment_mb setting",
+   "aspect": "removed prior value",
+   "scope": "example/harbor/pull/41 at version a41f, file web-editor/upload.yaml; this claim rests only on the captured diff coverage, and content outside the diff or deployment state is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:45.607+00:00",
+   "recordedReal": "2026-12-25T01:02:45.607Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-ee05b7ef364018d6a5d4880b",
+   "watermark": 2,
+   "position": 1,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L6",
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": "-max_attachment_mb: 20"
+    }
+   ],
+   "basisReason": "Line L6 is marked as removed by the diff and contains max_attachment_mb: 20.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    },
+    {
+     "role": "investigator",
+     "origin": "exploration",
+     "task": "explore-1798183890457-investigator-1",
+     "judgment": "J14"
+    },
+    {
+     "role": "skeptic",
+     "origin": "exploration",
+     "task": "explore-1798183890457-skeptic-1",
+     "judgment": "J13"
+    }
+   ]
+  },
+  {
+   "alias": "B06",
+   "id": "B-9a9f8b55-4990-42d5-895a-2fac22d6f7f8",
+   "ref": {
+    "belief_id": "B-9a9f8b55-4990-42d5-895a-2fac22d6f7f8",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "The diff adds the line max_attachment_mb: 50 to web-editor/upload.yaml.",
+   "subject": "web-editor/upload.yaml max_attachment_mb setting",
+   "aspect": "added new value",
+   "scope": "example/harbor/pull/41 at version a41f, file web-editor/upload.yaml; this claim rests only on the captured diff coverage, and content outside the diff or deployment state is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:45.607+00:00",
+   "recordedReal": "2026-12-25T01:02:45.607Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-ee05b7ef364018d6a5d4880b",
+   "watermark": 2,
+   "position": 2,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L7",
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": "+max_attachment_mb: 50"
+    }
+   ],
+   "basisReason": "Line L7 is marked as added by the diff and contains max_attachment_mb: 50.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    },
+    {
+     "role": "investigator",
+     "origin": "exploration",
+     "task": "explore-1798183890457-investigator-1",
+     "judgment": "J14"
+    },
+    {
+     "role": "skeptic",
+     "origin": "exploration",
+     "task": "explore-1798183890457-skeptic-1",
+     "judgment": "J13"
+    }
+   ]
+  },
+  {
+   "alias": "B07",
+   "id": "B-7ca74e39-9701-463e-9c37-1442b1a4cd20",
+   "ref": {
+    "belief_id": "B-7ca74e39-9701-463e-9c37-1442b1a4cd20",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "In web-editor/upload.yaml, scan is set to virus-scanner, shown as unchanged context in the diff.",
+   "subject": "web-editor/upload.yaml scan setting",
+   "aspect": "configured scan value",
+   "scope": "example/harbor/pull/41 at version a41f, file web-editor/upload.yaml; this claim rests only on the captured diff coverage, and content outside the diff or deployment state is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:02:45.607+00:00",
+   "recordedReal": "2026-12-25T01:02:45.607Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-ee05b7ef364018d6a5d4880b",
+   "watermark": 2,
+   "position": 3,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L8",
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": " scan: virus-scanner"
+    }
+   ],
+   "basisReason": "Line L8 is unchanged context in the diff and states the scan value.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-1-1",
+     "judgment": "J01"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-1-1",
+     "judgment": "J02"
+    }
+   ]
+  },
+  {
+   "alias": "B08",
+   "id": "B-442430aa-8fe2-4d4d-a0a4-e7899923b005",
+   "ref": {
+    "belief_id": "B-442430aa-8fe2-4d4d-a0a4-e7899923b005",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 1,
+   "claim": "After pull request 41 merges, the web-editor upload configuration permits attachments up to 50 MB while the upload rules document allows 20 MB, so the two no longer agree.",
+   "subject": "web-editor attachment size limit",
+   "aspect": "documented rule versus merged configuration",
+   "scope": "web-editor/upload.yaml at version a41f; deployment state and the current status of upload-rules.md version 1 are unknown",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:04:28.062+00:00",
+   "recordedReal": "2026-12-25T01:04:28.062Z",
+   "creatingRole": "investigator",
+   "operation": "investigate-1-1",
+   "watermark": 3,
+   "position": 0,
+   "directPremises": [
+    "B01",
+    "B05",
+    "B06"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+    },
+    {
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+    }
+   ],
+   "basisReason": "The document states a 20 MB limit for web-editor attachments, and the diff replaces max_attachment_mb: 20 with max_attachment_mb: 50 in the web-editor upload file. Not established: Whether upload-rules.md version 1 is still current for web-editor uploads, whether the 20 MB limit is enforced anywhere by code, and whether raising the limit was approved.",
+   "allPremises": [
+    "B01",
+    "B05",
+    "B06"
+   ],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-3-1",
+     "judgment": "J04"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-3-1",
+     "judgment": "J03"
+    }
+   ]
+  },
+  {
+   "alias": "B09",
+   "id": "B-ab8d34b7-e0cf-47f9-a892-59ed8169b2e6",
+   "ref": {
+    "belief_id": "B-ab8d34b7-e0cf-47f9-a892-59ed8169b2e6",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 1,
+   "claim": "If the merged setting takes effect, web-editor attachments sized between 20 MB and 50 MB would now be accepted and passed to virus-scanner, which the document says loads a whole file into memory.",
+   "subject": "web-editor attachments between 20 MB and 50 MB",
+   "aspect": "acceptance after the change",
+   "scope": "web-editor/upload.yaml at version a41f; deployment overrides and the scanner's behavior and capacity are unknown",
+   "confidence": "medium",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:04:28.062+00:00",
+   "recordedReal": "2026-12-25T01:04:28.062Z",
+   "creatingRole": "investigator",
+   "operation": "investigate-1-1",
+   "watermark": 3,
+   "position": 1,
+   "directPremises": [
+    "B06",
+    "B01",
+    "B03",
+    "B07"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+    },
+    {
+     "source_id": "source-ingest-pr-ee05b7ef364018d6a5d4880b",
+     "location": "example/harbor/pull/41 a41f",
+     "fragment": "diff --git a/web-editor/upload.yaml b/web-editor/upload.yaml\n--- a/web-editor/upload.yaml\n+++ b/web-editor/upload.yaml\n@@ -1,3 +1,3 @@\n client: web-editor\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+    }
+   ],
+   "basisReason": "The diff adds max_attachment_mb: 50 while the documented limit is 20 MB and the unchanged scan setting still points at virus-scanner. Not established: Whether adding 50 MB was approved or justified, whether 50 MB exceeds the virus scanner's capacity, and whether 50 MB is the effective value or overridden in deployment.",
+   "allPremises": [
+    "B06",
+    "B01",
+    "B03",
+    "B07"
+   ],
+   "originatingSources": [
+    "example/harbor/pull/41 a41f",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-3-1",
+     "judgment": "J04"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-3-1",
+     "judgment": "J03"
+    }
+   ]
+  },
+  {
+   "alias": "B10",
+   "id": "B-81ef6487-1ef2-4f48-a1de-3883fcc8547d",
+   "ref": {
+    "belief_id": "B-81ef6487-1ef2-4f48-a1de-3883fcc8547d",
+    "revision": 1
+   },
+   "kind": "asserted",
+   "generation": 0,
+   "claim": "Attachments from the web editor may have up to 50 MB.",
+   "subject": "Attachments from the web editor",
+   "aspect": "size limit",
+   "scope": "Stated by human/ben in submission resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941 as the Final Resolution of Review ticket-d1867120-af39-4040-a228-e7b7e1f17941; applies to attachments from the web editor; based only on the captured final turn, and anything outside this statement is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:16:36.61+00:00",
+   "recordedReal": "2026-12-25T01:06:36.610Z",
+   "creatingRole": "provider",
+   "operation": "human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+   "watermark": 4,
+   "position": 0,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L15",
+     "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "fragment": "> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream."
+    }
+   ],
+   "basisReason": "The final turn explicitly states the maximum size for web editor attachments.",
+   "allPremises": [],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-4-1",
+     "judgment": "J06"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-4-1",
+     "judgment": "J05"
+    }
+   ]
+  },
+  {
+   "alias": "B11",
+   "id": "B-04810dbc-bfac-4b9d-8283-7b56ab91e337",
+   "ref": {
+    "belief_id": "B-04810dbc-bfac-4b9d-8283-7b56ab91e337",
+    "revision": 1
+   },
+   "kind": "asserted",
+   "generation": 0,
+   "claim": "The mobile app keeps its attachment limit of 20 MB because its files are not scanned as a stream.",
+   "subject": "Attachments from the mobile app",
+   "aspect": "size limit and reason",
+   "scope": "Stated by human/ben in submission resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941 as the Final Resolution of Review ticket-d1867120-af39-4040-a228-e7b7e1f17941; applies to attachments from the mobile app and the stated scanning method for its files; based only on the captured final turn, and anything outside this statement is unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:16:36.61+00:00",
+   "recordedReal": "2026-12-25T01:06:36.610Z",
+   "creatingRole": "provider",
+   "operation": "human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+   "watermark": 4,
+   "position": 1,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L15",
+     "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "fragment": "> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream."
+    }
+   ],
+   "basisReason": "The final turn explicitly states the mobile app limit and gives the reason for it.",
+   "allPremises": [],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-4-1",
+     "judgment": "J06"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-4-1",
+     "judgment": "J05"
+    }
+   ]
+  },
+  {
+   "alias": "B12",
+   "id": "B-eb008f57-ce74-4935-92a9-e1b091a8a7ff",
+   "ref": {
+    "belief_id": "B-eb008f57-ce74-4935-92a9-e1b091a8a7ff",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 1,
+   "claim": "Among the recorded upload paths, the whole-file-in-memory reason for the limits now applies to the mobile app, because its files are not scanned as a stream, while web-editor files have been streamed since February.",
+   "subject": "whole-file-in-memory reason for attachment limits",
+   "aspect": "remaining recorded scope after web-editor streaming",
+   "scope": "Web-editor and mobile-app attachment paths as recorded; other upload paths and streamed scanner capacity above 50 MB remain unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:17:46.468+00:00",
+   "recordedReal": "2026-12-25T01:07:46.468Z",
+   "creatingRole": "investigator",
+   "operation": "investigate-4-1",
+   "watermark": 5,
+   "position": 0,
+   "directPremises": [
+    "B02",
+    "B03"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+    },
+    {
+     "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+    }
+   ],
+   "basisReason": "upload-rules.md gives the whole-file-in-memory scanner as the reason for the limits, and human/ben says the scanner has streamed web-editor files since February while mobile files are not scanned as a stream. Not established: Whether upload-rules.md version 1 is still the current rule or will be updated, whether the merged setting is deployed, and the scanner's capacity for streamed files above 50 MB; I did not find records on these.",
+   "allPremises": [
+    "B02",
+    "B03"
+   ],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-5-1",
+     "judgment": "J07"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-5-1",
+     "judgment": "J08"
+    }
+   ]
+  },
+  {
+   "alias": "B13",
+   "id": "B-33067c2b-46f4-45e5-bfe3-8ae7209aa438",
+   "ref": {
+    "belief_id": "B-33067c2b-46f4-45e5-bfe3-8ae7209aa438",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "At the head revision of the pull request, mobile-app/upload.yaml sets max_attachment_mb to 50.",
+   "subject": "mobile-app/upload.yaml",
+   "aspect": "max_attachment_mb setting after the change",
+   "scope": "example/harbor/pull/46 at version f46f (merged into main), limited to the captured whole diff of mobile-app/upload.yaml; deployment and other files are unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:18:41.294+00:00",
+   "recordedReal": "2026-12-25T01:08:41.294Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+   "watermark": 6,
+   "position": 0,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L7",
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": "+max_attachment_mb: 50"
+    }
+   ],
+   "basisReason": "The added line sets max_attachment_mb to 50.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/46 f46f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-6-1",
+     "judgment": "J10"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-6-1",
+     "judgment": "J09"
+    }
+   ]
+  },
+  {
+   "alias": "B14",
+   "id": "B-e8c1249a-a2f7-4364-9329-c496311d1361",
+   "ref": {
+    "belief_id": "B-e8c1249a-a2f7-4364-9329-c496311d1361",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "The pull request diff removes the line max_attachment_mb: 20 from mobile-app/upload.yaml.",
+   "subject": "mobile-app/upload.yaml",
+   "aspect": "prior max_attachment_mb setting",
+   "scope": "example/harbor/pull/46 at version f46f (merged into main), limited to the captured whole diff of mobile-app/upload.yaml; deployment and other files are unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:18:41.294+00:00",
+   "recordedReal": "2026-12-25T01:08:41.294Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+   "watermark": 6,
+   "position": 1,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L6",
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": "-max_attachment_mb: 20"
+    }
+   ],
+   "basisReason": "The removed line is max_attachment_mb: 20.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/46 f46f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-6-1",
+     "judgment": "J10"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-6-1",
+     "judgment": "J09"
+    }
+   ]
+  },
+  {
+   "alias": "B15",
+   "id": "B-4607d0e8-da7e-4a85-b50a-90229f3448ab",
+   "ref": {
+    "belief_id": "B-4607d0e8-da7e-4a85-b50a-90229f3448ab",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "The captured lines of mobile-app/upload.yaml include the unchanged setting client: mobile-app.",
+   "subject": "mobile-app/upload.yaml",
+   "aspect": "client setting",
+   "scope": "example/harbor/pull/46 at version f46f (merged into main), limited to the captured whole diff of mobile-app/upload.yaml; deployment and other files are unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:18:41.294+00:00",
+   "recordedReal": "2026-12-25T01:08:41.294Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+   "watermark": 6,
+   "position": 2,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L5",
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": " client: mobile-app"
+    }
+   ],
+   "basisReason": "The context line shows client: mobile-app.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/46 f46f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-6-1",
+     "judgment": "J10"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-6-1",
+     "judgment": "J09"
+    }
+   ]
+  },
+  {
+   "alias": "B16",
+   "id": "B-6e6507bc-7f43-43dd-bd2e-fe054b29d592",
+   "ref": {
+    "belief_id": "B-6e6507bc-7f43-43dd-bd2e-fe054b29d592",
+    "revision": 1
+   },
+   "kind": "observed",
+   "generation": 0,
+   "claim": "The captured lines of mobile-app/upload.yaml include the unchanged setting scan: virus-scanner.",
+   "subject": "mobile-app/upload.yaml",
+   "aspect": "scan setting",
+   "scope": "example/harbor/pull/46 at version f46f (merged into main), limited to the captured whole diff of mobile-app/upload.yaml; deployment and other files are unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:18:41.294+00:00",
+   "recordedReal": "2026-12-25T01:08:41.294Z",
+   "creatingRole": "provider",
+   "operation": "ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+   "watermark": 6,
+   "position": 3,
+   "directPremises": [],
+   "directSources": [
+    {
+     "locator": "L8",
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": " scan: virus-scanner"
+    }
+   ],
+   "basisReason": "The context line shows scan: virus-scanner.",
+   "allPremises": [],
+   "originatingSources": [
+    "example/harbor/pull/46 f46f"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "evidence",
+     "task": "investigate-6-1",
+     "judgment": "J10"
+    },
+    {
+     "role": "skeptic",
+     "origin": "evidence",
+     "task": "challenge-6-1",
+     "judgment": "J09"
+    }
+   ]
+  },
+  {
+   "alias": "B17",
+   "id": "B-57d6b088-8b90-412e-8e60-ca2894861a2d",
+   "ref": {
+    "belief_id": "B-57d6b088-8b90-412e-8e60-ca2894861a2d",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 1,
+   "claim": "After pull request 46 merges, mobile-app/upload.yaml permits attachments up to 50 MB while the mobile-app rule and Final Resolution set the limit at 20 MB, so the merged setting departs from them.",
+   "subject": "mobile-app attachment limit after pull request 46",
+   "aspect": "documented rule and decision versus merged configuration",
+   "scope": "mobile-app/upload.yaml at version f46f; intent, approval and deployment state are unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:19:18.372+00:00",
+   "recordedReal": "2026-12-25T01:09:18.372Z",
+   "creatingRole": "skeptic",
+   "operation": "challenge-6-1",
+   "watermark": 7,
+   "position": 0,
+   "directPremises": [
+    "B13",
+    "B02",
+    "B11"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+    },
+    {
+     "source_id": "source-ingest-text-cc14b40de4340dc14eec786b",
+     "location": "upload-rules.md 1",
+     "fragment": "# Upload rules\nAttachments sent from the web editor are limited to 20 MB.\nAttachments sent from the mobile app are limited to 20 MB.\nThe limits exist because the virus scanner loads a whole file into memory.\n"
+    },
+    {
+     "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+    }
+   ],
+   "basisReason": "The diff adds max_attachment_mb: 50 to the mobile-app upload file, and both upload-rules.md version 1 and the Final Resolution of ticket-d1867120-af39-4040-a228-e7b7e1f17941 state the mobile app limit is 20 MB, the latter adding that mobile files are not scanned as a stream. Not established: Whether the change was intended or approved, and whether it is deployed, is unresolved; I did not find a record on either.",
+   "allPremises": [
+    "B13",
+    "B02",
+    "B11"
+   ],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+    "example/harbor/pull/46 f46f",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-7-1",
+     "judgment": "J12"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-7-1",
+     "judgment": "J11"
+    }
+   ]
+  },
+  {
+   "alias": "B18",
+   "id": "B-7c1bf06f-07e9-413e-b5df-42ceb6dcdda6",
+   "ref": {
+    "belief_id": "B-7c1bf06f-07e9-413e-b5df-42ceb6dcdda6",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 2,
+   "claim": "If the merged mobile-app setting takes effect, attachments between 20 MB and 50 MB from the mobile app would be accepted and, because mobile files are not scanned as a stream, loaded whole into memory by virus-scanner, which the document gives as the reason for the limits.",
+   "subject": "mobile-app attachments between 20 MB and 50 MB",
+   "aspect": "acceptance and scanner handling after the change",
+   "scope": "mobile-app/upload.yaml at pull request 46 version f46f; deployment overrides, the scanner's capacity and the intended mobile policy are unknown.",
+   "confidence": "medium",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:19:39.692+00:00",
+   "recordedReal": "2026-12-25T01:09:39.692Z",
+   "creatingRole": "investigator",
+   "operation": "investigate-6-1",
+   "watermark": 8,
+   "position": 0,
+   "directPremises": [
+    "B13",
+    "B11",
+    "B03",
+    "B12"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+    }
+   ],
+   "basisReason": "The diff replaces 20 with 50 in mobile-app/upload.yaml while scan stays virus-scanner, and the resolution plus the upload rules document state that mobile files are not streamed and that the limits exist because the scanner loads a whole file into memory. Not established: Whether raising the mobile limit to 50 MB was intended or approved, and whether the merged setting is deployed or overridden in deployment.",
+   "allPremises": [
+    "B13",
+    "B11",
+    "B03",
+    "B12",
+    "B02"
+   ],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+    "example/harbor/pull/46 f46f",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-7-1",
+     "judgment": "J12"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-7-1",
+     "judgment": "J11"
+    }
+   ]
+  },
+  {
+   "alias": "B19",
+   "id": "B-1bfed4e5-f584-4a32-aa51-3f7f333c4847",
+   "ref": {
+    "belief_id": "B-1bfed4e5-f584-4a32-aa51-3f7f333c4847",
+    "revision": 1
+   },
+   "kind": "inferred",
+   "generation": 1,
+   "claim": "If the merged configuration is deployed, mobile-app attachments between 20 MB and 50 MB would be permitted and passed to virus-scanner, although the Final Resolution keeps the mobile limit at 20 MB because mobile files are not scanned as a stream.",
+   "subject": "mobile-app attachments between 20 MB and 50 MB",
+   "aspect": "acceptance after the merged change",
+   "scope": "The merged mobile-app/upload.yaml in pull request 46; deployment state and virus-scanner capacity for non-streamed files remain unknown.",
+   "confidence": "high",
+   "state": "active",
+   "recordedAt": "2026-12-25T01:19:39.692+00:00",
+   "recordedReal": "2026-12-25T01:09:39.692Z",
+   "creatingRole": "investigator",
+   "operation": "investigate-6-1",
+   "watermark": 8,
+   "position": 1,
+   "directPremises": [
+    "B14",
+    "B13",
+    "B11",
+    "B03",
+    "B16"
+   ],
+   "directSources": [
+    {
+     "source_id": "source-ingest-pr-59eb7e1b07ca23ad81b0b7a3",
+     "location": "example/harbor/pull/46 f46f",
+     "fragment": "diff --git a/mobile-app/upload.yaml b/mobile-app/upload.yaml\n--- a/mobile-app/upload.yaml\n+++ b/mobile-app/upload.yaml\n@@ -1,3 +1,3 @@\n client: mobile-app\n-max_attachment_mb: 20\n+max_attachment_mb: 50\n scan: virus-scanner\n"
+    },
+    {
+     "source_id": "source-human-resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "location": "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+     "fragment": "Submission: resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941\nAuthor: human/ben\nReview: ticket-d1867120-af39-4040-a228-e7b7e1f17941\nTarget: B-a7e742af-aa06-430f-969f-17076f52d3dd@1\nConversation: 5 turns in order. The final turn is the Final Resolution of the Review.\nTurn 1 of 5, by investigator/investigator:\n> Has the virus scanner's capacity or configuration been confirmed or adapted for 50 MB files, given that merged web-editor/upload.yaml raises max_attachment_mb to 50 while scan stays virus-scanner?\nTurn 2 of 5, by human/ana:\n> Was the web editor supposed to go to 50 MB? @ben, do you remember?\nTurn 3 of 5, by human/ben:\n> Yes. Since February the scanner reads files from the web editor as a stream.\nTurn 4 of 5, by human/ana:\n> I wonder whether we should drop all limits one day.\nTurn 5 of 5, by human/ben, the Final Resolution of the Review:\n> Attachments from the web editor may have up to 50 MB. The mobile app keeps its limit of 20 MB, because its files are not scanned as a stream.\n"
+    }
+   ],
+   "basisReason": "The diff removes max_attachment_mb: 20 and adds 50 while scan remains virus-scanner, and the unchanged client setting identifies mobile-app; the Final Resolution states that the mobile app keeps 20 MB because its files are not streamed. Not established: I did not find whether raising the mobile attachment limit to 50 MB was intended, whether the merged configuration is deployed, or whether virus-scanner can safely handle 50 MB mobile files that are not scanned as a stream.",
+   "allPremises": [
+    "B14",
+    "B13",
+    "B11",
+    "B03",
+    "B16"
+   ],
+   "originatingSources": [
+    "human-signal/resolution-ticket-d1867120-af39-4040-a228-e7b7e1f17941",
+    "example/harbor/pull/46 f46f",
+    "upload-rules.md 1"
+   ],
+   "seedRuns": [
+    {
+     "role": "investigator",
+     "origin": "inference",
+     "task": "investigate-7-1",
+     "judgment": "J12"
+    },
+    {
+     "role": "skeptic",
+     "origin": "inference",
+     "task": "challenge-7-1",
+     "judgment": "J11"
+    }
+   ]
+  }
+ ]
+}
