@@ -7,9 +7,9 @@
 | Boundary | Keep | Change and migration test |
 |---|---|---|
 | M1, M3, M8 | Exact history, Basis, optimistic guards, atomic commits | Done. Open and Held read as Active, and Retired is terminal. Every old @revision still resolves, also from old judgments. No Revise. A correction creates a new ID and retires the old one, with a link to its replacement. See [upgrade](#upgrade-from-version-05). |
-| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done, up to the handoff to Dream: see [built-in sources](#built-in-sources). |
+| M2 | Listener, Collector, Interpreter and grounded admissions | Built-in switches only. One authorized snapshot per merged main PR with stable upstream identity across overlapping polls. Versioned documents default to ordinary. Explicit guidance can trigger maintenance after admission. No inferred repeal from omissions. Done: see [built-in sources](#built-in-sources). |
 | M4, M7 | One result per Seed, recorded decisions, replayable effects | Done: an evidenced assessment of a covered Seed without outputs, and one class per question. Done: an allowance per period and Seed, periodic exploration, and private candidates with a final review before publication. See [dispatch](#lifecycle-and-trigger-policy). |
-| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts). Pending: Topic Lifecycle, which owns persistent classifications. See [behavior and cases](interaction.md). |
+| M6 | Existing operation, result and output identity | Done: publication, personal read state, discussion, one resolution and its processing, in [interaction](../src/modules/interaction/index.ts), and Topic Lifecycle in [topics](../src/modules/topics/index.ts). See [behavior and cases](interaction.md). |
 
 No new infrastructure is required by these decisions. Plan migrations and backfill tests before changing stored event decoding.
 
@@ -490,6 +490,17 @@ Runtime supplies a bounded random sample of Active identities per tick. Repeated
 
 A guidance upload targets the new document’s admitted IDs. A retirement targets direct dependents. Neither limits what Dream can inspect. Ordinary PRs, documents and resolutions do not schedule dedicated maintenance on admission. Manual targeting is deferred. Preserve unmodified claims under uncertainty. Only propagate if a dependent actually retires. Local corrections create new identities. Consolidate only scoped equivalent Inferred claims with all evidence intact. Never rewrite human assertions, erase history or retire by age alone.
 
+**Implementation.** [dream.ts](../src/modules/dream/dream.ts) decides about one Belief, and [maintenance.ts](../src/runtime/maintenance.ts) decides when.
+
+- *One check.* It reads the target, its sources, its premises and what two searches find, and asks the model once, with one repair. It ends unchanged, retired, consolidated or skipped. Without anything to compare it asks no model. A search that cannot answer fails the attempt instead of counting as "nothing found".
+- *What code refuses.* Every change involves the target. An Observed or Asserted Belief gives way only to a current one of its own kind: from a later version of the same document or path with the same scope, or from a source that is not older, covers the scope and says so in words that are quoted exactly. An inference gives way to an Observed or Asserted Belief that it was not drawn from, or ends when a premise was retired. A correction keeps the scope. A merge takes only inferences whose scope the model calls the same, copies the wording of one of them and keeps all premises and sources. Whether scopes and meanings really agree stays a judgment of the model.
+- *Conflicting authorities stay.* Code that departs from a rule, two documents that disagree and an older exception to a new general rule are left for Investigator, Skeptic and people. A rule that a new version leaves out is not repealed.
+- *Triggers.* Every minute Runtime looks for guidance versions that wait, at most ten checks at a time. Every six hours it takes five random Active Beliefs. After a retirement, up to five inferences that rest on it get a check of their own. A merge starts none.
+- *Recovery without a table.* A task ID follows from its cause, and Trace holds the attempts, the recorded change and the outcome. A recorded change is written after a restart without another model call. A task may use four model calls in all its attempts, and failed attempts wait longer each time. A guidance version is acknowledged once each of its Beliefs has an outcome.
+- *In Trace.* The call `dream.maintain` holds the target, the trigger and the outcome, also when nothing changed. `maintenance.recorded` precedes every write.
+
+Accepted limits: a guidance version whose check used up its model calls stays pending and is logged, without a retry by a person. Two processes can both pay for the same check, but only one change is written. Inferences beyond the first five are reached only by a later sample. See the [evaluation](../evals/dream/README.md).
+
 <a id="optional-skeptic-policy"></a>
 
 ### Skeptic policy
@@ -568,12 +579,21 @@ M6 owns the product records described in [Finding, feedback and topic contracts]
 - *Two processes.* A claim has a lease of one minute, and the process that works on it renews it. **Why.** A lease that covers the longest extraction would block the feedback for half an hour after a crash. If two attempts overlap all the same, they have one operation ID and therefore one commit. A crash after the admission is recovered from that commit without a model call.
 - *Reads.* `list` serves the feed and the inbox, and `count` the badges. Both use one set of filters, so they cannot disagree. A page and its total are read in one snapshot. `citing` names the Tickets that are about given Beliefs, rest on them or cite given captures. Every other service shows findings through [FindingViews](../src/application/findings.ts). The position of a published question stays out of the views, because a gap would say that another one was withheld. `inspect` shows one Ticket with its discussion, its processing and each cited Belief: the exact revision that was cited, and beside it what the Belief is today.
 
+### Topics in M6
+
+[topics](../src/modules/topics/index.ts) owns the catalog of Tags and the pins. Tickets stay with `interaction`, which gives it the Tickets that carry a Tag and gets the IDs to freeze from it.
+
+- *Proposal.* The Investigator and the Skeptic in discovery may suggest up to three Topics per question, recorded with it in the judgment: an existing Tag, or a new name with a description. One search from the words of the Seeds puts a few entries into the prompt, and two tools find and read more. An entry has a short key like any other record, so an ID that the run was not shown cannot be named. A suggestion that cannot be used is dropped and never costs a repair. Without the port the role gets the prompts it had before.
+- *Binding.* Publication turns the suggestions into Tag IDs and freezes them. Equal normalized names (NFKC, whitespace, case) are one row through a unique key, also in two processes, so a repeated publication creates nothing new. A new name gets its row only then: two questions that wait for review at the same time share a Topic only if they name it equally.
+- *Active or pending.* Counted from the published Tickets on every read and never stored. **Why.** Nothing can get out of step, and a promotion shows on earlier Tickets without a write. Every read loads the Tickets that carry a Tag, which is fine for hundreds of them. The threshold is `topicActiveAt`.
+- *Privacy.* A pending Tag is answered like an unknown one everywhere but in the two reads for the proposing roles, `suggest` and `describe`. A suggestion in a judgment and the trace calls `topics.search` and `topics.get` are private too.
+
 ### Contract gaps after T11
 
 - `Review` and `ReviewDesk` are the earlier contract. Only Trace still reads them, for findings from before Tickets. `reviewId` of a submission keeps its name and holds the Ticket ID.
 
 - Keep the recorded Judgment and exact evidence per output. Preserve historical Review identities and Trace lookup. Never assume one Judgment equals one Ticket.
-- Offer bounded Topic search, detail and proposal by capability. Proposals are requests to Lifecycle. Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
+- Proposals are requests to [Topic Lifecycle](#topics-in-m6). Keep Tag bindings out of canonical cognition. M6 serves reverse lookups through owner interfaces.
 
 ## Instrumentation and Trace
 
@@ -600,6 +620,13 @@ Sequence is unique within an attempt. Correlate concurrent start/result events b
 Acceptance requires recorded replay, not identical LLM re-execution. Persist runs and ordered events in PostgreSQL with stable IDs and structured JSON payloads. Payload columns are `json`, not `jsonb`: a replay must return the recorded text exactly, `jsonb` rejects NUL and unpaired surrogates, and only one query looks inside a payload: it searches the text of recorded judgments for the ID of a Belief, and the decoded judgment then decides. Keep durable decision records recoverable by operation ID. `breakDownUsage` gives one line per model, operation and purpose, derived from the same recorded events as `usage`, so there is no second ledger. Each counter holds the known subtotal and the number of calls that did not report it. Unknown usage is counted and never shown as zero. The [trace suite](../tests/conformance/trace.ts) holds these checks and runs in memory and against PostgreSQL. Store exact references to immutable source bytes instead of copying them into events. Defer OpenTelemetry export. Operational spans cannot replace recorded replay.
 
 **HTTP delivery.** [contracts/http](../contracts/http/index.ts) is one table of operations with their schemas and examples; [docs/api.md](api.md) is generated from it. [src/http/api.ts](../src/http/api.ts) turns the table into routes: it checks the member, the request and the answer, and maps expected errors. The application services in `src/application/` answer one group of operations each. They combine public module interfaces, hold no rules of a module and read no table. A judgment whose question is not published shows no trace of that question. The member of a request is one of the preset members in [workspace.yaml](../workspace.yaml) and not an authenticated user.
+
+**Evidence operations.** [evidence.ts](../src/application/evidence.ts) serves Beliefs, captures, judgments, the trace of a Ticket, activity and search from recorded facts only. It calls no model.
+
+- *Withheld questions.* One function removes them from a recorded judgment, and every view, count, outcome and search uses what it returns. Such a judgment looks like one that found nothing. Its inferences stay, because they are Beliefs. The reuse of an answer by a withheld question is not shown, and neither is a review run without a Ticket. The recorded message of a failed attempt can name such an output, so only its code is shown.
+- *Exact and current.* A citation shows the words of the cited revision with the present state of its Belief. Direct citations and the transitive evidence of a Ticket are separate answers. A record that is lost is named in `missing`.
+- *Activity.* Each type of event has one source that reads its owner. If one of them cannot answer, the request fails. Dream shows what it wrote and the checks of guidance that changed nothing.
+- *Cost.* Recorded judgments and ended Dream runs never change, so a process keeps them in memory once read. Lists that filter by outcome, the search and the totals still go through every judgment. **Why.** A few hundred answer in well under a second, and a table of its own would be a second record of the same decision.
 
 **Visualization.** Poll public HTTP views of recorded events with stable IDs. Refresh on focus and after writes. Defer resumable SSE. Render Belief creation, adoption, retirement and Review links. This view of recorded runs is not the Timeline of [product §10.1](product.md), which waits until after the MVP. A retrieved candidate is not an adopted premise. Consumers need no access to private model reasoning or a dedicated visualization service.
 
