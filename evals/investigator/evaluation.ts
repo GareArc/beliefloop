@@ -440,7 +440,7 @@ export type Cause = "seed" | "code" | "agent"
 
 // What an Investigator that records its retrieval steps says about each. Any other one leaves the causes unknown.
 const STEP = "investigation.retrieve"
-const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
+const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "answer", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
 const StepOutput = z.object({ reads: z.array(TraceRef) })
 const EXACT_TOOLS = ["get", "read_source"]
 const SeedKeys = z.object({ seeds: z.array(z.object({ key: z.string(), ref: z.object({ belief_id: z.string(), revision: z.number() }) })) })

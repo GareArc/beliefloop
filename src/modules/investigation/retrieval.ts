@@ -33,9 +33,9 @@ const NOTE_CHARS = 300
 // A capability that never answers must not take the whole attempt with it.
 const CAPABILITY_MS = 20_000
 
-// Who asked: the first search from the Seed's own words, the queries of the plan, a tool call of the model, or the
-// repair, which opens for a Seed what its rejected answer cited.
-export type Origin = "initial" | "plan" | "agent" | "repair"
+// Who asked: the first search from the Seed's own words, the queries of the plan, a tool call of the model, an answer that
+// cites for one Seed what it was shown for another, or the repair, which opens for a Seed what its rejected answer cited.
+export type Origin = "initial" | "plan" | "agent" | "answer" | "repair"
 
 type Outcome = {
   status: "ok" | "failed" | "rejected"
@@ -286,14 +286,14 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
       ),
 
     // Opens for a Seed what an answer cited without having read it for that Seed.
-    async openCited(seed: Key, cited: Key[], round: number): Promise<void> {
+    async openCited(origin: Origin, seed: Key, cited: Key[], round: number): Promise<void> {
       const opened = evidence.openedFor([seed])
       const lacking = cited.filter(key => key !== seed && !opened.includes(key)).slice(0, REPAIR_OPENS)
       const keys = lacking.filter(evidence.isKnown)
-      if (keys.length > 0) await step({ origin: "repair", round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed]))
+      if (keys.length > 0) await step({ origin, round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed]))
       for (const key of lacking) {
         const ref = evidence.fragmentOf(key)?.ref
-        if (ref) await step({ origin: "repair", round, tool: StableTool.ReadSource, seeds: [seed], input: { key } }, () => readAgain(ref, seed))
+        if (ref) await step({ origin, round, tool: StableTool.ReadSource, seeds: [seed], input: { key } }, () => readAgain(ref, seed))
       }
     },
 

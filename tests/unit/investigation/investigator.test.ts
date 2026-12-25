@@ -362,15 +362,17 @@ describe("evidence", () => {
         seedAnswer("S1"),
         seedAnswer("S2", { comparison: "consistent", evidence: [onlyForJob(messages)] }),
       ]),
-      answering(messages => [seedAnswer("S2", { comparison: "consistent", evidence: [keyOf(messages, RULE)] })]),
     ])
-    expect(outcomeOf(run).input.repaired).toEqual({ S2: [expect.stringMatching(/was not opened for S2$/)] })
+    // The model saw this very record, so what is missing is a read and no better answer.
+    expect(outcomeOf(run).input.repaired).toBeNull()
     const [, second] = run.results as any[]
     expect(second).toMatchObject({ status: "covered", basis: { premise_refs: [rule] } })
-    // The read behind the accepted result is the one that the repair made for S2.
+    // The read behind the result is the one that was made for S2 once the answer cited the record.
     const reads = run.calls.filter(({ operation, input }) => operation === "read.get" && input.belief_id === rule.belief_id)
     expect(reads).toHaveLength(2)
-    expect(second.reads[0].sequence).toBeGreaterThan(run.events.findIndex(({ data }) => (data as any).input?.origin === "repair"))
+    const bindsFor = run.events.findIndex(({ data }) => (data as any).input?.origin === "answer")
+    expect(bindsFor).toBeGreaterThan(-1)
+    expect(second.reads[0].sequence).toBeGreaterThan(bindsFor)
   })
 
   test("the seeds named in a tool call are the ones its evidence is bound to", async () => {

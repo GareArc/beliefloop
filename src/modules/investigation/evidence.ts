@@ -200,6 +200,15 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     return fragment !== undefined && (known?.opened?.belief.basis.source_refs ?? []).some(cited => covers(cited, fragment.ref))
   }
 
+  // The current Asserted Beliefs opened for this Seed that state these very lines.
+  function statedBy(key: Key, seed: Key): Key[] {
+    const fragment = fragments.get(key)
+    if (!fragment) return []
+    const states = ({ opened, reads }: BeliefEntry) =>
+      opened !== null && reads.has(seed) && opened.belief.kind === BeliefKind.Asserted && isCurrent(opened) && opened.belief.basis.source_refs.some(cited => covers(cited, fragment.ref))
+    return [...beliefs.values()].filter(states).map(({ key }) => key)
+  }
+
   const several = seedKeys.length > 1
   const audience = (entry: { reads: Map<Key, TraceRef> }): Record<string, JsonValue> => (several ? { for: [...entry.reads.keys()] } : {})
 
@@ -257,6 +266,7 @@ export function createEvidence(reads: Pick<TracedCognitiveRead, "get" | "readSou
     withNames,
     keysIn,
     isSameRecord,
+    statedBy,
     keyOf,
     // Notes that a search for these Seeds returned the hit, and names it.
     retrieve(ref: BeliefRef, forSeeds: Key[]): Key {

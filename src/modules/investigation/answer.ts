@@ -232,6 +232,7 @@ function toResult(
   const outputs: JudgmentOutput[] = []
   const questions: { where: string; outputIndex: number; against: Key | null | undefined }[] = []
   const adopted = new Set<Key>()
+  const doubts: string[] = []
   const setAside = answer.set_aside.map(({ key }) => key)
   const isAmong = (key: Key, cited: Key[]) => cited.some(other => evidence.isSameRecord(key, other))
   // Resolves what one output rests on. Its text may name no other record, because a reader could not get from there to it.
@@ -241,12 +242,22 @@ function toResult(
     if (uncited.length > 0) problems.push(`${where} names ${uncited.join(", ")} without citing it. Cite what it depends on, and leave out the rest`)
     return cite(where, keys)
   }
+  // Lines alone show where a rule is written, but not that the statement which people confirmed was used. Which of the Beliefs
+  // from these lines an output rests on is for the model to say, so code names them and binds none.
+  const doubtLines = (where: string, keys: Key[]) => {
+    if (keys.some(key => evidence.beliefOf(key)?.kind === BeliefKind.Asserted)) return
+    for (const key of new Set(keys)) {
+      const stated = evidence.statedBy(key, seed).filter(other => !setAside.includes(other))
+      if (stated.length > 0) doubts.push(`${where} cites ${key}, but not what was asserted from these lines: ${stated.join(", ")}. Cite each one that it rests on as well, or say in set_aside why it rests on none`)
+    }
+  }
   const adoptQuestion = (where: string, subject: Key, keys: Key[], { question, reason, against }: Asked) => {
     const asked = [...new Set([...keys, ...againstOf({ against })])]
     questions.push({ where, outputIndex: outputs.length, against })
     // The model can name the rule both as what it asks about and as the other side. Then the evidence has to hold one.
     if (against != null && asked.every(key => evidence.isSameRecord(key, subject))) problems.push(`${where}: nothing but ${subject} itself is cited. Name in "against" the record on the other side`)
     if (against != null && evidence.beliefOf(against) && !evidence.isCurrent(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
+    doubtLines(where, asked)
     return { asked, ...adopt(where, asked, [question, reason]) }
   }
   // The rationale is about the whole Seed. A question gets it as its argument only if it cites everything named there.
@@ -259,7 +270,10 @@ function toResult(
     const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
     const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
     const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state: BeliefState.Active, basis }, reads }) - 1
-    if (!ask) continue
+    if (!ask) {
+      doubtLines(`inferences.${index}`, keys)
+      continue
+    }
     // The question shares the evidence of its inference. What it is set against, such as the rule that the Seed departs
     // from, does not support the claim but is why the question arises, so then the question gets a basis with both.
     const { asked, reads: askedReads, ...askedRefs } = adoptQuestion(`inferences.${index}.ask`, seed, keys, ask)
@@ -296,7 +310,7 @@ function toResult(
   const cited = outputs.length > 0 ? [...adopted] : settles(answer) ? answer.evidence : compared
   const unadopted = [...new Set(compared)].filter(key => !isAmong(key, [seed, ...cited, ...setAside]))
   const isDoubtful = questions.some(question => question.against === null || isMissing(question))
-  const doubts = isDoubtful ? unadopted.map(key => `the comparison names ${key}, but no question cites it. Name it in "against" if a question depends on it, or say in set_aside why none does`) : []
+  if (isDoubtful) doubts.push(...unadopted.map(key => `the comparison names ${key}, but no question cites it. Name it in "against" if a question depends on it, or say in set_aside why none does`))
   // Agreement and an explanation rest on what is cited here. "Nothing comparable" and "insufficient" do not, and outputs
   // bind their own evidence, so there a citation that cannot be bound is left out instead of costing the result.
   const bound = evidence.cite(answer.evidence, seed)
