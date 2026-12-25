@@ -13,9 +13,9 @@ Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). R
 - **Deterministic construction.** Let code derive identifiers, locators, exact excerpts and fixed metadata from inputs and validated selections wherever possible. Use models for interpretation, selection, inference and judgment. Verify that references resolve and distinguish that check from whether the evidence supports the claim.
 - **End-to-end first, evidence-driven optimization.** Get the complete feedback loop running before tuning individual modules. Use end-to-end evaluations and traces to identify which failures most affect the outcome. Optimize those first and compare against the same baseline. Fix correctness, contract and integration blockers as they arise.
 - Keep model calls bounded and usage visible by model, including unknown token counts. Respect hard call caps and treat token limits as soft. Document accepted edge cases such as concurrent manual starts with different settings instead of building production infrastructure for them.
-- During review, distinguish blockers from follow-ups. Block on broken acceptance, data integrity, role boundaries or a failed demo path. Record peripheral limitations with their impact. Defer high availability, dynamic configuration and speculative tuning until a concrete need arises.
+- Follow the [48-hour plan](docs/mvp-sprint.md). Build in parallel, integrate once against a common baseline. P0 blocks delivery (loss, false evidence, unsafe writes, broken loop). Fix P1 severe UX failures locally. Log P2 isolated quality misses and P3 future work in #69. Keep gates evidence-based.
 - Zero outputs are valid. Absence of a search hit proves neither absence nor alignment. Tag and read state never drive cognition.
-- [Skeptic](docs/architecture.md#skeptic-policy) reviews publication. Defer Distiller. Keep Providers built in. One default Workspace, one global Space.
+- Enforce identity, evidence, recovery and execution limits in code. Evaluate semantic quality with traces. The Coordinator decides routine defaults, adapters and Harness changes inside the approved scope. Escalate protected changes below. Skeptic reviews single candidates. Keep built-in Providers, one Workspace and one Space. Defer Distiller.
 
 ## Governing documents
 
