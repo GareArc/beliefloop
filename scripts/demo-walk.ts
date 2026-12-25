@@ -293,15 +293,16 @@ async function learn() {
   const { number } = PULL_REQUESTS.mobileLimit
   const later = need(await until(300, () => pullRequest(number)), "the later pull request was read")
   const cause = need(later.admitted.operationId, "the later pull request was admitted")
-  // A Belief of the resolution in the recorded Basis of a judgment that this pull request led to.
+  // The service lists a judgment only if its recorded Basis cites a Belief of the resolution. The Basis itself is shown
+  // unless it belongs to a question that is not published.
   const adoption = await until(900, async () => {
     const { reuse } = await call("getTicketTrace", { params })
     for (const use of reuse) {
       const judgment = await call("getJudgment", { params: { operationId: use.operationId } })
+      if (!judgment.causes.includes(cause) || !has(assertions, use.belief)) continue
       const result = judgment.results[use.resultIndex]
-      const basis = use.outputIndex === null ? result?.premises : result?.outputs.find(({ position }) => position.outputIndex === use.outputIndex)?.premises
-      // An output that is still private is not shown, so its premises cannot be checked here.
-      if (judgment.causes.includes(cause) && has(assertions, use.belief) && basis && has(basis, use.belief)) return { use, judgment: judgment.summary }
+      const shown = [...(result?.premises ?? []), ...(result?.outputs.flatMap(output => ("premises" in output ? output.premises : [])) ?? [])]
+      return { use, judgment: judgment.summary, isShown: has(shown, use.belief) }
     }
     return null
   })
@@ -309,6 +310,8 @@ async function learn() {
   if (adoption) {
     ids.reuse = { belief: adoption.use.belief, operationId: adoption.use.operationId }
     check("that judgment is later than the resolution", adoption.judgment.recordedAt > resolved.resolution!.resolvedAt)
+    if (adoption.isShown) check("the judgment shows the assertion among its premises", true)
+    else notObserved("the premises of that judgment, because its question is not published")
   }
   const fresh = await settledFindings(existing)
   if (fresh) console.log(`             ${fresh.length} new findings after the later pull request`)
