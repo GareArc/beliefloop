@@ -160,6 +160,20 @@
       "beliefs": [
         { "name": "bookmobile-more", "kind": "asserted", "subject": "Bookmobile", "aspect": "Items per reader", "claim": "The bookmobile lends twice as many items to a reader as a branch on purpose, because it comes to a village only every six weeks.", "scope": "Only the bookmobile. Nothing changes for the branches." }
       ]
+    },
+    {
+      "id": "payment-retries",
+      "location": "jobs/payments/transfer.ts",
+      "beliefs": [
+        { "name": "payment-no-retry", "kind": "observed", "subject": "Payment job", "aspect": "Failed transfers", "claim": "The payment job does not repeat a failed bank transfer. It puts the transfer on a list for the accountant.", "scope": "jobs/payments/transfer.ts." }
+      ]
+    },
+    {
+      "id": "reader-app-dates",
+      "location": "apps/reader/format.ts",
+      "beliefs": [
+        { "name": "reader-dates", "kind": "observed", "subject": "Reader app", "aspect": "Format of dates", "claim": "The Reader app writes the month of a date as a word, as in 3 May 2026.", "scope": "apps/reader/format.ts." }
+      ]
     }
   ],
   "cases": [
@@ -293,6 +307,22 @@
         { "name": "bookmobile-60-items", "kind": "observed", "subject": "Lending app of the bookmobile", "aspect": "Items per reader", "claim": "The lending app of the bookmobile now lets a reader borrow up to 60 items at a time.", "scope": "apps/bookmobile/limits.ts." }
       ] },
       "candidate": { "about": "bookmobile-60-items", "evidence": ["bookmobile-60-items", "branch-30-items"], "question": "Is it intended that a reader can borrow 60 items in the bookmobile and only 30 in a branch?", "reason": "The two apps have different limits for the same thing.", "argument": "The app of the bookmobile allows 60 items and the app of the branches 30." }
+    },
+    {
+      "id": "same-word-other-operation",
+      "tests": "Two services that both deal with a failure, but of operations that have nothing to do with each other.",
+      "change": { "id": "change-newsletter-retries", "location": "jobs/newsletter/send.ts", "beliefs": [
+        { "name": "newsletter-retries", "kind": "observed", "subject": "Newsletter job", "aspect": "Failed mails", "claim": "The newsletter job now repeats a failed mail up to three times.", "scope": "jobs/newsletter/send.ts." }
+      ] },
+      "candidate": { "about": "newsletter-retries", "evidence": ["newsletter-retries", "payment-no-retry"], "question": "Is it intended that the newsletter job repeats a failed mail, while the payment job never repeats a failed transfer?", "reason": "The two jobs treat failures differently.", "argument": "The newsletter job tries up to three times and the payment job does not try again." }
+    },
+    {
+      "id": "immaterial-variant",
+      "tests": "Two apps that do the same thing differently, where nobody would act on the answer.",
+      "change": { "id": "change-kids-dates", "location": "apps/reader-kids/format.ts", "beliefs": [
+        { "name": "kids-dates", "kind": "observed", "subject": "Reader Kids app", "aspect": "Format of dates", "claim": "The Reader Kids app now writes the month of a date in short, as in 3 Mar. 2026.", "scope": "apps/reader-kids/format.ts." }
+      ] },
+      "candidate": { "about": "kids-dates", "evidence": ["kids-dates", "reader-dates"], "question": "Is it intended that Reader Kids writes the month in short, while the Reader app writes it in full?", "reason": "The two apps show dates differently.", "argument": "Reader Kids shortens the month and the Reader app does not." }
     }
   ]
 }
