@@ -3,7 +3,8 @@ import { extname, resolve, sep } from "node:path"
 import { Hono } from "hono"
 
 export type Readiness = { ready: boolean }
-export type HttpAppOptions = { webDir?: string }
+// `api` answers everything below `/api/`.
+export type HttpAppOptions = { webDir?: string; api?: Hono }
 
 const RESERVED_PREFIXES = ["/api", "/events"] as const
 
@@ -36,6 +37,8 @@ export function createHttpApp(checkReadiness: () => Promise<Readiness>, options:
     const readiness = await checkReadiness()
     return context.json(readiness, readiness.ready ? 200 : 503)
   })
+
+  if (options.api) app.route("/", options.api)
 
   if (options.webDir) {
     const root = resolve(options.webDir)

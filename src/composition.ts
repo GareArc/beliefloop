@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url"
+import type { Hono } from "hono"
 import {
   ActorKind,
   type BeliefRef,
@@ -19,6 +20,8 @@ import {
   type TicketReader,
   type TraceReader,
 } from "../contracts"
+import { API_OPERATIONS, EVIDENCE_OPERATIONS, INTAKE_OPERATIONS, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../contracts/http"
+import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
@@ -51,11 +54,13 @@ import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
 import type { Config } from "./shared/config"
 import type { Log } from "./shared/log"
+import { type Directory, toDirectory } from "./shared/workspace"
 
 // Both resolve for src/ and for the bundled dist/, which sit one level below the root.
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url))
 const MEMORY_MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle-memory", import.meta.url))
 const MODELS_FILE = new URL("../models.yaml", import.meta.url)
+const WORKSPACE_FILE = new URL("../workspace.yaml", import.meta.url)
 
 export type Settings = {
   batch: BatchPolicy
@@ -157,6 +162,8 @@ export type CompositionOptions = {
   settings?: Settings
   // The text of another models.yaml.
   modelConfig?: string
+  // The text of another workspace.yaml.
+  workspaceConfig?: string
   // Replaces the services of dispatch, all together.
   bindServices?: (platform: Platform) => CognitiveServices
   // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
@@ -192,6 +199,10 @@ export type Application = Platform & {
   collection: PeriodicTrigger
   // M6: Tickets, their discussion and resolution, and what a feed or an inbox reads.
   interaction: Interaction
+  // The preset workspace with its members.
+  directory: Directory
+  // The HTTP operations of `contracts/http`.
+  api: Hono
   // The Core database.
   database: Database
   // The Memory database of M3, with its own pool, migrations and lifetime.
@@ -212,6 +223,7 @@ export type Application = Platform & {
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
   const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
+  const directory = toDirectory(Bun.YAML.parse(options.workspaceConfig ?? (await Bun.file(WORKSPACE_FILE).text())))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
   const memoryStorage = createMemoryStorage(config.memoryDatabaseUrl, MEMORY_MIGRATIONS_FOLDER, settings.databaseCallMs)
@@ -385,8 +397,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic(skepticPorts), publisher: interaction, tickets: interaction }
   }
 
+  // One application service per group of operations.
+  const api = createApi(
+    API_OPERATIONS,
+    {
+      ...notBuilt(WORKSPACE_OPERATIONS),
+      ...notBuilt(EVIDENCE_OPERATIONS),
+      ...notBuilt(TOPIC_OPERATIONS),
+      ...notBuilt(INTAKE_OPERATIONS),
+    },
+    { log, memberOf: directory.memberOf },
+  )
+
   return {
     ...platform,
+    directory,
+    api,
     ingestion,
     sources,
     collection,

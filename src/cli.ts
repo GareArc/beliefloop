@@ -47,7 +47,7 @@ const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const COMMANDS: Readonly<Record<string, Command>> = {
   // The application itself.
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
-    const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR })
+    const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
     app.projections.start()
     app.collection.start()

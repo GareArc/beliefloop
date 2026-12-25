@@ -17,6 +17,6 @@ RUN install --directory --owner=bun node_modules/@huggingface/transformers/.cach
 COPY --from=builder /app/dist ./dist
 COPY drizzle ./drizzle
 COPY drizzle-memory ./drizzle-memory
-COPY models.yaml ./
+COPY models.yaml workspace.yaml ./
 USER bun
 CMD ["bun", "dist/main.js"]

@@ -12,6 +12,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "src"),
+      // Longer names first, because an alias also matches as a prefix.
+      "@contracts/http/examples": path.resolve(rootDir, "../contracts/http/examples.ts"),
+      "@contracts/http": path.resolve(rootDir, "../contracts/http/index.ts"),
       "@contracts": path.resolve(rootDir, "../contracts/index.ts"),
     },
   },

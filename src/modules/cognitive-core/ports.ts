@@ -1,6 +1,9 @@
 import type {
+  Belief,
+  BeliefKind,
   BeliefRead,
   BeliefRef,
+  BeliefState,
   Commit,
   CommitFeed,
   CommitFeedEntry,
@@ -47,4 +50,31 @@ export interface UnitOfWork {
   // the pool, so asking for a second one inside `work` can block the whole process forever.
   // An `unavailable` rejection may hide a write that happened. Look its operation ID up.
   write<T>(work: (transaction: WriteTransaction) => Promise<T>): Promise<T>
+}
+
+export type BeliefQuery = {
+  state?: BeliefState
+  kind?: BeliefKind
+  // Words that the claim, the subject, the aspect or the scope contains. All of them have to occur, in any case.
+  text?: string
+  // Beliefs that cite this capture directly.
+  sourceId?: Id
+  limit: number
+  offset: number
+}
+export type BeliefCountsByKind = Record<BeliefKind, number>
+export type BeliefPage = { beliefs: Belief[]; total: number; counts: Record<BeliefState, BeliefCountsByKind> }
+
+// Canonical lists for screens and for maintenance. Everything here reads heads only, except where it says otherwise.
+export interface BeliefCatalog {
+  // The last recorded first. `counts` ignores `state` and `kind`.
+  list(query: BeliefQuery): Promise<BeliefPage>
+  // Every revision of one Belief, the oldest first. Empty if there is none.
+  revisionsOf(beliefId: Id): Promise<Belief[]>
+  // The heads of all Beliefs of which any revision cites this one directly as a premise, in any revision.
+  citing(beliefId: Id): Promise<Belief[]>
+  // The retired Beliefs whose replacement is this one.
+  replacedBy(beliefId: Id): Promise<Belief[]>
+  // At most `limit` Active Beliefs, chosen at random. Two calls can return the same ones.
+  sampleActive(limit: number): Promise<Belief[]>
 }

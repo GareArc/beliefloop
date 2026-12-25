@@ -39,8 +39,8 @@ export type InteractionPorts = {
   // The Human Provider. A delivery of the same signal never commits twice. An abort of `stop` ends it as cancelled.
   deliver(signal: HumanSignal, options: { causes: Id[]; stop?: AbortSignal }): Promise<AdmissionResult>
   clock: Clock
-  // The Tags of a new Ticket. Without it every Ticket has none.
-  tagsOf?: (content: ReturnType<typeof ticketContent>) => Promise<Id[]>
+  // Binds the Tags of a new Ticket and returns their IDs. Without it every Ticket has none.
+  tagsOf?: (approved: Approved) => Promise<Id[]>
   // How often a retryable failure is tried in all before a person has to ask again, and the first delay, which doubles.
   attempts: number
   retryDelayMs: number
@@ -217,7 +217,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       const ticket = parse(Ticket, {
         id: `ticket-${crypto.randomUUID()}`,
         ...content,
-        tags: await tagsOf(content),
+        tags: await tagsOf(approved),
         publishedAt: clock.now().toISOString(),
       })
       return store.publish(ticket, premises)

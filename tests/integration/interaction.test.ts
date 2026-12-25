@@ -119,7 +119,7 @@ describe("publication", () => {
     const approved = await finding.approve()
     const repeating = setUp({ tagsOf: async () => ["tag-uploads", "tag-uploads"] })
     await expect(repeating.interaction.publish(approved)).rejects.toMatchObject(invalidInput)
-    const { interaction } = setUp({ tagsOf: async ({ classification }) => [`tag-${classification}`, "tag-uploads"] })
+    const { interaction } = setUp({ tagsOf: async approved => [`tag-${ticketContent(approved).classification}`, "tag-uploads"] })
     const ticket = await publishedBy(interaction, approved)
     expect(ticket.tags).toEqual(["tag-difference", "tag-uploads"])
     // Bound once: a later publication of the candidate does not bind others.

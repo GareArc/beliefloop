@@ -5,6 +5,8 @@
   "packageManager": "bun@1.3.11",
   "scripts": {
     "start": "bun src/main.ts",
+    "dev:fixtures": "bun scripts/serve-fixtures.ts",
+    "docs:api": "bun scripts/api-docs.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "ingest": "bun scripts/ingestion.ts",
     "eval:ingestion": "bun scripts/eval-ingestion.ts",
@@ -24,7 +26,7 @@
     "eval:investigator:live": "bun scripts/eval-investigator-live.ts",
     "eval:skeptic": "bun scripts/eval-skeptic.ts",
     "docs:check": "python3 scripts/check_docs.py",
-    "check": "bun run typecheck && bun run test && bun run build && bun run docs:check",
+    "check": "bun run typecheck && bun run test && bun run build && bun run docs:api --check && bun run docs:check",
     "smoke:compose": "scripts/smoke-compose.sh",
     "simulate:dispatch": "bun scripts/simulate-dispatch.ts",
     "investigate:demo": "bun scripts/investigate-demo.ts",
