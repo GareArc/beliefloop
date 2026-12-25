@@ -150,6 +150,37 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
       return found.sort((a, b) => a.proposedAt.localeCompare(b.proposedAt) || a.resultIndex - b.resultIndex || a.outputIndex - b.outputIndex)
     },
 
+    // Every judged Seed with its status, what it adopted, and what its outputs adopted.
+    async judgments() {
+      const all = await events()
+      const actors = actorsOf(all)
+      return all.flatMap(({ name, data, runId, timestamp }) => {
+        if (name !== TraceEventName.JudgmentRecorded) return []
+        const { operationId, results } = data as unknown as JudgmentRecord
+        return results.map((result, resultIndex) => ({
+          operationId,
+          resultIndex,
+          role: actors.get(runId)?.kind ?? null,
+          at: timestamp,
+          seed: beliefKey(result.seed),
+          status: result.status,
+          assessment: ("assessment" in result && result.assessment) || null,
+          premises: ("basis" in result && result.basis?.premise_refs.map(beliefKey)) || [],
+          outputs: result.outputs.map(({ type }, outputIndex) => ({
+            type,
+            premises: evidenceOf({ results }, { resultIndex, outputIndex }).basis.premise_refs.map(beliefKey),
+          })),
+        }))
+      })
+    },
+
+    // Where each captured Source came from, by its ID.
+    async origins() {
+      const ids = new Set((await beliefs()).flatMap(({ basis }) => basis.source_refs.map(({ source_id }) => source_id)))
+      const found = await Promise.all([...ids].map(async id => [id, await core.readSource({ source_id: id }, { maxBytes: 1 })] as const))
+      return Object.fromEntries(found.flatMap(([id, read]) => (read.status === ReadStatus.Ok ? [[id, read.value.source.origin.location]] : [])))
+    },
+
     // Every published Ticket with its discussion, and whether each branch of its evidence ends in captured bytes.
     async tickets() {
       const pages = []

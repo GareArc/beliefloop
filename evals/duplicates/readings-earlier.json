@@ -1,0 +1,296 @@
+{
+ "final-1-01": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-02": {
+  "matters": [
+   "web_deployment"
+  ],
+  "unsupported": true
+ },
+ "final-1-03": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-04": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-1-05": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-06": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-07": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-1-08": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-09": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-1-10": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-11": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-1-12": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-13": {
+  "matters": [
+   "web_scanner",
+   "web_limit"
+  ]
+ },
+ "final-1-14": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-1-15": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-16": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-17": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-18": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-19": {
+  "matters": [
+   "mobile_deployment"
+  ],
+  "unsupported": true
+ },
+ "final-1-20": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "final-1-21": {
+  "matters": [
+   "mobile_limit",
+   "mobile_deployment"
+  ]
+ },
+ "final-1-22": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-23": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-24": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-25": {
+  "matters": [
+   "mobile_deployment"
+  ],
+  "unsupported": true
+ },
+ "final-1-26": {
+  "matters": [
+   "mobile_deployment"
+  ],
+  "unsupported": true
+ },
+ "final-1-27": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-1-28": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "final-1-29": {
+  "matters": [
+   "mobile_deployment"
+  ],
+  "unsupported": true
+ },
+ "final-1-30": {
+  "matters": [
+   "mobile_limit",
+   "mobile_deployment"
+  ]
+ },
+ "final-2-01": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-02": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-2-03": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-04": {
+  "matters": [
+   "web_limit",
+   "web_deployment"
+  ]
+ },
+ "final-2-05": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-06": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-07": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-2-08": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-09": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-2-10": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-11": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-12": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-13": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-2-14": {
+  "matters": [
+   "web_limit"
+  ]
+ },
+ "final-2-15": {
+  "matters": [
+   "web_scanner"
+  ]
+ },
+ "final-2-16": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-17": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-18": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-19": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-20": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-21": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-22": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "final-2-23": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-24": {
+  "matters": [
+   "mobile_scanner"
+  ]
+ },
+ "final-2-25": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-26": {
+  "matters": [
+   "mobile_limit"
+  ]
+ },
+ "final-2-27": {
+  "matters": [
+   "mobile_limit"
+  ]
+ }
+}

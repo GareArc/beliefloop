@@ -8,7 +8,7 @@
 //   bun run investigate:demo [--fix] [--empty] [--out <dir>]
 //
 // `--fix` merges a fix during the quiet window. `--empty` resolves with a conclusion that states nothing. `--out` writes
-// every question with what became of it, the Tickets, the Beliefs, the usage and the duration, before the database goes.
+// every question with what became of it, the judgments, the Tickets, the Beliefs, the usage and the duration, before the database goes.
 // Exits with 2, without a call, if the key of the profile is not set.
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -152,6 +152,8 @@ async function writeOut(directory: string, seconds: number) {
     candidates: await report.candidates(),
     tickets: await report.tickets(),
     beliefs: await report.beliefs(),
+    judgments: await report.judgments(),
+    origins: await report.origins(),
     usage: await report.usage(),
   }
   await mkdir(directory, { recursive: true })
