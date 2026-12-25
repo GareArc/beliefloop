@@ -21,9 +21,9 @@ import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { startForwarder } from "./eval-gate3-forwarder"
 import { invalidIn, withoutInvalid } from "./eval-gate3-aborted"
 import { replayState } from "./eval-gate3-replay"
-import { type ForwardedCalls, reportOf } from "./eval-gate3-report"
+import { type ForwardedCalls, reportOf, verdictOn } from "./eval-gate3-report"
 import { changedSettings, dropState, type Plan, runRepetition, settingsFor, type StateRecord, WORLDS } from "./eval-gate3-run"
-import { type ReplayResult, scoreRepetition } from "./eval-gate3-score"
+import { type ReplayResult, scoreRepetition, usageOf } from "./eval-gate3-score"
 import { selftest } from "./eval-gate3-selftest"
 
 const GROUPS = { development: "gate3/development", locked: "publishing-defaults" }
@@ -190,7 +190,8 @@ async function score() {
     const invalid = invalidIn(records, plan.branches, forwarded !== null)
     const valid = records.filter(({ name }) => !invalid.has(name))
     const ofValid = replays && replays.filter(({ state }) => !invalid.has(state))
-    const score = withoutInvalid(scoreRepetition(valid, expectations, replies, ofValid), invalid)
+    // What an invalid state used was spent all the same.
+    const score = { ...withoutInvalid(scoreRepetition(valid, expectations, replies, ofValid), invalid), usage: usageOf(records) }
     scored.push({ repetition: directory, startedAt, score, invalid: Object.fromEntries(invalid), records, forwarded })
   }
   const { result, markdown } = reportOf(plan, scored)
@@ -198,7 +199,7 @@ async function score() {
   await Bun.write(`${out}/report.md`, markdown)
   for (const { repetition, score } of scored) {
     const checks = [...score.group, ...score.states.flatMap(({ checks }) => checks)]
-    say(`${repetition}: ${checks.filter(({ passed }) => passed).length} of ${checks.length} checks passed`)
+    say(`${repetition}: ${checks.length} checks, ${verdictOn(checks)}`)
   }
   process.exitCode = scored.length > 0 && scored.every(({ score }) => score.passed) ? 0 : 1
 }

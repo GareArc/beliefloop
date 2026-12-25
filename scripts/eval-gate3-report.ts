@@ -9,6 +9,12 @@ type Scored = { repetition: string; startedAt: string; score: RepetitionScore; i
 
 const count = <T>(items: T[], isCounted: (item: T) => boolean) => items.filter(isCounted).length
 const verdict = ({ passed }: Pick<Check, "passed">) => (passed === null ? "not checked" : passed ? "pass" : "**fail**")
+// A check without an occasion is neither, and it still keeps a state from passing.
+export function verdictOn(checks: Check[]): string {
+  const [failed, open] = [count(checks, ({ passed }) => passed === false), count(checks, ({ passed }) => passed === null)]
+  const parts = [...(failed > 0 ? [`**${failed} failed**`] : []), ...(open > 0 ? [`${open} not checked`] : [])]
+  return parts.length === 0 ? "pass" : `${parts.join(", ")} of ${checks.length}`
+}
 const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ")
 const minutes = (ms: number) => `${(ms / 60_000).toFixed(1)} min`
 
@@ -59,15 +65,13 @@ function markdownOf(plan: Plan, repetitions: Repetition[]): string {
   const names = [...new Set(repetitions.flatMap(({ states }) => states.map(({ name }) => name)))]
   const rows = (cells: string[][]) => cells.map(row => `| ${row.map(cell).join(" | ")} |`).join("\n")
   const table = (head: string[], body: string[][]) => `${rows([head, head.map(() => "---")])}\n${rows(body)}`
-  const failedIn = (checks: Check[]) => count(checks, ({ passed }) => passed !== true)
   const overview = names.map(name => [
     name,
     ...repetitions.map(({ states, invalid }) => {
       const state = states.find(state => state.name === name)
       if (!state) return "no record"
       if (invalid[name]) return "invalid"
-      const failed = failedIn(state.checks)
-      return `${failed === 0 ? "pass" : `**${failed} of ${state.checks.length} not passed**`} · judged ${state.judged ?? "nothing"} · ${state.published.length} Tickets`
+      return `${verdictOn(state.checks)} · judged ${state.judged ?? "nothing"} · ${state.published.length} Tickets`
     }),
   ])
   return `# Gate 3 evaluation, group \`${plan.group}\`
@@ -78,7 +82,7 @@ Settings that differ from the defaults of the product: ${Object.entries(plan.cha
 
 Every repetition that was started is listed. ${count(repetitions, ({ invalid }) => Object.keys(invalid).length > 0)} of ${repetitions.length} were aborted, and what they could not finish is invalid: neither passed nor failed. ${count(repetitions, ({ passed }) => passed)} passed every check.
 
-${table(["State", ...repetitions.map(({ repetition }) => repetition)], [["group", ...repetitions.map(({ group }) => (failedIn(group) === 0 ? "pass" : `**${failedIn(group)} of ${group.length} not passed**`))], ...overview])}
+${table(["State", ...repetitions.map(({ repetition }) => repetition)], [["group", ...repetitions.map(({ group }) => verdictOn(group))], ...overview])}
 
 ${repetitions.map(repetition => sectionOf(repetition, table)).join("\n\n")}
 `
@@ -107,7 +111,7 @@ Usage as each state recorded it. An extraction that several states shared counts
 
 ${table(["Role", "Model", "Calls", "Failed", "Unfinished", "Input", "Cached input", "Output", "Reasoning", "Total"], usage.map(({ role, model, calls, failed, unfinished, tokens: own }) => [role, model, String(calls), String(failed), String(unfinished), tokens(own.inputTokens), tokens(own.cachedInputTokens), tokens(own.outputTokens), tokens(own.reasoningTokens), tokens(own.totalTokens)]))}
 
-Calls that reached the vendor, without ${reusedAnswers ?? "unknown"} shared answers:
+Calls that reached the vendor, without ${reusedAnswers ?? "unknown"} shared answers${vendor ? "" : ". The process was stopped before it could save them"}:
 
 ${table(["Model", "Calls", "Failed", "Total tokens", "Calls without usage"], (vendor ?? []).map(({ model, calls, failed, tokens: total, unknownCalls }) => [model, String(calls), String(failed), String(total), String(unknownCalls)]))}
 
