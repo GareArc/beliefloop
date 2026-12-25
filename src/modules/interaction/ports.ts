@@ -11,26 +11,49 @@ import type {
   Ticket,
   TicketRecord,
   Timestamp,
+  ValueOf,
 } from "../../../contracts"
 
-// What a feed or an inbox asks for. Every filter narrows the list, and one that is left out does nothing.
-export type FindingQuery = {
+// By the time of publication, or the last resolved first and the open ones at the end.
+export const FindingOrder = { Newest: "newest", Oldest: "oldest", LastResolved: "last_resolved" } as const
+export type FindingOrder = ValueOf<typeof FindingOrder>
+
+// Every filter narrows the findings, and one that is left out does nothing. Pages, totals and counts share them.
+export type FindingFilters = {
+  ids?: Id[]
   // Whose read state `isRead` and `unread` are about.
   personId?: Id
   unread?: boolean
   delivery?: ReviewDelivery
   classification?: Classification
   resolved?: boolean
-  // Words that the question or the reason contains, in any case.
+  // Every word of it occurs in the question or in the reason, in any case.
   text?: string
-  limit: number
-  offset: number
+  // Carries one of these Tags, or none of those.
+  anyOf?: Id[]
+  noneOf?: Id[]
+  // Commented, was mentioned or resolved.
+  participant?: Id
+  // Published at or after `from` and before `to`.
+  from?: Timestamp
+  to?: Timestamp
 }
+export type FindingQuery = FindingFilters & { order: FindingOrder; limit: number; offset: number }
 
-// `isRead` is null if the query named no person.
-export type Finding = TicketRecord & { isRead: boolean | null }
-// Newest first. `total` counts everything that the filters let through, for a page or a badge.
+// `isRead` is null if the query named no person. `comments` counts the turns of the discussion.
+export type Finding = TicketRecord & { isRead: boolean | null; comments: number }
+// `total` counts everything that the filters let through. It and the page are of one moment.
 export type FindingPage = { findings: Finding[]; total: number }
+
+// How many findings the filters let through, split up. The unread ones are null if the query named no person.
+export type FindingCounts = {
+  total: number
+  unread: number | null
+  priority: number
+  priorityUnread: number | null
+  resolved: number
+  difference: number
+}
 
 // How far the Human Provider got with a resolution, beside its `intake`. `nextAttemptAt` is null while an attempt runs
 // and once the outcome is final. `attempts` counts from the resolution or from the last `retry`.
@@ -48,6 +71,9 @@ export type OpenTicket = {
   close(resolution: Resolution): Promise<void>
 }
 
+// One published Ticket as the topic catalog sees it. `adopted` is its target and its premises.
+export type TaggedFinding = { id: Id; tags: Id[]; adopted: BeliefRef[]; isUnreadPriority: boolean }
+
 export type Handoff = { ticket: Ticket; resolution: Resolution; attempts: number; claim: Id }
 // A retry that does not count was no fault of the handoff.
 export type Settlement = { admission: AdmissionResult } | { lastFailure: OperationFailure; claimableAt: Date; countsAttempt: boolean }
@@ -57,12 +83,17 @@ export interface InteractionStore {
   // Ticket that its candidate already has, whatever the premises are by now.
   publish(ticket: Ticket, premises: BeliefRef[]): Promise<PublicationResult>
   find(ticketId: Id, personId?: Id): Promise<StoredFinding | null>
-  findByOperation(operationId: Id): Promise<TicketRecord[]>
+  // Those of one judgment stand together, in output order.
+  findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
   list(query: FindingQuery): Promise<FindingPage>
-  // The Tickets that are about any of these exact Beliefs or rest on one as a premise, the oldest first.
-  citing(beliefs: BeliefRef[]): Promise<Id[]>
-  // False if there is no such Ticket.
-  setRead(ticketId: Id, personId: Id, isRead: boolean): Promise<boolean>
+  count(filters: FindingFilters): Promise<FindingCounts>
+  // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
+  // directly, the oldest first.
+  citing(beliefs: BeliefRef[], sourceIds: Id[]): Promise<Id[]>
+  // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
+  tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
+  // Returns those that exist.
+  setRead(ticketIds: Id[], personId: Id, isRead: boolean): Promise<Id[]>
   // Runs `work` in one transaction that locks the Ticket. Null if there is no such Ticket.
   discuss<T>(ticketId: Id, work: (open: OpenTicket) => Promise<T>): Promise<T | null>
 
