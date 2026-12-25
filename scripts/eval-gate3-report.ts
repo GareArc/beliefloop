@@ -74,15 +74,22 @@ function markdownOf(plan: Plan, repetitions: Repetition[]): string {
       return `${verdictOn(state.checks)} · judged ${state.judged ?? "nothing"} · ${state.published.length} Tickets`
     }),
   ])
+  const failures = repetitions.flatMap(({ repetition, group, states }) =>
+    [{ name: "group", checks: group }, ...states].flatMap(({ name, checks }) => checks.filter(({ passed }) => passed === false).map(({ name: check, detail }) => [repetition, name, check, detail])),
+  )
   return `# Gate 3 evaluation, group \`${plan.group}\`
 
 ${plan.isLocked ? "The locked inputs." : "**DEVELOPMENT material. This is no evidence for Gate 3.**"} Commit \`${plan.sha}\`${plan.isClean ? "" : " with uncommitted changes"}. Models file \`${plan.modelsHash}\`.
 
 Settings that differ from the defaults of the product: ${Object.entries(plan.changedSettings).map(([name, { default: standard, used }]) => `\`${name}\` ${standard} → ${used}`).join(", ") || "none"}. Providers use the same model through a profile of their own, so that every state of a repetition gets the same extraction.
 
-Every repetition that was started is listed. ${count(repetitions, ({ invalid }) => Object.keys(invalid).length > 0)} of ${repetitions.length} were aborted, and what they could not finish is invalid: neither passed nor failed. ${count(repetitions, ({ passed }) => passed)} passed every check.
+Every repetition that was started is listed. ${count(repetitions, ({ invalid }) => Object.keys(invalid).length > 0)} of ${repetitions.length} were aborted, and what they could not finish is invalid: neither passed nor failed. Every failure of a valid state is in the table of failed checks. ${count(repetitions, ({ passed }) => passed)} passed every check.
 
 ${table(["State", ...repetitions.map(({ repetition }) => repetition)], [["group", ...repetitions.map(({ group }) => verdictOn(group))], ...overview])}
+
+## Failed checks
+
+${failures.length === 0 ? "None." : table(["Repetition", "State", "Check", "Detail"], failures)}
 
 ${repetitions.map(repetition => sectionOf(repetition, table)).join("\n\n")}
 `
