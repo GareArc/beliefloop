@@ -116,7 +116,7 @@ export function createPostgresTraceStore({ db }: Pick<Database, "db">): TraceSto
           .from(traceEvents)
           .innerJoin(starts, and(eq(starts.runId, traceEvents.runId), eq(starts.name, TraceEventName.RunStarted)))
           .where(isNotNull(traceEvents.decidesOperation))
-          .orderBy(desc(traceEvents.timestamp), desc(traceEvents.decidesOperation)),
+          .orderBy(desc(traceEvents.timestamp), sql`${traceEvents.decidesOperation} collate "C" desc`),
       )
       return rows.map(({ runId, sequence, ...judgment }) => ({ ...judgment, trace: { runId, sequence } }))
     },

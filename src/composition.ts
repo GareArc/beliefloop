@@ -20,9 +20,10 @@ import {
   type TicketReader,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, EVIDENCE_OPERATIONS, ExecutionMode, TOPIC_OPERATIONS } from "../contracts/http"
-import type { TopicNames } from "./application/findings"
-import { createIntakeService } from "./application/intake"
+import { API_OPERATIONS, ExecutionMode, TOPIC_OPERATIONS } from "../contracts/http"
+import { createEvidenceHandlers } from "./application/evidence"
+import { createFindingViews, type TopicNames } from "./application/findings"
+import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
@@ -417,7 +418,16 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         clock,
         session: options.session ?? { mode: ExecutionMode.Live, note: null },
       }),
-      ...notBuilt(EVIDENCE_OPERATIONS),
+      ...createEvidenceHandlers({
+        canonical: core,
+        catalog: stores.catalog,
+        log: stores.log,
+        traces,
+        interaction,
+        findings: createFindingViews({ interaction, topics: topicNames }),
+        topics: async () => ({ items: [], total: 0 }),
+        intake: createIntakeActivity(sources),
+      }),
       ...notBuilt(TOPIC_OPERATIONS),
       ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
