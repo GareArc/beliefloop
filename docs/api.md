@@ -373,6 +373,124 @@ Response:
 
 </details>
 
+### GET /api/me/sessions
+
+Where the member is signed in now: the present session first, then the latest. A simulated member has no session, and the list is empty. Operation `listSessions`.
+
+Query: `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "session-2",
+      "startedAt": "2026-12-20T08:30:00.000Z",
+      "expiresAt": "2026-12-27T08:30:00.000Z",
+      "isCurrent": true
+    },
+    {
+      "id": "session-1",
+      "startedAt": "2026-12-18T08:00:00.000Z",
+      "expiresAt": "2026-12-25T08:00:00.000Z",
+      "isCurrent": false
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
+### DELETE /api/me/sessions/:sessionId
+
+Ends one of the own sessions. Again, it changes nothing and answers the same as long as a recorded sign-in names the session. Anything else is `not_found`, also a session of somebody else. Ending the present one signs out. `unsupported` for a simulated member. Operation `endSession`. Errors: `forbidden`, `not_found`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "ended": "session-1"
+}
+```
+
+</details>
+
+### POST /api/me/sessions/end-others
+
+Ends every own session but the present one, which stays signed in. Again, it changes nothing. `unsupported` for a simulated member. Operation `endOtherSessions`. Errors: `forbidden`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "ended": 1
+}
+```
+
+</details>
+
+### GET /api/me/sign-ins
+
+The recorded sign-ins to the own account, the last first, with those that were refused. One before the record began is missing. Empty for a simulated member. Operation `listSignIns`.
+
+Query: `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "at": "2026-12-20T08:30:00.000Z",
+      "outcome": "applied",
+      "reason": null,
+      "sessionId": "session-2"
+    },
+    {
+      "at": "2026-12-19T17:05:00.000Z",
+      "outcome": "refused",
+      "reason": "account_disabled",
+      "sessionId": null
+    },
+    {
+      "at": "2026-12-18T08:00:00.000Z",
+      "outcome": "applied",
+      "reason": null,
+      "sessionId": "session-1"
+    }
+  ],
+  "total": 3,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
 ## Setup and status
 
 ### GET /api/setup/readiness
@@ -872,12 +990,8 @@ Response:
     },
     {
       "id": "search",
-      "supported": "some",
-      "plannedOperations": [
-        "discover",
-        "suggest",
-        "listRelated"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -1014,15 +1128,8 @@ Response:
     },
     {
       "id": "notifications",
-      "supported": "some",
-      "plannedOperations": [
-        "getPreferences",
-        "updatePreferences",
-        "listSavedFilters",
-        "createSavedFilter",
-        "updateSavedFilter",
-        "deleteSavedFilter"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -7785,7 +7892,7 @@ Response:
 
 ### GET /api/discovery
 
-One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable. Operation `discover`. Errors: `not_implemented`.
+One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable. Operation `discover`.
 
 Query: `q`, `kinds`, `topic`, `status` (open, resolved), `classification` (difference, open_question), `state` (active, retired), `beliefKind` (observed, asserted, inferred), `participant`, `from`, `to`, `sort` (relevance, newest, oldest, title) = relevance, `limit` = 50, `offset` = 0.
 
@@ -8064,7 +8171,7 @@ Response:
 
 ### GET /api/discovery/suggestions
 
-The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one. Operation `suggest`. Errors: `not_implemented`.
+The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only, and it leaves retired Beliefs out, because a suggestion cannot mark them. Cancel the request before the last one. Operation `suggest`.
 
 Query: `q`, `kinds`, `limit` = 8.
 
@@ -8137,7 +8244,7 @@ Response:
 
 ### GET /api/discovery/related/:key
 
-What the records connect directly with one record, by relation. `key` is that of its reference. Operation `listRelated`. Errors: `not_found`, `not_implemented`.
+What the records connect directly with one record, by relation. `key` is that of its reference. Operation `listRelated`. Errors: `not_found`.
 
 Query: `limit` = 10.
 
@@ -8984,7 +9091,7 @@ Response:
 
 ### GET /api/me/preferences
 
-Language and time zone of the member. Null follows the browser, also when that changes. Operation `getPreferences`. Errors: `not_implemented`.
+Language and time zone of the member. Null follows the browser, also when that changes. Operation `getPreferences`.
 
 <details><summary>Example</summary>
 
@@ -9001,7 +9108,7 @@ Response:
 
 ### PATCH /api/me/preferences
 
-Changes the own language or time zone. Null goes back to the browser, and what is left out stays. Operation `updatePreferences`. Errors: `forbidden`, `not_implemented`.
+Changes the own language or time zone. Null goes back to the browser, and what is left out stays. Operation `updatePreferences`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -9026,7 +9133,7 @@ Response:
 
 ### GET /api/me/filters
 
-The own saved filters by name, for one list or for all. Operation `listSavedFilters`. Errors: `not_implemented`.
+The own saved filters by name, for one list or for all. Operation `listSavedFilters`.
 
 Query: `list` (findings, beliefs, judgments, activity, topics, members).
 
@@ -9072,7 +9179,7 @@ Response:
 
 ### POST /api/me/filters
 
-Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. Operation `createSavedFilter`. Errors: `forbidden`, `conflict`, `not_implemented`.
+Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them. Operation `createSavedFilter`. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -9115,7 +9222,7 @@ Response:
 
 ### PATCH /api/me/filters/:filterId
 
-Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list. Operation `updateSavedFilter`. Errors: `forbidden`, `not_found`, `conflict`, `not_implemented`.
+Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list. Operation `updateSavedFilter`. Errors: `forbidden`, `not_found`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -9150,7 +9257,7 @@ Response:
 
 ### DELETE /api/me/filters/:filterId
 
-Deletes one. `not_found` if it is gone already or belongs to somebody else. Operation `deleteSavedFilter`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Deletes one. `not_found` if it is gone already or belongs to somebody else. Operation `deleteSavedFilter`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 

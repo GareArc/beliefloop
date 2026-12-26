@@ -33,6 +33,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import type { RankedRows } from "../../shared/ranked"
 import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import {
   type FindingCounts,
@@ -40,6 +41,7 @@ import {
   FindingOrder,
   type FindingPage,
   type FindingQuery,
+  type FindingSearch,
   type Handoff,
   type HandoffRecord,
   type HandoffState,
@@ -96,6 +98,8 @@ export type Interaction = TicketPublisher &
     findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
     // Newest first unless `order` says otherwise.
     list(filter?: FindingListFilter): Promise<FindingPage>
+    // The first ones for a list that mixes them with other records, and how many there are.
+    search(query: FindingSearch): Promise<RankedRows>
     count(filters?: FindingFilters): Promise<FindingCounts>
     // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
     // directly, the oldest first.
@@ -281,6 +285,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
     findByOperations: operationIds => store.findByOperations(operationIds),
 
     list: async (filter = {}) => store.list(parse<FindingQuery>(QueryInput, filter)),
+    search: query => store.search(query),
     count: async (filter = {}) => store.count(parse<FindingFilters>(FiltersInput, filter)),
     citing: (beliefs, sourceIds = []) => store.citing(beliefs, sourceIds),
     tagged: (tagIds, personId) => store.tagged(tagIds, personId),

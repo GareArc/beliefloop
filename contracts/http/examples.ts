@@ -13,6 +13,7 @@ import { ANALYTICS_EXAMPLES, ANALYTICS_NAMED } from "./analytics-examples"
 import { discoveryExamples } from "./discovery-examples"
 import { assistantExamples } from "./assistant-examples"
 import { INBOXES, NOTIFICATION_EXAMPLES } from "./notifications-examples"
+import { SESSION_EXAMPLES } from "./sessions-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
 import { AUDIT_EXAMPLES } from "./audit-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
@@ -214,6 +215,7 @@ const filters = { delivery: "notify" as const }
 
 export const EXAMPLES: Examples = {
   ...MEMBER_EXAMPLES,
+  ...SESSION_EXAMPLES,
   ...SETUP_EXAMPLES,
   ...SETTINGS_EXAMPLES,
   ...AUDIT_EXAMPLES,

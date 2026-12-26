@@ -32,6 +32,7 @@ import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
 import { createFixtureModels } from "./fixture-models"
 import { createFixtureNotifications } from "./fixture-notifications"
+import { createFixtureSessions } from "./fixture-sessions"
 import { createFixtureOrganization } from "./fixture-organization"
 import { createFixtureRuntime } from "./fixture-runtime"
 import { fixtureHandlers } from "./fixtures"
@@ -663,6 +664,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     ...createFixtureRuntime(now),
     ...organization.handlers,
     ...createFixtureNotifications(now),
+    ...createFixtureSessions(),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),
     ...Object.fromEntries(settling),
   })

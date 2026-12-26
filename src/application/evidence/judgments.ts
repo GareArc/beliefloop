@@ -32,6 +32,7 @@ import {
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import { breakDownUsage, evidenceUses, type JudgmentEntry, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../../modules/trace"
+import { matcherOf } from "../matching"
 import { type BeliefViews, refOf } from "./beliefs"
 
 // What everybody may know of one recorded judgment: the record without its withheld questions, and the Ticket of each
@@ -68,6 +69,8 @@ function publicPart(entry: JudgmentEntry, { operationId, results }: JudgmentReco
   return { entry, record: { operationId, results: shown }, tickets: published.map(({ ticket }) => ticket), ticketOf }
 }
 
+export type SearchableJudgment = { judgment: PublicJudgment; title: string; texts: string[] }
+
 export type JudgmentViews = {
   count(): Promise<number>
   latest(limit: number): Promise<PublicJudgment[]>
@@ -76,6 +79,8 @@ export type JudgmentViews = {
   // The Beliefs that each of them created, in output order.
   createdBy(judgments: PublicJudgment[]): Promise<Map<Id, Belief[]>>
   summaries(judgments: PublicJudgment[]): Promise<JudgmentSummary[]>
+  // Every one with the words by which it can be found, the last recorded first. The title is that of its summary.
+  searchable(): Promise<SearchableJudgment[]>
   // Every word occurs in the claims of the Seeds, in the inferences, in the shown reasons or in the published questions.
   search(text: string, limit: number): Promise<{ items: JudgmentSummary[]; total: number }>
   handlers: Pick<Handlers<typeof EVIDENCE_OPERATIONS>, "listJudgments" | "getJudgment">
@@ -162,6 +167,23 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
     })
   }
 
+  async function searchable(): Promise<SearchableJudgment[]> {
+    const judgments = await all()
+    const claims = await claimsOf(judgments.flatMap(({ record }) => record.results.map(({ seed }) => seed)))
+    return judgments.map(judgment => {
+      const { entry, record, tickets } = judgment
+      const texts = [
+        ...record.results.flatMap(result => [
+          claims.get(beliefKey(result.seed)) ?? "",
+          result.status === SeedStatus.Unresolved ? result.reason : (result.basis?.reason ?? ""),
+          ...result.outputs.flatMap(output => (output.type === OutputType.Inferred ? [output.draft.claim, output.draft.basis.reason] : [])),
+        ]),
+        ...tickets.flatMap(({ question, reason }) => [question, reason]),
+      ]
+      return { judgment, title: claims.get(beliefKey(record.results[0]!.seed)) ?? entry.operationId, texts }
+    })
+  }
+
   async function resultsOf(judgment: PublicJudgment): Promise<JudgmentDetail["results"]> {
     const { entry, record, ticketOf } = judgment
     // The inferences of a judgment are the changes of its commit, in the same order.
@@ -225,22 +247,12 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
     createdBy,
     summaries,
 
+    searchable,
+
     async search(text, limit) {
-      const judgments = await all()
-      const claims = await claimsOf(judgments.flatMap(({ record }) => record.results.map(({ seed }) => seed)))
-      const words = text.toLowerCase().split(/\s+/).filter(word => word !== "")
-      const found = judgments.filter(({ record, tickets }) => {
-        const searched = [
-          ...record.results.flatMap(result => [
-            claims.get(beliefKey(result.seed)) ?? "",
-            result.status === SeedStatus.Unresolved ? result.reason : (result.basis?.reason ?? ""),
-            ...result.outputs.flatMap(output => (output.type === OutputType.Inferred ? [output.draft.claim, output.draft.basis.reason] : [])),
-          ]),
-          ...tickets.flatMap(({ question, reason }) => [question, reason]),
-        ].join(" ").toLowerCase()
-        return words.every(word => searched.includes(word))
-      })
-      return { items: await summaries(found.slice(0, limit)), total: found.length }
+      const matches = matcherOf(text)
+      const found = (await searchable()).filter(({ texts }) => matches(...texts))
+      return { items: await summaries(found.slice(0, limit).map(({ judgment }) => judgment)), total: found.length }
     },
 
     handlers: {

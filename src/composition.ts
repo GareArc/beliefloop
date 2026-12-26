@@ -5,6 +5,7 @@ import { defineWorkspace } from "./application/organization"
 import { createAdministration } from "./composition/administration"
 import { createAssistance } from "./composition/assistance"
 import { createCognition, defaultServices } from "./composition/cognition"
+import { createDiscovery } from "./composition/discovery"
 import { authReadiness, identify } from "./composition/identity"
 import { connectInvestigations } from "./composition/investigations"
 import { createKnowledge } from "./composition/knowledge"
@@ -12,6 +13,7 @@ import { createMeasurement } from "./composition/measurement"
 import { createNotificationService } from "./composition/notifications"
 import { createOperations } from "./composition/operations"
 import type { Application, CompositionOptions, Platform } from "./composition/options"
+import { createPersonalPart } from "./composition/personal"
 import { type Assets, createPlatform } from "./composition/platform"
 import { createApi } from "./http/api"
 import { probeDatabase } from "./infrastructure/postgres/database"
@@ -63,6 +65,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     {
       ...createKnowledge({ ...foundation, ...cognition, people, authentication: identity.authentication, welcome: operations.welcome, workspace, session: options.session }),
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
+      ...createDiscovery({ ...foundation, ...cognition, people }),
+      ...createPersonalPart({ ...foundation, ...identified }),
       ...createMeasurement(foundation),
       ...assistance.handlers,
       ...operations.handlers,

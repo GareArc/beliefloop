@@ -15,9 +15,11 @@ import {
   type Timestamp,
 } from "../../../contracts"
 import { type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
+import { wordsOf } from "../../shared/ranked"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
+import { contains, rankedSearch } from "./ranked-search"
 import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
 import type { Queries } from "./transaction"
 
@@ -68,7 +70,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       proposer && eq(tickets.proposerKind, proposer),
       admission && exists(admittedAs(admission)),
       unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
-      ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
+      ...wordsOf(text).map(word => or(contains(sql`${tickets.question}`, word), contains(sql`${tickets.reason}`, word))),
       anyOf && carriesOneOf(anyOf),
       noneOf && not(carriesOneOf(noneOf)),
       participant ? or(exists(turnsWith(participant)), exists(resolutionBy(participant))) : undefined,
@@ -145,6 +147,13 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .offset(offset)
         return { findings: rows.map(toFinding), total: await queries.$count(tickets, matches) }
       }),
+
+    search: ({ text, exact, isTyped, order, limit, ...filters }) =>
+      rankedSearch(
+        { transaction },
+        { from: sql`${tickets}`, filters: matching(filters), id: sql`${tickets.id}`, at: sql`${tickets.publishedAt}`, title: sql`${tickets.question}`, texts: [sql`${tickets.reason}`] },
+        { text, exact, isTyped, order, limit },
+      ),
 
     async handoffs({ state, limit, now }) {
       const { admission, claim, claimableAt, lastFailure, attempts, snapshot } = ticketResolutions
@@ -373,14 +382,8 @@ const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::json
 
 const isFailedAdmission = sql`${ticketResolutions.admission} ->> 'status' in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`
 
-const wordsOf = (text: string): string[] => text.split(/\s+/).filter(word => word !== "")
-
 const carriesOneOf = (tagIds: Id[]): SQL =>
   sql`exists (select from jsonb_array_elements(${tickets.tags}) as tag where ${asJson(tagIds)} @> tag)`
-
-// Not LIKE, so that no character of the text is a wildcard.
-const contains = (column: typeof tickets.question | typeof tickets.reason, text: string): SQL =>
-  sql`strpos(lower(${column}), lower(${text}::text)) > 0`
 
 const toRecord = (ticket: TicketRow, resolution: ResolutionRow | null): TicketRecord => ({
   ticket: toTicket(ticket),

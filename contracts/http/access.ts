@@ -28,8 +28,9 @@ export const Access = { Member: "member", Admin: "admin" } as const
 export type Access = ValueOf<typeof Access>
 
 // The signed-in member behind one request, as the server knows them at that moment. `expiresAt` is when the session ends,
-// or null for a simulated identity.
-export const Principal = z.strictObject({ memberId: Id, role: z.enum(MemberRole), expiresAt: Timestamp.nullable() })
+// or null for a simulated identity. `sessionId` is the public name of that session, which opens nothing, and a simulated
+// identity has none. No answer holds a principal.
+export const Principal = z.strictObject({ memberId: Id, role: z.enum(MemberRole), expiresAt: Timestamp.nullable(), sessionId: Id.optional() })
 export type Principal = z.infer<typeof Principal>
 
 export const isAllowed = ({ role }: Pick<Principal, "role">, access: Access): boolean => access === Access.Member || role === MemberRole.Admin

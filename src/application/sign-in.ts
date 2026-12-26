@@ -181,7 +181,7 @@ export function createSignIn(ports: SignInPorts): IdentityService {
       if (session) await sessions.end(token!)
       throw unauthenticated()
     }
-    return { memberId: account.id, role: account.role, expiresAt: session!.expiresAt }
+    return { memberId: account.id, role: account.role, expiresAt: session!.expiresAt, sessionId: session!.publicId }
   }
 
   async function state() {

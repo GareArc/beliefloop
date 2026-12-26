@@ -1342,6 +1342,374 @@
         }
       }
     },
+    "/api/me/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Where the member is signed in now: the present session first, then the latest. A simulated member has no session, and the list is empty",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "session-2",
+                      "startedAt": "2026-12-20T08:30:00.000Z",
+                      "expiresAt": "2026-12-27T08:30:00.000Z",
+                      "isCurrent": true
+                    },
+                    {
+                      "id": "session-1",
+                      "startedAt": "2026-12-18T08:00:00.000Z",
+                      "expiresAt": "2026-12-25T08:00:00.000Z",
+                      "isCurrent": false
+                    }
+                  ],
+                  "total": 2,
+                  "limit": 50,
+                  "offset": 0
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemberSession"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "endSession",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Ends one of the own sessions. Again, it changes nothing and answers the same as long as a recorded sign-in names the session. Anything else is `not_found`, also a session of somebody else. Ending the present one signs out. `unsupported` for a simulated member",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true,
+            "example": "session-1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ended": "session-1"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ended": {
+                      "$ref": "#/components/schemas/Id"
+                    }
+                  },
+                  "required": [
+                    "ended"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/sessions/end-others": {
+      "post": {
+        "operationId": "endOtherSessions",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Ends every own session but the present one, which stays signed in. Again, it changes nothing. `unsupported` for a simulated member",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ended": 1
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ended": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many this request ended"
+                    }
+                  },
+                  "required": [
+                    "ended"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/sign-ins": {
+      "get": {
+        "operationId": "listSignIns",
+        "tags": [
+          "Members"
+        ],
+        "summary": "The recorded sign-ins to the own account, the last first, with those that were refused. One before the record began is missing. Empty for a simulated member",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "at": "2026-12-20T08:30:00.000Z",
+                      "outcome": "applied",
+                      "reason": null,
+                      "sessionId": "session-2"
+                    },
+                    {
+                      "at": "2026-12-19T17:05:00.000Z",
+                      "outcome": "refused",
+                      "reason": "account_disabled",
+                      "sessionId": null
+                    },
+                    {
+                      "at": "2026-12-18T08:00:00.000Z",
+                      "outcome": "applied",
+                      "reason": null,
+                      "sessionId": "session-1"
+                    }
+                  ],
+                  "total": 3,
+                  "limit": 50,
+                  "offset": 0
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SignInRecord"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/setup/readiness": {
       "get": {
         "operationId": "getReadiness",
@@ -2007,12 +2375,8 @@
                     },
                     {
                       "id": "search",
-                      "supported": "some",
-                      "plannedOperations": [
-                        "discover",
-                        "suggest",
-                        "listRelated"
-                      ],
+                      "supported": "all",
+                      "plannedOperations": [],
                       "permitted": "all",
                       "configured": true,
                       "state": "idle",
@@ -2149,15 +2513,8 @@
                     },
                     {
                       "id": "notifications",
-                      "supported": "some",
-                      "plannedOperations": [
-                        "getPreferences",
-                        "updatePreferences",
-                        "listSavedFilters",
-                        "createSavedFilter",
-                        "updateSavedFilter",
-                        "deleteSavedFilter"
-                      ],
+                      "supported": "all",
+                      "plannedOperations": [],
                       "permitted": "all",
                       "configured": true,
                       "state": "idle",
@@ -17674,9 +18031,8 @@
           "Discovery"
         ],
         "summary": "One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -17789,7 +18145,7 @@
             "name": "sort",
             "schema": {
               "default": "relevance",
-              "description": "`relevance` is `newest` if there is no `q`",
+              "description": "`relevance`: the record whose ID is `q`, then those with every word in the title, then those with a word elsewhere in the text, then those near in meaning, and the newest first among equals. It is `newest` if there is no `q`. What has no time comes last",
               "type": "string",
               "enum": [
                 "relevance",
@@ -17798,7 +18154,7 @@
                 "title"
               ]
             },
-            "description": "`relevance` is `newest` if there is no `q`"
+            "description": "`relevance`: the record whose ID is `q`, then those with every word in the title, then those with a word elsewhere in the text, then those near in meaning, and the newest first among equals. It is `newest` if there is no `q`. What has no time comes last"
           },
           {
             "in": "query",
@@ -17862,7 +18218,7 @@
                         "topic",
                         "member"
                       ],
-                      "description": "How many hits each kind has, whatever `kinds` asks for. Null if the kind could not be searched. That is not 0",
+                      "description": "How many hits each kind has, whatever `kinds` asks for, so also of a kind that `coverage` calls `not_asked`. Null if the kind could not be searched. That is not 0. `total` counts the kinds that were asked for",
                       "properties": {
                         "ticket": {
                           "anyOf": [
@@ -18904,9 +19260,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -18919,10 +19272,9 @@
         "tags": [
           "Discovery"
         ],
-        "summary": "The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "summary": "The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only, and it leaves retired Beliefs out, because a suggestion cannot mark them. Cancel the request before the last one",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -19057,9 +19409,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19073,9 +19422,8 @@
           "Discovery"
         ],
         "summary": "What the records connect directly with one record, by relation. `key` is that of its reference",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19383,9 +19731,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
@@ -21041,9 +21386,8 @@
           "Notifications"
         ],
         "summary": "Language and time zone of the member. Null follows the browser, also when that changes",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "responses": {
           "200": {
@@ -21069,9 +21413,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -21083,9 +21424,8 @@
           "Notifications"
         ],
         "summary": "Changes the own language or time zone. Null goes back to the browser, and what is left out stays",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -21158,9 +21498,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -21174,9 +21511,8 @@
           "Notifications"
         ],
         "summary": "The own saved filters by name, for one list or for all",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -21257,9 +21593,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -21270,10 +21603,9 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "summary": "Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -21353,9 +21685,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -21369,9 +21698,8 @@
           "Notifications"
         ],
         "summary": "Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -21452,9 +21780,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -21466,9 +21791,8 @@
           "Notifications"
         ],
         "summary": "Deletes one. `not_found` if it is gone already or belongs to somebody else",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -21530,9 +21854,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
@@ -27884,6 +28205,89 @@
           "displayName",
           "firstSignedInAt",
           "lastSignedInAt"
+        ],
+        "additionalProperties": false
+      },
+      "MemberSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Names the session. It is no credential",
+            "$ref": "#/components/schemas/Id"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "expiresAt": {
+            "description": "Fixed at the sign-in. Using a session does not prolong it",
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "description": "The one that this request came with"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt",
+          "expiresAt",
+          "isCurrent"
+        ],
+        "additionalProperties": false
+      },
+      "SignInRecord": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "refused"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cancelled",
+                  "expired",
+                  "domain_not_allowed",
+                  "email_not_verified",
+                  "account_disabled",
+                  "wrong_account",
+                  "settings_changed",
+                  "setup_required",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused. Null if it worked"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "description": "Names the session. It is no credential",
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session that it started, which can have ended since. Null if none is recorded"
+          }
+        },
+        "required": [
+          "at",
+          "outcome",
+          "reason",
+          "sessionId"
         ],
         "additionalProperties": false
       },
@@ -35750,7 +36154,7 @@
                 "type": "null"
               }
             ],
-            "description": "A part of the recorded text that shows why it was found, as it stands there. Null if the title shows it"
+            "description": "A part of the recorded text that shows why it was found, as it stands there, or its ID if `q` names that. Null if the title shows it, and for a hit by `meaning`"
           },
           "matched": {
             "type": "string",
@@ -35770,7 +36174,7 @@
                 "type": "null"
               }
             ],
-            "description": "When it was published, recorded, captured or added. Null for a Topic"
+            "description": "When it was published, recorded, captured or added. Null for a Topic and a member"
           },
           "status": {
             "anyOf": [
@@ -36140,7 +36544,7 @@
                 "meaning"
               ]
             },
-            "description": "How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning`"
+            "description": "How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning`, and it adds at most the ten nearest ones, which come after every hit by words. `words` searches the title and: the reason of a Ticket, the subject, aspect and scope of a Belief, the version and the text of a capture, the newest version of a document, the claims, reasons and published questions of a judgment, the description of a Topic, the title and address of a member"
           },
           "reason": {
             "anyOf": [
@@ -36195,7 +36599,7 @@
                     "same_topic",
                     "takes_part"
                   ],
-                  "description": "Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief or a Ticket. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member."
+                  "description": "Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief, a Ticket or a judgment. A document is cited where any version of it is. The questions of a judgment are in `getJudgment`. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member."
                 },
                 "entities": {
                   "minItems": 1,

@@ -52,6 +52,10 @@ function memorySessions(accountOf: (id: string) => Promise<Account | null>): Ses
     },
     // Of the composition, see tests/integration/sign-in.test.ts.
     removeOutside: async () => 0,
+    // What a member does with the own sessions is in tests/integration/own-sessions.test.ts.
+    listOf: async () => ({ items: [], total: 0 }),
+    removeOf: async () => false,
+    removeOthers: async () => [],
   }
 }
 
@@ -144,7 +148,7 @@ describe("signing in", () => {
 
     expect(app.accounts).toMatchObject([{ email: "mira@example.com", googleName: "Mira Novak", avatarUrl: "https://images.example.com/mira.png", role: "admin" }])
     const expiresAt = new Date(app.clock.now().getTime() + SESSION_LIFETIME_MS).toISOString()
-    expect(await app.whoIs(client)).toEqual({ memberId: "member-1", role: "admin", expiresAt })
+    expect(await app.whoIs(client)).toEqual({ memberId: "member-1", role: "admin", expiresAt, sessionId: expect.any(String) })
     expect([...client.cookies.keys()]).toEqual([SESSION_COOKIE])
     expect(app.logged).toEqual([{ event: "sign_in_completed", memberId: "member-1" }])
   })

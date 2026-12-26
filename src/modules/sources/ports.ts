@@ -7,6 +7,7 @@ import {
   type Timestamp,
   type ValueOf,
 } from "../../../contracts"
+import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // The only branch that is collected.
 export const COLLECTED_BRANCH = "main"
@@ -314,6 +315,8 @@ export interface IntakeStore {
   addVersion(name: string, content: DocumentContent, now: Date): Promise<AddedVersion | null>
   setGuidance(name: string, guidance: boolean): Promise<boolean>
   documents(name?: string): Promise<Document[]>
+  searchDocuments(query: DocumentSearch): Promise<RankedRows>
+  linesOf(documents: string[], words: string[]): Promise<Map<string, string>>
   versionText(key: VersionKey): Promise<string | null>
   // Admitted versions of present guidance documents that nobody acknowledged, the oldest first.
   unmaintained(): Promise<(VersionKey & { operationId: Id })[]>
@@ -321,6 +324,10 @@ export interface IntakeStore {
   // there is no such admitted version or it was acknowledged before.
   acknowledge(key: VersionKey, now: Date): Promise<boolean>
 }
+
+// For a list that mixes documents with other records. The title is the name, and the newest version is searched too. The
+// time is when the document was added.
+export type DocumentSearch = RankedQuery & { from?: Timestamp; to?: Timestamp }
 
 // The published findings whose evidence cites any of these Beliefs, as Ticket IDs. M6 answers this.
 export interface FindingLookup {

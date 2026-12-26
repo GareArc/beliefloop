@@ -246,6 +246,74 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the member is signed in now: the present session first, then the latest. A simulated member has no session, and the list is empty */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends one of the own sessions. Again, it changes nothing and answers the same as long as a recorded sign-in names the session. Anything else is `not_found`, also a session of somebody else. Ending the present one signs out. `unsupported` for a simulated member */
+        delete: operations["endSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sessions/end-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends every own session but the present one, which stays signed in. Again, it changes nothing. `unsupported` for a simulated member */
+        post: operations["endOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The recorded sign-ins to the own account, the last first, with those that were refused. One before the record began is missing. Empty for a simulated member */
+        get: operations["listSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/readiness": {
         parameters: {
             query?: never;
@@ -1388,10 +1456,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable */
         get: operations["discover"];
         put?: never;
         post?: never;
@@ -1408,10 +1473,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only, and it leaves retired Beliefs out, because a suggestion cannot mark them. Cancel the request before the last one */
         get: operations["suggest"];
         put?: never;
         post?: never;
@@ -1428,10 +1490,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * What the records connect directly with one record, by relation. `key` is that of its reference
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What the records connect directly with one record, by relation. `key` is that of its reference */
         get: operations["listRelated"];
         put?: never;
         post?: never;
@@ -1638,20 +1697,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Language and time zone of the member. Null follows the browser, also when that changes
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Language and time zone of the member. Null follows the browser, also when that changes */
         get: operations["getPreferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Changes the own language or time zone. Null goes back to the browser, and what is left out stays
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Changes the own language or time zone. Null goes back to the browser, and what is left out stays */
         patch: operations["updatePreferences"];
         trace?: never;
     };
@@ -1662,16 +1715,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own saved filters by name, for one list or for all
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own saved filters by name, for one list or for all */
         get: operations["listSavedFilters"];
         put?: never;
-        /**
-         * Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them */
         post: operations["createSavedFilter"];
         delete?: never;
         options?: never;
@@ -1689,17 +1736,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /**
-         * Deletes one. `not_found` if it is gone already or belongs to somebody else
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Deletes one. `not_found` if it is gone already or belongs to somebody else */
         delete: operations["deleteSavedFilter"];
         options?: never;
         head?: never;
-        /**
-         * Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list */
         patch: operations["updateSavedFilter"];
         trace?: never;
     };
@@ -2480,6 +2521,24 @@ export interface components {
             displayName: components["schemas"]["Text"] | null;
             firstSignedInAt: components["schemas"]["Timestamp"] | null;
             lastSignedInAt: components["schemas"]["Timestamp"] | null;
+        };
+        MemberSession: {
+            /** @description Names the session. It is no credential */
+            id: components["schemas"]["Id"];
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Fixed at the sign-in. Using a session does not prolong it */
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description The one that this request came with */
+            isCurrent: boolean;
+        };
+        SignInRecord: {
+            at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            outcome: "applied" | "refused";
+            /** @description Why it was refused. Null if it worked */
+            reason: ("cancelled" | "expired" | "domain_not_allowed" | "email_not_verified" | "account_disabled" | "wrong_account" | "settings_changed" | "setup_required" | "failed") | null;
+            /** @description The session that it started, which can have ended since. Null if none is recorded */
+            sessionId: components["schemas"]["Id"] | null;
         };
         Readiness: {
             /** @description Whether every required prerequisite is done. It says nothing about the quality of the knowledge, and whether an Admin completed the setup is in `stages.activation` */
@@ -4181,14 +4240,14 @@ export interface components {
         };
         DiscoveryHit: {
             entity: components["schemas"]["EntityLink"];
-            /** @description A part of the recorded text that shows why it was found, as it stands there. Null if the title shows it */
+            /** @description A part of the recorded text that shows why it was found, as it stands there, or its ID if `q` names that. Null if the title shows it, and for a hit by `meaning` */
             excerpt: components["schemas"]["Text"] | null;
             /**
              * @description `filter`: nothing was searched for, and the filters let it through
              * @enum {string}
              */
             matched: "words" | "meaning" | "filter";
-            /** @description When it was published, recorded, captured or added. Null for a Topic */
+            /** @description When it was published, recorded, captured or added. Null for a Topic and a member */
             at: components["schemas"]["Timestamp"] | null;
             /** @description Of a Ticket or a Belief. A retired Belief is found too, and this marks it. Null for every other kind */
             status: ("open" | "resolved" | "active" | "retired") | null;
@@ -4270,7 +4329,7 @@ export interface components {
              * @enum {string}
              */
             state: "complete" | "degraded" | "not_searched";
-            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning` */
+            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning`, and it adds at most the ten nearest ones, which come after every hit by words. `words` searches the title and: the reason of a Ticket, the subject, aspect and scope of a Belief, the version and the text of a capture, the newest version of a document, the claims, reasons and published questions of a judgment, the description of a Topic, the title and address of a member */
             methods: ("words" | "meaning")[];
             /** @description Why it is not complete, or null. `not_asked`: `kinds` leaves it out. `filter_excludes`: a filter only lets other kinds through. `meaning_unavailable`: the index for meaning is out of reach or not part of this server. `index_behind`: the index has not read the last records yet. `unavailable`: the records could not be read */
             reason: ("not_asked" | "filter_excludes" | "meaning_unavailable" | "index_behind" | "unavailable") | null;
@@ -4281,7 +4340,7 @@ export interface components {
             /** @description Only relations that a record shows, and only those that there are. Nothing is guessed from similar words */
             groups: {
                 /**
-                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief or a Ticket. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
+                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief, a Ticket or a judgment. A document is cited where any version of it is. The questions of a judgment are in `getJudgment`. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
                  * @enum {string}
                  */
                 relation: "cites" | "cited_by" | "replaces" | "replaced_by" | "asked_by" | "answered_with" | "version_of" | "has_topic" | "same_topic" | "takes_part";
@@ -5101,6 +5160,8 @@ export type Group = components['schemas']['Group'];
 export type MemberRow = components['schemas']['MemberRow'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type Profile = components['schemas']['Profile'];
+export type MemberSession = components['schemas']['MemberSession'];
+export type SignInRecord = components['schemas']['SignInRecord'];
 export type Readiness = components['schemas']['Readiness'];
 export type ReadinessAction = components['schemas']['ReadinessAction'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
@@ -5975,6 +6036,199 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    listSessions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "session-2",
+                     *           "startedAt": "2026-12-20T08:30:00.000Z",
+                     *           "expiresAt": "2026-12-27T08:30:00.000Z",
+                     *           "isCurrent": true
+                     *         },
+                     *         {
+                     *           "id": "session-1",
+                     *           "startedAt": "2026-12-18T08:00:00.000Z",
+                     *           "expiresAt": "2026-12-25T08:00:00.000Z",
+                     *           "isCurrent": false
+                     *         }
+                     *       ],
+                     *       "total": 2,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["MemberSession"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example session-1 */
+                sessionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ended": "session-1"
+                     *     }
+                     */
+                    "application/json": {
+                        ended: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    endOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ended": 1
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description How many this request ended */
+                        ended: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSignIns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "at": "2026-12-20T08:30:00.000Z",
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "sessionId": "session-2"
+                     *         },
+                     *         {
+                     *           "at": "2026-12-19T17:05:00.000Z",
+                     *           "outcome": "refused",
+                     *           "reason": "account_disabled",
+                     *           "sessionId": null
+                     *         },
+                     *         {
+                     *           "at": "2026-12-18T08:00:00.000Z",
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "sessionId": "session-1"
+                     *         }
+                     *       ],
+                     *       "total": 3,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["SignInRecord"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     getReadiness: {
         parameters: {
             query?: never;
@@ -6558,12 +6812,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "search",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "discover",
-                     *             "suggest",
-                     *             "listRelated"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -6700,15 +6950,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "notifications",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "getPreferences",
-                     *             "updatePreferences",
-                     *             "listSavedFilters",
-                     *             "createSavedFilter",
-                     *             "updateSavedFilter",
-                     *             "deleteSavedFilter"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -12963,7 +13206,7 @@ export interface operations {
                 from?: components["schemas"]["Timestamp"];
                 /** @description What has a time before it */
                 to?: components["schemas"]["Timestamp"];
-                /** @description `relevance` is `newest` if there is no `q` */
+                /** @description `relevance`: the record whose ID is `q`, then those with every word in the title, then those with a word elsewhere in the text, then those near in meaning, and the newest first among equals. It is `newest` if there is no `q`. What has no time comes last */
                 sort?: "relevance" | "newest" | "oldest" | "title";
                 limit?: number;
                 offset?: number;
@@ -12985,7 +13228,7 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
-                        /** @description How many hits each kind has, whatever `kinds` asks for. Null if the kind could not be searched. That is not 0 */
+                        /** @description How many hits each kind has, whatever `kinds` asks for, so also of a kind that `coverage` calls `not_asked`. Null if the kind could not be searched. That is not 0. `total` counts the kinds that were asked for */
                         counts: {
                             ticket: number | null;
                             belief: number | null;
@@ -13010,7 +13253,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13044,7 +13286,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13079,7 +13320,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13850,7 +14090,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13896,7 +14135,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13958,7 +14196,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -14022,7 +14259,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             409: components["responses"]["Error_conflict"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -14064,7 +14300,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -14124,7 +14359,6 @@ export interface operations {
             404: components["responses"]["Error_not_found"];
             409: components["responses"]["Error_conflict"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

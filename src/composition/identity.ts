@@ -12,20 +12,20 @@ import { createActivate, createChangeStore } from "../infrastructure/postgres/si
 import { createSeal, createSessionTokens, createSetupTokens } from "../infrastructure/secrets"
 import type { Interaction } from "../modules/interaction"
 import { createGroups, createMembers, type Groups, type MemberPolicy, type Members } from "../modules/members"
-import { createSessions } from "../modules/sessions"
+import { createSessions, type Sessions } from "../modules/sessions"
 import { createSignInChanges, defineSignInSettings, policyOf } from "../modules/sign-in"
 import { systemClock, within } from "../shared/clock"
 import type { IdentityOption, Readiness } from "./options"
 import type { Foundation } from "./platform"
 
-// The accounts are null with a simulated identity, whose members come from workspace.yaml.
-export type Identified = { identity: IdentityService; people: People; members: Members | null; groups: Groups | null; signIn: SignInSettingsPorts | null }
+// The accounts and their sessions are null with a simulated identity, whose members come from workspace.yaml.
+export type Identified = { identity: IdentityService; people: People; members: Members | null; groups: Groups | null; sessions: Sessions | null; signIn: SignInSettingsPorts | null }
 
 export type IdentityParts = Pick<Foundation, "clock" | "log" | "database" | "directory" | "vault" | "audit"> & { settings: Foundation["settingsService"]; interaction: Pick<Interaction, "participants"> }
 
 // Who is a member and how they sign in. There is no fallback from one kind to another.
 export async function identify({ clock, log, database, directory, vault, audit, settings, interaction }: IdentityParts, option: IdentityOption): Promise<Identified> {
-  const preset = { people: presetPeople(directory), members: null, groups: null, signIn: null }
+  const preset = { people: presetPeople(directory), members: null, groups: null, sessions: null, signIn: null }
   if (option.kind === "simulated") return { ...preset, identity: simulatedIdentity(preset.people) }
   if (option.kind === "unconfigured") return { ...preset, identity: unconfiguredIdentity(option.problems) }
   // Accounts (#86).
@@ -45,17 +45,18 @@ export async function identify({ clock, log, database, directory, vault, audit, 
 
   const adminProblem = (assumed: MemberPolicy) => membersOf(async () => assumed).adminProblem()
   const problems = [...(await takeOverEnvironment({ settings: signInSettings, legacy: auth.legacy, canStore: vault !== null, adminProblem, log })), ...auth.problems]
-  if (!auth.config || problems.length > 0) return { identity: unconfiguredIdentity(problems), people, members, groups, signIn: null }
+  if (!auth.config || problems.length > 0) return { identity: unconfiguredIdentity(problems), people, members, groups, sessions: null, signIn: null }
 
   // Sign-in with Google (#85), its first setup and its replacement (#94).
   const { publicOrigin, sessionSecret } = auth.config
   const callbackUrl = publicOrigin + CALLBACK_PATH
   const provider = createGoogleIdentityProvider({ issuer, redirectUri: callbackUrl })
   const changes = vault && createSignInChanges({ store: createChangeStore(database), tokens: createSetupTokens(sessionSecret), vault, clock, audit })
+  const sessions = createSessions({ store: sessionStore, tokens: createSessionTokens(sessionSecret), clock })
   const identity = createSignIn({
     provider,
     members,
-    sessions: createSessions({ store: sessionStore, tokens: createSessionTokens(sessionSecret), clock }),
+    sessions,
     settings: signInSettings,
     changes,
     activate: createActivate(database, policy),
@@ -65,7 +66,7 @@ export async function identify({ clock, log, database, directory, vault, audit, 
     log,
     publicOrigin,
   })
-  return { identity, people, members, groups, signIn: { settings: signInSettings, changes, provider, clock, callbackUrl } }
+  return { identity, people, members, groups, sessions, signIn: { settings: signInSettings, changes, provider, clock, callbackUrl } }
 }
 
 const AUTH_PROBE_MS = 2_000

@@ -15,6 +15,7 @@ import type {
   Timestamp,
   ValueOf,
 } from "../../../contracts"
+import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // By the time of publication, or the last resolved first and the open ones at the end.
 export const FindingOrder = { Newest: "newest", Oldest: "oldest", LastResolved: "last_resolved" } as const
@@ -44,6 +45,8 @@ export type FindingFilters = {
   from?: Timestamp
   to?: Timestamp
 }
+// For a list that mixes Tickets with other records. The title of a Ticket is its question, and the reason is searched too.
+export type FindingSearch = RankedQuery & Omit<FindingFilters, "text">
 export type FindingQuery = FindingFilters & { order: FindingOrder; limit: number; offset: number }
 
 // `isRead` is null if the query named no person. `comments` counts the turns of the discussion.
@@ -98,6 +101,7 @@ export interface InteractionStore {
   // Those of one judgment stand together, in output order.
   findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
   list(query: FindingQuery): Promise<FindingPage>
+  search(query: FindingSearch): Promise<RankedRows>
   count(filters: FindingFilters): Promise<FindingCounts>
   // The last resolved first.
   handoffs(query: HandoffQuery): Promise<HandoffRecord[]>
