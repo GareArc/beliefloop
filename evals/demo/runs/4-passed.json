@@ -1,0 +1,532 @@
+{
+  "revision": "f840efedcaf93cfa76c103939effcef5be219c54",
+  "startedAt": "2026-12-25T12:58:27.354Z",
+  "seconds": 699,
+  "mode": "live",
+  "modeNote": "Development demo with real models. The documents, the people and GitHub are invented. A question waits 45 seconds for its review instead of 10 minutes.",
+  "failed": 0,
+  "checks": [
+    {
+      "journey": "bootstrap",
+      "name": "the session says that this is a live development demo",
+      "result": "passed",
+      "detail": {
+        "mode": "live",
+        "modeNote": "Development demo with real models. The documents, the people and GitHub are invented. A question waits 45 seconds for its review instead of 10 minutes."
+      }
+    },
+    {
+      "journey": "bootstrap",
+      "name": "the preview shows the exact text and writes nothing",
+      "result": "passed"
+    },
+    {
+      "journey": "bootstrap",
+      "name": "the same document again adds no version",
+      "result": "passed"
+    },
+    {
+      "journey": "bootstrap",
+      "name": "the document was admitted with Beliefs",
+      "result": "passed",
+      "detail": {
+        "state": "admitted",
+        "attempts": 1,
+        "failure": null,
+        "settledAt": "2026-12-25T12:58:34.435Z",
+        "canRetry": false
+      }
+    },
+    {
+      "journey": "bootstrap",
+      "name": "its stored text is the exact text",
+      "result": "passed"
+    },
+    {
+      "journey": "bootstrap",
+      "name": "each Belief of the document opens at its lines",
+      "result": "passed",
+      "detail": {
+        "fragments": 3
+      }
+    },
+    {
+      "journey": "bootstrap",
+      "name": "access to the repository was checked",
+      "result": "passed",
+      "detail": {
+        "status": "authorized",
+        "checkedAt": "2026-12-25T12:58:36.173Z"
+      }
+    },
+    {
+      "journey": "bootstrap",
+      "name": "the merged pull request was admitted at its revision",
+      "result": "passed",
+      "detail": {
+        "repository": "example/harbor",
+        "number": 41,
+        "title": "Raise the attachment limit of the web editor",
+        "url": "https://github.com/example/harbor/pull/41",
+        "headRevision": "a41f",
+        "mergedAt": "2026-03-02T09:00:00.000Z",
+        "foundAt": "2026-12-25T12:58:36.742Z",
+        "processing": {
+          "state": "admitted",
+          "attempts": 1,
+          "failure": null,
+          "settledAt": "2026-12-25T12:58:44.570Z",
+          "canRetry": false
+        },
+        "beliefCount": 3
+      }
+    },
+    {
+      "journey": "bootstrap",
+      "name": "collecting again admits nothing twice",
+      "result": "passed"
+    },
+    {
+      "journey": "inspect",
+      "name": "a conflict became a published finding",
+      "result": "passed",
+      "detail": [
+        "Is it intended that web-editor attachments may now be 50 MB while mobile app attachments remain limited to 20 MB?",
+        "Has the virus scanner's whole-file memory capacity been checked for a 50 MB web-editor attachment, given that max_attachment_mb is raised from 20 to 50 while scan remains virus-scanner?",
+        "Should the web editor attachment limit be 50 MB, as the merged web-editor config sets, or remain the documented 20 MB?"
+      ]
+    },
+    {
+      "journey": "inspect",
+      "name": "a priority finding",
+      "result": "not observed"
+    },
+    {
+      "journey": "inspect",
+      "name": "every adopted branch of a ordinary finding ends in source lines",
+      "result": "passed",
+      "detail": {
+        "ticketId": "ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+        "beliefs": 2,
+        "fragments": 2,
+        "dead": [],
+        "missing": []
+      }
+    },
+    {
+      "journey": "inspect",
+      "name": "the analysis of a ordinary finding tells adopted from merely found",
+      "result": "passed",
+      "detail": {
+        "operationId": "challenge-2-1"
+      }
+    },
+    {
+      "journey": "inspect",
+      "name": "the analysis of a ordinary finding shows published questions only",
+      "result": "passed"
+    },
+    {
+      "journey": "inspect",
+      "name": "reading is personal",
+      "result": "passed"
+    },
+    {
+      "journey": "inspect",
+      "name": "the counts follow the viewer",
+      "result": "passed",
+      "detail": {
+        "mine": {
+          "total": 3,
+          "unread": 2,
+          "priority": 0,
+          "priorityUnread": 0,
+          "open": 3,
+          "resolved": 0,
+          "difference": 3,
+          "openQuestion": 0
+        },
+        "theirs": {
+          "total": 3,
+          "unread": 3,
+          "priority": 0,
+          "priorityUnread": 0,
+          "open": 3,
+          "resolved": 0,
+          "difference": 3,
+          "openQuestion": 0
+        }
+      }
+    },
+    {
+      "journey": "inspect",
+      "name": "the search finds the finding by its words",
+      "result": "passed"
+    },
+    {
+      "journey": "inspect",
+      "name": "the activity shows intake, analysis and publication",
+      "result": "passed",
+      "detail": [
+        "publication",
+        "investigation",
+        "maintenance",
+        "intake"
+      ]
+    },
+    {
+      "journey": "inspect",
+      "name": "a Topic is shown from two distinct findings on and counts them",
+      "result": "passed",
+      "detail": {
+        "topic": "Attachment upload limits",
+        "findings": 2
+      }
+    },
+    {
+      "journey": "inspect",
+      "name": "a pin is personal",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "the finding was resolved and its discussion is closed",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "the same resolution again returns the first one",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "another resolution is a conflict",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "a later comment is a conflict",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "the conclusion became asserted Beliefs",
+      "result": "passed",
+      "detail": {
+        "state": "admitted",
+        "attempts": 1,
+        "lastFailure": null,
+        "nextAttemptAt": null,
+        "canRetry": false,
+        "beliefs": [
+          {
+            "ref": {
+              "belief_id": "B-448b255a-9b5e-4cef-9438-7968aaac7fb1",
+              "revision": 1
+            },
+            "displayId": "B-P57EM",
+            "belief": {
+              "id": "B-448b255a-9b5e-4cef-9438-7968aaac7fb1",
+              "revision": 1,
+              "subject": "Attachments from the web editor",
+              "aspect": "maximum size",
+              "claim": "Attachments from the web editor may have up to 50 MB.",
+              "scope": "Stated by human/robin in the Final Resolution of Review ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 in submission resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 (location human-signal/resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8; version not given); applies to attachments from the web editor. The claim rests only on the captured conversation, and any enforcement mechanism or limits for other upload sources remain unknown.",
+              "kind": "asserted",
+              "state": "active",
+              "confidence": "high",
+              "basis": {
+                "source_refs": [
+                  {
+                    "source_id": "source-human-resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+                    "locator": "L15"
+                  }
+                ],
+                "premise_refs": [],
+                "reason": "The final turn directly states the 50 MB figure for attachments from the web editor."
+              },
+              "recorded_at": "2026-12-25T13:03:08.542Z"
+            }
+          },
+          {
+            "ref": {
+              "belief_id": "B-e3556054-aa1a-4ece-8586-59e28cfe38b9",
+              "revision": 1
+            },
+            "displayId": "B-SMXQA",
+            "belief": {
+              "id": "B-e3556054-aa1a-4ece-8586-59e28cfe38b9",
+              "revision": 1,
+              "subject": "Mobile app attachment limit",
+              "aspect": "maximum size",
+              "claim": "The mobile app keeps its attachment limit of 20 MB.",
+              "scope": "Stated by human/robin in the Final Resolution of Review ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 in submission resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 (location human-signal/resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8; version not given); applies to the mobile app attachment limit. The claim rests only on the captured conversation, and any enforcement mechanism or other limits remain unknown.",
+              "kind": "asserted",
+              "state": "active",
+              "confidence": "high",
+              "basis": {
+                "source_refs": [
+                  {
+                    "source_id": "source-human-resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+                    "locator": "L15"
+                  }
+                ],
+                "premise_refs": [],
+                "reason": "The final turn directly states that the mobile app keeps a 20 MB limit."
+              },
+              "recorded_at": "2026-12-25T13:03:08.542Z"
+            }
+          },
+          {
+            "ref": {
+              "belief_id": "B-f2c61210-5687-4995-9614-9f6e8e9ca1a8",
+              "revision": 1
+            },
+            "displayId": "B-BZHJW",
+            "belief": {
+              "id": "B-f2c61210-5687-4995-9614-9f6e8e9ca1a8",
+              "revision": 1,
+              "subject": "Files from the mobile app",
+              "aspect": "stream scanning",
+              "claim": "Files from the mobile app are not scanned as a stream.",
+              "scope": "Stated by human/robin in the Final Resolution of Review ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 in submission resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 (location human-signal/resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8; version not given); applies to files from the mobile app. The claim rests only on the captured conversation, and how those files are scanned otherwise remains unknown.",
+              "kind": "asserted",
+              "state": "active",
+              "confidence": "high",
+              "basis": {
+                "source_refs": [
+                  {
+                    "source_id": "source-human-resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+                    "locator": "L15"
+                  }
+                ],
+                "premise_refs": [],
+                "reason": "The final turn states that the mobile app's files are not scanned as a stream."
+              },
+              "recorded_at": "2026-12-25T13:03:08.542Z"
+            }
+          },
+          {
+            "ref": {
+              "belief_id": "B-4e3de648-87e3-40b4-a4c3-eac881422859",
+              "revision": 1
+            },
+            "displayId": "B-C5YXV",
+            "belief": {
+              "id": "B-4e3de648-87e3-40b4-a4c3-eac881422859",
+              "revision": 1,
+              "subject": "Mobile app attachment limit",
+              "aspect": "reason for keeping the limit",
+              "claim": "The mobile app keeps its 20 MB attachment limit because its files are not scanned as a stream.",
+              "scope": "Stated by human/robin in the Final Resolution of Review ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 in submission resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8 (location human-signal/resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8; version not given); applies to the stated reason the mobile app keeps its 20 MB attachment limit. The claim rests only on the captured conversation, and whether any other reasons apply remains unknown.",
+              "kind": "asserted",
+              "state": "active",
+              "confidence": "high",
+              "basis": {
+                "source_refs": [
+                  {
+                    "source_id": "source-human-resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+                    "locator": "L15"
+                  }
+                ],
+                "premise_refs": [],
+                "reason": "The final turn explicitly gives the lack of stream scanning as the reason for keeping the mobile app's 20 MB limit."
+              },
+              "recorded_at": "2026-12-25T13:03:08.542Z"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "source-human-resolution-ticket-7319d9de-0cd5-4258-ae13-aa552df080e8"
+          }
+        ]
+      }
+    },
+    {
+      "journey": "learn",
+      "name": "they are asserted, and each opens at the captured conversation",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "the wish in the discussion became no Belief",
+      "result": "passed",
+      "detail": [
+        "Attachments from the web editor may have up to 50 MB.",
+        "The mobile app keeps its attachment limit of 20 MB.",
+        "Files from the mobile app are not scanned as a stream.",
+        "The mobile app keeps its 20 MB attachment limit because its files are not scanned as a stream."
+      ]
+    },
+    {
+      "journey": "learn",
+      "name": "a judgment about the later pull request adopted the exact assertion in its Basis",
+      "result": "passed",
+      "detail": {
+        "use": {
+          "belief": {
+            "belief_id": "B-e3556054-aa1a-4ece-8586-59e28cfe38b9",
+            "revision": 1
+          },
+          "judgment": {
+            "runId": "7a58a263-1563-457c-80bf-a1d404362451",
+            "sequence": 193
+          },
+          "operationId": "challenge-4-1",
+          "resultIndex": 0,
+          "ticketId": null,
+          "headline": "In mobile-app/upload.yaml after this pull request change, max_attachment_mb is 50, and the diff shows the removed value was 20.",
+          "judgmentDisplayId": "J-X4VRX",
+          "recordedAt": "2026-12-25T13:04:00.316Z",
+          "assessment": null
+        },
+        "judgment": {
+          "operationId": "challenge-4-1",
+          "displayId": "J-X4VRX",
+          "actor": {
+            "kind": "skeptic",
+            "id": "skeptic"
+          },
+          "recordedAt": "2026-12-25T13:04:00.316Z",
+          "seeds": 3,
+          "aligned": 0,
+          "unresolved": 0,
+          "inferences": 1,
+          "ticketIds": [],
+          "headline": "In mobile-app/upload.yaml after this pull request change, max_attachment_mb is 50, and the diff shows the removed value was 20."
+        },
+        "isShown": true
+      }
+    },
+    {
+      "journey": "learn",
+      "name": "that judgment is later than the resolution",
+      "result": "passed"
+    },
+    {
+      "journey": "learn",
+      "name": "the judgment shows the assertion among its premises",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "the update is a second version and keeps the first",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "the update was admitted and Dream has checked it",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "the exact old revision still opens as it was",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "the superseded limit of the web editor was retired with a reason",
+      "result": "passed",
+      "detail": {
+        "state": "retired",
+        "retirement_reason": "The second version of upload-rules.md raises the web-editor attachment limit from 20 MB to 50 MB and explicitly says this replaces the earlier 20 MB limit.",
+        "replaced_by": {
+          "belief_id": "B-40fad91c-5c1e-448f-a009-32ac06baf9ce",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "journey": "maintain",
+      "name": "its scope and its evidence did not change",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "its replacement is a Belief of the new version",
+      "result": "passed",
+      "detail": {
+        "replaced_by": {
+          "belief_id": "B-40fad91c-5c1e-448f-a009-32ac06baf9ce",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "journey": "maintain",
+      "name": "it left the active Beliefs and stands in the archive",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "the limit of the mobile app, which the update repeats, is still held by an active Belief",
+      "result": "passed",
+      "detail": {
+        "kept": [
+          true
+        ]
+      }
+    },
+    {
+      "journey": "maintain",
+      "name": "the activity shows the retirement",
+      "result": "passed"
+    },
+    {
+      "journey": "maintain",
+      "name": "a finding that cites it keeps the old reference and shows what is current",
+      "result": "passed"
+    }
+  ],
+  "ids": {
+    "ruleBeliefs": [
+      {
+        "belief_id": "B-f4f816ad-4cc8-437c-8b7e-6c78e4d32afd",
+        "revision": 1
+      },
+      {
+        "belief_id": "B-1260f821-a89c-4dd4-92de-360e10418b84",
+        "revision": 1
+      },
+      {
+        "belief_id": "B-0084402f-f8c9-4d3f-8450-4459a4fa79b0",
+        "revision": 1
+      }
+    ],
+    "ticketId": "ticket-7319d9de-0cd5-4258-ae13-aa552df080e8",
+    "asserted": [
+      {
+        "belief_id": "B-448b255a-9b5e-4cef-9438-7968aaac7fb1",
+        "revision": 1
+      },
+      {
+        "belief_id": "B-e3556054-aa1a-4ece-8586-59e28cfe38b9",
+        "revision": 1
+      },
+      {
+        "belief_id": "B-f2c61210-5687-4995-9614-9f6e8e9ca1a8",
+        "revision": 1
+      },
+      {
+        "belief_id": "B-4e3de648-87e3-40b4-a4c3-eac881422859",
+        "revision": 1
+      }
+    ],
+    "reuse": {
+      "belief": {
+        "belief_id": "B-e3556054-aa1a-4ece-8586-59e28cfe38b9",
+        "revision": 1
+      },
+      "operationId": "challenge-4-1"
+    },
+    "retired": {
+      "belief_id": "B-f4f816ad-4cc8-437c-8b7e-6c78e4d32afd",
+      "revision": 1
+    },
+    "replacement": {
+      "belief_id": "B-40fad91c-5c1e-448f-a009-32ac06baf9ce",
+      "revision": 1
+    }
+  }
+}

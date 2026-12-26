@@ -70,7 +70,7 @@ describe("outputs", () => {
     expect(refs(reads.map(({ output }) => ({ belief_id: output.value.belief.id, revision: output.value.belief.revision })))).toEqual(refs([job, rule]))
   })
 
-  test("a question about an inference also cites what only the comparison names, and the inference does not", async () => {
+  test("a question about an inference also cites the record that it is set against, and the inference does not", async () => {
     const run = await harness.investigate([job], [
       plan(),
       calling(["read_source", { seeds: ["S1"], input: { source: "D2", lines: "L1" } }]),
@@ -79,21 +79,22 @@ describe("outputs", () => {
           comparison: "different",
           rationale: "The rule names a shorter period",
           evidence: ["S1", keyOf(messages, RULE), "F1", "B99"],
-          inferences: [inference(["S1", keyOf(messages, EXCEPTION)], { ask: ask() })],
+          inferences: [inference(["S1", keyOf(messages, EXCEPTION)], { ask: ask({ against: keyOf(messages, RULE) }) })],
         }),
       ]),
     ])
     const { outputs } = run.results[0]!
     expect(outputs[0]).toMatchObject({ type: "inferred", draft: { basis: { source_refs: [], premise_refs: [job, exception] } } })
     const { basis, reads } = evidenceOf(run.record, { resultIndex: 0, outputIndex: 1 })
-    expect(basis).toMatchObject({ premise_refs: [job, exception, rule], source_refs: [{ locator: "L1" }], reason: "The rule names a shorter period" })
-    // One read for each of the four, among them those of the inference.
-    expect(reads).toHaveLength(4)
+    expect(basis).toMatchObject({ premise_refs: [job, exception, rule], source_refs: [], reason: "The rule names a shorter period" })
+    // One read for each of the three, among them those of the inference.
+    expect(reads).toHaveLength(3)
     expect(reads).toEqual(expect.arrayContaining(outputs[0]!.reads))
     const [seed] = outcomeOf(run).output.seeds
     expect(seed.dropped).toEqual(["B99 is no evidence you were shown"])
     expect(seed.evidence).toContainEqual({ key: expect.any(String), belief: rule, use: "adopted" })
-    expect(seed.evidence).toContainEqual({ key: "F1", source: basis.source_refs[0], use: "adopted" })
+    // The comparison alone cites it, so no output adopted it.
+    expect(seed.evidence).toContainEqual({ key: "F1", source: { source_id: "S-export-job", locator: "L1" }, use: "omitted", why: null })
   })
 
   test("a question shares the evidence of its inference if the comparison adds none that can be bound", async () => {
@@ -126,8 +127,8 @@ describe("outputs", () => {
             inferences: [
               inference(["S1", "F1"], {
                 claim: "S1 outlives the rule",
-                reason: `S1说明了期限 (F1), unlike ${key}, S1-like jobs, S1.example and S12`,
-                ask: ask({ question: `Should S1 follow ${key}?` }),
+                reason: `S1说明了期限 (F1), S1-like jobs, S1.example and S12`,
+                ask: ask({ question: `Should S1 follow ${key}?`, against: key }),
               }),
             ],
           }),
@@ -138,10 +139,9 @@ describe("outputs", () => {
     const JOB = '"Nightly job keeps export files for 60 days"'
     const [inferred, question] = run.results[0]!.outputs as any[]
     expect(inferred.draft.claim).toBe(`${JOB} outlives the rule`)
-    const uncited = keyOf(run.requests.at(-1)!.messages, RULE)
     const location = (await harness.core.readSource(inferred.draft.basis.source_refs[0]) as any).value.source.origin.location
     expect(inferred.draft.basis.reason).toBe(
-      `${JOB}说明了期限 (${location} L1), unlike ${uncited}, S1-like jobs, S1.example and S12 Not established: Who wrote "${RULE}"`,
+      `${JOB}说明了期限 (${location} L1), S1-like jobs, S1.example and S12 Not established: Who wrote "${RULE}"`,
     )
     expect(question.intent.question).toBe(`Should ${JOB} follow "${RULE}"?`)
     expect(question.basis.reason).toBe(`${JOB} departs from "${RULE}".`)
@@ -198,9 +198,9 @@ describe("outputs", () => {
     const { outputs } = run.results[0]!
     expect(outputs).toMatchObject([
       { type: "review", classification: "difference", intent: { target: { ref: job } }, basis: { premise_refs: [job, rule] } },
-      { type: "review", classification: "difference", intent: { target: { ref: exception } }, basis: { premise_refs: [rule] } },
+      { type: "review", classification: "difference", intent: { target: { ref: exception } }, basis: { premise_refs: [exception, rule] } },
     ])
-    // The target was opened too, and that read is listed although the basis does not name it.
+    // What a question is about is evidence of it, also if the model did not list it.
     expect(outputs.map(({ reads }) => reads.length)).toEqual([2, 2])
   })
 
@@ -362,15 +362,17 @@ describe("evidence", () => {
         seedAnswer("S1"),
         seedAnswer("S2", { comparison: "consistent", evidence: [onlyForJob(messages)] }),
       ]),
-      answering(messages => [seedAnswer("S2", { comparison: "consistent", evidence: [keyOf(messages, RULE)] })]),
     ])
-    expect(outcomeOf(run).input.repaired).toEqual({ S2: [expect.stringMatching(/was not opened for S2$/)] })
+    // The model saw this very record, so what is missing is a read and no better answer.
+    expect(outcomeOf(run).input.repaired).toBeNull()
     const [, second] = run.results as any[]
     expect(second).toMatchObject({ status: "covered", basis: { premise_refs: [rule] } })
-    // The read behind the accepted result is the one that the repair made for S2.
+    // The read behind the result is the one that was made for S2 once the answer cited the record.
     const reads = run.calls.filter(({ operation, input }) => operation === "read.get" && input.belief_id === rule.belief_id)
     expect(reads).toHaveLength(2)
-    expect(second.reads[0].sequence).toBeGreaterThan(run.events.findIndex(({ data }) => (data as any).input?.origin === "repair"))
+    const bindsFor = run.events.findIndex(({ data }) => (data as any).input?.origin === "answer")
+    expect(bindsFor).toBeGreaterThan(-1)
+    expect(second.reads[0].sequence).toBeGreaterThan(bindsFor)
   })
 
   test("the seeds named in a tool call are the ones its evidence is bound to", async () => {
@@ -462,7 +464,7 @@ describe("coverage and repair", () => {
     ])
     expect(outcomeOf(run).input.repaired).toBeNull()
     const [result] = run.results
-    expect(result).toMatchObject({ status: "covered", outputs: [{ type: "review", intent: { target: { ref: job } }, basis: { premise_refs: [rule, exception] } }] })
+    expect(result).toMatchObject({ status: "covered", outputs: [{ type: "review", intent: { target: { ref: job } }, basis: { premise_refs: [job, rule, exception] } }] })
     expect(result!.outputs[0]!.reads).toHaveLength(3)
   })
 

@@ -36,6 +36,34 @@
       "when": 1798108072621,
       "tag": "0004_belief_replacement",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798120598655,
+      "tag": "0005_interaction",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798121999249,
+      "tag": "0006_source_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798122287252,
+      "tag": "0007_scheduling",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798178530570,
+      "tag": "0008_topics",
+      "breakpoints": true
     }
   ]
 }

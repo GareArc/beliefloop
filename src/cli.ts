@@ -1,17 +1,19 @@
+import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
-import { type Application, compose, type CompositionOptions, type Investigations } from "./composition"
+import { ExecutionMode } from "../contracts/http"
+import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, reduced } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { type Config, loadConfig } from "./shared/config"
+import { BackgroundWork, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
+import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
-// `Unavailable` means that nothing was done, because a part of the application does not exist yet.
-const ExitCode = { Done: 0, Failed: 1, Unavailable: 2 } as const
+const ExitCode = { Done: 0, Failed: 1 } as const
 type ExitCode = ValueOf<typeof ExitCode>
 
 // `stop` aborts on SIGTERM and SIGINT.
-type Run = (call: { app: Application; config: Config; log: Log; stop: AbortSignal }) => Promise<ExitCode>
+type Run = (call: { app: Application; config: ServerConfig; log: Log; stop: AbortSignal }) => Promise<ExitCode>
 type Command = (argv: string[]) => Run
 
 // Something that stops the start, with a message that an operator needs.
@@ -26,7 +28,7 @@ class StartupError extends Error {
   }
 }
 
-function listen({ host, port }: Config, fetch: (request: Request) => Response | Promise<Response>) {
+function listen({ host, port }: ServerConfig, fetch: (request: Request) => Response | Promise<Response>) {
   try {
     return Bun.serve({ hostname: host, port, fetch })
   } catch (error) {
@@ -42,18 +44,24 @@ const aborted = (signal: AbortSignal) =>
   })
 
 const DEFAULT_COMMAND = "serve"
+const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const COMMANDS: Readonly<Record<string, Command>> = {
   // The application itself.
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
-    const http = createHttpApp(() => app.readiness())
+    const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
     app.projections.start()
-    if (app.investigations) app.investigations.runtime.start()
-    else reportUnbound(log)
+    app.collection.start()
+    app.resolutions.start()
+    // What they would take up stays stored, and a later start with them takes it up.
+    if (config.backgroundWork !== BackgroundWork.Off) {
+      app.investigations.runtime.start()
+      app.investigations.maintenance.start()
+    }
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await app.investigations?.runtime.stop()
+    await Promise.all([app.investigations.runtime.stop(), app.investigations.maintenance.stop(), app.collection.stop(), app.resolutions.stop()])
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
@@ -102,22 +110,52 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     }
   },
 
-  // Dispatches what waits and works until no task is pending. Opens no port and starts no timer.
-  drain: () =>
-    withInvestigations(async ({ runtime }, { log, stop }) => {
-      const stopped = aborted(stop).then(() => runtime.stop())
-      const result = await runtime.drain()
-      if (stop.aborted) await stopped
-      log("drained", result)
-      return result.failed + result.pending > 0 ? ExitCode.Failed : ExitCode.Done
-    }),
+  // Configures and runs the built-in sources: see `SOURCES_USAGE`.
+  sources(argv) {
+    const run = parseSourcesCommand(argv)
+    if (!run) throw new StartupError(SOURCES_USAGE)
+    return async ({ app, log, stop }) => {
+      const stopped = aborted(stop).then(() => app.collection.stop())
+      try {
+        const succeeded = await run(app.sources, log)
+        if (stop.aborted) await stopped
+        return succeeded ? ExitCode.Done : ExitCode.Failed
+      } catch (error) {
+        if (!(error instanceof OperationError)) throw error
+        log("sources_failed", { code: error.code, message: error.message })
+        return ExitCode.Failed
+      }
+    }
+  },
+
+  // Dispatches what waits and works until no task is pending. Opens no port and starts no timer. Seeds that wait for the
+  // next period and candidates in their quiet window stay stored, are counted in the last line and are no failure.
+  drain: () => async ({ app, log, stop }) => {
+    const { runtime } = app.investigations
+    const stopped = aborted(stop).then(() => runtime.stop())
+    const result = await runtime.drain()
+    if (stop.aborted) await stopped
+    log("drained", result)
+    return result.failed + result.pending > 0 ? ExitCode.Failed : ExitCode.Done
+  },
+
+  // One bounded pass of Dream now: guidance that waits, and then a random sample. Prints what each check decided.
+  maintain: () => async ({ app, log, stop }) => {
+    const { maintenance } = app.investigations
+    const stopped = aborted(stop).then(() => maintenance.stop())
+    const checks = await maintenance.pass()
+    if (stop.aborted) await stopped
+    for (const check of checks) log("maintained", check)
+    log("maintenance_ended", { checks: checks.length, guidanceWaiting: (await app.sources.pendingMaintenance()).length })
+    return ExitCode.Done
+  },
 
   // One attempt at explicit seeds: investigate --task <id> --seed <belief>@<revision> [--seed …]
   investigate(argv) {
     const { taskId, seeds } = parseInvestigation(argv)
-    return withInvestigations(async ({ investigate }, { log, stop }) => {
+    return async ({ app, log, stop }) => {
       try {
-        await investigate(taskId, seeds, stop)
+        await app.investigations.investigate(taskId, seeds, stop)
         log("investigated", { taskId })
         return ExitCode.Done
       } catch (error) {
@@ -125,22 +163,9 @@ const COMMANDS: Readonly<Record<string, Command>> = {
         log("investigation_failed", { taskId, code: error.code, message: error.message })
         return ExitCode.Failed
       }
-    })
+    }
   },
 }
-
-function withInvestigations(
-  run: (investigations: Investigations, call: Parameters<Run>[0]) => Promise<ExitCode>,
-): Run {
-  return async call => {
-    if (call.app.investigations) return run(call.app.investigations, call)
-    reportUnbound(call.log)
-    return ExitCode.Unavailable
-  }
-}
-
-// The Investigator exists, but nothing could take its questions to a person before M6 does.
-const reportUnbound = (log: Log) => log("dispatch_off", { reason: "No Review Desk is bound. New evidence waits." })
 
 function parseInvestigation(argv: string[]) {
   const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const
@@ -175,13 +200,27 @@ function toSeed(text: string): BeliefRef | null {
 
 export type CliOptions = Partial<CompositionOptions>
 
+// What the workspace says, so that nobody waits for a finding that no role looks for.
+const BACKGROUND_NOTES: Readonly<Record<BackgroundWork, string | null>> = {
+  [BackgroundWork.Full]: null,
+  [BackgroundWork.Reduced]: "Development setting: background work is reduced. Only one role looks for findings, at most 20 Beliefs per hour.",
+  [BackgroundWork.Off]: "Development setting: background work is off. New documents and conclusions are read, but nothing looks for findings.",
+}
+
+function withBackgroundWork(options: CliOptions & { log: Log }, work: BackgroundWork): CompositionOptions {
+  if (work === BackgroundWork.Full) return options
+  const { settings = DEFAULT_SETTINGS, session = { mode: ExecutionMode.Live, note: null } } = options
+  const note = [BACKGROUND_NOTES[work], session.note].filter(Boolean).join(" ")
+  return { ...options, settings: work === BackgroundWork.Reduced ? reduced(settings) : settings, session: { ...session, note } }
+}
+
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
   if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
-  const app = await compose(config, options)
+  const app = await compose(config, withBackgroundWork(options, config.backgroundWork))
   const stop = new AbortController()
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {

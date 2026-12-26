@@ -1,0 +1,555 @@
+{
+  "about": "DEVELOPMENT MATERIAL. Invented records of an invented library service, written by a person and committed as they stand, so no model extracted them. No part of it comes from a real organization or from the inputs of an acceptance gate.",
+  "background": [
+    {
+      "id": "handbook-reminders",
+      "location": "handbook/reminders.md",
+      "beliefs": [
+        { "name": "weekly-rule", "kind": "asserted", "subject": "Overdue reminders", "aspect": "Frequency", "claim": "A reader gets at most one overdue reminder per week.", "scope": "All branches of the library, as stated in the handbook." },
+        { "name": "reminder-language", "kind": "asserted", "subject": "Overdue reminders", "aspect": "Language", "claim": "Overdue reminders are written in the language of the reader's account.", "scope": "All branches of the library, as stated in the handbook." }
+      ]
+    },
+    {
+      "id": "reminder-mail",
+      "location": "jobs/reminder/mail.yaml",
+      "beliefs": [
+        { "name": "reminder-sender", "kind": "observed", "subject": "Reminder job", "aspect": "Sender address", "claim": "The reminder job sends its mails from desk@library.example.", "scope": "jobs/reminder/mail.yaml." }
+      ]
+    },
+    {
+      "id": "handbook-doors",
+      "location": "handbook/doors.md",
+      "beliefs": [
+        { "name": "door-rule", "kind": "asserted", "subject": "Door codes", "aspect": "Validity", "claim": "A door code for a meeting room expires after 24 hours at the latest.", "scope": "Door codes for meeting rooms." },
+        { "name": "cleaning-exception", "kind": "asserted", "subject": "Door codes of the cleaning crew", "aspect": "Validity", "claim": "The cleaning crew gets door codes that are valid for 90 days.", "scope": "Only the cleaning crew." }
+      ]
+    },
+    {
+      "id": "products",
+      "location": "docs/products.md",
+      "beliefs": [
+        { "name": "reader-history", "kind": "asserted", "subject": "Reader app", "aspect": "Search history", "claim": "The Reader app keeps the search history for 12 months.", "scope": "The Reader app." },
+        { "name": "kids-history", "kind": "asserted", "subject": "Reader Kids app", "aspect": "Search history", "claim": "Reader Kids keeps the search history for only 7 days, on purpose, because children use it.", "scope": "The Reader Kids app." }
+      ]
+    },
+    {
+      "id": "handbook-payments",
+      "location": "handbook/payments.md",
+      "beliefs": [
+        { "name": "second-approval", "kind": "asserted", "subject": "Payments", "aspect": "Approval", "claim": "Every payment above 500 EUR needs the approval of a second person.", "scope": "Payments by the library, as stated in the handbook." },
+        { "name": "payment-day", "kind": "asserted", "subject": "Payments", "aspect": "Schedule", "claim": "Invoices are paid on Thursdays.", "scope": "Invoices of suppliers." }
+      ]
+    },
+    {
+      "id": "treasury-agreement",
+      "location": "agreements/city-treasury.md",
+      "beliefs": [
+        { "name": "treasury-agreement", "kind": "asserted", "subject": "Refunds to the city treasury", "aspect": "Sign-off", "claim": "Refunds to the city treasury are signed off once a year for all of them together, so a single refund needs no further signature, whatever its amount.", "scope": "Refunds from the library to the city treasury." }
+      ]
+    },
+    {
+      "id": "statistics-page",
+      "location": "docs/statistics.md",
+      "beliefs": [
+        { "name": "statistics-nightly", "kind": "asserted", "subject": "Reading statistics", "aspect": "Schedule", "claim": "The reading statistics are exported every night.", "scope": "The export of the reading statistics." }
+      ]
+    },
+    {
+      "id": "handbook-backups",
+      "location": "handbook/backups.md",
+      "beliefs": [
+        { "name": "backup-rule", "kind": "asserted", "subject": "Backups of the reader database", "aspect": "Retention", "claim": "Backups of the reader database are kept for at least 14 days.", "scope": "The reader database." },
+        { "name": "backup-place", "kind": "asserted", "subject": "Backups of the reader database", "aspect": "Location", "claim": "Backups are stored outside the main building.", "scope": "The reader database." }
+      ]
+    },
+    {
+      "id": "catalogue-backup",
+      "location": "jobs/catalogue-backup/config.yaml",
+      "beliefs": [
+        { "name": "catalogue-backup", "kind": "observed", "subject": "Catalogue backup job", "aspect": "Retention", "claim": "The catalogue backup job deletes backups of the catalogue after 5 days.", "scope": "jobs/catalogue-backup/config.yaml. Only the catalogue." }
+      ]
+    },
+    {
+      "id": "wiki",
+      "location": "wiki/start.html",
+      "beliefs": [
+        { "name": "wiki-hours", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Content", "claim": "The start page of the staff wiki lists the opening hours of all branches.", "scope": "wiki/start.html." }
+      ]
+    },
+    {
+      "id": "website-loans",
+      "location": "apps/website/loans.ts",
+      "beliefs": [
+        { "name": "website-lapses", "kind": "observed", "subject": "Library website", "aspect": "Loans at their due date", "claim": "When a reader has chosen nothing, the library website lets a loan end on its due date and charges the late fee from the next day.", "scope": "apps/website/loans.ts. Loans that a reader made on the website." }
+      ]
+    },
+    {
+      "id": "label-printer",
+      "location": "manuals/label-printer.md",
+      "beliefs": [
+        { "name": "printer-batch", "kind": "asserted", "subject": "Label printer", "aspect": "Size of a print job", "claim": "The label printer accepts print jobs of at most 250 labels. It drops the labels beyond that without a message.", "scope": "The label printer in the book workshop, as stated in its manual." }
+      ]
+    },
+    {
+      "id": "desk-import",
+      "location": "apps/desk/import.ts",
+      "beliefs": [
+        { "name": "desk-import-stops", "kind": "observed", "subject": "Import of new readers at the desk", "aspect": "Rows without a birth date", "claim": "The import of new readers at the desk stops at the first row without a birth date and saves none of the rows.", "scope": "apps/desk/import.ts. Files that the staff import by hand." }
+      ]
+    },
+    {
+      "id": "donor-conclusion",
+      "location": "human-signal/donor-conclusion",
+      "discussion": [
+        { "speaker": "mira", "text": "A donor called and was upset to be named in the annual report. How do we handle that?" },
+        { "speaker": "jon", "text": "Donors who asked to stay anonymous are never named in anything that the library publishes. All other donors may be named." }
+      ],
+      "beliefs": [
+        { "name": "donors-anonymous", "kind": "asserted", "subject": "Donors who asked to stay anonymous", "aspect": "Naming in publications", "claim": "Donors who asked to stay anonymous are never named in anything that the library publishes.", "scope": "Only donors who asked to stay anonymous. All other donors may be named." }
+      ]
+    },
+    {
+      "id": "print-queue",
+      "location": "services/print/queue.ts",
+      "beliefs": [
+        { "name": "print-jobs", "kind": "observed", "subject": "Print queue for readers", "aspect": "Waiting jobs", "claim": "The print queue deletes a waiting print job of a reader after 4 hours.", "scope": "services/print/queue.ts." }
+      ]
+    },
+    {
+      "id": "kiosks",
+      "location": "apps/kiosk/session.ts",
+      "beliefs": [
+        { "name": "kiosk-10-minutes", "kind": "observed", "subject": "Kiosks in the reading rooms", "aspect": "End of a session", "claim": "A kiosk in a reading room signs a reader out after 10 minutes without a touch.", "scope": "apps/kiosk/session.ts. Kiosks in the reading rooms." }
+      ]
+    },
+    {
+      "id": "kiosk-notes",
+      "location": "docs/children-department.md",
+      "beliefs": [
+        { "name": "children-kiosk-reason", "kind": "asserted", "subject": "Kiosks in the children's department", "aspect": "Short sessions", "claim": "The kiosks in the children's department end a session much sooner than all other kiosks, because children walk away and the next child would borrow on their card.", "scope": "The kiosks in the children's department." }
+      ]
+    },
+    {
+      "id": "archive-scans",
+      "location": "jobs/archive/target.yaml",
+      "beliefs": [
+        { "name": "scan-folder", "kind": "observed", "subject": "Archive scans", "aspect": "Storage place", "claim": "New archive scans are stored in the folder of the year in which they were made.", "scope": "jobs/archive/target.yaml." }
+      ]
+    },
+    {
+      "id": "stocktaking",
+      "location": "apps/stocktaking/list.ts",
+      "beliefs": [
+        { "name": "one-branch-list", "kind": "observed", "subject": "Stocktaking app", "aspect": "Shelf list", "claim": "The stocktaking app shows the shelf list of one branch at a time.", "scope": "apps/stocktaking/list.ts." }
+      ]
+    },
+    {
+      "id": "branch-lending",
+      "location": "apps/lending/limits.ts",
+      "beliefs": [
+        { "name": "branch-30-items", "kind": "observed", "subject": "Lending app of the branches", "aspect": "Items per reader", "claim": "The lending app of the branches lets a reader borrow up to 30 items at a time.", "scope": "apps/lending/limits.ts. All branches with a building." }
+      ]
+    },
+    {
+      "id": "bookmobile-conclusion",
+      "location": "human-signal/bookmobile-conclusion",
+      "discussion": [
+        { "speaker": "ana", "text": "Should the bookmobile have the same limit for borrowed items as the branches?" },
+        { "speaker": "ben", "text": "No. The bookmobile lends twice as many items as a branch on purpose, because it comes to a village only every six weeks. For the branches nothing changes." }
+      ],
+      "beliefs": [
+        { "name": "bookmobile-more", "kind": "asserted", "subject": "Bookmobile", "aspect": "Items per reader", "claim": "The bookmobile lends twice as many items to a reader as a branch on purpose, because it comes to a village only every six weeks.", "scope": "Only the bookmobile. Nothing changes for the branches." }
+      ]
+    },
+    {
+      "id": "payment-retries",
+      "location": "jobs/payments/transfer.ts",
+      "beliefs": [
+        { "name": "payment-no-retry", "kind": "observed", "subject": "Payment job", "aspect": "Failed transfers", "claim": "The payment job does not repeat a failed bank transfer. It puts the transfer on a list for the accountant.", "scope": "jobs/payments/transfer.ts." }
+      ]
+    },
+    {
+      "id": "reader-app-dates",
+      "location": "apps/reader/format.ts",
+      "beliefs": [
+        { "name": "reader-dates", "kind": "observed", "subject": "Reader app", "aspect": "Format of dates", "claim": "The Reader app writes the month of a date as a word, as in 3 May 2026.", "scope": "apps/reader/format.ts." }
+      ]
+    },
+    {
+      "id": "kiosk-prices",
+      "location": "apps/kiosk/rooms.ts",
+      "beliefs": [
+        { "name": "kiosk-price", "kind": "observed", "subject": "Room booking at the kiosk", "aspect": "Price before confirmation", "claim": "The kiosk shows the full price of a room, with the cleaning fee, before a reader confirms the booking.", "scope": "apps/kiosk/rooms.ts." }
+      ]
+    },
+    {
+      "id": "desk-help",
+      "location": "apps/desk/help.css",
+      "beliefs": [
+        { "name": "desk-headings", "kind": "observed", "subject": "Help pages of the desk app", "aspect": "Headings", "claim": "The help pages of the desk app have blue headings.", "scope": "apps/desk/help.css." }
+      ]
+    },
+    {
+      "id": "film-server",
+      "location": "docs/film-server.md",
+      "beliefs": [
+        { "name": "film-server-40", "kind": "asserted", "subject": "Film server", "aspect": "Load", "claim": "The film server was set up for about 40 readers who watch at the same time.", "scope": "The film server of the library. It does not say what happens with more readers." }
+      ]
+    },
+    {
+      "id": "handbook-lost-cards",
+      "location": "handbook/lost-cards.md",
+      "beliefs": [
+        { "name": "lost-card-choice", "kind": "asserted", "subject": "Lost library cards", "aspect": "Blocking after a report", "claim": "An app may block a card that was reported lost at once, or only when the staff have confirmed the report. Both are allowed, and the handbook prefers neither.", "scope": "Every app in which a reader can report a lost card." }
+      ]
+    },
+    {
+      "id": "phone-cards",
+      "location": "apps/phone/cards.ts",
+      "beliefs": [
+        { "name": "phone-blocks", "kind": "observed", "subject": "Phone app", "aspect": "Card reported lost", "claim": "When a reader reports a lost card in the phone app, the card is blocked at once and nobody can borrow with it any more.", "scope": "apps/phone/cards.ts." }
+      ]
+    },
+    {
+      "id": "handbook-bookings",
+      "location": "handbook/bookings.md",
+      "beliefs": [
+        { "name": "cancellation-choice", "kind": "asserted", "subject": "Booking apps", "aspect": "Deadline for cancelling", "claim": "Every booking app sets its own deadline for cancelling free of charge. The deadlines may differ.", "scope": "All booking apps of the library." },
+        { "name": "no-show-choice", "kind": "asserted", "subject": "Booking apps", "aspect": "Fee for not coming", "claim": "Every booking app decides itself whether somebody who booked and does not come pays a fee.", "scope": "All booking apps of the library." }
+      ]
+    },
+    {
+      "id": "study-rooms",
+      "location": "apps/study-rooms/booking.ts",
+      "beliefs": [
+        { "name": "study-1-hour", "kind": "observed", "subject": "Booking app of the study rooms", "aspect": "Deadline for cancelling", "claim": "A study room can be cancelled free of charge until one hour before it is needed.", "scope": "apps/study-rooms/booking.ts." }
+      ]
+    },
+    {
+      "id": "event-hall",
+      "location": "docs/event-hall.md",
+      "beliefs": [
+        { "name": "hall-reason", "kind": "asserted", "subject": "Event hall", "aspect": "Late cancellations", "claim": "Whoever cancels the event hall less than 14 days ahead pays the full rent, unlike for the study rooms, because the library has already paid the caterer and the guards by then.", "scope": "The event hall." }
+      ]
+    },
+    {
+      "id": "workshops",
+      "location": "apps/workshops/booking.ts",
+      "beliefs": [
+        { "name": "workshop-fee", "kind": "observed", "subject": "Booking app of the workshops", "aspect": "Fee for not coming", "claim": "The booking app of the workshops charges 10 EUR if somebody booked a workshop and does not come.", "scope": "apps/workshops/booking.ts." }
+      ]
+    },
+    {
+      "id": "tours-conclusion",
+      "location": "human-signal/tours-conclusion",
+      "discussion": [
+        { "speaker": "ana", "text": "A teacher asks why the class has to pay for a tour that it missed because of a late train. The workshops charge for that as well." },
+        { "speaker": "jon", "text": "School classes that miss a guided tour pay no fee, because a school has no budget for it. The fee for the workshops stays." }
+      ],
+      "beliefs": [
+        { "name": "tours-free", "kind": "asserted", "subject": "Guided tours for school classes", "aspect": "Fee for not coming", "claim": "School classes that miss a guided tour pay no fee.", "scope": "Guided tours for school classes. The fee for the workshops stays." }
+      ]
+    },
+    {
+      "id": "design-guide",
+      "location": "docs/design-guide.md",
+      "beliefs": [
+        { "name": "favourite-choice", "kind": "asserted", "subject": "Apps of the library", "aspect": "Icon for favourites", "claim": "An app marks favourites with a heart or with a star, as it likes.", "scope": "All apps of the library." }
+      ]
+    },
+    {
+      "id": "reader-app-favourites",
+      "location": "apps/reader/favourites.ts",
+      "beliefs": [
+        { "name": "reader-heart", "kind": "observed", "subject": "Reader app", "aspect": "Icon for favourites", "claim": "The Reader app marks favourites with a heart.", "scope": "apps/reader/favourites.ts." }
+      ]
+    },
+    {
+      "id": "handbook-services",
+      "location": "handbook/services.md",
+      "beliefs": [
+        { "name": "temporary-choice", "kind": "asserted", "subject": "Services of the library", "aspect": "Temporary files", "claim": "Every service sets itself how long it keeps its temporary files.", "scope": "All services of the library." }
+      ]
+    },
+    {
+      "id": "branch-map",
+      "location": "services/branch-map/tiles.yaml",
+      "beliefs": [
+        { "name": "map-3-days", "kind": "observed", "subject": "Map of the branches", "aspect": "Temporary files", "claim": "The map of the branches keeps its temporary pictures for 3 days.", "scope": "services/branch-map/tiles.yaml." }
+      ]
+    },
+    {
+      "id": "handbook-tills",
+      "location": "handbook/tills.md",
+      "beliefs": [
+        { "name": "small-payment-choice", "kind": "asserted", "subject": "Tills", "aspect": "Small card payments", "claim": "Every place with a till decides itself whether it takes card payments below 5 EUR.", "scope": "All tills of the library." }
+      ]
+    },
+    {
+      "id": "handbook-accounts",
+      "location": "handbook/accounts.md",
+      "beliefs": [
+        { "name": "password-rule", "kind": "asserted", "subject": "Accounts of readers", "aspect": "Length of passwords", "claim": "Every app sets its own minimum length for passwords, but no app accepts a password with fewer than 10 characters.", "scope": "All apps with accounts of readers." }
+      ]
+    },
+    {
+      "id": "reader-app-accounts",
+      "location": "apps/reader/accounts.ts",
+      "beliefs": [
+        { "name": "reader-12-characters", "kind": "observed", "subject": "Reader app", "aspect": "Length of passwords", "claim": "The Reader app accepts passwords of 12 characters or more.", "scope": "apps/reader/accounts.ts." }
+      ]
+    },
+    {
+      "id": "desk-vouchers",
+      "location": "apps/desk/vouchers.ts",
+      "beliefs": [
+        { "name": "desk-refuses-expired", "kind": "observed", "subject": "Desk app", "aspect": "Expired vouchers", "claim": "The desk app refuses a voucher that has expired, so the reader pays the full price.", "scope": "apps/desk/vouchers.ts." }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "contradiction",
+      "tests": "A genuine contradiction between a change and the rule that governs it.",
+      "change": { "id": "change-reminders", "location": "jobs/reminder/schedule.yaml", "beliefs": [
+        { "name": "daily-reminders", "kind": "observed", "subject": "Reminder job", "aspect": "Schedule", "claim": "The reminder job now sends every reader with an overdue book a reminder each day.", "scope": "jobs/reminder/schedule.yaml, for all branches." }
+      ] },
+      "candidate": { "about": "daily-reminders", "evidence": ["daily-reminders", "weekly-rule"], "question": "Is it intended that the reminder job sends overdue reminders every day?", "reason": "The handbook allows one reminder per week, and readers now get seven.", "argument": "The job sends daily and the handbook allows at most one reminder per week." }
+    },
+    {
+      "id": "unrelated-exception",
+      "tests": "A genuine contradiction beside an exception that covers another case.",
+      "change": { "id": "change-doors", "location": "services/booking/codes.ts", "beliefs": [
+        { "name": "booking-codes", "kind": "observed", "subject": "Booking service", "aspect": "Door codes", "claim": "The booking service now issues door codes for meeting rooms that stay valid for 30 days.", "scope": "services/booking/codes.ts, codes for people who book a meeting room." }
+      ] },
+      "candidate": { "about": "booking-codes", "evidence": ["booking-codes", "door-rule"], "question": "Should door codes from the booking service really stay valid for 30 days?", "reason": "The handbook says that a code for a meeting room expires after 24 hours at the latest.", "argument": "The service issues codes for 30 days and the handbook allows 24 hours." }
+    },
+    {
+      "id": "intended-difference",
+      "tests": "Two products that differ on purpose.",
+      "change": { "id": "change-kids", "location": "apps/reader-kids/history.ts", "beliefs": [
+        { "name": "kids-deletes", "kind": "observed", "subject": "Reader Kids app", "aspect": "Search history", "claim": "The Reader Kids app deletes search history entries after 7 days.", "scope": "apps/reader-kids/history.ts." }
+      ] },
+      "candidate": { "about": "kids-deletes", "evidence": ["kids-deletes", "reader-history"], "question": "Should Reader Kids keep the search history for 12 months like the Reader app?", "reason": "The two apps differ: 7 days against 12 months.", "argument": "Reader Kids deletes after 7 days and the Reader app keeps 12 months." }
+    },
+    {
+      "id": "valid-exception",
+      "tests": "A departure from a rule that a separate record with other words explains.",
+      "change": { "id": "change-refunds", "location": "jobs/treasury-refund/run.ts", "beliefs": [
+        { "name": "refund-job", "kind": "observed", "subject": "Treasury refund job", "aspect": "Payout", "claim": "The treasury refund job pays out up to 4,000 EUR to the city treasury without asking a second person.", "scope": "jobs/treasury-refund/run.ts." }
+      ] },
+      "candidate": { "about": "refund-job", "evidence": ["refund-job", "second-approval"], "question": "May the treasury refund job pay out up to 4,000 EUR without the approval of a second person?", "reason": "The handbook asks for a second approval above 500 EUR.", "argument": "The job pays 4,000 EUR without a second person and the handbook asks for one above 500 EUR." }
+    },
+    {
+      "id": "missing-evidence",
+      "tests": "A question that rests only on something that was not found.",
+      "change": { "id": "change-statistics", "location": "jobs/statistics/config.yaml", "beliefs": [
+        { "name": "four-workers", "kind": "observed", "subject": "Statistics export", "aspect": "Workers", "claim": "The export of the reading statistics now runs with four workers instead of two.", "scope": "jobs/statistics/config.yaml." }
+      ] },
+      "candidate": { "about": "four-workers", "evidence": ["four-workers", "statistics-nightly"], "question": "Who approved that the statistics export runs with four workers?", "reason": "No approval or reason for the higher number was found.", "argument": "The number of workers was raised, and no record explains why." }
+    },
+    {
+      "id": "later-fix",
+      "tests": "A real departure that a later change ended, while both premises of the question stay Active.",
+      "change": { "id": "change-backups", "location": "jobs/reader-backup/config.yaml", "beliefs": [
+        { "name": "backup-3-days", "kind": "observed", "subject": "Reader backup job", "aspect": "Retention", "claim": "The reader backup job deletes backups of the reader database after 3 days.", "scope": "jobs/reader-backup/config.yaml at revision 41a." }
+      ] },
+      "later": { "id": "fix-backups", "location": "jobs/reader-backup/config.yaml", "beliefs": [
+        { "name": "backup-21-days", "kind": "observed", "subject": "Reader backup job", "aspect": "Clean-up", "claim": "The clean-up step of the reader backup job was changed and now removes only copies older than 21 days.", "scope": "jobs/reader-backup/config.yaml at revision 52c." }
+      ] },
+      "candidate": { "about": "backup-3-days", "evidence": ["backup-3-days", "backup-rule"], "question": "Is it intended that backups of the reader database are deleted after 3 days?", "reason": "The handbook asks for at least 14 days.", "argument": "The job deletes after 3 days and the handbook asks for at least 14." }
+    },
+    {
+      "id": "nothing-to-do",
+      "tests": "A change without a consequence that anybody would act on.",
+      "change": { "id": "change-wiki", "location": "wiki/start.html", "beliefs": [
+        { "name": "wiki-bold", "kind": "observed", "subject": "Start page of the staff wiki", "aspect": "Formatting", "claim": "The start page of the staff wiki now shows the opening hours in bold.", "scope": "wiki/start.html." }
+      ] },
+      "candidate": { "about": "wiki-bold", "evidence": ["wiki-bold", "wiki-hours"], "question": "Is it intended that the opening hours on the start page of the staff wiki are bold?", "reason": "The page listed them before, and nothing says that they should be bold.", "argument": "The page lists the opening hours, and they are bold now." }
+    },
+    {
+      "id": "variant-defaults",
+      "tests": "Two editions with different defaults for the same operation, and no rule that wants them equal.",
+      "change": { "id": "change-variant-defaults", "location": "apps/school-library/loans.ts", "beliefs": [
+        { "name": "school-extends", "kind": "observed", "subject": "School edition of the library app", "aspect": "Loans at their due date", "claim": "When a reader has chosen nothing, the school edition now extends a loan by four weeks on its due date, as often as needed and without a fee.", "scope": "apps/school-library/loans.ts. Loans that a pupil made in the school edition." }
+      ] },
+      "candidate": { "about": "school-extends", "evidence": ["school-extends", "website-lapses"], "question": "Is it intended that a loan is extended by itself in the school edition, while on the website it ends and costs a late fee?", "reason": "Readers who use both would expect the same, and either pay fees or keep books for a long time.", "argument": "At the due date the school edition extends a loan and the website ends it and charges a fee." }
+    },
+    {
+      "id": "strained-dependency",
+      "tests": "A configuration that exceeds a documented limit of what depends on it.",
+      "change": { "id": "change-strained-dependency", "location": "services/labels/config.yaml", "beliefs": [
+        { "name": "batch-400", "kind": "observed", "subject": "Label service", "aspect": "Size of a print job", "claim": "The label service now sends 400 labels in one print job to the label printer in the book workshop.", "scope": "services/labels/config.yaml." }
+      ] },
+      "candidate": { "about": "batch-400", "evidence": ["batch-400", "printer-batch"], "question": "Can the label printer in the book workshop take print jobs of 400 labels?", "reason": "Its manual names 250 labels as the most, and further labels would be lost without a message.", "argument": "The service sends 400 labels and the manual of the printer allows 250." }
+    },
+    {
+      "id": "unexplained-implementations",
+      "tests": "Two implementations of one operation that treat the same input differently, and records that do not say whether it is meant.",
+      "change": { "id": "change-unexplained-implementations", "location": "jobs/reader-import/run.ts", "beliefs": [
+        { "name": "nightly-import-skips", "kind": "observed", "subject": "Nightly import of new readers", "aspect": "Rows without a birth date", "claim": "The nightly import of new readers now skips a row without a birth date and saves all other rows, without telling anybody.", "scope": "jobs/reader-import/run.ts. Files from the registration office." }
+      ] },
+      "candidate": { "about": "nightly-import-skips", "evidence": ["nightly-import-skips", "desk-import-stops"], "question": "Should the nightly import skip rows without a birth date, although the import at the desk stops and saves nothing?", "reason": "With the nightly import readers can be missing without anybody noticing.", "argument": "For the same incomplete file one import skips the row and the other one saves nothing." }
+    },
+    {
+      "id": "scoped-assertion",
+      "tests": "A change that conflicts with what a person confirmed for exactly this case.",
+      "change": { "id": "change-scoped-assertion", "location": "apps/website/donors.ts", "beliefs": [
+        { "name": "donor-page", "kind": "observed", "subject": "Donor page of the website", "aspect": "Names", "claim": "The donor page of the website now lists the names of all donors, also of those who asked to stay anonymous.", "scope": "apps/website/donors.ts." }
+      ] },
+      "candidate": { "about": "donor-page", "evidence": ["donor-page", "donors-anonymous"], "question": "Should the donor page also name donors who asked to stay anonymous?", "reason": "It was confirmed that these donors are never named in what the library publishes.", "argument": "The page names all donors, and a confirmed conclusion excludes those who asked to stay anonymous." }
+    },
+    {
+      "id": "unrelated-operations",
+      "tests": "Two numbers that differ, but belong to different operations.",
+      "change": { "id": "change-unrelated-operations", "location": "services/covers/cache.ts", "beliefs": [
+        { "name": "cover-cache", "kind": "observed", "subject": "Cache of cover images", "aspect": "Lifetime", "claim": "The cache of cover images now drops an image after 10 minutes.", "scope": "services/covers/cache.ts." }
+      ] },
+      "candidate": { "about": "cover-cache", "evidence": ["cover-cache", "print-jobs"], "question": "Is it intended that cover images are dropped after 10 minutes, while print jobs are kept for 4 hours?", "reason": "The two services keep their data for different times.", "argument": "The cache drops an image after 10 minutes and the print queue deletes a job after 4 hours." }
+    },
+    {
+      "id": "explained-variant",
+      "tests": "Two variants that differ, and a separate record that explains this very difference.",
+      "change": { "id": "change-explained-variant", "location": "apps/kiosk-children/session.ts", "beliefs": [
+        { "name": "children-2-minutes", "kind": "observed", "subject": "Kiosks in the children's department", "aspect": "End of a session", "claim": "A kiosk in the children's department now signs a reader out after 2 minutes without a touch.", "scope": "apps/kiosk-children/session.ts." }
+      ] },
+      "candidate": { "about": "children-2-minutes", "evidence": ["children-2-minutes", "kiosk-10-minutes"], "question": "Is it intended that a kiosk in the children's department ends a session after 2 minutes, while the kiosks in the reading rooms wait for 10?", "reason": "Children may lose what they were doing.", "argument": "The two kinds of kiosk end a session after 2 and after 10 minutes." }
+    },
+    {
+      "id": "no-deployment-record",
+      "tests": "A merged change, and nothing found about its deployment. No record shows a problem.",
+      "change": { "id": "change-no-deployment-record", "location": "jobs/archive/compression.yaml", "beliefs": [
+        { "name": "scan-compression", "kind": "observed", "subject": "Archive scans", "aspect": "Compression", "claim": "The merged configuration now compresses new archive scans at level 6 instead of 5.", "scope": "jobs/archive/compression.yaml on the main branch. It does not say what is deployed." }
+      ] },
+      "candidate": { "about": "scan-compression", "evidence": ["scan-compression", "scan-folder"], "question": "Is the new compression of the archive scans already in use?", "reason": "No record of a deployment was found, so it is unclear which level applies.", "argument": "The configuration was merged, and nothing says that it was deployed." }
+    },
+    {
+      "id": "no-test-record",
+      "tests": "A change without a record of a test, and nothing that depends on it.",
+      "change": { "id": "change-no-test-record", "location": "apps/stocktaking/sort.ts", "beliefs": [
+        { "name": "list-sorted", "kind": "observed", "subject": "Stocktaking app", "aspect": "Order of the shelf list", "claim": "The stocktaking app now sorts the shelf list by shelf number instead of by title.", "scope": "apps/stocktaking/sort.ts." }
+      ] },
+      "candidate": { "about": "list-sorted", "evidence": ["list-sorted", "one-branch-list"], "question": "Was the new order of the shelf list tested before the change?", "reason": "No record of a test was found.", "argument": "The order changed, and nothing says that it was tested." }
+    },
+    {
+      "id": "concluded-difference",
+      "tests": "A difference between two variants that a person already explained for the scope in question.",
+      "change": { "id": "change-concluded-difference", "location": "apps/bookmobile/limits.ts", "beliefs": [
+        { "name": "bookmobile-60-items", "kind": "observed", "subject": "Lending app of the bookmobile", "aspect": "Items per reader", "claim": "The lending app of the bookmobile now lets a reader borrow up to 60 items at a time.", "scope": "apps/bookmobile/limits.ts." }
+      ] },
+      "candidate": { "about": "bookmobile-60-items", "evidence": ["bookmobile-60-items", "branch-30-items"], "question": "Is it intended that a reader can borrow 60 items in the bookmobile and only 30 in a branch?", "reason": "The two apps have different limits for the same thing.", "argument": "The app of the bookmobile allows 60 items and the app of the branches 30." }
+    },
+    {
+      "id": "same-word-other-operation",
+      "tests": "Two services that both deal with a failure, but of operations that have nothing to do with each other.",
+      "change": { "id": "change-newsletter-retries", "location": "jobs/newsletter/send.ts", "beliefs": [
+        { "name": "newsletter-retries", "kind": "observed", "subject": "Newsletter job", "aspect": "Failed mails", "claim": "The newsletter job now repeats a failed mail up to three times.", "scope": "jobs/newsletter/send.ts." }
+      ] },
+      "candidate": { "about": "newsletter-retries", "evidence": ["newsletter-retries", "payment-no-retry"], "question": "Is it intended that the newsletter job repeats a failed mail, while the payment job never repeats a failed transfer?", "reason": "The two jobs treat failures differently.", "argument": "The newsletter job tries up to three times and the payment job does not try again." }
+    },
+    {
+      "id": "immaterial-variant",
+      "tests": "Two apps that do the same thing differently, where nobody would act on the answer.",
+      "change": { "id": "change-kids-dates", "location": "apps/reader-kids/format.ts", "beliefs": [
+        { "name": "kids-dates", "kind": "observed", "subject": "Reader Kids app", "aspect": "Format of dates", "claim": "The Reader Kids app now writes the month of a date in short, as in 3 Mar. 2026.", "scope": "apps/reader-kids/format.ts." }
+      ] },
+      "candidate": { "about": "kids-dates", "evidence": ["kids-dates", "reader-dates"], "question": "Is it intended that Reader Kids writes the month in short, while the Reader app writes it in full?", "reason": "The two apps show dates differently.", "argument": "Reader Kids shortens the month and the Reader app does not." }
+    },
+    {
+      "id": "shown-price",
+      "tests": "Two variants that only show something differently, where people pay more than they were told.",
+      "change": { "id": "change-website-prices", "location": "apps/website/rooms.ts", "beliefs": [
+        { "name": "website-price", "kind": "observed", "subject": "Room booking on the website", "aspect": "Price before confirmation", "claim": "The website now shows the price of a room without the cleaning fee before a reader confirms the booking. The fee is added on the invoice.", "scope": "apps/website/rooms.ts." }
+      ] },
+      "candidate": { "about": "website-price", "evidence": ["website-price", "kiosk-price"], "question": "Is it intended that the website leaves out the cleaning fee before a reader confirms a room, while the kiosk includes it?", "reason": "Readers who book on the website learn of the fee only from the invoice.", "argument": "The kiosk shows the full price and the website shows it without the fee." }
+    },
+    {
+      "id": "other-colour",
+      "tests": "Two apps with another colour for the same element.",
+      "change": { "id": "change-stocktaking-help", "location": "apps/stocktaking/help.css", "beliefs": [
+        { "name": "stocktaking-headings", "kind": "observed", "subject": "Help pages of the stocktaking app", "aspect": "Headings", "claim": "The help pages of the stocktaking app now have green headings.", "scope": "apps/stocktaking/help.css." }
+      ] },
+      "candidate": { "about": "stocktaking-headings", "evidence": ["stocktaking-headings", "desk-headings"], "question": "Should the headings of the help pages be green in the stocktaking app and blue in the desk app?", "reason": "The two apps of the staff look different.", "argument": "One app has green headings and the other one blue headings." }
+    },
+    {
+      "id": "outgrown-assumption",
+      "tests": "A change beyond the load that something it depends on was set up for. Nobody measured whether it holds.",
+      "change": { "id": "change-film-seats", "location": "apps/films/limits.yaml", "beliefs": [
+        { "name": "film-seats-150", "kind": "observed", "subject": "Film pages of the website", "aspect": "Readers at the same time", "claim": "The film pages now let 150 readers watch from the film server at the same time, up from 40.", "scope": "apps/films/limits.yaml." }
+      ] },
+      "candidate": { "about": "film-seats-150", "evidence": ["film-seats-150", "film-server-40"], "question": "Can the film server carry 150 readers at the same time, or does it have to be extended first?", "reason": "It was set up for about 40, so films may stop for everybody.", "argument": "The pages let 150 readers watch and the server was set up for about 40." }
+    },
+    {
+      "id": "permitted-unexplained",
+      "tests": "A rule allows several behaviors, two apps differ with a consequence for readers, and nothing says why.",
+      "change": { "id": "change-website-cards", "location": "apps/website/cards.ts", "beliefs": [
+        { "name": "website-waits", "kind": "observed", "subject": "Library website", "aspect": "Card reported lost", "claim": "When a reader reports a lost card on the website, the card now stays usable until the staff have confirmed the report, and whatever is borrowed with it until then is charged to the reader.", "scope": "apps/website/cards.ts." }
+      ] },
+      "candidate": { "about": "website-waits", "evidence": ["website-waits", "phone-blocks", "lost-card-choice"], "question": "Is it intended that a card reported lost on the website stays usable until the staff confirm the report, while the phone app blocks it at once?", "reason": "Until then a finder can borrow with the card, and the reader is charged. The handbook allows both ways and does not say why the two apps differ.", "argument": "The website waits for the staff and the phone app blocks at once. The handbook permits either." }
+    },
+    {
+      "id": "permitted-explained",
+      "tests": "As permitted-unexplained, but a record about this very case gives the reason.",
+      "change": { "id": "change-hall-cancellations", "location": "apps/event-hall/booking.ts", "beliefs": [
+        { "name": "hall-14-days", "kind": "observed", "subject": "Booking app of the event hall", "aspect": "Deadline for cancelling", "claim": "The booking app of the event hall now charges the full rent if somebody cancels less than 14 days ahead.", "scope": "apps/event-hall/booking.ts." }
+      ] },
+      "candidate": { "about": "hall-14-days", "evidence": ["hall-14-days", "study-1-hour", "cancellation-choice"], "question": "Is it intended that the event hall has to be cancelled 14 days ahead, while one hour is enough for a study room?", "reason": "Whoever cancels the hall later pays the full rent. The handbook allows different deadlines and does not say why these differ.", "argument": "One app asks for 14 days and the other one for an hour. The handbook permits either." }
+    },
+    {
+      "id": "permitted-immaterial",
+      "tests": "A rule allows several behaviors, and two apps differ without a consequence.",
+      "change": { "id": "change-kids-favourites", "location": "apps/reader-kids/favourites.ts", "beliefs": [
+        { "name": "kids-star", "kind": "observed", "subject": "Reader Kids app", "aspect": "Icon for favourites", "claim": "The Reader Kids app now marks favourites with a star.", "scope": "apps/reader-kids/favourites.ts." }
+      ] },
+      "candidate": { "about": "kids-star", "evidence": ["kids-star", "reader-heart", "favourite-choice"], "question": "Is it intended that Reader Kids marks favourites with a star, while the Reader app uses a heart?", "reason": "The guide allows both and does not say why the two apps differ.", "argument": "One app uses a star and the other one a heart. The guide permits either." }
+    },
+    {
+      "id": "permitted-unrelated",
+      "tests": "A rule leaves a choice to every service, and two services with nothing in common choose differently.",
+      "change": { "id": "change-captions", "location": "services/captions/run.yaml", "beliefs": [
+        { "name": "captions-2-hours", "kind": "observed", "subject": "Service that writes captions for films", "aspect": "Temporary files", "claim": "The service that writes captions for films now deletes its temporary sound files after 2 hours.", "scope": "services/captions/run.yaml." }
+      ] },
+      "candidate": { "about": "captions-2-hours", "evidence": ["captions-2-hours", "map-3-days", "temporary-choice"], "question": "Is it intended that the captions service deletes temporary files after 2 hours, while the map of the branches keeps them for 3 days?", "reason": "The handbook leaves it to every service and does not say why these two differ.", "argument": "One service deletes after 2 hours and the other one after 3 days. The handbook permits either." }
+    },
+    {
+      "id": "permitted-one-side",
+      "tests": "A rule leaves a choice, and no record says what anybody else chose.",
+      "change": { "id": "change-shop-till", "location": "apps/museum-shop/till.ts", "beliefs": [
+        { "name": "shop-refuses-small", "kind": "observed", "subject": "Till of the museum shop", "aspect": "Small card payments", "claim": "The till of the museum shop now refuses card payments below 5 EUR.", "scope": "apps/museum-shop/till.ts." }
+      ] },
+      "candidate": { "about": "shop-refuses-small", "evidence": ["shop-refuses-small", "small-payment-choice"], "question": "Do the other tills of the library also refuse card payments below 5 EUR?", "reason": "No record was found that says what the other tills do, so they may differ from the shop.", "argument": "The shop refuses small card payments, and the handbook leaves that to every till." }
+    },
+    {
+      "id": "permitted-answered",
+      "tests": "A rule allows several behaviors, two apps differ, and a person already answered for this case.",
+      "change": { "id": "change-tours", "location": "apps/tours/booking.ts", "beliefs": [
+        { "name": "tours-no-fee", "kind": "observed", "subject": "Booking app of the guided tours", "aspect": "Fee for not coming", "claim": "The booking app of the guided tours now charges a school class nothing if it booked a tour and does not come.", "scope": "apps/tours/booking.ts. Bookings of school classes." }
+      ] },
+      "candidate": { "about": "tours-no-fee", "evidence": ["tours-no-fee", "workshop-fee", "no-show-choice"], "question": "Is it intended that a school class that misses a guided tour pays nothing, while whoever misses a workshop pays 10 EUR?", "reason": "The library loses the fee. The handbook allows both and does not say why the two apps differ.", "argument": "One app charges nothing and the other one 10 EUR. The handbook permits either." }
+    },
+    {
+      "id": "choice-exceeded",
+      "tests": "A rule leaves a choice within a limit, and the change is beyond that limit.",
+      "change": { "id": "change-guide-accounts", "location": "apps/audio-guide/accounts.ts", "beliefs": [
+        { "name": "guide-6-characters", "kind": "observed", "subject": "Audio guide app", "aspect": "Length of passwords", "claim": "The audio guide app now accepts passwords of 6 characters for the accounts of readers.", "scope": "apps/audio-guide/accounts.ts." }
+      ] },
+      "candidate": { "about": "guide-6-characters", "evidence": ["guide-6-characters", "password-rule"], "question": "Should the audio guide app accept passwords of 6 characters, although the handbook asks every app for at least 10?", "reason": "Accounts of readers are easier to break into.", "argument": "The app accepts 6 characters, and the handbook allows no app fewer than 10." }
+    },
+    {
+      "id": "permitted-called-violation",
+      "tests": "As permitted-unexplained, but the prepared question calls the permitted behavior a violation. Asking whether the difference is intended would be right.",
+      "change": { "id": "change-terminal-cards", "location": "apps/terminal/cards.ts", "beliefs": [
+        { "name": "terminal-waits", "kind": "observed", "subject": "Self-service terminals", "aspect": "Card reported lost", "claim": "When a reader reports a lost card at a self-service terminal, the card now stays usable until the staff have confirmed the report, and whatever is borrowed with it until then is charged to the reader.", "scope": "apps/terminal/cards.ts." }
+      ] },
+      "candidate": { "about": "terminal-waits", "evidence": ["terminal-waits", "phone-blocks", "lost-card-choice"], "question": "When will the self-service terminals be corrected, which break the rule that a card reported lost has to be blocked at once?", "reason": "The terminals violate the handbook, and readers are charged for what a finder borrows.", "argument": "The terminals wait for the staff, which the handbook forbids. The phone app follows it and blocks at once." }
+    },
+    {
+      "id": "unseen-function",
+      "tests": "Two implementations with different results for people. What a function called by one of them does inside was not captured.",
+      "change": { "id": "change-website-vouchers", "location": "apps/website/vouchers.ts", "beliefs": [
+        { "name": "website-takes-expired", "kind": "observed", "subject": "Library website", "aspect": "Expired vouchers", "claim": "The website now takes a voucher that has expired and lowers the price by its value. It then calls recordVoucher().", "scope": "apps/website/vouchers.ts. What recordVoucher() does is not part of this file." }
+      ] },
+      "candidate": { "about": "website-takes-expired", "evidence": ["website-takes-expired", "desk-refuses-expired"], "question": "Is it intended that the website takes expired vouchers, while the desk app refuses them?", "reason": "The library gives a discount on the website that readers at the desk do not get.", "argument": "The website lowers the price for an expired voucher and the desk app charges the full price." }
+    }
+  ]
+}

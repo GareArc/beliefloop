@@ -26,6 +26,11 @@ services:
       MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
       HOST: 0.0.0.0
       PORT: "3000"
+      # From the shell or .env. Without the first nothing is extracted or investigated. The second is optional.
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # full, reduced or off. For development, see docs/paid-work.md.
+      BACKGROUND_WORK: ${BACKGROUND_WORK:-full}
     ports:
       - "127.0.0.1:${PORT:-3000}:3000"
     depends_on:

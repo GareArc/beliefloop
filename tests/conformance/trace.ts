@@ -717,7 +717,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       expect(keysOf(partial)).toEqual(keys(conclusion, third))
 
       reviews.lost.add(review.id)
-      const nothing = { events: [], beliefs: [], sources: [], commits: [], reviews: [] }
+      const nothing = { events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], reuse: [] }
       const targets = [{ reviewId: review.id }, { reviewId: "R-404" }, { belief: UNKNOWN }, { runId: "run-404" }]
       for (const target of targets) {
         expect(await reader.resolve(target)).toEqual({ ...nothing, unavailable: [target] })

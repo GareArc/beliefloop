@@ -20,7 +20,6 @@ import {
   parseLocator,
   referencesIn,
   type ReturnedReferences,
-  type Review,
   ReviewDelivery,
   SEARCH_LIMIT,
   type SeedResult,
@@ -376,7 +375,7 @@ export type RunRecord = {
   captures: string[]
   refs: Record<string, string>
   baselines: Baseline[]
-  units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[]; reviews: Review[] }[]
+  units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[] }[]
   // Existing Beliefs whose head moved. An Investigator may not maintain cognition, so this must be empty.
   moved: string[]
   provenance?: Provenance
@@ -441,7 +440,7 @@ export type Cause = "seed" | "code" | "agent"
 
 // What an Investigator that records its retrieval steps says about each. Any other one leaves the causes unknown.
 const STEP = "investigation.retrieve"
-const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
+const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "answer", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
 const StepOutput = z.object({ reads: z.array(TraceRef) })
 const EXACT_TOOLS = ["get", "read_source"]
 const SeedKeys = z.object({ seeds: z.array(z.object({ key: z.string(), ref: z.object({ belief_id: z.string(), revision: z.number() }) })) })

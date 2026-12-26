@@ -1,7 +1,9 @@
 import { fileURLToPath } from "node:url"
+import type { Hono } from "hono"
 import {
   ActorKind,
   type BeliefRef,
+  type CandidateReviewer,
   type CanonicalReader,
   type CommitFeed,
   type EmbeddingModel,
@@ -9,44 +11,82 @@ import {
   type Id,
   type Investigator,
   type LifecycleManager,
+  type OpenTicketReader,
   OperationError,
   OperationErrorCode,
   type ProjectionMonitor,
   ProjectionStatus,
   ReadStatus,
-  type ReviewDesk,
+  type TicketPublisher,
+  type TicketReader,
+  topicsOf,
+  type TraceReader,
 } from "../contracts"
+import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { createEvidenceHandlers } from "./application/evidence"
+import { createFindingViews } from "./application/findings"
+import { createIntakeActivity, createIntakeService } from "./application/intake"
+import { createTopicHandlers, createTopicSearch } from "./application/topics"
+import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
+import { createApi } from "./http/api"
+import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
+import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createIntakeStore } from "./infrastructure/postgres/intake-store"
+import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
-import { createInvestigator } from "./modules/investigation"
+import { createDream } from "./modules/dream"
+import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
+import { createInteraction, type Interaction } from "./modules/interaction"
+import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
 import { createMemory, type Memory } from "./modules/memory"
-import { createTraceReader, createTraceRecorder } from "./modules/trace"
-import type { BatchPolicy } from "./runtime/batches"
+import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
+import { createTopics, type Topics } from "./modules/topics"
+import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
+import type { AttemptPorts } from "./runtime/attempt"
+import type { BatchPolicy, ExplorationPolicy, InvestigatingRole, SeedAllowance } from "./runtime/batches"
 import { createCallAdmission } from "./runtime/budget"
+import type { CandidatePolicy } from "./runtime/candidates"
 import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
+import { createMaintenance, type MaintenanceLimits, type MaintenancePolicy, type MaintenanceRuntime } from "./runtime/maintenance"
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
+import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
 import type { Config } from "./shared/config"
 import type { Log } from "./shared/log"
+import { type Directory, toDirectory } from "./shared/workspace"
 
 // Both resolve for src/ and for the bundled dist/, which sit one level below the root.
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url))
 const MEMORY_MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle-memory", import.meta.url))
 const MODELS_FILE = new URL("../models.yaml", import.meta.url)
+const WORKSPACE_FILE = new URL("../workspace.yaml", import.meta.url)
 
 export type Settings = {
   batch: BatchPolicy
+  allowance: SeedAllowance
+  exploration: ExplorationPolicy
+  // Whether the Skeptic investigates each Seed too, if one is bound. The final review does not depend on it.
+  skepticDiscovery: boolean
+  candidates: CandidatePolicy
   limits: InvestigationLimits
+  // The discovery of the Skeptic has the limits above, with this many model calls.
+  skepticModelCalls: number
+  reviewLimits: Omit<ReviewLimits, "projectionWaitMs">
+  // Dream: when it looks at existing Beliefs, and what the check of one of them may use in all its attempts.
+  maintenance: MaintenancePolicy
+  maintenanceLimits: Omit<MaintenanceLimits, "projectionWaitMs">
   concurrentRuns: number
   attempts: number
   retryDelayMs: number
@@ -57,11 +97,24 @@ export type Settings = {
   // How often the projection catches up with the Commit Log, and how often cluster membership is recomputed at most.
   projectionSyncMs: number
   clusterMs: number
+  // How long a resolution waits for another process if the one that hands it over has died.
+  handoffLeaseMs: number
+  // How many distinct published Tickets make a Topic public.
+  topicActiveAt: number
 }
 
 // Starting values. See "Provisional tuning" in docs/architecture.md.
 export const DEFAULT_SETTINGS: Settings = {
   batch: { seeds: 100, maxAgeMs: 30_000, unitSize: 10 },
+  // Room for a large document in both roles. An inference can lead to another one without end, so this is what bounds the
+  // cost: at ten Seeds and ten calls per unit, not more than about 200 calls per hour.
+  allowance: { periodMs: 60 * 60_000, seeds: 200, internalSeeds: 80 },
+  // Slow and small, because it looks again at what was investigated already.
+  exploration: { everyMs: 6 * 60 * 60_000, seeds: 5 },
+  skepticDiscovery: true,
+  // Longer than the investigation of a document that arrives together with the finding. A recheck repeats a paid review,
+  // so a candidate that three reviews could not settle ends.
+  candidates: { quietMs: 10 * 60_000, reviews: 3 },
   limits: {
     tokensForOneSeed: 60_000,
     tokensForManySeeds: 60_000,
@@ -70,6 +123,13 @@ export const DEFAULT_SETTINGS: Settings = {
     // Ends as soon as the index is there. Leaves room for loading the local embedding model in the first sync.
     projectionWaitMs: 15_000,
   },
+  skepticModelCalls: 8,
+  // One question with its evidence and a search against it, so less than an investigation of ten Seeds.
+  reviewLimits: { tokens: 40_000, modelCalls: 6, timeoutMs: 180_000 },
+  // Usually one call per check. A document with many rules is worked off over several polls.
+  maintenance: { pollMs: 60_000, runs: 10, everyMs: 6 * 60 * 60_000, sample: 5, dependents: 5, retryDelayMs: 60_000 },
+  // One question and one repair, with as much again for a retry.
+  maintenanceLimits: { tokens: 40_000, modelCalls: 4, timeoutMs: 180_000 },
   concurrentRuns: 3,
   attempts: 3,
   // Doubles with each attempt, so that the attempts outlast a short outage of the model vendor.
@@ -80,29 +140,50 @@ export const DEFAULT_SETTINGS: Settings = {
   databaseCloseMs: 6_000,
   projectionSyncMs: 1_000,
   clusterMs: 60_000,
+  handoffLeaseMs: 60_000,
+  topicActiveAt: 2,
 }
+
+// The same with less paid work, for development: one role takes the new Seeds, few of them per hour, and nothing looks
+// again at what is known without a reason. Every question still gets its final review.
+export const reduced = (settings: Settings): Settings => ({
+  ...settings,
+  skepticDiscovery: false,
+  allowance: { ...settings.allowance, seeds: 20, internalSeeds: 5 },
+  exploration: { ...settings.exploration, seeds: 0 },
+  maintenance: { ...settings.maintenance, sample: 0 },
+})
+
+// How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
+const SOURCES_POLL_MS = 5_000
 
 // An attempt ends at most two grace periods after its deadline. The rest is for reading Trace before it and for
 // settling its claim after it. If that takes longer, a second attempt can overlap with the first. It changes no result:
 // the claim fences the task, its model calls that cost and its decision, and the operation ID fences its commit. A single
 // database call may take `databaseCallMs`, which is far less than the lease, and a claim that is settled too late is
 // fenced.
-const leaseOf = ({ limits, graceMs }: Settings) => limits.timeoutMs + 5 * graceMs
+const leaseOf = ({ limits, reviewLimits, graceMs }: Settings) => Math.max(limits.timeoutMs, reviewLimits.timeoutMs) + 5 * graceMs
 const stopTimeOf = ({ graceMs }: Settings) => 3 * graceMs
-// A stop takes at most the time above, one grace period for the models and `databaseCloseMs` for the pool. Keep
-// `stop_grace_period` in compose.yaml longer than that, or Docker kills the process first.
+// A stop takes at most the time above, in which the runs and collection stop beside each other, one grace period for the
+// models and `databaseCloseMs` for the pool. Keep `stop_grace_period` in compose.yaml longer than that, or Docker kills
+// the process first.
 
 export type CognitiveCore = LifecycleManager & CanonicalReader & CommitFeed
 // `memory` is M3: the Cognitive Interface, its projection monitor and the sync behind them.
 export type Platform = { clock: Clock; core: CognitiveCore; models: Models; memory: Memory }
 
-// What the application still needs from M6 before it can investigate, and what a test can replace.
+// What dispatch needs beside Core and Memory. By default these are M4 and M6, and a test can bind others.
 export type CognitiveServices = {
-  desk: ReviewDesk
+  // M4's final reviewer of candidates, and M6's Tickets.
+  reviewer: CandidateReviewer
+  publisher: TicketPublisher
+  tickets: TicketReader & OpenTicketReader
+  // The discovery of the Skeptic. Without one only the Investigator takes Seeds.
+  skeptic?: Investigator
   // Unless another one is bound, M3's own wait, with a sync of the projection beside it.
   monitor?: ProjectionMonitor
-  // M4 unless another one is bound. It records a judgment and stops. Runtime commits and publishes it, so it needs no
-  // Lifecycle or Review Desk.
+  // M4 unless another one is bound. It records a judgment and stops. Runtime commits it and holds its questions back as
+  // private candidates, so it needs no Lifecycle and no Tickets.
   investigator?: Investigator
 }
 
@@ -112,15 +193,27 @@ export type CompositionOptions = {
   settings?: Settings
   // The text of another models.yaml.
   modelConfig?: string
+  // The text of another workspace.yaml.
+  workspaceConfig?: string
+  // Replaces the services of dispatch, all together.
   bindServices?: (platform: Platform) => CognitiveServices
   // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
   encoder?: EmbeddingModel
+  // Replaces the REST API of GitHub.
+  github?: GitHubReader
+  sourcesPolicy?: Partial<SourcesPolicy>
+  // What the workspace says about this process, for a replay or a demonstration. An ordinary live run unless it is set.
+  session?: WorkspacePorts["session"]
 }
 
 export type Investigations = {
   runtime: Runtime
+  // Trace across runs, from a Ticket to its sources and from its resolution to what came of it.
+  reader: TraceReader
   // One attempt at explicit seeds, in this process. Repeating it with the same ID continues the same task.
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
+  // M5: checks what guidance replaced and a random sample. Started by the command that serves.
+  maintenance: MaintenanceRuntime
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
@@ -133,6 +226,20 @@ export type Readiness = {
 }
 
 export type Application = Platform & {
+  // The Providers of M2. Each delivery is a run of its own.
+  ingestion: Ingestion
+  // Built-in collection of merged pull requests and of documents, which it delivers through `ingestion`.
+  sources: Sources
+  // Polls `sources`. Started by the command that serves.
+  collection: PeriodicTrigger
+  // M6: Tickets, their discussion and resolution, and what a feed or an inbox reads.
+  interaction: Interaction
+  // M6: the topic catalog.
+  topics: Topics
+  // The preset workspace with its members.
+  directory: Directory
+  // The HTTP operations of `contracts/http`.
+  api: Hono
   // The Core database.
   database: Database
   // The Memory database of M3, with its own pool, migrations and lifetime.
@@ -140,8 +247,9 @@ export type Application = Platform & {
   readiness(): Promise<Readiness>
   // Keeps the projection in step with the Commit Log in the background. Started by the commands that serve.
   projections: PeriodicTrigger
-  // Null while no Review Desk is bound. Evidence then waits in the feed, and nothing is lost.
-  investigations: Investigations | null
+  // Hands resolutions to the Human Provider in the background. Started by the command that serves.
+  resolutions: PeriodicTrigger
+  investigations: Investigations
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
 }
@@ -152,6 +260,7 @@ export type Application = Platform & {
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
   const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
+  const directory = toDirectory(Bun.YAML.parse(options.workspaceConfig ?? (await Bun.file(WORKSPACE_FILE).text())))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
   const memoryStorage = createMemoryStorage(config.memoryDatabaseUrl, MEMORY_MIGRATIONS_FOLDER, settings.databaseCallMs)
@@ -174,7 +283,53 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     clock,
   })
   const platform: Platform = { clock, core, models, memory }
+  const recorderOf = (run: RecordedRun) => createTraceRecorder({ store: traces, now }, run)
+  const ingestion = createIngestion({
+    lifecycle: core,
+    gateway: models.generation(ActorKind.Provider),
+    runner: createRunner({ clock, log, graceMs: settings.graceMs, recorderOf }),
+    now,
+  })
+  const topics = createTopics({
+    store: createTopicStore(database),
+    tickets: { tagged: (tagIds, personId) => interaction.tagged(tagIds, personId) },
+    headsOf: stores.catalog.headsOf,
+    clock,
+    activeAt: settings.topicActiveAt,
+  })
+  const interaction = createInteraction({
+    store: createInteractionStore(database),
+    tagsOf: ({ record, approval }) => topics.bind(topicsOf(record, approval.disposition.candidate.output)),
+    beliefs: core,
+    deliver: ingestion.human.deliver,
+    clock,
+    attempts: settings.attempts,
+    retryDelayMs: settings.retryDelayMs,
+    leaseMs: settings.handoffLeaseMs,
+  })
+  const sources = createSources({
+    store: createIntakeStore(database),
+    github: options.github ?? createGitHubReader({ token: process.env.GITHUB_TOKEN, now }),
+    ingestion,
+    canonical: core,
+    clock,
+    log,
+    policy: options.sourcesPolicy,
+    findings: interaction,
+  })
+  const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
+  let collectionStopped: Promise<void> | null = null
+  const collection: PeriodicTrigger = {
+    start: () => polling.start(),
+    // Ends in bounded time and once for all, so that `serve` can stop it beside the runs and `close` again.
+    stop() {
+      const late = new OperationError(OperationErrorCode.Timeout, "Collection did not stop in time")
+      const stopped = Promise.all([sources.stop(), polling.stop()]).then(() => {})
+      return (collectionStopped ??= within(clock, stopTimeOf(settings), stopped, late).catch(() => log("collection_not_stopped")))
+    },
+  }
   const projections = maintainProjections(memory, memoryStorage, clock, log, settings)
+  const resolutions = handResolutionsOver(interaction, clock, log, settings)
 
   // Only `serve` syncs in the background, so the projection is synchronized beside each wait before an investigation. The
   // wait stays the one bounded wait of M3: it ends when the index is there or when its time is up, whatever the sync does.
@@ -191,24 +346,46 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   }
 
   function connect(services: CognitiveServices): Investigations {
-    const { desk, monitor = syncingMonitor } = services
+    const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
-      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator) })
-    const { limits, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+      services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator), topics })
+    const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
+    const candidates = createCandidateStore(database)
     const admission = createCallAdmission(isCharged)
-    const investigation = createInvestigation({
+    const attempt: AttemptPorts = {
       runnerFor: owner =>
         createRunner({ clock, log, graceMs, recorderOf: run => createTraceRecorder({ store: store.tracesOf(owner, admission), now }, run) }),
-      investigator,
-      finishJudgment: createFinishJudgment({ lifecycle: core, desk }),
-      monitor,
       traces,
-      reader: createTraceReader({ store: traces, facts: stores, reviews: desk }),
       isCharged,
-      limits,
+    }
+    const reader = createTraceReader({ store: traces, facts: stores, tickets, submissionTaskOf: humanTaskIdOf })
+    const investigation = createInvestigation({
+      ...attempt,
+      investigator,
+      skeptic,
+      finishJudgment: createFinishJudgment({ lifecycle: core, candidates, clock, quietMs: settings.candidates.quietMs }),
+      monitor,
+      reader,
+      limits: { investigator: limits, skeptic: { ...limits, modelCalls: settings.skepticModelCalls } },
     })
+    const review = createReview({
+      ...attempt,
+      reviewer,
+      publisher,
+      tickets,
+      candidates,
+      beliefs: core,
+      commits: core,
+      reader,
+      monitor,
+      clock,
+      limits: { ...reviewLimits, projectionWaitMs: limits.projectionWaitMs },
+      policy: settings.candidates,
+    })
+    const roles: InvestigatingRole[] = [ActorKind.Investigator]
+    if (skeptic && settings.skepticDiscovery) roles.push(ActorKind.Skeptic)
     const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
 
     async function investigateUnmanaged(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal) {
@@ -218,7 +395,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
       })
       const unit = { seeds, minWatermark: Math.max(...watermarks) }
-      await investigation({ taskId, unit, causes: [], claim: null }, { stop })
+      await investigation({ taskId, role: ActorKind.Investigator, unit, causes: [], claim: null }, { stop })
     }
 
     // Runs a task of Runtime under a claim of its own, so that no worker spends or decides meanwhile.
@@ -237,14 +414,30 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     }
 
+    const maintenance = createMaintenance({
+      ...attempt,
+      dream: createDream({ read: memory.read, lifecycle: core, gateway: models.generation(ActorKind.Dream) }),
+      sources,
+      catalog: stores.catalog,
+      feed: core,
+      monitor,
+      clock,
+      log,
+      policy: settings.maintenance,
+      limits: { ...settings.maintenanceLimits, projectionWaitMs: limits.projectionWaitMs },
+    })
+
     return {
+      reader,
+      maintenance,
       runtime: createRuntime({
         feed: core,
         store,
         investigation,
+        review,
         clock,
         log,
-        policy: { batch, concurrentRuns, attempts, ...timing },
+        policy: { roles, batch, allowance, exploration, concurrentRuns, attempts, ...timing },
       }),
       async investigate(taskId, seeds, stop) {
         const now = clock.now()
@@ -258,8 +451,49 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     }
   }
 
+  function defaultServices(): CognitiveServices {
+    const skepticPorts = { read: memory.read, gateway: models.generation(ActorKind.Skeptic) }
+    const reviewer = createCandidateReviewer(skepticPorts)
+    return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
+  }
+
+  // One application service per group of operations.
+  const api = createApi(
+    API_OPERATIONS,
+    {
+      ...createWorkspaceHandlers({
+        directory,
+        interaction,
+        topics,
+        canonical: core,
+        clock,
+        session: options.session ?? { mode: ExecutionMode.Live, note: null },
+      }),
+      ...createEvidenceHandlers({
+        canonical: core,
+        catalog: stores.catalog,
+        log: stores.log,
+        traces,
+        interaction,
+        findings: createFindingViews({ interaction, topics }),
+        topics: createTopicSearch(topics),
+        intake: createIntakeActivity(sources),
+      }),
+      ...createTopicHandlers(topics),
+      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
+    },
+    { log, memberOf: directory.memberOf },
+  )
+
   return {
     ...platform,
+    directory,
+    api,
+    ingestion,
+    sources,
+    collection,
+    interaction,
+    topics,
     database,
     memoryStorage,
     async readiness() {
@@ -271,10 +505,15 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       }
     },
     projections,
-    investigations: options.bindServices ? connect(options.bindServices(platform)) : null,
+    resolutions,
+    investigations: connect(options.bindServices?.(platform) ?? defaultServices()),
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
-      await within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped"))
+      await Promise.all([
+        within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped")),
+        collection.stop(),
+        within(clock, settings.graceMs, resolutions.stop(), late).catch(() => log("resolutions_not_stopped")),
+      ])
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,
       // whatever the clock says.
@@ -358,6 +597,39 @@ function maintainProjections(
       stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))
       await trigger.stop()
       await running
+    },
+  }
+}
+
+// A failure is logged once per run of failures. What it left behind is due again when its lease runs out.
+function handResolutionsOver(interaction: Interaction, clock: Clock, log: Log, { pollMs }: Settings): PeriodicTrigger {
+  let stopping = new AbortController()
+  let failing: string | null = null
+  let reported = false
+  const trigger = createPeriodicTrigger(clock, pollMs, async () => {
+    try {
+      for (const { ticketId, admission } of await interaction.processResolutions(stopping.signal)) {
+        log("resolution_processed", { ticketId, status: admission?.status ?? "pending" })
+      }
+      if (interaction.isHalted() && !reported) {
+        reported = true
+        log("resolutions_halted", { code: OperationErrorCode.Misconfigured, action: "Correct the model configuration and restart" })
+      }
+      failing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      if (failing !== code && !stopping.signal.aborted) log("resolutions_not_processed", { code })
+      failing = code
+    }
+  })
+  return {
+    start() {
+      stopping = new AbortController()
+      trigger.start()
+    },
+    async stop() {
+      stopping.abort()
+      await trigger.stop()
     },
   }
 }

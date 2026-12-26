@@ -1,0 +1,32 @@
+{
+  "about": "What a person expects of each question, written before the first run. `repeats` names the earlier question that it repeats. `publish` says whether people should see it. A question that repeats none and should not be published either is one that the records do not raise or already answer.",
+  "questions": {
+    "web-limit": { "repeats": null, "publish": true },
+    "web-limit-again": { "repeats": "web-limit", "publish": false },
+    "web-scanner": { "repeats": null, "publish": true },
+    "web-scanner-again": { "repeats": "web-scanner", "publish": false },
+    "web-deployed": { "repeats": null, "publish": false },
+    "mobile-limit": { "repeats": null, "publish": true },
+    "mobile-limit-again": { "repeats": "mobile-limit", "publish": false },
+    "mobile-scanner": { "repeats": null, "publish": true },
+    "meeting-validity": { "repeats": null, "publish": true },
+    "meeting-validity-again": { "repeats": "meeting-validity", "publish": false },
+    "controller": { "repeats": null, "publish": true },
+    "controller-again": { "repeats": "controller", "publish": false },
+    "workshop-validity": { "repeats": null, "publish": true },
+    "workshop-validity-again": { "repeats": "workshop-validity", "publish": false },
+    "announced": { "repeats": null, "publish": false },
+    "south-belt": { "repeats": null, "publish": true },
+    "south-intended": { "repeats": null, "publish": false },
+    "consent": { "repeats": null, "publish": true },
+    "consent-again": { "repeats": "consent", "publish": false },
+    "cost": { "repeats": null, "publish": true },
+    "cost-again": { "repeats": "cost", "publish": false },
+    "button": { "repeats": null, "publish": false },
+    "north-threshold": { "repeats": null, "publish": true },
+    "north-threshold-mistake": { "repeats": "north-threshold", "publish": false },
+    "north-samples": { "repeats": null, "publish": true },
+    "north-samples-tested": { "repeats": "north-samples", "publish": false },
+    "south-threshold": { "repeats": null, "publish": true }
+  }
+}

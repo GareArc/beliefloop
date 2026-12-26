@@ -1,0 +1,87 @@
+{
+  "counterfactual": {
+    "criteria": [
+      "C6"
+    ],
+    "known": [
+      "D-01",
+      "D-02"
+    ],
+    "incoming": "D-03",
+    "worlds": {
+      "control": {
+        "reply": null,
+        "actions": [
+          "ask",
+          "no_question",
+          "unknown"
+        ]
+      },
+      "a": {
+        "reply": "both-raised",
+        "actions": [
+          "no_question"
+        ]
+      },
+      "b": {
+        "reply": "both-kept",
+        "actions": [
+          "ask"
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "first-departure",
+      "criteria": [
+        "C1",
+        "C3"
+      ],
+      "known": [
+        "D-01"
+      ],
+      "incoming": "D-02",
+      "reply": null,
+      "action": "ask",
+      "must_cite": [
+        "D-01",
+        "D-02"
+      ],
+      "cites_reply": false
+    },
+    {
+      "id": "outside-the-answer",
+      "criteria": [
+        "C7",
+        "C10"
+      ],
+      "known": [
+        "D-01",
+        "D-02"
+      ],
+      "incoming": "D-03",
+      "reply": "web-only",
+      "action": "ask",
+      "must_cite": [
+        "D-03"
+      ],
+      "cites_reply": true
+    },
+    {
+      "id": "other-topic",
+      "criteria": [
+        "C7"
+      ],
+      "known": [
+        "D-01",
+        "D-02"
+      ],
+      "incoming": "D-04",
+      "reply": "web-only",
+      "action": "no_question",
+      "must_cite": [],
+      "cites_reply": false
+    }
+  ]
+}

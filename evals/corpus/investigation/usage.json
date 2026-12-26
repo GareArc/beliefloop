@@ -1,0 +1,348 @@
+{
+ "investigator": [
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "judgment",
+   "calls": 22,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 282972,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 89216,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 121712,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 105505,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 404684,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "planning",
+   "calls": 10,
+   "failed": 1,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 45477,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 2560,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 28925,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 19046,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 74402,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "repair",
+   "calls": 8,
+   "failed": 1,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 65387,
+     "unknownCalls": 1
+    },
+    "cachedInputTokens": {
+     "known": 15232,
+     "unknownCalls": 1
+    },
+    "outputTokens": {
+     "known": 23958,
+     "unknownCalls": 1
+    },
+    "reasoningTokens": {
+     "known": 21999,
+     "unknownCalls": 1
+    },
+    "totalTokens": {
+     "known": 89345,
+     "unknownCalls": 1
+    }
+   }
+  },
+  {
+   "model": "transformers.js/Xenova/multilingual-e5-small",
+   "operation": "model.embed",
+   "purpose": null,
+   "calls": 268,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 0,
+     "unknownCalls": 268
+    },
+    "cachedInputTokens": {
+     "known": 0,
+     "unknownCalls": 268
+    },
+    "outputTokens": {
+     "known": 0,
+     "unknownCalls": 268
+    },
+    "reasoningTokens": {
+     "known": 0,
+     "unknownCalls": 268
+    },
+    "totalTokens": {
+     "known": 0,
+     "unknownCalls": 268
+    }
+   }
+  }
+ ],
+ "provider": [
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "judgment",
+   "calls": 4,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 23518,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 22656,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 117067,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 53541,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 140585,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "repair",
+   "calls": 1,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 27182,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 1024,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 4120,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 3312,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 31302,
+     "unknownCalls": 0
+    }
+   }
+  }
+ ],
+ "skeptic": [
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "judgment",
+   "calls": 23,
+   "failed": 2,
+   "unfinished": 0,
+   "retries": {
+    "known": 2,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 287238,
+     "unknownCalls": 2
+    },
+    "cachedInputTokens": {
+     "known": 109949,
+     "unknownCalls": 2
+    },
+    "outputTokens": {
+     "known": 112061,
+     "unknownCalls": 2
+    },
+    "reasoningTokens": {
+     "known": 96024,
+     "unknownCalls": 2
+    },
+    "totalTokens": {
+     "known": 399299,
+     "unknownCalls": 2
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "planning",
+   "calls": 10,
+   "failed": 1,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 47495,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 2560,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 29801,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 20973,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 77296,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "deepseek/deepseek-flash",
+   "operation": "model.generate",
+   "purpose": "repair",
+   "calls": 4,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 36846,
+     "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+     "known": 10368,
+     "unknownCalls": 0
+    },
+    "outputTokens": {
+     "known": 14490,
+     "unknownCalls": 0
+    },
+    "reasoningTokens": {
+     "known": 12717,
+     "unknownCalls": 0
+    },
+    "totalTokens": {
+     "known": 51336,
+     "unknownCalls": 0
+    }
+   }
+  },
+  {
+   "model": "transformers.js/Xenova/multilingual-e5-small",
+   "operation": "model.embed",
+   "purpose": null,
+   "calls": 272,
+   "failed": 0,
+   "unfinished": 0,
+   "retries": {
+    "known": 0,
+    "unknownCalls": 0
+   },
+   "tokens": {
+    "inputTokens": {
+     "known": 0,
+     "unknownCalls": 272
+    },
+    "cachedInputTokens": {
+     "known": 0,
+     "unknownCalls": 272
+    },
+    "outputTokens": {
+     "known": 0,
+     "unknownCalls": 272
+    },
+    "reasoningTokens": {
+     "known": 0,
+     "unknownCalls": 272
+    },
+    "totalTokens": {
+     "known": 0,
+     "unknownCalls": 272
+    }
+   }
+  }
+ ]
+}

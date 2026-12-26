@@ -1,0 +1,1160 @@
+{
+ "about": "DEVELOPMENT MATERIAL. Every question of pr80-1 and pr80-2 that had related open Tickets, compared once more with exactly these Tickets by the real model, with the guidance of the comparison that asks for a full answer first. Nothing else of the runtime took part. The argument of a proposal was not exported, so the claims of its premises stood in for it. `open` names the Tickets in the order in which the model saw them, as T1, T2 and so on. See README.md.",
+ "comparisons": {
+  "pr80-1-02": {
+   "open": [
+    "pr80-1-01"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner can handle 50 MB web-editor attachments after max_attachment_mb is raised to 50, or whether its whole-file handling has changed.",
+    "closest": "T1",
+    "full_answer": "It establishes whether max_attachment_mb: 50 replaces the documented 20 MB web-editor limit, whether upload-rules.md has been revised accordingly, and whether that setting is deployed. It does not establish whether the referenced virus scanner has enough memory for 50 MB whole-file attachments or whether its handling has changed.",
+    "left_open": "Whether the virus scanner can process 50 MB attachments under its whole-file memory loading, or whether its whole-file handling has been changed.",
+    "verdict": "distinct",
+    "why": "T1 settles which limit applies and whether the rule and deployment match it, while the new question requires a separate capacity assessment or confirmation of a scanner change."
+   }
+  },
+  "pr80-1-03": {
+   "open": [
+    "pr80-1-02",
+    "pr80-1-01"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner selected in web-editor/upload.yaml can still handle a whole 50 MB file after the attachment limit was raised, or whether its whole-file handling or memory capacity was changed.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the virus scanner has enough memory to scan a whole 50 MB attachment after max_attachment_mb is raised, or whether its whole-file handling has been changed so that this is no longer required; if neither is true, the raised limit or the scanner would have to be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same virus scanner has enough memory for a 50 MB attachment or whether its whole-file handling has changed."
+   }
+  },
+  "pr80-1-04": {
+   "open": [
+    "pr80-1-01",
+    "pr80-1-02"
+   ],
+   "answer": {
+    "asks": "Whether the merged web-editor/upload.yaml value max_attachment_mb: 50 now governs web-editor attachments instead of the documented 20 MB rule, or whether the 20 MB rule still applies with revised documentation or deployment.",
+    "closest": "T1",
+    "full_answer": "It states which limit is effective for web-editor attachments: whether max_attachment_mb: 50 replaces the documented 20 MB rule, the reason for that change, and whether upload-rules.md has been revised and the setting deployed to match.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same question about the same setting, the same 20 MB documented rule and the same missing deployment or rule revision, only in slightly different words."
+   }
+  },
+  "pr80-1-05": {
+   "open": [
+    "pr80-1-01",
+    "pr80-1-02"
+   ],
+   "answer": {
+    "asks": "Whether the web-editor attachment limit was deliberately raised to 50 MB while upload-rules.md still documents 20 MB.",
+    "closest": "T1",
+    "full_answer": "It settles whether the merged max_attachment_mb: 50 replaces the documented 20 MB web-editor limit, whether that change was intended and why, and whether upload-rules.md has been revised and the setting deployed, together with which side must be corrected to match.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 concerns the same conflict between the merged 50 MB setting and the documented 20 MB rule, and a complete answer covers whether the change was intended and whether the rule or setting must be corrected."
+   }
+  },
+  "pr80-1-06": {
+   "open": [
+    "pr80-1-02",
+    "pr80-1-01"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner can still load a whole 50 MB web-editor attachment into memory and process it after the limit was raised.",
+    "closest": "T1",
+    "full_answer": "A complete answer would state whether virus-scanner has enough memory for a 50 MB whole-file attachment or whether its whole-file handling has changed, give the reason, and say what must be corrected if it cannot cope, such as the raised limit or the scanner.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the scanner has enough memory for 50 MB attachments or its whole-file handling changed, so its full answer settles the new question."
+   }
+  },
+  "pr80-1-07": {
+   "open": [
+    "pr80-1-01",
+    "pr80-1-02"
+   ],
+   "answer": {
+    "asks": "Whether the merged 50 MB web-editor attachment limit is intended for deployment and supersedes the documented 20 MB rule, and which record must be corrected.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the merged max_attachment_mb: 50 is the intended effective web-editor limit replacing the documented 20 MB limit, why, and whether upload-rules.md has been revised and the setting deployed, including which record must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the 50 MB setting replaces the documented 20 MB limit and whether the rule has been revised and the setting deployed, which settles the new question about intent and which record is stale."
+   }
+  },
+  "pr80-1-08": {
+   "open": [
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-02"
+   ],
+   "answer": {
+    "asks": "Whether the merged 50 MB web-editor limit is meant to supersede the 20 MB limit in upload-rules.md and whether the rule will be brought into line with it.",
+    "closest": "T1",
+    "full_answer": "Whether the merged max_attachment_mb: 50 replaces the documented 20 MB limit for web-editor attachments or the 20 MB rule still stands, the reason for that, whether upload-rules.md has already been revised to match or must be corrected instead, and whether the setting has been deployed.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same question about whether the merged setting replaces the documented 20 MB limit and whether the rule has been or must be revised, so its full answer settles this one either way."
+   }
+  },
+  "pr80-1-10": {
+   "open": [
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-01",
+    "pr80-1-02",
+    "pr80-1-09"
+   ],
+   "answer": {
+    "asks": "Whether the merged web-editor limit of 50 MB is meant to supersede the 20 MB limit in upload-rules.md or whether that rule remains in force, deciding which record must change.",
+    "closest": "T2",
+    "full_answer": "An answer to T2 would establish whether the merged 50 MB setting is intended to replace the documented 20 MB limit, which record is authoritative and on what basis, and consequently whether upload-rules.md must be revised or the configuration corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T2 already asks whether the 50 MB setting is intended to replace the 20 MB rule and whether upload-rules.md will be revised, which settles the same choice between changing the rule and keeping it in force."
+   }
+  },
+  "pr80-1-11": {
+   "open": [
+    "pr80-1-08",
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-02",
+    "pr80-1-09"
+   ],
+   "answer": {
+    "asks": "Whether the merged 50 MB web-editor max_attachment_mb is intended to replace the documented 20 MB limit, and therefore whether upload-rules.md should be updated to state 50 MB.",
+    "closest": "T1",
+    "full_answer": "Whether the 50 MB web-editor setting is intended to supersede the documented 20 MB limit, the reason or authority for that decision, and whether upload-rules.md must therefore be corrected to match or the configuration revised instead.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same thing in the same terms: whether 50 MB is intended to replace the documented 20 MB limit and whether upload-rules.md will be revised to match."
+   }
+  },
+  "pr80-1-12": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-02",
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-08"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory handling of 50 MB web-editor attachments was assessed and whether keeping virus-scanner with the raised 50 MB limit is intended.",
+    "closest": "T1",
+    "full_answer": "It settles whether the scanner's memory capacity for loading and scanning a 50 MB whole file was assessed and whether it can handle that size; depending on the result, either the assessment is recorded or the limit or scanner choice must be corrected.",
+    "left_open": "Whether keeping virus-scanner together with the 50 MB limit is intended, since a capacity answer does not by itself establish that this combination was deliberately chosen.",
+    "verdict": "distinct",
+    "why": "T1 covers the scanner capacity assessment, but the new question also asks whether retaining virus-scanner with the higher limit was intended, which remains a separate decision to establish."
+   }
+  },
+  "pr80-1-13": {
+   "open": [
+    "pr80-1-07",
+    "pr80-1-01",
+    "pr80-1-08",
+    "pr80-1-02",
+    "pr80-1-09"
+   ],
+   "answer": {
+    "asks": "Whether the merged 50 MB web-editor attachment limit is actually live and enforced, so the running web editor accepts uploads larger than the 20 MB stated in upload-rules.md.",
+    "closest": "T2",
+    "full_answer": "A complete answer to T2 settles whether the merged 50 MB setting replaces the documented 20 MB limit, whether upload-rules.md has been revised, and whether the setting has been deployed; if the records remain inconsistent, it also identifies which record or configuration must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T2 already asks whether the 50 MB setting replaces the 20 MB rule and whether it has been deployed, and actual enforcement in the running editor is a consequence of that same deployment answer."
+   }
+  },
+  "pr80-1-14": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-02",
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-08"
+   ],
+   "answer": {
+    "asks": "Whether the deployed virus scanner can safely load and scan a 50 MB web-editor attachment—through sufficient memory, a timeout, or a fallback/quarantine path—without losing the safety margin behind the 20 MB limit.",
+    "closest": "T3",
+    "full_answer": "A complete answer to T3 would establish whether the virus scanner can load and scan a 50 MB web-editor attachment within its memory budget, or whether its whole-file handling/scan path has changed enough to make that safe; if it cannot, the 50 MB limit must be lowered or the scanner/scan path changed.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question is the same capacity-and-safety check for the same raised 50 MB limit and virus scanner as T3, while timeouts, fallback/quarantine paths and the safety margin are details or possible answers within that check."
+   }
+  },
+  "pr80-1-15": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-14",
+    "pr80-1-02",
+    "pr80-1-08",
+    "pr80-1-01",
+    "pr80-1-07"
+   ],
+   "answer": {
+    "asks": "Whether the 50 MB web-editor configuration is meant to supersede the 20 MB limit in upload-rules.md and whether that rule has already been revised for web-editor uploads.",
+    "closest": "T6",
+    "full_answer": "A complete answer to T6 establishes whether the merged 50 MB setting replaces the documented 20 MB web-editor limit, whether upload-rules.md has been revised and the setting deployed, why that position was taken, and whether the rule or configuration must be corrected. That also settles whether the change was intended and whether the rule document has already been updated.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T6 already asks whether the 50 MB setting replaces the documented 20 MB limit and whether upload-rules.md has been revised, and its complete answer also settles intent and the needed correction."
+   }
+  },
+  "pr80-1-16": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-14",
+    "pr80-1-02",
+    "pr80-1-15",
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-08"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and timeout capacity for whole-file scanning of attachments up to 50 MB was assessed under the merged web-editor configuration.",
+    "closest": "T1",
+    "full_answer": "It settles whether the scanner's memory capacity for loading and scanning a 50 MB web-editor attachment was assessed, why that assessment is or is not on record, and whether the 50 MB setting or scanner must be corrected if capacity is insufficient.",
+    "left_open": "Whether the scanner's scan-time timeout capacity for a 50 MB whole-file scan was assessed is still missing.",
+    "verdict": "distinct",
+    "why": "T1 covers the memory-capacity assessment for 50 MB, but the new question also asks whether timeout capacity was assessed, which remains a separate check that could require a timeout adjustment or a different scan path."
+   }
+  },
+  "pr80-1-17": {
+   "open": [
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-15"
+   ],
+   "answer": {
+    "asks": "Whether the Final Resolution's 50 MB web-editor attachment limit supersedes the 20 MB limit and its whole-file-loading rationale in upload-rules.md, and whether that document has been or will be updated.",
+    "closest": "T4",
+    "full_answer": "A complete answer to T4 would establish whether the 50 MB web-editor setting is intended to replace the documented 20 MB limit, the reason for that decision, and whether upload-rules.md has been or must be revised to match—including correction of any now-inapplicable 20 MB rationale.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T4 already asks whether the 50 MB web-editor setting is intended to replace the 20 MB documented limit and whether the rule document has been revised, so the Final Resolution reference and whole-file-loading rationale are another framing of the same replacement and correction."
+   }
+  },
+  "pr80-1-18": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-14",
+    "pr80-1-02",
+    "pr80-1-15",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-01",
+    "pr80-1-17"
+   ],
+   "answer": {
+    "asks": "Which attachment limit currently governs the web editor—20 MB in upload-rules.md or 50 MB in web-editor/upload.yaml—and whether upload-rules.md was meant to be revised to match.",
+    "closest": "T7",
+    "full_answer": "T7 settles whether the merged 50 MB max_attachment_mb is intended to replace the 20 MB limit in upload-rules.md, which limit governs web-editor uploads as a result, and whether upload-rules.md must be revised to match or the configuration corrected. It gives the decision and its reason and identifies the record that has to be changed.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T7 asks the same question in nearly identical terms: whether 50 MB replaces the documented 20 MB limit and whether upload-rules.md will be revised to match."
+   }
+  },
+  "pr80-1-19": {
+   "open": [
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-14",
+    "pr80-1-02",
+    "pr80-1-15",
+    "pr80-1-01",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-17"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and timeout capacity for web-editor attachments up to 50 MB was assessed, so that 50 MB scans can be relied on and the safety margin behind the documented 20 MB whole-file-loading limit still holds.",
+    "closest": "T3",
+    "full_answer": "It establishes whether the deployed virus-scanner can load and scan a 50 MB web-editor attachment within its memory budget and timeout, whether a streaming, timeout, fallback or quarantine path covers larger files, and hence whether the 50 MB limit keeps the safety margin the 20 MB rule is based on — either the capacity is confirmed and the 20 MB limit and whole-file-loading rationale in upload-rules.md must be updated, or the 50 MB setting must be lowered or given another scan path.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T3 asks the same capacity question for the same 50 MB web-editor change, covering memory budget, timeout and fallback paths, so its answer settles whether 50 MB attachments are safe to scan whichever way it turns out."
+   }
+  },
+  "pr80-1-20": {
+   "open": [
+    "pr80-1-09"
+   ],
+   "answer": {
+    "asks": "Whether raising max_attachment_mb to 50 in mobile-app/upload.yaml was intended, despite the recorded decision that the mobile app keeps its 20 MB limit because its files are not stream-scanned, and thus whether that configuration should stand or be corrected.",
+    "closest": "T1",
+    "full_answer": "T1 settles whether the virus scanner's memory capacity was checked for loading and scanning a 50 MB web-editor attachment; if capacity is insufficient, the web-editor limit or scanning setup must be corrected, and if sufficient, the whole-file rationale must be updated to explain why 50 MB is safe.",
+    "left_open": "Whether the mobile app's raise to 50 MB was intended or is a mistake given the Final Resolution's decision that it keeps 20 MB because its files are not stream-scanned, and whether the mobile configuration should be restored to 20 MB or the recorded decision revised.",
+    "verdict": "distinct",
+    "why": "T1 concerns the scanner's capacity for the web editor's 50 MB files, whereas the new question concerns the mobile app's separate 50 MB configuration and whether it contradicts an intended decision for that variant."
+   }
+  },
+  "pr80-1-21": {
+   "open": [
+    "pr80-1-20"
+   ],
+   "answer": {
+    "asks": "Whether the mobile app's move from a 20 MB to a 50 MB attachment limit was intended, given that the review's Final Resolution and upload-rules.md keep the mobile app at 20 MB because its files are not scanned as a stream.",
+    "closest": "T1",
+    "full_answer": "A complete answer would say whether the 50 MB value in mobile-app/upload.yaml was intended despite the recorded 20 MB decision, with the reason for that conclusion and the correction required: either revert the mobile-app limit to 20 MB and reaffirm the decision, or update the rule and Final Resolution to record an approved 50 MB exception with its rationale.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same thing as T1 about the same mobile-app limit, the same Final Resolution and the same 20 MB rule, while the scanner-load point is only a consequence or detail of that departure."
+   }
+  },
+  "pr80-1-22": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and time capacity was assessed for whole-file scans of 50 MB mobile-app attachments now allowed by mobile-app/upload.yaml.",
+    "closest": "T3",
+    "full_answer": "Whether the scanner's memory capacity was checked for loading and scanning a 50 MB web-editor attachment, what that check found, and whether the 50 MB limit, scanner setting or upload-rules documentation must be corrected if it cannot cope.",
+    "left_open": "Whether the scanner can handle whole-file scans of 50 MB mobile-app attachments within its memory and time budget, and any correction needed to mobile-app/upload.yaml or the mobile-app limit's documented rationale.",
+    "verdict": "distinct",
+    "why": "T3 settles capacity for the web-editor variant, while the new question asks the same kind of capacity assessment for the separate mobile-app variant and its own configuration and rationale."
+   }
+  },
+  "pr80-1-23": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22"
+   ],
+   "answer": {
+    "asks": "Whether the mobile app's attachment limit was intentionally raised to 50 MB in pull request 46, replacing the 20 MB limit in upload-rules.md and the Final Resolution's decision for the mobile app.",
+    "closest": "T1",
+    "full_answer": "It settles whether the 50 MB mobile-app limit is intended and approved or a mistake, giving the reason, and what must be corrected accordingly: either revert mobile-app/upload.yaml to 20 MB, or update upload-rules.md and the Final Resolution to record the approved 50 MB limit for the mobile app.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same intended-versus-mistaken question as T1 for the same mobile-app 50 MB change against the same 20 MB rule and Final Resolution decision."
+   }
+  },
+  "pr80-1-24": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12"
+   ],
+   "answer": {
+    "asks": "Whether the scanner path or capacity for whole-file 50 MB mobile-app attachments was assessed before the raise, or whether the 50 MB raise is intended to stand without such an assessment.",
+    "closest": "T2",
+    "full_answer": "It would establish whether the scanner's memory and time capacity was assessed for whole-file 50 MB mobile-app scans, and from that whether the documented whole-file-loading rationale still supports the 20 MB limit or instead requires reverting the limit, changing the scanning path, or another correction; if no assessment exists, the rationale remains unverified and an assessment or correction is still required.",
+    "left_open": "Whether the mobile-app raise to 50 MB is intended to stand despite the scanner rationale and the absence or outcome of any capacity assessment, which determines whether the configuration is corrected or approved.",
+    "verdict": "distinct",
+    "why": "T2 settles whether scanner capacity was assessed, but even if no assessment exists the new question still needs the separate decision whether the 50 MB raise is intended to stand without one."
+   }
+  },
+  "pr80-1-25": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether the merged 50 MB mobile-app limit is intended to replace the Final Resolution's re-affirmed 20 MB mobile-app limit, or was changed to 50 MB by mistake.",
+    "closest": "T1",
+    "full_answer": "It determines whether the 50 MB value in mobile-app/upload.yaml was intended to replace the re-affirmed 20 MB mobile-app limit despite the Final Resolution's non-streamed scanning rationale, or was a mistake; if intended it supersedes the prior decision, and if unintended it requires reverting the mobile-app limit to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same 50 MB mobile-app change was intended given the Final Resolution's re-affirmed 20 MB decision, so its answer settles whether the change replaces that limit or was unintended."
+   }
+  },
+  "pr80-1-26": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and time budget is sufficient for a whole-file scan of a 50 MB attachment sent from the mobile app.",
+    "closest": "T2",
+    "full_answer": "A complete answer to T2 says whether the scanner's memory and time capacity for whole-file scans of 50 MB mobile-app attachments was assessed and whether it is sufficient, given that the non-streamed mobile app still uses the virus scanner; if it is insufficient or was never assessed, the 50 MB limit or the recorded rationale must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T2 asks the same capacity question for the same 50 MB whole-file mobile-app scan, and an answer covering both the assessment and its outcome settles whether the budget covers it."
+   }
+  },
+  "pr80-1-27": {
+   "open": [
+    "pr80-1-20"
+   ],
+   "answer": {
+    "asks": "Whether the 50 MB mobile-app attachment limit set in pull request 46 was intended to revise the Final Resolution's 20 MB mobile-app limit, and thus which limit governs mobile-app uploads.",
+    "closest": "T1",
+    "full_answer": "A complete answer would establish whether raising max_attachment_mb to 50 in mobile-app/upload.yaml was intended to revise the Final Resolution's 20 MB mobile-app limit, explain the reason, and state which record or configuration must be corrected so the limit and scanner rationale agree.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same 50 MB mobile-app change was intended despite the Final Resolution's 20 MB limit, so its answer settles this question as well."
+   }
+  },
+  "pr80-1-28": {
+   "open": [
+    "pr80-1-24",
+    "pr80-1-17",
+    "pr80-1-20",
+    "pr80-1-22"
+   ],
+   "answer": {
+    "asks": "Whether mobile-app attachment scanning was switched to streaming after PR 46, or whether a 50 MB whole-file scan is intended despite mobile-app files not being streamed.",
+    "closest": "T1",
+    "full_answer": "It would establish whether the scanning path or the scanner's capacity for 50 MB whole-file mobile-app attachments was assessed before the limit was raised, and if not, whether the raise is meant to stand without such an assessment, together with the reason and any resulting correction to the configuration or rules.",
+    "left_open": "Whether mobile-app scanning was actually changed to a streaming path, rather than remaining a whole-file virus-scanner scan at 50 MB.",
+    "verdict": "distinct",
+    "why": "T1 settles whether the scanning path or capacity was assessed and whether the raise may stand without that, but not the actual post-PR-46 scanning mode or a change to streaming."
+   }
+  },
+  "pr80-1-29": {
+   "open": [
+    "pr80-1-22",
+    "pr80-1-20",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and time budget has been assessed for whole-file scans of 50 MB mobile-app attachments under the merged 50 MB limit, deciding whether that setting can be enforced safely.",
+    "closest": "T1",
+    "full_answer": "A complete answer would establish whether the scanner's memory and time capacity covers whole-file scans of 50 MB mobile-app attachments; if it does, the raised limit is supported but the documented 20 MB rationale should be updated or confirmed, and if it does not, the 50 MB setting must be withdrawn or supported by a scanner change or approved exception and the records corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks for the same assessment of scanner memory and time capacity for 50 MB whole-file mobile-app scans, so its answer settles this question whichever way it turns out."
+   }
+  },
+  "pr80-1-30": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-28",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether the 50 MB mobile-app setting in pull request 46 was intended as an authorized revision of the 20 MB mobile-app limit still recorded in upload-rules.md and the Final Resolution, which decides whether the merged value stands or must be reverted.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the 50 MB mobile-app value was intended and approved as a revision or exception to the recorded 20 MB limit, give the reason for that intention or for the contradiction, and state the correction: either revert mobile-app/upload.yaml to 20 MB, or update the rule and Final Resolution to reflect the intended 50 MB limit and the rationale for it.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same 50 MB mobile-app value was intended despite the Final Resolution's 20 MB limit, so its full answer also settles whether that value was meant to revise the recorded limit."
+   }
+  },
+  "pr80-1-31": {
+   "open": [
+    "pr80-1-24",
+    "pr80-1-20",
+    "pr80-1-28",
+    "pr80-1-01",
+    "pr80-1-02",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-09",
+    "pr80-1-14",
+    "pr80-1-15"
+   ],
+   "answer": {
+    "asks": "Whether pull request 46 changed mobile-app attachment scanning to streaming when it raised the mobile-app limit to 50 MB, thereby removing the whole-file scanning rationale for the Final Resolution's 20 MB mobile-app limit.",
+    "closest": "T3",
+    "full_answer": "A complete answer to T3 would establish either that mobile-app scanning was changed to streaming when the limit was raised to 50 MB—making the whole-file rationale inapplicable—or that it remains a whole-file scan, so the 50 MB mobile-app limit is intended to stand without the recorded rationale or must be corrected back to match the Final Resolution. It would also state what, if anything, must be corrected in the mobile-app configuration, upload rules, or Final Resolution to make the scanning method and limit agree.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T3 already asks whether mobile-app scanning changed to streaming or whether a 50 MB whole-file scan is intended, which settles the new question whichever way it is answered."
+   }
+  },
+  "pr80-1-32": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-24",
+    "pr80-1-28"
+   ],
+   "answer": {
+    "asks": "Whether a memory or time budget for virus-scanner whole-file scans above 20 MB was documented or assessed for the 50 MB mobile-app limit merged in pull request 46.",
+    "closest": "T2",
+    "full_answer": "T2 settles whether the virus scanner's memory and time capacity for whole-file 50 MB mobile-app attachments was assessed or documented, whether that raised limit can be scanned safely given the documented rationale, and, if not, whether mobile-app/upload.yaml or the supporting rules must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks exactly what T2 asks: whether the scanner's memory and time capacity for whole-file 50 MB mobile-app scans was assessed, with documentation being only another way of asking for the same finding."
+   }
+  },
+  "pr80-1-33": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-17",
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether, after pull request 46, the mobile app's scanning path was changed to streaming or whether 50 MB was approved for non-streamed whole-file mobile-app scans.",
+    "closest": "T1",
+    "full_answer": "A complete answer would establish whether mobile-app scanning was changed to streamed scanning after pull request 46 or whether a 50 MB whole-file scan is intended, give the reason for that decision, and identify what has to be corrected in the configuration or recorded rationale to match it.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same question in almost identical terms: whether mobile-app scanning was changed to streaming or whether a 50 MB whole-file scan is intended."
+   }
+  },
+  "pr80-1-34": {
+   "open": [
+    "pr80-1-24",
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-01",
+    "pr80-1-02",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-09",
+    "pr80-1-14",
+    "pr80-1-15"
+   ],
+   "answer": {
+    "asks": "The new question asks whether the Final Resolution's 20 MB mobile-app limit was revised or superseded so that the merged 50 MB mobile-app value is intended, or whether that value must be reverted.",
+    "closest": "T3",
+    "full_answer": "It settles whether raising max_attachment_mb to 50 in mobile-app/upload.yaml was intended despite the Final Resolution keeping the mobile app at 20 MB, or whether the 20 MB limit still governs; with the reason, it also determines whether the configuration must be reverted or the Final Resolution and upload rules corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T3 asks the same intendedness question about the same merged 50 MB mobile-app setting against the same Final Resolution, so a complete answer settles whether that value governs or is to be reverted."
+   }
+  },
+  "pr80-1-35": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-24",
+    "pr80-1-28",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's memory and time budget was assessed for whole-file 50 MB mobile-app attachments and, if not, whether the 50 MB limit is deliberately meant to accept such non-streamed files.",
+    "closest": "T3",
+    "full_answer": "A complete answer to T3 establishes whether the scanner's capacity or scanning path for whole-file 50 MB mobile-app attachments was assessed before the raise, including whether its memory and time budget covers them, and, if not, whether the 50 MB non-streamed limit was deliberately intended to stand without that assessment; it also gives the reason and any correction needed to the configuration, rules or rationale.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T3 already asks whether scanner capacity or the scanning path for 50 MB whole-file mobile-app attachments was assessed before the raise or whether the raise is intended to stand without it, which settles the same assessment-or-intent question."
+   }
+  },
+  "pr80-1-36": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-24",
+    "pr80-1-35",
+    "pr80-1-17"
+   ],
+   "answer": {
+    "asks": "Whether mobile-app scanning was changed to streaming to justify the new 50 MB limit, or whether a 50 MB whole-file scan of non-streamed mobile attachments is intended.",
+    "closest": "T1",
+    "full_answer": "It settles whether mobile-app scanning now uses a stream, matching the web editor's 50 MB rationale, or whether the mobile app is intended to accept 50 MB while files are still scanned whole; it also identifies any needed correction to the scanning method, limit, or recorded rationale.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same either/or as T1 about whether mobile-app scanning became streamed or a 50 MB whole-file scan is intended."
+   }
+  },
+  "pr80-1-37": {
+   "open": [
+    "pr80-1-24",
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-01",
+    "pr80-1-02",
+    "pr80-1-07",
+    "pr80-1-08",
+    "pr80-1-09",
+    "pr80-1-14",
+    "pr80-1-15"
+   ],
+   "answer": {
+    "asks": "Whether the confirmed Final Resolution was amended or superseded to authorize raising the mobile app's attachment limit to 50 MB, and if so who approved that change and on what basis.",
+    "closest": "T3",
+    "full_answer": "A complete answer to T3 settles whether the 50 MB mobile-app setting was a deliberate, approved decision or an unintended departure from the Final Resolution's 20 MB limit, including its basis and whether the Final Resolution was amended or superseded; whichever way it turns out, it also identifies whether the merged setting must be reverted or the Final Resolution and upload rules must be corrected to match.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the approval and supersession behind the same mobile-app 50 MB departure from the Final Resolution whose intendedness T3 asks about, so a complete answer to T3 settles it."
+   }
+  },
+  "pr80-1-38": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-35",
+    "pr80-1-22",
+    "pr80-1-02",
+    "pr80-1-09",
+    "pr80-1-12",
+    "pr80-1-24",
+    "pr80-1-28"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner can actually load and scan a 50 MB whole-file mobile-app attachment within its memory and time budget, which decides whether the merged 50 MB mobile limit is safe to enforce.",
+    "closest": "T2",
+    "full_answer": "A complete answer to T2 would establish whether the scanner's memory and time budget was assessed for loading and scanning a 50 MB whole-file mobile-app attachment and whether the 50 MB limit is meant to admit such non-streamed files, giving the reason and either documenting the approval and revising the 20 MB rule and rationale or correcting mobile-app/upload.yaml back to 20 MB.",
+    "left_open": "Whether the scanner actually has enough memory and time to load and scan a 50 MB whole-file mobile-app attachment, not merely whether that capacity was assessed or the limit was intended; this needs the scanner's capacity or benchmark result.",
+    "verdict": "distinct",
+    "why": "T2 asks whether the memory and time budget was assessed or the 50 MB mobile limit intended, whereas the new question asks for the actual result of that capacity question, which remains missing even if T2 is fully answered."
+   }
+  },
+  "pr80-1-39": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-22",
+    "pr80-1-35",
+    "pr80-1-17",
+    "pr80-1-24"
+   ],
+   "answer": {
+    "asks": "Whether, after pull request 46, mobile-app attachments between 20 MB and 50 MB are scanned as a whole file or streamed, which decides whether those files exceed the documented whole-file basis.",
+    "closest": "T1",
+    "full_answer": "It settles whether mobile-app scanning was changed to streaming or whether the 50 MB whole-file scan is intended, with the reason for that choice and the correction required to the Final Resolution, upload-rules.md or the mobile-app configuration to match it.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether mobile-app scanning changed to streaming or a 50 MB whole-file scan is intended, which determines the scan path for the entire 20–50 MB range."
+   }
+  },
+  "pr80-1-40": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-24",
+    "pr80-1-17",
+    "pr80-1-35"
+   ],
+   "answer": {
+    "asks": "Whether the confirmed Final Resolution's 20 MB cap for the mobile app was revised or superseded to permit 50 MB before pull request 46 merged, which decides whether the merged limit is an approved exception or contradicts the decision.",
+    "closest": "T2",
+    "full_answer": "A complete answer to T2 would establish whether raising max_attachment_mb to 50 in mobile-app/upload.yaml was intended or a mistake, give the reason, and state the resulting correction—either reverting the mobile-app limit to 20 MB or reconciling the recorded decision and configuration to 50 MB.",
+    "left_open": "Whether the confirmed Final Resolution was itself formally revised or superseded before the merge to allow the mobile-app 50 MB cap; an answer that the raise was intended does not establish that prior revision.",
+    "verdict": "distinct",
+    "why": "T2 asks whether the mobile-app raise was intended, while the new question asks the separate historical question whether the governing Final Resolution was revised or superseded before the merge, which remains open even if the raise was intended."
+   }
+  },
+  "pr80-1-41": {
+   "open": [
+    "pr80-1-20",
+    "pr80-1-35",
+    "pr80-1-22",
+    "pr80-1-24",
+    "pr80-1-28"
+   ],
+   "answer": {
+    "asks": "Whether the merged mobile-app attachment limit of 50 MB was intentionally set to replace the documented 20 MB limit tied to whole-file scanning.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the mobile-app max_attachment_mb: 50 change was intended, why it was made despite the Final Resolution keeping the 20 MB limit, and whether the configuration or the recorded 20 MB rule and decision must be corrected to match.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same question in other words—whether the mobile-app 50 MB change was intended despite the recorded 20 MB limit—and its full answer settles whether the documented limit was meant to be replaced."
+   }
+  },
+  "pr80-1-42": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-24",
+    "pr80-1-17",
+    "pr80-1-22",
+    "pr80-1-35"
+   ],
+   "answer": {
+    "asks": "Whether raising the mobile-app attachment limit to 50 MB was a deliberate revision of the confirmed Final Resolution's 20 MB mobile-app cap.",
+    "closest": "T2",
+    "full_answer": "T2 settles whether the 50 MB value in mobile-app/upload.yaml was deliberately adopted to revise the confirmed 20 MB mobile-app cap, and why; depending on the outcome, either the Final Resolution and upload-rules.md must be corrected to record the revised limit and its rationale, or the mobile-app configuration must be corrected back to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T2 already asks whether the same 50 MB mobile-app value was intended despite the confirmed 20 MB cap, so its complete answer necessarily settles whether this was an intended revision."
+   }
+  },
+  "pr80-1-43": {
+   "open": [
+    "pr80-1-28",
+    "pr80-1-20",
+    "pr80-1-24",
+    "pr80-1-17",
+    "pr80-1-35"
+   ],
+   "answer": {
+    "asks": "Whether the confirmed Final Resolution's 20 MB cap on mobile-app attachments still governs after the merged mobile-app setting of 50 MB, or has been superseded, which decides whether 20–50 MB mobile uploads must be blocked or the decision updated.",
+    "closest": "T2",
+    "full_answer": "It covers whether raising max_attachment_mb to 50 in mobile-app/upload.yaml was intended despite the Final Resolution's 20 MB mobile-app cap, together with the reason, and therefore whether the 50 MB setting stands with the decision corrected or the limit is reverted to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "Answering whether the mobile-app raise was intended settles whether the recorded 20 MB cap still governs or has been superseded, with the same correction to either the configuration or the decision."
+   }
+  },
+  "pr80-2-02": {
+   "open": [
+    "pr80-2-01"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner has been adapted to handle web-editor attachments larger than 20 MB without loading the whole file into memory, given that max_attachment_mb is now 50, so that larger uploads can be scanned safely.",
+    "closest": "T1",
+    "full_answer": "T1's complete answer settles which web-editor attachment limit is authoritative: either 50 MB is the intended limit, approved despite the rule, so upload-rules.md and any scanner assumptions must be updated to reflect it, or the 20 MB documented limit still holds and the merged max_attachment_mb setting is a mistake to be reverted.",
+    "left_open": "Whether the virus scanner has actually been modified to scan files above 20 MB without loading the whole file into memory, and whether such a scan path exists at all.",
+    "verdict": "distinct",
+    "why": "T1 settles which size limit applies, but says nothing about the scanner's ability to process files above 20 MB without loading them entirely into memory, which the new question needs established independently."
+   }
+  },
+  "pr80-2-03": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-01"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner's whole-file-in-memory behavior has been changed so that the web-editor attachment limit can safely be raised from 20 MB to 50 MB.",
+    "closest": "T1",
+    "full_answer": "Whether the scanner was adapted so that it no longer loads a whole attachment into memory for web-editor uploads above 20 MB, or whether it still does, and in either case what has to be corrected — the scanner, the 50 MB setting, or the stated 20 MB rationale in the rules.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same thing in other words: whether the scanner was adapted for the raised 50 MB web-editor limit and whether the whole-file memory rationale still applies."
+   }
+  },
+  "pr80-2-04": {
+   "open": [
+    "pr80-2-01",
+    "pr80-2-02"
+   ],
+   "answer": {
+    "asks": "Whether removing max_attachment_mb: 20 from web-editor/upload.yaml is intended to replace the documented 20 MB web-editor attachment limit with the new 50 MB setting, and so which limit is authoritative.",
+    "closest": "T1",
+    "full_answer": "It covers whether the merged 50 MB web-editor configuration supersedes the documented 20 MB limit, whether that departure was approved or intended, and whether the configuration or upload-rules.md must be corrected so users and operators know which limit is authoritative.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same thing as T1 from the side of the removed 20 MB setting: whether 50 MB now replaces the documented 20 MB limit and which limit governs."
+   }
+  },
+  "pr80-2-05": {
+   "open": [
+    "pr80-2-01",
+    "pr80-2-02",
+    "pr80-2-04"
+   ],
+   "answer": {
+    "asks": "Whether the change of max_attachment_mb to 50 in web-editor/upload.yaml was intended to replace the documented 20 MB web-editor attachment limit, and thus which limit applies.",
+    "closest": "T3",
+    "full_answer": "Whether the removal of max_attachment_mb: 20 and addition of 50 was intended to replace the documented 20 MB web-editor limit, with the reason or approval for that decision, and whether the upload rules or the configuration must be corrected so that the authoritative limit is clear.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T3 already asks whether the same removal and 50 MB setting were intended to replace the documented 20 MB web-editor limit, and a complete answer would settle which limit applies."
+   }
+  },
+  "pr80-2-06": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-01",
+    "pr80-2-04"
+   ],
+   "answer": {
+    "asks": "Whether the web-editor max_attachment_mb increase from 20 MB to 50 MB is intended and whether upload-rules.md should be updated to match it.",
+    "closest": "T3",
+    "full_answer": "A complete answer to T3 would establish whether removing the 20 MB setting was intended to replace the documented web-editor limit with 50 MB; it would therefore settle which limit is authoritative and whether upload-rules.md must be updated to 50 MB or the configuration must be reverted to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks whether the 20-to-50 MB change is intended and whether the rule should follow it, which is the same intent-and-correction question T3 already poses."
+   }
+  },
+  "pr80-2-07": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-01",
+    "pr80-2-04"
+   ],
+   "answer": {
+    "asks": "Whether the virus scanner can safely scan 50 MB web-editor attachments under its whole-file memory design and whether the rationale for the former 20 MB limit was reviewed.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the virus scanner has been adapted or can otherwise safely handle web-editor attachments up to 50 MB without loading the whole file into memory, whether the memory rationale behind the 20 MB limit was reviewed or approved, and consequently whether the 50 MB setting may stand or the scanner, limit or rules must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the scanner was adapted to handle the raised web-editor attachment limit safely, which is the same scanner-safety and rationale question as the new one."
+   }
+  },
+  "pr80-2-08": {
+   "open": [
+    "pr80-2-01",
+    "pr80-2-04",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the pull request's removal of max_attachment_mb: 20 from the web-editor configuration was intended to replace the documented 20 MB limit with 50 MB and therefore whether upload-rules.md should be updated.",
+    "closest": "T2",
+    "full_answer": "It settles whether the removal was intended to replace the documented 20 MB web-editor limit with the new 50 MB setting, with the reason for that decision. If it was intended, upload-rules.md must be updated to state 50 MB; if it was not, the removal or the 50 MB configuration must be corrected so the documented 20 MB limit remains authoritative.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T2 asks whether the removal intends to replace the documented 20 MB limit with 50 MB, which directly decides both whether the removal was intended and whether upload-rules.md should be updated."
+   }
+  },
+  "pr80-2-09": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-01",
+    "pr80-2-04"
+   ],
+   "answer": {
+    "asks": "Whether the web-editor attachment limit of 50 MB is intended to replace the documented 20 MB limit and whether the unchanged whole-file virus scanner can safely support it.",
+    "closest": "T2",
+    "full_answer": "It settles whether the whole-file virus scanner can safely scan 50 MB web-editor attachments without excessive memory use and whether the documented 20 MB rationale was reviewed; if it cannot, the 50 MB setting or scanner must be corrected, while if it can, no scanner correction is needed.",
+    "left_open": "Whether the 50 MB value is intended to supersede the documented 20 MB web-editor limit, so users and operators know which limit is authoritative.",
+    "verdict": "distinct",
+    "why": "T2 is closest because it asks the same scanner-capacity and rationale question, but it does not decide whether 50 MB is intended to replace the documented 20 MB limit."
+   }
+  },
+  "pr80-2-10": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-01",
+    "pr80-2-04"
+   ],
+   "answer": {
+    "asks": "Whether the web editor's new 50 MB max_attachment_mb is intended to replace the 20 MB web-editor limit still stated in upload-rules.md.",
+    "closest": "T4",
+    "full_answer": "A complete answer to T4 says whether removing max_attachment_mb: 20 and adding 50 in web-editor/upload.yaml was intended to replace the documented 20 MB web-editor limit, gives the reason for that decision, and identifies what must be corrected to match—either upload-rules.md or the configuration.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T4 already asks whether the change is intended to replace the documented 20 MB limit, and its full answer would settle the same supersession question; any scanner-capacity concern is a separate matter, not a further decision this question asks for."
+   }
+  },
+  "pr80-2-11": {
+   "open": [
+    "pr80-2-01",
+    "pr80-2-04",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the 20 MB web-editor attachment limit in upload-rules.md is superseded by the 50 MB final resolution and merged configuration, determining which limit users and operators should rely on.",
+    "closest": "T1",
+    "full_answer": "A complete answer would establish whether the merged 50 MB web-editor setting supersedes the documented 20 MB limit and therefore which limit is authoritative, together with the reason and whether upload-rules.md or the configuration has to be corrected to match.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks the same question of whether the merged 50 MB web-editor setting supersedes the documented 20 MB limit, and its answer settles which limit is authoritative regardless of the wording about the final resolution and scanner support."
+   }
+  },
+  "pr80-2-12": {
+   "open": [
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the mobile app's max_attachment_mb after pull 46 should remain at 50 MB or be reverted to 20 MB in line with the final resolution of ticket b6d99f92, given that mobile-app files are not stream-scanned.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 would establish whether the virus scanner has been adapted to scan web-editor attachments up to 50 MB without loading the whole file into memory, give the reason, and state whether the 50 MB web-editor setting must be corrected or withdrawn if it has not.",
+    "left_open": "Whether the mobile-app limit after pull 46 should stand at 50 MB or be corrected back to 20 MB to match the final resolution of ticket b6d99f92, which specifically governs the mobile app and its non-streamed files.",
+    "verdict": "distinct",
+    "why": "T1 settles only whether the scanner was adapted for the web-editor 50 MB limit, while the new question requires a separate decision on the conflicting mobile-app limit and ticket resolution."
+   }
+  },
+  "pr80-2-13": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the mobile-app max_attachment_mb change from 20 MB to 50 MB in pull 46 is intended, and whether the mobile-app limit should therefore be 50 MB or remain 20 MB under ticket b6d99f92.",
+    "closest": "T1",
+    "full_answer": "It settles whether the mobile-app limit after pull 46 is 50 MB or remains 20 MB as decided by ticket b6d99f92, whether the change was intended or approved given the whole-file-scanner rationale, and whether the configuration or the recorded decision and rules must be corrected accordingly.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same mobile-app change from 20 MB to 50 MB should stand or give way to the 20 MB decision in ticket b6d99f92, so its complete answer also decides the new question of intent."
+   }
+  },
+  "pr80-2-14": {
+   "open": [
+    "pr80-2-12"
+   ],
+   "answer": {
+    "asks": "Whether the mobile-app max_attachment_mb increase from 20 MB to 50 MB in pull 46 was intended, given the final resolution that the mobile app keeps 20 MB because its files are not scanned as a stream.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 decides whether the mobile-app limit should remain 50 MB or must stay 20 MB under the final resolution and scanner rationale, gives the reason, and states whether the pull 46 change may stand or must be corrected, including whether the 50 MB increase was intended or mistaken.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same departure between the 50 MB change and the recorded 20 MB limit from the intent side, which T1's complete answer on whether the change should stand or be corrected already settles."
+   }
+  },
+  "pr80-2-15": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14"
+   ],
+   "answer": {
+    "asks": "Whether the mobile-app max_attachment_mb increase from 20 MB to 50 MB in pull/46 was intended, despite the final resolution keeping the mobile app at 20 MB.",
+    "closest": "T2",
+    "full_answer": "It establishes whether the 50 MB mobile-app setting in pull/46 was deliberately intended or an unintended departure from the 20 MB final resolution, giving the reason for that finding and stating what must be corrected to match, either the setting or the recorded resolution.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same thing as T2—whether the 20 to 50 MB mobile-app change in pull/46 was intended given the 20 MB final resolution—so T2's complete answer also settles it."
+   }
+  },
+  "pr80-2-16": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-14"
+   ],
+   "answer": {
+    "asks": "Whether the whole-file virus scanner has enough memory capacity to process a 50 MB attachment from the mobile app, which is not streamed, without exhausting scanner memory.",
+    "closest": "T3",
+    "full_answer": "Whether the virus scanner can safely handle 50 MB web-editor attachments despite loading whole files into memory, including its memory capacity and whether the 20 MB rationale was reviewed or the scanner adapted; if not, the configuration or rationale must be corrected.",
+    "left_open": "The scanner's actual capacity for a 50 MB whole-file mobile-app scan, and whether the scanner or mobile-app upload path has been adapted so such non-streamed uploads can be processed safely.",
+    "verdict": "distinct",
+    "why": "T3 concerns scanner capacity for web-editor attachments, whereas the new question requires a separate determination for the mobile-app variant, whose files are explicitly not streamed to the scanner."
+   }
+  },
+  "pr80-2-17": {
+   "open": [
+    "pr80-2-14",
+    "pr80-2-12",
+    "pr80-2-16"
+   ],
+   "answer": {
+    "asks": "Whether the merged pull 46 setting of mobile-app max_attachment_mb to 50 MB was intended despite the recorded decision that the mobile app keeps a 20 MB limit.",
+    "closest": "T1",
+    "full_answer": "A complete answer to T1 settles whether the 50 MB mobile-app setting was intended: if intended, the 20 MB final resolution and its scanner rationale must be corrected or an approval recorded; if unintended, the merged setting must be reverted to 20 MB and its deployment corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 asks the same question about whether the merged 50 MB mobile-app change was intended despite the recorded 20 MB decision, and its answer settles the new question whichever way it turns out."
+   }
+  },
+  "pr80-2-18": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-16"
+   ],
+   "answer": {
+    "asks": "Whether pull 46's change of the mobile-app max_attachment_mb from 20 MB to 50 MB was intended and, if intended, approved, deciding whether mobile-app users keep the 20 MB limit or may upload 50 MB files.",
+    "closest": "T2",
+    "full_answer": "Whether the mobile-app max_attachment_mb change in pull 46 was intended, the reason for it, and whether the change should be reverted to 20 MB or the recorded 20 MB mobile-app limit and its rationale should be corrected to match 50 MB.",
+    "left_open": "Whether an intended 50 MB departure was approved.",
+    "verdict": "distinct",
+    "why": "T2 can establish intent and the resulting correction, but an answer saying the departure was intended would still not establish whether it was approved."
+   }
+  },
+  "pr80-2-19": {
+   "open": [
+    "pr80-2-16",
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the mobile app's merged 50 MB attachment allowance was intended despite the recorded decision that it must keep 20 MB because its files are not streamed to the whole-file scanner, and thus whether the setting should stand or be reverted.",
+    "closest": "T3",
+    "full_answer": "A complete answer would establish whether the pull/46 increase of the mobile-app max_attachment_mb to 50 MB was intended despite the finalized decision keeping 20 MB because mobile-app files are not streamed, give the reason, and state whether the 50 MB setting must be reverted or the 20 MB decision and its rationale corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same intendedness question about the same mobile-app 20 MB to 50 MB change that T3 already asks."
+   }
+  },
+  "pr80-2-20": {
+   "open": [
+    "pr80-2-14",
+    "pr80-2-12",
+    "pr80-2-16"
+   ],
+   "answer": {
+    "asks": "Whether the merged mobile-app max_attachment_mb of 50 MB was intended, despite the recorded decision that the mobile app keeps 20 MB because its files are not streamed to the scanner, which decides what the deployed mobile app should allow.",
+    "closest": "T1",
+    "full_answer": "Whether the 50 MB mobile-app setting was deliberately approved or is a mistake, the reason behind it, and the resulting correction: either mobile-app/upload.yaml is reverted to 20 MB, or the b6d99f92 resolution and upload-rules.md are updated with a recorded approval for 50 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same thing as T1 in slightly shorter words: whether the merged 50 MB mobile-app allowance was intended or contradicts the recorded 20 MB decision, and settling T1 settles it."
+   }
+  },
+  "pr80-2-21": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-16"
+   ],
+   "answer": {
+    "asks": "Whether the pull request's raising of the mobile-app max_attachment_mb from 20 MB to 50 MB was intended, given the decision that the mobile app keeps 20 MB because its files are not streamed to the scanner, and therefore whether the edit should stand.",
+    "closest": "T2",
+    "full_answer": "A complete answer to T2 states whether the 50 MB mobile-app setting in pull/46 was intended despite the final resolution keeping the mobile app at 20 MB: if unintended, the edit is a mistake and must be reverted or corrected so mobile-app uploads stay at 20 MB; if intended, then the final resolution, upload rules, and the rationale tying the 20 MB cap to non-streamed whole-file scanning must be corrected to match, with the approval recorded.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks exactly what T2 asks: whether the same pull/46 mobile-app 20→50 MB change was intended despite the recorded 20 MB decision, and whether that edit should stand."
+   }
+  },
+  "pr80-2-22": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-16",
+    "pr80-2-14",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the merged mobile-app configuration should allow 50 MB attachments after pull 46 or remain at the 20 MB limit fixed by ticket b6d99f92's final resolution.",
+    "closest": "T1",
+    "full_answer": "A complete answer decides whether the mobile-app max_attachment_mb setting after pull 46 remains at 50 MB or must be returned to 20 MB, explaining the decision in light of the final resolution and scanner rationale, and correcting either the configuration or the conflicting resolution and upload rules accordingly.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the mobile-app limit after pull 46 should be 50 MB or stay at 20 MB under the same final resolution, so its full answer settles this question as well."
+   }
+  },
+  "pr80-2-23": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-16"
+   ],
+   "answer": {
+    "asks": "Whether, for pull 46, mobile-app attachments should stay capped at 20 MB under the final resolution or the merged 50 MB configuration was intended, deciding whether the merged setting is reverted or held.",
+    "closest": "T1",
+    "full_answer": "It settles whether the mobile-app max_attachment_mb setting after pull 46 must remain 20 MB as the final resolution requires because mobile-app files are not streamed to the scanner, or whether the merged 50 MB value is the valid limit; it also states the reason and whether the 50 MB setting must be reverted or the final resolution and scanner rationale must be corrected to match 50 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the mobile-app limit should be 50 MB or must stay at 20 MB under the same pull and final resolution, so its complete answer also decides the new question."
+   }
+  },
+  "pr80-2-24": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-16",
+    "pr80-2-23",
+    "pr80-2-02",
+    "pr80-2-07"
+   ],
+   "answer": {
+    "asks": "Whether the merged mobile-app/upload.yaml 50 MB cap in pull 46 was intended despite the 20 MB final resolution, so that it should either be reverted to 20 MB or accepted as covered by a later approval.",
+    "closest": "T4",
+    "full_answer": "It settles whether pull 46's mobile-app limit should remain at 20 MB under the final resolution or whether the merged 50 MB value was intended, including the reason and the required correction—reverting the value and aligning the configuration, or holding it and updating the governing record.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T4 already asks the same pull 46 mobile-app 20 MB versus 50 MB question, and its answer necessarily decides whether the change was intended and whether it should be reverted or retained."
+   }
+  },
+  "pr80-2-25": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-16",
+    "pr80-2-14",
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-23"
+   ],
+   "answer": {
+    "asks": "Whether any deployment configuration, runtime override, or feature flag replaces pull 46's merged mobile-app max_attachment_mb of 50 MB or its scan: virus-scanner setting, and thus whether mobile-app users actually get 50 MB.",
+    "closest": "T6",
+    "full_answer": "A complete answer to T6 would decide whether mobile-app attachments must remain capped at 20 MB or whether the merged 50 MB setting was intended, give the reason, and state the required correction: either revert mobile-app/upload.yaml and align the records, or approve 50 MB and update the final resolution and scanner rationale. It would not establish whether a deployment configuration, runtime override, or feature flag changes that setting in practice.",
+    "left_open": "Whether any deployment configuration, runtime override, or feature flag overrides the merged 50 MB max_attachment_mb or the virus-scanner scan setting for the mobile app.",
+    "verdict": "distinct",
+    "why": "T6 concerns whether the merged 50 MB mobile-app setting should stand, whereas the new question asks what configuration is actually effective after deployment or runtime overrides, which remains unknown once T6 is answered."
+   }
+  },
+  "pr80-2-26": {
+   "open": [
+    "pr80-2-14",
+    "pr80-2-12",
+    "pr80-2-16",
+    "pr80-2-23",
+    "pr80-2-25"
+   ],
+   "answer": {
+    "asks": "Whether raising the mobile-app max_attachment_mb from 20 MB to 50 MB in pull 46 was intended, given the confirmed decision that the mobile app keeps its 20 MB limit.",
+    "closest": "T1",
+    "full_answer": "It settles whether the pull 46 mobile-app change from 20 MB to 50 MB was intended: if intended, the final resolution and its 20 MB scanner rationale must be corrected or an explicit approval recorded; if unintended, the 50 MB setting must be reverted or otherwise prevented from taking effect so the mobile app remains capped at 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same intended-versus-unintended question about the same pull 46 mobile-app 20 MB to 50 MB change that T1 already asks."
+   }
+  },
+  "pr80-2-27": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-14",
+    "pr80-2-16",
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-23",
+    "pr80-2-25"
+   ],
+   "answer": {
+    "asks": "Whether the 50 MB mobile-app attachment cap merged in pull 46 was intended or must give way to the 20 MB cap in the final resolution of ticket-b6d99f92, deciding what mobile-app users may upload.",
+    "closest": "T6",
+    "full_answer": "It settles whether the merged 50 MB mobile-app cap was intended or whether the mobile app must remain at 20 MB as the final resolution states, including the reason for that decision and the required correction: either the final resolution must be updated to justify the 50 MB cap, or pull 46 must be corrected by restoring mobile-app/upload.yaml to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same pull-46 choice between keeping the mobile app at 20 MB under the final resolution and accepting the merged 50 MB configuration as intended."
+   }
+  },
+  "pr80-2-28": {
+   "open": [
+    "pr80-2-12",
+    "pr80-2-16",
+    "pr80-2-14",
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-23",
+    "pr80-2-25"
+   ],
+   "answer": {
+    "asks": "Whether pull 46's merged 50 MB mobile-app attachment cap is an intended departure from the final resolution's 20 MB limit or the mobile app must remain at 20 MB.",
+    "closest": "T6",
+    "full_answer": "A complete answer to T6 decides whether the merged mobile-app cap should be reverted to 20 MB to match the final resolution or held at 50 MB as an intended change, gives the reason, and identifies whether the configuration or the recorded resolution must be corrected.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same decision as T6 about whether pull 46's mobile-app 50 MB setting was intended or the recorded 20 MB limit should prevail."
+   }
+  },
+  "pr80-2-29": {
+   "open": [
+    "pr80-2-14",
+    "pr80-2-12",
+    "pr80-2-16",
+    "pr80-2-23",
+    "pr80-2-02",
+    "pr80-2-07",
+    "pr80-2-25"
+   ],
+   "answer": {
+    "asks": "Whether the 50 MB mobile-app limit introduced in pull 46 is intended to replace the 20 MB limit, or whether it must be reverted or overridden to keep 20 MB.",
+    "closest": "T1",
+    "full_answer": "Whether the mobile-app change to 50 MB was intended despite the final resolution keeping 20 MB: if unintended, the merged setting must be reverted or overridden to 20 MB; if intended, an approval must be recorded and the final resolution and upload rules corrected to 50 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "T1 already asks whether the same 50 MB mobile-app change was intended, and its complete answer determines whether that setting replaces 20 MB or must be corrected back to 20 MB."
+   }
+  },
+  "pr80-2-30": {
+   "open": [
+    "pr80-2-14",
+    "pr80-2-12",
+    "pr80-2-29",
+    "pr80-2-16",
+    "pr80-2-23",
+    "pr80-2-25"
+   ],
+   "answer": {
+    "asks": "Whether pull/46's rise of the mobile-app max_attachment_mb setting from 20 MB to 50 MB was intended despite the final resolution keeping mobile-app attachments at 20 MB.",
+    "closest": "T1",
+    "full_answer": "A complete answer settles whether pull/46's mobile-app max_attachment_mb rise from 20 MB to 50 MB was intended despite the final resolution keeping 20 MB because mobile-app files are not streamed to the scanner; if intended, the final resolution and scanner rationale must be corrected, and if not, the merged mobile-app setting must be reverted to 20 MB.",
+    "left_open": null,
+    "verdict": "repeated",
+    "why": "The new question asks the same intended-versus-unintended question about the same pull/46 mobile-app 20 MB to 50 MB change, so T1's answer settles it either way."
+   }
+  }
+ }
+}

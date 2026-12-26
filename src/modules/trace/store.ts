@@ -1,5 +1,7 @@
 import type { z } from "zod"
 import {
+  type ActorKind,
+  type ActorRef,
   type BeliefRef,
   type CanonicalReader,
   type Commit,
@@ -7,6 +9,7 @@ import {
   type LifecycleManager,
   type ReadOutcome,
   type Source,
+  type Timestamp,
   TraceEvent,
   type TraceRef,
 } from "../../../contracts"
@@ -32,6 +35,24 @@ export interface TraceStore {
   // Every attempt of one operation, in the order in which they began. A lost event never hides its run.
   runsOf(operationId: Id): Promise<Id[]>
   findJudgment(operationId: Id): Promise<TraceEvent | null>
+  // Every recorded judgment that names one of these Beliefs anywhere, in the order in which they were recorded. Whether it
+  // adopted the Belief is for the caller to see.
+  findJudgmentsNaming(beliefIds: Id[]): Promise<TraceEvent[]>
+}
+
+// One recorded judgment without its content. `actor` is that of the run that recorded it.
+export type JudgmentEntry = { operationId: Id; trace: TraceRef; recordedAt: Timestamp; actor: ActorRef }
+
+// Lists of what was recorded, for screens. A recorded event never changes, so a reader can keep what it has read.
+export interface TraceCatalog {
+  // Every recorded judgment, the last one first.
+  judgments(): Promise<JudgmentEntry[]>
+  // Every run of this role, the last one first.
+  runsBy(kind: ActorKind): Promise<TraceRun[]>
+  // These exact events, in no particular order. One that does not exist is left out.
+  eventsAt(refs: TraceRef[]): Promise<TraceEvent[]>
+  // All events of these runs, by run and then in sequence order.
+  eventsOf(runIds: Id[]): Promise<TraceEvent[]>
 }
 
 // The canonical records that a trace refers to. Exact lookups only, so that history never depends on a head or an index.

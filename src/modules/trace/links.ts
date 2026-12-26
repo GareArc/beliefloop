@@ -101,7 +101,8 @@ export type MissingPart = ValueOf<typeof MissingPart>
 // - run: an operation committed, but no run of it was found.
 // - decision: a role that records its decisions committed, but no one record is proven to be the decision it wrote.
 // - commit: a recorded decision has changes to write, or a Belief exists, but no commit shows them.
-// - reviews: a recorded judgment asks a question that was not published.
+// - reviews: a recorded judgment asks a question that was not published. That is normal for a private candidate and for
+//   one that its reviewer suppressed.
 export type MissingLink =
   | { operationId: Id; missing: MissingPart }
   | { belief: BeliefRef; missing: typeof MissingPart.Commit }
@@ -120,7 +121,7 @@ const positionKey = (operationId: Id, { resultIndex, outputIndex }: OutputPositi
 // Links between found records that the resolution expects and does not hold. `unavailable` lists the records that were
 // not found at all. A run that decided to create and ask nothing expects none. Work that was interrupted or rejected
 // shows up here too, because its outcome does not exist.
-export function findMissingLinks({ events, beliefs, commits, reviews, unavailable }: TraceResolution): MissingLink[] {
+export function findMissingLinks({ events, beliefs, commits, reviews, tickets, unavailable }: TraceResolution): MissingLink[] {
   const invocations = dataOf(events, TraceEventName.RunStarted).map(({ invocation }) => invocation)
   const judgments = dataOf(events, TraceEventName.JudgmentRecorded)
   const maintenance = dataOf(events, TraceEventName.MaintenanceRecorded)
@@ -146,7 +147,11 @@ export function findMissingLinks({ events, beliefs, commits, reviews, unavailabl
     return written.includes(null) || !decisionsOf(commit.operation_id, events).some(decision => fits(decision, commit))
   })
   const writing = [...judgments.filter(judgment => createsOf(judgment).length > 0), ...maintenance]
-  const published = new Set(reviews.map(({ operationId, output }) => positionKey(operationId, output)))
+  const findings = [
+    ...reviews.map(({ operationId, output }) => ({ operationId, output })),
+    ...tickets.map(({ ticket }) => ticket.candidate),
+  ]
+  const published = new Set(findings.map(({ operationId, output }) => positionKey(operationId, output)))
   const unpublished = judgments.filter(judgment =>
     outputsOf(judgment, OutputType.Review).some(
       ({ position }) => !published.has(positionKey(judgment.operationId, position)),

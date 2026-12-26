@@ -19,7 +19,7 @@
 
 When one team changes a shared contract, other teams often don't find out until something breaks. BeliefLoop watches changes such as PRs and docs, compares them with what the organization already believes, and asks a question when the two don't match. A person's answer is saved and used in later checks.
 
-**Current implementation.** Bun runs the cognitive core, built-in capture and interpretation, Memory, Investigator, Runtime, model gateway and Trace. The demo uses a recording desk. The [target interaction](docs/interaction.md), Skeptic and Dream still need implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
+**Current implementation.** Bun runs the cognitive core, built-in collection and interpretation, Memory, Investigator, Skeptic, Runtime, Tickets with their discussion and resolution, Topics, Dream, model gateway and Trace, and serves them over [HTTP](docs/api.md). The interface for the [target interaction](docs/interaction.md) still needs implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
 
 ## How it works
 
@@ -69,6 +69,8 @@ For example, a new PR adds a field to one account creation path. **Investigator*
 
 **Feedback.** Discuss a Ticket, then resolve it once with a conclusion. The complete attributed snapshot goes to the Human Provider. Later checks can cite a new scoped assertion. Read status is personal. A read-only query never writes cognition.
 
+See the [48-hour MVP plan](docs/mvp-sprint.md) for parallel ownership, current scope and integration checks.
+
 ## Getting started
 
 New to the project? Read these in order.
@@ -79,7 +81,7 @@ New to the project? Read these in order.
 
 Then pick a task from the GitHub issues.
 
-To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. One PostgreSQL server holds two databases: Core (`DATABASE_URL`) and the derived Memory database (`MEMORY_DATABASE_URL`), which the app creates if it is missing. To run from source, copy `.env.example` to `.env`. No model credentials are needed. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
+To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. One PostgreSQL server holds two databases: Core (`DATABASE_URL`) and the derived Memory database (`MEMORY_DATABASE_URL`), which the app creates if it is missing. To run from source, copy `.env.example` to `.env`. The app starts without model credentials, but it extracts and investigates only with `DEEPSEEK_API_KEY`, which Compose passes on from your shell or `.env`. With the key it calls a paid model on its own: [what costs money, and how to limit it](docs/paid-work.md). The [demo](evals/demo/README.md) runs one story from a document to a reused answer. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
 
 <br>
 

@@ -10,6 +10,7 @@ import {
   ProjectionStatus,
   SearchQuery,
   type SearchQueryInput,
+  type SourceRef,
   type ToolCall,
   type TracedCognitiveRead,
   type TraceRef,
@@ -17,22 +18,24 @@ import {
 import { systemClock, within } from "../../shared/clock"
 import { tracedCall } from "../trace"
 import type { Evidence, Key } from "./evidence"
-import { GetInput, ReadSourceInput, StableTool, type Tool, type Toolbox, withExactReferences } from "./tools"
+import { GetInput, GetTopicsInput, ReadSourceInput, SearchTopicsInput, StableTool, type Tool, type Toolbox, TopicTool, withExactReferences } from "./tools"
+import type { TopicShelf } from "./topics"
 
 export const RETRIEVE = "investigation.retrieve"
 
 // Candidates that one call opens. The others stay names that the model can open.
 const OPENED_PER_CALL = 5
 const CALLS_PER_ROUND = 12
+const REPAIR_OPENS = 10
 const INPUT_CHARS = 4_000
 const DETAILS_CHARS = 1_200
 const NOTE_CHARS = 300
 // A capability that never answers must not take the whole attempt with it.
 const CAPABILITY_MS = 20_000
 
-// Who asked: the first search from the Seed's own words, the queries of the plan, a tool call of the model, or the
-// repair, which opens for a Seed what its rejected answer cited.
-export type Origin = "initial" | "plan" | "agent" | "repair"
+// Who asked: the first search from the Seed's own words, the queries of the plan, a tool call of the model, an answer that
+// cites for one Seed what it was shown for another, or the repair, which opens for a Seed what its rejected answer cited.
+export type Origin = "initial" | "plan" | "agent" | "answer" | "repair"
 
 type Outcome = {
   status: "ok" | "failed" | "rejected"
@@ -67,13 +70,15 @@ export type RetrievalPorts = {
   reads: TracedCognitiveRead
   evidence: Evidence
   toolbox: Toolbox
+  topics: TopicShelf | null
 }
 
 // Everything the run reads after its Seeds. Each step is one `investigation.retrieve` in the trace, which says for whom
 // and why; the reads inside it are recorded as they happen.
-export function createRetrieval({ context, reads, evidence, toolbox }: RetrievalPorts) {
+export function createRetrieval({ context, reads, evidence, toolbox, topics }: RetrievalPorts) {
   const { seedKeys } = evidence
-  const searched = new Set<Key>()
+  const searched = new Map<Key, TraceRef[]>(seedKeys.map(seed => [seed, []]))
+  const missed = new Set<Key>()
   const limitations = new Map<Key, Set<string>>(seedKeys.map(seed => [seed, new Set()]))
   const told = new Set<string>()
   const queries: { seeds: Key[]; text: string }[] = []
@@ -128,7 +133,7 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
       notes.push(...notesOf(result.contributions))
       lists.push(result.hits.map(hit => evidence.retrieve(hit, seeds)))
       // An index that cannot answer has no hits, and that is not the same as finding nothing.
-      if (isAnswered(result)) for (const seed of seeds) searched.add(seed)
+      for (const seed of seeds) isAnswered(result) ? searched.get(seed)!.push(trace) : missed.add(seed)
     }
     limit(seeds, notes)
     return present(interleave(lists), hits, seeds, openLimit, notes, traces)
@@ -188,6 +193,13 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     }
   }
 
+  // Reads for one Seed a fragment that was shown for another.
+  async function readAgain(ref: SourceRef, seed: Key): Promise<Answered> {
+    const key = await evidence.openCitation(ref, [seed])
+    if (!key) return rejected("This fragment can no longer be shown")
+    return { outcome: { status: "ok", gained: false, hits: [], opened: [key], reads: readsOf([key], seed), notes: [] }, content: { shown_before: key } }
+  }
+
   // An optional capability can fail in any way without failing the investigation: the model hears of it and goes on.
   async function invoke({ capability, schema }: Tool & { capability: string }, given: JsonValue, seeds: Key[]): Promise<Answered> {
     const input = withExactReferences(given, schema, evidence)
@@ -217,6 +229,12 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     }
   }
 
+  // Never a gain: a Topic is no evidence, so rounds that only look for one end the exploration.
+  function filed(entries: Awaited<ReturnType<TopicShelf["search"]>>): Answered {
+    if (!entries) return unanswered("failed", "The Topics cannot be read now. Ask without one.")
+    return { outcome: { status: "ok", gained: false, hits: [], opened: [], reads: [], notes: [] }, content: { topics: entries } }
+  }
+
   async function run(tool: Tool, input: JsonValue, seeds: Key[]): Promise<Answered> {
     const parse = <T>(schema: z.ZodType<T, unknown>) => schema.safeParse(input)
     if (tool.capability !== null) return invoke({ ...tool, capability: tool.capability }, input, seeds)
@@ -227,6 +245,14 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
     if (tool.name === StableTool.Get) {
       const wanted = parse(GetInput)
       return wanted.success ? get(wanted.data.keys, seeds) : rejected(z.prettifyError(wanted.error))
+    }
+    if (topics && tool.name === TopicTool.Search) {
+      const query = parse(SearchTopicsInput)
+      return query.success ? filed(await topics.search(query.data.text)) : rejected(z.prettifyError(query.error))
+    }
+    if (topics && tool.name === TopicTool.Get) {
+      const wanted = parse(GetTopicsInput)
+      return wanted.success ? filed(await topics.get(wanted.data.keys)) : rejected(z.prettifyError(wanted.error))
     }
     const wanted = parse(ReadSourceInput)
     return wanted.success ? readSource(wanted.data, seeds) : rejected(z.prettifyError(wanted.error))
@@ -246,7 +272,10 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
 
   return {
     // Whether any search for this Seed could answer, even with no hits.
-    isSearched: (seed: Key) => searched.has(seed),
+    isSearched: (seed: Key) => searched.get(seed)!.length > 0,
+    // The searches for this Seed that could answer, and whether any could not.
+    searchesFor: (seed: Key): TraceRef[] => searched.get(seed)!,
+    missedSearch: (seed: Key) => missed.has(seed),
     limitationsOf: (seed: Key) => [...limitations.get(seed)!],
     queriesFor: (seeds: Key[]) => queries.filter(query => query.seeds.some(seed => seeds.includes(seed))).map(({ text }) => text),
 
@@ -257,8 +286,16 @@ export function createRetrieval({ context, reads, evidence, toolbox }: Retrieval
       ),
 
     // Opens for a Seed what an answer cited without having read it for that Seed.
-    openCited: (seed: Key, keys: Key[], round: number) =>
-      step({ origin: "repair", round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed])),
+    async openCited(origin: Origin, seed: Key, cited: Key[], round: number): Promise<void> {
+      const opened = evidence.openedFor([seed])
+      const lacking = cited.filter(key => key !== seed && !opened.includes(key)).slice(0, REPAIR_OPENS)
+      const keys = lacking.filter(evidence.isKnown)
+      if (keys.length > 0) await step({ origin, round, tool: StableTool.Get, seeds: [seed], input: { keys } }, () => get(keys, [seed]))
+      for (const key of lacking) {
+        const ref = evidence.fragmentOf(key)?.ref
+        if (ref) await step({ origin, round, tool: StableTool.ReadSource, seeds: [seed], input: { key } }, () => readAgain(ref, seed))
+      }
+    },
 
     // Answers the tool calls of one round. Each gets a result, also one that cannot be served.
     async answer(calls: ToolCall[], round: number): Promise<{ contents: JsonValue[]; gained: boolean }> {

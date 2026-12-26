@@ -48,7 +48,7 @@ const ARRIVALS: [string, (core: Arranged["core"]) => Promise<void>][] = [
 ]
 
 test.each(ARRIVALS)("a hundred external seeds in %s give ten units of ten with one watermark", async (_, arrive) => {
-  const { core, runtime, tasks, commits, desk, runsOf, clock, until } = await start()
+  const { core, runtime, tasks, commits, candidates, runsOf, clock, until } = await start()
   await arrive(core)
   replies(10)
   const before = requests()
@@ -60,7 +60,7 @@ test.each(ARRIVALS)("a hundred external seeds in %s give ten units of ten with o
 
   const done = await tasks()
   expect(done).toHaveLength(10)
-  expect(new Set(done.map(({ minWatermark }) => minWatermark))).toEqual(new Set([external.at(-1)!.commit.watermark]))
+  expect(new Set(done.map(({ minWatermark }) => minWatermark))).toEqual(new Set([admitted.at(-1)!.commit.watermark]))
   expect(done.map(({ seeds }) => seeds.length)).toEqual(Array(10).fill(10))
   expect(done.flatMap(({ seeds }) => seeds.map(beliefKey)).sort()).toEqual(seedsOf(admitted).sort())
   expect(requests() - before).toBe(10)
@@ -79,7 +79,7 @@ test.each(ARRIVALS)("a hundred external seeds in %s give ten units of ten with o
     expect(judgment.results.every(({ status }: { status: string }) => status === SeedStatus.Covered)).toBe(true)
     const commit = await core.findCommit(taskId)
     expect(commit).toMatchObject({ status: ReadStatus.Ok, value: { causes, changes: { length: 10 } } })
-    expect(await desk.findByOperation(taskId)).toMatchObject({ value: { length: 10 } })
+    expect((await candidates()).filter(({ operationId }) => operationId === taskId)).toHaveLength(10)
   }
   expect(runIds.size).toBe(10)
   await runtime.stop()
@@ -93,7 +93,7 @@ test("a few seeds wait until the oldest is old enough, also across a restart", a
   // Waits for the one poll that has begun.
   await first.runtime.stop()
   expect(await first.tasks()).toEqual([])
-  expect(await first.cursor()).toBe(0)
+  expect((await first.seeds()).map(({ startedAt }) => startedAt)).toEqual([null, null])
 
   first.clock.advance(first.settings.batch.maxAgeMs)
   const { databaseUrl, clock } = first
@@ -104,39 +104,18 @@ test("a few seeds wait until the oldest is old enough, also across a restart", a
   expect(await second.tasks()).toMatchObject([{ state: "completed", seeds: [{ revision: 1 }, { revision: 1 }] }])
 })
 
-test("a batch ends with the commit that fills it, and the rest forms the next one", async () => {
+test("a batch ends with the Seed that fills it, also within a commit, and the rest forms the next one", async () => {
   const { core, runtime, tasks } = await start({ settings: { batch: { seeds: 5, maxAgeMs: 30_000, unitSize: 2 } } })
   for (const [index, count] of [3, 4, 1].entries()) await admitEvidence(core, `commit-${index}`, count)
   replies(5)
   expect(await runtime.drain()).toMatchObject({ completed: 5, pending: 0 })
   expect((await tasks()).map(({ taskId, seeds }) => [taskId, seeds.length])).toEqual([
-    ["investigate-2-1", 2],
-    ["investigate-2-2", 2],
+    ["investigate-1-1", 2],
+    ["investigate-1-3", 2],
+    ["investigate-2-2", 1],
     ["investigate-2-3", 2],
-    ["investigate-2-4", 1],
     ["investigate-3-1", 1],
   ])
-})
-
-test("internal commits reach the feed and start nothing, and the system comes to rest", async () => {
-  const { core, runtime, tasks, commits, cursor, clock } = await start()
-  const evidence = await admitEvidence(core, "evidence")
-  replies(1)
-  expect(await runtime.drain()).toEqual({ completed: 1, failed: 0, pending: 0, halted: false })
-  const { taskId } = (await tasks())[0]!
-  const own = (await commits()).at(-1)!.commit
-  expect(own).toMatchObject({ operation_id: taskId, actor: { kind: ActorKind.Investigator }, causes: ["evidence"] })
-
-  for (const kind of [ActorKind.Skeptic, ActorKind.Dream]) await commitInternally(core, kind, kind, evidence.changes[0]!.after)
-  const before = { feed: await commits(), requests: requests() }
-  expect(before.feed).toHaveLength(4)
-  expect(await cursor()).toBe(2)
-  await runtime.drain()
-  await runtime.drain()
-  expect(await tasks()).toHaveLength(1)
-  expect(await cursor()).toBe(4)
-  expect({ feed: await commits(), requests: requests() }).toEqual(before)
-  expect(clock.waiting).toBe(0)
 })
 
 test("no more runs than allowed work at once, and each ends before the next begins", async () => {

@@ -18,9 +18,18 @@ const ZONES: Zone[] = [
     packages: /^zod$/,
   },
   { files: /^src\/shared\//, paths: [/^contracts$/, /^src\/shared\//], packages: /^zod$/ },
+  // The delivery layer knows HTTP and no module. The services behind it know the ports of modules and no HTTP library.
+  { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono)$/ },
+  { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|application)\//, MODULE_ENTRY], packages: /^zod$/ },
   { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, MODULE_ENTRY], packages: /^zod$/ },
   { files: /^tests\/(doubles|conformance)\//, paths: [/^contracts$/, /^tests\//], packages: /^(bun:test|node:crypto)$/ },
   { files: /^evals\//, paths: [/^contracts$/], packages: /^(zod|node:(crypto|fs\/promises))$/ },
+  {
+    files: /^web\/src\//,
+    paths: [/^contracts(\/http(\/examples)?)?$/, /^web\/src\//],
+    packages:
+      /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod)(\/|$))/,
+  },
 ]
 
 function violations(file: string, text: string): string[] {
@@ -48,6 +57,10 @@ test.each([
   ["src/modules/investigator/prompt.ts", `import { loadExpectations } from "../../../evals/expectations"`],
   ["tests/doubles/model.ts", `import { loadExpectations } from "../../evals/expectations"`],
   ["tests/doubles/model.ts", `export * from "../../src/infrastructure/models/gateway"`],
+  ["src/http/api.ts", `import { createMemory } from "../modules/memory"`],
+  ["src/application/evidence.ts", `import { Hono } from "hono"`],
+  ["src/modules/memory/index.ts", `import { Session } from "../../../contracts/http"`],
+  ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
 ])("flags %s: %s", (file, statement) => {
   expect(violations(file, statement)).toHaveLength(1)
 })
@@ -57,13 +70,15 @@ test.each([
   ["src/modules/memory/search.ts", `import { rank } from "./ranking/fuse"`],
   ["src/modules/memory/search.ts", `import { createBeliefs } from "../belief"`],
   ["src/infrastructure/postgres/beliefs.ts", `import { sql } from "drizzle-orm"`],
+  ["web/src/router.tsx", `import { Belief } from "@contracts"`],
+  ["web/src/router.tsx", `import { cn } from "@/lib/utils"`],
 ])("allows %s: %s", (file, statement) => {
   expect(violations(file, statement)).toEqual([])
 })
 
 test("the repository respects its import boundaries", async () => {
   const found: string[] = []
-  for (const pattern of ["contracts/**/*.ts", "evals/**/*.ts", "src/**/*.ts", "tests/**/*.ts"]) {
+  for (const pattern of ["contracts/**/*.ts", "evals/**/*.ts", "src/**/*.ts", "tests/**/*.ts", "web/src/**/*.{ts,tsx}"]) {
     for (const file of new Glob(pattern).scanSync(ROOT)) {
       if (file === "tests/contract/boundaries.test.ts") continue
       const text = await Bun.file(join(ROOT, file)).text()

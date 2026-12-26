@@ -64,7 +64,7 @@ try {
 }
 
 async function evaluate(only: string[]): Promise<number> {
-  const { ingestion, usageOf, callsOf, groundingOf, eventsOf } = wireIngestion(app, () => {})
+  const { ingestion, usageOf, callsOf, groundingOf, eventsOf } = wireIngestion(app)
   const { samples } = (await Bun.file(new URL("samples.json", folder)).json()) as { samples: Sample[] }
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   const cases: { status: string }[] = []

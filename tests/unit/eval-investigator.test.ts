@@ -49,7 +49,7 @@ function record(scenario: string, seeds: string[], opened: string[], judgment: J
   return {
     scenario, configuration: "all", investigator: "forged", seeds: "focal", mode: "grouped", repeat: 0, batch: "b", captures: [], refs, baselines: [], moved: [],
     limits: { tokensForOneSeed: 5_000, tokensForManySeeds: 15_000, modelCalls: 7, timeoutMs: 1_000 },
-    units: [{ taskId: "task-1", seeds, ms: 1, error, events, reviews: [] }],
+    units: [{ taskId: "task-1", seeds, ms: 1, error, events }],
     ...rest,
   }
 }

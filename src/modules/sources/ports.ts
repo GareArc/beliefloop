@@ -1,0 +1,297 @@
+import {
+  type BeliefRef,
+  type Id,
+  OperationError,
+  OperationErrorCode,
+  type OperationFailure,
+  type Timestamp,
+  type ValueOf,
+} from "../../../contracts"
+
+// The only branch that is collected.
+export const COLLECTED_BRANCH = "main"
+
+// What the last access check of a repository said. It is no switch: `enabled` is what a person chose.
+// `not_found` also covers a private repository that the token may not see, because GitHub does not tell them apart.
+export const AccessStatus = {
+  Unknown: "unknown",
+  Authorized: "authorized",
+  Denied: "denied",
+  NotFound: "not_found",
+} as const
+export type AccessStatus = ValueOf<typeof AccessStatus>
+
+export type ListedPullRequest = {
+  number: number
+  title: string
+  baseBranch: string
+  headRevision: string
+  // Null if it was not merged.
+  mergedAt: Timestamp | null
+  updatedAt: Timestamp
+}
+
+export type PullRequestContent = Pick<ListedPullRequest, "baseBranch" | "headRevision" | "mergedAt"> & {
+  // How many files the pull request changes, whatever the diff shows of them.
+  changedFiles: number
+  diff: string
+}
+
+// Reads GitHub. Every call rejects with RateLimited or AccessRefused where they apply, and otherwise with an
+// OperationError whose message holds neither a credential nor an answer of GitHub.
+export interface GitHubReader {
+  // Resolves if the pull requests of the repository can be read.
+  checkAccess(repository: string, signal?: AbortSignal): Promise<void>
+  // One page of all pull requests in any state, the last updated first. The first page is 1. A pull request that is
+  // updated meanwhile moves to the front, so a later page can repeat one but never skips one that did not change.
+  listPullRequests(repository: string, page: number, signal?: AbortSignal): Promise<{ pullRequests: ListedPullRequest[]; hasNext: boolean }>
+  readPullRequest(repository: string, number: number, signal?: AbortSignal): Promise<PullRequestContent>
+}
+
+export class RateLimited extends OperationError {
+  override name = "RateLimited"
+
+  constructor(readonly resumeAt: Date) {
+    super(OperationErrorCode.Unavailable, `The rate limit of GitHub is used up until ${resumeAt.toISOString()}`)
+  }
+}
+
+export class AccessRefused extends OperationError {
+  override name = "AccessRefused"
+
+  constructor(readonly status: typeof AccessStatus.Denied | typeof AccessStatus.NotFound) {
+    super(
+      OperationErrorCode.Misconfigured,
+      status === AccessStatus.Denied
+        ? "GitHub denied access. Check the token and its permissions."
+        : "GitHub does not know this repository, or the token may not see it.",
+    )
+  }
+}
+
+export class NameTaken extends OperationError {
+  override name = "NameTaken"
+
+  constructor() {
+    super(OperationErrorCode.InvalidInput, "A document with this name and other content exists. Add a version to it instead.")
+  }
+}
+
+export const DeliveryState = { Pending: "pending", Admitted: "admitted", Empty: "empty", Failed: "failed" } as const
+export type DeliveryState = ValueOf<typeof DeliveryState>
+
+// What became of one merged pull request or one document version.
+export type Processing = {
+  state: DeliveryState
+  // Since it was found, added or last retried by a person, with one that runs now.
+  attempts: number
+  // The operation of the last attempt that asked the Provider, which Trace knows. It names a commit only if `admitted`.
+  operationId: Id | null
+  // How the last attempt failed. A pending one that failed before is tried again.
+  failure: OperationFailure | null
+  settledAt: Timestamp | null
+  // Whether an attempt has it now. It stays set until the lease runs out if the process of that attempt died.
+  isRunning: boolean
+}
+
+// Every filter narrows the history of one repository, and one that is left out does nothing.
+export type PullRequestQuery = { state?: DeliveryState; number?: number; limit?: number; offset?: number }
+
+export type PullRequestSubject = { type: "pull_request"; repository: string; number: number; headRevision: string }
+export type DocumentSubject = {
+  type: "document"
+  document: string
+  version: number
+  mediaType: string
+  coverage: string
+  text: string
+}
+
+export type ClaimedDelivery = {
+  id: Id
+  claim: Id
+  attempts: number
+  operationId: Id | null
+  failure: OperationFailure | null
+  subject: PullRequestSubject | DocumentSubject
+}
+
+export type Settlement =
+  | { state: typeof DeliveryState.Admitted | typeof DeliveryState.Empty }
+  | { state: typeof DeliveryState.Failed; failure: OperationFailure }
+  | { state: typeof DeliveryState.Pending; claimableAt: Date; failure: OperationFailure | null; countsAttempt: boolean }
+
+// Walks the listing back to `since`, or to its end if that is null. It goes on at `nextPage`.
+export type Backfill = {
+  since: Timestamp | null
+  startedAt: Timestamp
+  nextPage: number | null
+  // Every pull request that was last updated after this time has been looked at.
+  reachedBackTo: Timestamp | null
+  finishedAt: Timestamp | null
+}
+
+export type ClaimedCollection = {
+  repository: string
+  claim: Id
+  // Only what was merged from this time on is collected.
+  collectFrom: Timestamp
+  // The listing was read completely back from this time of the last update.
+  syncedTo: Timestamp
+  backfill: Backfill | null
+}
+
+export type CollectionEnd = {
+  at: Date
+  // Whether everything that was due was read.
+  completed: boolean
+  nextSyncAt: Date
+  access?: AccessStatus
+  // Nothing of the repository is read before.
+  pausedUntil: Date | null
+  failure: OperationFailure | null
+}
+
+export type PullRequestCounts = Record<DeliveryState, number>
+
+export type Repository = {
+  repository: string
+  branch: typeof COLLECTED_BRANCH
+  enabled: boolean
+  access: { status: AccessStatus; checkedAt: Timestamp | null }
+  collectFrom: Timestamp
+  lastSyncedAt: Timestamp | null
+  // Whether a collection has it now. Like `isRunning`, it outlasts a process that died until the lease runs out.
+  isCollecting: boolean
+  // While it is collected, when the lease of that collection runs out.
+  nextSyncAt: Timestamp
+  pausedUntil: Timestamp | null
+  // Why the last collection ended early.
+  failure: OperationFailure | null
+  pullRequests: PullRequestCounts
+  // The counts are the known pull requests that were merged in the period that the backfill covers.
+  backfill: (Omit<Backfill, "nextPage"> & { pullRequests: PullRequestCounts }) | null
+}
+
+export type CollectedPullRequest = {
+  repository: string
+  number: number
+  title: string
+  headRevision: string
+  mergedAt: Timestamp
+  foundAt: Timestamp
+  processing: Processing
+}
+
+// The present result of one delivery that is over. Trying it again takes it back until it settles anew under the same ID.
+export type SettledDelivery = {
+  id: Id
+  settledAt: Timestamp
+  state: Exclude<DeliveryState, typeof DeliveryState.Pending>
+  operationId: Id | null
+  subject: { repository: string; number: number; title: string } | VersionKey
+}
+
+export const DocumentFormat = { Markdown: "markdown", Text: "text" } as const
+export type DocumentFormat = ValueOf<typeof DocumentFormat>
+
+// What a version captures. It never changes.
+export type DocumentContent = {
+  format: DocumentFormat
+  mediaType: string
+  text: string
+  contentHash: string
+  lines: number
+  bytes: number
+  // Says what the text leaves out, in the words that its Source carries.
+  coverage: string
+}
+
+type Fingerprint = Pick<DocumentContent, "contentHash" | "format">
+export const isSameContent = (a: Fingerprint, b: Fingerprint) => a.contentHash === b.contentHash && a.format === b.format
+
+export type DocumentVersion = Omit<DocumentContent, "text"> & {
+  document: string
+  version: number
+  addedAt: Timestamp
+  processing: Processing
+  // When the future Dream acknowledged its maintenance.
+  maintainedAt: Timestamp | null
+}
+
+export type Document = {
+  // Its identity in the one shared Space.
+  name: string
+  // Team guidance. A setting of the document, never of a Belief.
+  guidance: boolean
+  addedAt: Timestamp
+  // The newest first.
+  versions: DocumentVersion[]
+}
+
+export type AddedVersion = { document: string; version: number; created: boolean }
+export type VersionKey = { document: string; version: number }
+
+// Durable state of the module. Everything that a claim guards does nothing once the claim is lost.
+export interface IntakeStore {
+  // False if it exists.
+  addRepository(repository: string, now: Date): Promise<boolean>
+  // Disabling ends a running collection. These three are false for an unknown repository.
+  setEnabled(repository: string, enabled: boolean, now: Date): Promise<boolean>
+  // Lets the next poll collect. Neither passes a pause.
+  requestSync(repository: string, now: Date): Promise<boolean>
+  // Also lets collection reach back to `since` from now on, and ends a running collection so that it starts again.
+  requestBackfill(repository: string, since: Timestamp | null, now: Date): Promise<boolean>
+  // Records an access check that gave an answer, and ends a pause if access is authorized.
+  recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
+  pause(repository: string, pause: { until: Date; access?: AccessStatus; failure: OperationFailure; now: Date }): Promise<void>
+  repositories(): Promise<Repository[]>
+  pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
+
+  // Claims one enabled repository whose collection is due.
+  claimCollection(times: { now: Date; leaseEnd: Date }): Promise<ClaimedCollection | null>
+  // Stores what one page showed together with how far the collection came, and extends the lease. A known pull request
+  // stays as it is. Returns how many are new, or null if the claim is lost.
+  recordPage(
+    owner: Pick<ClaimedCollection, "repository" | "claim">,
+    page: {
+      merged: { number: number; title: string; headRevision: string; mergedAt: Timestamp }[]
+      syncedTo?: Timestamp
+      backfill?: Backfill
+      now: Date
+      leaseEnd: Date
+    },
+  ): Promise<number | null>
+  endCollection(owner: Pick<ClaimedCollection, "repository" | "claim">, end: CollectionEnd): Promise<boolean>
+
+  // Claims one pending delivery, documents first. Pull requests of a disabled or paused repository wait.
+  claimDelivery(times: { now: Date; leaseEnd: Date }): Promise<ClaimedDelivery | null>
+  // Names the operation before the Provider is asked, so that a later attempt can find its commit.
+  beginDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, operationId: Id): Promise<boolean>
+  renewDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, leaseEnd: Date): Promise<boolean>
+  settleDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, settlement: Settlement, now: Date): Promise<boolean>
+  // Tries a failed or waiting delivery again now, with a new set of attempts. False if there is nothing to retry.
+  retryDelivery(id: Id, now: Date): Promise<boolean>
+  countPending(): Promise<number>
+  // The last settled first. Those of the same moment stand in descending order of their ID.
+  settled(limit: number): Promise<SettledDelivery[]>
+  countSettled(): Promise<number>
+
+  // Null if the name is taken.
+  createDocument(name: string, guidance: boolean, content: DocumentContent, now: Date): Promise<AddedVersion | null>
+  // The newest version, if it has the same content. Null if there is no such document.
+  addVersion(name: string, content: DocumentContent, now: Date): Promise<AddedVersion | null>
+  setGuidance(name: string, guidance: boolean): Promise<boolean>
+  documents(name?: string): Promise<Document[]>
+  versionText(key: VersionKey): Promise<string | null>
+  // Admitted versions of present guidance documents that nobody acknowledged, the oldest first.
+  unmaintained(): Promise<(VersionKey & { operationId: Id })[]>
+  // Does not ask for the present guidance setting, because the check may have run before a person changed it. False if
+  // there is no such admitted version or it was acknowledged before.
+  acknowledge(key: VersionKey, now: Date): Promise<boolean>
+}
+
+// The published findings whose evidence cites any of these Beliefs, as Ticket IDs. M6 answers this.
+export interface FindingLookup {
+  citing(beliefs: BeliefRef[]): Promise<Id[]>
+}

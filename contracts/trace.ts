@@ -10,7 +10,7 @@ import { Commit, Mutation } from "./mutation"
 import { Id, JsonValue, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import { BeliefRead, type CognitiveRead, isAnswered, isCurrent, ProjectionReadResult, type ReadOutcome, SearchResult, SourceRead } from "./read"
 import { Review } from "./review"
-import { Disposition } from "./ticket"
+import { Disposition, TicketRecord } from "./ticket"
 
 // The stored envelope. `name` stays open so that readers keep working when a later version adds events.
 export const TraceEvent = z.strictObject({
@@ -148,11 +148,25 @@ export type TracedCognitiveRead = {
 }
 
 export const TraceTarget = z.union([
+  z.strictObject({ ticketId: Id }),
   z.strictObject({ reviewId: Id }),
   z.strictObject({ belief: BeliefRef }),
   z.strictObject({ runId: Id }),
 ])
 export type TraceTarget = z.infer<typeof TraceTarget>
+
+// A later judgment that adopted a Belief which came from the resolution of a Ticket: it cites the Belief in the Basis of
+// one output, or of a result without outputs, and then `outputIndex` is null. A search hit or an opened record is no
+// reuse. `ticketId` names the Ticket that this output became, if it did.
+export const TraceReuse = z.strictObject({
+  belief: BeliefRef,
+  judgment: TraceRef,
+  operationId: Id,
+  resultIndex: z.int().nonnegative(),
+  outputIndex: z.int().nonnegative().nullable(),
+  ticketId: Id.nullable(),
+})
+export type TraceReuse = z.infer<typeof TraceReuse>
 
 // Recorded facts only. Anything that was referenced but not found is listed once in `unavailable`. An operation is found
 // if it has a run or a commit.
@@ -161,7 +175,11 @@ export const TraceResolution = z.strictObject({
   beliefs: z.array(Belief),
   sources: z.array(Source),
   commits: z.array(Commit),
+  // Reviews are the findings that were delivered before there were Tickets.
   reviews: z.array(Review),
+  tickets: z.array(TicketRecord).default([]),
+  // Filled only for a Ticket as the target.
+  reuse: z.array(TraceReuse).default([]),
   unavailable: z.array(z.union([TraceTarget, TraceRef, SourceRef, z.strictObject({ operationId: Id })])),
 })
 export type TraceResolution = z.infer<typeof TraceResolution>

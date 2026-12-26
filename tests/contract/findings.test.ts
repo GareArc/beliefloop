@@ -190,6 +190,7 @@ describe("a disposition", () => {
   test.each<[string, (admitted: Findings["admitted"]) => [open: BeliefRef[], search: string | undefined, decide: (reads: TraceRef[]) => Disposition], string]>([
     ["approves without a search", ({ gateway, limit }) => [[gateway, limit], undefined, deciding("approve", DIFFERENCE, gateway)], "without a search"],
     ["approves without opening all evidence again", ({ gateway }) => [[gateway], "limit", deciding("approve", DIFFERENCE, gateway)], "all evidence of the candidate"],
+    ["calls an approved question a repetition", ({ gateway, limit }) => [[gateway, limit], "limit", reads => ({ ...deciding("approve", DIFFERENCE, gateway)(reads), repeats: "T-1" }) as Disposition], "approves a repetition"],
     ["cites what it did not open", ({ gateway, limit }) => [[gateway], "limit", deciding("suppress", DIFFERENCE, limit)], "none of its reads"],
     ["is about an inference", ({ gateway, limit }) => [[gateway, limit], "limit", deciding("approve", candidate(0), gateway)], "no recorded question"],
     ["is about an unknown operation", ({ gateway, limit }) => [[gateway, limit], "limit", deciding("approve", { ...DIFFERENCE, operationId: "op-404" }, gateway)], "no recorded question"],
@@ -253,10 +254,17 @@ describe("a Ticket", () => {
     expect(() => ticketContent({ record, commit: null, proposer, approval })).toThrow("not committed")
   })
 
+  test.each([[[]], [["tag-request-limits", "tag-gateway", "tag-documentation"]]])("keeps the Tag IDs %j and their order in a round trip", async tags => {
+    const ticket: Ticket = { ...findings.publish(judged, await approved()), tags }
+    roundTrip(Ticket, ticket)
+    expect(Ticket.parse(ticket).tags).toEqual(tags)
+  })
+
   test("cannot be proposed by a person or repeat a Tag", async () => {
     const ticket = findings.publish(judged, await approved())
     expect(Ticket.safeParse({ ...ticket, proposer: { kind: "human", id: "ana" } }).success).toBe(false)
     expect(Ticket.safeParse({ ...ticket, tags: ["a", "a"] }).success).toBe(false)
+    expect(Ticket.safeParse({ ...ticket, tags: ["a", "b", "a"] }).success).toBe(false)
   })
 })
 

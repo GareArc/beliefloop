@@ -1,3 +1,4 @@
+export { sha256 } from "./capture"
 export {
   createIngestion,
   DEFAULT_INGESTION_BUDGET,
@@ -6,4 +7,5 @@ export {
   type Intake,
   PROVIDER_ACTORS,
 } from "./ingestion"
-export { humanCapture, humanTaskIdOf, PullRequestSignal, TextSignal } from "./providers"
+export { changedLines, linesOf, MAX_BELIEFS } from "./interpreter"
+export { confirmedLines, humanCapture, humanTaskIdOf, isConversation, PullRequestSignal, TextSignal } from "./providers"

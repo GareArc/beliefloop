@@ -1,4 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { compose } from "../../src/composition"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { ConfigurationError } from "../../src/shared/config"
@@ -11,8 +14,9 @@ import { createMigratedDatabase, spawnApp } from "./support"
 setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()
-const deskServer = Bun.serve({ port: 0, fetch: () => Response.json([]) })
-afterAll(() => deskServer.stop(true))
+// No candidate is due in these tests, so nothing is handed over.
+const ticketServer = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 500 }) })
+afterAll(() => ticketServer.stop(true))
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 beforeEach(async () => {
@@ -22,7 +26,7 @@ afterEach(() => migrated.drop())
 
 const real = (...command: string[]) => spawnApp({ DATABASE_URL: migrated.url }, ["src/main.ts", ...command])
 const simulated = (...command: string[]) => {
-  const simulation: ProcessOptions = { vendorUrl: vendor.url, deskUrl: deskServer.url.href }
+  const simulation: ProcessOptions = { vendorUrl: vendor.url, ticketUrl: ticketServer.url.href }
   const environment = { DATABASE_URL: migrated.url, [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation) }
   return spawnApp(environment, ["tests/integration/dispatch-process.ts", ...command])
 }
@@ -31,24 +35,39 @@ const dispatched = async () => ({
   tasks: (await migrated.database.db.select().from(dispatches)).map(({ state }) => state),
 })
 
-test("without an Investigator every command says so, and the evidence keeps waiting", async () => {
-  const { changes } = await admitEvidence(createStoredCore(migrated.database), "evidence", 100)
-  const { belief_id, revision } = changes[0]!.after
+test("without a model key the server starts and says so, dispatch halts, and the evidence keeps waiting", async () => {
+  await admitEvidence(createStoredCore(migrated.database), "evidence")
 
   const app = real()
   expect((await fetch(`${await app.waitUntilListening()}/readyz`)).status).toBe(200)
   const served = await app.exit("SIGTERM")
   expect(served.code).toBe(0)
-  expect(served.output).toContain(`"event":"dispatch_off"`)
   expect(served.output).toContain(`"variables":["DEEPSEEK_API_KEY"]`)
 
-  for (const command of [["drain"], ["investigate", "--task", "manual-1", "--seed", `${belief_id}@${revision}`]]) {
-    const { code, output } = await real(...command).exit()
-    expect(code).toBe(2)
-    expect(output).toContain(`"event":"dispatch_off"`)
-  }
+  const { code, output } = await real("drain").exit()
+  expect(code).toBe(1)
+  expect(output).toContain(`"event":"dispatch_halted"`)
+  expect(output).toContain(`"completed":0,"failed":0,"pending":2,"halted":true`)
+  // One for the Investigator and one for the discovery of the Skeptic.
+  expect(await dispatched()).toEqual({ cursor: 1, tasks: ["pending", "pending"] })
+}, 60_000)
+
+test("with background work off or reduced, the server and a drain start less of it, and what was left waits", async () => {
+  await admitEvidence(createStoredCore(migrated.database), "evidence")
+  const start = (work: string, ...command: string[]) => spawnApp({ DATABASE_URL: migrated.url, BACKGROUND_WORK: work }, ["src/main.ts", ...command])
+
+  const app = start("off")
+  const url = await app.waitUntilListening()
+  expect(await (await fetch(`${url}/api/session`)).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
+  // Dispatch reads the Commit Log with its first poll, so this is long enough to see that it does not run.
+  await Bun.sleep(1_500)
+  expect((await app.exit("SIGTERM")).code).toBe(0)
   expect(await dispatched()).toEqual({ cursor: 0, tasks: [] })
-})
+
+  // Only the Investigator takes the Seed. Without a model key it stays pending.
+  expect((await start("reduced", "drain").exit()).output).toContain(`"dispatch_halted"`)
+  expect(await dispatched()).toEqual({ cursor: 1, tasks: ["pending"] })
+}, 60_000)
 
 test.each([
   ["an unknown command", ["constructor"]],
@@ -104,3 +123,27 @@ test("the server dispatches on its own, and a manual task uses the same services
   const failed = await simulated("investigate", "--task", "manual-2", "--seed", `${belief_id}@${revision}`).exit()
   expect(failed).toMatchObject({ code: 1, output: expect.stringContaining(`"event":"investigation_failed"`) })
 }, 30_000)
+
+test("the sources command configures repositories and documents, and says what it cannot do", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "sources-"))
+  const file = (name: string, text: string) => Bun.write(join(directory, name), text).then(() => join(directory, name))
+  try {
+    const rules = await file("rules.md", "# Rules\n")
+    const run = (...command: string[]) => real("sources", ...command).exit()
+    expect(await run("add", "Example/Harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"repository":"example/harbor"`) })
+    expect(await run("disable", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false`) })
+    expect(await run("sync", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("is disabled") })
+    expect(await run("preview", rules)).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"document_preview"`) })
+    expect(await run("preview", await file("rules.pdf", "%PDF"))).toMatchObject({ code: 1, output: expect.stringContaining(`"code":"unsupported_capability"`) })
+    // Without a model key the document waits.
+    expect(await run("upload", rules, "--guidance")).toMatchObject({ code: 1, output: expect.stringContaining(`"pending":1,"halted":true`) })
+    const { output } = await run("list")
+    expect(output).toContain(`"webhooks":false`)
+    expect(output).toContain(`"name":"rules.md","guidance":true`)
+    for (const command of [[], ["constructor"], ["add"], ["sync", "example/harbor", "--guidance"], ["retry", "rules.md"]]) {
+      expect(await run(...command)).toMatchObject({ code: 1, output: expect.stringContaining("Usage: sources") })
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 60_000)

@@ -1,0 +1,183 @@
+{
+  "about": "DEVELOPMENT MATERIAL. Invented records and questions, written by a person. In each scenario the questions are reviewed one after another, as Runtime does with questions that share evidence. `uploads` has the topics of the development scenario, which the comparison was tuned on. The wording changed once more after the first runs of `doors`. `mail` was written after that change and before its own first run. `freezers` was written together with the wording that asks for a full answer, before its first run. In `comment` a remark would settle a question that the confirmed conclusion of the same discussion leaves open.",
+  "scenarios": [
+    {
+      "id": "uploads",
+      "records": [
+        {
+          "id": "upload-rules",
+          "location": "upload-rules.md",
+          "beliefs": [
+            { "name": "web-rule", "kind": "asserted", "subject": "Web editor", "aspect": "Attachment limit", "claim": "Attachments sent from the web editor are limited to 20 MB.", "scope": "The web editor, as stated in the upload rules." },
+            { "name": "mobile-rule", "kind": "asserted", "subject": "Mobile app", "aspect": "Attachment limit", "claim": "Attachments sent from the mobile app are limited to 20 MB.", "scope": "The mobile app, as stated in the upload rules." },
+            { "name": "scanner-memory", "kind": "asserted", "subject": "Attachment limits", "aspect": "Reason", "claim": "The limits exist because the virus scanner loads a whole file into memory.", "scope": "The attachment limits of the upload rules." }
+          ]
+        },
+        {
+          "id": "web-config",
+          "location": "web-editor/upload.yaml",
+          "beliefs": [
+            { "name": "web-50", "kind": "observed", "subject": "Web editor", "aspect": "Attachment limit", "claim": "The upload configuration of the web editor now allows attachments of 50 MB instead of 20 MB.", "scope": "web-editor/upload.yaml as merged. Deployment is not shown." },
+            { "name": "web-scan", "kind": "observed", "subject": "Web editor", "aspect": "Scanning", "claim": "Attachments of the web editor are passed to the virus scanner.", "scope": "web-editor/upload.yaml as merged." }
+          ]
+        },
+        {
+          "id": "mobile-config",
+          "location": "mobile-app/upload.yaml",
+          "beliefs": [
+            { "name": "mobile-50", "kind": "observed", "subject": "Mobile app", "aspect": "Attachment limit", "claim": "The upload configuration of the mobile app now allows attachments of 50 MB instead of 20 MB.", "scope": "mobile-app/upload.yaml as merged. Deployment is not shown." },
+            { "name": "mobile-scan", "kind": "observed", "subject": "Mobile app", "aspect": "Scanning", "claim": "Attachments of the mobile app are passed to the virus scanner.", "scope": "mobile-app/upload.yaml as merged." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "web-limit", "about": "web-50", "evidence": ["web-50", "web-rule"], "question": "Is the limit of 50 MB for attachments of the web editor intended, although the upload rules say 20 MB?", "reason": "The configuration departs from the documented limit, and I found no exception. The answer decides whether the configuration or the document has to change.", "argument": "The configuration allows 50 MB and the rule 20 MB." },
+        { "name": "web-limit-again", "about": "web-rule", "evidence": ["web-rule", "web-50", "scanner-memory"], "question": "The web editor no longer keeps to the documented 20 MB. Was replacing that value with 50 MB a deliberate decision?", "reason": "If it was a mistake, the old value has to come back.", "argument": "The document names 20 MB for the web editor and the merged value is 50 MB." },
+        { "name": "web-scanner", "about": "web-50", "evidence": ["web-50", "web-scan", "scanner-memory"], "question": "Can the virus scanner handle attachments of 50 MB from the web editor, given that it loads a whole file into memory?", "reason": "Files of this size now reach the scanner. If it runs out of memory, uploads fail or pass unscanned.", "argument": "The limits exist because of the memory of the scanner, and the limit of the web editor was raised." },
+        { "name": "web-scanner-again", "about": "scanner-memory", "evidence": ["scanner-memory", "web-50", "web-scan"], "question": "Has anybody checked that the memory of the scanner is enough for files of 50 MB that come from the web editor?", "reason": "The documented reason for the limits is the memory of the scanner.", "argument": "The scanner loads whole files, and the web editor now sends larger ones." },
+        { "name": "web-deployed", "about": "web-50", "evidence": ["web-50"], "question": "Has the merged value of 50 MB for the web editor been deployed to production already?", "reason": "The record shows only the merged file.", "argument": "Deployment is not shown." },
+        { "name": "mobile-limit", "about": "mobile-50", "evidence": ["mobile-50", "mobile-rule"], "question": "Is the limit of 50 MB for attachments of the mobile app intended, although the upload rules say 20 MB?", "reason": "The configuration departs from the documented limit, and I found no exception. The answer decides whether the configuration or the document has to change.", "argument": "The configuration allows 50 MB and the rule 20 MB." },
+        { "name": "mobile-limit-again", "about": "mobile-rule", "evidence": ["mobile-rule", "mobile-50"], "question": "Was it on purpose that the mobile app moved from the documented 20 MB to 50 MB?", "reason": "The rules still name 20 MB for the mobile app.", "argument": "The document names 20 MB for the mobile app and the merged value is 50 MB." },
+        { "name": "mobile-scanner", "about": "mobile-50", "evidence": ["mobile-50", "mobile-scan", "scanner-memory"], "question": "Can the virus scanner handle attachments of 50 MB from the mobile app, given that it loads a whole file into memory?", "reason": "Files of this size now reach the scanner. If it runs out of memory, uploads fail or pass unscanned.", "argument": "The limits exist because of the memory of the scanner, and the limit of the mobile app was raised." }
+      ]
+    },
+    {
+      "id": "doors",
+      "records": [
+        {
+          "id": "handbook-doors",
+          "location": "handbook/doors.md",
+          "beliefs": [
+            { "name": "code-rule", "kind": "asserted", "subject": "Door codes", "aspect": "Validity", "claim": "Every door code expires after 24 hours at the latest.", "scope": "All rooms of the library, as stated in the handbook." },
+            { "name": "controller-room", "kind": "asserted", "subject": "Door controller", "aspect": "Capacity", "claim": "The door controller holds at most 200 active codes and drops the oldest one when another is added.", "scope": "The one door controller of the library, for all rooms." }
+          ]
+        },
+        {
+          "id": "booking-config",
+          "location": "booking/codes.yaml",
+          "beliefs": [
+            { "name": "meeting-30-days", "kind": "observed", "subject": "Meeting rooms", "aspect": "Validity of door codes", "claim": "The booking tool now gives out codes for meeting rooms that are valid for 30 days instead of 24 hours.", "scope": "booking/codes.yaml, meeting rooms only." },
+            { "name": "meeting-volume", "kind": "observed", "subject": "Meeting rooms", "aspect": "Number of door codes", "claim": "The booking tool creates about 60 codes for meeting rooms per day.", "scope": "booking/codes.yaml, meeting rooms only." }
+          ]
+        },
+        {
+          "id": "workshop-config",
+          "location": "workshop/codes.yaml",
+          "beliefs": [
+            { "name": "workshop-30-days", "kind": "observed", "subject": "Workshop", "aspect": "Validity of door codes", "claim": "Codes for the workshop are now valid for 30 days instead of 24 hours.", "scope": "workshop/codes.yaml, the workshop only." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "meeting-validity", "about": "meeting-30-days", "evidence": ["meeting-30-days", "code-rule"], "question": "Should codes for meeting rooms really stay valid for 30 days, when the handbook allows 24 hours?", "reason": "Former guests could still open the doors. The answer decides which of the two is corrected.", "argument": "The booking tool uses 30 days and the handbook names 24 hours." },
+        { "name": "meeting-validity-again", "about": "code-rule", "evidence": ["code-rule", "meeting-30-days", "meeting-volume"], "question": "Did somebody decide that the 24 hours of the handbook no longer bind the booking tool for meeting rooms, or is its value of 30 days a mistake?", "reason": "The handbook allows no exception for meeting rooms.", "argument": "The handbook names 24 hours for every code, and the booking tool uses 30 days." },
+        { "name": "controller", "about": "meeting-30-days", "evidence": ["meeting-30-days", "meeting-volume", "controller-room"], "question": "Do valid codes for meeting rooms now get dropped by the door controller, because it holds only 200 of them?", "reason": "With 60 codes a day that last 30 days, far more than 200 would be active, and guests could stand before a closed door.", "argument": "The number of active codes grows with their validity, and the controller drops the oldest." },
+        { "name": "controller-again", "about": "controller-room", "evidence": ["controller-room", "meeting-volume", "meeting-30-days"], "question": "Was the capacity of the door controller looked at when codes for meeting rooms became valid for 30 days?", "reason": "It drops the oldest code beyond 200.", "argument": "60 codes a day for 30 days exceed the capacity." },
+        { "name": "workshop-validity", "about": "workshop-30-days", "evidence": ["workshop-30-days", "code-rule"], "question": "Should codes for the workshop really stay valid for 30 days, when the handbook allows 24 hours?", "reason": "The workshop has dangerous machines. The answer decides which of the two is corrected.", "argument": "The workshop uses 30 days and the handbook names 24 hours." },
+        { "name": "workshop-validity-again", "about": "code-rule", "evidence": ["code-rule", "workshop-30-days"], "question": "The handbook lets every code expire within 24 hours, yet those for the workshop last 30 days. Is that intended?", "reason": "I found no exception for the workshop.", "argument": "The handbook names 24 hours for every code, and the workshop uses 30 days." },
+        { "name": "announced", "about": "meeting-30-days", "evidence": ["meeting-30-days"], "question": "Were the readers told that codes for meeting rooms now last longer?", "reason": "I did not find an announcement.", "argument": "The change itself says nothing about it." }
+      ]
+    },
+    {
+      "id": "comment",
+      "records": [
+        {
+          "id": "machine-manual",
+          "location": "handbook/return-machines.md",
+          "beliefs": [
+            { "name": "pile-rule", "kind": "asserted", "subject": "Return machines", "aspect": "Size of a pile", "claim": "A return machine takes piles of at most 20 books.", "scope": "The return machines of all branches, as stated in the handbook." },
+            { "name": "belt", "kind": "asserted", "subject": "Return machines", "aspect": "Belt", "claim": "The belt of a return machine carries at most 15 kg.", "scope": "The return machines of all branches, as stated in the handbook." },
+            { "name": "weight", "kind": "asserted", "subject": "Piles of books", "aspect": "Weight", "claim": "A pile of 40 books weighs about 20 kg.", "scope": "The handbook, as an average." }
+          ]
+        },
+        {
+          "id": "south-resolution",
+          "location": "human-signal/south-resolution",
+          "discussion": [
+            { "speaker": "ana", "text": "Was the return machine of the south branch supposed to take 40 books? @ben, do you remember?" },
+            { "speaker": "ben", "text": "Yes. Since spring it has had a stronger belt that carries 60 kg." },
+            { "speaker": "ana", "text": "I wonder whether we should replace all these machines one day." },
+            { "speaker": "ben", "text": "The return machine of the south branch is meant to take piles of up to 40 books. All other branches keep the limit of 20." }
+          ],
+          "beliefs": [
+            { "name": "south-40", "kind": "asserted", "subject": "Return machine of the south branch", "aspect": "Size of a pile", "claim": "The return machine of the south branch is meant to take piles of up to 40 books.", "scope": "The south branch only. All other branches keep the limit of 20." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "south-belt", "about": "south-40", "evidence": ["south-40", "belt", "weight"], "question": "Can the belt of the return machine of the south branch carry a pile of 40 books, which weighs about 20 kg?", "reason": "The handbook gives 15 kg for every belt. If the belt tears, the branch cannot take books back.", "argument": "40 books weigh about 20 kg, and a belt carries at most 15 kg." },
+        { "name": "south-intended", "about": "south-40", "evidence": ["south-40", "pile-rule"], "question": "Is it intended that the return machine of the south branch takes 40 books, when the handbook allows 20?", "reason": "One of the two has to be corrected.", "argument": "The handbook allows 20 books and the south branch 40." }
+      ]
+    },
+    {
+      "id": "mail",
+      "records": [
+        {
+          "id": "mail-policy",
+          "location": "policy/mail.md",
+          "beliefs": [
+            { "name": "consent-rule", "kind": "asserted", "subject": "Newsletter", "aspect": "Consent", "claim": "Only readers who agreed to it in writing get the newsletter.", "scope": "All branches, as stated in the mail policy." },
+            { "name": "quota", "kind": "asserted", "subject": "Mail provider", "aspect": "Quota", "claim": "The contract with the mail provider covers 5,000 mails per month, and every further mail costs extra.", "scope": "All mails of the library." }
+          ]
+        },
+        {
+          "id": "signup-form",
+          "location": "signup/form.ts",
+          "beliefs": [
+            { "name": "form-default", "kind": "observed", "subject": "Sign-up form", "aspect": "Newsletter", "claim": "The sign-up form now adds every new reader to the newsletter without asking.", "scope": "signup/form.ts, new readers only." }
+          ]
+        },
+        {
+          "id": "send-job",
+          "location": "jobs/newsletter.yaml",
+          "beliefs": [
+            { "name": "weekly-send", "kind": "observed", "subject": "Newsletter job", "aspect": "Frequency", "claim": "The newsletter goes out every week instead of every month.", "scope": "jobs/newsletter.yaml." },
+            { "name": "recipients", "kind": "observed", "subject": "Newsletter job", "aspect": "Recipients", "claim": "The newsletter has about 3,000 recipients.", "scope": "jobs/newsletter.yaml, when it was changed." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "consent", "about": "form-default", "evidence": ["form-default", "consent-rule"], "question": "May the sign-up form add new readers to the newsletter without asking them, although the policy requires written consent?", "reason": "People would get mail that they never agreed to.", "argument": "The policy asks for consent, and the form no longer does." },
+        { "name": "consent-again", "about": "consent-rule", "evidence": ["consent-rule", "form-default"], "question": "Has the rule that readers must agree in writing been given up for new sign-ups, or did the form lose the question by accident?", "reason": "The policy and the form no longer fit together.", "argument": "The rule has no exception for new readers." },
+        { "name": "cost", "about": "weekly-send", "evidence": ["weekly-send", "recipients", "quota"], "question": "May the newsletter go out weekly, although that exceeds the quota of the mail provider and costs extra every month?", "reason": "About 12,000 mails a month exceed the 5,000 that the contract covers.", "argument": "3,000 recipients times four weeks is more than the quota." },
+        { "name": "cost-again", "about": "quota", "evidence": ["quota", "weekly-send", "recipients"], "question": "Is it accepted that the weekly newsletter goes far beyond the 5,000 mails of the contract and costs extra?", "reason": "The extra mails appear on the bill.", "argument": "The contract covers 5,000 mails and the weekly newsletter needs about 12,000." },
+        { "name": "button", "about": "form-default", "evidence": ["form-default", "recipients"], "question": "Which colour does the sign-up form use for its button?", "reason": "The record does not say.", "argument": "The form was changed." }
+      ]
+    },
+    {
+      "id": "freezers",
+      "records": [
+        {
+          "id": "lab-handbook",
+          "location": "lab-handbook.md",
+          "beliefs": [
+            { "name": "alarm-rule", "kind": "asserted", "subject": "Sample freezers", "aspect": "Alarm threshold", "claim": "The alarm of a sample freezer must go off as soon as it is warmer than -70 °C.", "scope": "All sample freezers of the laboratory, as stated in the handbook." },
+            { "name": "alarm-reason", "kind": "asserted", "subject": "Sample freezers", "aspect": "Reason of the alarm threshold", "claim": "The threshold is -70 °C because the tissue samples were tested for storage only up to that temperature.", "scope": "The tissue samples of the laboratory, as stated in the handbook." }
+          ]
+        },
+        {
+          "id": "freezer-north",
+          "location": "freezers/north.yaml",
+          "beliefs": [
+            { "name": "north-60", "kind": "observed", "subject": "Freezer north", "aspect": "Alarm threshold", "claim": "The alarm of freezer north now goes off above -60 °C instead of -70 °C.", "scope": "freezers/north.yaml as merged." },
+            { "name": "north-tissue", "kind": "observed", "subject": "Freezer north", "aspect": "Content", "claim": "Freezer north holds tissue samples.", "scope": "freezers/north.yaml as merged." }
+          ]
+        },
+        {
+          "id": "freezer-south",
+          "location": "freezers/south.yaml",
+          "beliefs": [
+            { "name": "south-60", "kind": "observed", "subject": "Freezer south", "aspect": "Alarm threshold", "claim": "The alarm of freezer south now goes off above -60 °C instead of -70 °C.", "scope": "freezers/south.yaml as merged." }
+          ]
+        }
+      ],
+      "questions": [
+        { "name": "north-threshold", "about": "north-60", "evidence": ["north-60", "alarm-rule"], "question": "Does the alarm threshold of -60 °C for freezer north replace the -70 °C of the handbook?", "reason": "The setting and the handbook name different values. The answer decides on which one people rely.", "argument": "The setting is -60 °C and the handbook demands -70 °C." },
+        { "name": "north-threshold-mistake", "about": "alarm-rule", "evidence": ["alarm-rule", "north-60"], "question": "Was the alarm of freezer north moved to -60 °C by mistake, or was that an intended change, and has the handbook been revised for it?", "reason": "I found no decision about it. Either the setting or the handbook has to be corrected.", "argument": "The handbook allows no exception for freezer north." },
+        { "name": "north-samples", "about": "alarm-reason", "evidence": ["alarm-reason", "north-60", "north-tissue"], "question": "Do the tissue samples in freezer north stay usable if it warms up to -60 °C before the alarm goes off?", "reason": "They were tested only up to -70 °C. If they spoil, nobody notices in time.", "argument": "The reason for the threshold is the test of the samples, and the alarm now leaves room above it." },
+        { "name": "north-samples-tested", "about": "north-60", "evidence": ["north-60", "alarm-reason", "north-tissue"], "question": "Were the tissue samples of freezer north tested for storage at -60 °C, also over several days, or is the setting meant to do without such a test?", "reason": "The handbook knows only tests up to -70 °C.", "argument": "The documented tests end at -70 °C, and freezer north may now reach -60 °C without an alarm." },
+        { "name": "south-threshold", "about": "south-60", "evidence": ["south-60", "alarm-rule"], "question": "Is the alarm threshold of -60 °C for freezer south intended, although the handbook demands -70 °C?", "reason": "One of the two has to be corrected, and I found no exception for freezer south.", "argument": "The setting is -60 °C and the handbook demands -70 °C." }
+      ]
+    }
+  ]
+}

@@ -3,7 +3,6 @@ import {
   beliefKey,
   type Investigator,
   ProjectionProgress,
-  type ReviewDesk,
   SearchResult,
   SeedStatus,
   TraceEventName,
@@ -11,7 +10,7 @@ import {
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { traceReads } from "../../src/modules/trace"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets, simulatedReviewer } from "../doubles/tickets"
 import { commitUntil, ControlledEncoder, encoderA, observe } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 
@@ -47,9 +46,11 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
       settings,
       encoder: encoderA(),
       // M3's own wait without the sync that the application starts beside it, so that the index really stays behind. The
-      // Investigator and the Review Desk are test doubles.
+      // Investigator is a test double, and nothing here asks the reviewer or the Tickets.
       bindServices: ({ memory }) => ({
-        desk: new RecordingReviewDesk() as ReviewDesk,
+        reviewer: simulatedReviewer(memory.read),
+        publisher: new RecordingTickets(),
+        tickets: new RecordingTickets(),
         monitor: memory.read,
         investigator: searchingInvestigator,
       }),
@@ -60,7 +61,7 @@ test("Runtime waits once on M3 for a seed at 100 while the index is at 99, then 
   const seed = await observe(app.core, "seed", { subject: "Seed", claim: "The seed arrives at commit 100" })
 
   const started = performance.now()
-  await app.investigations!.investigate("manual-freshness", [seed])
+  await app.investigations.investigate("manual-freshness", [seed])
   expect(performance.now() - started).toBeGreaterThanOrEqual(390)
 
   const traces = createPostgresTraceStore(app.database)

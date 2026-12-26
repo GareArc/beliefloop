@@ -25,6 +25,7 @@ import { createTraceReader, explain } from "../../src/modules/trace"
 import { contentHash } from "../doubles/cognitive-core"
 import { RecordingReviewDesk } from "../doubles/interaction"
 import { SimulatedEmbedding } from "../doubles/model"
+import { readMigrations } from "../migrations"
 import { fakeVendor } from "../unit/models/support"
 import { contentsOf } from "./canonical"
 import { arrange } from "./dispatch-support"
@@ -196,9 +197,10 @@ test("a task that was interrupted before the upgrade finishes its recorded decis
       ["Uncommitted with a question", BeliefState.Active],
     ])
     for (const [operationId, target] of [["unpublished-1", before.at(-1)!], ["uncommitted-1", created!]] as const) {
-      const reviews = await arranged.desk.findByOperation(operationId)
-      if (reviews.status !== ReadStatus.Ok) throw new Error(reviews.status)
-      expect(reviews.value.map(review => review.target)).toEqual([target.commit.changes[1]!.after])
+      // The old version recorded no class for its questions, and a Ticket needs one. So they end here, and visibly.
+      const candidates = (await arranged.candidates()).filter(candidate => candidate.operationId === operationId)
+      expect(candidates).toMatchObject([{ state: "unresolved", reason: expect.stringContaining("no classification") }])
+      expect(candidates[0]!.dependencies).toContainEqual(target.commit.changes[1]!.after)
     }
   } finally {
     await arranged.end()
@@ -230,7 +232,7 @@ test("the upgrade and every later start change no stored row, and the old state 
       expect((await traceOf()).filter(row => trace.some(old => Bun.deepEquals(old, row)))).toHaveLength(trace.length)
     }
     const applied = await db.execute(sql`select count(*)::int as count from drizzle.__drizzle_migrations`)
-    expect(applied[0]).toEqual({ count: 5 })
+    expect(applied[0]).toEqual({ count: (await readMigrations()).entries.length })
   } finally {
     await close()
     await upgraded.drop()

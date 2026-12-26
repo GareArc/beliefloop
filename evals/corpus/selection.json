@@ -1,0 +1,131 @@
+{
+  "repository": "langgenius/dify",
+  "rule": {
+    "snapshot": "94a84cd49933da8e2ba31e0d8a79e4a2055e2fe4",
+    "since": "2026-10-27T00:00:00Z",
+    "files": [
+      2,
+      25
+    ],
+    "lines": [
+      20,
+      800
+    ],
+    "maxBytes": 81920,
+    "excluded": [
+      44982,
+      48066,
+      48906,
+      48934,
+      48998,
+      49059
+    ],
+    "count": 15
+  },
+  "considered": {
+    "changesUploads": 27,
+    "ofModerateSize": 10
+  },
+  "pullRequests": [
+    {
+      "number": 48763,
+      "title": "fix(web): move fullscreen preview scrims onto the dialog backdrop",
+      "commit": "fe7849c35275ad3d60901f8b72a8a0fd939f40a7",
+      "mergedAt": "2026-12-17T16:14:06.000Z",
+      "files": 6,
+      "lines": 136,
+      "bytes": 9800,
+      "sha256": "4ee6fd2ff2baed5a20dfc77be9b7f19f8d6584b2545cc717453e2475d6fe140d"
+    },
+    {
+      "number": 48480,
+      "title": "fix(service-api): return 429 for completion quota limit and include limit in 413 upload error",
+      "commit": "93a38dc8d77c54b747e07a95599b1e13bb842d35",
+      "mergedAt": "2026-12-14T06:04:48.000Z",
+      "files": 10,
+      "lines": 202,
+      "bytes": 20316,
+      "sha256": "8504e5b59abe033d609767338f975bf1bba73bf558b47be8a0168b6bffdd622b"
+    },
+    {
+      "number": 48442,
+      "title": "fix(console): allow knowledge pipeline local-file uploads with dedicated source",
+      "commit": "40bf682bea4b8a6b01d24a95f3ec9346d076c223",
+      "mergedAt": "2026-12-13T03:09:03.000Z",
+      "files": 15,
+      "lines": 392,
+      "bytes": 32685,
+      "sha256": "f261d566fc3f35283eb10a4c511c875e243b4a3a250c80e2fdf8afd1a25dd8af"
+    },
+    {
+      "number": 48373,
+      "title": "fix(api): resolve tool file references in workflow results",
+      "commit": "141dadb787cdb6ac25192b4d2fc9decf444e3f35",
+      "mergedAt": "2026-12-11T13:43:42.000Z",
+      "files": 10,
+      "lines": 390,
+      "bytes": 35580,
+      "sha256": "fbd882f34d949b3740c5549679d7d1420cbe0e3bb4a60964a6baa87d2ae00236"
+    },
+    {
+      "number": 48215,
+      "title": "fix(api): negotiate identity encoding for bounded remote file reads",
+      "commit": "8b0b3f2b670b622a0c4f13b4a269f821b1d8733e",
+      "mergedAt": "2026-12-10T06:52:12.000Z",
+      "files": 7,
+      "lines": 173,
+      "bytes": 16055,
+      "sha256": "50ec42ebfb6f4cb6a5394da4ffe191863b942bb5ce04dbfc70b0b389da5f7285"
+    },
+    {
+      "number": 47241,
+      "title": "fix(web): show the server's message in upload and billing error fallbacks",
+      "commit": "7ac7a3d5afe9dde18046b524861241067c6a1517",
+      "mergedAt": "2026-11-26T08:31:28.000Z",
+      "files": 13,
+      "lines": 154,
+      "bytes": 20512,
+      "sha256": "e4aee4a7dd03ec02435f7388d1d87df555d4d42b401daeeaceaa68889c1f6312"
+    },
+    {
+      "number": 47067,
+      "title": "fix(api): document multipart upload bodies and binary download responses",
+      "commit": "134eb1a2155709ed7b35d7cebb4931f9a54bbdbe",
+      "mergedAt": "2026-11-24T13:39:41.000Z",
+      "files": 21,
+      "lines": 173,
+      "bytes": 24718,
+      "sha256": "a86346805c499e1d190c90dbb1001625bbfec93c35005d1aeea4466bc37ad75a"
+    },
+    {
+      "number": 46505,
+      "title": "fix(api): harden file previews and signed URL renewal",
+      "commit": "13ff05db59d64ce3a23329e1ff7818c4f13c2cdd",
+      "mergedAt": "2026-11-16T09:35:10.000Z",
+      "files": 13,
+      "lines": 566,
+      "bytes": 50036,
+      "sha256": "c026cdc23247fde8c597814eac3d46d9080d42a79057436746da332434f2bf21"
+    },
+    {
+      "number": 45885,
+      "title": "fix(file): strip surrounding quotes from Content-Disposition filename",
+      "commit": "130291b6b2b0d8deab5b02abbb74ea0a88f970b2",
+      "mergedAt": "2026-11-09T14:49:10.000Z",
+      "files": 2,
+      "lines": 45,
+      "bytes": 2793,
+      "sha256": "2d4ff711aef71f0d3966b5e973a5164c2696d9e478c54f62f3c35f482c935a24"
+    },
+    {
+      "number": 44273,
+      "title": "fix(files): apply media limits to remote upload preflight",
+      "commit": "61e284681bdfe34aecdbe64baeed9a3c645bf9bf",
+      "mergedAt": "2026-10-30T04:36:56.000Z",
+      "files": 2,
+      "lines": 67,
+      "bytes": 4814,
+      "sha256": "018c6a8484678b552620fdc0f8642a4e6f10366949e3ab35ca1ee35dd7b55d66"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
-// REAL MODEL, REAL EXTRACTION, SIMULATED REVIEW DESK. The whole path once, with nothing replayed: Providers, Lifecycle,
+// REAL MODEL, REAL EXTRACTION, SIMULATED REVIEW AND TICKETS. The whole path once, with nothing replayed: Providers, Lifecycle,
 // Commit Log, Memory, Runtime dispatch, Investigator, recorded Judgment, completion and publication. Runtime chooses the
 // Seeds and forms the units. The inputs are the refund captures of evals/investigator/inputs.json. It judges nothing: read
-// what it prints. `STANDS_FOR` says what the double shows and what T11 still has to build.
+// what it prints. `STANDS_FOR` says what the doubles show and what they do not.
 //
 //   bun run eval:investigator:live --out <file> [--limits default|enlarged]
 //
@@ -11,14 +11,20 @@ import { ActorKind, type AdmissionResult, AdmissionStatus, type BeliefRef, belie
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { breakDownUsage } from "../src/modules/trace"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
+import { RecordingTickets, simulatedReviewer } from "../tests/doubles/tickets"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"
 
 const { values } = parseArgs({ options: { out: { type: "string" }, limits: { type: "string", default: "enlarged" } } })
 if (!values.out) throw new Error("--out <file> is required")
 const enlarged = { tokensForOneSeed: 60_000, tokensForManySeeds: 150_000, modelCalls: 14, timeoutMs: 600_000 }
-const settings = { ...DEFAULT_SETTINGS, limits: { ...DEFAULT_SETTINGS.limits, ...(values.limits === "enlarged" && enlarged) } }
+const settings = {
+  ...DEFAULT_SETTINGS,
+  limits: { ...DEFAULT_SETTINGS.limits, ...(values.limits === "enlarged" && enlarged) },
+  // Only what the Providers admit is investigated, and a question is reviewed and published in the drain that asked it.
+  allowance: { ...DEFAULT_SETTINGS.allowance, internalSeeds: 0 },
+  candidates: { ...DEFAULT_SETTINGS.candidates, quietMs: 0 },
+}
 
 type Input = { id: string; location: string; version: string; media_type: string; repository: string; number: number; head_revision: string; coverage: string; lines: string[]; text: string }
 const { captures } = (await Bun.file(new URL("../evals/investigator/inputs.json", import.meta.url)).json()) as { captures: Input[] }
@@ -36,15 +42,14 @@ const { OUTCOME, createInvestigator } = investigation
 // Written into the result, so that nobody reads more into it.
 const STANDS_FOR = {
   shown: [
-    "Every published Review reached the desk with its question, target, delivery and grounds. An Alert can show that Review.",
+    "Every question became a Ticket with its target, delivery and evidence. A simulated reviewer approved all of them without judging.",
     "One typed feedback submission went once through the real Human Provider and became ordinary Beliefs that a later Judgment can retrieve.",
   ],
   notShown: [
-    "Alerts, the feed, a Conversation and an explicit confirmation do not exist here. T11 has to build them.",
+    "The Skeptic, Alerts, the feed, a Conversation and an explicit confirmation do not exist here.",
     "No person took part. The script wrote the submission, so it shows nothing about how people discuss, confirm or correct.",
-    "A closed Review or a delivered submission is no evidence of learning. Only a later Judgment that adopts the new Beliefs is.",
+    "A resolved Ticket or a delivered submission is no evidence of learning. Only a later Judgment that adopts the new Beliefs is.",
   ],
-  transitional: "The submission names its Review (HumanSignal.reviewId), and a Review has a state. Both belong to the present contract, which T11 changes.",
 }
 
 const problems: string[] = []
@@ -52,10 +57,18 @@ const log = (event: string, fields?: object) => {
   if (/failed|unavailable|halted|not_/.test(event)) problems.push(`${event} ${JSON.stringify(fields ?? {})}`)
 }
 const database = await createEmptyDatabase()
-const desk = new RecordingReviewDesk()
+const tickets = new RecordingTickets()
 const app = await compose(
   { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-  { log, settings, bindServices: () => ({ desk, investigator: { investigate: (unit, context) => investigator.investigate(unit, context) } }) },
+  {
+    log,
+    settings,
+    bindServices({ core, memory }) {
+      tickets.beliefs = core
+      const investigate: Investigator["investigate"] = (unit, context) => investigator.investigate(unit, context)
+      return { reviewer: simulatedReviewer(memory.read), publisher: tickets, tickets, investigator: { investigate } }
+    },
+  },
 )
 const investigator = createInvestigator({ read: app.memory.read, gateway: app.models.generation(ActorKind.Investigator) })
 const steps: Record<string, unknown>[] = []
@@ -70,7 +83,7 @@ try {
 }
 
 async function run() {
-  const { ingestion, usageOf } = wireIngestion(app, log)
+  const { ingestion, usageOf } = wireIngestion(app)
   const store = createPostgresTraceStore(app.database)
   const known = new Set<string>()
 
@@ -92,9 +105,9 @@ async function run() {
   // Lets Runtime dispatch and finish whatever the Commit Log holds, and describes every task that it ran.
   async function drain(step: string, deliveries: unknown[]) {
     const started = performance.now()
-    const outcome = await app.investigations!.runtime.drain()
+    const outcome = await app.investigations.runtime.drain()
     const ms = Math.round(performance.now() - started)
-    const rows = await app.database.db.execute<{ task: string }>("select task_id as task from dispatches order by task_id")
+    const rows = await app.database.db.execute<{ task: string }>("select task_id as task from dispatches where review is null order by task_id")
     const tasks = []
     for (const { task } of rows) {
       if (known.has(task)) continue
@@ -103,7 +116,6 @@ async function run() {
       const data = events.map(event => event.data as Record<string, any>)
       const end = data.find(({ operation }) => operation === OUTCOME)
       const recorded = events.find(({ name }) => name === "judgment.recorded")?.data as { results: any[] } | undefined
-      const reviews = await desk.findByOperation(task)
       const commit = await app.core.findCommit(task)
       tasks.push({
         task,
@@ -126,14 +138,14 @@ async function run() {
           })),
         ),
         commit: commit.status === ReadStatus.Ok ? { watermark: commit.value.watermark, actor: commit.value.actor.kind, created: commit.value.changes.length } : null,
-        reviews: reviews.status === ReadStatus.Ok ? reviews.value.map(({ id, delivery, question }) => ({ id, delivery, question })) : [],
+        tickets: (await tickets.findByOperation(task)).map(({ ticket: { id, delivery, question } }) => ({ id, delivery, question })),
         tools: Object.fromEntries(Object.entries(Object.groupBy(data.filter(({ operation }) => String(operation).startsWith("read.")), ({ operation, input }) => (operation === "read.invoke" ? `invoke ${input.capability}` : operation))).map(([name, calls]) => [name, calls!.length])),
         usage: breakDownUsage(events),
       })
     }
     const watermark = (await app.core.snapshot()).watermark
     steps.push({ step, deliveries, drained: outcome, ms, watermark, memory: await app.memory.read.waitFor(watermark, 0), tasks })
-    const asked = tasks.flatMap(({ reviews }) => reviews.map(({ question }) => question))
+    const asked = tasks.flatMap(({ tickets }) => tickets.map(({ question }) => question))
     console.error(`${step}: ${JSON.stringify(outcome)}, ${tasks.length} tasks, ${asked.length} questions, ${Math.round(ms / 1000)} s`)
     return tasks
   }
@@ -142,14 +154,14 @@ async function run() {
   const phone = await drain("the phone desk change comes in", [await pullRequest("R-3")])
 
   // SIMULATED feedback submission about the first question on the phone desk: the whole typed transcript, sent once.
-  const review = (await Promise.all(phone.map(({ task }) => desk.findByOperation(task)))).flatMap(found => (found.status === ReadStatus.Ok ? found.value : [])).at(0)
+  const ticket = (await Promise.all(phone.map(({ task }) => tickets.findByOperation(task)))).flat().at(0)?.ticket
   const author = { kind: ActorKind.Human, id: "head-of-support" }
   const statement = { speaker: author, text: input("F-2").text }
-  const signal = review
-    ? { submissionId: "live-submission", author, reviewId: review.id, target: review.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: review.question }, statement] }
+  const signal = ticket
+    ? { submissionId: "live-submission", author, reviewId: ticket.id, target: ticket.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: ticket.question }, statement] }
     : { submissionId: "live-submission", author, turns: [statement] }
   const delivered = await admitted(await ingestion.human.taskIdOf(signal), await ingestion.human.deliver(signal))
-  await drain(review ? "a simulated feedback submission about the question comes in" : "a simulated Teach comes in, because nothing was asked", [delivered])
+  await drain(ticket ? "a simulated feedback submission about the question comes in" : "a simulated Teach comes in, because nothing was asked", [delivered])
   await drain("the market stall change comes in", [await pullRequest("R-4")])
   console.error(`This does not show: ${STANDS_FOR.notShown.join(" ")}`)
   await Bun.write(values.out!, `${JSON.stringify({ stands_for: STANDS_FOR, limits: settings.limits, problems, steps }, null, 2)}\n`)

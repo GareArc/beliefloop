@@ -36,7 +36,7 @@ try {
 }
 
 async function evaluate(): Promise<number> {
-  const { ingestion, usageOf, callsOf } = wireIngestion(app, log)
+  const { ingestion, usageOf, callsOf } = wireIngestion(app)
   const { captures, replies } = await loadInputs("publishing-defaults")
   const fixtures = await loadHumanFixtures()
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)

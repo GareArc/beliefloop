@@ -9,6 +9,7 @@ Asks whether an Investigator finds a material question in existing cognition, ve
 | `scenarios.json` | The runner. Which captures are known and which come in |
 | `labels.json` | **Evaluator only.** Expected decisions, important evidence, misleading evidence and counterfactual pairs, each with its reason |
 | `v2/` | What version 2 adds to `corpus.json`, `scenarios.json` and `labels.json`, with the same readers |
+| `outcomes.json`, `outcomes-expectations.json` | The [outcomes of a Seed](#outcomes-of-a-seed). The second is **evaluator only** |
 | `evaluation.ts` | **Evaluator only.** What Trace says about each read, and the scoring of one run. [eval-investigator-pairs.ts](../../scripts/eval-investigator-pairs.ts) compares the runs of two scenarios |
 
 Never put a label, a scenario name or their wording in a prompt, a Belief, a Source or a trace. The runner gives tasks random IDs for that reason. Do not show `labels.json` or the summary to whoever tunes a prompt.
@@ -63,9 +64,29 @@ In `solo` every Seed starts from its own copy, so nothing that another Seed comm
 
 `score` writes `summary.md`, `review-sheet.md`, `verdicts.template.json` and one trajectory per run. The files in `runs/` hold whole traces with model answers. Keep them out of git. A trajectory holds the calls, the queries, what the reads returned by name and the recorded Judgment, but no model answer.
 
+## Outcomes of a Seed
+
+`outcomes.json` holds invented cases that ask one thing only: is the Seed covered, unresolved or aligned? They cover an essential observation that is missing, a completed check without a finding, compliance with a rule, an authorized exception, evidence about something else, a source that cannot be read, and a clear finding beside something unknown. The model is real. The search is the word match of the tests and no model extracted the records, so nothing is shown about retrieval.
+
+```sh
+bun scripts/eval-investigator-outcomes.ts run --out <dir outside the repository> --runs 3   # paid, about 0.5 cents per run
+bun scripts/eval-investigator-outcomes.ts score --out <dir>                                 # no key
+```
+
+Results per Seed, `deepseek-flash`, 2026-12-25. Most cases ran one to four times, so read them as directions and not as rates:
+
+| Instructions | A fact that decides is missing: unresolved | Everything else: as expected |
+|---|---|---|
+| `edcf247` | 0 of 26. 19 gave a question or an inference, 7 were silently covered | 31 of 31 |
+| `2d5afe2` with `88b3d4e` | 19 of 23. 3 gave a question or an inference, 1 was silently covered | 21 of 25. 3 were wrongly unresolved, 1 gave a needless inference |
+| `efa6e28` | not run | `mixed` alone, 3 of 3 |
+| `eaff191`, a permission explains no difference | 11 of 13. 2 were silently covered | 16 of 17. 1 gave a needless question |
+
+Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was not found was taken for a missing fact, and a clear departure from a rule was lost. `efa6e28` changes the words for that. The third was `strained-limit`, which has not run since. The needless question of `eaff191` was `aligned-uncertain`, which then ran four more times without one. Its row does not count these four. Before that change `permitted-difference` was silently covered in 2 of 2 runs, because the permission was taken for agreement. The cases whose names start with `confirm` ran only before and after the change, not in the trials in between.
+
 ## The live path
 
-`run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and a recording double stands in for the Review Desk. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
+`run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and doubles stand in for the final review and the Tickets. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
 
 - **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
 - **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.

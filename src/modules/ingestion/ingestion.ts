@@ -9,6 +9,7 @@ import {
   type HumanSignal,
   type HumanSignalIntake,
   type Id,
+  type InvocationContext,
   type LifecycleManager,
   type ModelGateway,
   OperationError,
@@ -17,17 +18,25 @@ import {
   type PreparedSource,
   type Provider,
   type RunBudget,
-  type Runner,
 } from "../../../contracts"
 import { admit, recover } from "./admission"
 import { interpret } from "./interpreter"
 import { humanPlan, type ProviderPlan, pullRequestPlan, type PullRequestSignal, textPlan, type TextSignal } from "./providers"
 
+// Any Runner. One that takes `stop` can also cancel a delivery.
+type DeliveryRunner = {
+  run<T>(
+    invocation: InvocationContext,
+    operation: (context: ExecutionContext) => Promise<T>,
+    stop?: AbortSignal,
+  ): Promise<T>
+}
+
 export type IngestionPorts = {
   lifecycle: LifecycleManager & CanonicalReader
   // The generation profile bound to Providers.
   gateway: ModelGateway
-  runner: Runner
+  runner: DeliveryRunner
   now?: () => Date
   budget?: RunBudget
   // The output allowance of one extraction call. The default is the largest that the default model accepts.
@@ -54,8 +63,8 @@ export type Intake<S> = Provider<S> & {
   taskIdOf(signal: S): Promise<Id>
   // Admits the signal inside a run that the caller owns.
   submit(signal: S, context: ExecutionContext): Promise<AdmissionResult>
-  // Admits the signal in a run of its own.
-  deliver(signal: S, options?: { causes?: Id[] }): Promise<AdmissionResult>
+  // Admits the signal in a run of its own. An abort of `stop` cancels the run, and the delivery then fails as cancelled.
+  deliver(signal: S, options?: { causes?: Id[]; stop?: AbortSignal }): Promise<AdmissionResult>
 }
 
 export type Ingestion = {
@@ -118,10 +127,10 @@ export function createIngestion(ports: IngestionPorts): Ingestion {
         return interpretCapture(signal, capture, context)
       },
       submit: (signal, context) => admitSignal(signal, context).catch(failed),
-      async deliver(signal, { causes = [] } = {}) {
+      async deliver(signal, { causes = [], stop } = {}) {
         try {
           const invocation = { taskId: await taskIdOf(signal), causes, actor, budget }
-          return await runner.run(invocation, context => admitSignal(signal, context))
+          return await runner.run(invocation, context => admitSignal(signal, context), stop)
         } catch (error) {
           return failed(error)
         }

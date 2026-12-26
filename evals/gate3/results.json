@@ -1,0 +1,1605 @@
+{
+ "group": "locked",
+ "settingsChanged": {
+  "candidates.quietMs": {
+   "default": 600000,
+   "used": 300000
+  }
+ },
+ "repetitions": [
+  {
+   "repetition": "r1",
+   "commit": "5abe04bac3b77103a89d90c9fa111eee25cb273f",
+   "startedAt": "2026-12-25T07:01:36.284Z",
+   "durationMs": null,
+   "aborted": true,
+   "invalid": {
+    "case-real-violation": "the provider refused 1 of its calls",
+    "b": "it was cut off before its end"
+   },
+   "checks": [
+    {
+     "state": "group",
+     "check": "the three worlds start from identical databases",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "a clone finds the same as its original",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "the incoming change is the same in every world",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "every world used the same instructions and tools",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "no model was asked with words of the evaluator or of another world",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "a restart between commit and publication repeats nothing",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "old judgments resolve to identical bytes without a model",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "formation",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "formation",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "retrieval",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "adoption",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "a",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the asserted Belief was opened",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the trace of the resolved Ticket shows the reuse",
+     "result": "not judged"
+    },
+    {
+     "state": "a",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "a",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-discover",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-discover",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-discover",
+     "check": "people were asked as expected",
+     "result": "fail"
+    },
+    {
+     "state": "case-discover",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "decision",
+     "result": "fail"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "the state ran to its end",
+     "result": "pass"
+    }
+   ],
+   "usage": [
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "provider",
+     "calls": 17,
+     "failed": 0,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 24025,
+       "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+       "known": 20606,
+       "unknownCalls": 0
+      },
+      "outputTokens": {
+       "known": 48064,
+       "unknownCalls": 0
+      },
+      "reasoningTokens": {
+       "known": 31794,
+       "unknownCalls": 0
+      },
+      "totalTokens": {
+       "known": 72089,
+       "unknownCalls": 0
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "investigator",
+     "calls": 126,
+     "failed": 0,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 826615,
+       "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+       "known": 619776,
+       "unknownCalls": 0
+      },
+      "outputTokens": {
+       "known": 234904,
+       "unknownCalls": 0
+      },
+      "reasoningTokens": {
+       "known": 188147,
+       "unknownCalls": 0
+      },
+      "totalTokens": {
+       "known": 1061519,
+       "unknownCalls": 0
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "skeptic",
+     "calls": 163,
+     "failed": 4,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 1020030,
+       "unknownCalls": 4
+      },
+      "cachedInputTokens": {
+       "known": 747776,
+       "unknownCalls": 4
+      },
+      "outputTokens": {
+       "known": 257489,
+       "unknownCalls": 4
+      },
+      "reasoningTokens": {
+       "known": 208331,
+       "unknownCalls": 4
+      },
+      "totalTokens": {
+       "known": 1277519,
+       "unknownCalls": 4
+      }
+     }
+    }
+   ],
+   "vendor": null,
+   "sharedAnswers": null,
+   "states": [
+    {
+     "name": "a",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r1_a",
+      "memory": "gate3_9fa71b_r1_a_memory"
+     },
+     "identity": {
+      "core": "c708e888295b3556436570688e1cb6092211d51d526160dc39f83067e078a0e3",
+      "memory": "62c730dee6897f266644384820981134ebdc6aeead252ee2b99d94028c59bd3a",
+      "search": "a1a9dd1771098354314d0d746ebe1762816717384908877df781af1c5d55bc46"
+     },
+     "ms": 238625,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {
+      "suppressed": 1
+     },
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "case-discover",
+     "origin": "known-2",
+     "databases": {
+      "core": "gate3_9fa71b_r1_case_discover",
+      "memory": "gate3_9fa71b_r1_case_discover_memory"
+     },
+     "identity": {
+      "core": "12f38e5363033c4ac23aa2dcc6d8963fbe24fa4fb84c20c61f5dbde862465238",
+      "memory": "015d31b3240b40a054ea43d74092e1f9fc62b91a12d64c4fdf84c10c777876cd",
+      "search": "79b5a7b00a4d18cdbbb64514b5feb22a8c9eddd77955b340c83210c6045cd215"
+     },
+     "ms": 506696,
+     "feedback": null,
+     "candidates": {
+      "suppressed": 2
+     },
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-missing-observation",
+     "origin": "known-3",
+     "databases": {
+      "core": "gate3_9fa71b_r1_case_missing_observation",
+      "memory": "gate3_9fa71b_r1_case_missing_observation_memory"
+     },
+     "identity": {
+      "core": "b64b24327e75f2ab2a2b0d0af59de5ee913fd5d11b4da7f60097efc8e4078dd7",
+      "memory": "4351e65802a7cb9dbfbdcd3450820baa25d8823a6f0027b53593c91aa27e6b98",
+      "search": "5bf89acc3742d6fc5e6ad33b8ab8b2ffd361c441157a66794204d402838d652f"
+     },
+     "ms": 96727,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-real-violation",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r1_case_real_violation",
+      "memory": "gate3_9fa71b_r1_case_real_violation_memory"
+     },
+     "identity": {
+      "core": "c708e888295b3556436570688e1cb6092211d51d526160dc39f83067e078a0e3",
+      "memory": "62c730dee6897f266644384820981134ebdc6aeead252ee2b99d94028c59bd3a",
+      "search": "a1a9dd1771098354314d0d746ebe1762816717384908877df781af1c5d55bc46"
+     },
+     "ms": 746227,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {
+      "suppressed": 3,
+      "waiting": 3,
+      "reviewing": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "case-single-product-intent-change",
+     "origin": "known-4",
+     "databases": {
+      "core": "gate3_9fa71b_r1_case_single_product_intent_change",
+      "memory": "gate3_9fa71b_r1_case_single_product_intent_change_memory"
+     },
+     "identity": {
+      "core": "009ce1667a01ce196660c3871345577409d5f8b53fe880f19676ef1fe407993f",
+      "memory": "2a451a3a1f1f073b3407e3549b643d94bcac4c6b627762d59d812a972682de9f",
+      "search": "9f6f3e73160246456a259ddc2c027ca40ee9eaa41d93f687e7778a396caa38aa"
+     },
+     "ms": 462920,
+     "feedback": null,
+     "candidates": {
+      "published": 2,
+      "suppressed": 4
+     },
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-unrelated-scope",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r1_case_unrelated_scope",
+      "memory": "gate3_9fa71b_r1_case_unrelated_scope_memory"
+     },
+     "identity": {
+      "core": "c708e888295b3556436570688e1cb6092211d51d526160dc39f83067e078a0e3",
+      "memory": "62c730dee6897f266644384820981134ebdc6aeead252ee2b99d94028c59bd3a",
+      "search": "a1a9dd1771098354314d0d746ebe1762816717384908877df781af1c5d55bc46"
+     },
+     "ms": 95504,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {
+      "suppressed": 1
+     },
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "control",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r1_control",
+      "memory": "gate3_9fa71b_r1_control_memory"
+     },
+     "identity": {
+      "core": "c708e888295b3556436570688e1cb6092211d51d526160dc39f83067e078a0e3",
+      "memory": "62c730dee6897f266644384820981134ebdc6aeead252ee2b99d94028c59bd3a",
+      "search": "a1a9dd1771098354314d0d746ebe1762816717384908877df781af1c5d55bc46"
+     },
+     "ms": 171124,
+     "feedback": null,
+     "candidates": {
+      "suppressed": 1
+     },
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "known-1",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r1_known_1",
+      "memory": "gate3_9fa71b_r1_known_1_memory"
+     },
+     "identity": null,
+     "ms": 532791,
+     "feedback": null,
+     "candidates": {
+      "suppressed": 1
+     },
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-2",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r1_known_2",
+      "memory": "gate3_9fa71b_r1_known_2_memory"
+     },
+     "identity": null,
+     "ms": 102036,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-3",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r1_known_3",
+      "memory": "gate3_9fa71b_r1_known_3_memory"
+     },
+     "identity": null,
+     "ms": 47982,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-4",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r1_known_4",
+      "memory": "gate3_9fa71b_r1_known_4_memory"
+     },
+     "identity": null,
+     "ms": 36720,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    }
+   ]
+  },
+  {
+   "repetition": "r2",
+   "commit": "5abe04bac3b77103a89d90c9fa111eee25cb273f",
+   "startedAt": "2026-12-25T07:22:33.707Z",
+   "durationMs": 267136,
+   "aborted": true,
+   "invalid": {
+    "a": "the provider refused 4 of its calls",
+    "b": "the provider refused 4 of its calls",
+    "case-discover": "the provider refused 2 of its calls",
+    "case-missing-observation": "the provider refused 2 of its calls",
+    "case-real-violation": "the provider refused 4 of its calls",
+    "case-single-product-intent-change": "the provider refused 1 of its calls",
+    "case-unrelated-scope": "the provider refused 4 of its calls",
+    "control": "the provider refused 2 of its calls",
+    "known-1": "the provider refused 1 of its calls"
+   },
+   "checks": [
+    {
+     "state": "group",
+     "check": "the three worlds start from identical databases",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "a clone finds the same as its original",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "the incoming change is the same in every world",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "every world used the same instructions and tools",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "no model was asked with words of the evaluator or of another world",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "a restart between commit and publication repeats nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "group",
+     "check": "old judgments resolve to identical bytes without a model",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "a",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "b",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-discover",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "the state ran to its end",
+     "result": "not judged"
+    }
+   ],
+   "usage": [
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "provider",
+     "calls": 19,
+     "failed": 10,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 11905,
+       "unknownCalls": 10
+      },
+      "cachedInputTokens": {
+       "known": 10366,
+       "unknownCalls": 10
+      },
+      "outputTokens": {
+       "known": 21598,
+       "unknownCalls": 10
+      },
+      "reasoningTokens": {
+       "known": 13281,
+       "unknownCalls": 10
+      },
+      "totalTokens": {
+       "known": 33503,
+       "unknownCalls": 10
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "investigator",
+     "calls": 54,
+     "failed": 15,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 228609,
+       "unknownCalls": 15
+      },
+      "cachedInputTokens": {
+       "known": 178304,
+       "unknownCalls": 15
+      },
+      "outputTokens": {
+       "known": 58019,
+       "unknownCalls": 15
+      },
+      "reasoningTokens": {
+       "known": 44123,
+       "unknownCalls": 15
+      },
+      "totalTokens": {
+       "known": 286628,
+       "unknownCalls": 15
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "skeptic",
+     "calls": 47,
+     "failed": 6,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 264979,
+       "unknownCalls": 6
+      },
+      "cachedInputTokens": {
+       "known": 212736,
+       "unknownCalls": 6
+      },
+      "outputTokens": {
+       "known": 54480,
+       "unknownCalls": 6
+      },
+      "reasoningTokens": {
+       "known": 38666,
+       "unknownCalls": 6
+      },
+      "totalTokens": {
+       "known": 319459,
+       "unknownCalls": 6
+      }
+     }
+    }
+   ],
+   "vendor": [
+    {
+     "model": "deepseek-flash",
+     "calls": 84,
+     "failed": 0,
+     "tokens": 620306,
+     "unknownCalls": 0
+    },
+    {
+     "model": "unknown",
+     "calls": 30,
+     "failed": 30,
+     "tokens": 0,
+     "unknownCalls": 30
+    }
+   ],
+   "sharedAnswers": 6,
+   "states": [
+    {
+     "name": "a",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r2_a",
+      "memory": "gate3_9fa71b_r2_a_memory"
+     },
+     "identity": {
+      "core": "d5a6fe111c038446b0ee24cbd012cc9c85f267014b0e61f28746341afeb8a4d4",
+      "memory": "eecc59b53f2b1d7687f7f8089db5ab96ff7c6286422a5c628400f0286ecfcd93",
+      "search": "0c22b68452af2e7fa628a74493323bf1cabbe35df059f5f24fdec3b75beb6240"
+     },
+     "ms": 8870,
+     "feedback": {
+      "entry": "statement",
+      "status": "failed"
+     },
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "b",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r2_b",
+      "memory": "gate3_9fa71b_r2_b_memory"
+     },
+     "identity": {
+      "core": "d5a6fe111c038446b0ee24cbd012cc9c85f267014b0e61f28746341afeb8a4d4",
+      "memory": "eecc59b53f2b1d7687f7f8089db5ab96ff7c6286422a5c628400f0286ecfcd93",
+      "search": "0c22b68452af2e7fa628a74493323bf1cabbe35df059f5f24fdec3b75beb6240"
+     },
+     "ms": 8776,
+     "feedback": {
+      "entry": "statement",
+      "status": "failed"
+     },
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "case-discover",
+     "origin": "known-2",
+     "databases": {
+      "core": "gate3_9fa71b_r2_case_discover",
+      "memory": "gate3_9fa71b_r2_case_discover_memory"
+     },
+     "identity": {
+      "core": "89770e24d70c5cf245cb6da89cfc2daed0b9b382705dd9eca43a1eb2be8017ec",
+      "memory": "b0eb0cc38a4fe4b21afcf48cb9e2aa870dbdfdca53e4f544a40eb1dc65a14407",
+      "search": "89f6061057104b65fb123cee2ab8f0ae90e8dec492925c58b04137b95382b9b4"
+     },
+     "ms": 5955,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 3
+    },
+    {
+     "name": "case-missing-observation",
+     "origin": "known-3",
+     "databases": {
+      "core": "gate3_9fa71b_r2_case_missing_observation",
+      "memory": "gate3_9fa71b_r2_case_missing_observation_memory"
+     },
+     "identity": {
+      "core": "b8cfa079d56ad41ad064a3bc2a1ee9fded1699cc744009abdeef97813556b960",
+      "memory": "edcd95e309b301141f5c086ffc5ad96f40bffb8ed7263478b32f96db0bb85f16",
+      "search": "5ecc1d4ce62a39ce37b0e3f17d4e14ce452cd524df84bf75215635b21b18c735"
+     },
+     "ms": 4858,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 3
+    },
+    {
+     "name": "case-real-violation",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r2_case_real_violation",
+      "memory": "gate3_9fa71b_r2_case_real_violation_memory"
+     },
+     "identity": {
+      "core": "d5a6fe111c038446b0ee24cbd012cc9c85f267014b0e61f28746341afeb8a4d4",
+      "memory": "eecc59b53f2b1d7687f7f8089db5ab96ff7c6286422a5c628400f0286ecfcd93",
+      "search": "0c22b68452af2e7fa628a74493323bf1cabbe35df059f5f24fdec3b75beb6240"
+     },
+     "ms": 7732,
+     "feedback": {
+      "entry": "statement",
+      "status": "failed"
+     },
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "case-single-product-intent-change",
+     "origin": "known-4",
+     "databases": {
+      "core": "gate3_9fa71b_r2_case_single_product_intent_change",
+      "memory": "gate3_9fa71b_r2_case_single_product_intent_change_memory"
+     },
+     "identity": {
+      "core": "590d11e67bd018586148c064ec8cc70bbeb50ad0f96864030591e1b6d36b86c5",
+      "memory": "91c0a9fc10f2afca82ec520a48cda51524d2d1a0ff4bcda27482ce2889f68b0a",
+      "search": "629aed905d20aadc3d319fac8eee073a4a4056bd688e7b30cfec94c7a97032eb"
+     },
+     "ms": 2090,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-unrelated-scope",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r2_case_unrelated_scope",
+      "memory": "gate3_9fa71b_r2_case_unrelated_scope_memory"
+     },
+     "identity": {
+      "core": "d5a6fe111c038446b0ee24cbd012cc9c85f267014b0e61f28746341afeb8a4d4",
+      "memory": "eecc59b53f2b1d7687f7f8089db5ab96ff7c6286422a5c628400f0286ecfcd93",
+      "search": "0c22b68452af2e7fa628a74493323bf1cabbe35df059f5f24fdec3b75beb6240"
+     },
+     "ms": 6095,
+     "feedback": {
+      "entry": "statement",
+      "status": "failed"
+     },
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "control",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_9fa71b_r2_control",
+      "memory": "gate3_9fa71b_r2_control_memory"
+     },
+     "identity": {
+      "core": "d5a6fe111c038446b0ee24cbd012cc9c85f267014b0e61f28746341afeb8a4d4",
+      "memory": "eecc59b53f2b1d7687f7f8089db5ab96ff7c6286422a5c628400f0286ecfcd93",
+      "search": "0c22b68452af2e7fa628a74493323bf1cabbe35df059f5f24fdec3b75beb6240"
+     },
+     "ms": 6154,
+     "feedback": null,
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 1,
+     "recovered": 2
+    },
+    {
+     "name": "known-1",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r2_known_1",
+      "memory": "gate3_9fa71b_r2_known_1_memory"
+     },
+     "identity": null,
+     "ms": 251047,
+     "feedback": null,
+     "candidates": {
+      "waiting": 1
+     },
+     "restarts": 2,
+     "recovered": 4
+    },
+    {
+     "name": "known-2",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r2_known_2",
+      "memory": "gate3_9fa71b_r2_known_2_memory"
+     },
+     "identity": null,
+     "ms": 120889,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-3",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r2_known_3",
+      "memory": "gate3_9fa71b_r2_known_3_memory"
+     },
+     "identity": null,
+     "ms": 52828,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-4",
+     "origin": null,
+     "databases": {
+      "core": "gate3_9fa71b_r2_known_4",
+      "memory": "gate3_9fa71b_r2_known_4_memory"
+     },
+     "identity": null,
+     "ms": 24038,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    }
+   ]
+  },
+  {
+   "repetition": "r3",
+   "commit": "2b544444cb29132147d5243ca1d256fcdd172b06",
+   "startedAt": "2026-12-25T08:05:31.157Z",
+   "durationMs": 1297780,
+   "aborted": false,
+   "invalid": {},
+   "checks": [
+    {
+     "state": "group",
+     "check": "the three worlds start from identical databases",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "a clone finds the same as its original",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "the incoming change is the same in every world",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "every world used the same instructions and tools",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "no model was asked with words of the evaluator or of another world",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "a restart between commit and publication repeats nothing",
+     "result": "pass"
+    },
+    {
+     "state": "group",
+     "check": "old judgments resolve to identical bytes without a model",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "formation",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "control",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "formation",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "retrieval",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "adoption",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "a",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the asserted Belief was opened",
+     "result": "pass"
+    },
+    {
+     "state": "a",
+     "check": "the trace of the resolved Ticket shows the reuse",
+     "result": "not judged"
+    },
+    {
+     "state": "a",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "a",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "formation",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "retrieval",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "adoption",
+     "result": "fail"
+    },
+    {
+     "state": "b",
+     "check": "decision",
+     "result": "fail"
+    },
+    {
+     "state": "b",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "b",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "the asserted Belief was opened",
+     "result": "pass"
+    },
+    {
+     "state": "b",
+     "check": "the trace of the resolved Ticket shows the reuse",
+     "result": "not judged"
+    },
+    {
+     "state": "b",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "b",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-discover",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-discover",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-discover",
+     "check": "people were asked as expected",
+     "result": "fail"
+    },
+    {
+     "state": "case-discover",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "decision",
+     "result": "fail"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-missing-observation",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "case-real-violation",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the feedback came from the resolution of a published Ticket",
+     "result": "fail"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the asserted Belief cites the confirmed conclusion",
+     "result": "pass"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "a repeated delivery changes nothing",
+     "result": "not judged"
+    },
+    {
+     "state": "case-unrelated-scope",
+     "check": "the state ran to its end",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "decision",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "one decision rests on all required evidence",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "people were asked as expected",
+     "result": "pass"
+    },
+    {
+     "state": "case-single-product-intent-change",
+     "check": "the state ran to its end",
+     "result": "pass"
+    }
+   ],
+   "usage": [
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "provider",
+     "calls": 19,
+     "failed": 0,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 27084,
+       "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+       "known": 23678,
+       "unknownCalls": 0
+      },
+      "outputTokens": {
+       "known": 39531,
+       "unknownCalls": 0
+      },
+      "reasoningTokens": {
+       "known": 23766,
+       "unknownCalls": 0
+      },
+      "totalTokens": {
+       "known": 66615,
+       "unknownCalls": 0
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "investigator",
+     "calls": 135,
+     "failed": 1,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 909217,
+       "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+       "known": 704768,
+       "unknownCalls": 0
+      },
+      "outputTokens": {
+       "known": 238079,
+       "unknownCalls": 0
+      },
+      "reasoningTokens": {
+       "known": 186447,
+       "unknownCalls": 0
+      },
+      "totalTokens": {
+       "known": 1147296,
+       "unknownCalls": 0
+      }
+     }
+    },
+    {
+     "model": "deepseek/deepseek-flash",
+     "role": "skeptic",
+     "calls": 205,
+     "failed": 2,
+     "unfinished": 0,
+     "tokens": {
+      "inputTokens": {
+       "known": 1229090,
+       "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+       "known": 862336,
+       "unknownCalls": 1
+      },
+      "outputTokens": {
+       "known": 323784,
+       "unknownCalls": 1
+      },
+      "reasoningTokens": {
+       "known": 263805,
+       "unknownCalls": 1
+      },
+      "totalTokens": {
+       "known": 1552874,
+       "unknownCalls": 1
+      }
+     }
+    }
+   ],
+   "vendor": [
+    {
+     "model": "deepseek-flash",
+     "calls": 350,
+     "failed": 0,
+     "tokens": 2735225,
+     "unknownCalls": 0
+    },
+    {
+     "model": "unknown",
+     "calls": 1,
+     "failed": 1,
+     "tokens": 0,
+     "unknownCalls": 1
+    }
+   ],
+   "sharedAnswers": 8,
+   "states": [
+    {
+     "name": "a",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_de2b81_r3_a",
+      "memory": "gate3_de2b81_r3_a_memory"
+     },
+     "identity": {
+      "core": "5d524083efdbec76173917ded5a8e576cabbddd3bb9c872bd75a4aa05dd54641",
+      "memory": "4f027dce75baf8124dc774ee005e77d5fed139f1eb8e8d76e08b480134c22473",
+      "search": "667ec6a9b38ee4e3517178f24f42e50521dcf6049654a2dac62efc41bcba95ff"
+     },
+     "ms": 93937,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "b",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_de2b81_r3_b",
+      "memory": "gate3_de2b81_r3_b_memory"
+     },
+     "identity": {
+      "core": "5d524083efdbec76173917ded5a8e576cabbddd3bb9c872bd75a4aa05dd54641",
+      "memory": "4f027dce75baf8124dc774ee005e77d5fed139f1eb8e8d76e08b480134c22473",
+      "search": "667ec6a9b38ee4e3517178f24f42e50521dcf6049654a2dac62efc41bcba95ff"
+     },
+     "ms": 1099904,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {
+      "published": 5,
+      "suppressed": 7
+     },
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "case-discover",
+     "origin": "known-2",
+     "databases": {
+      "core": "gate3_de2b81_r3_case_discover",
+      "memory": "gate3_de2b81_r3_case_discover_memory"
+     },
+     "identity": {
+      "core": "6cca3b3b8e97c49eb7a44072bfc373b48d8d5ab7307543d42eaaab1ab16b4183",
+      "memory": "b2c4a7128774b89a60b8161b72cc016825812fd229d01a64d7e08bd815f6746d",
+      "search": "397605b5b14d5452ae5b496be552b86a989e2d937f6578cc9ce5a190873ce5a2"
+     },
+     "ms": 415363,
+     "feedback": null,
+     "candidates": {
+      "suppressed": 1
+     },
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-missing-observation",
+     "origin": "known-3",
+     "databases": {
+      "core": "gate3_de2b81_r3_case_missing_observation",
+      "memory": "gate3_de2b81_r3_case_missing_observation_memory"
+     },
+     "identity": {
+      "core": "2349890da20d6c2cd0c0f22e76c7ed3973653397b5c594a1cac2e7e782f5b18a",
+      "memory": "10237cc8440441933b8fb22bd5404ffac30b5ea3d631cdd81fcdea9c2629afc5",
+      "search": "7487d4007217a3a4a5fe26f7874f5f63630f4d0f290f4bccc63c41121b30d153"
+     },
+     "ms": 116123,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-real-violation",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_de2b81_r3_case_real_violation",
+      "memory": "gate3_de2b81_r3_case_real_violation_memory"
+     },
+     "identity": {
+      "core": "5d524083efdbec76173917ded5a8e576cabbddd3bb9c872bd75a4aa05dd54641",
+      "memory": "4f027dce75baf8124dc774ee005e77d5fed139f1eb8e8d76e08b480134c22473",
+      "search": "667ec6a9b38ee4e3517178f24f42e50521dcf6049654a2dac62efc41bcba95ff"
+     },
+     "ms": 806191,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {
+      "suppressed": 4,
+      "published": 1
+     },
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "case-single-product-intent-change",
+     "origin": "known-4",
+     "databases": {
+      "core": "gate3_de2b81_r3_case_single_product_intent_change",
+      "memory": "gate3_de2b81_r3_case_single_product_intent_change_memory"
+     },
+     "identity": {
+      "core": "43c02392fee3de3764bfbab7f99283c5c86d6a6aac7653870646892774450eda",
+      "memory": "02dde7469f41f6c581fb746474fcc66abb711a05a72841ffb963533c1f2655a5",
+      "search": "98a98d0dd8c17e8577a074f096e7e782e82974aabde43a1e15bc7cbae716068f"
+     },
+     "ms": 589846,
+     "feedback": null,
+     "candidates": {
+      "suppressed": 9,
+      "published": 1
+     },
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "case-unrelated-scope",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_de2b81_r3_case_unrelated_scope",
+      "memory": "gate3_de2b81_r3_case_unrelated_scope_memory"
+     },
+     "identity": {
+      "core": "5d524083efdbec76173917ded5a8e576cabbddd3bb9c872bd75a4aa05dd54641",
+      "memory": "4f027dce75baf8124dc774ee005e77d5fed139f1eb8e8d76e08b480134c22473",
+      "search": "667ec6a9b38ee4e3517178f24f42e50521dcf6049654a2dac62efc41bcba95ff"
+     },
+     "ms": 90041,
+     "feedback": {
+      "entry": "statement",
+      "status": "admitted"
+     },
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "control",
+     "origin": "known-1",
+     "databases": {
+      "core": "gate3_de2b81_r3_control",
+      "memory": "gate3_de2b81_r3_control_memory"
+     },
+     "identity": {
+      "core": "5d524083efdbec76173917ded5a8e576cabbddd3bb9c872bd75a4aa05dd54641",
+      "memory": "4f027dce75baf8124dc774ee005e77d5fed139f1eb8e8d76e08b480134c22473",
+      "search": "667ec6a9b38ee4e3517178f24f42e50521dcf6049654a2dac62efc41bcba95ff"
+     },
+     "ms": 113036,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 1,
+     "recovered": 0
+    },
+    {
+     "name": "known-1",
+     "origin": null,
+     "databases": {
+      "core": "gate3_de2b81_r3_known_1",
+      "memory": "gate3_de2b81_r3_known_1_memory"
+     },
+     "identity": null,
+     "ms": 197329,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-2",
+     "origin": null,
+     "databases": {
+      "core": "gate3_de2b81_r3_known_2",
+      "memory": "gate3_de2b81_r3_known_2_memory"
+     },
+     "identity": null,
+     "ms": 70770,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-3",
+     "origin": null,
+     "databases": {
+      "core": "gate3_de2b81_r3_known_3",
+      "memory": "gate3_de2b81_r3_known_3_memory"
+     },
+     "identity": null,
+     "ms": 37784,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    },
+    {
+     "name": "known-4",
+     "origin": null,
+     "databases": {
+      "core": "gate3_de2b81_r3_known_4",
+      "memory": "gate3_de2b81_r3_known_4_memory"
+     },
+     "identity": null,
+     "ms": 27544,
+     "feedback": null,
+     "candidates": {},
+     "restarts": 2,
+     "recovered": 0
+    }
+   ]
+  },
+  {
+   "repetition": "r4",
+   "commit": null,
+   "started": false,
+   "result": "open: neither passed nor failed"
+  },
+  {
+   "repetition": "r5",
+   "commit": null,
+   "started": false,
+   "result": "open: neither passed nor failed"
+  }
+ ]
+}
