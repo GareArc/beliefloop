@@ -7,8 +7,10 @@ import {
   displayId,
   type FindingSummary,
   type Handlers,
+  MemberRole,
   type OperationResult,
   PERMISSIONS,
+  type Principal,
   ProcessingState,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
@@ -17,8 +19,9 @@ import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
-// and can fail, and pins. Every link in an answer leads to a record. Everything is invented and gone when it stops.
-// Filters are as simple as they can be. The data sources are in `fixture-intake.ts`. The real server is the reference.
+// and can fail, pins, and the setup and the welcome before and after. Every link in an answer leads to a record. Everything
+// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`.
+// The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
 // assertion, and everything else is admitted.
@@ -355,11 +358,37 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
   const present = () => new Date(now()).toISOString()
 
+  // The setup starts with its first document being read, so that an Admin can complete it. Its steps stay as they are.
+  let completion: { completedAt: string; completedBy: string } | null = null
+  const setupOf = ({ role }: Principal): Result<"getSetup"> => {
+    const completionBlock = completion ? "completed" : role === MemberRole.Admin ? null : "not_admin"
+    return { ...EXAMPLES.getSetup.response, ...completion, canComplete: completionBlock === null, completionBlock }
+  }
+  const acknowledged = new Map<string, string>()
+  const memberOf = (id: string) => found(EXAMPLES.listMembers.response.members.find(member => member.id === id))
+  const onboardingOf = (viewerId: string): Result<"getOnboarding"> => {
+    const acknowledgedAt = acknowledged.get(viewerId) ?? null
+    const missingProfileFields: "title"[] = memberOf(viewerId).title ? [] : ["title"]
+    return { acknowledgedAt, isFirstVisit: acknowledgedAt === null, isProfileComplete: missingProfileFields.length === 0, missingProfileFields }
+  }
+
   const handlers: Partial<Handlers<ApiOperations>> = {
+    getSetup: async ({ principal }) => setupOf(principal),
+    completeSetup: async ({ principal }) => {
+      completion ??= { completedAt: present(), completedBy: principal.memberId }
+      return setupOf(principal)
+    },
+    getOnboarding: async ({ viewerId }) => onboardingOf(viewerId),
+    acknowledgeOnboarding: async ({ viewerId }) => {
+      if (!acknowledged.has(viewerId)) acknowledged.set(viewerId, present())
+      return onboardingOf(viewerId)
+    },
     getSession: async ({ viewerId, principal }) => ({
       ...EXAMPLES.getSession.response,
+      setupCompletedAt: completion?.completedAt ?? null,
+      onboardedAt: acknowledged.get(viewerId) ?? null,
       permissions: [...PERMISSIONS[principal.role]],
-      member: found(EXAMPLES.listMembers.response.members.find(({ id }) => id === viewerId)),
+      member: memberOf(viewerId),
       pollSeconds: POLL_SECONDS,
       serverTime: present(),
     }),

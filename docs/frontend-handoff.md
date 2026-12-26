@@ -76,6 +76,10 @@ const { member, members, groups, nameOf, select } = useViewer()
 | Screen | Operations | Fields and notes |
 |---|---|---|
 | Sidebar, account | `getSession`, `listMembers`, `countFindings`, `listTopics` | Badge: `unread` of `countFindings` with `delivery: "notify"`. Pins: `listTopics` with `pinned: true`. The account menu shows `member` and signs out. |
+| Setup of the workspace | `getSetup`, `completeSetup` | `steps` with `state` and `needs`: what helps, who can do it and which operation does it. `canComplete` and `completionBlock` for the button. One input is enough, no step has to be done. |
+| Personal welcome | `getOnboarding`, `acknowledgeOnboarding`, `updateProfile` | `isFirstVisit`, `missingProfileFields`. |
+| Members | `listMembers`, `updateMember` | `role`, `isActive`. For Admins. |
+| Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |
 | Inbox (提醒) | `listFindings` with `delivery: "notify"` | `question` is the title. `isRead`, `topics[]` (can be empty), `commentCount`, `publishedAt`. |
 | All findings (全部发现) | `listFindings`, `countFindings` | Same filters for both: `delivery`, `classification`, `status`, `unread`, `topic`, `untagged`, `participant`, `from`, `to`, `text`. `sort` is `newest` or `oldest`. |
 | Finding, evidence (参考依据) | `getTicket` | `cited[]`: `belief.kind`, `belief.claim`, `sources[].location` with `sources[].ref.locator`, `isActive`. `reason` is the paragraph below the question. |

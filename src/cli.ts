@@ -230,7 +230,9 @@ async function execute(argv: string[], options: CliOptions & { log: Log }): Prom
   if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
-  const app = await compose(config, withBackgroundWork({ identity: identityOf(process.env), ...options }, config.backgroundWork))
+  // Only `serve` starts work in the background.
+  const backgroundWork = name === DEFAULT_COMMAND ? config.backgroundWork : undefined
+  const app = await compose(config, withBackgroundWork({ identity: identityOf(process.env), backgroundWork, ...options }, config.backgroundWork))
   const stop = new AbortController()
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {

@@ -55,7 +55,7 @@ docker compose up --build --wait
 curl -fsS http://127.0.0.1:3000/readyz
 ```
 
-`ready` is true once both databases are migrated and the sign-in is configured. `/readyz` says nothing about Google, GitHub or the model.
+`ready` is true once both databases are migrated and the sign-in is configured. `/readyz` says nothing about Google, GitHub or the model. `GET /api/status` tells signed-in members about the last two.
 
 ## 5. First sign-in
 
@@ -81,7 +81,7 @@ Nobody creates a Ticket or edits a Belief by hand.
 1. submits the team rules as a document marked as guidance,
 2. adds one or more repositories,
 3. waits until the first inputs are read, which needs the model key,
-4. completes the setup. This happens once for the workspace. Later members only get their personal welcome.
+4. completes the setup. One document, one readable repository or existing knowledge is enough for that, and it happens once for the workspace. Later members only get their personal welcome.
 
 **Repositories.** Only pull requests that are merged into `main` are collected, and only from the moment the repository is added. Bring in earlier ones with a backfill and a start date. There is no picker: enter `owner/name`. For private ones the server needs `GITHUB_TOKEN`, a fine-grained token with read access to *Pull requests*, which is read at the start only. After you correct a token, restart and let an Admin check the access again, which also ends a pause. The CLI can do it too: `docker compose exec app bun dist/main.js sources` lists the commands. Archiving hides a repository and stops its collection, and everything that it brought in stays. If a repository was renamed on GitHub, do not add its new name beside the old one: its pull requests could be read twice.
 

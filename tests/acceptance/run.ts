@@ -201,9 +201,12 @@ async function signingIn(): Promise<void> {
 async function sources(): Promise<void> {
   await check("11a", "the setup of the empty workspace says what is missing, and cannot be completed yet", async () => {
     const setup = await ben.call("getSetup")
-    equal("completed", setup.completedAt, null)
+    equal("the setup of a Member", [setup.completedAt, setup.canComplete, setup.completionBlock], [null, false, "not_admin"])
+    equal("the setup of the Admin", (await ana.call("getSetup")).completionBlock, "no_input")
     equal("the refusal", (await ana.refused("completeSetup")).code, "conflict")
-    return JSON.stringify(setup).slice(0, 300)
+    const { github, documents, model } = await ben.call("getStatus")
+    equal("the status", [github.reason, documents.reason, model.reason], ["nothing_added", "nothing_added", "never_called"])
+    return `outstanding: ${setup.outstanding.join(", ")}`
   })
   await check("12", "an Admin previews and submits the guidance document, and it is read", async () => {
     const { name, text } = DOCUMENTS.rule
@@ -245,10 +248,12 @@ async function sources(): Promise<void> {
     return "one admitted, one empty"
   })
   await check("15", "a person who did not do it sees how far the processing got", async () => {
-    const status = await ben.call("getStatus")
+    const { github, model, pullRequests, investigation } = await ben.call("getStatus")
     const { items } = await ben.call("listPullRequests", { params: REPOSITORY })
     equal("the pull request", items.map(({ number, processing }) => [number, processing.state]), [[41, "admitted"]])
-    return JSON.stringify(status).slice(0, 700)
+    equal("the counts", [github.repositories.connected, pullRequests.counts.admitted, pullRequests.counts.empty], [2, 1, 1])
+    equal("the model", model.reason, "last_call_succeeded")
+    return `github ${github.state}, pull requests ${pullRequests.state}, investigation ${investigation.state}`
   })
   await check("11b", "an Admin completes the setup once, and a new member finds it done", async () => {
     const [one, two] = await Promise.all([ana.call("completeSetup"), ana.call("completeSetup")])
@@ -404,10 +409,12 @@ async function upgrade(): Promise<void> {
     return `${cited.length} citations and ${trace.nodes.length} records of the trace`
   })
   await check("11", "the existing data counts for the setup, and nothing is read again", async () => {
-    const setup = await ana.call("getSetup")
+    const { steps } = await ana.call("getSetup")
+    const states = Object.entries(steps).map(([step, { state }]) => `${step} ${state}`)
+    holds("every step is done", states.every(state => state.endsWith(" done")))
     holds("the completion", (await ana.call("completeSetup")).completedAt)
     equal("diffs that were read", (await calls()).github, asked.github)
-    return JSON.stringify(setup).slice(0, 400)
+    return states.join(", ")
   })
   await check("16", "a new change is judged against the earlier answer", async () => {
     await fetch(`${DOUBLES}/control/merge/mobileLimit`)

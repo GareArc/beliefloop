@@ -191,7 +191,7 @@ Response:
 
 ### GET /api/setup
 
-How far the shared setup of the workspace got. Operation `getSetup`.
+How far the shared setup of the workspace got, and what helps next. For every member. Operation `getSetup`.
 
 <details><summary>Example</summary>
 
@@ -199,7 +199,63 @@ Response:
 
 ```json
 {
-  "completedAt": null
+  "completedAt": null,
+  "completedBy": null,
+  "steps": {
+    "guidance": {
+      "state": "done",
+      "needs": [],
+      "documents": 1,
+      "guidanceDocuments": 1
+    },
+    "repository": {
+      "state": "open",
+      "needs": [
+        {
+          "code": "add_repository",
+          "by": "admin",
+          "operation": "addRepository"
+        }
+      ],
+      "repositories": 0,
+      "connected": 0
+    },
+    "ingestion": {
+      "state": "in_progress",
+      "needs": [],
+      "documents": {
+        "waiting": 0,
+        "retrying": 0,
+        "held": 0,
+        "running": 1,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0
+      },
+      "pullRequests": {
+        "waiting": 0,
+        "retrying": 0,
+        "held": 0,
+        "running": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0
+      }
+    },
+    "knowledge": {
+      "state": "in_progress",
+      "needs": [],
+      "activeBeliefs": 0,
+      "retiredBeliefs": 0
+    }
+  },
+  "outstanding": [
+    "repository",
+    "ingestion",
+    "knowledge"
+  ],
+  "canComplete": true,
+  "completionBlock": null
 }
 ```
 
@@ -207,7 +263,7 @@ Response:
 
 ### POST /api/setup/completion
 
-Marks the shared setup as done, once for everybody. Again, it changes nothing. Operation `completeSetup`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer. Operation `completeSetup`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -221,7 +277,63 @@ Response:
 
 ```json
 {
-  "completedAt": "2026-12-20T09:00:00.000Z"
+  "completedAt": "2026-12-20T09:00:00.000Z",
+  "completedBy": "alex",
+  "steps": {
+    "guidance": {
+      "state": "done",
+      "needs": [],
+      "documents": 1,
+      "guidanceDocuments": 1
+    },
+    "repository": {
+      "state": "open",
+      "needs": [
+        {
+          "code": "add_repository",
+          "by": "admin",
+          "operation": "addRepository"
+        }
+      ],
+      "repositories": 0,
+      "connected": 0
+    },
+    "ingestion": {
+      "state": "in_progress",
+      "needs": [],
+      "documents": {
+        "waiting": 0,
+        "retrying": 0,
+        "held": 0,
+        "running": 1,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0
+      },
+      "pullRequests": {
+        "waiting": 0,
+        "retrying": 0,
+        "held": 0,
+        "running": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0
+      }
+    },
+    "knowledge": {
+      "state": "in_progress",
+      "needs": [],
+      "activeBeliefs": 0,
+      "retiredBeliefs": 0
+    }
+  },
+  "outstanding": [
+    "repository",
+    "ingestion",
+    "knowledge"
+  ],
+  "canComplete": false,
+  "completionBlock": "completed"
 }
 ```
 
@@ -229,7 +341,7 @@ Response:
 
 ### GET /api/me/onboarding
 
-The personal welcome of the member. Operation `getOnboarding`.
+The personal welcome of the member. Independent of the shared setup and of every other member. Operation `getOnboarding`.
 
 <details><summary>Example</summary>
 
@@ -237,7 +349,10 @@ Response:
 
 ```json
 {
-  "acknowledgedAt": null
+  "acknowledgedAt": null,
+  "isFirstVisit": true,
+  "isProfileComplete": true,
+  "missingProfileFields": []
 }
 ```
 
@@ -245,7 +360,7 @@ Response:
 
 ### POST /api/me/onboarding/acknowledgement
 
-Records that the member has seen the welcome. Again, it changes nothing. Operation `acknowledgeOnboarding`. Errors: `forbidden`.
+Records that the member has seen the welcome. It needs neither a complete profile nor a completed setup. Again, it changes nothing. Operation `acknowledgeOnboarding`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -259,7 +374,10 @@ Response:
 
 ```json
 {
-  "acknowledgedAt": "2026-12-20T09:01:00.000Z"
+  "acknowledgedAt": "2026-12-20T09:01:00.000Z",
+  "isFirstVisit": false,
+  "isProfileComplete": true,
+  "missingProfileFields": []
 }
 ```
 
@@ -267,7 +385,7 @@ Response:
 
 ### GET /api/status
 
-What the system is doing. Reads records only and calls no model and no other service. Operation `getStatus`.
+What the system is doing. The same for every member. Reads records only and calls no model and no other service. Operation `getStatus`.
 
 <details><summary>Example</summary>
 
@@ -275,8 +393,131 @@ Response:
 
 ```json
 {
-  "pollSeconds": 10,
-  "serverTime": "2026-12-20T09:29:00.000Z"
+  "pollSeconds": 3,
+  "database": {
+    "core": {
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    "memory": {
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    }
+  },
+  "model": {
+    "state": "idle",
+    "reason": "last_call_succeeded",
+    "action": null,
+    "isConfigured": true,
+    "missingSettings": [],
+    "lastCall": {
+      "at": "2026-12-20T09:13:10.000Z",
+      "succeeded": true,
+      "failureCode": null
+    }
+  },
+  "backgroundWork": {
+    "state": "running",
+    "reason": "switched_on",
+    "action": null,
+    "mode": "full"
+  },
+  "github": {
+    "state": "idle",
+    "reason": "nothing_left",
+    "action": null,
+    "until": null,
+    "lastActivityAt": "2026-12-20T09:12:00.000Z",
+    "hasToken": false,
+    "repositories": {
+      "total": 1,
+      "enabled": 1,
+      "connected": 1,
+      "refused": 0,
+      "paused": 0,
+      "syncing": 0
+    }
+  },
+  "documents": {
+    "state": "idle",
+    "reason": "nothing_left",
+    "action": null,
+    "until": null,
+    "lastActivityAt": "2026-12-20T09:01:00.000Z",
+    "counts": {
+      "waiting": 0,
+      "retrying": 0,
+      "held": 0,
+      "running": 0,
+      "admitted": 1,
+      "empty": 0,
+      "failed": 0
+    }
+  },
+  "pullRequests": {
+    "state": "failed",
+    "reason": "some_failed",
+    "action": {
+      "code": "retry_pull_requests",
+      "by": "admin",
+      "operation": "retryPullRequest"
+    },
+    "until": null,
+    "lastActivityAt": "2026-12-20T09:12:30.000Z",
+    "counts": {
+      "waiting": 0,
+      "retrying": 0,
+      "held": 0,
+      "running": 0,
+      "admitted": 1,
+      "empty": 0,
+      "failed": 1
+    }
+  },
+  "conclusions": {
+    "state": "idle",
+    "reason": "nothing_added",
+    "action": null,
+    "until": null,
+    "lastActivityAt": null,
+    "counts": {
+      "waiting": 0,
+      "retrying": 0,
+      "held": 0,
+      "running": 0,
+      "admitted": 0,
+      "empty": 0,
+      "failed": 0
+    }
+  },
+  "beliefs": {
+    "active": 3,
+    "retired": 1,
+    "lastActivityAt": "2026-12-20T09:12:30.000Z"
+  },
+  "investigation": {
+    "state": "running",
+    "reason": "working",
+    "action": null,
+    "until": null,
+    "lastFinishedAt": "2026-12-20T09:05:00.000Z",
+    "counts": {
+      "waitingBeliefs": 0,
+      "waiting": 0,
+      "retrying": 0,
+      "running": 1,
+      "completed": 1,
+      "failed": 0
+    }
+  },
+  "review": {
+    "state": "unknown",
+    "reason": "withheld",
+    "action": null,
+    "lastPublishedAt": null
+  }
 }
 ```
 

@@ -117,7 +117,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How far the shared setup of the workspace got */
+        /** How far the shared setup of the workspace got, and what helps next. For every member */
         get: operations["getSetup"];
         put?: never;
         post?: never;
@@ -137,7 +137,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Marks the shared setup as done, once for everybody. Again, it changes nothing
+         * Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer
          * @description Only for an Admin.
          */
         post: operations["completeSetup"];
@@ -154,7 +154,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The personal welcome of the member */
+        /** The personal welcome of the member. Independent of the shared setup and of every other member */
         get: operations["getOnboarding"];
         put?: never;
         post?: never;
@@ -173,7 +173,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Records that the member has seen the welcome. Again, it changes nothing */
+        /** Records that the member has seen the welcome. It needs neither a complete profile nor a completed setup. Again, it changes nothing */
         post: operations["acknowledgeOnboarding"];
         delete?: never;
         options?: never;
@@ -188,7 +188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the system is doing. Reads records only and calls no model and no other service */
+        /** What the system is doing. The same for every member. Reads records only and calls no model and no other service */
         get: operations["getStatus"];
         put?: never;
         post?: never;
@@ -924,14 +924,347 @@ export interface components {
             lastSignedInAt: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceSetup: {
+            /** @description Null until an Admin completed the shared setup. Once set it stays: no new member, no restart and no later change of a source resets it */
             completedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who completed it. `GET /api/members` has the name */
+            completedBy: components["schemas"]["Id"] | null;
+            /** @description In the order in which a screen shows them. They are computed for every request, so a finished one can open again, for example if every repository is disabled. That does not undo a completed setup */
+            steps: {
+                /** @description A document that says what the team agreed on. Done once one was submitted and is marked as team guidance, also while it still waits to be read */
+                guidance: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    /** @description All documents, whether they are guidance or not */
+                    documents: number;
+                    guidanceDocuments: number;
+                };
+                /** @description A GitHub repository. Done while one is enabled and GitHub let the server read it */
+                repository: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    /** @description All that were added and are not archived */
+                    repositories: number;
+                    /** @description Enabled and readable */
+                    connected: number;
+                };
+                /** @description Reading what was handed in. Done once something was read to its end, also if it held no Belief. The counts go on after that */
+                ingestion: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    documents: components["schemas"]["WorkCounts"];
+                    pullRequests: components["schemas"]["WorkCounts"];
+                };
+                /** @description The first Beliefs. Done once there are any */
+                knowledge: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    activeBeliefs: number;
+                    retiredBeliefs: number;
+                };
+            };
+            /** @description The steps that are not done, in the same order. It can still name some after the setup was completed, because no step has to be done for that */
+            outstanding: ("guidance" | "repository" | "ingestion" | "knowledge")[];
+            /** @description Whether `POST /api/setup/completion` would complete it now for the caller */
+            canComplete: boolean;
+            /** @description Why not, or null if the caller can. `completed`: it is done already. `not_admin`: only an Admin can. `no_input`: there is no document, no connected repository and no Belief yet */
+            completionBlock: ("completed" | "not_admin" | "no_input") | null;
+        };
+        /** @description What can be done next */
+        NextAction: {
+            /**
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
+            /**
+             * @description Who can do it. `operator` runs the server and needs its settings. `nobody` means that it goes on by itself
+             * @enum {string}
+             */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation of this API that does it, by its name. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution") | null;
+        };
+        /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
+        WorkCounts: {
+            /** @description Not started yet, or waiting for a retry */
+            waiting: number;
+            /** @description How many of the waiting ones failed before and are tried again by themselves */
+            retrying: number;
+            /** @description Pull requests that wait because their repository is disabled or paused. They do not count as waiting. Always 0 for documents and conclusions */
+            held: number;
+            /** @description Being read by the model now */
+            running: number;
+            /** @description Read to the end, with at least one Belief */
+            admitted: number;
+            /** @description Read to the end, and nothing in it was a Belief. That is a valid result */
+            empty: number;
+            /** @description Ended without a result. Only a person tries them again */
+            failed: number;
         };
         Onboarding: {
+            /** @description When this member acknowledged the personal welcome. Null until then */
             acknowledgedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Whether to show the welcome: true until it is acknowledged, whatever the member did before */
+            isFirstVisit: boolean;
+            /** @description Whether nothing in `missingProfileFields` is left. It is a hint, and nothing depends on it */
+            isProfileComplete: boolean;
+            /** @description What the member can still add with `PATCH /api/me`. The name is never missing, because Google gives one */
+            missingProfileFields: "title"[];
         };
         SystemStatus: {
+            /** @description When to ask again. Shorter while something runs or is about to start */
             pollSeconds: number;
-            serverTime: components["schemas"]["Timestamp"];
+            /** @description Whether the storage answers now. `GET /readyz` is for the operator and stays separate */
+            database: {
+                /** @description The records themselves. Without them nearly every operation answers `unavailable`, this one included, so `unreachable` is hardly ever seen here */
+                core: {
+                    /**
+                     * @description The shared vocabulary. Follows from `reason`
+                     * @enum {string}
+                     */
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                    /**
+                     * @description Why, as a code to translate. Each code belongs to exactly one state
+                     * @enum {string}
+                     */
+                    reason: "ready" | "unreachable";
+                    /** @description What helps now, or null if there is nothing to do */
+                    action: components["schemas"]["NextAction"] | null;
+                };
+                /** @description The search index. Without it every operation still answers, and no investigation succeeds until it is back */
+                memory: {
+                    /**
+                     * @description The shared vocabulary. Follows from `reason`
+                     * @enum {string}
+                     */
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                    /**
+                     * @description Why, as a code to translate. Each code belongs to exactly one state
+                     * @enum {string}
+                     */
+                    reason: "ready" | "unreachable" | "not_prepared";
+                    /** @description What helps now, or null if there is nothing to do */
+                    action: components["schemas"]["NextAction"] | null;
+                };
+            };
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            model: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description Whether every key is set. It does not say that a key works */
+                isConfigured: boolean;
+                /** @description The names of the variables that an operator has to set. Never a value */
+                missingSettings: components["schemas"]["Text"][];
+                /** @description The last recorded call that ended, whoever made it. Null if there never was one */
+                lastCall: {
+                    at: components["schemas"]["Timestamp"];
+                    succeeded: boolean;
+                    /** @description The normalized code of the failure, or null if it succeeded. What the provider answered is not told */
+                    failureCode: ("already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "invalid_input" | "forbidden") | null;
+                } | null;
+            };
+            /** @description Whether this server looks for findings on its own. `switched_on` says that it looks for work all the time, and `investigation` whether there is any. `not_run_here`: the server answers and computes nothing, as in a replay */
+            backgroundWork: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "switched_on" | "background_off" | "not_run_here";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /**
+                 * @description The setting BACKGROUND_WORK. `reduced` looks at less and costs less. `off` still reads documents, pull requests and conclusions
+                 * @enum {string}
+                 */
+                mode: "full" | "reduced" | "off" | "unknown";
+            };
+            /** @description Reading GitHub for new pull requests, over all enabled repositories. The first of these reasons that applies: `nothing_added`: no repository was added; `repositories_disabled`: none is enabled; `working`: one is being read now; `access_refused`: GitHub does not know a repository or denies access; `rate_limited` `until`; `sync_failed`: the last read of a repository failed otherwise and is repeated; `sync_due`: one was never read, and that starts within seconds; `nothing_left`: all are read, and the next look is a matter of minutes. `GET /api/integrations/github/repositories` tells it for each of them */
+            github: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "nothing_added" | "repositories_disabled" | "working" | "access_refused" | "rate_limited" | "sync_failed" | "sync_due" | "nothing_left";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When the server goes on by itself, if it waits for a time that it knows */
+                until: components["schemas"]["Timestamp"] | null;
+                /** @description When a repository was last read completely. Null if there was none */
+                lastActivityAt: components["schemas"]["Timestamp"] | null;
+                /** @description Whether the server has a token. It is optional: public repositories work without one, with a small rate limit */
+                hasToken: boolean;
+                /** @description Archived repositories are left out */
+                repositories: {
+                    total: number;
+                    enabled: number;
+                    /** @description Enabled, and GitHub let the server read it when it last asked */
+                    connected: number;
+                    /** @description Enabled, and GitHub denies access or does not know it */
+                    refused: number;
+                    /** @description Enabled, and nothing is read before a time, because the rate limit is used up or access was refused */
+                    paused: number;
+                    /** @description Being read now */
+                    syncing: number;
+                };
+            };
+            documents: components["schemas"]["DocumentsStatus"];
+            pullRequests: components["schemas"]["PullRequestsStatus"];
+            conclusions: components["schemas"]["ConclusionsStatus"];
+            beliefs: {
+                active: number;
+                retired: number;
+                /** @description When a Belief was last created or retired. Null if there was none */
+                lastActivityAt: components["schemas"]["Timestamp"] | null;
+            };
+            /** @description Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees */
+            investigation: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "working" | "background_off" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "allowance_used" | "not_run_here" | "last_task_failed" | "nothing_left";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When the server goes on by itself, if it waits for a time that it knows */
+                until: components["schemas"]["Timestamp"] | null;
+                /** @description When the last investigation recorded its result, whatever it was. Null if none ever did */
+                lastFinishedAt: components["schemas"]["Timestamp"] | null;
+                counts: {
+                    /** @description Beliefs that no investigation was started for yet */
+                    waitingBeliefs: number;
+                    /** @description Tasks that have not started or wait for a retry. One task looks at up to ten Beliefs */
+                    waiting: number;
+                    /** @description How many of the waiting tasks failed before */
+                    retrying: number;
+                    running: number;
+                    /** @description Ended with a recorded result. Whether something was found is in `GET /api/judgments` */
+                    completed: number;
+                    /** @description Ended without a result. Nobody retries them */
+                    failed: number;
+                };
+            };
+            /** @description The last check of a question before it is published. Apart from the two settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing */
+            review: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "background_off" | "model_key_missing" | "withheld";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When a finding was last published. Null if none ever was */
+                lastPublishedAt: components["schemas"]["Timestamp"] | null;
+            };
+        };
+        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
+        DocumentsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a version was last read to its end or failed. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
+        };
+        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
+        PullRequestsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here" | "repository_paused" | "repositories_disabled";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a pull request was last read to its end or failed. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
+        };
+        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
+        ConclusionsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a Ticket was last resolved. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
         };
         Session: {
             /** @enum {string} */
@@ -1716,8 +2049,13 @@ export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
 export type Profile = components['schemas']['Profile'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
+export type NextAction = components['schemas']['NextAction'];
+export type WorkCounts = components['schemas']['WorkCounts'];
 export type Onboarding = components['schemas']['Onboarding'];
 export type SystemStatus = components['schemas']['SystemStatus'];
+export type DocumentsStatus = components['schemas']['DocumentsStatus'];
+export type PullRequestsStatus = components['schemas']['PullRequestsStatus'];
+export type ConclusionsStatus = components['schemas']['ConclusionsStatus'];
 export type Session = components['schemas']['Session'];
 export type FindingSummary = components['schemas']['FindingSummary'];
 export type ActorRef = components['schemas']['ActorRef'];
@@ -2110,7 +2448,63 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "completedAt": null
+                     *       "completedAt": null,
+                     *       "completedBy": null,
+                     *       "steps": {
+                     *         "guidance": {
+                     *           "state": "done",
+                     *           "needs": [],
+                     *           "documents": 1,
+                     *           "guidanceDocuments": 1
+                     *         },
+                     *         "repository": {
+                     *           "state": "open",
+                     *           "needs": [
+                     *             {
+                     *               "code": "add_repository",
+                     *               "by": "admin",
+                     *               "operation": "addRepository"
+                     *             }
+                     *           ],
+                     *           "repositories": 0,
+                     *           "connected": 0
+                     *         },
+                     *         "ingestion": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "documents": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 1,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           },
+                     *           "pullRequests": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 0,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           }
+                     *         },
+                     *         "knowledge": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "activeBeliefs": 0,
+                     *           "retiredBeliefs": 0
+                     *         }
+                     *       },
+                     *       "outstanding": [
+                     *         "repository",
+                     *         "ingestion",
+                     *         "knowledge"
+                     *       ],
+                     *       "canComplete": true,
+                     *       "completionBlock": null
                      *     }
                      */
                     "application/json": components["schemas"]["WorkspaceSetup"];
@@ -2144,7 +2538,63 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "completedAt": "2026-12-20T09:00:00.000Z"
+                     *       "completedAt": "2026-12-20T09:00:00.000Z",
+                     *       "completedBy": "alex",
+                     *       "steps": {
+                     *         "guidance": {
+                     *           "state": "done",
+                     *           "needs": [],
+                     *           "documents": 1,
+                     *           "guidanceDocuments": 1
+                     *         },
+                     *         "repository": {
+                     *           "state": "open",
+                     *           "needs": [
+                     *             {
+                     *               "code": "add_repository",
+                     *               "by": "admin",
+                     *               "operation": "addRepository"
+                     *             }
+                     *           ],
+                     *           "repositories": 0,
+                     *           "connected": 0
+                     *         },
+                     *         "ingestion": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "documents": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 1,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           },
+                     *           "pullRequests": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 0,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           }
+                     *         },
+                     *         "knowledge": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "activeBeliefs": 0,
+                     *           "retiredBeliefs": 0
+                     *         }
+                     *       },
+                     *       "outstanding": [
+                     *         "repository",
+                     *         "ingestion",
+                     *         "knowledge"
+                     *       ],
+                     *       "canComplete": false,
+                     *       "completionBlock": "completed"
                      *     }
                      */
                     "application/json": components["schemas"]["WorkspaceSetup"];
@@ -2175,7 +2625,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "acknowledgedAt": null
+                     *       "acknowledgedAt": null,
+                     *       "isFirstVisit": true,
+                     *       "isProfileComplete": true,
+                     *       "missingProfileFields": []
                      *     }
                      */
                     "application/json": components["schemas"]["Onboarding"];
@@ -2209,7 +2662,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "acknowledgedAt": "2026-12-20T09:01:00.000Z"
+                     *       "acknowledgedAt": "2026-12-20T09:01:00.000Z",
+                     *       "isFirstVisit": false,
+                     *       "isProfileComplete": true,
+                     *       "missingProfileFields": []
                      *     }
                      */
                     "application/json": components["schemas"]["Onboarding"];
@@ -2239,8 +2695,131 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "pollSeconds": 10,
-                     *       "serverTime": "2026-12-20T09:29:00.000Z"
+                     *       "pollSeconds": 3,
+                     *       "database": {
+                     *         "core": {
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         "memory": {
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         }
+                     *       },
+                     *       "model": {
+                     *         "state": "idle",
+                     *         "reason": "last_call_succeeded",
+                     *         "action": null,
+                     *         "isConfigured": true,
+                     *         "missingSettings": [],
+                     *         "lastCall": {
+                     *           "at": "2026-12-20T09:13:10.000Z",
+                     *           "succeeded": true,
+                     *           "failureCode": null
+                     *         }
+                     *       },
+                     *       "backgroundWork": {
+                     *         "state": "running",
+                     *         "reason": "switched_on",
+                     *         "action": null,
+                     *         "mode": "full"
+                     *       },
+                     *       "github": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_left",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:12:00.000Z",
+                     *         "hasToken": false,
+                     *         "repositories": {
+                     *           "total": 1,
+                     *           "enabled": 1,
+                     *           "connected": 1,
+                     *           "refused": 0,
+                     *           "paused": 0,
+                     *           "syncing": 0
+                     *         }
+                     *       },
+                     *       "documents": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_left",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:01:00.000Z",
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 1,
+                     *           "empty": 0,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "pullRequests": {
+                     *         "state": "failed",
+                     *         "reason": "some_failed",
+                     *         "action": {
+                     *           "code": "retry_pull_requests",
+                     *           "by": "admin",
+                     *           "operation": "retryPullRequest"
+                     *         },
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:12:30.000Z",
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 1,
+                     *           "empty": 0,
+                     *           "failed": 1
+                     *         }
+                     *       },
+                     *       "conclusions": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_added",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": null,
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 0,
+                     *           "empty": 0,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "beliefs": {
+                     *         "active": 3,
+                     *         "retired": 1,
+                     *         "lastActivityAt": "2026-12-20T09:12:30.000Z"
+                     *       },
+                     *       "investigation": {
+                     *         "state": "running",
+                     *         "reason": "working",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastFinishedAt": "2026-12-20T09:05:00.000Z",
+                     *         "counts": {
+                     *           "waitingBeliefs": 0,
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "running": 1,
+                     *           "completed": 1,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "review": {
+                     *         "state": "unknown",
+                     *         "reason": "withheld",
+                     *         "action": null,
+                     *         "lastPublishedAt": null
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["SystemStatus"];
