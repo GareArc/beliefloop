@@ -113,7 +113,8 @@ test("the server dispatches on its own, and a manual task uses the same services
   await app.waitFor("attempt_settled")
   expect((await app.exit("SIGTERM")).code).toBe(0)
   expect((await dispatched()).tasks).toHaveLength(10)
-  expect((await simulated("drain").exit()).code).toBe(0)
+  // The whole output, so that a failure says what went wrong.
+  expect(await simulated("drain").exit()).toMatchObject({ code: 0 })
   expect(await dispatched()).toEqual({ cursor: 11, tasks: Array(10).fill("completed") })
 
   const { belief_id, revision } = changes[0]!.after

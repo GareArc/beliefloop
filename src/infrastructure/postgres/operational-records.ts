@@ -1,5 +1,5 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notLike, or, type SQL, sql } from "drizzle-orm"
-import { AdmissionStatus, BeliefState, OperationErrorCode, TraceEventName } from "../../../contracts"
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
+import { AdmissionStatus, BeliefState, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
 import { DeliveryState } from "../../modules/sources"
 import { type InvestigatingRole, periodOf, type SeedAllowance, SeedOrigin, seedsLeft } from "../../runtime/batches"
@@ -38,6 +38,9 @@ function pendingFacts({ isPending, claim, claimableAt, failure, isHeld = sql`fal
 }
 
 const NOTHING: WorkFacts = { waiting: 0, retrying: 0, held: 0, running: 0, admitted: 0, empty: 0, failed: 0, isDue: false, nextAttemptAt: null, paused: 0, pausedUntil: null, retryable: 0, lastActivityAt: null }
+
+// The newest one nearly always answers.
+const CALLS_PER_READ = 5
 
 export type OperationalRecordsOptions = { roles: InvestigatingRole[]; allowance: SeedAllowance }
 
@@ -184,21 +187,29 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
       }
     },
 
-    // The conditions stand here as in the index `trace_events_model_calls`, or PostgreSQL would not use it. A call that a stop
-    // cut off says nothing about the model.
+    // The condition on the name stands here as in the index `trace_events_calls`, or PostgreSQL would not use it. A call that
+    // a stop cut off says nothing about the model. The payload is decoded here, because PostgreSQL cannot take every one
+    // apart. Its text only tells most calls of tools from those of a model.
     async lastModelCall() {
-      const failureCode = sql<OperationErrorCode | null>`${traceEvents.data} #>> '{failure,code}'`
-      const isModelCall = sql`${traceEvents.name} = ${sql.raw(`'${TraceEventName.CallEnded}'`)} and (${traceEvents.data} -> 'model') is not null`
-      const [call] = await translated(() =>
-        db
-          .select({ at: traceEvents.timestamp, failureCode })
-          .from(traceEvents)
-          .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
-          .where(and(isModelCall, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`), or(isNull(failureCode), ne(failureCode, OperationErrorCode.Cancelled))))
-          .orderBy(desc(traceEvents.timestamp))
-          .limit(1),
-      )
-      return call ?? null
+      const isCall = sql`${traceEvents.name} = ${sql.raw(`'${TraceEventName.CallEnded}'`)}`
+      const mayNameModel = sql`strpos(${traceEvents.data}::text, '"model":{') > 0`
+      for (let offset = 0; ; offset += CALLS_PER_READ) {
+        const calls = await translated(() =>
+          db
+            .select({ at: traceEvents.timestamp, data: traceEvents.data })
+            .from(traceEvents)
+            .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
+            .where(and(isCall, mayNameModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`)))
+            .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
+            .limit(CALLS_PER_READ)
+            .offset(offset),
+        )
+        for (const { at, data } of calls) {
+          const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].parse(data)
+          if (model && failure?.code !== OperationErrorCode.Cancelled) return { at, failureCode: failure?.code ?? null }
+        }
+        if (calls.length < CALLS_PER_READ) return null
+      }
     },
 
     async lastPublication() {

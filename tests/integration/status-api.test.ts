@@ -3,10 +3,11 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { ActorKind, type BeliefRef } from "../../contracts"
+import { ActorKind, type BeliefRef, type JsonValue } from "../../contracts"
 import { STATUS_REASONS, type SystemStatus } from "../../contracts/http"
 import { dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { candidates, seeds } from "../../src/infrastructure/postgres/schema/scheduling"
+import { traceEvents, traceRuns } from "../../src/infrastructure/postgres/schema/trace"
 import { AccessRefused, AccessStatus, RateLimited } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"
 import { draft, prepared } from "../contract/examples"
@@ -321,6 +322,21 @@ describe("privacy", () => {
   })
 })
 
+test("a recorded text that PostgreSQL cannot take apart hides no model call", async () => {
+  const started = await start()
+  const { db } = started.app.database
+  const nul = String.fromCharCode(0)
+  const model = { model: "deepseek/simulated", usage: null }
+  const calls: { output: JsonValue; failure: JsonValue; model?: JsonValue }[] = [
+    { output: `An answer with ${nul}`, failure: null, model },
+    { output: { text: `The result of a tool, with "model":{ and ${nul}` }, failure: null },
+    { output: null, failure: { code: "cancelled", message: "Stopped", retryable: false }, model },
+  ]
+  await db.insert(traceRuns).values({ runId: "run-nul", taskId: "investigate-nul", nextSequence: calls.length })
+  await db.insert(traceEvents).values(calls.map((call, sequence) => ({ runId: "run-nul", sequence, timestamp: at(sequence), name: "call.ended" as const, links: [], data: { callId: `call-${sequence}`, ...call } as JsonValue })))
+  expect((await started.status()).model).toMatchObject({ reason: "last_call_succeeded", lastCall: { at: at(0), succeeded: true } })
+})
+
 test("asking costs no model call, no request to GitHub and no scan of Trace", async () => {
   const started = await start()
   const { db } = started.app.database
@@ -334,7 +350,7 @@ test("asking costs no model call, no request to GitHub and no scan of Trace", as
   const scans = async () => {
     const [row] = await db.execute<{ all: string; calls: string; judgments: string }>(sql`
       select (select seq_scan from pg_stat_user_tables where relname = 'trace_events') as all,
-        (select idx_scan from pg_stat_user_indexes where indexrelname = 'trace_events_model_calls') as calls,
+        (select idx_scan from pg_stat_user_indexes where indexrelname = 'trace_events_calls') as calls,
         (select idx_scan from pg_stat_user_indexes where indexrelname = 'trace_events_judgments') as judgments`)
     return { all: Number(row!.all), calls: Number(row!.calls), judgments: Number(row!.judgments) }
   }

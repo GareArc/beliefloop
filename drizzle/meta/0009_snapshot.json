@@ -1,5 +1,5 @@
 {
-  "id": "d1bbc459-bc98-4a33-a35a-ad804ba0d9be",
+  "id": "1734d31e-e76a-42a6-b61f-084ff5ba0745",
   "prevId": "99ccd620-83a7-480c-b35a-3df0d85aff7d",
   "version": "7",
   "dialect": "postgresql",
@@ -1645,8 +1645,8 @@
         }
       },
       "indexes": {
-        "trace_events_model_calls": {
-          "name": "trace_events_model_calls",
+        "trace_events_calls": {
+          "name": "trace_events_calls",
           "columns": [
             {
               "expression": "timestamp",
@@ -1656,7 +1656,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"trace_events\".\"name\" = 'call.ended' and (\"trace_events\".\"data\" -> 'model') is not null",
+          "where": "\"trace_events\".\"name\" = 'call.ended'",
           "concurrently": false,
           "method": "btree",
           "with": {}
