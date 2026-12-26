@@ -386,8 +386,8 @@ test("a source of activity that fails makes the answer fail and drops nothing si
     // Also if only another type was asked for, because its count is part of every answer.
     for (const query of ["", "?type=publication"]) {
       const { status, text } = await answered(app, `/api/activity${query}`)
-      expect(status).toBe(422)
-      expect(Object.keys(JSON.parse(text))).toEqual(["error"])
+      expect(status).toBe(503)
+      expect(JSON.parse(text)).toEqual({ error: { code: "unavailable", message: expect.any(String), retryable: true } })
     }
   } finally {
     await db.execute(sql`alter table intake_deliveries_away rename to intake_deliveries`)

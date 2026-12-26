@@ -19,6 +19,8 @@ console.log(ticket?.finding.question, error?.error.code)
 
 `openapi-fetch` is a small client from the authors of the type generator. Any other client works too.
 
+**Sign-in.** Every operation needs the session cookie, except the sign-in, the sign-out, the health checks and this document. From another origin, put both behind one address, for example with a dev proxy. [How the sign-in works for a client](../docs/frontend-handoff.md#sign-in-roles-and-errors).
+
 ## How it stays up to date
 
 The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. [zod-openapi](https://github.com/samchungy/zod-openapi) turns them into the document, and [openapi-typescript](https://openapi-ts.dev) turns the document into the types. **Do not edit the two files.**
