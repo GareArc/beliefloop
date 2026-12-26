@@ -65,7 +65,7 @@ Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 inst
 ## How it works
 
 <p align="center">
-  <img src="./assets/brand/dual-orbit.svg" alt="Two loops side by side. External signals such as PRs, docs and events feed the Observed World on the left. Candidate beliefs feed the Believed World on the right. A Compare step between them asks a human; their feedback drives learning, and only new evidence updates what is observed." width="820">
+  <img src="./assets/brand/dual-orbit.png" alt="Two loops side by side. External signals such as PRs, docs and events feed the Observed World on the left. Candidate beliefs feed the Believed World on the right. A Compare step between them asks a human; their feedback drives learning, and only new evidence updates what is observed." width="820">
 </p>
 
 - **Observed World:** what has actually been checked in PRs, code and docs.
