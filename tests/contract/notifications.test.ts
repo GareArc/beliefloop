@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../../contracts/http"
+import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, ImplementationStatus, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
@@ -35,13 +35,14 @@ const outcomeOf = async (response: Response | Promise<Response>) => {
 }
 
 describe("the personal operations", () => {
-  test.each(NAMES)("%s: a live server says that it is pending, after the session, the origin and the input", async name => {
-    expect(NOTIFICATION_OPERATIONS[name]).toMatchObject({ status: "planned", access: "member" })
+  test.each(NAMES)("%s: a live server checks the session, the origin and the input first, and says so if it is pending", async name => {
+    expect(NOTIFICATION_OPERATIONS[name].access).toBe("member")
     expect(await outcomeOf(serve(false).fetch(requestOf(name)))).toEqual([401, "live"])
     // Nobody can name the member whom it is about.
     expect(await outcomeOf(serve().fetch(requestOf(name, { wrong: true })))).toEqual([400, "live"])
     if (NOTIFICATION_OPERATIONS[name].method !== "GET") expect(await outcomeOf(serve().fetch(requestOf(name, { origin: "https://evil.example.com" })))).toEqual([403, "live"])
     const response = await serve().fetch(requestOf(name))
+    if (NOTIFICATION_OPERATIONS[name].status === ImplementationStatus.Implemented) return expect(response.status).toBe(200)
     expect([response.status, await response.json()]).toEqual([501, { error: { code: "not_implemented", message: "Feature pending", retryable: false } }])
   })
 

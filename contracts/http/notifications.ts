@@ -8,7 +8,7 @@ import { ApiErrorCode, HttpMethod, ImplementationStatus, operation, pageOf, page
 import { TOPIC_OPERATIONS } from "./topics"
 import { WORKSPACE_OPERATIONS } from "./workspace"
 
-// The personal inbox, the personal preferences and the saved filters. Owner: Workspace. All of it is planned.
+// The personal inbox, the personal preferences and the saved filters. Owner: Workspace. The notifications are planned.
 //
 // - Everything belongs to the member of the session. No operation takes the ID of a member, and nobody reads the inbox of
 //   somebody else, also no Admin.
@@ -169,9 +169,8 @@ export const NOTIFICATION_OPERATIONS = {
     body: z.strictObject({ inApp: z.partialRecord(z.enum(NotificationKind), z.boolean()) }),
     response: NotificationPreferences,
   }),
-  getPreferences: operation({ status, method: HttpMethod.Get, path: "/api/me/preferences", summary: "Language and time zone of the member. Null follows the browser, also when that changes", response: Preferences }),
+  getPreferences: operation({ method: HttpMethod.Get, path: "/api/me/preferences", summary: "Language and time zone of the member. Null follows the browser, also when that changes", response: Preferences }),
   updatePreferences: operation({
-    status,
     method: HttpMethod.Patch,
     path: "/api/me/preferences",
     summary: "Changes the own language or time zone. Null goes back to the browser, and what is left out stays",
@@ -180,7 +179,6 @@ export const NOTIFICATION_OPERATIONS = {
   }),
 
   listSavedFilters: operation({
-    status,
     method: HttpMethod.Get,
     path: "/api/me/filters",
     summary: "The own saved filters by name, for one list or for all",
@@ -188,16 +186,14 @@ export const NOTIFICATION_OPERATIONS = {
     response: z.strictObject({ filters: z.array(SavedFilter) }),
   }),
   createSavedFilter: operation({
-    status,
     method: HttpMethod.Post,
     path: "/api/me/filters",
-    summary: "Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever",
+    summary: "Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them",
     errors: [ApiErrorCode.Conflict],
     body: z.strictObject({ name: FilterName, query: SavedQuery }),
     response: SavedFilter,
   }),
   updateSavedFilter: operation({
-    status,
     method: HttpMethod.Patch,
     path: "/api/me/filters/:filterId",
     summary: "Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list",
@@ -207,7 +203,6 @@ export const NOTIFICATION_OPERATIONS = {
     response: SavedFilter,
   }),
   deleteSavedFilter: operation({
-    status,
     method: HttpMethod.Delete,
     path: "/api/me/filters/:filterId",
     summary: "Deletes one. `not_found` if it is gone already or belongs to somebody else",
