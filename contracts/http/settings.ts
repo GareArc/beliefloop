@@ -64,7 +64,7 @@ export const changeOf = <S extends z.ZodRawShape>(fields: S) =>
 export const SettingsSummary = z.strictObject({
   area: z.enum(SettingsArea),
   ...settingsMeta,
-  secrets: z.record(z.string(), SecretState).describe("Every secret that was ever stored here, by name. Never a value"),
+  secrets: z.record(z.string(), SecretState).describe("Every secret that is stored here, by name. A cleared one is not listed. Never a value"),
 })
 export type SettingsSummary = z.infer<typeof SettingsSummary>
 

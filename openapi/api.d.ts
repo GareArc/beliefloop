@@ -3093,7 +3093,7 @@ export interface components {
             updatedAt: components["schemas"]["Timestamp"] | null;
             /** @description The member who changed it last. Null if it was the server or an operator at its command line */
             updatedBy: components["schemas"]["Id"] | null;
-            /** @description Every secret that was ever stored here, by name. Never a value */
+            /** @description Every secret that is stored here, by name. A cleared one is not listed. Never a value */
             secrets: {
                 [key: string]: components["schemas"]["SecretState"];
             };

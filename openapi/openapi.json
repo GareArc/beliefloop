@@ -28665,7 +28665,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/SecretState"
             },
-            "description": "Every secret that was ever stored here, by name. Never a value"
+            "description": "Every secret that is stored here, by name. A cleared one is not listed. Never a value"
           }
         },
         "required": [

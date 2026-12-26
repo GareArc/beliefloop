@@ -116,6 +116,8 @@ test("GITHUB_TOKEN is taken over once, the next request of every process uses wh
   expect(JSON.stringify([rows, logged])).not.toMatch(/ghp_|kestrel/)
   const changes = await one.body("/api/settings/changes?area=github")
   expect(changes.items.map(({ action, version, keys, actor }: any) => [action, version, keys, actor.kind])).toEqual([["updated", 3, ["token"], "member"], ["updated", 2, ["token"], "member"], ["imported", 1, ["token"], "server"]])
+  const { areas } = await one.body("/api/settings")
+  expect(areas.find(({ area }: any) => area === "github")).toMatchObject({ version: 3, origin: "stored", updatedBy: "alex", secrets: {} })
 })
 
 test("a refused repository is read again after a new token, while the others go on, stay paused and bring nothing twice", async () => {
