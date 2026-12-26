@@ -67,6 +67,11 @@ export type BeliefQuery = {
   offset: number
 }
 export type BeliefCountsByKind = Record<BeliefKind, number>
+// `except` leaves out revisions and `exceptBeliefs` all revisions of a Belief. `limit` counts Beliefs, each with every
+// revision that matches.
+export type RestingQuery = { except?: BeliefRef[]; exceptBeliefs?: Id[]; limit: number }
+// How many Beliefs and how many of their revisions match, whatever `limit` cut off.
+export type RestingPage = { revisions: Belief[]; total: { beliefs: number; revisions: number } }
 export type BeliefPage = { beliefs: Belief[]; total: number; counts: Record<BeliefState, BeliefCountsByKind> }
 
 // Canonical lists for screens and for maintenance. Everything here reads heads only, except where it says otherwise.
@@ -77,6 +82,9 @@ export interface BeliefCatalog {
   revisionsOf(beliefId: Id): Promise<Belief[]>
   // The heads of all Beliefs of which any revision cites this one directly as a premise, in any revision.
   citing(beliefId: Id): Promise<Belief[]>
+  // The revisions that have one of these exact ones as a premise, Belief by Belief. The one of which
+  // a match was recorded first stands in front.
+  restingOn(refs: BeliefRef[], query: RestingQuery): Promise<RestingPage>
   // The retired Beliefs whose replacement is this one.
   replacedBy(beliefId: Id): Promise<Belief[]>
   // The heads of these Beliefs, in no particular order. One that does not exist is left out.
@@ -85,10 +93,13 @@ export interface BeliefCatalog {
   exactly(refs: BeliefRef[]): Promise<Belief[]>
   // The metadata of these captures, in no particular order. One that does not exist is left out.
   sourcesOf(sourceIds: Id[]): Promise<Source[]>
-  // Each way in which a revision cites this capture directly, once per Belief, with the head of that Belief.
-  citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief }[]>
+  // Each way in which a revision cites this capture directly, once per Belief, with the head of that Belief and the
+  // revisions that cite it so, the first one first.
+  citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief; revisions: number[] }[]>
   // What these operations wrote, in no particular order. One that wrote nothing is left out.
   commitsOf(operationIds: Id[]): Promise<CommitFeedEntry[]>
+  // The commits that wrote these exact revisions, each once, in no particular order.
+  commitsWriting(refs: BeliefRef[]): Promise<CommitFeedEntry[]>
   // What this role wrote, the last first, and how many operations of it wrote anything.
   commitsBy(kind: ActorKind, limit: number): Promise<{ entries: CommitFeedEntry[]; total: number }>
   // At most `limit` Active Beliefs, chosen at random. Two calls can return the same ones.

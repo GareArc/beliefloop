@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { type Belief, BeliefKind, BeliefState } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
-import type { BeliefCatalog } from "../../src/modules/cognitive-core"
+import type { BeliefCatalog, RestingQuery } from "../../src/modules/cognitive-core"
 import { belief, commit, prepared } from "../contract/examples"
 import { createMigratedDatabase } from "./support"
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 let catalog: BeliefCatalog
+let record: (...revisions: Belief[]) => Promise<void>
 
 const ids = (beliefs: Belief[]) => beliefs.map(({ id, revision }) => `${id}@${revision}`)
 const basis = (sources: string[], premises: string[] = []) => ({
@@ -23,7 +24,7 @@ beforeAll(async () => {
   migrated = await createMigratedDatabase()
   const stores = createCanonicalStores(migrated.database)
   catalog = stores.catalog
-  const record = (...revisions: Belief[]) =>
+  record = (...revisions) =>
     stores.unitOfWork.write(async ({ nextWatermark, sources, log }) => {
       if (nextWatermark === 1) await sources.add([prepared("S-1", "one\ntwo\n"), prepared("S-2", "three\n")])
       const changes = revisions.map(({ id, revision }) => ({
@@ -84,6 +85,8 @@ test("follows direct citations of any wording, and never through an inference", 
     [{ source_id: "S-2" }, "OLD@2"],
     [{ source_id: "S-2" }, "CODE@1"],
   ])
+  // OLD cited it first in its other wording, and RULE still does after its retirement.
+  expect((await catalog.citationsOf("S-1")).map(({ belief: { id }, revisions }) => [id, revisions])).toEqual([["OLD", [2]], ["RULE", [1, 2]], ["NEW", [1]], ["CODE", [1]]])
   expect((await catalog.citationsOf("S-1")).map(({ ref: { locator }, belief: { id } }) => [id, locator])).toEqual([
     ["OLD", undefined],
     ["RULE", "L2"],
@@ -108,4 +111,25 @@ test("looks up revisions, heads and captures in bulk, and leaves out what does n
 test("samples Active heads only, and at most as many as asked", async () => {
   expect((await catalog.sampleActive(50)).map(({ id }) => id).toSorted()).toEqual(["CODE", "GUESS", "NEW", "OLD"])
   expect(await catalog.sampleActive(2)).toHaveLength(2)
+})
+
+test("follows many exact revisions down at once, and counts what a limit leaves out", async () => {
+  const at = (...keys: string[]) => keys.map(key => ({ belief_id: key.split("@")[0]!, revision: Number(key.split("@")[1]) }))
+  const resting = async (refs: string[], query: Omit<RestingQuery, "limit"> & { limit?: number } = {}) => {
+    const { revisions, total } = await catalog.restingOn(at(...refs), { limit: 50, ...query })
+    return [ids(revisions), total.beliefs, total.revisions]
+  }
+  expect(await resting(["CODE@1", "RULE@1"])).toEqual([["GUESS@1"], 1, 1])
+  // A citation of the first revision is none of the second one.
+  expect(await resting(["RULE@2"])).toEqual([[], 0, 0])
+  expect(await resting([])).toEqual([[], 0, 0])
+  await record(...["R-1", "R-2", "R-3"].map(id => belief({ id, kind: BeliefKind.Inferred, basis: basis([], ["NEW"]) })))
+  await record(belief({ id: "R-1", revision: 2, kind: BeliefKind.Inferred, state: BeliefState.Retired, retirement_reason: "Wrong", basis: basis([], ["NEW"]) }))
+  expect(await resting(["NEW@1", "CODE@1"])).toEqual([["GUESS@1", "R-1@1", "R-1@2", "R-2@1", "R-3@1"], 4, 5])
+  expect(await resting(["NEW@1", "CODE@1"], { limit: 2 })).toEqual([["GUESS@1", "R-1@1", "R-1@2"], 4, 5])
+  expect(await resting(["NEW@1", "CODE@1"], { limit: 1, except: at("GUESS@1", "R-1@1") })).toEqual([["R-2@1"], 3, 3])
+  expect(await resting(["NEW@1", "CODE@1"], { exceptBeliefs: ["R-1", "GUESS"] })).toEqual([["R-2@1", "R-3@1"], 2, 2])
+  const writing = await catalog.commitsWriting(at("GUESS@1", "R-2@1", "R-3@1", "NEW@7"))
+  expect(writing.map(({ commit: { operation_id } }) => operation_id).toSorted()).toEqual(["op-2", "op-6"])
+  expect(await catalog.commitsWriting([])).toEqual([])
 })
