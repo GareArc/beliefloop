@@ -196,7 +196,7 @@ test("a manual task continues under its ID, and refuses other seeds and tasks of
   const refused = { code: OperationErrorCode.InvalidInput }
   await expect(investigate("manual-1", [second])).rejects.toMatchObject(refused)
   await expect(investigate("manual-1", [first, second])).rejects.toMatchObject(refused)
-  await expect(investigate("manual-2", [{ belief_id: "B-missing", revision: 1 }])).rejects.toMatchObject(refused)
+  await expect(investigate("manual-2", [{ belief_id: "B-missing" }])).rejects.toMatchObject(refused)
   expect(await commits()).toHaveLength(2)
 })
 

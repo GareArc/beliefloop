@@ -109,7 +109,7 @@ async function publishOne(options: Parameters<typeof start>[0] = {}) {
   expect(findings).toHaveLength(1)
   return { ...found, ticket: findings[0]!.ticket }
 }
-const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
+const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id })
 
 test("scenario 1: a finding goes from its sources to people and back, and its answer is used and traceable", async () => {
   const found = await findOne()

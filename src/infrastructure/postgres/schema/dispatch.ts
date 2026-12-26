@@ -18,7 +18,7 @@ export const dispatchCursor = pgTable(
 // the lease of its present `claim` runs out.
 export const dispatches = pgTable("dispatches", {
   taskId: exactText("task_id").$type<Id>().primaryKey(),
-  role: exactText().$type<InvestigatingRole>().notNull().default("investigator"),
+  role: exactText().$type<InvestigatingRole>().notNull(),
   // Set for a final review, which has no Seeds.
   review: jsonb().$type<ReviewRound>(),
   seeds: jsonb().$type<BeliefRef[]>().notNull(),

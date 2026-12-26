@@ -16,7 +16,7 @@ export const INBOXES: Readonly<Record<string, Notification[]>> = {
     { id: "notification-6", kind: "mentioned", at: at(28), actor: human("robin"), excerpt: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", target: upload, isRead: false },
     { ...published, id: "notification-4" },
     { id: "notification-3", kind: "pinned_topic", at: at(26), actor: skeptic, excerpt: question, target: { type: "topic", topicId: "topic-upload-limits", label: "Upload limits", canOpen: true }, isRead: true },
-    { id: "notification-2", kind: "conclusion_admitted", at: at(9), actor: null, excerpt: "The mobile gateway has to accept 50 MB, like every other client.", target: { type: "belief", belief: { belief_id: "belief-answer-ticket-3", revision: 1 }, label: "Mobile gateway", canOpen: true }, isRead: true },
+    { id: "notification-2", kind: "conclusion_admitted", at: at(9), actor: null, excerpt: "The mobile gateway has to accept 50 MB, like every other client.", target: { type: "belief", belief: { belief_id: "belief-answer-ticket-3" }, label: "Mobile gateway", canOpen: true }, isRead: true },
   ],
   robin: [
     { ...published, id: "notification-5" },

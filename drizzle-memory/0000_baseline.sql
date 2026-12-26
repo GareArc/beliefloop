@@ -1,7 +1,10 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+--> statement-breakpoint
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+--> statement-breakpoint
 CREATE TABLE "projection_documents" (
 	"index_id" text NOT NULL,
 	"belief_id" text NOT NULL,
-	"revision" integer NOT NULL,
 	"state" text NOT NULL,
 	"text" text NOT NULL,
 	"premises" jsonb NOT NULL,

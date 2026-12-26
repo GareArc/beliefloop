@@ -390,8 +390,8 @@ describe("a process", () => {
     const observer = await start()
     const { databaseUrl, core, database, clock } = observer
     const { changes } = await admitEvidence(core, "evidence")
-    const { belief_id, revision } = changes[0]!.after!
-    const unit = { seeds: [{ belief_id, revision }], minWatermark: 1 }
+    const { belief_id } = changes[0]!.after!
+    const unit = { seeds: [{ belief_id }], minWatermark: 1 }
     await createDispatchStore(database).advance({ from: 0, to: 1, seeds: [], roles: [], outdated: [] })
     await storeTask(database, { taskId: "task-1", unit, causes: ["evidence"] }, clock.now())
     replies(2)

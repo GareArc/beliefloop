@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { bigint, boolean, customType, foreignKey, index, integer, pgTable, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
+import { bigint, boolean, customType, foreignKey, index, pgTable, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
 import type { BeliefRef, VectorSpace } from "../../../../contracts"
 import { exactText, jsonb } from "../columns"
 
@@ -29,13 +29,13 @@ export const projectionIndexes = pgTable(
   table => [uniqueIndex("projection_indexes_one_active").on(table.active).where(sql`${table.active}`)],
 )
 
-// The current head of each Belief in one generation. `premises` and `sources` are the references of its basis.
+// Each Belief in one generation, as the last commit up to the checkpoint left it. `premises` and `sources` are the
+// references of its basis.
 export const projectionDocuments = pgTable(
   "projection_documents",
   {
     indexId: exactText("index_id").notNull(),
     beliefId: exactText("belief_id").notNull(),
-    revision: integer().notNull(),
     state: exactText().notNull(),
     text: exactText().notNull(),
     premises: jsonb().$type<BeliefRef[]>().notNull(),

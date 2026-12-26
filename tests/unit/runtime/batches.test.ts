@@ -15,8 +15,8 @@ const entry = (watermark: number, kind: ActorKind, ...changes: Change[]): Commit
     ...as(kind),
     causes: [],
     changes: changes.map(({ id, revision = 1 }) => ({
-      before: revision === 1 ? null : { belief_id: id, revision: revision - 1 },
-      after: { belief_id: id, revision },
+      before: revision === 1 ? null : { belief_id: id },
+      after: { belief_id: id },
     })),
   },
   revisions: changes.map(({ id, revision = 1, state = "active" }) => belief({ id, revision, state, recorded_at: at(-watermark).toISOString() })),
@@ -30,10 +30,10 @@ describe("the feed", () => {
       entry(3, ActorKind.Dream, { id: "B-4" }),
     ])
     expect(seeds.map(({ ref, origin, cause, position }) => [beliefKey(ref), origin, cause, position])).toEqual([
-      ["B-1@1", SeedOrigin.Evidence, "op-1", 0],
-      ["B-2@1", SeedOrigin.Evidence, "op-1", 1],
-      ["B-3@1", SeedOrigin.Inference, "op-2", 0],
-      ["B-4@1", SeedOrigin.Inference, "op-3", 0],
+      ["B-1", SeedOrigin.Evidence, "op-1", 0],
+      ["B-2", SeedOrigin.Evidence, "op-1", 1],
+      ["B-3", SeedOrigin.Inference, "op-2", 0],
+      ["B-4", SeedOrigin.Inference, "op-3", 0],
     ])
     expect(outdated).toEqual([])
   })
@@ -43,8 +43,8 @@ describe("the feed", () => {
       entry(1, ActorKind.Provider, { id: "B-1" }, { id: "B-2" }),
       entry(2, ActorKind.Dream, { id: "B-3" }, { id: "B-1", revision: 2, state: "retired" }),
     ])
-    expect(seeds.map(({ ref }) => beliefKey(ref))).toEqual(["B-2@1", "B-3@1"])
-    expect(outdated).toEqual([{ belief_id: "B-1", revision: 1 }])
+    expect(seeds.map(({ ref }) => beliefKey(ref))).toEqual(["B-2", "B-3"])
+    expect(outdated).toEqual([{ belief_id: "B-1" }])
   })
 })
 

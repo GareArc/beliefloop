@@ -118,7 +118,7 @@ test("interleaved runs keep their own sequences", async () => {
 
 test("the first judgment of an operation wins", async () => {
   const trace = new SimulatedTrace()
-  const seed = { belief_id: "B-1", revision: 1 }
+  const seed = { belief_id: "B-1" }
   const attempt = (number: number, reason: string) =>
     execution(trace, { attempt: number }).trace.recordJudgment(
       { seeds: [seed], minWatermark: 0 },

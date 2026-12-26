@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type Belief, BeliefRef } from "../cognition/belief"
+import { type Belief, BeliefRef, refOf } from "../cognition/belief"
 import { Source, SourceRef } from "../cognition/source"
 import { hasDuplicates, Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { EntityKey, EntityKind, entityKey, EntityRef, NOT_SHOWN, NotShown } from "./entity"
@@ -20,7 +20,7 @@ export const GraphNode = z
   .discriminatedUnion("kind", [
     nodeOf(EntityKind.Belief, {
       ref: BeliefRef,
-      belief: BeliefSummary.describe("The words are those of the revision in `ref`, and `state` is that of the present head. So a Belief that was retired since is still here, and `retired` marks it"),
+      belief: BeliefSummary.describe("As it is now. A Belief that was retired since is still here, and `state` marks it"),
     }),
     nodeOf(EntityKind.Source, { displayId: Text, source: Source.describe("The capture. The exact lines that were cited stand at the edges") }),
     nodeOf(EntityKind.Ticket, { finding: FindingSummary }),
@@ -36,7 +36,6 @@ export const GraphEdgeType = {
   Adopts: "adopts",
   AskedBy: "asked_by",
   AnsweredIn: "answered_in",
-  Follows: "follows",
 } as const
 export type GraphEdgeType = ValueOf<typeof GraphEdgeType>
 
@@ -51,7 +50,6 @@ export const GraphEdge = z
         "`adopts`: a Ticket, or a later judgment, has the Belief in its evidence.",
         "`asked_by`: the judgment asked the question of the Ticket.",
         "`answered_in`: the Belief comes from the resolution of the Ticket.",
-        "`follows`: a later revision of the same Belief, such as its retirement. What cited the Belief before stays at the revision that it cited.",
       ].join(" "),
     ),
     from: EntityKey.describe("What rests on the other end. Every edge leads from a record to what it needs, so following `from` to `to` ends at the original captures"),
@@ -101,8 +99,8 @@ export type EvidenceGraph = z.infer<typeof EvidenceGraph>
 export type GraphLink = { type: GraphEdgeType; from: EntityRef; to: EntityRef; reason?: string | null }
 
 // The evidence that a Belief names itself.
-export const linksOf = ({ id, revision, basis: { premise_refs, source_refs, reason } }: Pick<Belief, "id" | "revision" | "basis">): GraphLink[] => {
-  const from = { kind: EntityKind.Belief, belief: { belief_id: id, revision } }
+export const linksOf = ({ id, basis: { premise_refs, source_refs, reason } }: Pick<Belief, "id" | "basis">): GraphLink[] => {
+  const from = { kind: EntityKind.Belief, belief: refOf({ id }) }
   return [
     ...premise_refs.map(belief => ({ type: GraphEdgeType.RestsOn, from, to: { kind: EntityKind.Belief, belief }, reason })),
     ...source_refs.map(source => ({ type: GraphEdgeType.Cites, from, to: { kind: EntityKind.Source, source }, reason })),
@@ -152,7 +150,7 @@ export type BeliefGraph = z.infer<typeof BeliefGraph>
 
 export const Replacement = z.strictObject({
   retired: BeliefSummary.describe("The Belief that was retired"),
-  replacedBy: CitedBelief.nullable().describe("What its retirement names as the replacement, as an exact revision with the present state of that Belief. Null if it was retired without one"),
+  replacedBy: CitedBelief.nullable().describe("What its retirement names as the replacement, as it is now. Null if it was retired without one"),
   reason: Text.describe("The recorded reason of the retirement"),
   retiredAt: Timestamp,
   origin: Origin.nullable().describe("The operation that retired it. Null if it cannot be found"),
@@ -177,7 +175,7 @@ export const BeliefImpact = z.strictObject({
       sources: Count.describe("Each capture once, however many of its lines are cited"),
     })
     .describe("Over what the lists hold. If `isComplete` is false, there are at least that many"),
-  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via })).describe("What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one"),
+  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via })).describe("What rests on it, directly or through other Beliefs. The nearest first"),
   tickets: z.array(z.strictObject({ finding: FindingSummary, via })).describe("Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"),
   sources: z.array(CitedSource).describe("The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief"),
   unlisted: Count.describe("How many more Beliefs stand just behind the limit"),
@@ -203,7 +201,7 @@ export const Provenance = z.strictObject({
   record: ProvenanceRecord.nullable().describe("What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way"),
   processing: IntakeProcessing.pick({ state: true, attempts: true, failure: true, settledAt: true })
     .nullable()
-    .describe("How far the reading got. `settledAt` is null for a conclusion that an earlier version read, because that time was not recorded. Null without a `record`, and for a Ticket that nobody resolved"),
+    .describe("How far the reading got. `settledAt` is null for a conclusion that is not read yet. Null without a `record`, and for a Ticket that nobody resolved"),
   operationId: Id.nullable().describe("The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content"),
   attempts: z
     .array(AttemptView)
@@ -213,7 +211,7 @@ export const Provenance = z.strictObject({
     .strictObject({
       beliefs: z.array(
         z.strictObject({
-          ref: BeliefRef.describe("The first exact revision that cites the capture"),
+          ref: BeliefRef.describe("The Belief that cites the capture"),
           belief: BeliefSummary,
           citations: z.array(SourceRef).min(1).describe("Exactly what it cites. `getSourceFragment` shows the lines"),
           isAdmitted: z.boolean().describe("Whether this reading created it. False for a Belief of another operation that cites the capture too"),
@@ -232,29 +230,29 @@ export type Provenance = z.infer<typeof Provenance>
 export const GRAPH_LIMIT = { depth: { default: 3, max: 10 }, nodes: { default: 100, max: 200 } } as const
 // Of a pull request or a version, as it is stored.
 const LARGEST_NUMBER = 2 ** 31 - 1
-const beliefPath = { beliefKey: BeliefKeyParam }
+const beliefPath = { beliefId: BeliefKeyParam }
 const nodes = queryNumber(z.int().min(1).max(GRAPH_LIMIT.nodes.max)).default(GRAPH_LIMIT.nodes.default)
 
 export const EXPLORER_OPERATIONS = {
   getBeliefGraph: operation({
     method: HttpMethod.Get,
-    path: "/api/beliefs/:beliefKey/graph",
+    path: "/api/beliefs/:beliefId/graph",
     summary:
-      "The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges",
+      "The evidence around one Belief: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges",
     params: beliefPath,
     query: { direction: z.enum(GraphDirection).default(GraphDirection.Both), depth: queryNumber(z.int().min(1).max(GRAPH_LIMIT.depth.max)).default(GRAPH_LIMIT.depth.default), nodes },
     response: BeliefGraph,
   }),
   getBeliefReplacements: operation({
     method: HttpMethod.Get,
-    path: "/api/beliefs/:beliefKey/replacements",
+    path: "/api/beliefs/:beliefId/replacements",
     summary: "Which Belief replaced which and why, before this one and after it",
     params: beliefPath,
     response: BeliefReplacements,
   }),
   getBeliefImpact: operation({
     method: HttpMethod.Get,
-    path: "/api/beliefs/:beliefKey/impact",
+    path: "/api/beliefs/:beliefId/impact",
     summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs",
     params: beliefPath,
     query: { nodes },

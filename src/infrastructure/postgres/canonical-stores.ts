@@ -1,23 +1,20 @@
-import { and, desc, eq, exists, getTableColumns, gt, gte, inArray, lt, lte, not, type SQL, sql } from "drizzle-orm"
-import { alias } from "drizzle-orm/pg-core"
+import { and, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, type SQL, sql } from "drizzle-orm"
 import {
   type Belief,
-  type BeliefChange,
-  beliefKey,
+  beliefAsOf,
   BeliefKind,
   type BeliefRef,
   BeliefState,
   type Commit,
   CommitFeedEntry,
-  currentState,
   type Id,
+  MutationType,
   OperationError,
   OperationErrorCode,
   type PreparedSource,
   type ReadOutcome,
   ReadStatus,
   type Source,
-  type SourceRef,
   type Timestamp,
   type Watermark,
 } from "../../../contracts"
@@ -34,7 +31,7 @@ import type {
 import { wordsOf } from "../../shared/ranked"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
-import { beliefHeads, beliefRevisions, beliefSpace, commits, sources } from "./schema/cognition"
+import { beliefs, beliefSpace, commits, sources } from "./schema/cognition"
 import { linesHolding, rankedSearch } from "./ranked-search"
 import { type Queries, transactionEnded } from "./transaction"
 
@@ -60,15 +57,11 @@ export function createCanonicalStores(database: Database) {
 export const beliefsIn = (queries: Queries): BeliefStore => bindReads(queries, translated).beliefs
 
 function bindReads(queries: Queries, call: Call) {
-  const beliefs: BeliefStore = {
-    get: ref =>
+  const store: BeliefStore = {
+    get: ({ belief_id }) =>
       call(async () => {
-        const [row] = await queries
-          .select({ revision: beliefRevisions, head: beliefHeads.revision })
-          .from(beliefRevisions)
-          .innerJoin(beliefHeads, eq(beliefHeads.beliefId, beliefRevisions.beliefId))
-          .where(isRevision(ref))
-        return outcome(row && { belief: toBelief(row.revision), head: { ...ref, revision: row.head } })
+        const [row] = await queries.select().from(beliefs).where(eq(beliefs.id, belief_id))
+        return outcome(row && toBelief(row))
       }),
   }
 
@@ -87,75 +80,55 @@ function bindReads(queries: Queries, call: Call) {
   }
 
   const findEntry = (which: SQL) => call(async () => (await readEntries(queries, which))[0])
+  const commitAt = async ({ belief_id }: BeliefRef, column: typeof beliefs.createdWatermark | typeof beliefs.retiredWatermark) =>
+    outcome((await findEntry(sql`${commits.watermark} = (select ${column} from ${beliefs} where ${eq(beliefs.id, belief_id)})`))?.commit)
   const log: CommitLog = {
     findCommit: async id => outcome((await findEntry(eq(commits.operationId, id)))?.commit),
     async findOperation(id) {
       const entry = await findEntry(eq(commits.operationId, id))
-      return outcome(entry && { commit: entry.commit, requestFingerprint: entry.requestFingerprint, states: entry.states })
+      return outcome(entry && { commit: entry.commit, requestFingerprint: entry.requestFingerprint })
     },
-    async findCommitOf(ref) {
-      const producer = sql`(select ${beliefRevisions.watermark} from ${beliefRevisions} where ${isRevision(ref)})`
-      return outcome((await findEntry(eq(commits.watermark, producer)))?.commit)
-    },
+    findCreation: ref => commitAt(ref, beliefs.createdWatermark),
+    findRetirement: ref => commitAt(ref, beliefs.retiredWatermark),
     // Watermarks have no gaps, so a page of commits is a range.
     read: ({ after, limit }) =>
       call(async () => {
         const page = and(gt(commits.watermark, after), lte(commits.watermark, after + limit))!
         return (await readEntries(queries, page)).map(toFeedEntry)
       }),
-    // One statement, so that the watermark and the heads come from the same moment.
+    // One statement, so that the watermark and the Beliefs come from the same moment.
     snapshot: () =>
       call(async () => {
         const rows = await queries
-          .select({ watermark: beliefSpace.watermark, revision: beliefRevisions })
+          .select({ watermark: beliefSpace.watermark, belief: beliefs })
           .from(beliefSpace)
-          .leftJoin(beliefHeads, sql`true`)
-          .leftJoin(
-            beliefRevisions,
-            and(eq(beliefRevisions.beliefId, beliefHeads.beliefId), eq(beliefRevisions.revision, beliefHeads.revision)),
-          )
-          .orderBy(beliefRevisions.watermark, beliefRevisions.position)
-        const heads = rows.flatMap(({ revision }) => (revision ? [toBelief(revision)] : []))
-        return { watermark: watermarkOf(rows), heads }
+          .leftJoin(beliefs, sql`true`)
+          .orderBy(beliefs.createdWatermark, beliefs.createdPosition)
+        return { watermark: watermarkOf(rows), beliefs: rows.flatMap(({ belief }) => (belief ? [toBelief(belief)] : [])) }
       }),
   }
-  return { beliefs, sources: sourceStore, log }
+  return { beliefs: store, sources: sourceStore, log }
 }
 
-// An ID or a revision that a citation names, looked up in the JSON of a Basis. Every wording counts, because a Belief from
-// before version 0.6 can have cited something in an earlier one.
-const someRevision = alias(beliefRevisions, "some_revision")
-const cites = (queries: Queries, part: SQL) =>
-  exists(
-    queries
-      .select({ one: sql`1` })
-      .from(someRevision)
-      .where(and(eq(someRevision.beliefId, beliefRevisions.beliefId), sql`${someRevision.basis} @> ${part}`)),
-  )
-// One look at each citation, because a repository can have thousands of captures.
-const citesAny = (queries: Queries, sourceIds: Id[]) => {
-  const cited = queries
-    .select({ beliefId: someRevision.beliefId })
-    .from(someRevision)
-    .where(sql`exists (select 1 from jsonb_array_elements(${someRevision.basis} -> 'source_refs') as cited(ref) where cited.ref ->> 'source_id' in (select jsonb_array_elements_text(${contained(sourceIds)})))`)
-  return inArray(beliefRevisions.beliefId, cited)
-}
-// Whether a JSON reference is one of these exact revisions.
-const isOneOf = (ref: SQL, refs: BeliefRef[]) => sql`${ref} in (select jsonb_array_elements(${contained(refs.map(({ belief_id, revision }) => ({ belief_id, revision })))}))`
-const REF_OF_ROW = sql`jsonb_build_object('belief_id', ${beliefRevisions.beliefId}, 'revision', ${beliefRevisions.revision})`
 const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
-const isRetired = eq(beliefRevisions.state, BeliefState.Retired)
+// The IDs as one value, because a statement takes a limited number of them.
+const listOf = (ids: Id[]) => sql`(select jsonb_array_elements_text(${contained(ids)}))`
+const citesSource = (sourceId: Id) => sql`${beliefs.basis} @> ${contained({ source_refs: [{ source_id: sourceId }] })}`
+// Whether a citation names one of these IDs, looked up in the JSON of the Basis.
+const namesAny = (refs: "source_refs" | "premise_refs", id: "source_id" | "belief_id", ids: Id[]) =>
+  sql`exists (select from jsonb_array_elements(${beliefs.basis} -> ${refs}::text) as cited(ref) where cited.ref ->> ${id}::text in ${listOf(ids)})`
+const isRetired = isNotNull(beliefs.retiredWatermark)
+const isActive = isNull(beliefs.retiredWatermark)
+const isIn = (state: BeliefState | undefined) => state && (state === BeliefState.Retired ? isRetired : isActive)
+const lastChangedFirst = [desc(sql`coalesce(${beliefs.retiredWatermark}, ${beliefs.createdWatermark})`), desc(sql`coalesce(${beliefs.retiredPosition}, ${beliefs.createdPosition})`)]
 // Empty for a capture that is no text. The Providers admit a text only as valid UTF-8 without NUL.
 const CONTENT = sql`case when ${sources.mediaType} like 'text/%' then convert_from(${sources.bytes}, 'UTF8') else '' end`
-const within = (column: typeof beliefRevisions.recordedAt | typeof sources.capturedAt, from?: Timestamp, to?: Timestamp) => [from ? gte(column, from) : undefined, to ? lt(column, to) : undefined]
-const SEARCHED = sql`lower(concat_ws(' ', ${beliefRevisions.claim}, ${beliefRevisions.subject}, ${beliefRevisions.aspect}, ${beliefRevisions.scope}))`
+const within = (column: typeof beliefs.createdAt | typeof sources.capturedAt, from?: Timestamp, to?: Timestamp) => [from ? gte(column, from) : undefined, to ? lt(column, to) : undefined]
+const SEARCHED = sql`lower(concat_ws(' ', ${beliefs.claim}, ${beliefs.subject}, ${beliefs.aspect}, ${beliefs.scope}))`
 
 function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transaction">): BeliefCatalog {
-  const isHead = and(eq(beliefRevisions.beliefId, beliefHeads.beliefId), eq(beliefRevisions.revision, beliefHeads.revision))
-  const newestFirst = [desc(beliefRevisions.watermark), desc(beliefRevisions.position)]
-  const headsWhere = (which?: SQL) =>
-    queries.select({ revision: beliefRevisions }).from(beliefHeads).innerJoin(beliefRevisions, isHead).where(which)
-  const beliefsOf = (rows: { revision: typeof beliefRevisions.$inferSelect }[]) => rows.map(({ revision }) => toBelief(revision))
+  const beliefsWhere = (which?: SQL) => queries.select().from(beliefs).where(which)
+  const beliefsOf = (rows: (typeof beliefs.$inferSelect)[]) => rows.map(toBelief)
   const none: BeliefCountsByKind = { observed: 0, asserted: 0, inferred: 0 }
 
   return {
@@ -164,25 +137,18 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
       translated(async () => {
         const matches = [
           ...wordsOf(text).map(word => sql`strpos(${SEARCHED}, lower(${word}::text)) > 0`),
-          ...(sourceId === undefined ? [] : [cites(queries, contained({ source_refs: [{ source_id: sourceId }] }))]),
-          ...(sourceIds === undefined ? [] : [citesAny(queries, sourceIds)]),
+          ...(sourceId === undefined ? [] : [citesSource(sourceId)]),
+          ...(sourceIds === undefined ? [] : [namesAny("source_refs", "source_id", sourceIds)]),
         ]
         const groups = await queries
-          .select({ isRetired: sql<boolean>`${isRetired}`, kind: beliefRevisions.kind, count: sql<number>`count(*)::int` })
-          .from(beliefHeads)
-          .innerJoin(beliefRevisions, isHead)
+          .select({ isRetired: sql<boolean>`${isRetired}`, kind: beliefs.kind, count: count() })
+          .from(beliefs)
           .where(and(...matches))
-          .groupBy(sql`1`, beliefRevisions.kind)
+          .groupBy(sql`1`, beliefs.kind)
         const counts = { [BeliefState.Active]: { ...none }, [BeliefState.Retired]: { ...none } }
         for (const group of groups) counts[group.isRetired ? BeliefState.Retired : BeliefState.Active][group.kind] = group.count
-        const rows = await headsWhere(
-          and(
-            ...matches,
-            state && (state === BeliefState.Retired ? isRetired : sql`not ${isRetired}`),
-            kind && eq(beliefRevisions.kind, kind),
-          ),
-        )
-          .orderBy(...newestFirst)
+        const rows = await beliefsWhere(and(...matches, isIn(state), kind && eq(beliefs.kind, kind)))
+          .orderBy(...lastChangedFirst)
           .limit(limit)
           .offset(offset)
         const states = state ? [state] : Object.values(BeliefState)
@@ -192,29 +158,22 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
       }),
 
     search({ state, kind, ids, from, to, near, ...query }) {
-      const { beliefId, revision, recordedAt, claim, subject, aspect, scope } = beliefRevisions
-      const filters = and(
-        state && (state === BeliefState.Retired ? isRetired : sql`not ${isRetired}`),
-        kind && eq(beliefRevisions.kind, kind),
-        ids && sql`${beliefId} in (select jsonb_array_elements_text(${contained(ids)}))`,
-        ...within(recordedAt, from, to),
-      )
-      const heads = sql`${beliefHeads} inner join ${beliefRevisions} on ${isHead}`
+      const { id, createdAt, claim, subject, aspect, scope } = beliefs
+      const filters = and(isIn(state), kind && eq(beliefs.kind, kind), ids && sql`${id} in ${listOf(ids)}`, ...within(createdAt, from, to))
       // The filters apply before the limit, so that the first few are of what they let through.
       const nearest = near && sql`(
         select wanted.id, row_number() over (order by wanted.place) as place
         from jsonb_array_elements_text(${contained(near.ids)}) with ordinality as wanted(id, place)
-        inner join ${beliefHeads} on ${beliefHeads.beliefId} = wanted.id inner join ${beliefRevisions} on ${isHead}
+        inner join ${beliefs} on ${id} = wanted.id
         where ${filters ?? sql`true`} order by wanted.place limit ${near.limit}
       ) as nearest`
       return rankedSearch(
         { transaction },
         {
-          from: nearest ? sql`${heads} left join ${nearest} on nearest.id = ${beliefId}` : heads,
+          from: nearest ? sql`${beliefs} left join ${nearest} on nearest.id = ${id}` : sql`${beliefs}`,
           filters,
-          id: sql`${beliefId}`,
-          key: sql`${beliefId} || '@' || ${revision}`,
-          at: sql`${recordedAt}`,
+          id: sql`${id}`,
+          at: sql`${createdAt}`,
           title: sql`${claim}`,
           texts: [subject, aspect, scope].map(column => sql`${column}`),
           near: near && sql`nearest.place`,
@@ -241,74 +200,26 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
     linesOf: (sourceIds, words) =>
       sourceIds.length === 0 ? Promise.resolve(new Map()) : translated(() => linesHolding(queries, sql`select ${sources.id} as id, ${CONTENT} as text from ${sources} where ${inArray(sources.id, sourceIds)}`, words)),
 
-    revisionsOf: beliefId =>
-      translated(async () => {
-        const rows = await queries.select().from(beliefRevisions).where(eq(beliefRevisions.beliefId, beliefId)).orderBy(beliefRevisions.revision)
-        return rows.map(toBelief)
-      }),
+    named: async beliefIds => (beliefIds.length === 0 ? [] : translated(async () => beliefsOf(await beliefsWhere(sql`${beliefs.id} in ${listOf(beliefIds)}`)))),
 
     citing: beliefId =>
-      translated(async () =>
-        beliefsOf(await headsWhere(cites(queries, contained({ premise_refs: [{ belief_id: beliefId }] }))).orderBy(...newestFirst)),
-      ),
+      translated(async () => beliefsOf(await beliefsWhere(sql`${beliefs.basis} @> ${contained({ premise_refs: [{ belief_id: beliefId }] })}`).orderBy(...lastChangedFirst))),
 
-    restingOn: async (refs, { except = [], exceptBeliefs = [], limit }) => {
-      if (refs.length === 0) return { revisions: [], total: { beliefs: 0, revisions: 0 } }
-      const matching = queries.$with("matching").as(
-        queries
-          .select({ beliefId: beliefRevisions.beliefId, revision: beliefRevisions.revision, place: sql<unknown>`array[${beliefRevisions.watermark}, ${beliefRevisions.position}]`.as("place") })
-          .from(beliefRevisions)
-          .where(
-            and(
-              sql`exists (select from jsonb_array_elements(${beliefRevisions.basis} -> 'premise_refs') as premise(ref) where ${isOneOf(sql`premise.ref`, refs)})`,
-              except.length > 0 ? not(isOneOf(REF_OF_ROW, except)) : undefined,
-              exceptBeliefs.length > 0 ? sql`${beliefRevisions.beliefId} not in (select jsonb_array_elements_text(${contained(exceptBeliefs)}))` : undefined,
-            ),
-          ),
-      )
-      const page = queries.$with("page").as(
-        queries
-          .select({
-            id: sql<Id>`${matching.beliefId}`.as("id"),
-            first: sql<unknown>`min(${matching.place})`.as("first"),
-            beliefs: sql<number>`(count(*) over ())::int`.as("beliefs"),
-            revisions: sql<number>`(sum(count(*)) over ())::int`.as("revisions"),
-          })
-          .from(matching)
-          .groupBy(matching.beliefId)
-          .orderBy(sql`min(${matching.place})`)
-          .limit(limit),
-      )
+    restingOn: async (beliefIds, { except = [], limit }) => {
+      if (beliefIds.length === 0) return { beliefs: [], total: 0 }
+      const matching = and(namesAny("premise_refs", "belief_id", beliefIds), except.length > 0 ? sql`${beliefs.id} not in ${listOf(except)}` : undefined)
       const rows = await translated(() =>
         queries
-          .with(matching, page)
-          .select({ revision: beliefRevisions, beliefs: page.beliefs, revisions: page.revisions })
-          .from(page)
-          .innerJoin(matching, eq(matching.beliefId, page.id))
-          .innerJoin(beliefRevisions, and(eq(beliefRevisions.beliefId, matching.beliefId), eq(beliefRevisions.revision, matching.revision)))
-          .orderBy(page.first, beliefRevisions.revision),
+          .select({ belief: beliefs, total: sql<number>`(count(*) over ())::int` })
+          .from(beliefs)
+          .where(matching)
+          .orderBy(beliefs.createdWatermark, beliefs.createdPosition)
+          .limit(limit),
       )
-      const [{ beliefs, revisions } = { beliefs: 0, revisions: 0 }] = rows
-      return { revisions: beliefsOf(rows), total: { beliefs, revisions } }
+      return { beliefs: beliefsOf(rows.map(({ belief }) => belief)), total: rows[0]?.total ?? 0 }
     },
 
-    replacedBy: beliefId =>
-      translated(async () =>
-        beliefsOf(await headsWhere(sql`${beliefRevisions.replacedBy} ->> 'belief_id' = ${beliefId}`).orderBy(...newestFirst)),
-      ),
-
-    headsOf: async beliefIds =>
-      beliefIds.length === 0 ? [] : translated(async () => beliefsOf(await headsWhere(inArray(beliefHeads.beliefId, beliefIds)))),
-
-    exactly: async refs =>
-      refs.length === 0
-        ? []
-        : translated(async () => {
-            const named = new Set(refs.map(beliefKey))
-            const ids = [...new Set(refs.map(({ belief_id }) => belief_id))]
-            const rows = await queries.select().from(beliefRevisions).where(inArray(beliefRevisions.beliefId, ids))
-            return rows.map(toBelief).filter(({ id, revision }) => named.has(beliefKey({ belief_id: id, revision })))
-          }),
+    replacedBy: beliefId => translated(async () => beliefsOf(await beliefsWhere(eq(beliefs.replacedBy, beliefId)).orderBy(...lastChangedFirst))),
 
     sourcesOf: async sourceIds => {
       if (sourceIds.length === 0) return []
@@ -318,31 +229,17 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
 
     citationsOf: sourceId =>
       translated(async () => {
-        const rows = await queries
-          .select({ revision: beliefRevisions, cited: someRevision.basis, number: someRevision.revision })
-          .from(someRevision)
-          .innerJoin(beliefHeads, eq(beliefHeads.beliefId, someRevision.beliefId))
-          .innerJoin(beliefRevisions, isHead)
-          .where(sql`${someRevision.basis} @> ${contained({ source_refs: [{ source_id: sourceId }] })}`)
-          .orderBy(...newestFirst, someRevision.revision)
-        const citations = new Map<string, { ref: SourceRef; belief: Belief; revisions: number[] }>()
-        for (const { revision, cited, number } of rows) {
-          for (const ref of cited.source_refs.filter(({ source_id }) => source_id === sourceId)) {
-            const key = `${revision.beliefId} ${ref.locator ?? ""}`
-            const known = citations.get(key)
-            if (known) known.revisions.push(number)
-            else citations.set(key, { ref, belief: toBelief(revision), revisions: [number] })
-          }
-        }
+        const citing = beliefsOf(await beliefsWhere(citesSource(sourceId)).orderBy(...lastChangedFirst))
+        const citations = new Map(citing.flatMap(belief => belief.basis.source_refs.filter(ref => ref.source_id === sourceId).map(ref => [`${belief.id} ${ref.locator ?? ""}`, { ref, belief }] as const)))
         return [...citations.values()]
       }),
 
     commitsOf: async operationIds =>
       operationIds.length === 0 ? [] : translated(async () => (await readEntries(queries, inArray(commits.operationId, operationIds))).map(toFeedEntry)),
 
-    commitsWriting: async refs => {
-      if (refs.length === 0) return []
-      const watermarks = queries.select({ watermark: beliefRevisions.watermark }).from(beliefRevisions).where(isOneOf(REF_OF_ROW, refs))
+    commitsCreating: async beliefIds => {
+      if (beliefIds.length === 0) return []
+      const watermarks = queries.select({ watermark: beliefs.createdWatermark }).from(beliefs).where(sql`${beliefs.id} in ${listOf(beliefIds)}`)
       return translated(async () => (await readEntries(queries, inArray(commits.watermark, watermarks))).map(toFeedEntry))
     },
 
@@ -354,7 +251,7 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
         return { entries: entries.reverse(), total: await queries.$count(commits, ofRole) }
       }),
 
-    sampleActive: limit => translated(async () => beliefsOf(await headsWhere(sql`not ${isRetired}`).orderBy(sql`random()`).limit(limit))),
+    sampleActive: limit => translated(async () => beliefsOf(await beliefsWhere(isActive).orderBy(sql`random()`).limit(limit))),
   }
 }
 
@@ -372,9 +269,9 @@ function bindTransaction(queries: Queries, call: Call, nextWatermark: Watermark)
     },
     log: {
       ...reads.log,
-      append: ({ commit, revisions, requestFingerprint }) =>
+      append: ({ commit, beliefs: written, requestFingerprint }) =>
         call(async () => {
-          checkEntry({ commit, revisions }, nextWatermark)
+          checkEntry({ commit, beliefs: written }, nextWatermark)
           const { watermark, operation_id, actor, causes, changes } = commit
           await queries.insert(commits).values({
             watermark,
@@ -384,10 +281,11 @@ function bindTransaction(queries: Queries, call: Call, nextWatermark: Watermark)
             actorId: actor.id,
             causes,
           })
-          await queries
-            .insert(beliefRevisions)
-            .values(revisions.map((belief, position) => ({ ...toRevisionRow(belief), watermark, position })))
-          for (const change of changes) await moveHead(queries, change)
+          // The new ones first, because a retirement can name one of them as its replacement.
+          const positioned = written.map((belief, position) => ({ belief, position, type: changes[position]!.type }))
+          const created = positioned.filter(({ type }) => type === MutationType.Create)
+          if (created.length > 0) await queries.insert(beliefs).values(created.map(({ belief, position }) => toCreatedRow(belief, position)))
+          for (const { belief, position, type } of positioned) if (type === MutationType.Retire) await retire(queries, belief, position)
           await queries.update(beliefSpace).set({ watermark })
         }),
     },
@@ -434,51 +332,56 @@ function watermarkOf(rows: { watermark: Watermark }[]): Watermark {
 
 function checkEntry(entry: CommitFeedEntry, nextWatermark: Watermark): void {
   if (!CommitFeedEntry.safeParse(entry).success) throw invalid("The commit does not satisfy its contract")
-  const { commit, revisions } = entry
+  const { commit, beliefs: written } = entry
   if (commit.watermark !== nextWatermark) throw invalid("The commit does not have the next watermark")
-  const { changes } = commit
   const matches =
-    revisions.length === changes.length &&
-    revisions.every(({ id, revision }, index) => {
-      const { after } = changes[index]!
-      return id === after.belief_id && revision === after.revision
+    written.length === commit.changes.length &&
+    written.every(({ id, created_watermark, retirement }, index) => {
+      const { type, belief } = commit.changes[index]!
+      return id === belief.belief_id && (type === MutationType.Create ? created_watermark === nextWatermark && !retirement : retirement?.watermark === nextWatermark)
     })
-  if (!matches) throw invalid("The revisions do not match the changes of the commit")
+  if (!matches) throw invalid("The Beliefs do not match the changes of the commit")
 }
 
-async function moveHead(queries: Queries, { before, after }: BeliefChange): Promise<void> {
-  const head = { beliefId: after.belief_id, revision: after.revision }
-  if (before === null) {
-    await queries.insert(beliefHeads).values(head)
-    return
-  }
-  const isExpected = and(eq(beliefHeads.beliefId, before.belief_id), eq(beliefHeads.revision, before.revision))
-  const moved = await queries.update(beliefHeads).set(head).where(isExpected).returning()
-  if (moved.length === 0) throw invalid("A revision does not follow the current head")
+// Writes nothing but the retirement, and only once: the condition holds whoever calls and whatever was read before.
+async function retire(queries: Queries, { id, retirement }: Belief, position: number): Promise<void> {
+  const { at, watermark, reason, replaced_by } = retirement!
+  const retired = await queries
+    .update(beliefs)
+    .set({ retiredWatermark: watermark, retiredPosition: position, retiredAt: at, retirementReason: reason, replacedBy: replaced_by?.belief_id })
+    .where(and(eq(beliefs.id, id), isActive))
+    .returning({ id: beliefs.id })
+  if (retired.length === 0) throw invalid("Only an Active Belief can be retired")
 }
 
-// The join gives one row per revision, ordered, so consecutive rows with one watermark are one commit.
+// Each change of a commit is a creation or a retirement that carries its watermark. Consecutive rows with one watermark
+// are one commit.
 async function readEntries(queries: Queries, which: SQL): Promise<RecordedEntry[]> {
+  const { id, createdWatermark, createdPosition, retiredWatermark, retiredPosition } = beliefs
   const rows = await queries
-    .select({ commit: commits, revision: beliefRevisions })
+    .select({ commit: commits, belief: beliefs, type: sql<MutationType>`change.type` })
     .from(commits)
-    .innerJoin(beliefRevisions, eq(beliefRevisions.watermark, commits.watermark))
+    .innerJoin(
+      sql`lateral (
+        select ${id} as id, ${createdPosition} as position, ${MutationType.Create}::text as type from ${beliefs} where ${createdWatermark} = ${commits.watermark}
+        union all
+        select ${id}, ${retiredPosition}, ${MutationType.Retire}::text from ${beliefs} where ${retiredWatermark} = ${commits.watermark}
+      ) as change`,
+      sql`true`,
+    )
+    .innerJoin(beliefs, sql`${id} = change.id`)
     .where(which)
-    .orderBy(commits.watermark, beliefRevisions.position)
-  const byWatermark = Map.groupBy(rows, row => row.commit.watermark)
-  return [...byWatermark.values()].map(group => {
-    const recorded = group[0]!.commit
-    const revisions = group.map(row => toBelief(row.revision))
-    const states = group.map(row => row.revision.state)
-    return { commit: toCommit(recorded, revisions), revisions, requestFingerprint: recorded.requestFingerprint, states }
+    .orderBy(commits.watermark, sql`change.position`)
+  return [...Map.groupBy(rows, row => row.commit.watermark).values()].map(group => {
+    const { watermark, operationId, actorKind, actorId, causes, requestFingerprint } = group[0]!.commit
+    const changes = group.map(({ type, belief }) => ({ type, belief: { belief_id: belief.id } }))
+    const commit: Commit = { operation_id: operationId, watermark, actor: { kind: actorKind, id: actorId }, causes, changes }
+    // A later retirement is no part of what this commit did.
+    return { commit, beliefs: group.map(({ belief }) => beliefAsOf(toBelief(belief), watermark)!), requestFingerprint }
   })
 }
 
-const toFeedEntry = ({ commit, revisions }: RecordedEntry): CommitFeedEntry => ({ commit, revisions })
-
-// The cast lets a revision beyond the column's range be looked up and simply not be found.
-const isRevision = (ref: BeliefRef): SQL =>
-  and(eq(beliefRevisions.beliefId, ref.belief_id), sql`${beliefRevisions.revision} = ${ref.revision}::bigint`)!
+const toFeedEntry = ({ commit, beliefs: written }: RecordedEntry): CommitFeedEntry => ({ commit, beliefs: written })
 
 function outcome<T>(value: T | undefined): ReadOutcome<T> {
   return value === undefined ? { status: ReadStatus.NotFound } : { status: ReadStatus.Ok, value }
@@ -486,33 +389,16 @@ function outcome<T>(value: T | undefined): ReadOutcome<T> {
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-function toCommit(row: typeof commits.$inferSelect, revisions: Belief[]): Commit {
-  return {
-    operation_id: row.operationId,
-    watermark: row.watermark,
-    actor: { kind: row.actorKind, id: row.actorId },
-    causes: row.causes,
-    changes: revisions.map(({ id, revision }) => ({
-      before: revision === 1 ? null : { belief_id: id, revision: revision - 1 },
-      after: { belief_id: id, revision },
-    })),
-  }
+function toBelief(row: typeof beliefs.$inferSelect): Belief {
+  const { id, subject, aspect, claim, scope, kind, confidence, basis, createdAt, createdWatermark, retiredAt, retiredWatermark, retirementReason, replacedBy } = row
+  const content = { id, subject, aspect, claim, scope, kind, confidence, basis, created_at: createdAt, created_watermark: createdWatermark }
+  if (retiredWatermark === null) return { ...content, state: BeliefState.Active }
+  const retirement = { at: retiredAt!, watermark: retiredWatermark, reason: retirementReason!, ...(replacedBy !== null && { replaced_by: { belief_id: replacedBy } }) }
+  return { ...content, state: BeliefState.Retired, retirement }
 }
 
-function toBelief(row: typeof beliefRevisions.$inferSelect): Belief {
-  const { beliefId, state, retirementReason, replacedBy, recordedAt, watermark, position, ...content } = row
-  return {
-    id: beliefId,
-    ...content,
-    state: currentState(state),
-    ...(retirementReason !== null && { retirement_reason: retirementReason }),
-    ...(replacedBy !== null && { replaced_by: replacedBy }),
-    recorded_at: recordedAt,
-  }
-}
-
-function toRevisionRow({ id, retirement_reason, replaced_by, recorded_at, ...content }: Belief) {
-  return { beliefId: id, ...content, retirementReason: retirement_reason, replacedBy: replaced_by, recordedAt: recorded_at }
+function toCreatedRow({ state: _state, retirement: _retirement, created_at, created_watermark, ...content }: Belief, position: number) {
+  return { ...content, createdAt: created_at, createdWatermark: created_watermark, createdPosition: position }
 }
 
 function toSource(row: Omit<typeof sources.$inferSelect, "bytes">): Source {

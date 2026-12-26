@@ -159,7 +159,7 @@ async function everything(): Promise<Record<"ticket" | "belief" | "source" | "do
   ])
   return {
     ticket: tickets.map(({ id, published_at, question, reason, resolved, classification, tags }) => ({ key: `ticket:${id}`, at: time(published_at), title: question, text: reason, status: resolved ? "resolved" : "open", classification, tags })),
-    belief: beliefs.map(({ belief_id, revision, recorded_at, claim, subject, aspect, scope, state, kind }) => ({ key: `belief:${belief_id}@${revision}`, at: time(recorded_at), title: claim, text: [subject, aspect, scope].join("\n"), state, kind })),
+    belief: beliefs.map(({ belief_id, recorded_at, claim, subject, aspect, scope, state, kind }) => ({ key: `belief:${belief_id}@${revision}`, at: time(recorded_at), title: claim, text: [subject, aspect, scope].join("\n"), state, kind })),
     source: sources.map(({ id, captured_at, origin_location, origin_version, bytes }) => ({ key: `source:${id}`, at: time(captured_at), title: origin_location, text: `${origin_version ?? ""}\n${new TextDecoder().decode(bytes)}` })),
     document: documents.map(({ name, added_at, text }) => ({ key: `document:${name}`, at: time(added_at), title: name, text })),
   }

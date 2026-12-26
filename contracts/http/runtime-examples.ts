@@ -36,7 +36,7 @@ const TASKS: RuntimeTask[] = [
     createdAt: at(13),
     finishedAt: null,
     attempts: 1,
-    beliefs: [{ belief_id: "belief-mobile", revision: 1 }],
+    beliefs: [{ belief_id: "belief-mobile" }],
   },
   {
     ...NO_LINKS,
@@ -60,7 +60,7 @@ const TASKS: RuntimeTask[] = [
     createdAt: at(12),
     finishedAt: at(14),
     attempts: 1,
-    beliefs: [{ belief_id: "belief-gateway", revision: 1 }],
+    beliefs: [{ belief_id: "belief-gateway" }],
   },
   {
     ...NO_LINKS,

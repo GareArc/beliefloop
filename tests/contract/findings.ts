@@ -209,7 +209,7 @@ export const RESOLUTION: Resolution = {
       speaker: person("chloe"),
       text: "No. This setting is for our own services, and the handbook speaks of clients outside.",
       createdAt: "2026-02-02T11:20:30.250Z",
-      references: [{ belief_id: "simulated-B-3", revision: 1 }, { belief_id: "simulated-B-1", revision: 1 }],
+      references: [{ belief_id: "simulated-B-3" }, { belief_id: "simulated-B-1" }],
     },
     { speaker: person("ben"), text: "Then both are right.", createdAt: "2026-02-03T08:58:00.000Z" },
   ],

@@ -46,7 +46,7 @@ test("a question needs the change and the statement that it departs from", () =>
 })
 
 test("a capture without any line of it is counted, unless a premise beneath the evidence names one", () => {
-  const cites = (locator?: string, ...premises: string[]) => ({ source_refs: [{ source_id: "pull", locator }], premise_refs: premises.map(belief_id => ({ belief_id, revision: 1 })) })
+  const cites = (locator?: string, ...premises: string[]) => ({ source_refs: [{ source_id: "pull", locator }], premise_refs: premises.map(belief_id => ({ belief_id })) })
   const records: Record<string, ReturnType<typeof cites>> = { "vague@1": cites(undefined), "step@1": cites(undefined, "exact"), "exact@1": cites("L6-L7") }
   const count = (...evidence: Parameters<typeof cites>) => wholeOnly(cites(...evidence), ref => records[ref])
   expect([count(undefined), count(undefined, "vague"), count(undefined, "step"), count("L6", "vague")]).toEqual([["pull"], ["pull"], [], []])

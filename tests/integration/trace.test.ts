@@ -36,7 +36,7 @@ beforeAll(async () => {
 afterAll(() => migrated.drop())
 
 const INVESTIGATOR = as(ActorKind.Investigator)
-const SEED = { belief_id: "B-1", revision: 1 }
+const SEED = { belief_id: "B-1" }
 const UNIT = { seeds: [SEED], minWatermark: 0 }
 const deciding = (reason: string) => ({ results: [{ seed: SEED, status: SeedStatus.Unresolved, reason, outputs: [] }] })
 const started = (callId: string) => ({

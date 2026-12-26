@@ -8,7 +8,7 @@ import { createTraceRecorder } from "../../src/modules/trace"
 const [url, name, count] = process.argv.slice(2) as [string, string, string]
 const database = openDatabase(url)
 const store = createPostgresTraceStore(database)
-const seed = { belief_id: "B-1", revision: 1 }
+const seed = { belief_id: "B-1" }
 
 await store.findRun("warm-up")
 console.log("ready")

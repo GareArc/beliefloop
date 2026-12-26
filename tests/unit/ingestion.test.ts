@@ -668,7 +668,7 @@ describe("human signals", () => {
       submissionId: "resolution-1",
       author: GARETH,
       reviewId: "R-3",
-      target: { belief_id: "b-1", revision: 1 },
+      target: { belief_id: "b-1" },
       turns: [
         say(INVESTIGATOR, "What should the default visibility be for Enterprise publishing?"),
         say(ALICE, "I think Enterprise publishing should default to restricted."),
@@ -707,7 +707,7 @@ describe("human signals", () => {
       ...TEACH,
       submissionId: "uncertain-1",
       reviewId: "R-2",
-      target: { belief_id: "b-1", revision: 1 },
+      target: { belief_id: "b-1" },
       turns: [say(INVESTIGATOR, "Is the restricted default intentional?"), say(DANA, "Maybe. I would need to check.")],
     }
     expect(await ingestion.human.submit(signal, providerRun("uncertain-1"))).toEqual({ status: AdmissionStatus.Empty })
@@ -757,7 +757,7 @@ describe("human signals", () => {
 
   test("an Answer without the question it answers is refused before any call", async () => {
     const { ingestion } = setUp([])
-    const target = { belief_id: "b-1", revision: 1 }
+    const target = { belief_id: "b-1" }
     const result = await ingestion.human.deliver({ ...TEACH, submissionId: "answer-2", reviewId: "R-1", target, turns: [say(DANA, "Yes.")] })
     expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.InvalidInput } })
   })
@@ -787,7 +787,7 @@ describe("human signals", () => {
   })
 
   test("the capture names the Beliefs that a speaker cited beside the turn, where they cannot be quoted", () => {
-    const cited = [{ belief_id: "b-1", revision: 2 }, { belief_id: "b-2", revision: 1 }]
+    const cited = [{ belief_id: "b-1" }, { belief_id: "b-2" }]
     const turns = [{ ...say(INVESTIGATOR, "Which one holds?"), references: cited }, { ...say(DANA, "The first."), references: [] }]
     const { text, lines } = humanCapture({ ...TEACH, turns })
     expect(linesOf(text).slice(3)).toEqual([
@@ -831,11 +831,11 @@ describe("human signals", () => {
     const fixtures = await loadHumanFixtures()
     expect(Object.keys(fixtures)).toEqual(["answer-yes", "confirmed-over-disagreement", "thread", "teach", "ambiguous"])
     for (const [name, fixture] of Object.entries(fixtures)) {
-      const signal = signalOf(fixture, name, { belief_id: "b-1", revision: 1 })
+      const signal = signalOf(fixture, name, { belief_id: "b-1" })
       expect(signal.turns.at(-1)!.speaker).toEqual(fixture.author)
     }
     const yes = fixtures["answer-yes"]!
-    const { start } = humanCapture(signalOf(yes, "answer-yes", { belief_id: "b-1", revision: 1 })).contribution
+    const { start } = humanCapture(signalOf(yes, "answer-yes", { belief_id: "b-1" })).contribution
     expect(start).toBe(9)
     const belief = (locators: string[]) =>
       ({ claim: "c", basis: { source_refs: locators.map(locator => ({ source_id: "s", locator })) } }) as unknown as Belief

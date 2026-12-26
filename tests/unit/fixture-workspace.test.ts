@@ -208,8 +208,8 @@ test("every Ticket has a graph and every Belief its replacements, also after a r
   expect(answered.graph.edges.some(({ type, to }) => type === "answered_in" && to === answered.root)).toBe(true)
   const { items } = await get("listBeliefs", "/api/beliefs")
   for (const { ref } of items) await get("getBeliefReplacements", `/api/beliefs/${beliefKey(ref)}/replacements`)
-  expect(await get("getBeliefReplacements", "/api/beliefs/belief-guess@1/replacements")).toMatchObject({ current: { ref: { belief_id: "belief-gateway" } }, steps: [{ reason: "The same pull request sets a limit further down." }] })
-  expect((await get("getBeliefReplacements", "/api/beliefs/belief-rule@1/replacements")).steps).toEqual([])
+  expect(await get("getBeliefReplacements", "/api/beliefs/belief-guess/replacements")).toMatchObject({ current: { ref: { belief_id: "belief-gateway" } }, steps: [{ reason: "The same pull request sets a limit further down." }] })
+  expect((await get("getBeliefReplacements", "/api/beliefs/belief-rule/replacements")).steps).toEqual([])
 })
 
 test("the provenance of the pull request is found by number and by capture, and no other subject gets it", async () => {

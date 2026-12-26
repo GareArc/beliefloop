@@ -21,7 +21,7 @@ const signal: HumanSignal = {
     { speaker: person(CONCLUSIONS.scoped.resolver), text: CONCLUSIONS.scoped.text },
   ],
   reviewId: "T-1",
-  target: { belief_id: "B-1", revision: 1 },
+  target: { belief_id: "B-1" },
 }
 const { text, contribution } = humanCapture(signal)
 const LAST = `L${contribution.start}-L${contribution.end}`

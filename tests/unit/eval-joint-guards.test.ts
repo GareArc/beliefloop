@@ -60,8 +60,8 @@ test("the command refuses a reserved seed, and every later step refuses a direct
 test("the scorer takes the labels of the seeds that the run used, and the full replay warns before it does anything", async () => {
   await write("corpus.json", SYNTHETIC)
   await write("queries.json", { calls: [] })
-  const labels = { topic: "SYNTHETIC", direct: [], useful: [], scoped: ["B-human@1"], misleading: [] }
-  await write("relevance-S-05.json", { seeds: { "B-S-05@1": labels } })
+  const labels = { topic: "SYNTHETIC", direct: [], useful: [], scoped: ["B-human"], misleading: [] }
+  await write("relevance-S-05.json", { seeds: { "B-S-05": labels } })
   await write("run.json", { corpus: `${directory}/corpus.json`, seed: "S-05", without: ["S-04", "human"] })
   // The only label is about a capture that was left out, so nothing is left to measure.
   const reduced = await run("score-joint", "--out", directory)
@@ -69,7 +69,7 @@ test("the scorer takes the labels of the seeds that the run used, and the full r
   expect(reduced.stderr).not.toContain("WARNING")
 
   await write("run.json", { corpus: `${directory}/corpus.json`, seed: "S-04", without: [] })
-  await write("relevance-S-04.json", { seeds: { "B-S-04@1": { ...labels, scoped: [] } } })
+  await write("relevance-S-04.json", { seeds: { "B-S-04": { ...labels, scoped: [] } } })
   const full = await run("score-joint", "--out", directory, `--${FULL_REPLAY_OPTION}`)
   expect(full.stderr).toContain("WARNING")
   expect(full.stderr).not.toContain("Refused")

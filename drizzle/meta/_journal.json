@@ -5,85 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797728186332,
-      "tag": "0000_extensions",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1797749875275,
-      "tag": "0001_canonical",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1797750163941,
-      "tag": "0002_trace",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797762991986,
-      "tag": "0003_dispatch",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1798108072621,
-      "tag": "0004_belief_replacement",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1798120598655,
-      "tag": "0005_interaction",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1798121999249,
-      "tag": "0006_source_intake",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1798122287252,
-      "tag": "0007_scheduling",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1798178530570,
-      "tag": "0008_topics",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1798254186319,
-      "tag": "0009_product_foundation",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1798265533078,
-      "tag": "0010_product_administration",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1798285758615,
-      "tag": "0011_product_completeness",
+      "when": 1798291349210,
+      "tag": "0000_baseline",
       "breakpoints": true
     }
   ]

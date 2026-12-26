@@ -96,7 +96,7 @@ async function team(app: Application) {
   return { mira: await enter(mira), ben: await signIn("ben"), eda: await signIn("heir") }
 }
 
-const TARGET: BeliefRef = { belief_id: "belief-rule", revision: 1 }
+const TARGET: BeliefRef = { belief_id: "belief-rule" }
 async function publish(app: Application, id: string, { delivery = "notify" as "notify" | "board", topics = [] as string[] } = {}) {
   const basis = { source_refs: [], premise_refs: [TARGET], reason: "It states a limit" }
   const content = { question: `Is ${id} intended?`, reason: "It differs", classification: "difference" as const, delivery, tags: topics, reads: [], approval: { runId: `review-${id}`, sequence: 0 } }

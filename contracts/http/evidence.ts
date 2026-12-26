@@ -16,9 +16,8 @@ import { FindingSummary } from "./workspace"
 
 const Count = z.int().nonnegative()
 
-// `ref`, `state` and `recordedAt` are always those of the present head. In a list the words are too. Beside an exact
-// reference, such as a premise or a Seed, the words are those of the cited revision, so a Belief that was retired since
-// shows what was cited and that it is retired.
+// A Belief as it is now. Its words and `createdAt` never change. `state` and `retiredAt` can: what a run saw when it read
+// the Belief is an `Observation`.
 export const BeliefSummary = z.strictObject({
   ref: BeliefRef,
   displayId: Text,
@@ -29,7 +28,9 @@ export const BeliefSummary = z.strictObject({
   claim: Text,
   scope: Text,
   confidence: z.enum(Confidence),
-  recordedAt: Timestamp,
+  createdAt: Timestamp,
+  // Null while it is Active.
+  retiredAt: Timestamp.nullable(),
   // Where its direct sources come from, each once.
   origins: z.array(Text),
 })
@@ -40,9 +41,17 @@ const byKind = z.strictObject({ observed: Count, asserted: Count, inferred: Coun
 export const BeliefCounts = z.strictObject({ active: byKind, retired: byKind })
 export type BeliefCounts = z.infer<typeof BeliefCounts>
 
-// A Belief that a view names by its exact reference. Null if it cannot be found.
+// A Belief that a view names by its reference. Null if it cannot be found.
 export const CitedBelief = z.strictObject({ ref: BeliefRef, belief: BeliefSummary.nullable() })
 export type CitedBelief = z.infer<typeof CitedBelief>
+
+// The state of a Belief as a run read it, and when. It comes from the recorded read and never changes, so it can differ
+// from the present `state`.
+export const Observation = z.strictObject({ state: z.enum(BeliefState), at: Timestamp })
+export type Observation = z.infer<typeof Observation>
+// `observed` is null if no recorded read opened the Belief there. Then nothing says which state was seen.
+export const ObservedBelief = z.strictObject({ ...CitedBelief.shape, observed: Observation.nullable() })
+export type ObservedBelief = z.infer<typeof ObservedBelief>
 
 export const CitedSource = z.strictObject({
   ref: SourceRef,
@@ -57,22 +66,20 @@ export const Origin = z.strictObject({ operationId: Id, actor: ActorRef, at: Tim
 export type Origin = z.infer<typeof Origin>
 
 export const BeliefDetail = z.strictObject({
-  // The exact revision that was asked for.
   belief: Belief,
   displayId: Text,
-  // Whether it is the head. Its `state` says whether it is Active.
-  isCurrent: z.boolean(),
-  head: BeliefRef,
-  // Every revision, oldest first. A Belief from before version 0.6 can have several wordings.
-  revisions: z.array(z.strictObject({ belief: Belief, origin: Origin.nullable() })),
+  // The operation that created it. Null if it cannot be found.
+  created: Origin.nullable(),
+  // The operation that retired it. Null while it is Active, or if that cannot be found: `belief.retirement` says which.
+  retired: Origin.nullable(),
   // The Belief that the retirement of this one names as its replacement. Null if there is none.
   replacedBy: BeliefSummary.nullable(),
   // The Beliefs whose retirement names this one as their replacement.
   replaces: z.array(BeliefSummary),
-  // What this revision cites directly.
+  // What it cites directly.
   premises: z.array(CitedBelief),
   sources: z.array(CitedSource),
-  // Beliefs that cite this one directly, in any revision.
+  // Beliefs that cite this one directly.
   citedBy: z.array(BeliefSummary),
   // Published findings that rest on it or are about it.
   findings: z.array(FindingSummary),
@@ -119,6 +126,8 @@ export type EvidenceStageView = ValueOf<typeof EvidenceStageView>
 export const EvidenceUseView = z.strictObject({
   record: z.union([z.strictObject({ belief: BeliefRef }), z.strictObject({ source: SourceRef })]),
   stage: z.enum(EvidenceStageView),
+  // Of a Belief that this run opened, the last time it did. Null for a hit that nobody opened and for a capture.
+  observed: Observation.nullable(),
   // The Seeds that it was used for, or `unknown` if one read served several and nothing recorded says more.
   seeds: z.union([z.array(BeliefRef), z.literal("unknown")]),
 })
@@ -226,16 +235,18 @@ export const JudgmentDetail = z.strictObject({
   // Every attempt, the first one first. Only one of them recorded the decision.
   runs: z.array(RunView),
   recordedBy: Id,
-  // Every Belief and capture that the results and the runs name, each reference once.
-  beliefs: z.array(CitedBelief),
+  // Every Belief and capture that the results and the runs name, each reference once. `observed` is the last read of the
+  // run that recorded the decision.
+  beliefs: z.array(ObservedBelief),
   sources: z.array(CitedSource),
 })
 export type JudgmentDetail = z.infer<typeof JudgmentDetail>
 
 // One record of an evidence graph. Records that several branches share stand here once, and `premises` leads on.
+// `observed` is the last read that the finding or its final review names. It is null for a premise further down that none
+// of them opened.
 export const EvidenceNode = z.strictObject({
-  ref: BeliefRef,
-  belief: BeliefSummary.nullable(),
+  ...ObservedBelief.shape,
   premises: z.array(BeliefRef),
   sources: z.array(SourceRef),
 })
@@ -319,7 +330,7 @@ export const EVIDENCE_OPERATIONS = {
     method: HttpMethod.Get,
     path: "/api/beliefs",
     summary:
-      "Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision",
+      "Beliefs, the last created or retired first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly",
     query: {
       state: stateFilter,
       kind: z.enum(BeliefKind).optional(),
@@ -333,7 +344,7 @@ export const EVIDENCE_OPERATIONS = {
     },
     response: z.strictObject({ ...pageOf(BeliefSummary).shape, counts: BeliefCounts }),
   }),
-  getBelief: operation({ method: HttpMethod.Get, path: "/api/beliefs/:beliefKey", summary: "One exact revision with its evidence and history", params: { beliefKey: BeliefKeyParam }, response: BeliefDetail }),
+  getBelief: operation({ method: HttpMethod.Get, path: "/api/beliefs/:beliefId", summary: "One Belief with its evidence, its origin and its retirement", params: { beliefId: BeliefKeyParam }, response: BeliefDetail }),
   getSource: operation({ method: HttpMethod.Get, path: "/api/sources/:sourceId", summary: "One capture and what cites it", params: { sourceId: Id }, response: SourceDetail }),
   getSourceFragment: operation({
     method: HttpMethod.Get,

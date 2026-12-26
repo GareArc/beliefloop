@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { beliefKey, BeliefRef } from "../cognition/belief"
+import type { BeliefRef } from "../cognition/belief"
 import { Id, Text, type ValueOf } from "../primitives"
 import { Access, type Principal } from "./access"
 
@@ -12,7 +12,7 @@ import { Access, type Principal } from "./access"
 // - Times are UTC, exactly as `Date.toISOString()` writes them. A null says "not yet" or "none". A field that is unknown
 //   says so by name and is never filled with a guess.
 // - Stable IDs identify. `displayId` is a short label for people and is never accepted as an input.
-// - An exact Belief revision is `{ belief_id, revision }` in a body and `<belief_id>@<revision>` in a path.
+// - A Belief is `{ belief_id }` in a body and its ID in a path. The ID is its whole identity.
 // - A person signs in with Google. Then the cookie `beliefloop_session` says who looks and acts. A script cannot read it,
 //   and a browser sends it on its own. Nothing in a URL, a header or a body selects a member.
 // - A write is refused if its `Origin` is not the public origin of the server. A client sends nothing extra for that.
@@ -238,14 +238,8 @@ export const pageQuery = {
 export const pageOf = <T extends z.ZodType>(item: T) =>
   z.strictObject({ items: z.array(item), total: z.int().nonnegative(), limit: z.int().positive(), offset: z.int().nonnegative() })
 
-// `<belief_id>@<revision>` in a path.
-export const BeliefKeyParam = z.string().transform((text, context): BeliefRef => {
-  const at = text.lastIndexOf("@")
-  const parsed = BeliefRef.safeParse({ belief_id: text.slice(0, at), revision: Number(text.slice(at + 1)) })
-  if (parsed.success && beliefKey(parsed.data) === text) return parsed.data
-  context.addIssue({ code: "custom", message: "must be <belief_id>@<revision>" })
-  return z.NEVER
-})
+// The ID of a Belief in a path, as the reference that it names.
+export const BeliefKeyParam = Id.transform((belief_id): BeliefRef => ({ belief_id }))
 
 export const DisplayKind = { Finding: "F", Belief: "B", Judgment: "J", Source: "S" } as const
 export type DisplayKind = ValueOf<typeof DisplayKind>

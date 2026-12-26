@@ -205,7 +205,7 @@ describe("investigation", () => {
     expect((await statusOf(started)).investigation).toMatchObject({ reason: "queued", counts: { waitingBeliefs: 0 } })
     await db.execute(sql`update dispatch_cursor set watermark = (select watermark from belief_space)`)
     expect((await statusOf(started)).investigation.reason).toBe("nothing_left")
-    const seed = { beliefId: ref.belief_id, revision: ref.revision, role: ActorKind.Investigator, origin: "evidence" as const }
+    const seed = { beliefId: ref.belief_id, role: ActorKind.Investigator, origin: "evidence" as const }
     // The Skeptic takes the same Belief a second time.
     await db.insert(seeds).values([seed, { ...seed, role: ActorKind.Skeptic }])
     expect((await statusOf(started)).investigation).toMatchObject({ reason: "queued", counts: { waitingBeliefs: 1 } })
@@ -217,7 +217,7 @@ describe("investigation", () => {
     expect(await statusOf(off)).toMatchObject({ backgroundWork: { state: "disabled", action: { by: "operator" } }, investigation: { state: "disabled" }, review: { state: "disabled", reason: "background_off" } })
 
     // The allowance of this hour is used up.
-    await db.execute(sql`insert into seeds (belief_id, revision, role, origin, started_at) select 'B-' || n, 1, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
+    await db.execute(sql`insert into seeds (belief_id, role, origin, started_at) select 'B-' || n, 1, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
     expect((await statusOf(started)).investigation).toMatchObject({ state: "waiting", reason: "allowance_used", until: at(60) })
     await db.delete(seeds)
 

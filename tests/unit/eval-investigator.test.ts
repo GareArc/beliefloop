@@ -27,7 +27,7 @@ const index = new CorpusIndex(corpus, refs)
 const RUN = "run-1"
 const ref = (name: string) => {
   const [belief_id, revision] = index.stored(name).split("@")
-  return { belief_id: belief_id!, revision: Number(revision) }
+  return { belief_id: belief_id! }
 }
 
 // One unit whose run opened `opened` and, unless it is null, recorded `judgment`. Read `i` ends at sequence `2 * i + 2`.
@@ -37,7 +37,7 @@ function record(scenario: string, seeds: string[], opened: string[], judgment: J
   opened.forEach((name, position) => {
     const head = index.head(name)
     const belief = {
-      id: ref(name).belief_id, revision: ref(name).revision, subject: head.subject, aspect: head.aspect, claim: head.claim, scope: head.scope,
+      id: ref(name).belief_id, subject: head.subject, aspect: head.aspect, claim: head.claim, scope: head.scope,
       kind: head.kind, state: head.state, confidence: head.confidence, recorded_at: "2026-01-01T00:00:00.000Z",
       basis: { source_refs: [{ source_id: "S" }], premise_refs: [], reason: head.reason },
     }

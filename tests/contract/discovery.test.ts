@@ -42,7 +42,7 @@ describe("the search over everything", () => {
 
   test("related records are asked for by the key of a reference", () => {
     const { params } = DISCOVERY_OPERATIONS.listRelated
-    for (const key of ["ticket:ticket-1", "belief:belief-rule@1", "document:upload-rules.md"]) expect(params.safeParse({ key }).success).toBe(true)
+    for (const key of ["ticket:ticket-1", "belief:belief-rule", "document:upload-rules.md"]) expect(params.safeParse({ key }).success).toBe(true)
     for (const key of ["ticket-1", "review:1", "ticket:"]) expect(params.safeParse({ key }).success, key).toBe(false)
   })
 })

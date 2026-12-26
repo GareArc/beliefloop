@@ -4,7 +4,7 @@ import * as contracts from "../../contracts"
 import { batch, belief, commit, draft, invocation, prepared, review } from "./examples"
 
 const { MutationType } = contracts
-const ref = { belief_id: "B-1", revision: 1 }
+const ref = { belief_id: "B-1" }
 const trace = { runId: "run-1", sequence: 0 }
 const usage = { inputTokens: 10, cachedInputTokens: 4, outputTokens: 5, reasoningTokens: null, totalTokens: 15 }
 const retire = { type: MutationType.Retire, target: ref, reason: "Superseded by B-2" }
@@ -100,14 +100,14 @@ const cases: Record<string, Case> = {
     valid: {
       active: belief(),
       retired: belief({ revision: 2, state: "retired", retirement_reason: "Superseded" }),
-      replaced: belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: { belief_id: "B-2", revision: 1 } }),
+      replaced: belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: { belief_id: "B-2" } }),
     },
     malformed: {
       "revision zero": [belief({ revision: 0 }), "revision"],
       "fractional revision": [belief({ revision: 1.5 }), "revision"],
       "retired without a reason": [belief({ state: "retired" }), "exactly when the Belief is retired"],
       "reason without retirement": [belief({ retirement_reason: "Old" }), "exactly when the Belief is retired"],
-      "active and replaced": [belief({ replaced_by: { belief_id: "B-2", revision: 1 } }), "only a retired Belief can be replaced"],
+      "active and replaced": [belief({ replaced_by: { belief_id: "B-2" } }), "only a retired Belief can be replaced"],
       "replaced by itself": [
         belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: ref }),
         "only by another one",
@@ -124,8 +124,8 @@ const cases: Record<string, Case> = {
         sources: undefined,
         mutations: [
           { type: "create", draft: draft() },
-          { type: "retire", target: { belief_id: "B-2", revision: 3 }, reason: "Too wide", replacement: { mutationIndex: 0 } },
-          { type: "retire", target: { belief_id: "B-3", revision: 1 }, reason: "Says the same", replacement: { ref } },
+          { type: "retire", target: { belief_id: "B-2" }, reason: "Too wide", replacement: { mutationIndex: 0 } },
+          { type: "retire", target: { belief_id: "B-3" }, reason: "Says the same", replacement: { ref } },
         ],
       }),
     },
@@ -140,7 +140,7 @@ const cases: Record<string, Case> = {
         "same Belief twice",
       ],
       "a replacement that it retires too": [
-        batch({ sources: undefined, mutations: [retire, { ...retire, target: { belief_id: "B-2", revision: 1 }, replacement: { ref } }] as never }),
+        batch({ sources: undefined, mutations: [retire, { ...retire, target: { belief_id: "B-2" }, replacement: { ref } }] as never }),
         "a replacement must be",
       ],
       "a replacement that nothing creates": [
@@ -167,7 +167,7 @@ const cases: Record<string, Case> = {
         "advance one Belief by one revision",
       ],
       "changed identity": [
-        { ...commit, changes: [{ before: ref, after: { belief_id: "B-2", revision: 2 } }] },
+        { ...commit, changes: [{ before: ref, after: { belief_id: "B-2" } }] },
         "advance one Belief by one revision",
       ],
     },
@@ -440,7 +440,7 @@ const cases: Record<string, Case> = {
       "missing Ticket": { events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], reuse: [], unavailable: [{ ticketId: "T-0" }] },
       "reuse by a result without outputs": {
         ...{ events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], unavailable: [] },
-        reuse: [{ belief: { belief_id: "B-1", revision: 1 }, judgment: { runId: "run-1", sequence: 3 }, operationId: "op-1", resultIndex: 0, outputIndex: null, ticketId: null }],
+        reuse: [{ belief: { belief_id: "B-1" }, judgment: { runId: "run-1", sequence: 3 }, operationId: "op-1", resultIndex: 0, outputIndex: null, ticketId: null }],
       },
     },
     malformed: {

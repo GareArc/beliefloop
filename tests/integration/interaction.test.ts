@@ -341,7 +341,7 @@ describe("discussion", () => {
       { mentions: ["@ ben"] },
       { references: [{ belief_id: limit.belief_id }] },
       { references: [{ ...limit, revision: 2 }] },
-      { references: [limit, { belief_id: "B-unknown", revision: 1 }] },
+      { references: [limit, { belief_id: "B-unknown" }] },
     ]
     for (const input of refused) {
       await expect(interaction.comment(ticket.id, { personId: "ana", text: "See this", ...input } as never)).rejects.toMatchObject(invalidInput)

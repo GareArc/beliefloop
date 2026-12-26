@@ -87,7 +87,7 @@ describe("an approval", () => {
       expect(runId).toBe(run.context.runId)
       return run.events[sequence]!
     })
-    const opened = reads.flatMap(({ data }: any) => (data.output.value?.belief ? [beliefKey({ belief_id: data.output.value.belief.id, revision: 1 })] : []))
+    const opened = reads.flatMap(({ data }: any) => (data.output.value?.belief ? [beliefKey({ belief_id: data.output.value.belief.id })] : []))
     expect(opened).toEqual(expect.arrayContaining([job, rule, conclusion].map(beliefKey)))
     expect(reads.filter(isAnsweredSearch).length).toBeGreaterThan(0)
     // The recorder accepted it, and the contract can make a Ticket of it.

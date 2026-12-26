@@ -62,7 +62,7 @@ let history: ReturnType<typeof historian>
 const refs: Record<string, BeliefRef> = {}
 const tickets: Record<string, string> = {}
 
-const again = ({ belief_id, revision }: BeliefRef): BeliefRef => ({ belief_id, revision: revision + 1 })
+const again = ({ belief_id }: BeliefRef): BeliefRef => ({ belief_id })
 const resting = (premises: BeliefRef[], sources: string[] = []): Basis => ({ source_refs: sources.map(source_id => ({ source_id, locator: "L1" })), premise_refs: premises, reason: "The records say so" })
 
 let operations = 0
@@ -231,7 +231,7 @@ describe("the graph of a Belief", () => {
     const tables = await readTables(app.database)
     for (const direction of ["upstream", "downstream", "both"] as const) {
       for (const { key, id } of tables.beliefs) {
-        const { graph, root } = await graphOf({ belief_id: id, revision: Number(key.split("@").at(-1)) }, { ...WHOLE, direction })
+        const { graph, root } = await graphOf({ belief_id: id }, { ...WHOLE, direction })
         const expected = expectedGraph(tables, root, direction)
         expect([direction, key, shownIn(graph)]).toEqual([direction, key, { nodes: sorted(expected.nodes), edges: sorted(expected.edges), gaps: sorted(expected.gaps) }])
         expect(graph.gaps.every(({ reason }) => reason === "missing")).toBe(true)
@@ -293,7 +293,7 @@ describe("the graph of a Belief", () => {
       const { key, id } = tables.beliefs[chance(tables.beliefs.length)]!
       const direction = (["upstream", "downstream", "both"] as const)[chance(3)]!
       const limits = { direction, depth: 1 + chance(4), nodes: 1 + chance(14) }
-      const { graph, root } = await graphOf({ belief_id: id, revision: Number(key.split("@").at(-1)) }, limits)
+      const { graph, root } = await graphOf({ belief_id: id }, limits)
       const whole = expectedGraph(tables, root, direction)
       const inside = new Set(graph.nodes.map(node => node.id))
       const at = [key, limits]
@@ -330,7 +330,7 @@ describe("the impact of a Belief", () => {
   test("equals what the tables hold downstream of each revision", async () => {
     const tables = await readTables(app.database)
     for (const { key, id } of tables.beliefs) {
-      const { ref, beliefs, tickets, counts, unlisted } = await impactOf({ belief_id: id, revision: Number(key.split("@").at(-1)) })
+      const { ref, beliefs, tickets, counts, unlisted } = await impactOf({ belief_id: id })
       const expected = expectedImpact(tables, `belief:${key}`)
       expect([key, Object.fromEntries(beliefs.map(({ belief, distance }) => [belief.ref.belief_id, distance]))]).toEqual([key, expected.reached])
       expect(beliefs).toHaveLength(Object.keys(expected.reached).length)

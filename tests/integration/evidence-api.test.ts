@@ -563,7 +563,7 @@ test("a store from before version 0.6 is shown with its several wordings, and it
     const wordings = await Promise.all([1, 2, 3].map(revision => get(old, "getBelief", `/api/beliefs/B-conclusion@${revision}`)))
     expect(new Set(wordings.map(({ belief }: { belief: Belief }) => belief.claim)).size).toBeGreaterThan(1)
     expect(wordings.map(({ revisions, isCurrent }) => [revisions.length, isCurrent])).toEqual([[3, false], [3, false], [3, true]])
-    expect((await get(old, "getBelief", "/api/beliefs/B-later@1")).premises.map(({ belief }) => belief!.ref.revision)).toContain(3)
+    expect((await get(old, "getBelief", "/api/beliefs/B-later")).premises.map(({ belief }) => belief!.ref.revision)).toContain(3)
     expect((await get(old, "listJudgments", "/api/judgments")).items.flatMap(({ ticketIds }) => ticketIds)).toEqual([])
   } finally {
     await old.close()

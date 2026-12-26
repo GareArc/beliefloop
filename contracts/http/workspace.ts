@@ -125,19 +125,18 @@ export const FindingCounts = z.strictObject({
 })
 export type FindingCounts = z.infer<typeof FindingCounts>
 
-// One exact record that the finding or its discussion cites.
+// One Belief that the finding or its discussion cites.
 export const CitedBeliefView = z.strictObject({
   ref: BeliefRef,
   displayId: Text,
-  // `target` and `premise` were adopted when the Ticket was published. `discussion` was cited by a person.
+  // `target` and `premise` were adopted when the Ticket was published, and were Active at that moment: nothing is published
+  // that rests on a retired Belief. `discussion` was cited by a person.
   roles: z.array(z.enum(["target", "premise", "discussion"])).min(1),
-  // The revision that was cited, or null if it cannot be found.
+  // As it is now, with the time, the reason and the replacement if it was retired since. Null if it cannot be found.
   belief: Belief.nullable(),
-  // Whether that revision is still the current one and Active.
+  // Whether it is still Active.
   isActive: z.boolean(),
-  // Its head now, with the reason and the replacement if it was retired. Null if it cannot be found.
-  current: Belief.nullable(),
-  // What the cited revision cites directly. `location` is where the capture came from, or null if it cannot be found.
+  // What it cites directly. `location` is where the capture came from, or null if it cannot be found.
   sources: z.array(z.strictObject({ ref: SourceRef, displayId: Text, location: Text.nullable() })),
 })
 export type CitedBeliefView = z.infer<typeof CitedBeliefView>
@@ -148,7 +147,7 @@ export const ProcessingView = z.strictObject({
   lastFailure: OperationFailure.nullable(),
   nextAttemptAt: Timestamp.nullable(),
   canRetry: z.boolean(),
-  // The asserted Beliefs that the conclusion led to, as they were recorded, and the captured transcript. `belief` is null
+  // The asserted Beliefs that the conclusion led to, as they are now, and the captured transcript. `belief` is null
   // if it cannot be found.
   beliefs: z.array(z.strictObject({ ref: BeliefRef, displayId: Text, belief: Belief.nullable() })),
   sources: z.array(SourceRef),

@@ -12,9 +12,9 @@ import {
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import type { WriteTransaction } from "../../src/modules/cognitive-core"
-import { commit, belief as exampleBelief, prepared as examplePrepared } from "../contract/examples"
+import { belief as exampleBelief, prepared as examplePrepared, retired } from "../contract/examples"
 import { contentHash } from "../doubles/cognitive-core"
-import { contentsOf, TABLES } from "./canonical"
+import { contentsOf, entryOf, TABLES } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase, spawnApp } from "./support"
 
@@ -25,7 +25,7 @@ const INSTANT = "2026-01-05T09:00:00.123Z"
 // Too long for an index entry, and random, because PostgreSQL compresses.
 const LONG_ID = Array.from({ length: 500 }, () => crypto.randomUUID()).join("")
 
-const belief = (overrides: Partial<Belief> = {}) => exampleBelief({ recorded_at: INSTANT, ...overrides })
+const belief = (overrides: Partial<Belief> = {}) => exampleBelief({ created_at: INSTANT, ...overrides })
 const prepared = (id: string, text: string, overrides: Partial<Source> = {}) =>
   examplePrepared(id, text, { captured_at: INSTANT, ...overrides })
 
@@ -42,24 +42,18 @@ beforeEach(async () => {
 
 afterEach(() => migrated.drop())
 
-function entry(watermark: number, revisions: Belief[], overrides: Partial<Commit> = {}): Recorded {
-  const changes = revisions.map(({ id, revision }) => ({
-    before: revision === 1 ? null : { belief_id: id, revision: revision - 1 },
-    after: { belief_id: id, revision },
-  }))
-  const recorded = { ...commit, operation_id: `op-${watermark}`, watermark, changes, ...overrides }
-  return { commit: recorded, revisions, requestFingerprint: FINGERPRINT }
-}
+const entry = (watermark: number, beliefs: Belief[], overrides: Partial<Commit> = {}): Recorded => ({ ...entryOf(watermark, beliefs, overrides), requestFingerprint: FINGERPRINT })
 
-const record = (...revisions: Belief[]) =>
+const record = (...beliefs: Belief[]) =>
   stores.unitOfWork.write(async ({ nextWatermark, log }) => {
-    const recorded = entry(nextWatermark, revisions)
+    const recorded = entry(nextWatermark, beliefs)
     await log.append(recorded)
     return recorded
   })
 
 const ok = <T>(value: T) => ({ status: ReadStatus.Ok, value })
-const ref = (belief_id: string, revision: number) => ({ belief_id, revision })
+const ref = (belief_id: string) => ({ belief_id })
+const retiredAt = (from: Belief, watermark: number, more = {}) => retired(from, { at: INSTANT, watermark, ...more })
 
 const contents = () => contentsOf(migrated.database)
 
@@ -76,39 +70,41 @@ async function expectRejectedWithoutResidue(write: (transaction: WriteTransactio
 
 describe("reads", () => {
   test("start from an empty Belief Space", async () => {
-    expect(await stores.log.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await stores.log.snapshot()).toEqual({ watermark: 0, beliefs: [] })
     expect(await stores.log.read({ after: 0, limit: 10 })).toEqual([])
   })
 
-  test("return every recorded field, and the commit of each exact revision", async () => {
-    const basis = { source_refs: [{ source_id: "S-1", locator: "L2-L3" }], premise_refs: [ref("B-0", 3)], reason: "Both" }
+  test("return every recorded field, and the commits that created and retired a Belief", async () => {
+    const basis = { source_refs: [{ source_id: "S-1", locator: "L2-L3" }], premise_refs: [ref("B-0")], reason: "Both" }
     const observed = belief({ id: "B-1", basis })
     const inferred = belief({ id: "B-2", kind: "inferred", confidence: "low" })
+    const replacement = belief({ id: "B-3", created_watermark: 2 })
     const first = entry(1, [inferred, observed], { causes: ["signal-2", "signal-1"] })
     await stores.unitOfWork.write(({ log }) => log.append(first))
-    const retired = { ...observed, revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: ref("B-3", 1) } as const
-    const second = await record(retired, belief({ id: "B-3" }))
+    const gone = retiredAt(observed, 2, { replaced_by: ref("B-3") })
+    const second = await record(gone, replacement)
 
-    const entries = [first, second].map(({ commit, revisions }) => ({ commit, revisions }))
+    const entries = [first, second].map(({ commit, beliefs }) => ({ commit, beliefs }))
     expect(await stores.log.read({ after: 0, limit: 10 })).toEqual(entries)
     expect(await stores.log.read({ after: 0, limit: 1 })).toEqual(entries.slice(0, 1))
     expect(await stores.log.read({ after: 1, limit: 10 })).toEqual(entries.slice(1))
     expect(await stores.log.read({ after: 2, limit: 10 })).toEqual([])
-    expect(await stores.log.snapshot()).toEqual({ watermark: 2, heads: [inferred, retired, belief({ id: "B-3" })] })
+    expect(await stores.log.snapshot()).toEqual({ watermark: 2, beliefs: [inferred, gone, replacement] })
 
-    expect(await stores.beliefs.get(ref("B-1", 1))).toEqual(ok({ belief: observed, head: ref("B-1", 2) }))
-    expect(await stores.beliefs.get(ref("B-1", 2))).toEqual(ok({ belief: retired, head: ref("B-1", 2) }))
-    expect(await stores.log.findCommitOf(ref("B-1", 1))).toEqual(ok(first.commit))
-    expect(await stores.log.findCommitOf(ref("B-1", 2))).toEqual(ok(second.commit))
+    expect(await stores.beliefs.get(ref("B-1"))).toEqual(ok(gone))
+    expect(await stores.log.findCreation(ref("B-1"))).toEqual(ok(first.commit))
+    expect(await stores.log.findRetirement(ref("B-1"))).toEqual(ok(second.commit))
+    expect(await stores.log.findRetirement(ref("B-2"))).toEqual(NOT_FOUND)
     expect(await stores.log.findCommit("op-1")).toEqual(ok(first.commit))
-    expect(await stores.log.findOperation("op-1")).toEqual(ok({ commit: first.commit, requestFingerprint: FINGERPRINT, states: ["active", "active"] }))
+    expect(await stores.log.findOperation("op-1")).toEqual(ok({ commit: first.commit, requestFingerprint: FINGERPRINT }))
   })
 
-  test("say so when nothing has that exact reference", async () => {
+  test("say so when nothing has that reference", async () => {
     await record(belief())
-    for (const missing of [ref("B-1", 2), ref("B-404", 1), ref("B-1", Number.MAX_SAFE_INTEGER)]) {
+    for (const missing of [ref("b-1"), ref("B-404"), ref(LONG_ID)]) {
       expect(await stores.beliefs.get(missing)).toEqual(NOT_FOUND)
-      expect(await stores.log.findCommitOf(missing)).toEqual(NOT_FOUND)
+      expect(await stores.log.findCreation(missing)).toEqual(NOT_FOUND)
+      expect(await stores.log.findRetirement(missing)).toEqual(NOT_FOUND)
     }
     expect(await stores.log.findCommit("op-404")).toEqual(NOT_FOUND)
     expect(await stores.log.findOperation("op-404")).toEqual(NOT_FOUND)
@@ -122,12 +118,13 @@ describe("reads", () => {
     const unreachable = openDatabase(url.href)
     const { beliefs, sources, log, unitOfWork } = createCanonicalStores(unreachable)
     const calls: (() => Promise<unknown>)[] = [
-      () => beliefs.get(ref("B-1", 1)),
+      () => beliefs.get(ref("B-1")),
       () => sources.findSource("S-1"),
       () => sources.findCapture("S-1"),
       () => log.findCommit("op-1"),
       () => log.findOperation("op-1"),
-      () => log.findCommitOf(ref("B-1", 1)),
+      () => log.findCreation(ref("B-1")),
+      () => log.findRetirement(ref("B-1")),
       () => log.read({ after: 0, limit: 1 }),
       () => log.snapshot(),
       () => unitOfWork.write(async () => {}),
@@ -173,14 +170,14 @@ test("recovers binary captures, their metadata and the cited locator after a res
   }
   const recovered = await reopened.sources.findCapture("S-image")
   expect(recovered.status === ReadStatus.Ok && contentHash(recovered.value.bytes)).toBe(image.source.content_hash)
-  expect(await reopened.beliefs.get(ref("B-1", 1))).toMatchObject({ value: { belief: { basis } } })
+  expect(await reopened.beliefs.get(ref("B-1"))).toMatchObject({ value: { basis } })
 })
 
 describe("a write that fails", () => {
-  // One commit that touches every canonical table, with an insert and an update of a head.
+  // One commit that touches every canonical table, with a creation and a retirement.
   const writeEverything = async ({ nextWatermark, sources, log }: WriteTransaction) => {
     await sources.add([prepared("S-2", "two")])
-    await log.append(entry(nextWatermark, [belief({ revision: 2 }), belief({ id: "B-2" })]))
+    await log.append(entry(nextWatermark, [retiredAt(belief(), nextWatermark), belief({ id: "B-2" })]))
   }
 
   beforeEach(async () => {
@@ -209,18 +206,19 @@ describe("a write that fails", () => {
     expect(error).toBe(refused)
   })
 
-  const revision = (overrides: Partial<Belief>) => entry(2, [belief(overrides)])
+  const creating = (overrides: Partial<Belief>) => entry(2, [belief(overrides)])
   const PROBLEMS: [string, Recorded][] = [
-    ["a watermark that was already used", { ...revision({ id: "B-2" }), commit: entry(1, [belief({ id: "B-2" })]).commit }],
+    ["a watermark that was already used", { ...creating({ id: "B-2" }), commit: entry(1, [belief({ id: "B-2" })]).commit }],
     ["a watermark that skips one", entry(3, [belief({ id: "B-2" })])],
     ["an operation ID that was already used", entry(2, [belief({ id: "B-2" })], { operation_id: "op-1" })],
-    ["a revision that already exists", revision({ claim: "Rewritten" })],
-    ["a revision that skips one", revision({ revision: 3 })],
-    ["a later revision of an unknown Belief", revision({ id: "B-404", revision: 2 })],
+    ["a Belief that already exists", creating({ claim: "Rewritten" })],
+    ["the retirement of an unknown Belief", entry(2, [retiredAt(belief({ id: "B-404" }), 2)])],
+    ["two retirements of one Belief", entry(2, [retiredAt(belief(), 2), retiredAt(belief(), 2)])],
+    ["a replacement that does not exist", entry(2, [retiredAt(belief(), 2, { replaced_by: ref("B-404") })])],
     ["no change at all", entry(2, [])],
-    ["an ID that is too long for the index", revision({ id: LONG_ID })],
-    ["text that cannot be stored exactly", revision({ id: "B-2", claim: "secret\ud800" })],
-    ["a reason that cannot be stored exactly", revision({ id: "B-2", basis: { ...belief().basis, reason: "secret\u0000" } })],
+    ["an ID that is too long for the index", creating({ id: LONG_ID })],
+    ["text that cannot be stored exactly", creating({ id: "B-2", claim: "secret\ud800" })],
+    ["a reason that cannot be stored exactly", creating({ id: "B-2", basis: { ...belief().basis, reason: "secret\u0000" } })],
   ]
   test.each(PROBLEMS)("refuses %s", async (_, bad) => {
     const error = await expectRejectedWithoutResidue(async ({ sources, log }) => {
@@ -233,14 +231,12 @@ describe("a write that fails", () => {
 
   const NEW_PAIR = [belief({ id: "B-2" }), belief({ id: "B-3" })]
   const MISMATCHES: [string, Recorded][] = [
-    ["fewer revisions than changes", { ...entry(2, [belief({ id: "B-2" }), belief({ id: "B-3" })]), revisions: [belief({ id: "B-2" })] }],
-    ["more revisions than changes", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-2" }), belief({ id: "B-3" })] }],
-    ["a revision of another Belief than in the change", { ...revision({ id: "B-2" }), revisions: [belief({ id: "B-3" })] }],
-    ["another revision number than in the change", { ...revision({ id: "B-1", revision: 2 }), revisions: [belief({ id: "B-1", revision: 3 })] }],
-    ["revisions in another order than the changes", { ...entry(2, NEW_PAIR), revisions: NEW_PAIR.toReversed() }],
-    // Joined with commas, both sides read `A@1,B@1`.
-    ["one ID that looks like two references", { ...entry(2, [belief({ id: "A" }), belief({ id: "B" })]), revisions: [belief({ id: "A@1,B" })] }],
-    ["two references that look like one ID", { ...entry(2, [belief({ id: "A@1,B" })]), revisions: [belief({ id: "A" }), belief({ id: "B" })] }],
+    ["fewer Beliefs than changes", { ...entry(2, [belief({ id: "B-2" }), belief({ id: "B-3" })]), beliefs: [belief({ id: "B-2" })] }],
+    ["more Beliefs than changes", { ...creating({ id: "B-2" }), beliefs: [belief({ id: "B-2" }), belief({ id: "B-3" })] }],
+    ["another Belief than in the change", { ...creating({ id: "B-2" }), beliefs: [belief({ id: "B-3" })] }],
+    ["a creation that carries another watermark", { ...creating({ id: "B-2" }), beliefs: [belief({ id: "B-2", created_watermark: 1 })] }],
+    ["a retirement where the change says creation", { ...creating({ id: "B-1" }), beliefs: [retiredAt(belief(), 2)] }],
+    ["Beliefs in another order than the changes", { ...entry(2, NEW_PAIR), beliefs: NEW_PAIR.toReversed() }],
   ]
   // The message shows that the comparison refused it, and not only a foreign key later on.
   test.each(MISMATCHES)("refuses %s", async (_, bad) => {
@@ -249,13 +245,13 @@ describe("a write that fails", () => {
       await log.append(bad)
     })
     expect(error.code).toBe(OperationErrorCode.InvalidInput)
-    expect(error.message).toBe("The revisions do not match the changes of the commit")
+    expect(error.message).toBe("The Beliefs do not match the changes of the commit")
   })
 
   // Neither value passes through a schema that refuses such text, so these reach the check in the column itself.
   test.each<[string, (transaction: WriteTransaction) => Promise<void>]>([
     ["a media type", ({ sources }) => sources.add([prepared("S-3", "", { media_type: "text/plain;x=secret\u0000" })])],
-    ["a fingerprint", ({ log }) => log.append({ ...revision({ id: "B-2" }), requestFingerprint: "secret\ud800" })],
+    ["a fingerprint", ({ log }) => log.append({ ...creating({ id: "B-2" }), requestFingerprint: "secret\ud800" })],
   ])("refuses %s that cannot be stored exactly", async (_, write) => {
     const error = await expectRejectedWithoutResidue(async transaction => {
       await transaction.sources.add([prepared("S-2", "two")])
@@ -270,6 +266,13 @@ describe("a write that fails", () => {
       await log.append(entry(2, [belief({ id: "B-2" })]))
       await log.append(entry(2, [belief({ id: "B-3" })], { operation_id: "op-3" }))
     })
+  })
+
+  test("refuses to retire a Belief again, whatever the caller read before", async () => {
+    await record(retiredAt(belief(), 2))
+    const before = await stores.beliefs.get(ref("B-1"))
+    await expectRejectedWithoutResidue(({ log }) => log.append(entry(3, [retiredAt(belief(), 3, { reason: "Another reason" })])))
+    expect(await stores.beliefs.get(ref("B-1"))).toEqual(before)
   })
 
   test("refuses to replace a stored capture", async () => {
@@ -331,8 +334,8 @@ describe("two independent connections", () => {
       while (writing) {
         const entries = await stores.log.read({ after: 0, limit: 2 * WRITES_EACH })
         expect(entries.map(({ commit }) => commit.watermark)).toEqual(entries.map((_, index) => index + 1))
-        const { watermark, heads } = await stores.log.snapshot()
-        expect(heads).toHaveLength(watermark)
+        const { watermark, beliefs } = await stores.log.snapshot()
+        expect(beliefs).toHaveLength(watermark)
         observed.push(entries.length, watermark)
       }
     })()
@@ -374,16 +377,16 @@ describe("two independent connections", () => {
     let secondStarted = false
     const second = createCanonicalStores(other).unitOfWork.write(async ({ nextWatermark, beliefs, log }) => {
       secondStarted = true
-      return [nextWatermark, await beliefs.get(ref("B-1", 1)), await log.findCommit("op-1")]
+      return [nextWatermark, await beliefs.get(ref("B-1")), await log.findCommit("op-1")]
     })
     await Bun.sleep(200)
     expect(secondStarted).toBe(false)
-    expect(await stores.log.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await stores.log.snapshot()).toEqual({ watermark: 0, beliefs: [] })
 
     release.resolve()
     await first
-    const { commit, revisions } = entry(1, [belief()])
-    expect(await second).toEqual([2, ok({ belief: revisions[0]!, head: ref("B-1", 1) }), ok(commit)])
+    const { commit, beliefs } = entry(1, [belief()])
+    expect(await second).toEqual([2, ok(beliefs[0]!), ok(commit)])
     await other.close()
   })
 })

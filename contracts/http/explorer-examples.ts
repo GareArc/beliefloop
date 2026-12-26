@@ -1,4 +1,4 @@
-import type { Belief, BeliefRef } from "../cognition/belief"
+import { type Belief, type BeliefDraft, refOf } from "../cognition/belief"
 import type { Source, SourceRef } from "../cognition/source"
 import { EntityKind, entityKey, NOT_SHOWN } from "./entity"
 import type { BeliefSummary, CitedSource, JudgmentSummary, ModelUsageView, TicketTrace } from "./evidence"
@@ -9,7 +9,7 @@ import type { FindingSummary } from "./workspace"
 type Names = keyof typeof EXPLORER_OPERATIONS
 type Story = {
   at(minute: number): string
-  belief(id: string, minute: number, fields: Omit<Belief, "id" | "revision" | "recorded_at" | "state" | "confidence">): Belief
+  belief(id: string, minute: number, fields: Omit<BeliefDraft, "confidence">): Belief
   rule: Belief
   observed: Belief
   inferred: Belief
@@ -26,19 +26,17 @@ type Story = {
 }
 
 export function explorerExamples({ at, belief, rule, observed, inferred, answer, sources, summaryOf, citedSource, open, resolved, ordinary, judgment, aligned, review }: Story) {
-  const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
   const beliefRef = (record: Belief) => ({ kind: EntityKind.Belief, belief: refOf(record) })
   const sourceRef = (source: SourceRef) => ({ kind: EntityKind.Source, source })
   const ticketRef = ({ id }: FindingSummary) => ({ kind: EntityKind.Ticket, ticketId: id })
   const judgmentRef = ({ operationId }: JudgmentSummary) => ({ kind: EntityKind.Judgment, operationId })
 
-  // `summary` tells the present state if it differs from that of the revision.
-  const beliefNode = (record: Belief, summary = summaryOf(record)): GraphNode => ({ id: entityKey(beliefRef(record)), kind: "belief", ref: refOf(record), belief: summary })
+  const beliefNode = (record: Belief): GraphNode => ({ id: entityKey(beliefRef(record)), kind: "belief", ref: refOf(record), belief: summaryOf(record) })
   const sourceNode = (source: Source): GraphNode => ({ id: entityKey(sourceRef({ source_id: source.id })), kind: "source", displayId: citedSource(source, "L1").displayId, source })
   const ticketNode = (finding: FindingSummary): GraphNode => ({ id: entityKey(ticketRef(finding)), kind: "ticket", finding })
   const judgmentNode = (record: JudgmentSummary): GraphNode => ({ id: entityKey(judgmentRef(record)), kind: "judgment", judgment: record })
 
-  const conflicting = "Both records are current, and they name different limits."
+  const conflicting = "Both records are Active, and they name different limits."
   const asks = (finding: FindingSummary, target: Belief, adopted: Belief[], reason: string): GraphLink[] => [
     { type: GraphEdgeType.AsksAbout, from: ticketRef(finding), to: beliefRef(target), reason },
     ...adopted.map(record => ({ type: GraphEdgeType.Adopts, from: ticketRef(finding), to: beliefRef(record), reason })),
@@ -50,15 +48,14 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
   const limits = { direction: "both" as const, depth: 3, nodeLimit: 100 }
 
   // Two inferences share the rule, and one of them also rests on a Belief that was retired since. A third one rests on both.
-  const guessed = belief("belief-desktop", 4, {
+  const guessed: Belief = { ...belief("belief-desktop", 4, {
     subject: "Desktop client",
     aspect: "Upload limit",
     claim: "The desktop client sends files of any size.",
     scope: "Desktop client",
     kind: "asserted",
     basis: { source_refs: [{ source_id: sources.rule.id, locator: "L1" }], premise_refs: [], reason: "The title names no exception." },
-  })
-  const guessedNow = { ...summaryOf(guessed), ref: { belief_id: guessed.id, revision: 2 }, state: "retired" as const, recordedAt: at(22) }
+  }), state: "retired", retirement: { at: at(22), watermark: 22, reason: "The title of a document states no limit." } }
   const desktop = belief("belief-desktop-fits", 15, {
     subject: "Desktop client",
     aspect: "Upload limit",
@@ -76,20 +73,19 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
     basis: { source_refs: [], premise_refs: [refOf(inferred), refOf(desktop)], reason: "One client is stricter than the rule, and the other one is not." },
   })
   const branches = [differ, inferred, desktop, rule, observed, guessed]
-  const branchNodes = [...branches.map(record => (record === guessed ? beliefNode(record, guessedNow) : beliefNode(record))), sourceNode(sources.rule), sourceNode(sources.pull)]
+  const branchNodes = [...branches.map(beliefNode), sourceNode(sources.rule), sourceNode(sources.pull)]
   const branchLinks = branches.flatMap(linksOf)
 
   // A guess that a later look at the same source proved wrong. The fixture server has it too.
-  const guess = belief("belief-guess", 12, {
+  const guess: Belief = { ...belief("belief-guess", 12, {
     subject: inferred.subject,
     aspect: inferred.aspect,
     claim: "The gateway may enforce no limit of its own.",
     scope: inferred.scope,
     kind: "inferred",
     basis: { source_refs: [{ source_id: sources.pull.id, locator: "L5-L6" }], premise_refs: [], reason: "The first lines name no limit." },
-  })
-  const retiredGuess = { ...summaryOf(guess), ref: { belief_id: guess.id, revision: 2 }, state: "retired" as const, confidence: "low" as const, recordedAt: at(20), origins: [sources.pull.origin.location] }
-  const retirement = { retired: retiredGuess, reason: "The same pull request sets a limit further down.", retiredAt: at(20), origin: { operationId: "dream-1", actor: { kind: "dream" as const, id: "dream" }, at: at(20), ticketId: null } }
+  }), confidence: "low", state: "retired", retirement: { at: at(20), watermark: 20, reason: "The same pull request sets a limit further down.", replaced_by: refOf(observed) } }
+  const retirement = { retired: { ...summaryOf(guess), origins: [sources.pull.origin.location] }, reason: guess.retirement!.reason, retiredAt: at(20), origin: { operationId: "dream-1", actor: { kind: "dream" as const, id: "dream" }, at: at(20), ticketId: null } }
 
   // One attempt that Provider made with the diff of pull request 412.
   const counted = (known: number) => ({ known, unknownCalls: 0 })
@@ -112,7 +108,7 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
 
   const examples: Pick<Examples, Names> = {
     getBeliefGraph: {
-      params: { beliefKey: "belief-gap@1" },
+      params: { beliefId: "belief-gap" },
       query: {},
       response: {
         root,
@@ -124,11 +120,11 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
       },
     },
     getBeliefReplacements: {
-      params: { beliefKey: "belief-gateway@1" },
+      params: { beliefId: "belief-gateway" },
       response: { ref: refOf(observed), current: summaryOf(observed), steps: [{ ...retirement, replacedBy: { ref: refOf(observed), belief: summaryOf(observed) } }], missing: [] },
     },
     getBeliefImpact: {
-      params: { beliefKey: "belief-rule@1" },
+      params: { beliefId: "belief-rule" },
       query: {},
       response: {
         ref: refOf(rule),

@@ -268,7 +268,7 @@ test("a resolution survives a failed and an empty admission, and its citations l
   expect(text).toContain(`Turn 2 of 4, by human/ben, citing ${beliefKey(csv)} and ${beliefKey(plain)}:\n> @ana, both of these hold?\n`)
   expect(text).not.toContain("2026-02-02")
   for (const [, id, revision] of text.matchAll(/(\S+)@(\d+)(?= and |:)/g)) {
-    expect(await core.get({ belief_id: id!, revision: Number(revision) })).toMatchObject({ status: ReadStatus.Ok })
+    expect(await core.get({ belief_id: id! })).toMatchObject({ status: ReadStatus.Ok })
   }
 })
 
@@ -280,7 +280,7 @@ test("an uncertain Final Resolution through the intake leaves every table unchan
     submissionId: "uncertain-1",
     author: dana,
     reviewId: "R-2",
-    target: { belief_id: "b-1", revision: 1 },
+    target: { belief_id: "b-1" },
     turns: [
       { speaker: INVESTIGATOR, text: "Is the restricted default intentional?" },
       { speaker: dana, text: "Maybe. I would need to check with the team." },

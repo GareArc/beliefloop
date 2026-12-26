@@ -184,7 +184,7 @@ test("an operation that ignores its signal is abandoned and can do nothing more 
   expect(await ends()).toMatchObject([{ status: "failed", failure: { code: "timeout" } }])
 
   const recorded = await eventsOf(context.runId)
-  const seed = { belief_id: "B-1", revision: 1 }
+  const seed = { belief_id: "B-1" }
   const unresolved = { results: [{ seed, status: SeedStatus.Unresolved, reason: "Too late", outputs: [] }] }
   const ended = { code: OperationErrorCode.Cancelled }
   await expect(context.trace.recordJudgment({ seeds: [seed], minWatermark: 0 }, unresolved)).rejects.toMatchObject(ended)

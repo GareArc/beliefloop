@@ -136,7 +136,7 @@ test("sync takes every change from the canonical Commit Feed, after its own chec
   const fed = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.revisions)
   const indexed = (await store.graph())!.beliefs
   expect(indexed.map(belief => belief.ref).sort((a, b) => a.belief_id.localeCompare(b.belief_id))).toEqual(
-    fed.map(belief => ({ belief_id: belief.id, revision: belief.revision })).sort((a, b) => a.belief_id.localeCompare(b.belief_id)),
+    fed.map(belief => ({ belief_id: belief.id })).sort((a, b) => a.belief_id.localeCompare(b.belief_id)),
   )
 })
 

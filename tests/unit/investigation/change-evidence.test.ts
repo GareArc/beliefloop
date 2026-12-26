@@ -12,7 +12,7 @@ const DIFF = { media_type: "text/x-diff" }
 const [RULES, PR, ANSWER] = ["S-upload-rules", "S-pull-46", "S-resolution"]
 const CHANGE = { source_id: PR, locator: "L6-L7" }
 const DISCUSSION = [
-  ...["Submission: resolution-1", "Author: human/ben", "Review: ticket-1", "Target: B-1@1", "Conversation: 3 turns in order. The final turn is the Final Resolution of the Review."],
+  ...["Submission: resolution-1", "Author: human/ben", "Review: ticket-1", "Target: B-1", "Conversation: 3 turns in order. The final turn is the Final Resolution of the Review."],
   ...["Turn 1 of 3, by human/ana:", "> Was this intended?", ">", "> Does anybody know?"],
   ...["Turn 2 of 3, by human/ben:", "> Yes.", ">", "> I will write it down."],
   "Turn 3 of 3, by human/ben, the Final Resolution of the Review:",

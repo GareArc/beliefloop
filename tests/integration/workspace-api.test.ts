@@ -365,7 +365,7 @@ describe("a Ticket", () => {
     const comment = (body: object, as = "robin") => server.comment(id, as, { text: "Hello", ...body })
     expect(errorOf(await comment({ mentions: ["nobody"] }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({}, "nobody"))).toEqual([400, "invalid_input"])
-    expect(errorOf(await comment({ references: [{ belief_id: "belief-unknown", revision: 1 }] }))).toEqual([400, "invalid_input"])
+    expect(errorOf(await comment({ references: [{ belief_id: "belief-unknown" }] }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ references: [{ ...finding.beliefs.limit, revision: 2 }] }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ speaker: "alex" }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ text: " " }))).toEqual([400, "invalid_input"])

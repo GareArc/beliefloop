@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { BeliefRef } from "../../../contracts"
 import { independentOf } from "../../../src/runtime/candidates"
 
-const ref = (belief_id: string, revision = 1): BeliefRef => ({ belief_id, revision })
+const ref = (belief_id: string, revision = 1): BeliefRef => ({ belief_id })
 const due = (id: string, ...on: string[]) => ({ id, dependencies: on.map(name => ref(name)) })
 const started = (waiting: ReturnType<typeof due>[], busy: BeliefRef[] = []) => independentOf(waiting, busy).map(({ id }) => id)
 

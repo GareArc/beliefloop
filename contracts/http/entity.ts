@@ -34,7 +34,7 @@ export const EntityRef = z
     z.strictObject({ kind: z.literal(EntityKind.Topic), topicId: Id }),
     z.strictObject({ kind: z.literal(EntityKind.Member), memberId: Id }),
   ])
-  .describe("One record by its stable reference. A Belief is an exact revision")
+  .describe("One record by its stable reference. A Belief is named by its ID alone")
 export type EntityRef = z.infer<typeof EntityRef>
 // What an answer can rest on.
 export const EvidenceRef = z.discriminatedUnion("kind", [TicketEntity, BeliefEntity, SourceEntity])
@@ -42,7 +42,7 @@ export type EvidenceRef = z.infer<typeof EvidenceRef>
 
 const KEY = new RegExp(`^(${Object.values(EntityKind).join("|")}):.+$`)
 export const EntityKey = Text.regex(KEY, "must be <kind>:<id>").describe(
-  "`<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it",
+  "`<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A capture has no locator in it",
 )
 export type EntityKey = z.infer<typeof EntityKey>
 
@@ -71,7 +71,7 @@ const opens = <const O extends string, P extends z.ZodRawShape = {}, Q extends z
 export const Destination = z
   .discriminatedUnion("operation", [
     opens("getTicket", { ticketId: Id }),
-    opens("getBelief", { beliefKey: Text }),
+    opens("getBelief", { beliefId: Id }),
     opens("getSource", { sourceId: Id }),
     opens("getSourceFragment", { sourceId: Id }, { locator: SourceLocator }),
     opens("getDocument", { document: Text }),
@@ -88,7 +88,7 @@ export function destinationOf(ref: EntityRef): Destination {
     case EntityKind.Ticket:
       return { operation: "getTicket", params: { ticketId: ref.ticketId }, query: {} }
     case EntityKind.Belief:
-      return { operation: "getBelief", params: { beliefKey: beliefKey(ref.belief) }, query: {} }
+      return { operation: "getBelief", params: { beliefId: ref.belief.belief_id }, query: {} }
     case EntityKind.Source: {
       const { source_id: sourceId, locator } = ref.source
       return locator === undefined ? { operation: "getSource", params: { sourceId }, query: {} } : { operation: "getSourceFragment", params: { sourceId }, query: { locator } }

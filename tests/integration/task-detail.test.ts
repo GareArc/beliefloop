@@ -181,8 +181,8 @@ describe("an investigation", () => {
     const [seen, inferred] = [await admit(started), await admit(started, "other")]
     await db.execute(sql`update dispatch_cursor set watermark = (select watermark from belief_space)`)
     await db.insert(seeds).values([
-      { beliefId: seen.belief_id, revision: seen.revision, role: ActorKind.Investigator, origin: "evidence", startedAt: at(-3), taskId: "investigate-1-1" },
-      { beliefId: inferred.belief_id, revision: inferred.revision, role: ActorKind.Investigator, origin: "inference", startedAt: at(-3), taskId: "investigate-1-1" },
+      { beliefId: seen.belief_id, role: ActorKind.Investigator, origin: "evidence", startedAt: at(-3), taskId: "investigate-1-1" },
+      { beliefId: inferred.belief_id, role: ActorKind.Investigator, origin: "inference", startedAt: at(-3), taskId: "investigate-1-1" },
     ])
     // One of its Beliefs came out of private work, which must not show.
     await db.insert(dispatches).values(row("investigate-1-1", { seeds: [seen, inferred], causes: ["admit-rule", "review-investigate-0-1-0-0-1"], claim: "other", claimableAt: at(5) }))
@@ -345,7 +345,7 @@ describe("the diagnostics", () => {
 
     // Two started in this hour, one of them inferred, and one in the hour before.
     const starts = [["evidence", 0], ["inference", 0], ["evidence", -10]] as const
-    await app.database.db.insert(seeds).values(starts.map(([origin, minutes], index) => ({ beliefId: refs[index]!.belief_id, revision: refs[index]!.revision, role: ActorKind.Investigator, origin, startedAt: at(minutes), taskId: "investigate-1-1" })))
+    await app.database.db.insert(seeds).values(starts.map(([origin, minutes], index) => ({ beliefId: refs[index]!.belief_id, role: ActorKind.Investigator, origin, startedAt: at(minutes), taskId: "investigate-1-1" })))
     expect((await diagnostics()).allowance).toMatchObject({ beliefs: { started: 2, left: 198 }, inferred: { started: 1, left: 79 } })
 
     const { values } = await ask("GET", "/api/settings/runtime")

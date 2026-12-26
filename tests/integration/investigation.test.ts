@@ -146,8 +146,8 @@ test("one unit gives a silent inference, a board question and a notification as 
   const deliveryOf = async ({ resultIndex, outputIndex }: (typeof asked)[number]) =>
     (await judgmentOf("manual-1")).results[resultIndex].outputs[outputIndex].intent.delivery
   expect(await Promise.all(asked.map(async row => [await deliveryOf(row), row.state, row.dependencies, row.resultIndex, row.outputIndex]))).toEqual([
-    ["board", "waiting", [seeds[0], rule, { belief_id: inferred[0]!.id, revision: 1 }], 0, 1],
-    ["notify", "waiting", [seeds[1], limit, { belief_id: inferred[2]!.id, revision: 1 }], 1, 1],
+    ["board", "waiting", [seeds[0], rule, { belief_id: inferred[0]!.id }], 0, 1],
+    ["notify", "waiting", [seeds[1], limit, { belief_id: inferred[2]!.id }], 1, 1],
   ])
   // Each piece of evidence is one exact read of this run, and no output names the reads of another Seed.
   const judgment = await judgmentOf("manual-1")

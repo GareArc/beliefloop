@@ -450,7 +450,7 @@ test("a new version is a Source of its own, and each version keeps its text, Bel
   expect([await sources.versionText(first), await sources.versionText(second)]).toEqual([rule.text, text])
   const [old, recent] = [(await sources.cognitionOf(first))!, (await sources.cognitionOf(second))!]
   const [oldBelief, recentBelief] = [old.beliefs[0]!.belief, recent.beliefs[0]!.belief]
-  expect(cited).toEqual([oldBelief, recentBelief].map(({ id, revision }) => [{ belief_id: id, revision }]))
+  expect(cited).toEqual([oldBelief, recentBelief].map(({ id, revision }) => [{ belief_id: id }]))
   expect(old.findings).toEqual(["T-1"])
   // The evidence of each version names a line of that version's own text.
   const read = async ({ basis }: typeof oldBelief) => {
@@ -493,7 +493,7 @@ test("only admitted versions of guidance documents are handed to maintenance, un
   const key = { document: rule.name, version: 1 }
   const [pending, ...others] = await sources.pendingMaintenance()
   const cognition = (await sources.cognitionOf(key))!
-  const beliefs = cognition.beliefs.map(({ belief: { id, revision } }) => ({ belief_id: id, revision }))
+  const beliefs = cognition.beliefs.map(({ belief: { id, revision } }) => ({ belief_id: id }))
   expect([pending, others]).toEqual([{ ...key, operationId: cognition.operationId, beliefs }, []])
 
   // The flag counts when the handoff is read. Off withdraws it, on offers what nobody acknowledged.

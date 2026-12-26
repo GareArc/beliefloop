@@ -14,6 +14,7 @@ import {
   type ProjectionProgress,
   type ProjectionReadResult,
   ProjectionStatus,
+  refOf,
   SearchQuery,
   type SearchQueryInput,
   type SearchResult,
@@ -49,14 +50,14 @@ export class SimulatedRead implements CognitiveRead, ProjectionMonitor {
 
   async search(input: SearchQueryInput): Promise<SearchResult> {
     const query = SearchQuery.parse(input)
-    const { progress, heads } = await this.indexed()
+    const { progress, beliefs } = await this.indexed()
     const wanted = words(`${query.text} ${query.scope ?? ""}`)
-    const hits = heads
+    const hits = beliefs
       .filter(belief => query.include_retired || belief.state !== BeliefState.Retired)
       .map(belief => {
         const found = words(`${belief.subject} ${belief.aspect} ${belief.claim} ${belief.scope}`)
         const score = [...wanted].filter(word => found.has(word)).length
-        return { ref: { belief_id: belief.id, revision: belief.revision }, score }
+        return { ref: refOf(belief), score }
       })
       .filter(candidate => candidate.score > 0)
       .sort((a, b) => b.score - a.score || beliefKey(a.ref).localeCompare(beliefKey(b.ref)))
@@ -65,7 +66,7 @@ export class SimulatedRead implements CognitiveRead, ProjectionMonitor {
 
     const contribution = {
       ...progress,
-      coverage: this.unavailable ? "Nothing: the index cannot answer" : `Every head as of commit ${progress.checkpoint}`,
+      coverage: this.unavailable ? "Nothing: the index cannot answer" : `Every Belief as of commit ${progress.checkpoint}`,
       limitations: ["Simulated: matches exact words only"],
       hits,
     }
@@ -88,13 +89,13 @@ export class SimulatedRead implements CognitiveRead, ProjectionMonitor {
     throw new OperationError(OperationErrorCode.UnsupportedCapability, `There is no capability ${capability}`)
   }
 
-  private async indexed(): Promise<{ progress: ProjectionProgress; heads: Belief[] }> {
+  private async indexed(): Promise<{ progress: ProjectionProgress; beliefs: Belief[] }> {
     const entries = await this.core.read({ after: 0, limit: this.held ?? Number.MAX_SAFE_INTEGER })
     const checkpoint = entries.at(-1)?.commit.watermark ?? 0
-    if (this.unavailable) return { progress: { projection: PROJECTION, checkpoint, status: "not_ready" }, heads: [] }
-    const heads = new Map<Id, Belief>()
-    for (const belief of entries.flatMap(entry => entry.revisions)) heads.set(belief.id, belief)
-    return { progress: { projection: PROJECTION, checkpoint, status: "ready" }, heads: [...heads.values()] }
+    if (this.unavailable) return { progress: { projection: PROJECTION, checkpoint, status: "not_ready" }, beliefs: [] }
+    const beliefs = new Map<Id, Belief>()
+    for (const belief of entries.flatMap(entry => entry.beliefs)) beliefs.set(belief.id, belief)
+    return { progress: { projection: PROJECTION, checkpoint, status: "ready" }, beliefs: [...beliefs.values()] }
   }
 }
 

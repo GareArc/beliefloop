@@ -1,4 +1,4 @@
-import type { Belief } from "../cognition/belief"
+import { type Belief, refOf } from "../cognition/belief"
 import type { ASSISTANT_OPERATIONS, AssistantAnswer, AssistantEvent, AssistantQuestion, Citation, ConversationSummary } from "./assistant"
 import { EntityKind, type EvidenceRef, toLink } from "./entity"
 import type { Examples, NamedExamples } from "./examples"
@@ -10,7 +10,7 @@ const at = (second: number) => new Date(Date.UTC(2026, 11, 20, 9, 40, second)).t
 
 export function assistantExamples({ observed, finding, ruleSourceId }: Story) {
   const cite = (number: number, ref: EvidenceRef, title: string, excerpt: string | null = null): Citation => ({ number, link: toLink(ref, title), excerpt })
-  const beliefOf = ({ id, revision }: Belief) => ({ kind: EntityKind.Belief, belief: { belief_id: id, revision } })
+  const beliefOf = (belief: Belief) => ({ kind: EntityKind.Belief, belief: refOf(belief) })
   const citations = [
     cite(1, { kind: EntityKind.Source, source: { source_id: ruleSourceId, locator: "L3" } }, "document:upload-rules.md", "Every client accepts uploads of up to 50 MB."),
     cite(2, beliefOf(observed), observed.claim),

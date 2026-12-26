@@ -88,7 +88,7 @@ test("explains a Belief from its resolution alone", async () => {
 
 test("an explanation shows gaps instead of filling them", async () => {
   const { reader, facts, conclusion, answer, third, run, decide, judging, inferring } = await history()
-  expect(explain({ belief_id: "B-404", revision: 1 }, await reader.resolve({ belief: conclusion }))).toBeNull()
+  expect(explain({ belief_id: "B-404" }, await reader.resolve({ belief: conclusion }))).toBeNull()
 
   const committed = await run({ taskId: "investigate-3", causes: ["elsewhere"], ...INVESTIGATOR }, async ({ context, reads }) => {
     const [opened, cut] = [await reads.get(third), await reads.readSource({ source_id: "S-1" }, { maxBytes: 3 })]

@@ -145,7 +145,7 @@ export class LaggingProjection implements SearchProjection {
     const { heads } = await this.heads()
     const hits = heads
       .filter(belief => query.include_retired || belief.state !== "retired")
-      .map(belief => ({ ref: { belief_id: belief.id, revision: belief.revision }, score: overlap(wanted, words(belief.claim)) }))
+      .map(belief => ({ ref: { belief_id: belief.id }, score: overlap(wanted, words(belief.claim)) }))
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score || a.ref.belief_id.localeCompare(b.ref.belief_id))
       .map(({ ref }) => ref)

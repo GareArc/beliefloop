@@ -218,7 +218,7 @@ test("two seeds share a run but keep their own results, and an omitted one is ac
   expect(await desk.findByOperation("investigate-1")).toMatchObject({ value: [{ output: { resultIndex: 0, outputIndex: 1 } }] })
 })
 
-const FABRICATED = { belief_id: "B-404", revision: 1 }
+const FABRICATED = { belief_id: "B-404" }
 test.each<[string, (seed: BeliefRef) => ScriptedStep, object, OperationErrorCode]>([
   ["a question about a missing output", seed => ({ output: judging(seed, [asking(0)]) }), {}, "malformed_output"],
   ["evidence that no read returned", seed => ({ output: judging(seed, [inferring([FABRICATED])]) }), {}, "invalid_input"],

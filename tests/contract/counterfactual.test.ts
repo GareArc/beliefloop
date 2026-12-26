@@ -35,7 +35,7 @@ const { known, incoming, worlds } = counterfactual
 
 type Answer = { outputs: JudgmentOutput[]; basis?: Basis }
 type Rule = (seed: Belief, evidence: Belief[]) => Answer
-const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
+const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id })
 const visibility = ({ claim }: Belief) => /\b(public|restricted)\b/.exec(claim)?.[1]
 const basisOn = (...beliefs: Belief[]) => ({ source_refs: [], premise_refs: beliefs.map(refOf), reason: "Compared the two defaults" })
 

@@ -5,7 +5,7 @@ import type { ExecutionContext } from "./execution"
 import { OperationFailure } from "./failure"
 import { citesEverySource, Commit, MutationRejection, PreparedSources } from "./mutation"
 import type { ValueOf } from "./primitives"
-import type { HumanSignal } from "./review"
+import type { HumanSignal } from "./human-signal"
 
 // No drafts is a valid result: nothing is committed and the captures are dropped.
 export const PreparedIngestion = z

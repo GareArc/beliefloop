@@ -68,7 +68,7 @@ export type ReaderHarness = RecorderHarness & {
 
 const INVESTIGATOR = as(ActorKind.Investigator)
 const DREAM = as(ActorKind.Dream)
-const UNKNOWN: BeliefRef = { belief_id: "B-404", revision: 1 }
+const UNKNOWN: BeliefRef = { belief_id: "B-404" }
 // PostgreSQL refuses both of these in JSONB.
 const AWKWARD_TEXT = "nul \u0000, lone \ud800, 漢字"
 

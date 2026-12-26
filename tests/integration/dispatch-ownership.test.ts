@@ -333,7 +333,7 @@ test("the original run fixes how many calls may cost, and only the holder of a t
   const person = tracesOf("manual-1", null)
   await begin("run-4", 1, "manual-1")
   await person.append(run("run-4", "manual-1"), startOf("1", PAID))
-  const unit = { seeds: [{ belief_id: "B-1", revision: 1 }], minWatermark: 1 }
+  const unit = { seeds: [{ belief_id: "B-1" }], minWatermark: 1 }
   await storeTask(database, { taskId: "manual-1", unit, causes: [] }, times().now)
   await expect(person.appendJudgment(run("run-4", "manual-1"), judgment)).rejects.toMatchObject(cancelled)
 })

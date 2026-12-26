@@ -129,12 +129,12 @@ test("duplicate exact references from two projections merge into one hit, each a
 test("a hit that no canonical revision backs is rejected and named in the answer that gave it", async () => {
   const { core, memory, premise } = await arrangeChain()
   const lagging = new LaggingProjection(core)
-  const fabricated: BeliefRef = { belief_id: "B-fabricated", revision: 1 }
+  const fabricated: BeliefRef = { belief_id: "B-fabricated" }
   const future: BeliefRef = { ...premise, revision: 7 }
   lagging.extra = [fabricated, future]
   const combined = createCognitiveInterface({ canonical: core, projections: [memory.hybrid.projection, lagging] })
   const result = SearchResult.parse(await combined.search({ text: "Objects deleted" }, OUTSIDE))
-  expect(result.hits.map(beliefKey)).not.toContain("B-fabricated@1")
+  expect(result.hits.map(beliefKey)).not.toContain("B-fabricated")
   expect(result.hits.map(beliefKey)).not.toContain(beliefKey(future))
   expect(result.contributions[1]!.hits).toEqual(expect.arrayContaining([fabricated, future]))
   expect(result.contributions[1]!.limitations).toEqual(
@@ -155,7 +155,7 @@ test("native capabilities are listed, validated and bounded; an unknown one is u
   const cluster = await memory.read.invoke("memory.cluster", { ref: premise }, OUTSIDE)
   expect(cluster).toMatchObject({ projection: "memory.cluster", checkpoint: 3, status: "ready", hits: [inference] })
   expect(cluster.hits).not.toContainEqual(misleading)
-  expect((await memory.read.invoke("memory.neighbors", { ref: "B-1@1" }, OUTSIDE).catch(error => error)).code).toBe(
+  expect((await memory.read.invoke("memory.neighbors", { ref: "B-1" }, OUTSIDE).catch(error => error)).code).toBe(
     OperationErrorCode.InvalidInput,
   )
   expect((await memory.read.invoke("memory.everything", {}, OUTSIDE).catch(error => error)).code).toBe(

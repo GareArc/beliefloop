@@ -1,8 +1,10 @@
 import { getTableName, sql } from "drizzle-orm"
+import { type Belief, type Commit, type CommitFeedEntry, MutationType, refOf } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import * as canonicalTables from "../../src/infrastructure/postgres/schema/cognition"
 import { type CognitiveCorePorts, createCognitiveCore } from "../../src/modules/cognitive-core"
+import { commit } from "../contract/examples"
 
 export const TABLES = Object.values(canonicalTables).map(getTableName)
 
@@ -11,8 +13,15 @@ export const createStoredCore = (database: Database, overrides: Partial<Cognitiv
   createCognitiveCore({ ...createCanonicalStores(database), ...overrides })
 
 export async function emptyBeliefSpace({ db }: Database): Promise<void> {
-  await db.execute(sql`truncate belief_heads, belief_revisions, commits, sources`)
+  await db.execute(sql`truncate beliefs, commits, sources`)
   await db.execute(sql`update belief_space set watermark = 0`)
+}
+
+// One commit with this watermark that creates these Beliefs, or retires the ones that carry a retirement.
+export function entryOf(watermark: number, beliefs: Belief[], overrides: Partial<Commit> = {}): CommitFeedEntry {
+  const written = beliefs.map(belief => (belief.retirement ? { ...belief, retirement: { ...belief.retirement, watermark } } : { ...belief, created_watermark: watermark }))
+  const changes = written.map(belief => ({ type: belief.retirement ? MutationType.Retire : MutationType.Create, belief: refOf(belief) }))
+  return { commit: { ...commit, operation_id: `op-${watermark}`, watermark, changes, ...overrides }, beliefs: written }
 }
 
 // Every row of every canonical table, so that a test can show that nothing changed.

@@ -69,7 +69,7 @@ function setUp() {
     if (found.status !== ReadStatus.Ok) throw new Error("not found")
     return found.value.belief
   }
-  const stateOf = async ({ belief_id }: BeliefRef) => ((await core.get({ belief_id, revision: 2 })).status === ReadStatus.Ok ? "retired" : "active")
+  const stateOf = async ({ belief_id }: BeliefRef) => ((await core.get({ belief_id })).status === ReadStatus.Ok ? "retired" : "active")
   return { core, read, admit, infer, retire, maintain, beliefOf, stateOf }
 }
 

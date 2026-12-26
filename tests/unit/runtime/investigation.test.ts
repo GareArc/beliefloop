@@ -25,7 +25,7 @@ import { ControlledClock } from "../../clock"
 import { createMemoryTraceStore } from "../../contract/memory-trace-store"
 import { as, draft } from "../../contract/examples"
 
-const seed = { belief_id: "B-1", revision: 1 }
+const seed = { belief_id: "B-1" }
 const task = { taskId: "task-1", role: ActorKind.Investigator, unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"], claim: null }
 const LIMITS = { tokensForOneSeed: 100, tokensForManySeeds: 300, modelCalls: 5, timeoutMs: 1_000, projectionWaitMs: 50 }
 const QUIET_MS = 60_000
@@ -35,7 +35,7 @@ const COMMIT = {
   watermark: 8,
   ...as(ActorKind.Investigator),
   causes: ["evidence-1"],
-  changes: [{ before: null, after: { belief_id: "B-2", revision: 1 } }],
+  changes: [{ before: null, after: { belief_id: "B-2" } }],
 }
 
 type Investigate = (context: ExecutionContext, unit: CognitiveWorkUnit) => Promise<unknown>
@@ -273,14 +273,14 @@ test("a role that changes its actor, causes or budget changes neither the commit
   expect(seen).toMatchObject({ actor: { kind: ActorKind.Investigator, id: "investigator" }, budget: { maxModelCalls: 5 } })
 })
 
-const second = { belief_id: "B-2", revision: 1 }
+const second = { belief_id: "B-2" }
 const twoSeeds = { ...task, unit: { seeds: [seed, second], minWatermark: 7 } }
 
 test.each([
   ["a smaller unit in its place", (unit: CognitiveWorkUnit) => ({ ...unit, seeds: [seed] })],
   ["the assigned unit changed in place", (unit: CognitiveWorkUnit) => (unit.seeds.pop(), unit)],
 ])("a judgment for %s is refused before it is recorded, and a valid retry succeeds", async (_, change) => {
-  const created = [COMMIT.changes[0]!, { before: null, after: { belief_id: "B-3", revision: 1 } }]
+  const created = [COMMIT.changes[0]!, { before: null, after: { belief_id: "B-3" } }]
   const { investigation, store } = setUp({ status: MutationStatus.Committed, commit: { ...COMMIT, changes: created } })
   const cheat: Investigate = async (context, unit) => decideFor(context, change(unit), [seed])
   await expect(investigation(structuredClone(twoSeeds), cheat)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })

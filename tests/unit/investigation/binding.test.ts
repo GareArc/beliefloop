@@ -37,7 +37,7 @@ const problemsOf = (run: Run): string => (outcomeOf(run).input.repaired?.S1 ?? [
 const basisOf = (run: Run, outputIndex = 0) => evidenceOf(run.record, { resultIndex: 0, outputIndex })
 // The Beliefs that the reads of one output opened, from the recorded calls.
 const readBy = (run: Run, outputIndex = 0) =>
-  basisOf(run, outputIndex).reads.map(({ sequence }) => (run.events[sequence]!.data as any).output.value.belief).map(({ id, revision }) => ({ belief_id: id, revision }))
+  basisOf(run, outputIndex).reads.map(({ sequence }) => (run.events[sequence]!.data as any).output.value.belief).map(({ id, revision }) => ({ belief_id: id }))
 
 const bound = ({ rule }: Keys) => different({ questions: [question({ against: rule })] })
 

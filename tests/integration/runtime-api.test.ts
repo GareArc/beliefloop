@@ -207,7 +207,7 @@ describe("components", () => {
     const { db } = started.app.database
     const ref = await admit(started)
     await db.execute(sql`update dispatch_cursor set watermark = (select watermark from belief_space)`)
-    await db.insert(seeds).values({ beliefId: ref.belief_id, revision: ref.revision, role: ActorKind.Investigator, origin: "evidence", startedAt: at(-3), taskId: "investigate-1" })
+    await db.insert(seeds).values({ beliefId: ref.belief_id, role: ActorKind.Investigator, origin: "evidence", startedAt: at(-3), taskId: "investigate-1" })
     await db.insert(dispatches).values(task("investigate-1", { seeds: [ref], claim: "other", claimableAt: at(5) }))
     const look = async () => ({ component: (await started.runtime()).of.investigation, task: (await started.tasks("?kind=investigation")).items[0] })
     expect(await look()).toMatchObject({ component: { state: "running", counts: { running: 1 } }, task: { id: "investigate-1", state: "running", createdAt: at(-3), nextAttemptAt: null, beliefs: [ref] } })

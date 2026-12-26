@@ -94,7 +94,7 @@ export async function seedHistory(database: Pick<Database, "db">, [first, last]:
   })
   await db.insert(tickets).values(
     ticketFacts.map(({ published, topics, classification, delivery }, index) => ({
-      id: `ticket-${index}`, operationId: `investigate-old-${index}`, resultIndex: 0, outputIndex: 0, proposerKind: ActorKind.Investigator, proposerId: "investigator", target: { belief_id: "belief-0", revision: 1 },
+      id: `ticket-${index}`, operationId: `investigate-old-${index}`, resultIndex: 0, outputIndex: 0, proposerKind: ActorKind.Investigator, proposerId: "investigator", target: { belief_id: "belief-0" },
       question: "Which one holds?", reason: "They differ.", classification, delivery, basis: BASIS, reads: [], approval: { runId: "gone", sequence: 1 }, tags: topics, publishedAt: iso(published),
     })),
   )
@@ -137,7 +137,7 @@ export async function seedHistory(database: Pick<Database, "db">, [first, last]:
       if (is(0.4)) {
         ;[fact.retired, fact.isReplaced] = [after(recorded + MINUTE, 5 * 24 * 60 * MINUTE), is(0.5)]
         const mark = await commit(`retire-${beliefId}`, { kind: "dream", id: "dream" })
-        await db.insert(beliefRevisions).values({ ...row(beliefId, ++revision, mark, 0, kind, fact.retired), state: "retired", retirementReason: "Simulated", replacedBy: fact.isReplaced ? { belief_id: "belief-0", revision: 1 } : null })
+        await db.insert(beliefRevisions).values({ ...row(beliefId, ++revision, mark, 0, kind, fact.retired), state: "retired", retirementReason: "Simulated", replacedBy: fact.isReplaced ? { belief_id: "belief-0" } : null })
       }
       await db.insert(beliefHeads).values({ beliefId, revision })
       beliefFacts.push(fact)

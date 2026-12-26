@@ -85,12 +85,12 @@ test("with background work off or reduced, the server and a drain start less of 
 
 test.each([
   ["an unknown command", ["constructor"]],
-  ["no task", ["investigate", "--seed", "B-1@1"]],
+  ["no task", ["investigate", "--seed", "B-1"]],
   ["no seed", ["investigate", "--task", "manual-1"]],
   ["a seed without a revision", ["investigate", "--task", "manual-1", "--seed", "B-1"]],
   ["a revision that is no number", ["investigate", "--task", "manual-1", "--seed", "B-1@1x"]],
-  ["a repeated seed", ["investigate", "--task", "manual-1", "--seed", "B-1@1", "--seed", "B-1@1"]],
-  ["an unknown option", ["investigate", "--task", "manual-1", "--sed", "B-1@1"]],
+  ["a repeated seed", ["investigate", "--task", "manual-1", "--seed", "B-1", "--seed", "B-1"]],
+  ["an unknown option", ["investigate", "--task", "manual-1", "--sed", "B-1"]],
 ])("%s is refused before anything starts", async (_, command) => {
   const { code, output } = await simulated(...command).exit()
   expect(code).toBe(1)
@@ -131,7 +131,7 @@ test("the server dispatches on its own, and a manual task uses the same services
   expect(await simulated("drain").exit()).toMatchObject({ code: 0 })
   expect(await dispatched()).toEqual({ cursor: 11, tasks: Array(10).fill("completed") })
 
-  const { belief_id, revision } = changes[0]!.after
+  const { belief_id } = changes[0]!.after
   const manual = ["investigate", "--task", "manual-1", "--seed", `${belief_id}@${revision}`]
   expect(await simulated(...manual).exit()).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"investigated"`) })
   vendor.reply(status(400))

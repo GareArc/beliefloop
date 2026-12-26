@@ -20,7 +20,7 @@ import type { ExecutionContext } from "./execution"
 import type { Commit } from "./mutation"
 import { hasDuplicates, Id, Text, Timestamp, TraceRef, type ValueOf } from "./primitives"
 import type { ReadOutcome } from "./read"
-import { type HumanSignal, Turn } from "./review"
+import { type HumanSignal, Turn } from "./human-signal"
 import type { RecordedJudgment } from "./trace"
 
 // The path of one finding after its judgment: a private candidate, the disposition of its reviewer, a published Ticket
@@ -117,7 +117,7 @@ export interface CandidateReviewer {
 
 // The public record of one finding, frozen when it is published. It copies what the judgment and the commit fixed, so
 // that nothing written later can change it. What does change stands elsewhere: the discussion, who has read it, and
-// whether a Belief it cites is still Active. `tags` are the IDs bound at publication. A person never creates a Ticket.
+// whether a Belief it cites is still Active. At `publishedAt` its target and its premises were: see `TicketPublisher`. `tags` are the IDs bound at publication. A person never creates a Ticket.
 export const Ticket = z.strictObject({
   id: Id,
   candidate: Candidate,
@@ -146,7 +146,7 @@ export type Approved = {
 }
 
 // Everything in a Ticket that the records already decide. The publisher adds the ID, the Tags and the time. Throws if
-// the disposition does not approve a classified question of this judgment, because nothing may then be published.
+// the disposition does not approve a question of this judgment, because nothing may then be published.
 export function ticketContent({ record, proposer, commit, approval }: Approved): Omit<Ticket, "id" | "tags" | "publishedAt"> {
   const { candidate, decision } = approval.disposition
   if (decision !== Decision.Approve) throw new RangeError("The candidate was not approved")
@@ -155,7 +155,6 @@ export function ticketContent({ record, proposer, commit, approval }: Approved):
   const question = questionAt(record, candidate.output)
   if (!question) throw new RangeError("The candidate is not a question")
   const { intent, classification } = question
-  if (!classification) throw new RangeError("The question has no classification")
   return {
     candidate,
     proposer,
@@ -172,8 +171,8 @@ export function ticketContent({ record, proposer, commit, approval }: Approved):
 export const PublicationStatus = { Published: "published", Outdated: "outdated" } as const
 export type PublicationStatus = ValueOf<typeof PublicationStatus>
 
-// `outdated` names the Beliefs that are no longer the Active head: a premise or the target of the candidate, or a premise
-// of its approval. Nothing was stored then.
+// `outdated` names the Beliefs that are retired: a premise or the target of the candidate, or a premise of its approval.
+// Nothing was stored then.
 export type PublicationResult =
   | { status: typeof PublicationStatus.Published; ticket: Ticket }
   | { status: typeof PublicationStatus.Outdated; outdated: BeliefRef[] }
@@ -236,7 +235,7 @@ export interface TicketReader {
 
 // What M6 offers to Runtime for the final review.
 export interface OpenTicketReader {
-  // The Tickets without a resolution that are about any of these exact Beliefs or rest on one as a premise. Those that
+  // The Tickets without a resolution that are about any of these Beliefs or rest on one as a premise. Those that
   // share the most come first, then the oldest.
   findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]>
 }
@@ -258,7 +257,7 @@ export function resolutionSignal(ticket: Ticket, resolution: Resolution): HumanS
       ...resolution.discussion.map(({ speaker, text, references }) => ({ speaker, text, ...(references && { references }) })),
       { speaker: resolution.resolver, text: resolution.conclusion },
     ],
-    reviewId: ticket.id,
+    ticketId: ticket.id,
     target: ticket.target,
   }
 }

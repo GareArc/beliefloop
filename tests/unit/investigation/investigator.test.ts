@@ -67,7 +67,7 @@ describe("outputs", () => {
       { type: "review", intent: { target: { outputIndex: 0 }, delivery: "board" }, reads: [] },
     ])
     const reads = result!.outputs[0]!.reads.map(({ sequence }) => run.events[sequence]!.data as any)
-    expect(refs(reads.map(({ output }) => ({ belief_id: output.value.belief.id, revision: output.value.belief.revision })))).toEqual(refs([job, rule]))
+    expect(refs(reads.map(({ output }) => ({ belief_id: output.value.belief.id })))).toEqual(refs([job, rule]))
   })
 
   test("a question about an inference also cites the record that it is set against, and the inference does not", async () => {
@@ -318,7 +318,7 @@ describe("evidence", () => {
   test.each([
     ["a key nobody assigned", "B99", "B99 is no evidence you were shown"],
     ["a source instead of a fragment", "D1", "D1 is a source: cite a fragment of it that was read"],
-    ["an exact ID", "simulated-B-1@1", "simulated-B-1@1 is no evidence you were shown"],
+    ["an exact ID", "simulated-B-1", "simulated-B-1 is no evidence you were shown"],
   ])("%s is rejected before anything is recorded", async (_, key, problem) => {
     const bad = seedAnswer("S1", { comparison: "different", inferences: [inference(["S1", key])] })
     const run = await harness.investigate([job], [plan(), answers(bad), answers(bad)])
@@ -674,7 +674,7 @@ describe("capabilities", () => {
       [login],
       [
         plan(),
-        calling(["other_related", { seeds: ["S1"], input: { start: "S1", note: "S1" } }], ["other_related", { seeds: ["S1"], input: { start: { belief_id: "S1", revision: 9 } } }]),
+        calling(["other_related", { seeds: ["S1"], input: { start: "S1", note: "S1" } }], ["other_related", { seeds: ["S1"], input: { start: { belief_id: "S1" } } }]),
         answering(messages => [seedAnswer("S1", { comparison: "consistent", evidence: [keyOf(messages, EXCEPTION)] })]),
       ],
       { capabilities: [substitute] },

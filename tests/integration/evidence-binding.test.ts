@@ -166,7 +166,7 @@ test("the later question adopts the exact assertion of the conclusion and the ch
   expect(later).toMatchObject({ target: refs.mobile, classification: "difference", basis, reads })
   const { events } = await app.investigations.reader.resolve({ ticketId: later.id })
   const opened = reads.map(read => events.find(({ runId, sequence }) => runId === read.runId && sequence === read.sequence)!.data as any).map(({ output }) => output.value.belief)
-  expect(opened.map(({ id, revision }) => ({ belief_id: id, revision }))).toEqual([refs.mobile, refs.answer])
+  expect(opened.map(({ id, revision }) => ({ belief_id: id }))).toEqual([refs.mobile, refs.answer])
   const outcome = events.find(({ runId, data }) => runId === reads[0]!.runId && (data as any).operation === "investigation.outcome")!.data as any
   expect(Object.values(outcome.input.repaired).flat().join()).toContain('"against" is missing')
 })

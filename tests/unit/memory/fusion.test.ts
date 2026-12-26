@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { contiguous, fuseRanks, inOrder, RRF_K } from "../../../src/modules/memory"
 import { commit } from "../../contract/examples"
 
-const ref = (id: string, revision = 1) => ({ belief_id: id, revision })
+const ref = (id: string, revision = 1) => ({ belief_id: id })
 
 test("fusion merges duplicate exact references, keeps every list's rank and orders by reciprocal rank", () => {
   const fused = fuseRanks([

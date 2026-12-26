@@ -89,7 +89,7 @@ export type MessageState = ValueOf<typeof MessageState>
 
 export const Citation = z.strictObject({
   number: z.int().positive().describe("The text has it in brackets, as `[1]`, right after what rests on it"),
-  link: EvidenceLink.describe("The Ticket, the exact Belief or the exact lines of a capture"),
+  link: EvidenceLink.describe("The Ticket, the Belief or the exact lines of a capture"),
   excerpt: Text.nullable().describe("The recorded words that it rests on. Null if the title has them"),
 })
 export type Citation = z.infer<typeof Citation>

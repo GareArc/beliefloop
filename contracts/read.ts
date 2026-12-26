@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Belief, beliefKey, BeliefRef, BeliefState } from "./cognition/belief"
+import { type Belief, beliefKey, BeliefRef } from "./cognition/belief"
 import { Source, SourceRef } from "./cognition/source"
 import type { CallScope } from "./model"
 import { hasDuplicates, JsonSchema, JsonValue, Text, type ValueOf, Watermark } from "./primitives"
@@ -9,9 +9,6 @@ export type ReadStatus = ValueOf<typeof ReadStatus>
 
 // An exact lookup either finds its record or does not. An outage rejects with OperationError.
 export type ReadOutcome<T> = { status: typeof ReadStatus.Ok; value: T } | { status: typeof ReadStatus.NotFound }
-
-export const BeliefRead = z.strictObject({ belief: Belief, head: BeliefRef })
-export type BeliefRead = z.infer<typeof BeliefRead>
 
 // `bytes` is what `ref` names, cut to the caller's limit. `complete` is false if anything was cut.
 export const SourceRead = z.strictObject({
@@ -23,8 +20,8 @@ export const SourceRead = z.strictObject({
 export type SourceRead = z.infer<typeof SourceRead>
 
 export interface CanonicalReader {
-  // Returns the requested revision, and reports the current head without substituting it.
-  get(ref: BeliefRef): Promise<ReadOutcome<BeliefRead>>
+  // The Belief as it is at this moment, also if it is retired. Never its replacement.
+  get(ref: BeliefRef): Promise<ReadOutcome<Belief>>
   readSource(ref: SourceRef, options?: { maxBytes?: number }): Promise<ReadOutcome<SourceRead>>
 }
 
@@ -76,10 +73,6 @@ export const SearchResult = z
     { path: ["hits"], error: "must come from a contribution" },
   )
 export type SearchResult = z.infer<typeof SearchResult>
-
-// Whether the revision that was read is the Active head of its Belief.
-export const isCurrent = ({ belief, head }: BeliefRead): boolean =>
-  belief.state === BeliefState.Active && head.revision === belief.revision
 
 // Whether an empty answer means that nothing was found. It does not if an index could not answer.
 export const isAnswered = ({ hits, contributions }: SearchResult): boolean =>

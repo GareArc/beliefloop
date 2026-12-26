@@ -1,9 +1,8 @@
 import { z } from "zod"
 import { ActorKind } from "./actor"
-import { Basis, BeliefDraft, beliefKey, BeliefKind, BeliefRef } from "./cognition/belief"
+import { Basis, BeliefDraft, beliefKey, BeliefKind, BeliefRef, BeliefState } from "./cognition/belief"
 import { covers } from "./cognition/source"
 import type { ExecutionContext } from "./execution"
-import { withCurrentResults } from "./legacy"
 import { type Commit, type Mutation, MutationType } from "./mutation"
 import { hasDuplicates, Id, Text, TraceRef, type ValueOf, Watermark } from "./primitives"
 import type { SourceRead } from "./read"
@@ -54,8 +53,6 @@ export type OutputType = ValueOf<typeof OutputType>
 
 // Each output binds its own evidence: the Basis it adopted, and the recorded reads that returned that Basis.
 // A question about an inference of the same seed may leave its Basis out and then shares that of the inference.
-// A classification is optional here only to read judgments from before version 0.6: `Judgment` requires it. A question
-// without one cannot become a Ticket.
 export const JudgmentOutput = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Inferred),
@@ -68,7 +65,7 @@ export const JudgmentOutput = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal(OutputType.Review),
     intent: ReviewIntent,
-    classification: z.enum(Classification).optional(),
+    classification: z.enum(Classification),
     // Left out if the role suggested none.
     topics: z.array(TopicProposal).max(TOPIC_LIMITS.perQuestion).optional(),
     basis: Basis.optional(),
@@ -134,20 +131,12 @@ const results = z
   .min(1, "must answer a seed")
   .refine(results => !hasDuplicates(results, ({ seed }) => beliefKey(seed)), "must not answer a seed twice")
 
-const isClassified = ({ outputs }: SeedResult) =>
-  outputs.every(output => output.type !== OutputType.Review || output.classification !== undefined)
-
 // The results are the whole decision. The seeds are the `seed` of each result, so no other list of them is kept.
-// This schema is for writing: a question without a classification is refused here, before it is recorded, because
-// publication would have to refuse it later and the finding would be lost.
-export const Judgment = z.strictObject({
-  results: results.refine(results => results.every(isClassified), "every question needs a classification"),
-})
+export const Judgment = z.strictObject({ results })
 export type Judgment = z.infer<typeof Judgment>
 
 // The Judgment as recorded before its first write. A restart finishes this decision instead of inferring a new one.
-// This schema is for reading: it also accepts what was recorded before version 0.6. New judgments pass `Judgment`.
-export const JudgmentRecord = z.preprocess(withCurrentResults, z.strictObject({ operationId: Id, results }))
+export const JudgmentRecord = z.strictObject({ operationId: Id, results })
 export type JudgmentRecord = z.infer<typeof JudgmentRecord>
 
 // Recorded results never move, so a position identifies one output for good.
@@ -193,7 +182,7 @@ export function topicsOf(judgment: Judgment, position: OutputPosition): TopicPro
   return output.type === OutputType.Review ? (output.topics ?? []) : []
 }
 
-// The exact revision that a question is about. `commit` is null only for a judgment that created nothing.
+// The Belief that a question is about. `commit` is null only for a judgment that created nothing.
 export function reviewTarget(judgment: Judgment, position: OutputPosition, commit: Commit | null): BeliefRef {
   const output = outputAt(judgment, position)
   if (output.type !== OutputType.Review) throw new RangeError("The output is not a question")
@@ -205,7 +194,7 @@ export function reviewTarget(judgment: Judgment, position: OutputPosition, commi
   )
   const change = commit?.changes[index]
   if (!change) throw new RangeError("The question is about an inference that was not committed")
-  return change.after
+  return change.belief
 }
 
 // Compares the answers with the request, so that a role can repair or account for the difference.
@@ -218,15 +207,15 @@ export function findSeedGaps(requested: BeliefRef[], answered: BeliefRef[]) {
   }
 }
 
-// Only M4 judges. A Judgment opens Reviews, which no other role may do.
+// Only M4 judges. A Judgment asks questions, which no other role may do.
 export const JUDGING_ROLES: ReadonlySet<ActorKind> = new Set([ActorKind.Investigator, ActorKind.Skeptic])
 
 // What one recorded read returned. `candidates` came from a search, which gives references without their content.
 // `beliefs` and `sources` were opened.
 export type ReturnedReferences = {
   candidates: BeliefRef[]
-  // `isCurrent`: at the time of the read this revision was the head and Active.
-  beliefs: { ref: BeliefRef; kind: BeliefKind; isCurrent: boolean }[]
+  // `state` is what the run saw. A Belief that was retired since was still Active then.
+  beliefs: { ref: BeliefRef; kind: BeliefKind; state: BeliefState }[]
   sources: Pick<SourceRead, "ref" | "complete">[]
 }
 
@@ -264,7 +253,7 @@ export function findJudgmentProblem(
     if (seeds.length > 0) return `${gap} seeds: ${seeds.map(beliefKey).join(", ")}`
   }
   const kinds = new Map<string, BeliefKind>()
-  const outdated = new Set<string>()
+  const retired = new Set<string>()
   for (const { basis, about, reads } of judgment.results.flatMap(bindingsOf)) {
     const found = reads.map(returned).filter(read => read !== null)
     if (found.length < reads.length) return "names a read that this run did not make"
@@ -276,16 +265,16 @@ export function findJudgmentProblem(
     const unseen = basis?.source_refs.find(cited => !shown.some(({ ref }) => covers(ref, cited)))
     if (unseen) return `cites ${unseen.source_id} ${unseen.locator ?? "as a whole"}, which none of its reads fully showed`
     for (const [key, kind] of opened) kinds.set(key, kind)
-    for (const { ref, isCurrent } of beliefs) if (!isCurrent) outdated.add(beliefKey(ref))
+    for (const { ref, state } of beliefs) if (state === BeliefState.Retired) retired.add(beliefKey(ref))
   }
-  const isRule = (ref: BeliefRef) => kinds.get(beliefKey(ref)) === BeliefKind.Asserted && !outdated.has(beliefKey(ref))
+  const isRule = (ref: BeliefRef) => kinds.get(beliefKey(ref)) === BeliefKind.Asserted && !retired.has(beliefKey(ref))
   const problem = findDifferenceProblem(judgment) ?? findAssessmentProblem(judgment, isRule)
   return problem ?? (actor === ActorKind.Skeptic ? findSkepticProblem(judgment, kinds) : null)
 }
 
 const SIDES = 2
 
-// Whether a question names a record for each side of a difference. A Belief counts once, whatever its revision.
+// Whether a question names a record for each side of a difference.
 export function citesBothSides(judgment: Judgment, position: OutputPosition): boolean {
   const output = outputAt(judgment, position)
   const { source_refs, premise_refs } = evidenceOf(judgment, position).basis
@@ -304,8 +293,8 @@ function findDifferenceProblem(judgment: Judgment): string | null {
   return unproven ? "claims a difference without a record for each side" : null
 }
 
-// Whether these premises show what an assessment as aligned compared: the exact Seed, and a rule. A rule is an Asserted
-// Belief that was still current when it was read, and another Belief than the Seed.
+// Whether these premises show what an assessment as aligned compared: the Seed, and a rule. A rule is an Asserted
+// Belief that was still Active when it was read, and another Belief than the Seed.
 export const adoptsComparison = (seed: BeliefRef, premises: BeliefRef[], isRule: (ref: BeliefRef) => boolean): boolean =>
   premises.some(ref => beliefKey(ref) === beliefKey(seed)) &&
   premises.some(ref => ref.belief_id !== seed.belief_id && isRule(ref))
@@ -317,13 +306,13 @@ function findAssessmentProblem({ results }: Judgment, isRule: (ref: BeliefRef) =
       result.assessment !== undefined &&
       !adoptsComparison(result.seed, result.basis?.premise_refs ?? [], isRule),
   )
-  return unproven ? "assesses a seed without adopting both that exact seed and another, current asserted rule" : null
+  return unproven ? "assesses a seed without adopting both that seed and another, active asserted rule" : null
 }
 
 const SKEPTIC_PREMISES = 2
 
 // Says why a Skeptic may not record a judgment: it can only ask on the board, and only about a tension between two
-// facts. `read` holds the kind of every revision that the run opened, taken from its calls and never from the model.
+// facts. `read` holds the kind of every Belief that the run opened, taken from its calls and never from the model.
 export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string, BeliefKind>): string | null {
   for (const { outputs } of judgment.results) {
     const targets = outputs.map(output => (output.type === OutputType.Review ? output.intent.target : null))
@@ -348,14 +337,14 @@ export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string,
 }
 
 // Rejects with OperationError if it cannot finish. A seed it could not settle is a result, not an error. It ends once its
-// Judgment is recorded through `context.trace`: Runtime alone commits it through Lifecycle and publishes it through the
-// Review Desk, so an Investigator never calls either.
+// Judgment is recorded through `context.trace`: Runtime alone commits it through Lifecycle and holds its questions as
+// private candidates, so an Investigator never calls either.
 export interface Investigator {
   investigate(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<JudgmentRecord>
 }
 
-// One Dream strategy: Deduplicator, Curator or Synthesizer. Null means that it changed nothing. A target that moved is
-// skipped until later maintenance, and is neither retried nor rebased.
+// One Dream strategy: Deduplicator, Curator or Synthesizer. Null means that it changed nothing. A target that
+// somebody else retired meanwhile is skipped.
 export interface MaintenanceStrategy {
   maintain(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<Commit | null>
 }

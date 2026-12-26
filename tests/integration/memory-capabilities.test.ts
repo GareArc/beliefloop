@@ -170,7 +170,7 @@ test("any combination of capabilities can be offered, a substitute describes its
       status: ProjectionStatus.Ready,
       coverage: "Simulated",
       limitations: [],
-      hits: [{ belief_id: "B-fabricated", revision: 1 }],
+      hits: [{ belief_id: "B-fabricated" }],
     }),
   }
   const read = createCognitiveInterface({ canonical: core, projections: [], capabilities: [substitute] })
