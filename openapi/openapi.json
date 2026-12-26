@@ -1174,6 +1174,30 @@
           },
           {
             "in": "query",
+            "name": "proposer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "investigator",
+                "skeptic"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "processing",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "admitted",
+                "empty",
+                "failed"
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "unread",
             "schema": {
               "type": "string",
@@ -1230,7 +1254,8 @@
               "type": "string",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "last_resolved"
               ]
             }
           },
@@ -1406,6 +1431,30 @@
               "enum": [
                 "open",
                 "resolved"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "proposer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "investigator",
+                "skeptic"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "processing",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "admitted",
+                "empty",
+                "failed"
               ]
             }
           },

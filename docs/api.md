@@ -579,7 +579,7 @@ Response:
 
 Published findings. The inbox is `delivery=notify`, and its badge counts `unread=true` with it. Operation `listFindings`.
 
-Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`, `sort` (newest, oldest) = newest, `limit` = 50, `offset` = 0.
+Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `proposer` (investigator, skeptic), `processing` (pending, admitted, empty, failed), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`, `sort` (newest, oldest, last_resolved) = newest, `limit` = 50, `offset` = 0.
 
 <details><summary>Example</summary>
 
@@ -642,7 +642,7 @@ Response:
 
 How many findings the same filters let through, split up. Operation `countFindings`.
 
-Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`.
+Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `proposer` (investigator, skeptic), `processing` (pending, admitted, empty, failed), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`.
 
 <details><summary>Example</summary>
 

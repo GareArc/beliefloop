@@ -29,6 +29,9 @@ const STATE_OF: Record<AdmissionStatus, ProcessingState> = {
   [AdmissionStatus.Rejected]: ProcessingState.Failed,
   [AdmissionStatus.Failed]: ProcessingState.Failed,
 }
+// Which admissions a state stands for, for a filter. Null is a conclusion that nobody read yet.
+export const admissionsOf = (state: ProcessingState): (AdmissionStatus | null)[] =>
+  state === ProcessingState.Pending ? [null] : Object.values(AdmissionStatus).filter(status => STATE_OF[status] === state)
 export const processingStateOf = ({ admission }: ResolutionIntake): ProcessingState =>
   admission ? STATE_OF[admission.status] : ProcessingState.Pending
 

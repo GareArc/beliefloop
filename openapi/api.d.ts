@@ -2990,13 +2990,15 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
                 participant?: components["schemas"]["Id"];
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
-                sort?: "newest" | "oldest";
+                sort?: "newest" | "oldest" | "last_resolved";
                 limit?: number;
                 offset?: number;
             };
@@ -3083,6 +3085,8 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
