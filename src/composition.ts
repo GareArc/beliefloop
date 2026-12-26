@@ -22,13 +22,15 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MEMBER_OPERATIONS, SETUP_OPERATIONS } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MEMBER_OPERATIONS } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { type People, presetPeople } from "./application/people"
+import { createSetupService } from "./application/setup"
+import { createStatusHandlers, type ProcessFacts } from "./application/status"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi, notBuilt } from "./http/api"
@@ -41,7 +43,9 @@ import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
+import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createSetupStore } from "./infrastructure/postgres/setup-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
 import { createCognitiveCore } from "./modules/cognitive-core"
@@ -66,7 +70,7 @@ import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
-import type { AuthConfig, Config } from "./shared/config"
+import type { AuthConfig, BackgroundWork, Config } from "./shared/config"
 import type { Log } from "./shared/log"
 import { type Directory, toDirectory } from "./shared/workspace"
 
@@ -214,6 +218,9 @@ export type CompositionOptions = {
   // Replaces the REST API of GitHub.
   github?: GitHubReader
   sourcesPolicy?: Partial<SourcesPolicy>
+  // What this process will start, for the status. Without it the status says that nothing runs here, which is true for
+  // everything but the command that serves.
+  backgroundWork?: BackgroundWork
   // What the workspace says about this process, for a replay or a demonstration. An ordinary live run unless it is set.
   session?: WorkspacePorts["session"]
 }
@@ -481,6 +488,23 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { identity: unconfiguredIdentity([]), people }
   }
 
+  // Setup, personal welcome and status (#88).
+  const processFacts: ProcessFacts = {
+    startedAt: clock.now(),
+    backgroundWork: options.backgroundWork ?? null,
+    missingSettings: models.missingSecrets,
+    hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
+    areSourcesHalted: () => sources.isHalted(),
+    areConclusionsHalted: () => interaction.isHalted(),
+  }
+  const roles: InvestigatingRole[] = settings.skepticDiscovery ? [ActorKind.Investigator, ActorKind.Skeptic] : [ActorKind.Investigator]
+  const records = createOperationalRecords(database, { roles, allowance: settings.allowance })
+  const setup = createSetupService({ workspaceId: directory.workspace.id, store: createSetupStore(database), records, people, process: processFacts, now })
+  const probe = async () => {
+    const [core, memory] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+    return { core, memory }
+  }
+
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
@@ -490,16 +514,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       listMembers: () => people.directory(),
       getProfile: async ({ viewerId }) => ({ member: (await people.find(viewerId))!, googleName: null, displayName: null, firstSignedInAt: null, lastSignedInAt: null }),
       // Setup and personal welcome (#88).
-      ...notBuilt(SETUP_OPERATIONS),
-      getSetup: async () => ({ completedAt: null }),
-      getOnboarding: async () => ({ acknowledgedAt: null }),
+      ...setup.handlers,
       // Status (#88).
-      getStatus: async () => ({ pollSeconds: 10, serverTime: clock.now().toISOString() }),
+      ...createStatusHandlers({ records, probe, process: processFacts, now }),
       ...createWorkspaceHandlers({
         workspace: directory.workspace,
         people,
         authentication: identity.authentication,
-        welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }),
+        welcome: setup.welcome,
         interaction,
         topics,
         canonical: core,
