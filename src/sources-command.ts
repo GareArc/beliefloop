@@ -7,6 +7,7 @@ import type { Log } from "./shared/log"
 export const SOURCES_USAGE = `Usage: sources <command>
   list                                      repositories, documents and what is supported
   add | enable | disable | check <owner/name>
+  archive | restore <owner/name>            hides it and ends the collection, or shows it again, still disabled
   sync <owner/name>                         collects now and works until nothing is due
   backfill <owner/name> [--since <date>]    the same, back to a date or to the first pull request
   history <owner/name>                      every pull request that was found
@@ -74,6 +75,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   add: forRepository((sources, repository) => sources.addRepository(repository)),
   enable: forRepository((sources, repository) => sources.setEnabled(repository, true)),
   disable: forRepository((sources, repository) => sources.setEnabled(repository, false)),
+  archive: forRepository((sources, repository) => sources.setArchived(repository, true)),
+  restore: forRepository((sources, repository) => sources.setArchived(repository, false)),
   check: forRepository((sources, repository) => sources.checkAccess(repository)),
   history: forRepository(async (sources, repository) => ({ repository, pullRequests: await sources.pullRequests(repository) })),
   sync: {
