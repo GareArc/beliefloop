@@ -70,6 +70,8 @@ function publicPart(entry: JudgmentEntry, { operationId, results }: JudgmentReco
 export type JudgmentViews = {
   count(): Promise<number>
   latest(limit: number): Promise<PublicJudgment[]>
+  // Those of these operations that recorded one.
+  named(operationIds: Id[]): Promise<PublicJudgment[]>
   // The Beliefs that each of them created, in output order.
   createdBy(judgments: PublicJudgment[]): Promise<Map<Id, Belief[]>>
   summaries(judgments: PublicJudgment[]): Promise<JudgmentSummary[]>
@@ -213,6 +215,7 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
   return {
     count: async () => (await traces.judgments()).length,
     latest: async limit => open((await traces.judgments()).slice(0, limit)),
+    named: async operationIds => open((await traces.judgments()).filter(({ operationId }) => operationIds.includes(operationId))),
     createdBy,
     summaries,
 

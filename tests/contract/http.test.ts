@@ -1,27 +1,22 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, displayId, type Handlers, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { AnswerKind, API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, displayId, type Handlers, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi, notBuilt } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
 import { exampleApi, principalOf } from "../identity"
+import { eventsIn, requestOf } from "../requests"
 
 const NAMES = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
 const logged: unknown[] = []
-const options = { log: (...entry: unknown[]) => void logged.push(entry), ...exampleApi() }
+// In fixture mode, because a planned operation answers in no other one.
+const options = { mode: "fixture" as const, log: (...entry: unknown[]) => void logged.push(entry), ...exampleApi() }
 const serve = (handlers: Partial<Handlers<ApiOperations>> = {}) => createApi(API_OPERATIONS, { ...fixtureHandlers, ...handlers }, options)
-
-function requestOf(name: keyof ApiOperations): Request {
-  const { params = {}, query = {}, body } = EXAMPLES[name] as { params?: object; query?: Record<string, string>; body?: unknown }
-  const { method, path } = API_OPERATIONS[name]
-  const url = Object.entries(params).reduce((text, [key, value]) => text.replace(`:${key}`, encodeURIComponent(String(value))), path as string)
-  const init = body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }
-  return new Request(`http://local${url}?${new URLSearchParams(query)}`, { method, ...init })
-}
 
 describe("the HTTP contract", () => {
   test.each(NAMES)("%s: its example is valid and comes back over HTTP", async name => {
     const response = await serve().fetch(requestOf(name))
-    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: EXAMPLES[name].response as never })
+    const body = API_OPERATIONS[name].answers === AnswerKind.Events ? eventsIn(await response.text()) : await response.json()
+    expect({ status: response.status, body }).toEqual({ status: 200, body: EXAMPLES[name].response as never })
   })
 
   test("no two operations share a route", () => {
@@ -77,6 +72,7 @@ describe("who may call it", () => {
   const as = (role: "admin" | "member" | null, publicOrigin: string | null = PUBLIC) =>
     createApi(API_OPERATIONS, fixtureHandlers, {
       ...simulated,
+      mode: "fixture",
       publicOrigin,
       log: () => undefined,
       async authenticate() {

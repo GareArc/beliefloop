@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { Access, ApiError, ApiErrorCode, API_OPERATIONS, HttpMethod, ImplementationStatus, MODE_HEADER, operation } from "../../contracts/http"
+import { Access, AnswerKind, ApiError, ApiErrorCode, API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, MODE_HEADER, operation } from "../../contracts/http"
 import document from "../../openapi/openapi.json"
 import { createApi } from "../../src/http/api"
+import { fixtureHandlers } from "../../src/http/fixtures"
 import { exampleApi, principalOf } from "../identity"
+import { requestOf } from "../requests"
 
 // What a planned operation does in a live server, on two operations of this test, so that it holds whatever the product
 // still plans.
@@ -48,6 +50,43 @@ describe("a planned operation", () => {
     expect(await outcome(serve("live").request(post('{"name":"x"}', { Origin: "https://evil.example.com" })))).toMatchObject({ status: 403 })
     expect(await outcome(serve("live").request(post('{"name":""}')))).toMatchObject({ status: 400 })
     expect(await outcome(serve("live").request("/api/plans/too-long"))).toMatchObject({ status: 400 })
+  })
+})
+
+const names = (Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]).filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned)
+describe.each(names)("the planned %s", name => {
+  const { method, access, answers } = API_OPERATIONS[name]
+  const live = (role: "admin" | "member" | null) =>
+    createApi(API_OPERATIONS, fixtureHandlers, {
+      ...exampleApi(),
+      log: () => {},
+      publicOrigin: "https://beliefloop.example.com",
+      authenticate: async () => {
+        if (role === null) throw new ApiError(ApiErrorCode.Unauthenticated, "Sign in")
+        return principalOf("alex", role)
+      },
+    })
+  const statusOf = async (role: "admin" | "member" | null, change: (request: Request) => Request = request => request) => (await live(role).fetch(change(requestOf(name)))).status
+
+  test("checks the session, the permission, the origin and the input, and then says in JSON that it is pending", async () => {
+    expect(await statusOf(null)).toBe(401)
+    if (access === Access.Admin) expect(await statusOf("member")).toBe(403)
+    expect(await statusOf(access, request => new Request(`${request.url}${request.url.endsWith("?") ? "" : "&"}typo=1`, request))).toBe(400)
+    if (method !== HttpMethod.Get) {
+      expect(await statusOf(access, request => new Request(request, { headers: { ...Object.fromEntries(request.headers), Origin: "https://evil.example.com" } }))).toBe(403)
+      expect(await statusOf(access, request => new Request(request.url, { method, headers: request.headers, body: '{"typo":1}' }))).toBe(400)
+    }
+    const response = await live(access).fetch(requestOf(name))
+    expect(response.headers.get("Content-Type")).toStartWith("application/json")
+    expect({ status: response.status, body: await response.json() }).toEqual(PENDING)
+  })
+
+  test("a fixture server answers it in its own kind", async () => {
+    const api = createApi(API_OPERATIONS, fixtureHandlers, { ...exampleApi(), log: () => {}, mode: "fixture" })
+    const response = await api.fetch(requestOf(name))
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Content-Type")).toStartWith(answers === AnswerKind.Events ? "text/event-stream" : "application/json")
+    await response.body?.cancel()
   })
 })
 

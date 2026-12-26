@@ -1,16 +1,16 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
-import { type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
+import { type AnswerKind, type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
 import { SIGN_IN_EXAMPLES } from "./sign-in-settings-examples"
 import { MODEL_EXAMPLES } from "./models-examples"
 import { RUNTIME_EXAMPLES } from "./runtime-examples"
-import { EXPLORER_EXAMPLES } from "./explorer-examples"
-import { ANALYTICS_EXAMPLES } from "./analytics-examples"
-import { DISCOVERY_EXAMPLES } from "./discovery-examples"
-import { ASSISTANT_EXAMPLES } from "./assistant-examples"
+import { explorerExamples } from "./explorer-examples"
+import { ANALYTICS_EXAMPLES, ANALYTICS_NAMED } from "./analytics-examples"
+import { discoveryExamples } from "./discovery-examples"
+import { assistantExamples } from "./assistant-examples"
 import { NOTIFICATION_EXAMPLES } from "./notifications-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
@@ -20,12 +20,14 @@ import { STATUS_EXAMPLES } from "./status-examples"
 // the web gateway to 20 MB, two members discuss it and one of them resolves it. The tests validate every example.
 // It is fixture data. No model or service produced it, and it proves nothing about the system.
 
-type Example<K extends keyof ApiOperations> = Partial<OperationInput<ApiOperations[K]>> & { response: OperationResult<ApiOperations[K]> }
+// Of an operation that answers with events, all of them in their order.
+type Answer<K extends keyof ApiOperations> = ApiOperations[K]["answers"] extends typeof AnswerKind.Events ? OperationResult<ApiOperations[K]>[] : OperationResult<ApiOperations[K]>
+type Example<K extends keyof ApiOperations> = Partial<OperationInput<ApiOperations[K]>> & { response: Answer<K> }
 export type Examples = { [K in keyof ApiOperations]: Example<K> }
 // More of what an operation can answer with, each under a name that says what it shows. A failure is only its message.
 export type NamedExamples = {
   [K in keyof ApiOperations]?: {
-    responses?: Record<string, { summary: string; value: OperationResult<ApiOperations[K]> }>
+    responses?: Record<string, { summary: string; value: Answer<K> }>
     failures?: Partial<Record<ApiErrorCode, Record<string, string>>>
   }
 }
@@ -183,6 +185,27 @@ const usage = [{ model: "deepseek/deepseek-flash", purpose: "judgment" as const,
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
 const intake = intakeExamples({ at, hash, rule, observed, ruleSource, pullSource, finding: openFinding, text })
 
+const review = { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are current, and nothing explains the lower limit." }
+const explorer = explorerExamples({
+  at,
+  belief,
+  rule,
+  observed,
+  inferred,
+  answer,
+  sources: { rule: ruleSource, pull: pullSource, answer: answerSource },
+  summaryOf,
+  citedSource,
+  open: openFinding,
+  resolved: resolvedFinding,
+  ordinary,
+  judgment: judgmentSummary,
+  aligned: alignedJudgment,
+  review,
+})
+const discovery = discoveryExamples({ rule, observed, inferred, ruleSource, pullSource, finding: openFinding, judgment: judgmentSummary, topic })
+const assistant = assistantExamples({ observed, finding: openFinding, ruleSourceId: ruleSource.id })
+
 const filters = { delivery: "notify" as const }
 
 export const EXAMPLES: Examples = {
@@ -193,10 +216,10 @@ export const EXAMPLES: Examples = {
   ...SIGN_IN_EXAMPLES,
   ...MODEL_EXAMPLES,
   ...RUNTIME_EXAMPLES,
-  ...EXPLORER_EXAMPLES,
+  ...explorer.examples,
   ...ANALYTICS_EXAMPLES,
-  ...DISCOVERY_EXAMPLES,
-  ...ASSISTANT_EXAMPLES,
+  ...discovery.examples,
+  ...assistant.examples,
   ...NOTIFICATION_EXAMPLES,
   ...STATUS_EXAMPLES,
   getSession: {
@@ -313,7 +336,7 @@ export const EXAMPLES: Examples = {
       nodes: [inferred, rule, observed].map(record => ({ ref: refOf(record), belief: summaryOf(record), premises: record.basis.premise_refs, sources: record.basis.source_refs })),
       sources: [citedSource(ruleSource, "L3"), citedSource(pullSource, "L8-L9")],
       proposal: { operationId: judgmentId, runId: "run-7", actor: skeptic },
-      review: { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are current, and nothing explains the lower limit." },
+      review,
       reuse: [{ belief: refOf(answer), judgment: { runId: "run-12", sequence: 14 }, operationId: alignedId, resultIndex: 0, ticketId: null, headline: alignedJudgment.headline, judgmentDisplayId: alignedJudgment.displayId, recordedAt: at(50), assessment: "aligned" }],
       usage,
       missing: [],
@@ -346,6 +369,6 @@ export const EXAMPLES: Examples = {
 export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } } = {}
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture

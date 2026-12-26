@@ -1,4 +1,4 @@
-import { type Belief, type BeliefRef, beliefKey, type CanonicalReader, parseLocator, ReadStatus, type SourceRef } from "../../contracts"
+import { type Belief, type BeliefRef, beliefKey, BeliefState, type CanonicalReader, type Id, parseLocator, ReadStatus, type SourceRef } from "../../contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -9,6 +9,7 @@ import {
   displayId,
   DisplayKind,
   type EVIDENCE_OPERATIONS,
+  type EXPLORER_OPERATIONS,
   type Handlers,
   type Origin,
   type SourceFragment,
@@ -93,9 +94,10 @@ const FRAGMENT = { lines: 400, characters: 200_000 } as const
 
 const missing = (what: string) => new ApiError(ApiErrorCode.NotFound, `There is no such ${what}`)
 
-type Operations = "listBeliefs" | "getBelief" | "getSource" | "getSourceFragment"
+type Knowledge = Pick<Handlers<typeof EVIDENCE_OPERATIONS>, "listBeliefs" | "getBelief" | "getSource" | "getSourceFragment"> &
+  Pick<Handlers<typeof EXPLORER_OPERATIONS>, "getBeliefReplacements">
 
-export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<typeof EVIDENCE_OPERATIONS>, Operations> {
+export function createKnowledgeHandlers(ports: KnowledgePorts): Knowledge {
   const { canonical, catalog, log, interaction, findings, views } = ports
 
   // The answer of a person is admitted under an operation of its own, whose cause is the judgment that asked. Of the
@@ -108,6 +110,34 @@ export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<ty
     const records = causes.length === 0 ? [] : await interaction.findByOperations(causes)
     const resolved = records.find(record => admittedBy(record).some(admitted => beliefKey(admitted) === beliefKey(ref)))
     return { operationId: operation_id, actor, at: belief.recorded_at, ticketId: resolved?.ticket.id ?? null }
+  }
+
+  // The retired heads that led to this Belief, one after the other. Several can have the same replacement.
+  async function retiredBefore(beliefId: Id): Promise<Belief[]> {
+    const found = new Map<Id, Belief>()
+    const waiting = [beliefId]
+    while (waiting.length > 0) {
+      for (const retired of await catalog.replacedBy(waiting.pop()!)) {
+        if (found.has(retired.id)) continue
+        found.set(retired.id, retired)
+        waiting.push(retired.id)
+      }
+    }
+    return [...found.values()]
+  }
+
+  // From this Belief along the replacements to the last one. `missing` is a replacement that cannot be found.
+  async function chainFrom(beliefId: Id): Promise<{ chain: Belief[]; missing: BeliefRef | null }> {
+    const chain: Belief[] = []
+    let [head] = await catalog.headsOf([beliefId])
+    while (head) {
+      chain.push(head)
+      const next = head.replaced_by
+      if (!next || chain.some(({ id }) => id === next.belief_id)) break
+      ;[head] = await catalog.headsOf([next.belief_id])
+      if (!head) return { chain, missing: next }
+    }
+    return { chain, missing: null }
   }
 
   // The whole capture as its lines, exactly as they were captured. Null if it is no text. Only a line feed ends a line,
@@ -154,6 +184,28 @@ export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<ty
         sources,
         citedBy: await views.summaries(citing),
         findings: about,
+      }
+    },
+
+    async getBeliefReplacements({ params: { beliefKey: ref } }) {
+      if ((await catalog.exactly([ref])).length === 0) throw missing("Belief")
+      const [before, { chain, missing: lost }] = await Promise.all([retiredBefore(ref.belief_id), chainFrom(ref.belief_id)])
+      const last = chain.at(-1)!
+      const retired = [...new Map([...before, ...chain].map(head => [head.id, head])).values()]
+        .filter(({ state }) => state === BeliefState.Retired)
+        .sort((a, b) => (a.recorded_at < b.recorded_at ? -1 : a.recorded_at > b.recorded_at ? 1 : 0))
+      const [current, shown, cited, origins] = await Promise.all([
+        views.summaries(last.state === BeliefState.Active ? [last] : []),
+        views.summaries(retired),
+        views.cited(retired.flatMap(({ replaced_by }) => replaced_by ?? [])),
+        Promise.all(retired.map(originOf)),
+      ])
+      const replacementOf = ({ replaced_by }: Belief) => (replaced_by && cited.find(({ ref }) => beliefKey(ref) === beliefKey(replaced_by))) ?? null
+      return {
+        ref,
+        current: current[0] ?? null,
+        steps: retired.map((head, index) => ({ retired: shown[index]!, replacedBy: replacementOf(head), reason: head.retirement_reason!, retiredAt: head.recorded_at, origin: origins[index]! })),
+        missing: lost ? [lost] : [],
       }
     },
 

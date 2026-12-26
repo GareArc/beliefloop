@@ -156,6 +156,35 @@ test("each member has a welcome of their own, before and after the setup", async
   expect(await restarted.onboarding("robin")).toMatchObject({ acknowledgedAt: START, isFirstVisit: false })
 })
 
+test("the next steps follow the setup and the person, and name only what the person can do", async () => {
+  const { app, nextSteps, acknowledge, complete } = await start()
+  const codes = async (member?: string) => (await nextSteps(member)).steps.map(({ code }) => code)
+  expect(await codes()).toEqual(["acknowledge_welcome", "prepare_document", "add_document", "add_repository"])
+  // Somebody without the rights of an Admin is asked for nothing that they cannot do, and waits for nobody.
+  expect(await codes("robin")).toEqual(["acknowledge_welcome"])
+  await acknowledge("robin")
+  expect(await codes("robin")).toEqual([])
+
+  await app.sources.addDocument(documentOf("rules.md"))
+  expect(await codes()).toEqual(["acknowledge_welcome", "mark_guidance", "add_repository", "complete_setup"])
+  await app.database.db.execute(sql`update intake_deliveries set state = 'failed', settled_at = now()`)
+  expect((await nextSteps()).steps).toContainEqual({ code: "retry_documents", scope: "shared", target: { operation: "retryDocumentVersion", query: {} }, count: 1 })
+  // What was left out on purpose is not asked for again. What failed still is.
+  await complete()
+  expect(await codes()).toEqual(["acknowledge_welcome", "retry_documents"])
+})
+
+test("the guide for documents has the limits of this server and submits nothing", async () => {
+  const { app, documentGuide } = await start()
+  const { limits, advice, template } = await documentGuide("robin")
+  const { formats, maxBytes, maxBeliefsPerVersion } = app.sources.supported().documents
+  expect(limits).toEqual({ extensions: formats.flatMap(({ extensions }) => [...extensions]), encoding: "UTF-8", maxBytes, maxBeliefsPerVersion })
+  expect(advice.length).toBeGreaterThan(3)
+  expect((await app.sources.preview({ name: "outline.md", content: template })).name).toBe("outline.md")
+  expect(await app.sources.documents()).toEqual([])
+  expect(vendor.calls).toBe(0)
+})
+
 test("an installation from before shows what it has and can be completed without new input", async () => {
   const legacy = await createLegacyDatabases()
   try {
