@@ -14,6 +14,17 @@ const Port = z
 
 const PostgresUrl = z.url({ protocol: /^postgres(ql)?$/, error: "must be a postgres:// URL" })
 
+// The base URL of a model endpoint. The path belongs to it, and anything that could carry a secret does not.
+export const EndpointUrl = z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }).refine(
+  value => {
+    if (!URL.canParse(value)) return true
+    const { username, password, search, hash } = new URL(value)
+    return !(username || password || search || hash)
+  },
+  { error: "must not contain credentials, a query or a fragment" },
+)
+const EndpointList = z.string().transform(text => text.split(",").map(entry => entry.trim()).filter(entry => entry !== ""))
+
 const Environment = z.object({
   DATABASE_URL: PostgresUrl,
   // The Memory database of M3. Required, and never the Core database: projections keep their storage apart.
@@ -21,6 +32,7 @@ const Environment = z.object({
   HOST: z.string().min(1, "must not be empty").default("127.0.0.1"),
   PORT: Port.default(3000),
   SETTINGS_ENCRYPTION_KEY: z.union([z.literal(""), z.string().trim().min(32, "must have at least 32 characters")]).default(""),
+  MODEL_ENDPOINT_ALLOWLIST: EndpointList.pipe(z.array(EndpointUrl)).default([]),
   BACKGROUND_WORK: z.enum(BackgroundWork, "must be full, reduced or off").default(BackgroundWork.Full),
 })
 
@@ -32,6 +44,8 @@ export type Config = {
   // Seals the secrets that are stored in the Core database, and is never stored there itself. Without it no secret can be
   // stored or read. The server that people use needs it.
   settingsKey?: string | null
+  // Base URLs that an Admin may give to a provider of models, beside those in models.yaml. Only the operator approves them.
+  modelEndpoints?: string[]
   host: string
   port: number
 }
@@ -46,16 +60,17 @@ export function loadConfig(environment: Record<string, string | undefined>): Ser
   const parsed = Environment.safeParse(environment)
   if (!parsed.success) {
     const problems = parsed.error.issues.map(issue => {
-      const variable = issue.path.join(".")
+      // A list has a second part, the position of the entry.
+      const variable = String(issue.path[0])
       return environment[variable] === undefined ? `${variable} is required` : `${variable} ${issue.message}`
     })
     throw new ConfigurationError(`Invalid configuration: ${problems.join("; ")}`)
   }
-  const { DATABASE_URL, MEMORY_DATABASE_URL, SETTINGS_ENCRYPTION_KEY, HOST, PORT, BACKGROUND_WORK } = parsed.data
+  const { DATABASE_URL, MEMORY_DATABASE_URL, SETTINGS_ENCRYPTION_KEY, MODEL_ENDPOINT_ALLOWLIST, HOST, PORT, BACKGROUND_WORK } = parsed.data
   if (sameDatabase(DATABASE_URL, MEMORY_DATABASE_URL)) {
     throw new ConfigurationError("Invalid configuration: MEMORY_DATABASE_URL must name another database than DATABASE_URL")
   }
-  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, settingsKey: SETTINGS_ENCRYPTION_KEY || null, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
+  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, settingsKey: SETTINGS_ENCRYPTION_KEY || null, modelEndpoints: MODEL_ENDPOINT_ALLOWLIST, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
 }
 
 // What every sign-in needs from the deployment. Read apart from the rest, because only the server needs it: a wrong value

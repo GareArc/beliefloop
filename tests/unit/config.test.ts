@@ -23,8 +23,15 @@ describe("loadConfig", () => {
       host: "127.0.0.1",
       port: 3000,
       settingsKey: null,
+      modelEndpoints: [],
       backgroundWork: "full",
     })
+  })
+
+  test("reads the approved addresses of models as a list", () => {
+    const MODEL_ENDPOINT_ALLOWLIST = " https://models.example.com/v1, http://localhost:11434/v1 ,"
+    expect(loadConfig({ ...BOTH, MODEL_ENDPOINT_ALLOWLIST }).modelEndpoints).toEqual(["https://models.example.com/v1", "http://localhost:11434/v1"])
+    expect(loadConfig({ ...BOTH, MODEL_ENDPOINT_ALLOWLIST: "" }).modelEndpoints).toEqual([])
   })
 
   test("names a missing variable", () => {
@@ -53,6 +60,8 @@ describe("loadConfig", () => {
     ["non-numeric port", { ...BOTH, PORT: "hunter2" }, "PORT"],
     ["out of range port", { ...BOTH, PORT: "70000" }, "PORT"],
     ["empty host", { ...BOTH, HOST: "" }, "HOST"],
+    ["a pattern in place of an address", { ...BOTH, MODEL_ENDPOINT_ALLOWLIST: "https://models.example.com/v1,*.hunter2" }, "MODEL_ENDPOINT_ALLOWLIST"],
+    ["an approved address with credentials", { ...BOTH, MODEL_ENDPOINT_ALLOWLIST: "https://a:hunter2@models.example.com" }, "MODEL_ENDPOINT_ALLOWLIST"],
     ["unknown amount of background work", { ...BOTH, BACKGROUND_WORK: "hunter2" }, "BACKGROUND_WORK"],
   ])("rejects %s without echoing the value", (_, environment, variable) => {
     const diagnostic = diagnosticFor(environment)

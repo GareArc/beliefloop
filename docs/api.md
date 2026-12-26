@@ -687,6 +687,7 @@ Response:
     "reason": "working",
     "action": null,
     "until": null,
+    "isConfigured": true,
     "lastFinishedAt": "2026-12-20T09:05:00.000Z",
     "counts": {
       "waitingBeliefs": 0,
@@ -4332,7 +4333,7 @@ Response:
 
 Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it. Operation `updateModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
-More examples in the OpenAPI document: `invalid_input: unknown_profile`, `invalid_input: key_and_address`, `conflict: stale`, `unavailable: no_encryption_key`.
+More examples in the OpenAPI document: `invalid_input: unknown_profile`, `invalid_input: address_not_approved`, `invalid_input: key_and_address`, `conflict: stale`, `unavailable: no_encryption_key`.
 
 <details><summary>Example</summary>
 

@@ -1,6 +1,6 @@
 import type { ActorKind, ModelAttempt, ModelCharge, Timestamp } from "../../contracts"
 import { ApiError, ApiErrorCode, type Handlers, MAX_USAGE_DAYS, type MODEL_OPERATIONS, type ModelProviderCheck, type ModelSettings as ModelSettingsView, type ModelUsageLine, type Principal } from "../../contracts/http"
-import { type EndpointChecker, isAddress, MODEL_ROLES, type ModelSettings, type ModelState } from "../modules/models"
+import { type EndpointChecker, MODEL_ROLES, type ModelSettings, type ModelState, notApproved } from "../modules/models"
 import { count, countTokens } from "../modules/trace"
 import { metaOf, secretOf } from "./settings"
 
@@ -102,10 +102,11 @@ export function createModelHandlers({ models, checker, records, isCharged, now }
 
     async testModelProvider({ params: { provider }, body }): Promise<ModelProviderCheck> {
       checkProvider(provider)
-      if (body.baseUrl !== undefined && !isAddress(body.baseUrl)) throw invalid("The address must be an https URL without credentials, a query or a fragment. Only localhost may use http")
       const state = await models.current()
       const profiles = [...state.selection.profiles.values()].map(({ profile }) => profile).filter(profile => profile.provider === provider)
       const baseUrl = body.baseUrl ?? state.selection.providers.get(provider)!.baseUrl
+      // Before anything is sent, and also for the stored address.
+      if (!models.policy.isApproved(baseUrl)) throw invalid(notApproved(provider))
       const stored = state.credentialOf(provider)
       const apiKey = body.key ?? stored
       const key = body.key !== undefined ? "proposed" : stored === null ? "none" : "stored"

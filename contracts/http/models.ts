@@ -32,9 +32,11 @@ export const ModelProblem = {
   KeyMissing: "key_missing",
   // A later version of models.yaml has no such profile any more. No other one takes its place.
   ProfileMissing: "profile_missing",
+  // The operator does not approve the stored address of the provider any more. Nothing is sent there.
+  AddressNotApproved: "address_not_approved",
 } as const
 export type ModelProblem = ValueOf<typeof ModelProblem>
-const Problem = z.enum(ModelProblem).nullable().describe("Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works")
+const Problem = z.enum(ModelProblem).nullable().describe("Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works")
 
 export const ModelProviderView = z.strictObject({
   name: Text,
@@ -93,6 +95,7 @@ export type ModelSettings = z.infer<typeof ModelSettings>
 
 const KEEP_KEY = "Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`"
 const RESTORE = "Null brings the value of models.yaml back"
+const APPROVED = "One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost"
 
 export const UpdateModelSettings = changeOf({
   generation: Name.nullable().optional().describe(`The default profile. ${RESTORE}`),
@@ -111,7 +114,7 @@ export const UpdateModelSettings = changeOf({
     .optional()
     .describe("By name. A new name adds a profile and needs `provider` and `model`. Null removes an added profile, or brings a built-in one back as it was"),
   providers: z
-    .record(Name, z.strictObject({ baseUrl: z.string().trim().min(1).max(2_048).nullable().describe(`An https address. ${RESTORE}`), keepKey: z.boolean().optional().describe(KEEP_KEY) }))
+    .record(Name, z.strictObject({ baseUrl: z.string().trim().min(1).max(2_048).nullable().describe(`${APPROVED}. ${RESTORE}`), keepKey: z.boolean().optional().describe(KEEP_KEY) }))
     .optional(),
   credentials: z.record(Name, SecretChange).optional().describe("By the name of the provider. `setModelCredential` does the same for one"),
   concurrentCalls: z.int().min(1).max(64).nullable().optional().describe(RESTORE),
@@ -218,7 +221,7 @@ export const MODEL_OPERATIONS = {
     body: z
       .strictObject({
         key: z.string().trim().min(1).max(4_096).optional().describe("A key to try. The stored one if it is left out"),
-        baseUrl: z.string().trim().min(1).max(2_048).optional().describe("An address to try, only together with `key`, so that the stored key goes nowhere new"),
+        baseUrl: z.string().trim().min(1).max(2_048).optional().describe(`An address to try, only together with \`key\`, so that the stored key goes nowhere new. ${APPROVED}`),
       })
       .refine(({ key, baseUrl }) => key !== undefined || baseUrl === undefined, { path: ["key"], error: "is required to try another address" }),
     response: ModelProviderCheck,

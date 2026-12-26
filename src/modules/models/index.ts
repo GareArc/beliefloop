@@ -1,5 +1,5 @@
-export { Adapter, type EmbeddingProfile, type GenerationProfile, type LocalEmbeddingProfile, type ModelCatalog, type ModelConfig, type ModelProvider, parseModelCatalog, parseModelConfig, type RemoteEmbeddingProfile } from "./config"
+export { Adapter, createEndpointPolicy, type EmbeddingProfile, type EndpointPolicy, type GenerationProfile, type LocalEmbeddingProfile, type ModelCatalog, type ModelConfig, type ModelProvider, parseModelCatalog, parseModelConfig, type RemoteEmbeddingProfile } from "./config"
 export { LOCAL_MODELS } from "./local-models"
-export { isAddress, MODEL_ROLES, type ModelOverrides, type ModelRole, type ModelSelection, type SelectedRole } from "./overrides"
+export { MODEL_ROLES, type ModelOverrides, type ModelRole, type ModelSelection, type SelectedRole } from "./overrides"
 export { CheckOutcome, type EndpointCheck, type EndpointChecker } from "./check"
-export { createModelSettings, keyMissing, type ModelPatch, type ModelProblem, type ModelReadiness, type ModelSettings, type ModelState } from "./settings"
+export { createModelSettings, keyMissing, notApproved, type ModelPatch, type ModelProblem, type ModelReadiness, type ModelSettings, type ModelState } from "./settings"

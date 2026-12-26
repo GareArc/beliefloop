@@ -2207,7 +2207,7 @@ export interface components {
             };
             providers?: {
                 [key: string]: {
-                    /** @description An https address. Null brings the value of models.yaml back */
+                    /** @description One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back */
                     baseUrl: string | null;
                     /** @description Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input` */
                     keepKey?: boolean;
@@ -2613,7 +2613,7 @@ export interface components {
                     action: components["schemas"]["NextAction"] | null;
                 };
             };
-            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more or an address that the operator did not approve; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
             model: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
@@ -2627,7 +2627,7 @@ export interface components {
                 reason: "paused" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
-                /** @description Whether every key is set. It does not say that a key works */
+                /** @description Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works */
                 isConfigured: boolean;
                 /** @description The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect */
                 missingSettings: components["schemas"]["Text"][];
@@ -2718,6 +2718,8 @@ export interface components {
                 action: components["schemas"]["NextAction"] | null;
                 /** @description When the server goes on by itself, if it waits for a time that it knows */
                 until: components["schemas"]["Timestamp"] | null;
+                /** @description Whether everything that an investigation calls has a model, an approved address and a key: the Investigator, the Skeptic, who checks every candidate, and the search. What only another role lacks does not count, see `model`. It does not say that a key works */
+                isConfigured: boolean;
                 /** @description When the last investigation recorded its result, whatever it was. Null if none ever did */
                 lastFinishedAt: components["schemas"]["Timestamp"] | null;
                 counts: {
@@ -3425,8 +3427,8 @@ export interface components {
                 /** @description Null if the model runs on the server itself. Then it needs no key and costs nothing */
                 provider: components["schemas"]["Text"] | null;
                 model: components["schemas"]["Text"];
-                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
-                problem: ("key_missing" | "profile_missing") | null;
+                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works */
+                problem: ("key_missing" | "profile_missing" | "address_not_approved") | null;
             };
             /** @description How many calls one process sends at the same time, of all roles together */
             concurrentCalls: {
@@ -3448,8 +3450,8 @@ export interface components {
             provider: components["schemas"]["Text"] | null;
             /** @description Null if the profile does not exist */
             model: components["schemas"]["Text"] | null;
-            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
-            problem: ("key_missing" | "profile_missing") | null;
+            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works */
+            problem: ("key_missing" | "profile_missing" | "address_not_approved") | null;
         };
         ModelProfileView: {
             name: components["schemas"]["Text"];
@@ -6128,6 +6130,7 @@ export interface operations {
                      *         "reason": "working",
                      *         "action": null,
                      *         "until": null,
+                     *         "isConfigured": true,
                      *         "lastFinishedAt": "2026-12-20T09:05:00.000Z",
                      *         "counts": {
                      *           "waitingBeliefs": 0,
@@ -10725,7 +10728,7 @@ export interface operations {
                 "application/json": {
                     /** @description A key to try. The stored one if it is left out */
                     key?: string;
-                    /** @description An address to try, only together with `key`, so that the stored key goes nowhere new */
+                    /** @description An address to try, only together with `key`, so that the stored key goes nowhere new. One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost */
                     baseUrl?: string;
                 };
             };

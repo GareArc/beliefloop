@@ -46,6 +46,7 @@ const environment: Record<string, string | undefined> = {
   PUBLIC_BASE_URL: BASE,
   SESSION_SECRET: ACCEPTANCE.sessionSecret,
   SETTINGS_ENCRYPTION_KEY: ACCEPTANCE.settingsKey,
+  MODEL_ENDPOINT_ALLOWLIST: "https://api.deepseek.com/approved",
 }
 // What an earlier version had in its environment. A new installation gets none of it.
 const LEGACY = {
@@ -204,6 +205,9 @@ async function settings(): Promise<void> {
     const params = { provider: "deepseek" }
     equal("a wrong key", (await ana.call("testModelProvider", { params, body: { key: "a-wrong-key" } })).outcome, "refused")
     equal("a right key", (await ana.call("testModelProvider", { params, body: { key: ACCEPTANCE.modelKeys[0] } })).outcome, "listed")
+    const at = (baseUrl: string) => ({ params, body: { key: ACCEPTANCE.modelKeys[0], baseUrl } })
+    equal("an approved address", (await ana.call("testModelProvider", at("https://api.deepseek.com/approved"))).outcome, "listed")
+    for (const address of ["https://api.deepseek.com/other", "http://localhost:3000"]) equal(address, (await ana.refused("testModelProvider", at(address))).code, "invalid_input")
     const { version } = await ana.call("getModelSettings")
     const stored = await ana.call("setModelCredential", { params, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[0]) } })
     holds("no key in the answer", !JSON.stringify(stored).includes(ACCEPTANCE.modelKeys[0]))

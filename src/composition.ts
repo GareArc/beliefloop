@@ -348,7 +348,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   if (takenOver === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   if (takenOver === "present" && process.env.GITHUB_TOKEN?.trim()) log("environment_ignored", { area: "github", variables: ["GITHUB_TOKEN"], note: "The settings hold the token. Change it there" })
   const paidCalls = createPaidCallControl(database)
-  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, canStoreKeys: Boolean(config.settingsKey), log })
+  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, canStoreKeys: Boolean(config.settingsKey), log })
   await modelSettings.importEnvironment()
   const { problems } = await modelSettings.readiness()
   const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
@@ -624,6 +624,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     hasGitHubToken: async () => (await gitHubTokenState(gitHubCredential)).isSet,
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
+    isInvestigationHalted: () => investigations.runtime.isHalted(),
   }
   const records = createOperationalRecords(database, async () => {
     const { skepticDiscovery, allowance } = await runtimeSettings.policies()

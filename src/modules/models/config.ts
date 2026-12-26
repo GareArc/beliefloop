@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { ActorKind, Text } from "../../../contracts"
-import { ConfigurationError } from "../../shared/config"
+import { ConfigurationError, EndpointUrl } from "../../shared/config"
 import { LOCAL_MODELS, type LocalModelName } from "./local-models"
 
 export const DEFAULT_MAX_REQUEST_BYTES = 256 * 1024
@@ -11,15 +11,6 @@ export const Adapter = {
   OpenAICompatible: "openai-compatible",
   Transformers: "transformers",
 } as const
-
-const BaseUrl = z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }).refine(
-  value => {
-    if (!URL.canParse(value)) return true
-    const { username, password, search, hash } = new URL(value)
-    return !(username || password || search || hash)
-  },
-  { error: "must not contain credentials, a query or a fragment" },
-)
 
 const maxRequestBytes = z.int().positive().default(DEFAULT_MAX_REQUEST_BYTES)
 const remote = {
@@ -33,14 +24,14 @@ const openAICompatible = {
   ...remote,
   adapter: z.literal(Adapter.OpenAICompatible),
   provider: ProviderName,
-  baseUrl: BaseUrl,
+  baseUrl: EndpointUrl,
 }
 // False declares a model without tool calling, so that a request with tools fails before any call.
 const tools = z.boolean().default(true)
 
 const GenerationProfile = z.discriminatedUnion("adapter", [
   // Another name is only needed for a second address, such as that of a proxy.
-  z.strictObject({ ...remote, adapter: z.literal(Adapter.DeepSeek), provider: ProviderName.default(Adapter.DeepSeek), baseUrl: BaseUrl.optional(), tools }),
+  z.strictObject({ ...remote, adapter: z.literal(Adapter.DeepSeek), provider: ProviderName.default(Adapter.DeepSeek), baseUrl: EndpointUrl.optional(), tools }),
   z.strictObject({ ...openAICompatible, tools }),
 ])
 const EmbeddingProfile = z.discriminatedUnion("adapter", [
@@ -108,7 +99,16 @@ export type ModelCatalog = {
   unusable: { name: string; problem: string }[]
 }
 
-export const addressOf = (url: string) => url.replace(/\/+$/, "")
+// Two spellings of one address are the same: the case of the host, a default port and a slash at the end do not count.
+export const addressOf = (url: string) => (URL.canParse(url) ? new URL(url).href : url).replace(/\/+$/, "")
+
+// The only addresses that a key or a prompt may go to: those in models.yaml, and what the operator approved beside them.
+// Everything else is refused, also localhost and private networks. Each entry is one address with its path, not a pattern.
+export type EndpointPolicy = { isApproved(url: string): boolean }
+export function createEndpointPolicy({ providers }: Pick<ModelCatalog, "providers">, approved: string[] = []): EndpointPolicy {
+  const addresses = new Set([...[...providers.values()].map(({ baseUrl }) => baseUrl), ...approved].map(addressOf))
+  return { isApproved: url => addresses.has(addressOf(url)) }
+}
 
 // A name of a provider stands for one address, because its credential is sent there and nowhere else.
 export function parseModelCatalog(yaml: string): ModelCatalog {

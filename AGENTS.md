@@ -10,6 +10,7 @@ BeliefLoop turns authorized sources into traceable Beliefs, raises evidence-back
 - Deliver the smallest end-to-end path first. Use traces and the same baseline to justify tuning. Zero outputs are valid. Missing search hits prove neither absence nor alignment. Tags and read state never drive cognition.
 - Keep hard call caps, soft token limits and per-model usage including unknowns. Document POC tradeoffs. The Coordinator owns sequencing and routine Harness and adapter decisions within scope.
 - Follow the [MVP baseline](docs/mvp-sprint.md). Block loss, unsafe writes, false evidence and broken loops. Fix severe UX locally. Track isolated quality misses and future work in #69.
+- **Pre-production.** Assume fresh deployments. Breaking changes are fine. Build no data migration, backward compatibility or support for obsolete schemas, credentials or configuration formats unless a task asks for it. Keep the persistence of the current version, restart recovery and fresh installation working. Never destroy existing user data automatically, and leave migrations that exist in place.
 
 ## Product API work
 

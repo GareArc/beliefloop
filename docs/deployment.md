@@ -22,6 +22,7 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in
 | `SESSION_SECRET` | required | At least 32 random characters: `openssl rand -hex 32`. Changing it signs everybody out and ends an open setup |
 | `SETTINGS_ENCRYPTION_KEY` | required | At least 32 other random characters. It encrypts the secrets that the database holds. **Keep a copy apart from the backup of the database:** without it every stored secret has to be entered again |
 | `BACKGROUND_WORK` | optional | `full`, `reduced` or `off`, the upper bound of what the server does on its own. See [paid work](paid-work.md) |
+| `MODEL_ENDPOINT_ALLOWLIST` | optional | Further [addresses of models](#6-set-up-the-workspace) that an Admin may choose, separated by commas |
 | `PORT`, `DB_PORT` | optional | Ports on this machine, 3000 and 54320 |
 
 **Taken over once.** The first start with `SETTINGS_ENCRYPTION_KEY` copies these variables into the settings of the product, if they are set and nothing is stored yet. From then on they have no effect, also after somebody cleared a stored value. The log event `environment_ignored` names those that can be removed.
@@ -95,6 +96,14 @@ Nobody creates a Ticket or edits a Belief by hand.
 3. completes the setup. One document, one readable repository or existing knowledge is enough, and nothing has to be read before. It happens once for the workspace and says nothing about how good or complete the knowledge is. Later members only get their personal welcome.
 
 **Model.** `GET /api/settings/models` lists providers, profiles and roles. `testModelProvider` asks a provider for its list of models, which is free, and `setModelCredential` stores a key. The next call uses it, in every process. `resetModelSettings` goes back to [models.yaml](../models.yaml) and keeps the keys. The embedding model cannot be changed at run time, because the index holds its vectors.
+
+**Addresses of models.** Keys and prompts go to the addresses in [models.yaml](../models.yaml), which work without a setting, and to those that you list in `MODEL_ENDPOINT_ALLOWLIST`:
+
+```
+MODEL_ENDPOINT_ALLOWLIST=https://models.example.com/v1,https://eu.models.example.com/v1
+```
+
+An entry is one exact base URL with its path. There are no patterns, and a query or credentials are refused. The case of the host and a slash at the end do not matter. Everything else is refused before a request is made, also `localhost` and private networks, when an Admin changes an address, tests a provider and at each call. A model on your own network needs its entry like any other, such as `http://10.0.0.5:8000/v1`. Over `http` the key and the prompts travel unencrypted, so use it only on a network that you trust. In Compose `localhost` is the container of the app itself. A change of the variable needs a restart. If an address in use is not listed any more, its roles stop with `address_not_approved` until an Admin chooses another one or resets it.
 
 **Pause.** `pausePaidCalls` stops every paid model call, also those of a job that runs, and outlasts a restart. Inputs are still accepted and wait. `resumePaidCalls` goes on where it stopped. See [paid work](paid-work.md).
 

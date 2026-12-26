@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { ActorKind } from "../../../contracts"
-import { isAddress, parseModelCatalog } from "../../../src/modules/models"
+import { createEndpointPolicy, parseModelCatalog } from "../../../src/modules/models"
 import { type ModelOverrides, NO_OVERRIDES, selectModels } from "../../../src/modules/models/overrides"
 
 const acme = { adapter: "openai-compatible", provider: "acme", baseUrl: "https://models.example.com/v1", model: "acme-medium", keyEnv: "ACME_KEY" }
@@ -76,15 +76,25 @@ describe("the selection", () => {
 })
 
 test.each([
+  // In models.yaml, or where the adapter goes without an address.
   ["https://models.example.com/v1", true],
+  ["https://Models.Example.com:443/v1/", true],
+  ["https://api.deepseek.com", true],
+  // Approved by the operator.
   ["http://localhost:8080/v1", true],
-  ["http://127.0.0.1/v1", true],
+  ["http://localhost:8081/v1", false],
+  ["http://127.0.0.1:8080/v1", false],
   ["http://models.example.com/v1", false],
-  ["http://localhost.example.com/v1", false],
+  ["https://models.example.com", false],
+  ["https://models.example.com/v1/other", false],
+  ["https://models.example.com/v1/../v2", false],
+  ["https://eu.models.example.com/v1", false],
+  ["https://models.example.com.evil.example/v1", false],
   ["https://key@models.example.com/v1", false],
   ["https://models.example.com/v1?key=1", false],
   ["ftp://models.example.com", false],
   ["models.example.com", false],
-])("the address %s is allowed: %p", (address, isAllowed) => {
-  expect(isAddress(address)).toBe(isAllowed)
+  ["", false],
+])("the address %s is approved: %p", (address, isApproved) => {
+  expect(createEndpointPolicy(catalogOf(), ["http://localhost:8080/v1/"]).isApproved(address)).toBe(isApproved)
 })

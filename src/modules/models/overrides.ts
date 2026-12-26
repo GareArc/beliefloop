@@ -1,20 +1,12 @@
 import { z } from "zod"
 import { ActorKind, Text } from "../../../contracts"
+import { EndpointUrl } from "../../shared/config"
 import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
 
 // The roles that call a model. The Distiller is deferred, and a person or an agent calls none.
 export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
 const isModelRole = (role: ActorKind): role is ModelRole => (MODEL_ROLES as readonly ActorKind[]).includes(role)
-
-const isLocal = ({ hostname }: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname)
-// Stricter than models.yaml, which only the operator writes: a key never travels in the clear.
-const Address = z.string().max(2_048).refine(text => {
-  const url = URL.canParse(text) ? new URL(text) : null
-  if (!url || url.username || url.password || url.search || url.hash) return false
-  return url.protocol === "https:" || (url.protocol === "http:" && isLocal(url))
-}, "must be an https URL without credentials, a query or a fragment. Only localhost may use http")
-export const isAddress = (text: string) => Address.safeParse(text).success
 
 const Changes = z.strictObject({
   // Only for a profile that models.yaml does not have.
@@ -29,7 +21,7 @@ export const ModelOverrides = z.strictObject({
   generation: Text.nullable(),
   roles: z.partialRecord(z.enum(MODEL_ROLES), Text),
   profiles: z.record(Text, Changes),
-  providers: z.record(Text, z.strictObject({ baseUrl: Address })),
+  providers: z.record(Text, z.strictObject({ baseUrl: EndpointUrl })),
   concurrentCalls: z.int().positive().nullable(),
 })
 export type ModelOverrides = z.infer<typeof ModelOverrides>

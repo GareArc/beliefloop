@@ -259,6 +259,8 @@ test("a change of the models is visible, a stale one conflicts, and no key comes
   const { areas } = await get("listSettings", "/api/settings")
   expect(areas.find(({ area }) => area === "models")).toMatchObject({ version: after.version, secrets: { acme: { isSet: true } } })
   expect((await send("PATCH", PATH, { expectedVersion: after.version, validateOnly: true, generation: "nothing" })).status).toBe(400)
+  const moveTo = (baseUrl: string) => send("PATCH", PATH, { expectedVersion: after.version, validateOnly: true, providers: { acme: { baseUrl, keepKey: true } } })
+  expect([(await moveTo("http://localhost:8080/v1")).status, (await moveTo("https://eu.models.example.com/v1")).status]).toEqual([400, 200])
   expect(await get("getModelSettings", PATH)).toEqual(after)
   expect((await send("GET", PATH, undefined, "robin")).status).toBe(403)
 })

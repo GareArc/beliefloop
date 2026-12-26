@@ -15,14 +15,14 @@ import {
   type WaitingReason,
   WorkKind,
 } from "../../contracts/http"
-import type { ModelReadiness, ModelRole } from "../modules/models"
+import type { ModelReadiness } from "../modules/models"
 import { StateConflict, type Sources } from "../modules/sources"
 import type { BackgroundWork } from "../shared/config"
 import type { Log } from "../shared/log"
 import { failureOf, nextSyncOf, pauseOf } from "./intake-state"
 import type { RuntimePolicies } from "./runtime-settings"
 import { lastCreatedFirst, type TaskQuery, type TaskReader } from "./runtime-tasks"
-import { modelAction, modelOf, type OperationalRecords, part } from "./status"
+import { INVESTIGATING, modelAction, modelOf, type OperationalRecords, part, type Roles } from "./status"
 
 type Failure = RuntimeComponent["lastFailure"]
 // How the last tries of something without tasks went, in this process.
@@ -55,10 +55,7 @@ type RuntimeHandlers = Pick<Handlers<typeof RUNTIME_OPERATIONS>, "getRuntime" | 
 type Part = Pick<RuntimeComponent, "state" | "reason" | "action">
 type Counts = Record<RuntimeTaskState, number>
 
-// Whose models a kind of work calls. Null is the embedding, without which nothing is found.
-type Roles = (ModelRole | null)[]
 const READING: Roles = ["provider"]
-const INVESTIGATING: Roles = ["investigator", "skeptic", null]
 const CHECKING: Roles = ["dream", null]
 const partFor = (reason: "model_key_missing" | "model_rejected", models: ModelReadiness): Part => {
   const found = part(reason)

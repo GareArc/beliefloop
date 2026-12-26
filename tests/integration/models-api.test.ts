@@ -2,19 +2,22 @@
 // localhost and count what they are asked, the sign-in and GitHub. Each composed application stands for one process.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "../../contracts"
-import { type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "../../contracts/http"
+import { type Capabilities, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "../../contracts/http"
 import { type Application, compose } from "../../src/composition"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { traceEvents } from "../../src/infrastructure/postgres/schema/trace"
+import { dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { settings, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { type Clock, systemClock } from "../../src/shared/clock"
 import { ControlledClock } from "../clock"
-import { as } from "../contract/examples"
+import { as, draft, prepared } from "../contract/examples"
 import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
 import { FakeGitHub } from "../github"
 import { SIMULATED_IDENTITY } from "../identity"
 import { traceHarness } from "../trace-harness"
 import { request } from "../unit/models/support"
+import { historian } from "./evidence-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 
@@ -49,6 +52,8 @@ function startVendor(...keys: string[]) {
 }
 const deepseek = startVendor(ENV_KEY, NEW_KEY)
 const acme = startVendor(ACME_KEY)
+// Runs at an address that models.yaml does not have. Without an approval nothing may reach it.
+const custom = startVendor(ENV_KEY, NEW_KEY)
 
 const VARIABLES = ["MODELS_TEST_KEY", "MODELS_TEST_ACME_KEY"] as const
 const MODELS = `
@@ -67,7 +72,7 @@ let logged: unknown[] = []
 let answers: string[] = []
 beforeEach(async () => {
   deepseek.keys = [ENV_KEY, NEW_KEY]
-  for (const vendor of [deepseek, acme]) Object.assign(vendor, { calls: [], lists: [], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })
+  for (const vendor of [deepseek, acme, custom]) Object.assign(vendor, { calls: [], lists: [], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })
   process.env[VARIABLES[0]] = ENV_KEY
   delete process.env[VARIABLES[1]]
   ;[open, logged, answers] = [[], [], []]
@@ -80,9 +85,9 @@ afterEach(async () => {
 })
 
 const clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z"))
-async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own = clock } = {}) {
+async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own = clock as Clock, modelEndpoints = undefined as string[] | undefined } = {}) {
   const app = await compose(
-    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey, host: "127.0.0.1", port: 0 },
+    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey, modelEndpoints, host: "127.0.0.1", port: 0 },
     { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), clock: own, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: MODELS, backgroundWork: "full" },
   )
   open.push(app)
@@ -111,6 +116,11 @@ async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own =
     reset: (body: object) => ok<ModelSettings>("POST", `${PATH}/reset`, body),
     usage: (query = "") => ok<ModelUsageReport>("GET", `${PATH}/usage${query}`),
     status: () => ok<SystemStatus>("GET", "/api/status"),
+    investigation: async () => ({
+      ...(await ok<SystemStatus>("GET", "/api/status")).investigation,
+      feature: (await ok<Capabilities>("GET", "/api/capabilities")).features.find(({ id }) => id === "investigation")!,
+      component: (await ok<{ components: { kind: string; reason: string }[] }>("GET", "/api/runtime")).components.find(({ kind }) => kind === "investigation")!,
+    }),
   }
 }
 const replace = (value: string) => ({ action: "replace", value })
@@ -214,7 +224,7 @@ describe("a change of the models", () => {
     const { modelSettings } = process.app
     const request = { actor: { kind: "member", memberId: "alex" }, validateOnly: false } as const
     // It is checked against the settings that it follows on, or it would send a key of the later ones to another address.
-    const early = modelSettings.update({ ...request, expectedVersion: 2 }, { providers: { acme: { baseUrl: "https://models.example.com/v1" } } })
+    const early = modelSettings.update({ ...request, expectedVersion: 2 }, { providers: { acme: { baseUrl: deepseek.url } } })
     const other = modelSettings.update({ ...request, expectedVersion: 1 }, { concurrentCalls: 3, credentials: { acme: { action: "replace", value: ACME_KEY } } })
     expect(await early).toBeNull()
     expect((await other)?.current).toMatchObject({ version: 2, values: { concurrentCalls: 3 } })
@@ -443,3 +453,123 @@ async function openedEvents() {
   await traces.close()
   return rows
 }
+
+describe("the addresses that a key and a prompt may go to", () => {
+  test("whatever the operator did not approve is refused before anything is sent, also on this machine", async () => {
+    const process = await start()
+    const { hostname, port } = new URL(custom.url)
+    const refused = [
+      custom.url,
+      `http://127.0.0.1:${port}/v1`,
+      `http://${hostname}:${port}`,
+      // Another path, port or scheme of an approved address is another address.
+      deepseek.url.replace(/\/v1$/, "/v2"),
+      `${deepseek.url}/more`,
+      deepseek.url.replace("http:", "https:"),
+      `${deepseek.url}?key=1`,
+      deepseek.url.replace("http://", "http://a:b@"),
+      "https://api.deepseek.com",
+      "http://10.0.0.1/v1",
+      "http://169.254.169.254/latest",
+      "http://[::1]:8080/v1",
+      "file:///etc/hosts",
+      "models",
+    ]
+    for (const baseUrl of refused) {
+      const change = { expectedVersion: 1, providers: { deepseek: { baseUrl, keepKey: true } }, credentials: { deepseek: replace(NEW_KEY) } }
+      const answers = [await process.send("PATCH", PATH, change), await process.send("PATCH", PATH, { ...change, validateOnly: true }), await process.send("POST", `${PATH}/providers/deepseek/test`, { baseUrl, key: NEW_KEY })]
+      expect([baseUrl, ...answers.map(({ status, body }) => [status, body.error?.code])]).toEqual([baseUrl, ...answers.map(() => [400, "invalid_input"])])
+      expect(answers[2]!.body.error.message).toContain("MODEL_ENDPOINT_ALLOWLIST")
+    }
+    expect([custom.lists, custom.calls, deepseek.lists, deepseek.calls]).toEqual([[], [], [], []])
+    expect((await process.read()).version).toBe(1)
+    // The addresses in models.yaml need no approval.
+    expect(await process.check("deepseek")).toMatchObject({ outcome: "listed" })
+    await process.ask()
+    expect(deepseek.calls).toHaveLength(1)
+  })
+
+  test("an approved one works, and once the approval ended nothing goes there until an Admin chooses another", async () => {
+    // Another spelling of the same address.
+    const process = await start({ modelEndpoints: [`${custom.url.replace("http://", "HTTP://")}/`] })
+    expect(await process.check("deepseek", { key: ENV_KEY, baseUrl: custom.url })).toMatchObject({ outcome: "listed", baseUrl: custom.url })
+    // The approval is no confirmation that the stored key may go there.
+    expect((await process.send("PATCH", PATH, { expectedVersion: 1, providers: { deepseek: { baseUrl: custom.url } } })).status).toBe(400)
+    await process.update({ expectedVersion: 1, providers: { deepseek: { baseUrl: custom.url, keepKey: true } } })
+    await process.ask()
+    expect([custom.calls.length, custom.lists.length, deepseek.calls.length]).toEqual([1, 1, 0])
+
+    const later = await start()
+    expect(roleIn(await later.read(), "skeptic")).toMatchObject({ provider: "deepseek", problem: "address_not_approved" })
+    await expect(later.ask()).rejects.toMatchObject({ code: "misconfigured" })
+    expect((await later.send("POST", `${PATH}/providers/deepseek/test`, {})).status).toBe(400)
+    expect([custom.calls.length, custom.lists.length]).toEqual([1, 1])
+    expect(await later.status()).toMatchObject({ model: { reason: "model_rejected", action: { operation: "updateModelSettings" } }, documents: { reason: "nothing_added" } })
+    expect(await later.investigation()).toMatchObject({ reason: "model_rejected", isConfigured: false, component: { reason: "model_rejected" } })
+    await later.reset({ expectedVersion: 2, keepKeys: true })
+    await later.ask()
+    expect([custom.calls.length, deepseek.calls.length]).toEqual([1, 1])
+    expect(await later.investigation()).toMatchObject({ reason: "nothing_left", isConfigured: true })
+  })
+})
+
+describe("the readiness of an investigation", () => {
+  test("a key that only another role needs does not count, one of its own does, and storing it is enough", async () => {
+    const process = await start()
+    // The provider acme has no key.
+    await process.update({ expectedVersion: 1, roles: { dream: "expert" } })
+    expect((await process.status()).model).toMatchObject({ isConfigured: false, reason: "model_key_missing", missingSettings: [VARIABLES[1]] })
+    const ready = { reason: "nothing_left", isConfigured: true, feature: { supported: "all", permitted: "all", configured: true, reason: "nothing_left" }, component: { reason: "nothing_left" } }
+    expect(await process.investigation()).toMatchObject(ready)
+    expect((await process.send("POST", "/api/runtime/work", { kind: "investigation" })).status).toBe(200)
+    expect((await process.send("POST", "/api/runtime/work", { kind: "maintenance" })).status).toBe(409)
+    await process.ask(ActorKind.Investigator)
+    await expect(process.ask(ActorKind.Dream)).rejects.toMatchObject({ code: "misconfigured" })
+
+    const missing = { reason: "model_key_missing", isConfigured: false, feature: { supported: "all", permitted: "all", configured: false, reason: "model_key_missing", action: { operation: "setModelCredential" } }, component: { reason: "model_key_missing" } }
+    // The Skeptic checks every candidate, so nothing comes of an investigation without it either.
+    for (const [index, role] of ["investigator", "skeptic"].entries()) {
+      await process.update({ expectedVersion: 2 + index, roles: { investigator: null, skeptic: null, [role]: "expert" } })
+      expect(await process.investigation()).toMatchObject(missing)
+      // The reading of sources goes on.
+      expect((await process.status()).documents.reason).toBe("nothing_added")
+      await process.ask(ActorKind.Provider)
+    }
+    expect((await process.send("POST", "/api/runtime/work", { kind: "investigation" })).status).toBe(409)
+
+    await process.credential("acme", { expectedVersion: 4, credential: replace(ACME_KEY) })
+    expect(await process.investigation()).toMatchObject(ready)
+    expect((await process.status()).model).toMatchObject({ isConfigured: true, missingSettings: [] })
+    await process.ask(ActorKind.Skeptic)
+    expect(acme.calls).toMatchObject([{ key: ACME_KEY }])
+  })
+
+  test("a refused key counts for the role that has it, whichever role called last", async () => {
+    const process = await start({ clock: systemClock })
+    await process.credential("acme", { expectedVersion: 1, credential: replace(ACME_KEY) })
+    await process.update({ expectedVersion: 2, roles: { dream: "expert" } })
+    const { runtime } = process.app.investigations
+    const basis = { source_refs: [{ source_id: "S-rule", locator: "L1" }], premise_refs: [], reason: "The line says so" }
+    await historian(process.app).commit(ActorKind.Provider, "admit-rule", [{ type: "create", draft: draft({ basis }) }], [prepared("S-rule", "Exports are CSV\n")])
+
+    // The Investigator is refused, and Dream calls last and works.
+    deepseek.keys = [NEW_KEY]
+    expect(await runtime.drain()).toMatchObject({ halted: true, completed: 0 })
+    const works = await startRun(ActorKind.Dream, "check-1")
+    await process.ask(ActorKind.Dream, works.context)
+    await works.close()
+    expect((await process.status()).model.reason).toBe("last_call_succeeded")
+    expect(await process.investigation()).toMatchObject({ state: "unconfigured", reason: "model_rejected", isConfigured: true, component: { reason: "model_rejected" } })
+
+    // The other way round: the failure of before stays with its task, and what Dream meets now is not about it.
+    await process.credential("deepseek", { expectedVersion: 3, credential: replace(NEW_KEY) })
+    acme.keys = []
+    const refused = await startRun(ActorKind.Dream, "check-2")
+    await expect(process.ask(ActorKind.Dream, refused.context)).rejects.toMatchObject({ code: "misconfigured" })
+    await refused.close()
+    acme.keys = [ACME_KEY]
+    expect(await process.app.database.db.select({ failure: dispatches.failure }).from(dispatches)).toContainEqual({ failure: expect.objectContaining({ code: "misconfigured" }) })
+    expect((await process.status()).model.reason).toBe("model_rejected")
+    expect(await process.investigation()).toMatchObject({ reason: "queued", isConfigured: true, component: { reason: "queued" } })
+  })
+})

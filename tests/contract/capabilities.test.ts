@@ -22,10 +22,16 @@ test("a Member is told what the role allows", () => {
   expect(["models", "documents", "findings"].map(id => featureOf("member", id).permitted)).toEqual(["none", "some", "all"])
 })
 
+test("a key that only another role lacks leaves the investigation as it is", () => {
+  const model = { ...status.model, state: "unconfigured" as const, reason: "model_key_missing" as const, isConfigured: false }
+  expect(featureOf("admin", "models", { ...status, model }).configured).toBe(false)
+  expect(featureOf("admin", "investigation", { ...status, model })).toEqual(featureOf("admin", "investigation"))
+})
+
 test("a missing key is no missing feature", () => {
   const action = { code: "store_model_key" as const, by: "admin" as const, operation: "setModelCredential" as const }
   const missing = { state: "unconfigured" as const, reason: "model_key_missing" as const, action }
-  const without = { ...status, model: { ...status.model, ...missing, isConfigured: false }, investigation: { ...status.investigation, ...missing } }
+  const without = { ...status, model: { ...status.model, ...missing, isConfigured: false }, investigation: { ...status.investigation, ...missing, isConfigured: false } }
   for (const id of ["models", "investigation"]) expect(featureOf("admin", id, without)).toMatchObject({ supported: "all", configured: false, ...missing })
   expect(featureOf("admin", "documents", without).configured).toBe(true)
 })

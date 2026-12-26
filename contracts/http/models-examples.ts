@@ -117,6 +117,8 @@ export const MODEL_NAMED_EXAMPLES: NamedExamples = {
     failures: {
       invalid_input: {
         unknown_profile: 'There is no profile "large" for the role skeptic',
+        address_not_approved:
+          'The address of "acme" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST',
         key_and_address: 'The address of "acme" changes. Send its key with the same change, or confirm that the stored key goes there',
       },
       conflict: { stale: "Somebody changed the model settings meanwhile. Read them again" },

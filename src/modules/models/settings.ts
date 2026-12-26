@@ -2,7 +2,7 @@ import { ActorKind, OperationError, OperationErrorCode, type Timestamp } from ".
 import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
-import { Adapter, addressOf, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
+import { Adapter, addressOf, createEndpointPolicy, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
 import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
 
 // Which model each role uses, and with which key. models.yaml gives the defaults, and the settings hold what an Admin
@@ -27,7 +27,8 @@ export type ModelState = {
 // Why the calls of a role, or of the embedding if `role` is null, are refused before they are sent.
 // - key_missing: `variable` names the environment variable, which counts only while nothing was stored.
 // - profile_missing: the role names a profile that this version does not have.
-export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" }
+// - address_not_approved: the stored address of its provider is not approved any more, so nothing is sent there.
+export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" | "address_not_approved" }
 
 // What a process needs to decide whether work can go on. `version` rises with every change, so whoever stopped after a
 // refusal can go on once it differs from the version that was refused.
@@ -50,6 +51,8 @@ export type ModelSettingsPorts = {
   catalog: ModelCatalog
   settings: Pick<SettingsService, "define">
   environment: Record<string, string | undefined>
+  // What the operator approves beside the addresses in models.yaml.
+  endpoints?: string[]
   // Whether the server has a key to seal secrets with. Without one nothing can be changed: a stored version would cut off
   // the keys of the environment, and nobody could store others.
   canStoreKeys: boolean
@@ -63,11 +66,14 @@ const ADDED_NAME = /^[a-z][a-z0-9-]{0,39}$/
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 export const keyMissing = ({ name, provider, model, keyEnv }: Keyed, isStored = false) =>
   new ModelConfigurationError(isStored ? `No key is stored for the provider "${provider}"` : `${keyEnv} is not set`, { profile: name, provider, model })
+export const notApproved = (provider: string) =>
+  `The address of "${provider}" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST`
 const without = <T>(record: Record<string, T>, name: string) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== name))
 
-export function createModelSettings({ catalog, settings, environment, canStoreKeys, log }: ModelSettingsPorts) {
+export function createModelSettings({ catalog, settings, environment, endpoints, canStoreKeys, log }: ModelSettingsPorts) {
   const store = settings.define({ area: AREA, values: ModelOverrides, defaults: NO_OVERRIDES })
   const { config, profiles: builtIn, providers } = catalog
+  const policy = createEndpointPolicy(catalog, endpoints)
   const inEnvironment = new Map([...providers.values()].flatMap(({ variables }) => variables).flatMap(name => {
     const value = environment[name]?.trim()
     return value ? [[name, value] as const] : []
@@ -89,6 +95,7 @@ export function createModelSettings({ catalog, settings, environment, canStoreKe
       problemOf(role) {
         const { profile } = selection.roleOf(role)
         if (!profile) return { role, code: "profile_missing" }
+        if (!policy.isApproved(selection.providers.get(profile.provider)!.baseUrl)) return { role, code: "address_not_approved" }
         return keyOf(profile) === null ? missing(role, profile) : null
       },
       embeddingProblem: () => (embedding && keyOf(embedding) === null ? missing(null, embedding) : null),
@@ -131,10 +138,11 @@ export function createModelSettings({ catalog, settings, environment, canStoreKe
     if (!providers.has(name)) throw invalid(`There is no provider "${name}"`)
   }
 
-  // A key was given for one address. Nobody can make this server send it to another one by changing the address alone.
+  // An Admin chooses among the approved addresses. A key was given for one of them. Nobody can make this server send it to another one by changing the address alone.
   function checkAddresses(before: ModelState, after: ModelState, credentials: Credentials, isConfirmed: (provider: string) => boolean): void {
     for (const [name, { baseUrl }] of after.selection.providers) {
       if (addressOf(baseUrl) === addressOf(before.selection.providers.get(name)!.baseUrl)) continue
+      if (!policy.isApproved(baseUrl)) throw invalid(notApproved(name))
       // The index holds vectors of this endpoint. Another one could answer with vectors that only look comparable.
       if (embedding?.provider === name) throw invalid(`The embedding uses the provider "${name}", so its address can only change in models.yaml, with a rebuild of the index`)
       if (before.current.stored[name] && !credentials[name] && !isConfirmed(name)) {
@@ -179,6 +187,7 @@ export function createModelSettings({ catalog, settings, environment, canStoreKe
 
   return {
     catalog,
+    policy,
     canStoreKeys,
     current: read,
 
@@ -223,6 +232,9 @@ export function createModelSettings({ catalog, settings, environment, canStoreKe
       const { current, selection, keyOf } = await read()
       const { name, profile } = selection.roleOf(role)
       if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })
+      // Also a stored address: the approval may have ended since.
+      const { provider, model } = profile
+      if (!policy.isApproved(selection.providers.get(provider)!.baseUrl)) throw new ModelConfigurationError(notApproved(provider), { profile: name, provider, model })
       const apiKey = keyOf(profile)
       if (apiKey === null) throw keyMissing(profile, current.version > 0)
       return { profile, apiKey, concurrentCalls: selection.concurrentCalls }

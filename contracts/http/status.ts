@@ -222,7 +222,7 @@ export const SystemStatus = z.strictObject({
       "`paused`: an Admin paused all paid calls, whatever else is true;",
       "`model_key_missing`: the server has no key, and nothing that needs the model runs;",
       "`never_called`: a key is set, and nobody knows whether it works;",
-      "`model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more;",
+      "`model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more or an address that the operator did not approve;",
       "`not_called_since_restart`: the same, but the server was started again since, and the key can be another one;",
       "`not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet;",
       "`last_call_succeeded`: the next one can still fail;",
@@ -230,7 +230,7 @@ export const SystemStatus = z.strictObject({
       "Calls for a private review are left out in every case.",
     ].join(" "),
     {
-      isConfigured: z.boolean().describe("Whether every key is set. It does not say that a key works"),
+      isConfigured: z.boolean().describe("Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works"),
       missingSettings: z.array(Text).describe("The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect"),
       lastCall: z
         .strictObject({
@@ -299,6 +299,7 @@ export const SystemStatus = z.strictObject({
     ].join(" "),
     {
       ...goesOn,
+      isConfigured: z.boolean().describe("Whether everything that an investigation calls has a model, an approved address and a key: the Investigator, the Skeptic, who checks every candidate, and the search. What only another role lacks does not count, see `model`. It does not say that a key works"),
       lastFinishedAt: Timestamp.nullable().describe("When the last investigation recorded its result, whatever it was. Null if none ever did"),
       counts: z.strictObject({
         waitingBeliefs: Count.describe("Beliefs that no investigation was started for yet"),

@@ -18,7 +18,13 @@ type ModelHandlers = Handlers<typeof MODEL_OPERATIONS>
 
 const example = EXAMPLES.getModelSettings.response
 const DEFAULT_BYTES = 256 * 1024
+// What the invented operator approved: the addresses of the example, and one more to try a change with.
+const APPROVED = new Set([...example.providers.map(({ builtInBaseUrl }) => builtInBaseUrl), "https://eu.models.example.com/v1"])
 const invalid = (message: string) => new ApiError(ApiErrorCode.InvalidInput, message)
+
+function checkAddress(provider: string, address: string): void {
+  if (!APPROVED.has(address)) throw invalid(`The address of "${provider}" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST`)
+}
 
 export function createFixtureModels(now: () => number): ModelHandlers {
   const { version, origin, updatedAt, updatedBy } = example
@@ -107,6 +113,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
         for (const [name, { baseUrl, keepKey }] of Object.entries(providers)) {
           checkProvider(name)
           const address = baseUrl ?? example.providers.find(provider => provider.name === name)!.builtInBaseUrl
+          checkAddress(name, address)
           if (address !== next.addresses.get(name) && next.keys.has(name) && !credentials[name] && !keepKey) {
             throw invalid(`The address of "${name}" changes. Send its key with the same change, or confirm that the stored key goes there`)
           }
@@ -123,11 +130,13 @@ export function createFixtureModels(now: () => number): ModelHandlers {
     },
     testModelProvider: async ({ params: { provider }, body }) => {
       checkProvider(provider, ApiErrorCode.NotFound)
+      const baseUrl = body.baseUrl ?? state.addresses.get(provider)!
+      checkAddress(provider, baseUrl)
       const key = body.key ?? state.keys.get(provider)
       const outcome = key === undefined ? "key_missing" : key.includes("refuse") ? "refused" : "listed"
       return {
         provider,
-        baseUrl: body.baseUrl ?? state.addresses.get(provider)!,
+        baseUrl,
         key: body.key !== undefined ? "proposed" : key === undefined ? "none" : "stored",
         outcome,
         httpStatus: outcome === "listed" ? 200 : outcome === "refused" ? 401 : null,

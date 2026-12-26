@@ -78,7 +78,7 @@ export type Capabilities = z.infer<typeof Capabilities>
 type Part = Pick<FeatureView, "state" | "reason" | "action">
 // What a feature depends on beside the records themselves.
 const DEPENDS: Partial<Record<FeatureId, (status: SystemStatus) => { part: Part; configured: boolean }>> = {
-  investigation: status => ({ part: status.investigation, configured: status.model.isConfigured && status.backgroundWork.reason !== "background_off" }),
+  investigation: status => ({ part: status.investigation, configured: status.investigation.isConfigured && status.backgroundWork.reason !== "background_off" }),
   models: ({ model }) => ({ part: model, configured: model.isConfigured }),
   documents: ({ documents }) => ({ part: documents, configured: documents.reason !== "nothing_added" }),
   github: ({ github }) => ({ part: github, configured: github.repositories.total > 0 }),
