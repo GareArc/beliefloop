@@ -5,22 +5,33 @@ import {
   ApiErrorCode,
   type ApiOperations,
   displayId,
+  EntityKind,
+  entityKey,
+  type EntityRef,
   type FindingSummary,
+  GraphEdgeType,
+  type GraphLink,
+  type GraphNode,
   type Handlers,
+  linksOf as evidenceLinksOf,
   MemberRole,
+  type NextStep,
   type OperationResult,
   PERMISSIONS,
   type Principal,
   ProcessingState,
+  toGraph,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
+import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
 // and can fail, pins, and the setup and the welcome before and after. Every link in an answer leads to a record. Everything
-// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`.
+// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`, and
+// the assistant is in `fixture-assistant.ts`.
 // The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
@@ -31,7 +42,7 @@ type TicketDetail = Result<"getTicket">
 type JudgmentDetail = Result<"getJudgment">
 type FixtureResolution = { by: string; conclusion: string; at: string; attempts: number; pendingUntil: number }
 type FixtureTicket = { detail: TicketDetail; readers: Set<string>; resolution: FixtureResolution | null }
-export type FixtureOptions = { now?: () => number; processingMs?: number }
+export type FixtureOptions = { now?: () => number; processingMs?: number; answerStepMs?: number }
 
 const POLL_SECONDS = 3
 const minute = (value: number) => new Date(Date.UTC(2026, 11, 20, 9, value)).toISOString()
@@ -62,7 +73,7 @@ const DIFF = `diff --git a/gateway/limits.conf b/gateway/limits.conf
  }
 `
 
-export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: FixtureOptions = {}): Handlers<ApiOperations> {
+export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, answerStepMs = 250 }: FixtureOptions = {}): Handlers<ApiOperations> {
   const example = {
     ticket: EXAMPLES.getTicket.response,
     trace: EXAMPLES.getTicketTrace.response,
@@ -296,6 +307,56 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     }
   }
 
+  // The trace as one graph, with everything that the fixture knows about the answer.
+  function graphOf(ticketId: string, viewerId: string): Result<"getTicketGraph"> {
+    const { roots, reuse, proposal, review } = traceOf(ticketId)
+    const { target, premises, reason } = ticketOf(ticketId).detail
+    const ticket: EntityRef = { kind: EntityKind.Ticket, ticketId }
+    const beliefOf = (belief: BeliefRef): EntityRef => ({ kind: EntityKind.Belief, belief })
+    const judgmentOf = (operationId: string): EntityRef => ({ kind: EntityKind.Judgment, operationId })
+    const answers = exact(answerOf(ticketId)) ? [answerOf(ticketId)] : []
+    const records: Belief[] = []
+    for (const waiting = [...roots, ...answers]; waiting.length > 0; ) {
+      const record = exact(waiting.pop()!)?.belief
+      if (!record || records.includes(record)) continue
+      records.push(record)
+      waiting.push(...record.basis.premise_refs)
+    }
+    const judged = judgments().filter(({ summary }) => [proposal.operationId, ...reuse.map(({ operationId }) => operationId)].includes(summary.operationId))
+    const nodes: GraphNode[] = [
+      { id: entityKey(ticket), kind: "ticket", finding: findingOf(ticketOf(ticketId), viewerId) },
+      ...records.map(record => ({ id: entityKey(beliefOf(refOf(record))), kind: "belief" as const, ref: refOf(record), belief: summaryOf(record) })),
+      ...records.flatMap(({ basis }) => basis.source_refs).map(ref => ({ id: `source:${ref.source_id}`, kind: "source" as const, displayId: displayId("S", ref.source_id), source: sources.get(ref.source_id)!.source })),
+      ...judged.map(({ summary }) => ({ id: entityKey(judgmentOf(summary.operationId)), kind: "judgment" as const, judgment: summary })),
+    ]
+    const links: GraphLink[] = [
+      { type: GraphEdgeType.AskedBy, from: ticket, to: judgmentOf(proposal.operationId) },
+      { type: GraphEdgeType.AsksAbout, from: ticket, to: beliefOf(target), reason },
+      ...premises.map(ref => ({ type: GraphEdgeType.Adopts, from: ticket, to: beliefOf(ref), reason })),
+      ...records.flatMap(evidenceLinksOf),
+      ...answers.map(ref => ({ type: GraphEdgeType.AnsweredIn, from: beliefOf(ref), to: ticket })),
+      ...reuse.map(({ operationId, belief }) => ({ type: GraphEdgeType.Adopts, from: judgmentOf(operationId), to: beliefOf(belief) })),
+    ]
+    return { root: entityKey(ticket), graph: toGraph(nodes, links), review }
+  }
+
+  // The fixture has no longer chain than one replacement.
+  function replacementsOf(ref: BeliefRef): Result<"getBeliefReplacements"> {
+    const { belief } = found(exact(ref))
+    const head = currentOf(belief.id)!
+    const current = head.replaced_by ? currentOf(head.replaced_by.belief_id)! : head
+    const steps = beliefs
+      .filter(({ belief: { id, state, replaced_by } }) => state === "retired" && (id === belief.id || replaced_by?.belief_id === belief.id))
+      .map(({ belief: retired, operationId, actor, ticketId }) => ({
+        retired: summaryOf(retired),
+        replacedBy: retired.replaced_by ? citedBelief(retired.replaced_by) : null,
+        reason: retired.retirement_reason!,
+        retiredAt: retired.recorded_at,
+        origin: { operationId, actor: { kind: actor, id: actor }, at: retired.recorded_at, ticketId },
+      }))
+    return { ref, current: current.state === "active" ? summaryOf(current) : null, steps, missing: [] }
+  }
+
   const pinnedBy = new Set(["alex"])
   function topicView(viewerId: string): Result<"getTopic"> {
     const findings = findingsOf(viewerId, ({ finding }) => finding.topics.some(({ id }) => id === example.topic.id))
@@ -372,7 +433,19 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     return { acknowledgedAt, isFirstVisit: acknowledgedAt === null, isProfileComplete: missingProfileFields.length === 0, missingProfileFields }
   }
 
+  // Those of the example that still apply, and that this member can do.
+  function nextStepsOf({ memberId, role }: Principal): NextStep[] {
+    const unread = findingsOf(memberId).filter(({ delivery, isRead }) => delivery === "notify" && !isRead).length
+    return EXAMPLES.listNextSteps.response.steps.flatMap(step => {
+      if (step.scope === "shared") return role === MemberRole.Admin && completion === null ? [step] : []
+      if (step.code === "acknowledge_welcome") return acknowledged.has(memberId) ? [] : [step]
+      if (step.code === "read_priority_findings") return unread > 0 ? [{ ...step, count: unread }] : []
+      return [step]
+    })
+  }
+
   const handlers: Partial<Handlers<ApiOperations>> = {
+    listNextSteps: async ({ principal }) => ({ steps: nextStepsOf(principal) }),
     getSetup: async ({ principal }) => setupOf(principal),
     completeSetup: async ({ principal }) => {
       completion ??= { completedAt: present(), completedBy: principal.memberId }
@@ -500,6 +573,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     },
     getJudgment: async ({ params }) => found(judgments().find(({ summary }) => summary.operationId === params.operationId)),
     getTicketTrace: async ({ params }) => traceOf(params.ticketId),
+    getTicketGraph: async ({ params, viewerId }) => graphOf(params.ticketId, viewerId),
+    getBeliefReplacements: async ({ params }) => replacementsOf(params.beliefKey),
     listActivity: async ({ query, viewerId }) => {
       const events = activity(viewerId)
       const count = (type: ActivityType) => events.filter(event => event.type === type).length
@@ -540,7 +615,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return handler(input)
     },
   ])
-  return { ...fixtureHandlers, ...createFixtureIntake(), ...Object.fromEntries(settling) }
+  return { ...fixtureHandlers, ...createFixtureIntake(), ...createFixtureAssistant({ now, stepMs: answerStepMs }), ...Object.fromEntries(settling) }
 }
 
 type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }

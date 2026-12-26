@@ -1,4 +1,4 @@
-import { API_OPERATIONS, AUTH_EXCHANGES } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http"
 import { EXAMPLES } from "../contracts/http/examples"
 import openApi from "../openapi/openapi.json"
 import { simulatedIdentity } from "../src/application/identity"
@@ -14,7 +14,8 @@ import { logToConsole as log } from "../src/shared/log"
 const { members, groups } = EXAMPLES.listMembers.response
 const people: People = { find: async id => members.find(member => member.id === id) ?? null, directory: async () => ({ members, historical: [], groups }) }
 const { authenticate, exchanges, publicOrigin } = simulatedIdentity(people)
-const options = { log, authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: exchanges }, publicOrigin, document: openApi }
+// Only this mode answers what is still planned.
+const options = { mode: ExecutionMode.Fixture, log, authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: exchanges }, publicOrigin, document: openApi }
 const api = createApi(API_OPERATIONS, createFixtureWorkspace(), options)
 const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.PORT ?? 3000), fetch: api.fetch })
 log("serving_fixtures", { url: `${server.url}api/session` })
