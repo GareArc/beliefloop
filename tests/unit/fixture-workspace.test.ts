@@ -101,3 +101,18 @@ test("a conclusion can fail until somebody retries, or hold no assertion", async
   clock.now += 1000
   expect(await processing("ticket-1")).toMatchObject({ state: "admitted", attempts: 2, canRetry: false })
 })
+
+test("the setup is completed once by an Admin, and each member has a welcome of their own", async () => {
+  const { clock, send, get } = open()
+  expect(await get("getSetup", "/api/setup")).toMatchObject({ completedAt: null, canComplete: true })
+  expect(await get("getSetup", "/api/setup", "robin")).toMatchObject({ canComplete: false, completionBlock: "not_admin" })
+  expect((await send("POST", "/api/setup/completion", {}, "robin")).status).toBe(403)
+  const { completedAt } = (await send("POST", "/api/setup/completion", {})).body
+  await send("POST", "/api/me/onboarding/acknowledgement", {}, "robin")
+  clock.now += 1000
+  expect((await send("POST", "/api/setup/completion", {})).body).toMatchObject({ completedAt, completedBy: "alex", completionBlock: "completed" })
+  expect((await send("POST", "/api/me/onboarding/acknowledgement", {}, "robin")).body.acknowledgedAt).toBe(completedAt)
+  expect(await get("getSession", "/api/session", "robin")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: completedAt })
+  expect(await get("getSession", "/api/session")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: null })
+  expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
+})
