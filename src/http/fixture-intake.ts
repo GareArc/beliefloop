@@ -1,8 +1,21 @@
-import { ApiError, ApiErrorCode, type Handlers, type INTAKE_OPERATIONS, MemberRole, type Principal, RepositoryAction, type RepositoryView } from "../../contracts/http"
-import { INTAKE_FIXTURE } from "../../contracts/http/examples"
+import {
+  ApiError,
+  ApiErrorCode,
+  GITHUB_TEST_MEANINGS,
+  type GITHUB_SETTINGS_OPERATIONS,
+  type GitHubSettings,
+  type Handlers,
+  type INTAKE_OPERATIONS,
+  MemberRole,
+  type Principal,
+  RepositoryAction,
+  type RepositoryView,
+} from "../../contracts/http"
+import { EXAMPLES, INTAKE_FIXTURE } from "../../contracts/http/examples"
 
 type RepositorySwitch = keyof typeof INTAKE_FIXTURE.switched
 type Path = { owner: string; name: string }
+type VersionAnswer = (typeof INTAKE_FIXTURE.versions)[number]
 
 const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
 
@@ -14,7 +27,16 @@ function found<T>(record: T | undefined): T {
 // One repository, pull request and document for each state that a screen has to show. A repository can be enabled, disabled,
 // archived and restored, and a document marked as guidance. Everything else answers as it stands and collects nothing.
 // An action that is not offered is refused, and an ordinary member is offered none, as on the real server.
-export function createFixtureIntake(): Partial<Handlers<typeof INTAKE_OPERATIONS>> {
+//
+// The token for GitHub can be replaced and cleared, and only whether there is one is kept. A tested token that contains
+// `refused` is refused, and any other one is accepted.
+export function createFixtureIntake({ now = Date.now }: { now?: () => number } = {}): Partial<Handlers<typeof INTAKE_OPERATIONS & typeof GITHUB_SETTINGS_OPERATIONS>> {
+  let settings: GitHubSettings = EXAMPLES.getGitHubSettings.response
+  function change(expectedVersion: number, memberId: string, token = settings.token): GitHubSettings {
+    if (expectedVersion !== settings.version) throw conflict("Somebody changed these settings meanwhile. Read them again")
+    return { version: expectedVersion + 1, origin: "stored", updatedAt: new Date(now()).toISOString(), updatedBy: memberId, token }
+  }
+
   const initial = new Map(INTAKE_FIXTURE.repositories.map(view => [view.repository, view]))
   const repositories = new Map(initial)
   const documents = new Map(INTAKE_FIXTURE.documents.map(document => [document.name, document]))
@@ -43,6 +65,29 @@ export function createFixtureIntake(): Partial<Handlers<typeof INTAKE_OPERATIONS
   const asked = (action: RepositoryAction) => async ({ params }: { params: Path }) => allowed(params, action)
 
   return {
+    getGitHubSettings: async () => settings,
+    async updateGitHubSettings({ body: { expectedVersion, validateOnly, token }, viewerId }) {
+      const changed = change(expectedVersion, viewerId, { isSet: token.action === "replace", isReadable: true })
+      if (!validateOnly) settings = changed
+      return changed
+    },
+    resetGitHubSettings: async ({ body, viewerId }) => (settings = change(body.expectedVersion, viewerId)),
+    async testGitHubSettings({ body: { token } }) {
+      const outcome = token === undefined && !settings.token.isSet ? "not_set" : token?.includes("refused") ? "refused" : "accepted"
+      const { rateLimit } = EXAMPLES.testGitHubSettings.response
+      return { outcome, testedAt: new Date(now()).toISOString(), meaning: GITHUB_TEST_MEANINGS[outcome], rateLimit: outcome === "accepted" ? rateLimit : null }
+    },
+    async getIntakeCapabilities() {
+      const { github, documents, integrations } = EXAMPLES.getIntakeCapabilities.response
+      const { token: credential } = settings
+      return {
+        github: { ...github, hasToken: credential.isSet },
+        documents,
+        // A repository of the fixture is refused.
+        integrations: integrations.map(integration => (integration.id === "github" ? { ...integration, credential, state: "degraded" as const, reason: "access_refused" as const, note: "GitHub refuses at least one repository. Test the token and check its permissions." } : integration)),
+      }
+    },
+
     listRepositories: async ({ query: { archived = false }, principal }) => ({
       repositories: [...repositories.values()].filter(({ archivedAt }) => (archivedAt !== null) === archived).map(view => seenBy(principal, view)),
     }),
@@ -91,6 +136,16 @@ export function createFixtureIntake(): Partial<Handlers<typeof INTAKE_OPERATIONS
     async getDocumentVersion({ params, principal }) {
       const answer = found(INTAKE_FIXTURE.versions.find(({ version }) => version.document === params.document && version.version === params.version))
       return { ...answer, version: seenBy(principal, answer.version) }
+    },
+    // The real server finds the smallest difference. This one replaces the whole text, which is correct and shows the form.
+    async compareDocumentVersions({ params, query }) {
+      const [from, to] = [query.from, query.to].map(number => found(INTAKE_FIXTURE.versions.find(({ version }) => version.document === params.document && version.version === number))) as [VersionAnswer, VersionAnswer]
+      const compared = ({ version: { version, format, contentHash, lines, bytes, addedAt }, text }: VersionAnswer) => ({ version, format, contentHash, lines, bytes, addedAt, endsWithLineFeed: text.endsWith("\n") })
+      const linesOf = ({ text }: VersionAnswer) => text.replace(/\n$/, "").split("\n")
+      const isIdentical = from.text === to.text
+      const removed = isIdentical ? [] : linesOf(from).map((text, index) => ({ change: "removed" as const, from: index + 1, to: null, text }))
+      const added = isIdentical ? [] : linesOf(to).map((text, index) => ({ change: "added" as const, from: null, to: index + 1, text }))
+      return { document: params.document, from: compared(from), to: compared(to), isIdentical, added: added.length, removed: removed.length, hunks: isIdentical ? [] : [{ lines: [...removed, ...added] }], isMinimal: isIdentical, isComplete: true }
     },
     async retryDocumentVersion({ params }) {
       const { version } = found(INTAKE_FIXTURE.versions.find(({ version }) => version.document === params.document && version.version === params.version))

@@ -90,6 +90,10 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     [ruleSource.id, { source: ruleSource, text: EXAMPLES.getDocumentVersion.response.text }],
     [pullSource.id, { source: pullSource, text: DIFF }],
   ])
+  const recordOf = (sourceId: string): Result<"getSource">["intake"] => {
+    if (sourceId === ruleSource.id) return { document: "upload-rules.md", version: 1 }
+    return sourceId === pullSource.id ? { repository: "acme/gateway", number: 412 } : null
+  }
   const capture = (id: string, location: string, text: string, at: string) =>
     sources.set(id, { source: { id, media_type: "text/plain", content_hash: ruleSource.content_hash, captured_at: at, origin: { location }, coverage: "The whole text." }, text })
 
@@ -470,6 +474,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     }),
     listFindings: async ({ query, viewerId }) => {
       const items = filterFindings(findingsOf(viewerId), query)
+      if (query.sort === "last_resolved") items.sort((a, b) => (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? ""))
       return page(query.sort === "oldest" ? items.reverse() : items, query)
     },
     countFindings: async ({ query, viewerId }) => {
@@ -512,9 +517,15 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       return ticketView(ticketId, viewerId)
     },
 
-    listBeliefs: async ({ query: { state, kind, text, sourceId, ...query } }) => {
+    listBeliefs: async ({ query: { state, kind, text, sourceId, repository, number, document, version, ...query } }) => {
+      if ((number && !repository) || (version && !document) || (repository && document)) throw new ApiError(ApiErrorCode.InvalidInput, "Name one repository or one document")
+      const isOf = (id: string) => {
+        const record = recordOf(id)
+        if (repository) return record !== null && "repository" in record && record.repository === repository.toLowerCase() && (!number || record.number === number)
+        return !document || (record !== null && "document" in record && record.document === document && (!version || record.version === version))
+      }
       const matching = heads()
-        .filter(({ basis }) => sourceId === undefined || basis.source_refs.some(ref => ref.source_id === sourceId))
+        .filter(({ basis }) => (!sourceId && !repository && !document) || basis.source_refs.some(ref => (!sourceId || ref.source_id === sourceId) && isOf(ref.source_id)))
         .map(summaryOf)
         .filter(summary => mentions(summary, text))
       const count = (counted: string) => {
@@ -550,6 +561,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
         source,
         displayId: displayId("S", source.id),
         lineCount: linesOf(text).length,
+        intake: recordOf(source.id),
         citedBy: citations.map(({ ref, belief }) => ({ ref, belief: summaryOf(belief) })),
         findings: findingsOf(viewerId, detail => citations.some(({ belief }) => isAbout(belief)(detail))),
       }
@@ -620,7 +632,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   ])
   return {
     ...fixtureHandlers,
-    ...createFixtureIntake(),
+    ...createFixtureIntake({ now }),
     ...organization.handlers,
     ...createFixtureNotifications(now),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),
@@ -628,15 +640,19 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   }
 }
 
-type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }
+type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { proposer?: string; processing?: ProcessingState; text?: string; unread?: boolean; topic?: string; untagged?: boolean; from?: string; to?: string }
 
-const filterFindings = (items: FindingSummary[], { text, delivery, classification, status, unread, topic, untagged }: FindingFilters) =>
+const filterFindings = (items: FindingSummary[], { text, delivery, classification, status, proposer, processing, unread, topic, untagged, from, to }: FindingFilters) =>
   items.filter(
     finding =>
       mentions(finding.question, text) &&
       (!delivery || finding.delivery === delivery) &&
       (!classification || finding.classification === classification) &&
       (!status || finding.status === status) &&
+      (!proposer || finding.proposer.kind === proposer) &&
+      (!processing || finding.processing === processing) &&
+      (!from || finding.publishedAt >= from) &&
+      (!to || finding.publishedAt < to) &&
       (unread === undefined || finding.isRead !== unread) &&
       (!topic || finding.topics.some(({ id }) => id === topic)) &&
       (untagged === undefined || (finding.topics.length === 0) === untagged),

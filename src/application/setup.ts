@@ -39,7 +39,7 @@ export type SetupPorts = {
 }
 
 type Steps = WorkspaceSetup["steps"]
-type Facts = { intake: IntakeFacts; beliefs: BeliefFacts; repositories: RepositoryFacts }
+type Facts = { intake: IntakeFacts; beliefs: BeliefFacts; repositories: RepositoryFacts; hasGitHubToken: boolean }
 
 const has = ({ active, retired }: BeliefFacts) => active + retired > 0
 const isRead = ({ admitted, empty }: WorkFacts) => admitted + empty > 0
@@ -52,8 +52,8 @@ const blocked = (...needs: NextAction[]) => ({ state: "blocked" as const, needs 
 export function createSetupService({ workspaceId, store, records, people, process, now }: SetupPorts) {
   async function factsNow(): Promise<Facts> {
     const at = now()
-    const [intake, beliefs, repositories] = await Promise.all([records.intake(at), records.beliefs(), records.repositories(at)])
-    return { intake, beliefs, repositories: repositoryFacts(repositories, at) }
+    const [intake, beliefs, repositories, hasGitHubToken] = await Promise.all([records.intake(at), records.beliefs(), records.repositories(at), process.hasGitHubToken()])
+    return { intake, beliefs, repositories: repositoryFacts(repositories, at), hasGitHubToken }
   }
 
   function guidanceStep({ guidanceCount, documentCount }: IntakeFacts) {
@@ -61,12 +61,12 @@ export function createSetupService({ workspaceId, store, records, people, proces
     return documentCount > 0 ? open(ACTIONS.markGuidance, ACTIONS.addDocument) : open(ACTIONS.addDocument)
   }
 
-  function repositoryStep({ total, enabled, connected, refused }: RepositoryFacts) {
+  function repositoryStep({ total, enabled, connected, refused }: RepositoryFacts, hasGitHubToken: boolean) {
     if (connected > 0) return done
     if (total === 0) return open(ACTIONS.addRepository)
     if (enabled === 0) return open(ACTIONS.enableRepository, ACTIONS.addRepository)
     if (refused === 0) return open(ACTIONS.checkRepository)
-    return blocked(ACTIONS.checkRepository, ...(process.hasGitHubToken ? [] : [ACTIONS.setGitHubToken]), ACTIONS.addRepository)
+    return blocked(ACTIONS.checkRepository, ...(hasGitHubToken ? [] : [ACTIONS.setGitHubToken]), ACTIONS.addRepository)
   }
 
   function ingestionStep({ intake: { documents, pullRequests }, beliefs, repositories }: Facts) {
@@ -82,13 +82,13 @@ export function createSetupService({ workspaceId, store, records, people, proces
   }
 
   function stepsOf(facts: Facts): Steps {
-    const { intake, beliefs, repositories } = facts
+    const { intake, beliefs, repositories, hasGitHubToken } = facts
     const ingestion = ingestionStep(facts)
     // Everything was read and held nothing, so only more input helps.
     const afterReading = ingestion.state === "done" ? open(ACTIONS.addDocument, repositories.connected > 0 ? ACTIONS.backfill : ACTIONS.addRepository) : ingestion
     return {
       guidance: { ...guidanceStep(intake), documents: intake.documentCount, guidanceDocuments: intake.guidanceCount },
-      repository: { ...repositoryStep(repositories), repositories: repositories.total, connected: repositories.connected },
+      repository: { ...repositoryStep(repositories, hasGitHubToken), repositories: repositories.total, connected: repositories.connected },
       ingestion: { ...ingestion, documents: countsOf(intake.documents), pullRequests: countsOf(intake.pullRequests) },
       knowledge: { ...(has(beliefs) ? done : afterReading), activeBeliefs: beliefs.active, retiredBeliefs: beliefs.retired },
     }

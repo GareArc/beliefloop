@@ -96,10 +96,16 @@ export type Preferences = z.infer<typeof Preferences>
 
 type QueryShape = Record<string, z.ZodType>
 type Page = keyof typeof pageQuery
-// A value as it stands in the URL. One that the list turns into something else keeps the text that it was made from.
-type SavedShape<Q extends QueryShape> = { [K in Exclude<keyof Q, Page>]: z.ZodOptional<z.ZodType<Exclude<z.input<Q[K]>, undefined>, Exclude<z.input<Q[K]>, undefined>>> }
+// A value as it stands in the URL. One that the list turns into something else keeps the text that it was made from, and a
+// number is a number.
+type Saved<S extends z.ZodType> = Exclude<unknown extends z.input<S> ? z.output<S> : z.input<S>, undefined>
+type SavedShape<Q extends QueryShape> = { [K in Exclude<keyof Q, Page>]: z.ZodOptional<z.ZodType<Saved<Q[K]>, Saved<Q[K]>>> }
 const isWrapped = (schema: z.ZodType): schema is z.ZodOptional<z.ZodType> | z.ZodDefault<z.ZodType> => schema instanceof z.ZodOptional || schema instanceof z.ZodDefault
-const textOf = (schema: z.ZodType): z.ZodType => (isWrapped(schema) ? textOf(schema.unwrap()) : schema instanceof z.ZodPipe ? (schema.in as z.ZodType) : schema)
+function textOf(schema: z.ZodType): z.ZodType {
+  if (isWrapped(schema)) return textOf(schema.unwrap())
+  if (!(schema instanceof z.ZodPipe)) return schema
+  return (schema.in instanceof z.ZodNumber ? schema.out : schema.in) as z.ZodType
+}
 
 // The filters of a list are those that the list itself takes, so that a saved one can never ask for something else.
 function savedQueryOf<const L extends string, Q extends QueryShape>(list: L, { query }: { query: z.ZodObject<Q> }) {

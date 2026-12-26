@@ -76,6 +76,8 @@ describe("a saved filter", () => {
     expect(SavedQuery.parse(saved)).toEqual(saved)
     expect(LISTS.findings.query.parse(saved.filters)).toMatchObject({ unread: true, untagged: false, sort: "oldest", limit: 50 })
     expect(SavedQuery.parse({ list: "findings", filters: {} }).filters).toEqual({})
+    const numbered = { list: "beliefs", filters: { repository: "acme/gateway", number: 412 } }
+    expect<unknown>(SavedQuery.parse(numbered)).toEqual(numbered)
   })
 
   test("refuses the filters of another list, a page and a value that the list refuses", () => {

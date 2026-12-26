@@ -26,6 +26,7 @@ import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
+import { createGitHubSettingsHandlers, defineGitHubCredential, gitHubTokenState, importGitHubToken, readGitHubToken } from "./application/github-settings"
 import { createGuidanceHandlers } from "./application/guidance"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
@@ -239,6 +240,8 @@ export type CompositionOptions = {
   encoder?: EmbeddingModel
   // Replaces the REST API of GitHub.
   github?: GitHubReader
+  // Another address of that API.
+  gitHubUrl?: string
   sourcesPolicy?: Partial<SourcesPolicy>
   // What this process will start, for the status. Without it the status says that nothing runs here, which is true for
   // everything but the command that serves.
@@ -326,6 +329,9 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const core = createCognitiveCore({ ...stores, now })
   const vault = config.settingsKey ? createVault(config.settingsKey) : null
   const settingsService = createSettings({ store: createSettingsStore(database), vault, clock, log })
+  // The credential of GitHub (#97). GITHUB_TOKEN counts only until the first version is stored.
+  const gitHubCredential = defineGitHubCredential(settingsService)
+  if ((await importGitHubToken(gitHubCredential, process.env.GITHUB_TOKEN)) === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   const paidCalls = createPaidCallControl(database)
   const models = createModels(modelConfig, process.env, paidCalls)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
@@ -362,7 +368,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   })
   const sources = createSources({
     store: createIntakeStore(database),
-    github: options.github ?? createGitHubReader({ token: process.env.GITHUB_TOKEN, now }),
+    github: options.github ?? createGitHubReader({ token: () => readGitHubToken(gitHubCredential), apiUrl: options.gitHubUrl, now }),
     ingestion,
     canonical: core,
     clock,
@@ -561,7 +567,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     startedAt: clock.now(),
     backgroundWork: options.backgroundWork ?? null,
     missingSettings: models.missingSecrets,
-    hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
+    hasGitHubToken: async () => (await gitHubTokenState(gitHubCredential)).isSet,
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
   }
@@ -617,16 +623,19 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         findings: createFindingViews({ interaction, topics }),
         topics: createTopicSearch(topics),
         intake: createIntakeActivity(sources),
+        captures: sources,
       }),
       ...createTopicHandlers(topics),
       // Repositories and documents (#87).
       ...createIntakeService({
         sources,
         tickets: interaction,
-        hasToken: Boolean(process.env.GITHUB_TOKEN),
+        tokenState: () => gitHubTokenState(gitHubCredential),
         hasModelKey: !models.missingSecrets.includes((modelConfig.roles.provider ?? modelConfig.generation).keyEnv),
         now,
       }),
+      // The credential of GitHub (#97).
+      ...createGitHubSettingsHandlers({ credential: gitHubCredential, sources, now, log }),
     },
     { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
   )

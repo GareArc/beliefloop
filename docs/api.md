@@ -764,7 +764,7 @@ Response:
 
 Published findings. The inbox is `delivery=notify`, and its badge counts `unread=true` with it. Operation `listFindings`.
 
-Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`, `sort` (newest, oldest) = newest, `limit` = 50, `offset` = 0.
+Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `proposer` (investigator, skeptic), `processing` (pending, admitted, empty, failed), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`, `sort` (newest, oldest, last_resolved) = newest, `limit` = 50, `offset` = 0.
 
 <details><summary>Example</summary>
 
@@ -827,7 +827,7 @@ Response:
 
 How many findings the same filters let through, split up. Operation `countFindings`.
 
-Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`.
+Query: `text`, `delivery` (board, notify), `classification` (difference, open_question), `status` (open, resolved), `proposer` (investigator, skeptic), `processing` (pending, admitted, empty, failed), `unread` (true, false), `topic`, `untagged` (true, false), `participant`, `from`, `to`.
 
 <details><summary>Example</summary>
 
@@ -2094,9 +2094,9 @@ Response:
 
 ### GET /api/beliefs
 
-Current Beliefs, the last recorded first. `state=retired` is the archive. Operation `listBeliefs`.
+Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision. Operation `listBeliefs`.
 
-Query: `state` (active, retired), `kind` (observed, asserted, inferred), `text`, `sourceId`, `limit` = 50, `offset` = 0.
+Query: `state` (active, retired), `kind` (observed, asserted, inferred), `text`, `sourceId`, `repository`, `number`, `document`, `version`, `limit` = 50, `offset` = 0.
 
 <details><summary>Example</summary>
 
@@ -2345,6 +2345,10 @@ Response:
   },
   "displayId": "S-YQ5AI",
   "lineCount": 3,
+  "intake": {
+    "document": "upload-rules.md",
+    "version": 1
+  },
   "citedBy": [
     {
       "ref": {
@@ -7058,7 +7062,9 @@ Response:
 
 ### GET /api/integrations/capabilities
 
-What collection and documents support. Operation `getIntakeCapabilities`.
+What collection and documents support, and whether each integration is set up. Operation `getIntakeCapabilities`.
+
+More examples in the OpenAPI document: `nothingAdded`, `tokenUnreadable`, `accessRefused`.
 
 <details><summary>Example</summary>
 
@@ -7103,7 +7109,30 @@ Response:
     "maxBytes": 262144,
     "maxBeliefsPerVersion": 40,
     "locators": "lines"
-  }
+  },
+  "integrations": [
+    {
+      "id": "github",
+      "isConfigured": true,
+      "credential": {
+        "isSet": false,
+        "isReadable": true
+      },
+      "worksWithoutCredential": true,
+      "state": "idle",
+      "reason": "available",
+      "note": "Without a token only public repositories are read, with a small rate limit."
+    },
+    {
+      "id": "documents",
+      "isConfigured": true,
+      "credential": null,
+      "worksWithoutCredential": true,
+      "state": "idle",
+      "reason": "available",
+      "note": null
+    }
+  ]
 }
 ```
 
@@ -7627,6 +7656,7 @@ Response:
     "startedAt": "2026-12-20T09:29:00.000Z",
     "reachedBackTo": null,
     "finishedAt": null,
+    "state": "waiting",
     "pullRequests": {
       "pending": 0,
       "admitted": 1,
@@ -8218,6 +8248,79 @@ Response:
 
 </details>
 
+### GET /api/documents/:document/comparison
+
+What changed between two versions of one document, line by line. Exact and without a model. Any two versions, in either direction. Operation `compareDocumentVersions`. Errors: `not_found`.
+
+Query: `from`, `to`, `context` = 3.
+
+More examples in the OpenAPI document: `identical`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "document": "upload-rules.md",
+  "from": {
+    "version": 1,
+    "format": "markdown",
+    "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lines": 3,
+    "bytes": 61,
+    "addedAt": "2026-12-20T09:00:00.000Z",
+    "endsWithLineFeed": true
+  },
+  "to": {
+    "version": 2,
+    "format": "markdown",
+    "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "lines": 3,
+    "bytes": 62,
+    "addedAt": "2026-12-20T09:40:00.000Z",
+    "endsWithLineFeed": true
+  },
+  "isIdentical": false,
+  "added": 1,
+  "removed": 1,
+  "hunks": [
+    {
+      "lines": [
+        {
+          "change": "same",
+          "from": 1,
+          "to": 1,
+          "text": "# Upload rules"
+        },
+        {
+          "change": "same",
+          "from": 2,
+          "to": 2,
+          "text": ""
+        },
+        {
+          "change": "removed",
+          "from": 3,
+          "to": null,
+          "text": "Every client accepts uploads of up to 50 MB."
+        },
+        {
+          "change": "added",
+          "from": null,
+          "to": 3,
+          "text": "Every client accepts uploads of up to 100 MB."
+        }
+      ]
+    }
+  ],
+  "isMinimal": true,
+  "isComplete": true
+}
+```
+
+</details>
+
 ### POST /api/documents/:document/versions/:version/retry
 
 Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry. Operation `retryDocumentVersion`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
@@ -8259,6 +8362,132 @@ Response:
   },
   "beliefCount": 0,
   "maintenance": null
+}
+```
+
+</details>
+
+### GET /api/settings/github
+
+Whether a token is stored, and its version. Never the token. Operation `getGitHubSettings`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `neverSet`, `unreadable`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "version": 1,
+  "origin": "environment",
+  "updatedAt": "2026-12-20T09:00:00.000Z",
+  "updatedBy": null,
+  "token": {
+    "isSet": true,
+    "isReadable": true
+  }
+}
+```
+
+</details>
+
+### PATCH /api/settings/github
+
+Replaces or clears the token. The next request to GitHub uses it. Repositories that GitHub refused or limited are read again within seconds. `conflict` if somebody was faster. `unavailable` if the server has no SETTINGS_ENCRYPTION_KEY to store a secret with. Operation `updateGitHubSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `cleared`, `conflict: stale`, `invalid_input: unusable`, `unavailable: noKey`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 1,
+  "token": {
+    "action": "replace",
+    "value": "github_pat_example-not-a-real-token"
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "token": {
+    "isSet": true,
+    "isReadable": true
+  }
+}
+```
+
+</details>
+
+### POST /api/settings/github/test
+
+Asks GitHub in a few seconds whether it accepts a token, for free and without a change. A refusal is an answer. Whether it opens a repository says the access check of that repository. Operation `testGitHubSettings`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `refused`, `notSet`, `noAnswer`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "outcome": "accepted",
+  "testedAt": "2026-12-20T09:41:00.000Z",
+  "meaning": "GitHub accepts this token. It does not prove that the token may read a repository. The access check of each repository says that.",
+  "rateLimit": {
+    "limit": 5000,
+    "remaining": 4980,
+    "resetsAt": "2026-12-20T09:59:00.000Z"
+  }
+}
+```
+
+</details>
+
+### POST /api/settings/github/reset
+
+Brings back the defaults and keeps the token, as in every area. This area has no other setting yet, so only the version changes. To remove the token, clear it. Operation `resetGitHubSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `conflict: stale`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 1
+}
+```
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "token": {
+    "isSet": true,
+    "isReadable": true
+  }
 }
 ```
 

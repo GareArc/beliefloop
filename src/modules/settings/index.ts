@@ -112,7 +112,7 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
       const changes = Object.entries(secrets).flatMap(([name, change]) => (change ? [[name, change] as const] : []))
       // What applies in this process only becomes durable with the first version.
       const sealed: Record<string, string> = { ...(found?.secrets ?? {}) }
-      const carried = found ? [] : Object.entries(before.secrets).map(([name, value]) => [name, { action: "replace" as const, value }] as const)
+      const carried = found ? [] : Object.entries(before.secrets).filter(([name]) => !secrets[name]).map(([name, value]) => [name, { action: "replace" as const, value }] as const)
       for (const [name, change] of [...carried, ...changes]) {
         if (change.action === "clear") delete sealed[name]
         else if (vault) sealed[name] = vault.close(placeOf(area, name), change.value)

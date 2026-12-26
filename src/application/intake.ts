@@ -13,10 +13,15 @@ import {
   HttpMethod,
   INTAKE_OPERATIONS,
   type IntakeProcessing,
+  INTEGRATION_REASONS,
+  IntegrationId,
+  type IntegrationReason,
+  type IntegrationView,
   type Principal,
   type PullRequestView,
   RepositoryAction,
   type RepositoryView,
+  type SecretState,
 } from "../../contracts/http"
 import { PROVIDER_ACTORS } from "../modules/ingestion"
 import {
@@ -35,7 +40,9 @@ import { shownFailure } from "./failures"
 import {
   canManage,
   documentActions,
+  backfillOf,
   failureOf,
+  isRefused,
   type Moment,
   nextSyncOf,
   pauseOf,
@@ -50,8 +57,8 @@ import {
 export type IntakePorts = {
   sources: Sources
   tickets: Pick<TicketReader, "get">
-  // Whether the server has a token for GitHub, and nothing else about it.
-  hasToken: boolean
+  // What can be told about the token for GitHub now. Never the token.
+  tokenState(): Promise<SecretState>
   // Whether the key of the model that reads pull requests and documents is set. True unless it is known to be missing.
   hasModelKey?: boolean
   now(): Date
@@ -87,7 +94,7 @@ function guarded(handlers: Handlers<typeof INTAKE_OPERATIONS>): Handlers<typeof 
 
 // Data sources over HTTP. No operation waits for a collection or a model. Only an access check waits for GitHub, and
 // `sources` bounds it.
-export function createIntakeService({ sources, tickets, hasToken, hasModelKey = true, now }: IntakePorts): Handlers<typeof INTAKE_OPERATIONS> {
+export function createIntakeService({ sources, tickets, tokenState, hasModelKey = true, now }: IntakePorts): Handlers<typeof INTAKE_OPERATIONS> {
   const present = (): Moment => ({ now: now().toISOString(), isModelReady: hasModelKey && !sources.isHalted() })
 
   async function repositoryAt({ owner, name }: Path): Promise<Repository> {
@@ -152,6 +159,7 @@ export function createIntakeService({ sources, tickets, hasToken, hasModelKey = 
       pausedUntil: pauseOf(repository, moment.now),
       nextSyncAt: nextSyncOf(repository, moment.now),
       failure: failureOf(repository),
+      backfill: backfillOf(repository),
     }
   }
   const syncEverySeconds = () => Math.ceil(sources.supported().syncEveryMs / 1_000)
@@ -212,12 +220,42 @@ export function createIntakeService({ sources, tickets, hasToken, hasModelKey = 
     }
   }
 
+  const integration = (id: IntegrationId, reason: IntegrationReason, about: Pick<IntegrationView, "isConfigured" | "credential" | "note">): IntegrationView => ({
+    id,
+    ...about,
+    worksWithoutCredential: true,
+    state: INTEGRATION_REASONS[reason],
+    reason,
+  })
+
+  function gitHubIntegration(credential: SecretState, all: Repository[]): IntegrationView {
+    const shown = all.filter(({ archivedAt }) => archivedAt === null)
+    const isConfigured = shown.length > 0
+    const reason = (() => {
+      if (!credential.isReadable) return "credential_unreadable"
+      if (shown.some(repository => repository.enabled && isRefused(repository))) return "access_refused"
+      return isConfigured ? "available" : "nothing_added"
+    })()
+    const publicOnly = "Without a token only public repositories are read, with a small rate limit."
+    const note = {
+      credential_unreadable: `The stored token cannot be read with the present SETTINGS_ENCRYPTION_KEY. Replace it. ${publicOnly}`,
+      access_refused: credential.isSet ? "GitHub refuses at least one repository. Test the token and check its permissions." : `GitHub refuses at least one repository. ${publicOnly}`,
+    }[reason as string]
+    return integration(IntegrationId.GitHub, reason, { isConfigured, credential, note: note ?? (credential.isSet ? null : publicOnly) })
+  }
+
   return guarded({
     async getIntakeCapabilities() {
       const { collection, documents } = sources.supported()
+      const [credential, repositories, added] = await Promise.all([tokenState(), sources.repositories(), sources.documents()])
+      const hasDocuments = added.length > 0
       return {
-        github: { ...collection, syncEverySeconds: syncEverySeconds(), hasToken },
+        github: { ...collection, syncEverySeconds: syncEverySeconds(), hasToken: credential.isSet },
         documents: { ...documents, formats: documents.formats.map(({ extensions, ...format }) => ({ ...format, extensions: [...extensions] })) },
+        integrations: [
+          gitHubIntegration(credential, repositories),
+          integration(IntegrationId.Documents, hasDocuments ? "available" : "nothing_added", { isConfigured: hasDocuments, credential: null, note: null }),
+        ],
       }
     },
 
@@ -313,6 +351,12 @@ export function createIntakeService({ sources, tickets, hasToken, hasModelKey = 
       const { document, version } = await versionAt(params.document, params.version)
       const key = { document: document.name, version: version.version }
       return { version: await toVersion(principal, document, version), text: await sources.versionText(key), admitted: await admittedIn(key) }
+    },
+    async compareDocumentVersions({ params, query }) {
+      const [{ document, version: from }, { version: to }] = await Promise.all([versionAt(params.document, query.from), versionAt(params.document, query.to)])
+      const { endsWithLineFeed, ...comparison } = await sources.compare(document.name, { from: from.version, to: to.version, context: query.context })
+      const toCompared = ({ version, format, contentHash, lines, bytes, addedAt }: DocumentVersion, endsWithLineFeed: boolean) => ({ version, format, contentHash, lines, bytes, addedAt, endsWithLineFeed })
+      return { document: document.name, from: toCompared(from, endsWithLineFeed.from), to: toCompared(to, endsWithLineFeed.to), ...comparison }
     },
     async retryDocumentVersion({ params, principal }) {
       const { version } = await versionAt(params.document, params.version)

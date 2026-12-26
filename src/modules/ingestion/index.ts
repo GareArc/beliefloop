@@ -1,4 +1,4 @@
-export { sha256 } from "./capture"
+export { sha256, sourceIdOf } from "./capture"
 export {
   createIngestion,
   DEFAULT_INGESTION_BUDGET,

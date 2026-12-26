@@ -50,6 +50,10 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "PUT /api/settings/sign-in/prepared": "admin",
   "POST /api/settings/sign-in/prepared/discard": "admin",
   "POST /api/settings/sign-in/test": "admin",
+  "GET /api/settings/github": "admin",
+  "PATCH /api/settings/github": "admin",
+  "POST /api/settings/github/test": "admin",
+  "POST /api/settings/github/reset": "admin",
   "GET /api/beliefs": "member",
   "GET /api/beliefs/:beliefKey": "member",
   "GET /api/sources/:sourceId": "member",
@@ -78,6 +82,7 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/documents": "member",
   "POST /api/documents/preview": "admin",
   "POST /api/documents": "admin",
+  "GET /api/documents/:document/comparison": "member",
   "GET /api/documents/:document": "member",
   "PATCH /api/documents/:document": "admin",
   "POST /api/documents/:document/versions": "admin",
@@ -124,7 +129,7 @@ describe("permissions", () => {
     expect(PERMISSIONS).toEqual({ member: ["participate"], admin: ["participate", "manage_workspace", "manage_sources", "manage_members"] })
   })
 
-  test("every write to a source, to the shared setup or to another account needs an Admin", () => {
+  test("every write to a source, to the shared setup, to the settings or to another account needs an Admin", () => {
     const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members|groups|workspace|settings|runtime)\b/.test(path)
     expect(writes.filter(route => administers(route) !== (route.access === "admin"))).toEqual([])
   })

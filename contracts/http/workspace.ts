@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorRef } from "../actor"
+import { ActorKind, ActorRef } from "../actor"
 import { Belief, BeliefRef } from "../cognition/belief"
 import { SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
@@ -84,7 +84,8 @@ export const FindingSummary = z.strictObject({
 })
 export type FindingSummary = z.infer<typeof FindingSummary>
 
-export const FindingSort = { Newest: "newest", Oldest: "oldest" } as const
+// `last_resolved` puts the last resolved first and the open ones at the end. The others go by the time of publication.
+export const FindingSort = { Newest: "newest", Oldest: "oldest", LastResolved: "last_resolved" } as const
 export type FindingSort = ValueOf<typeof FindingSort>
 
 // Every filter narrows the list, and one that is left out does nothing. The list and the counts take the same ones.
@@ -94,6 +95,10 @@ export const findingFilters = {
   delivery: z.enum(ReviewDelivery).optional(),
   classification: z.enum(Classification).optional(),
   status: z.enum(FindingStatus).optional(),
+  // Which role asked. No person can.
+  proposer: z.enum([ActorKind.Investigator, ActorKind.Skeptic]).optional(),
+  // What became of the conclusion. An open one has none, so this lets it through never.
+  processing: z.enum(ProcessingState).optional(),
   // Whether the viewer has not read it.
   unread: queryFlag.optional(),
   // Lets nothing through if there is no such active Topic.

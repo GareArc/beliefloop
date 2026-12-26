@@ -1933,6 +1933,30 @@
           },
           {
             "in": "query",
+            "name": "proposer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "investigator",
+                "skeptic"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "processing",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "admitted",
+                "empty",
+                "failed"
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "unread",
             "schema": {
               "type": "string",
@@ -1989,7 +2013,8 @@
               "type": "string",
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "last_resolved"
               ]
             }
           },
@@ -2165,6 +2190,30 @@
               "enum": [
                 "open",
                 "resolved"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "proposer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "investigator",
+                "skeptic"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "processing",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "admitted",
+                "empty",
+                "failed"
               ]
             }
           },
@@ -3773,7 +3822,7 @@
         "tags": [
           "Beliefs, sources, judgments, activity and search"
         ],
-        "summary": "Current Beliefs, the last recorded first. `state=retired` is the archive",
+        "summary": "Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision",
         "x-access": "member",
         "x-implementation-status": "implemented",
         "parameters": [
@@ -3812,6 +3861,38 @@
             "name": "sourceId",
             "schema": {
               "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repository",
+            "schema": {
+              "$ref": "#/components/schemas/Text"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "in": "query",
+            "name": "document",
+            "schema": {
+              "$ref": "#/components/schemas/Text"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           {
@@ -4184,6 +4265,10 @@
                   },
                   "displayId": "S-YQ5AI",
                   "lineCount": 3,
+                  "intake": {
+                    "document": "upload-rules.md",
+                    "version": 1
+                  },
                   "citedBy": [
                     {
                       "ref": {
@@ -16953,7 +17038,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "What collection and documents support",
+        "summary": "What collection and documents support, and whether each integration is set up",
         "x-access": "member",
         "x-implementation-status": "implemented",
         "parameters": [],
@@ -16962,48 +17047,273 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "github": {
-                    "branch": "main",
-                    "mergedPullRequests": true,
-                    "scheduledSync": true,
-                    "manualSync": true,
-                    "backfill": true,
-                    "retry": true,
-                    "openPullRequests": false,
-                    "draftPullRequests": false,
-                    "otherBranches": false,
-                    "relevanceFilter": false,
-                    "webhooks": false,
-                    "syncEverySeconds": 300,
-                    "hasToken": false
-                  },
-                  "documents": {
-                    "formats": [
-                      {
-                        "format": "markdown",
-                        "mediaType": "text/markdown",
-                        "extensions": [
-                          ".md",
-                          ".markdown"
-                        ]
-                      },
-                      {
-                        "format": "text",
-                        "mediaType": "text/plain",
-                        "extensions": [
-                          ".txt"
-                        ]
-                      }
-                    ],
-                    "encoding": "UTF-8",
-                    "maxBytes": 262144,
-                    "maxBeliefsPerVersion": 40,
-                    "locators": "lines"
-                  }
-                },
                 "schema": {
                   "$ref": "#/components/schemas/IntakeCapabilities"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "github": {
+                        "branch": "main",
+                        "mergedPullRequests": true,
+                        "scheduledSync": true,
+                        "manualSync": true,
+                        "backfill": true,
+                        "retry": true,
+                        "openPullRequests": false,
+                        "draftPullRequests": false,
+                        "otherBranches": false,
+                        "relevanceFilter": false,
+                        "webhooks": false,
+                        "syncEverySeconds": 300,
+                        "hasToken": false
+                      },
+                      "documents": {
+                        "formats": [
+                          {
+                            "format": "markdown",
+                            "mediaType": "text/markdown",
+                            "extensions": [
+                              ".md",
+                              ".markdown"
+                            ]
+                          },
+                          {
+                            "format": "text",
+                            "mediaType": "text/plain",
+                            "extensions": [
+                              ".txt"
+                            ]
+                          }
+                        ],
+                        "encoding": "UTF-8",
+                        "maxBytes": 262144,
+                        "maxBeliefsPerVersion": 40,
+                        "locators": "lines"
+                      },
+                      "integrations": [
+                        {
+                          "id": "github",
+                          "isConfigured": true,
+                          "credential": {
+                            "isSet": false,
+                            "isReadable": true
+                          },
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "available",
+                          "note": "Without a token only public repositories are read, with a small rate limit."
+                        },
+                        {
+                          "id": "documents",
+                          "isConfigured": true,
+                          "credential": null,
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "available",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  "nothingAdded": {
+                    "summary": "A new workspace",
+                    "value": {
+                      "github": {
+                        "branch": "main",
+                        "mergedPullRequests": true,
+                        "scheduledSync": true,
+                        "manualSync": true,
+                        "backfill": true,
+                        "retry": true,
+                        "openPullRequests": false,
+                        "draftPullRequests": false,
+                        "otherBranches": false,
+                        "relevanceFilter": false,
+                        "webhooks": false,
+                        "syncEverySeconds": 300,
+                        "hasToken": false
+                      },
+                      "documents": {
+                        "formats": [
+                          {
+                            "format": "markdown",
+                            "mediaType": "text/markdown",
+                            "extensions": [
+                              ".md",
+                              ".markdown"
+                            ]
+                          },
+                          {
+                            "format": "text",
+                            "mediaType": "text/plain",
+                            "extensions": [
+                              ".txt"
+                            ]
+                          }
+                        ],
+                        "encoding": "UTF-8",
+                        "maxBytes": 262144,
+                        "maxBeliefsPerVersion": 40,
+                        "locators": "lines"
+                      },
+                      "integrations": [
+                        {
+                          "id": "github",
+                          "isConfigured": false,
+                          "credential": {
+                            "isSet": false,
+                            "isReadable": true
+                          },
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "nothing_added",
+                          "note": "Without a token only public repositories are read, with a small rate limit."
+                        },
+                        {
+                          "id": "documents",
+                          "isConfigured": false,
+                          "credential": null,
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "nothing_added",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  "tokenUnreadable": {
+                    "summary": "The token was stored under another encryption key",
+                    "value": {
+                      "github": {
+                        "branch": "main",
+                        "mergedPullRequests": true,
+                        "scheduledSync": true,
+                        "manualSync": true,
+                        "backfill": true,
+                        "retry": true,
+                        "openPullRequests": false,
+                        "draftPullRequests": false,
+                        "otherBranches": false,
+                        "relevanceFilter": false,
+                        "webhooks": false,
+                        "syncEverySeconds": 300,
+                        "hasToken": false
+                      },
+                      "documents": {
+                        "formats": [
+                          {
+                            "format": "markdown",
+                            "mediaType": "text/markdown",
+                            "extensions": [
+                              ".md",
+                              ".markdown"
+                            ]
+                          },
+                          {
+                            "format": "text",
+                            "mediaType": "text/plain",
+                            "extensions": [
+                              ".txt"
+                            ]
+                          }
+                        ],
+                        "encoding": "UTF-8",
+                        "maxBytes": 262144,
+                        "maxBeliefsPerVersion": 40,
+                        "locators": "lines"
+                      },
+                      "integrations": [
+                        {
+                          "id": "github",
+                          "isConfigured": true,
+                          "credential": {
+                            "isSet": false,
+                            "isReadable": false
+                          },
+                          "worksWithoutCredential": true,
+                          "state": "unconfigured",
+                          "reason": "credential_unreadable",
+                          "note": "The stored token cannot be read with the present SETTINGS_ENCRYPTION_KEY. Replace it. Without a token only public repositories are read, with a small rate limit."
+                        },
+                        {
+                          "id": "documents",
+                          "isConfigured": true,
+                          "credential": null,
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "available",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  "accessRefused": {
+                    "summary": "There is a token, and GitHub refuses a repository",
+                    "value": {
+                      "github": {
+                        "branch": "main",
+                        "mergedPullRequests": true,
+                        "scheduledSync": true,
+                        "manualSync": true,
+                        "backfill": true,
+                        "retry": true,
+                        "openPullRequests": false,
+                        "draftPullRequests": false,
+                        "otherBranches": false,
+                        "relevanceFilter": false,
+                        "webhooks": false,
+                        "syncEverySeconds": 300,
+                        "hasToken": true
+                      },
+                      "documents": {
+                        "formats": [
+                          {
+                            "format": "markdown",
+                            "mediaType": "text/markdown",
+                            "extensions": [
+                              ".md",
+                              ".markdown"
+                            ]
+                          },
+                          {
+                            "format": "text",
+                            "mediaType": "text/plain",
+                            "extensions": [
+                              ".txt"
+                            ]
+                          }
+                        ],
+                        "encoding": "UTF-8",
+                        "maxBytes": 262144,
+                        "maxBeliefsPerVersion": 40,
+                        "locators": "lines"
+                      },
+                      "integrations": [
+                        {
+                          "id": "github",
+                          "isConfigured": true,
+                          "credential": {
+                            "isSet": true,
+                            "isReadable": true
+                          },
+                          "worksWithoutCredential": true,
+                          "state": "degraded",
+                          "reason": "access_refused",
+                          "note": "GitHub refuses at least one repository. Test the token and check its permissions."
+                        },
+                        {
+                          "id": "documents",
+                          "isConfigured": true,
+                          "credential": null,
+                          "worksWithoutCredential": true,
+                          "state": "idle",
+                          "reason": "available",
+                          "note": null
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -17144,7 +17454,7 @@
                             "status": "authorized",
                             "checkedAt": "2026-12-20T09:28:00.000Z"
                           },
-                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "collectFrom": "2026-12-01T00:00:00.000Z",
                           "lastSyncedAt": "2026-12-20T09:28:00.000Z",
                           "syncEverySeconds": 300,
                           "pausedUntil": null,
@@ -17156,7 +17466,19 @@
                             "failed": 1
                           },
                           "runningPullRequests": 0,
-                          "backfill": null
+                          "backfill": {
+                            "since": "2026-12-01T00:00:00.000Z",
+                            "startedAt": "2026-12-20T09:09:00.000Z",
+                            "reachedBackTo": "2026-11-30T10:00:00.000Z",
+                            "finishedAt": "2026-12-20T09:10:00.000Z",
+                            "state": "finished",
+                            "pullRequests": {
+                              "pending": 0,
+                              "admitted": 0,
+                              "empty": 1,
+                              "failed": 1
+                            }
+                          }
                         },
                         {
                           "repository": "acme/docs",
@@ -17273,6 +17595,7 @@
                             "startedAt": "2026-12-20T09:27:00.000Z",
                             "reachedBackTo": "2026-12-03T10:00:00.000Z",
                             "finishedAt": null,
+                            "state": "reading",
                             "pullRequests": {
                               "pending": 3,
                               "admitted": 0,
@@ -17876,6 +18199,7 @@
                         "startedAt": "2026-12-20T09:27:00.000Z",
                         "reachedBackTo": "2026-12-03T10:00:00.000Z",
                         "finishedAt": null,
+                        "state": "reading",
                         "pullRequests": {
                           "pending": 3,
                           "admitted": 0,
@@ -18725,6 +19049,7 @@
                     "startedAt": "2026-12-20T09:29:00.000Z",
                     "reachedBackTo": null,
                     "finishedAt": null,
+                    "state": "waiting",
                     "pullRequests": {
                       "pending": 0,
                       "admitted": 1,
@@ -19551,11 +19876,36 @@
                           "versions": [
                             {
                               "document": "greeting.txt",
-                              "version": 1,
+                              "version": 2,
                               "format": "text",
                               "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
                               "lines": 1,
                               "bytes": 21,
+                              "coverage": "The whole text of the document.",
+                              "addedAt": "2026-12-20T09:12:00.000Z",
+                              "status": {
+                                "state": "idle",
+                                "reason": "empty",
+                                "until": null
+                              },
+                              "allowedActions": [],
+                              "processing": {
+                                "state": "empty",
+                                "attempts": 1,
+                                "failure": null,
+                                "settledAt": "2026-12-20T09:11:00.000Z",
+                                "canRetry": false
+                              },
+                              "beliefCount": 0,
+                              "maintenance": null
+                            },
+                            {
+                              "document": "greeting.txt",
+                              "version": 1,
+                              "format": "text",
+                              "contentHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+                              "lines": 1,
+                              "bytes": 9,
                               "coverage": "The whole text of the document.",
                               "addedAt": "2026-12-20T09:12:00.000Z",
                               "status": {
@@ -20572,7 +20922,7 @@
                     "value": {
                       "version": {
                         "document": "greeting.txt",
-                        "version": 1,
+                        "version": 2,
                         "format": "text",
                         "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
                         "lines": 1,
@@ -20645,6 +20995,175 @@
                         "beliefs": [],
                         "linkedFindings": []
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/documents/{document}/comparison": {
+      "get": {
+        "operationId": "compareDocumentVersions",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "What changed between two versions of one document, line by line. Exact and without a model. Any two versions, in either direction",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document",
+            "schema": {
+              "maxLength": 200,
+              "$ref": "#/components/schemas/Text"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "context",
+            "schema": {
+              "default": 3,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentComparison"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "document": "upload-rules.md",
+                      "from": {
+                        "version": 1,
+                        "format": "markdown",
+                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "lines": 3,
+                        "bytes": 61,
+                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "endsWithLineFeed": true
+                      },
+                      "to": {
+                        "version": 2,
+                        "format": "markdown",
+                        "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                        "lines": 3,
+                        "bytes": 62,
+                        "addedAt": "2026-12-20T09:40:00.000Z",
+                        "endsWithLineFeed": true
+                      },
+                      "isIdentical": false,
+                      "added": 1,
+                      "removed": 1,
+                      "hunks": [
+                        {
+                          "lines": [
+                            {
+                              "change": "same",
+                              "from": 1,
+                              "to": 1,
+                              "text": "# Upload rules"
+                            },
+                            {
+                              "change": "same",
+                              "from": 2,
+                              "to": 2,
+                              "text": ""
+                            },
+                            {
+                              "change": "removed",
+                              "from": 3,
+                              "to": null,
+                              "text": "Every client accepts uploads of up to 50 MB."
+                            },
+                            {
+                              "change": "added",
+                              "from": null,
+                              "to": 3,
+                              "text": "Every client accepts uploads of up to 100 MB."
+                            }
+                          ]
+                        }
+                      ],
+                      "isMinimal": true,
+                      "isComplete": true
+                    }
+                  },
+                  "identical": {
+                    "summary": "Both hold the same bytes",
+                    "value": {
+                      "document": "upload-rules.md",
+                      "from": {
+                        "version": 1,
+                        "format": "markdown",
+                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "lines": 3,
+                        "bytes": 61,
+                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "endsWithLineFeed": true
+                      },
+                      "to": {
+                        "version": 1,
+                        "format": "markdown",
+                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "lines": 3,
+                        "bytes": 61,
+                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "endsWithLineFeed": true
+                      },
+                      "isIdentical": true,
+                      "added": 0,
+                      "removed": 0,
+                      "hunks": [],
+                      "isMinimal": true,
+                      "isComplete": true
                     }
                   }
                 }
@@ -20799,6 +21318,437 @@
           }
         }
       }
+    },
+    "/api/settings/github": {
+      "get": {
+        "operationId": "getGitHubSettings",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Whether a token is stored, and its version. Never the token",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubSettings"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": 1,
+                      "origin": "environment",
+                      "updatedAt": "2026-12-20T09:00:00.000Z",
+                      "updatedBy": null,
+                      "token": {
+                        "isSet": true,
+                        "isReadable": true
+                      }
+                    }
+                  },
+                  "neverSet": {
+                    "summary": "Nothing was ever stored. Public repositories work",
+                    "value": {
+                      "version": 0,
+                      "origin": "default",
+                      "updatedAt": null,
+                      "updatedBy": null,
+                      "token": {
+                        "isSet": false,
+                        "isReadable": true
+                      }
+                    }
+                  },
+                  "unreadable": {
+                    "summary": "Stored under another encryption key. Replace it",
+                    "value": {
+                      "version": 2,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:40:00.000Z",
+                      "updatedBy": "alex",
+                      "token": {
+                        "isSet": false,
+                        "isReadable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateGitHubSettings",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Replaces or clears the token. The next request to GitHub uses it. Repositories that GitHub refused or limited are read again within seconds. `conflict` if somebody was faster. `unavailable` if the server has no SETTINGS_ENCRYPTION_KEY to store a secret with",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 1,
+                "token": {
+                  "action": "replace",
+                  "value": "github_pat_example-not-a-real-token"
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  },
+                  "token": {
+                    "$ref": "#/components/schemas/SecretChange"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubSettings"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": 2,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:40:00.000Z",
+                      "updatedBy": "alex",
+                      "token": {
+                        "isSet": true,
+                        "isReadable": true
+                      }
+                    }
+                  },
+                  "cleared": {
+                    "summary": "After `clear`. An environment variable does not bring it back",
+                    "value": {
+                      "version": 2,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:40:00.000Z",
+                      "updatedBy": "alex",
+                      "token": {
+                        "isSet": false,
+                        "isReadable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "unusable": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The token holds a character that cannot be sent to GitHub",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "stale": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Somebody changed these settings meanwhile. Read them again",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "description": "Something that is needed is down or not configured. Trying again can help",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "noKey": {
+                    "value": {
+                      "error": {
+                        "code": "unavailable",
+                        "message": "SETTINGS_ENCRYPTION_KEY is required to store a secret",
+                        "retryable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/github/test": {
+      "post": {
+        "operationId": "testGitHubSettings",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Asks GitHub in a few seconds whether it accepts a token, for free and without a change. A refusal is an answer. Whether it opens a repository says the access check of that repository",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "description": "One that is not stored yet. Leave it out to test the stored one",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubTokenTest"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "outcome": "accepted",
+                      "testedAt": "2026-12-20T09:41:00.000Z",
+                      "meaning": "GitHub accepts this token. It does not prove that the token may read a repository. The access check of each repository says that.",
+                      "rateLimit": {
+                        "limit": 5000,
+                        "remaining": 4980,
+                        "resetsAt": "2026-12-20T09:59:00.000Z"
+                      }
+                    }
+                  },
+                  "refused": {
+                    "summary": "A refusal is an answer",
+                    "value": {
+                      "outcome": "refused",
+                      "testedAt": "2026-12-20T09:41:00.000Z",
+                      "meaning": "GitHub does not accept this token. It can be wrong, revoked or over. Private repositories cannot be read with it, and public ones neither until it is replaced or cleared.",
+                      "rateLimit": null
+                    }
+                  },
+                  "notSet": {
+                    "summary": "There is no token to test",
+                    "value": {
+                      "outcome": "not_set",
+                      "testedAt": "2026-12-20T09:41:00.000Z",
+                      "meaning": "No token is stored that this server can read, so there is nothing to test. Public repositories work without one.",
+                      "rateLimit": null
+                    }
+                  },
+                  "noAnswer": {
+                    "summary": "GitHub was not reached or limits the rate",
+                    "value": {
+                      "outcome": "no_answer",
+                      "testedAt": "2026-12-20T09:41:00.000Z",
+                      "meaning": "GitHub gave no usable answer in time, so this says nothing about the token. Try again later.",
+                      "rateLimit": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/github/reset": {
+      "post": {
+        "operationId": "resetGitHubSettings",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Brings back the defaults and keeps the token, as in every area. This area has no other setting yet, so only the version changes. To remove the token, clear it",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 1
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 2,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:40:00.000Z",
+                  "updatedBy": "alex",
+                  "token": {
+                    "isSet": true,
+                    "isReadable": true
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "stale": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Somebody changed these settings meanwhile. Read them again",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20933,6 +21883,22 @@
                       "resolved"
                     ]
                   },
+                  "proposer": {
+                    "type": "string",
+                    "enum": [
+                      "investigator",
+                      "skeptic"
+                    ]
+                  },
+                  "processing": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "admitted",
+                      "empty",
+                      "failed"
+                    ]
+                  },
                   "unread": {
                     "type": "string",
                     "enum": [
@@ -20963,7 +21929,8 @@
                     "type": "string",
                     "enum": [
                       "newest",
-                      "oldest"
+                      "oldest",
+                      "last_resolved"
                     ]
                   }
                 },
@@ -21006,6 +21973,22 @@
                   },
                   "sourceId": {
                     "$ref": "#/components/schemas/Id"
+                  },
+                  "repository": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "document": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "additionalProperties": false
@@ -21155,6 +22138,28 @@
           }
         ],
         "description": "The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved",
+        "type": "object"
+      },
+      "SecretChange": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SecretReplacement"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "const": "clear"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one",
         "type": "object"
       },
       "ApiFailure": {
@@ -22008,7 +23013,7 @@
               "retry_conclusions",
               "wait"
             ],
-            "description": "What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done."
+            "description": "What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done."
           },
           "by": {
             "type": "string",
@@ -22033,7 +23038,8 @@
                   "checkRepository",
                   "backfillRepository",
                   "retryPullRequest",
-                  "retryResolution"
+                  "retryResolution",
+                  "updateGitHubSettings"
                 ]
               },
               {
@@ -24215,6 +25221,16 @@
               }
             ]
           },
+          "intake": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntakeRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "citedBy": {
             "type": "array",
             "items": {
@@ -24245,10 +25261,51 @@
           "source",
           "displayId",
           "lineCount",
+          "intake",
           "citedBy",
           "findings"
         ],
         "additionalProperties": false
+      },
+      "IntakeRecord": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "number": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "repository",
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "document": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "document",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "SourceFragment": {
         "type": "object",
@@ -25285,44 +26342,7 @@
           "intake": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "repository": {
-                        "$ref": "#/components/schemas/Text"
-                      },
-                      "number": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "repository",
-                      "number"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "document": {
-                        "$ref": "#/components/schemas/Text"
-                      },
-                      "version": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "document",
-                      "version"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
+                "$ref": "#/components/schemas/IntakeRecord"
               },
               {
                 "type": "null"
@@ -28862,11 +29882,94 @@
               "locators"
             ],
             "additionalProperties": false
+          },
+          "integrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationView"
+            },
+            "description": "Every built-in integration, with whether it is set up and what it lacks"
           }
         },
         "required": [
           "github",
-          "documents"
+          "documents",
+          "integrations"
+        ],
+        "additionalProperties": false
+      },
+      "IntegrationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "github",
+              "documents"
+            ]
+          },
+          "isConfigured": {
+            "type": "boolean",
+            "description": "Whether at least one repository that is not archived, or one document, was added"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if the integration needs none. It does not say that the credential works"
+          },
+          "worksWithoutCredential": {
+            "type": "boolean",
+            "description": "Whether it does something useful without one. `note` says what is missing then"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "running",
+              "idle",
+              "degraded",
+              "failed",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "credential_unreadable",
+              "access_refused",
+              "nothing_added",
+              "available"
+            ],
+            "description": "`credential_unreadable`: it was stored under another encryption key and has to be replaced. `access_refused`: at least one enabled repository is refused. `available` does not say that the model is configured, which is what `GET /api/status` says"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What does not work now and what helps, in the words of this server. Null if there is nothing to say"
+          }
+        },
+        "required": [
+          "id",
+          "isConfigured",
+          "credential",
+          "worksWithoutCredential",
+          "state",
+          "reason",
+          "note"
         ],
         "additionalProperties": false
       },
@@ -29087,6 +30190,16 @@
                     ],
                     "description": "When the listing was read. The pull requests can still wait to be processed"
                   },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "reading",
+                      "processing",
+                      "finished"
+                    ],
+                    "description": "`waiting` for its turn, or for whatever `status` of the repository names, `reading` the listing of GitHub, `processing` what it found, or `finished`. Some of what it found can have failed all the same, see `pullRequests`"
+                  },
                   "pullRequests": {
                     "type": "object",
                     "properties": {
@@ -29126,6 +30239,7 @@
                   "startedAt",
                   "reachedBackTo",
                   "finishedAt",
+                  "state",
                   "pullRequests"
                 ],
                 "additionalProperties": false
@@ -29650,6 +30764,323 @@
           "bytes",
           "coverage",
           "omissions"
+        ],
+        "additionalProperties": false
+      },
+      "DocumentComparison": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "markdown",
+                  "text"
+                ]
+              },
+              "contentHash": {
+                "$ref": "#/components/schemas/ContentHash"
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "addedAt": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "endsWithLineFeed": {
+                "type": "boolean",
+                "description": "Two texts can have the same lines and differ only in this"
+              }
+            },
+            "required": [
+              "version",
+              "format",
+              "contentHash",
+              "lines",
+              "bytes",
+              "addedAt",
+              "endsWithLineFeed"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "markdown",
+                  "text"
+                ]
+              },
+              "contentHash": {
+                "$ref": "#/components/schemas/ContentHash"
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "addedAt": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "endsWithLineFeed": {
+                "type": "boolean",
+                "description": "Two texts can have the same lines and differ only in this"
+              }
+            },
+            "required": [
+              "version",
+              "format",
+              "contentHash",
+              "lines",
+              "bytes",
+              "addedAt",
+              "endsWithLineFeed"
+            ],
+            "additionalProperties": false
+          },
+          "isIdentical": {
+            "type": "boolean",
+            "description": "Whether both hold the same bytes"
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Lines that only `to` has. It counts all of them, also if `hunks` is cut"
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Lines that only `from` has. It counts all of them, also if `hunks` is cut"
+          },
+          "hunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "enum": [
+                          "same",
+                          "added",
+                          "removed"
+                        ]
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The number of the line in `from`. Null for an added one"
+                      },
+                      "to": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The number of the line in `to`. Null for a removed one"
+                      },
+                      "text": {
+                        "type": "string",
+                        "description": "The exact line without its line feed"
+                      }
+                    },
+                    "required": [
+                      "change",
+                      "from",
+                      "to",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "lines"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The changes in order, each with the lines around it. Changes that stand close together share one"
+          },
+          "isMinimal": {
+            "type": "boolean",
+            "description": "False if the versions differ so much that one large block replaces another. It is correct, and a smaller comparison may exist"
+          },
+          "isComplete": {
+            "type": "boolean",
+            "description": "False if the limit cut hunks off. The text of each version is whole"
+          }
+        },
+        "required": [
+          "document",
+          "from",
+          "to",
+          "isIdentical",
+          "added",
+          "removed",
+          "hunks",
+          "isMinimal",
+          "isComplete"
+        ],
+        "additionalProperties": false
+      },
+      "GitHubSettings": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Send it back as `expectedVersion`. 0 while nothing was stored"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "default",
+              "environment",
+              "stored"
+            ],
+            "description": "`environment`: taken over once from the environment. Changes there have no effect any more"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who changed it last. Null if it was the server or an operator at its command line"
+          },
+          "token": {
+            "description": "Without a token that can be read, only public repositories are read, with a small rate limit",
+            "$ref": "#/components/schemas/SecretState"
+          }
+        },
+        "required": [
+          "version",
+          "origin",
+          "updatedAt",
+          "updatedBy",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "GitHubTokenTest": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "refused",
+              "not_set",
+              "no_answer"
+            ]
+          },
+          "testedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "meaning": {
+            "description": "What the outcome proves and what it does not, in the words of this server. Never those of GitHub",
+            "$ref": "#/components/schemas/Text"
+          },
+          "rateLimit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "remaining": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resetsAt": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  }
+                },
+                "required": [
+                  "limit",
+                  "remaining",
+                  "resetsAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hourly limit of the token. Null unless it was accepted"
+          }
+        },
+        "required": [
+          "outcome",
+          "testedAt",
+          "meaning",
+          "rateLimit"
         ],
         "additionalProperties": false
       }

@@ -3,6 +3,7 @@ import { ASSISTANT_OPERATIONS } from "./assistant"
 import { DISCOVERY_OPERATIONS } from "./discovery"
 import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
+import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
 import { INTAKE_OPERATIONS } from "./intake"
 import { MEMBER_OPERATIONS } from "./members"
 import { MODEL_OPERATIONS } from "./models"
@@ -28,6 +29,7 @@ export * from "./evidence"
 export * from "./topics"
 export * from "./entity"
 export * from "./intake"
+export * from "./github-settings"
 export * from "./organization"
 export * from "./sign-in-settings"
 export * from "./models"
@@ -47,6 +49,7 @@ export const API_OPERATIONS = {
   ...EVIDENCE_OPERATIONS,
   ...TOPIC_OPERATIONS,
   ...INTAKE_OPERATIONS,
+  ...GITHUB_SETTINGS_OPERATIONS,
   ...ORGANIZATION_OPERATIONS,
   ...SIGN_IN_OPERATIONS,
   ...MODEL_OPERATIONS,

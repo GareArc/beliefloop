@@ -89,7 +89,7 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
       ...createMemberHandlers({ people, members }),
       ...createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }),
       ...createTopicHandlers(topics),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: false, now: () => clock.now() }),
+      ...createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), now: () => clock.now() }),
     },
     { log: (...entry) => void logged.push(entry), authenticate, publicOrigin: null },
   )

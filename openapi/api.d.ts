@@ -477,7 +477,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current Beliefs, the last recorded first. `state=retired` is the archive */
+        /** Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision */
         get: operations["listBeliefs"];
         put?: never;
         post?: never;
@@ -1484,7 +1484,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What collection and documents support */
+        /** What collection and documents support, and whether each integration is set up */
         get: operations["getIntakeCapabilities"];
         put?: never;
         post?: never;
@@ -1789,6 +1789,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{document}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed between two versions of one document, line by line. Exact and without a model. Any two versions, in either direction */
+        get: operations["compareDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document}/versions/{version}/retry": {
         parameters: {
             query?: never;
@@ -1803,6 +1820,70 @@ export interface paths {
          * @description Only for an Admin.
          */
         post: operations["retryDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a token is stored, and its version. Never the token
+         * @description Only for an Admin.
+         */
+        get: operations["getGitHubSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Replaces or clears the token. The next request to GitHub uses it. Repositories that GitHub refused or limited are read again within seconds. `conflict` if somebody was faster. `unavailable` if the server has no SETTINGS_ENCRYPTION_KEY to store a secret with
+         * @description Only for an Admin.
+         */
+        patch: operations["updateGitHubSettings"];
+        trace?: never;
+    };
+    "/api/settings/github/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks GitHub in a few seconds whether it accepts a token, for free and without a change. A refusal is an answer. Whether it opens a repository says the access check of that repository
+         * @description Only for an Admin.
+         */
+        post: operations["testGitHubSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back the defaults and keeps the token, as in every area. This area has no other setting yet, so only the version changes. To remove the token, clear it
+         * @description Only for an Admin.
+         */
+        post: operations["resetGitHubSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1851,6 +1932,10 @@ export interface components {
                 /** @enum {string} */
                 status?: "open" | "resolved";
                 /** @enum {string} */
+                proposer?: "investigator" | "skeptic";
+                /** @enum {string} */
+                processing?: "pending" | "admitted" | "empty" | "failed";
+                /** @enum {string} */
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 /** @enum {string} */
@@ -1859,7 +1944,7 @@ export interface components {
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
                 /** @enum {string} */
-                sort?: "newest" | "oldest";
+                sort?: "newest" | "oldest" | "last_resolved";
             };
         } | {
             /** @constant */
@@ -1871,6 +1956,10 @@ export interface components {
                 kind?: "observed" | "asserted" | "inferred";
                 text?: components["schemas"]["Text"];
                 sourceId?: components["schemas"]["Id"];
+                repository?: components["schemas"]["Text"];
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
             };
         } | {
             /** @constant */
@@ -1907,6 +1996,11 @@ export interface components {
                 /** @enum {string} */
                 sort?: "name" | "role" | "last_sign_in";
             };
+        };
+        /** @description Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one */
+        SecretChange: components["schemas"]["SecretReplacement"] | {
+            /** @constant */
+            action: "clear";
         };
         ApiFailure: {
             error: {
@@ -2089,7 +2183,7 @@ export interface components {
         /** @description What can be done next */
         NextAction: {
             /**
-             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
              * @enum {string}
              */
             code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
@@ -2099,7 +2193,7 @@ export interface components {
              */
             by: "operator" | "admin" | "member" | "nobody";
             /** @description The operation of this API that does it, by its name. Null if none does */
-            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution") | null;
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "updateGitHubSettings") | null;
         };
         /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
         WorkCounts: {
@@ -2588,11 +2682,19 @@ export interface components {
             source: components["schemas"]["Source"];
             displayId: components["schemas"]["Text"];
             lineCount: number | null;
+            intake: components["schemas"]["IntakeRecord"] | null;
             citedBy: {
                 ref: components["schemas"]["SourceRef"];
                 belief: components["schemas"]["BeliefSummary"];
             }[];
             findings: components["schemas"]["FindingSummary"][];
+        };
+        IntakeRecord: {
+            repository: components["schemas"]["Text"];
+            number: number;
+        } | {
+            document: components["schemas"]["Text"];
+            version: number;
         };
         SourceFragment: {
             ref: components["schemas"]["SourceRef"];
@@ -2775,13 +2877,7 @@ export interface components {
             judgmentId: components["schemas"]["Id"] | null;
             ticketIds: components["schemas"]["Id"][];
             beliefs: components["schemas"]["BeliefRef"][];
-            intake: ({
-                repository: components["schemas"]["Text"];
-                number: number;
-            } | {
-                document: components["schemas"]["Text"];
-                version: number;
-            }) | null;
+            intake: components["schemas"]["IntakeRecord"] | null;
         };
         TopicSummary: {
             id: components["schemas"]["Id"];
@@ -3623,6 +3719,27 @@ export interface components {
                 /** @constant */
                 locators: "lines";
             };
+            /** @description Every built-in integration, with whether it is set up and what it lacks */
+            integrations: components["schemas"]["IntegrationView"][];
+        };
+        IntegrationView: {
+            /** @enum {string} */
+            id: "github" | "documents";
+            /** @description Whether at least one repository that is not archived, or one document, was added */
+            isConfigured: boolean;
+            /** @description Null if the integration needs none. It does not say that the credential works */
+            credential: components["schemas"]["SecretState"] | null;
+            /** @description Whether it does something useful without one. `note` says what is missing then */
+            worksWithoutCredential: boolean;
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description `credential_unreadable`: it was stored under another encryption key and has to be replaced. `access_refused`: at least one enabled repository is refused. `available` does not say that the model is configured, which is what `GET /api/status` says
+             * @enum {string}
+             */
+            reason: "credential_unreadable" | "access_refused" | "nothing_added" | "available";
+            /** @description What does not work now and what helps, in the words of this server. Null if there is nothing to say */
+            note: components["schemas"]["Text"] | null;
         };
         RepositoryView: {
             /** @description Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription */
@@ -3675,6 +3792,11 @@ export interface components {
                 reachedBackTo: components["schemas"]["Timestamp"] | null;
                 /** @description When the listing was read. The pull requests can still wait to be processed */
                 finishedAt: components["schemas"]["Timestamp"] | null;
+                /**
+                 * @description `waiting` for its turn, or for whatever `status` of the repository names, `reading` the listing of GitHub, `processing` what it found, or `finished`. Some of what it found can have failed all the same, see `pullRequests`
+                 * @enum {string}
+                 */
+                state: "waiting" | "reading" | "processing" | "finished";
                 /** @description Those merged in its period, from `since` to `startedAt` */
                 pullRequests: {
                     pending: number;
@@ -3780,6 +3902,81 @@ export interface components {
             bytes: number;
             coverage: components["schemas"]["Text"];
             omissions: components["schemas"]["Text"][];
+        };
+        DocumentComparison: {
+            document: components["schemas"]["Text"];
+            from: {
+                version: number;
+                /** @enum {string} */
+                format: "markdown" | "text";
+                contentHash: components["schemas"]["ContentHash"];
+                lines: number;
+                bytes: number;
+                addedAt: components["schemas"]["Timestamp"];
+                /** @description Two texts can have the same lines and differ only in this */
+                endsWithLineFeed: boolean;
+            };
+            to: {
+                version: number;
+                /** @enum {string} */
+                format: "markdown" | "text";
+                contentHash: components["schemas"]["ContentHash"];
+                lines: number;
+                bytes: number;
+                addedAt: components["schemas"]["Timestamp"];
+                /** @description Two texts can have the same lines and differ only in this */
+                endsWithLineFeed: boolean;
+            };
+            /** @description Whether both hold the same bytes */
+            isIdentical: boolean;
+            /** @description Lines that only `to` has. It counts all of them, also if `hunks` is cut */
+            added: number;
+            /** @description Lines that only `from` has. It counts all of them, also if `hunks` is cut */
+            removed: number;
+            /** @description The changes in order, each with the lines around it. Changes that stand close together share one */
+            hunks: {
+                lines: {
+                    /** @enum {string} */
+                    change: "same" | "added" | "removed";
+                    /** @description The number of the line in `from`. Null for an added one */
+                    from: number | null;
+                    /** @description The number of the line in `to`. Null for a removed one */
+                    to: number | null;
+                    /** @description The exact line without its line feed */
+                    text: string;
+                }[];
+            }[];
+            /** @description False if the versions differ so much that one large block replaces another. It is correct, and a smaller comparison may exist */
+            isMinimal: boolean;
+            /** @description False if the limit cut hunks off. The text of each version is whole */
+            isComplete: boolean;
+        };
+        GitHubSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description Without a token that can be read, only public repositories are read, with a small rate limit */
+            token: components["schemas"]["SecretState"];
+        };
+        GitHubTokenTest: {
+            /** @enum {string} */
+            outcome: "accepted" | "refused" | "not_set" | "no_answer";
+            testedAt: components["schemas"]["Timestamp"];
+            /** @description What the outcome proves and what it does not, in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description The hourly limit of the token. Null unless it was accepted */
+            rateLimit: {
+                limit: number;
+                remaining: number;
+                resetsAt: components["schemas"]["Timestamp"];
+            } | null;
         };
     };
     responses: {
@@ -3964,6 +4161,7 @@ export type ExpectedVersion = components['schemas']['ExpectedVersion'];
 export type TimeZone = components['schemas']['TimeZone'];
 export type EntityKey = components['schemas']['EntityKey'];
 export type SavedQuery = components['schemas']['SavedQuery'];
+export type SecretChange = components['schemas']['SecretChange'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type SetupStatus = components['schemas']['SetupStatus'];
 export type SetupProgress = components['schemas']['SetupProgress'];
@@ -4005,6 +4203,7 @@ export type CitedSource = components['schemas']['CitedSource'];
 export type Source = components['schemas']['Source'];
 export type ContentHash = components['schemas']['ContentHash'];
 export type SourceDetail = components['schemas']['SourceDetail'];
+export type IntakeRecord = components['schemas']['IntakeRecord'];
 export type SourceFragment = components['schemas']['SourceFragment'];
 export type JudgmentSummary = components['schemas']['JudgmentSummary'];
 export type JudgmentDetail = components['schemas']['JudgmentDetail'];
@@ -4067,6 +4266,7 @@ export type NotificationPreferences = components['schemas']['NotificationPrefere
 export type Preferences = components['schemas']['Preferences'];
 export type SavedFilter = components['schemas']['SavedFilter'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
+export type IntegrationView = components['schemas']['IntegrationView'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
 export type PullRequestView = components['schemas']['PullRequestView'];
@@ -4076,6 +4276,9 @@ export type AdmittedView = components['schemas']['AdmittedView'];
 export type DocumentView = components['schemas']['DocumentView'];
 export type DocumentVersionView = components['schemas']['DocumentVersionView'];
 export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
+export type DocumentComparison = components['schemas']['DocumentComparison'];
+export type GitHubSettings = components['schemas']['GitHubSettings'];
+export type GitHubTokenTest = components['schemas']['GitHubTokenTest'];
 export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
 export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
@@ -5286,13 +5489,15 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
                 participant?: components["schemas"]["Id"];
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
-                sort?: "newest" | "oldest";
+                sort?: "newest" | "oldest" | "last_resolved";
                 limit?: number;
                 offset?: number;
             };
@@ -5379,6 +5584,8 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
@@ -6767,6 +6974,10 @@ export interface operations {
                 kind?: "observed" | "asserted" | "inferred";
                 text?: components["schemas"]["Text"];
                 sourceId?: components["schemas"]["Id"];
+                repository?: components["schemas"]["Text"];
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
                 limit?: number;
                 offset?: number;
             };
@@ -7063,6 +7274,10 @@ export interface operations {
                      *       },
                      *       "displayId": "S-YQ5AI",
                      *       "lineCount": 3,
+                     *       "intake": {
+                     *         "document": "upload-rules.md",
+                     *         "version": 1
+                     *       },
                      *       "citedBy": [
                      *         {
                      *           "ref": {
@@ -11277,48 +11492,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "github": {
-                     *         "branch": "main",
-                     *         "mergedPullRequests": true,
-                     *         "scheduledSync": true,
-                     *         "manualSync": true,
-                     *         "backfill": true,
-                     *         "retry": true,
-                     *         "openPullRequests": false,
-                     *         "draftPullRequests": false,
-                     *         "otherBranches": false,
-                     *         "relevanceFilter": false,
-                     *         "webhooks": false,
-                     *         "syncEverySeconds": 300,
-                     *         "hasToken": false
-                     *       },
-                     *       "documents": {
-                     *         "formats": [
-                     *           {
-                     *             "format": "markdown",
-                     *             "mediaType": "text/markdown",
-                     *             "extensions": [
-                     *               ".md",
-                     *               ".markdown"
-                     *             ]
-                     *           },
-                     *           {
-                     *             "format": "text",
-                     *             "mediaType": "text/plain",
-                     *             "extensions": [
-                     *               ".txt"
-                     *             ]
-                     *           }
-                     *         ],
-                     *         "encoding": "UTF-8",
-                     *         "maxBytes": 262144,
-                     *         "maxBeliefsPerVersion": 40,
-                     *         "locators": "lines"
-                     *       }
-                     *     }
-                     */
                     "application/json": components["schemas"]["IntakeCapabilities"];
                 };
             };
@@ -11863,6 +12036,7 @@ export interface operations {
                      *         "startedAt": "2026-12-20T09:29:00.000Z",
                      *         "reachedBackTo": null,
                      *         "finishedAt": null,
+                     *         "state": "waiting",
                      *         "pullRequests": {
                      *           "pending": 0,
                      *           "admitted": 1,
@@ -12555,6 +12729,37 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    compareDocumentVersions: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+                context?: number;
+            };
+            header?: never;
+            path: {
+                document: components["schemas"]["Text"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComparison"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     retryDocumentVersion: {
         parameters: {
             query?: never;
@@ -12612,6 +12817,192 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "token": {
+                 *         "action": "replace",
+                 *         "value": "github_pat_example-not-a-real-token"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    token: components["schemas"]["SecretChange"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    testGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": {
+                    /** @description One that is not stored yet. Leave it out to test the stored one */
+                    token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubTokenTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 2,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "token": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
             /** @description The state changed meanwhile or does not allow it. Fetch the record again */
             409: {
                 headers: {
