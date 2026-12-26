@@ -542,7 +542,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         intake: createIntakeActivity(sources),
       }),
       ...createTopicHandlers(topics),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
+      // Repositories and documents (#87).
+      ...createIntakeService({
+        sources,
+        tickets: interaction,
+        hasToken: Boolean(process.env.GITHUB_TOKEN),
+        hasModelKey: !models.missingSecrets.includes((modelConfig.roles.provider ?? modelConfig.generation).keyEnv),
+        now,
+      }),
     },
     { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, document: openApi },
   )

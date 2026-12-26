@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf } from "../contracts/http"
-import { EXAMPLES } from "../contracts/http/examples"
+import { EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
 import { API_GROUPS, openApiDocument } from "./openapi"
 
 // Writes docs/api.md, openapi/openapi.json and openapi/api.d.ts from the table of operations and its examples. With
@@ -23,9 +23,12 @@ const sections = Object.entries(API_GROUPS).map(([title, operations]) => {
     const { method, path, summary, access } = definition
     const { body, response } = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
     const request = body === undefined ? "" : `\nRequest:\n\n${json(body)}\n`
+    const { responses = {}, failures = {} } = NAMED_EXAMPLES[name as keyof ApiOperations] ?? {}
+    const named = [...Object.keys(responses), ...Object.entries(failures).flatMap(([code, examples]) => Object.keys(examples).map(example => `${code}: ${example}`))]
+    const more = named.length === 0 ? "" : `\nMore examples in the OpenAPI document: ${named.map(example => `\`${example}\``).join(", ")}.\n`
     const errors = errorsOf(definition).filter(code => !ALWAYS.has(code))
     const notes = `${access === Access.Admin ? " Only for an Admin." : ""}${errors.length > 0 ? ` Errors: ${errors.map(code => `\`${code}\``).join(", ")}.` : ""}`
-    return `### ${method} ${path}\n\n${summary}. Operation \`${name}\`.${notes}\n${queryOf(name as keyof ApiOperations)}\n<details><summary>Example</summary>\n${request}\nResponse:\n\n${json(response)}\n\n</details>`
+    return `### ${method} ${path}\n\n${summary}. Operation \`${name}\`.${notes}\n${queryOf(name as keyof ApiOperations)}${more}\n<details><summary>Example</summary>\n${request}\nResponse:\n\n${json(response)}\n\n</details>`
   })
   return `## ${title}\n\n${entries.join("\n\n")}`
 })

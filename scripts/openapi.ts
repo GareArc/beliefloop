@@ -3,7 +3,7 @@ import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiPathsObj
 import * as core from "../contracts"
 import * as http from "../contracts/http"
 import type { ApiOperations, Exchange, Operation } from "../contracts/http"
-import { EXAMPLES } from "../contracts/http/examples"
+import { EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {
@@ -18,11 +18,17 @@ export const API_GROUPS = {
 // The library names a component after the ID in the global registry of Zod. A schema that the contracts export gets the
 // name of its export. This stays out of the contracts, because an ID also changes the schemas that models receive.
 for (const [id, value] of Object.entries({ ...core, ...http })) {
-  if (value instanceof z.ZodType && /^[A-Z]/.test(id) && !z.globalRegistry.has(value)) z.globalRegistry.add(value, { id })
+  if (!(value instanceof z.ZodType) || !/^[A-Z]/.test(id)) continue
+  // A schema can bring a description of its own.
+  const known = z.globalRegistry.get(value)
+  if (!known?.id) z.globalRegistry.add(value, { ...known, id })
 }
 z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "An exact revision, `<belief_id>@<revision>`" })
 
 const json = (schema: z.ZodType, example?: unknown) => ({ "application/json": { schema, ...(example !== undefined && { example }) } })
+// Several examples, each with its name.
+type NamedValues = Record<string, { summary?: string; value: unknown }>
+const jsonOf = (schema: z.ZodType, examples: NamedValues) => ({ "application/json": { schema, examples } })
 
 // One response for each code, so that an operation can name exactly those that it answers with.
 const FAILURES: Record<http.ApiErrorCode, string> = {
@@ -35,13 +41,23 @@ const FAILURES: Record<http.ApiErrorCode, string> = {
   unavailable: "Something that is needed is down or not configured. Trying again can help",
   internal: "A defect of the server",
 }
+const exampleOf = (code: http.ApiErrorCode, message: string) => ({ error: { code, message, retryable: code === http.ApiErrorCode.Unavailable } })
 const failureOf = (code: http.ApiErrorCode) => ({
   id: `Error_${code}`,
   description: FAILURES[code],
-  content: json(http.ApiFailure, { error: { code, message: FAILURES[code], retryable: code === http.ApiErrorCode.Unavailable } }),
+  content: json(http.ApiFailure, exampleOf(code, FAILURES[code])),
 })
 const RESPONSES = Object.fromEntries(Object.values(http.ApiErrorCode).map(code => [code, failureOf(code)])) as Record<http.ApiErrorCode, ReturnType<typeof failureOf>>
 const failuresOf = (codes: http.ApiErrorCode[]) => Object.fromEntries(codes.map(code => [http.API_ERROR_STATUS[code], RESPONSES[code]]))
+
+// An operation that names examples of a failure shows those in place of the shared response.
+const namedFailuresOf = (failures: Partial<Record<http.ApiErrorCode, Record<string, string>>>) =>
+  Object.fromEntries(
+    (Object.keys(failures) as http.ApiErrorCode[]).map(code => {
+      const examples = Object.fromEntries(Object.entries(failures[code]!).map(([name, message]) => [name, { value: exampleOf(code, message) }]))
+      return [http.API_ERROR_STATUS[code], { description: FAILURES[code], content: jsonOf(http.ApiFailure, examples) }]
+    }),
+  )
 
 const SCHEME = "session"
 const AUTH_TAG = "Sign-in"
@@ -49,6 +65,8 @@ const AUTH_TAG = "Sign-in"
 function operationOf(name: string, tag: string, definition: Operation<any, any, any, any>): ZodOpenApiOperationObject {
   const { summary, access, params, query, body, response } = definition
   const example = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
+  const { responses, failures = {} } = NAMED_EXAMPLES[name as keyof ApiOperations] ?? {}
+  const answer = responses ? jsonOf(response, { default: { value: example.response }, ...(responses as NamedValues) }) : json(response, example.response)
   return {
     operationId: name,
     tags: [tag],
@@ -57,7 +75,7 @@ function operationOf(name: string, tag: string, definition: Operation<any, any, 
     "x-access": access,
     requestParams: { path: params, query },
     ...(!(body instanceof z.ZodUndefined) && { requestBody: { required: true, content: json(body, example.body) } }),
-    responses: { 200: { description: "The answer", content: json(response, example.response) }, ...failuresOf(http.errorsOf(definition)) },
+    responses: { 200: { description: "The answer", content: answer }, ...failuresOf(http.errorsOf(definition)), ...namedFailuresOf(failures) },
   }
 }
 

@@ -133,6 +133,9 @@ test("the sources command configures repositories and documents, and says what i
     expect(await run("add", "Example/Harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"repository":"example/harbor"`) })
     expect(await run("disable", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false`) })
     expect(await run("sync", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("is disabled") })
+    expect(await run("archive", "example/harbor")).toMatchObject({ code: 0, output: expect.stringMatching(/"archivedAt":"\d/) })
+    expect(await run("enable", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("Restore it first") })
+    expect(await run("restore", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false,"archivedAt":null`) })
     expect(await run("preview", rules)).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"document_preview"`) })
     expect(await run("preview", await file("rules.pdf", "%PDF"))).toMatchObject({ code: 1, output: expect.stringContaining(`"code":"unsupported_capability"`) })
     // Without a model key the document waits.
