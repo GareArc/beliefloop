@@ -3118,6 +3118,10 @@ Response:
       "updatedAt": "2026-12-20T09:20:00.000Z",
       "updatedBy": "alex",
       "secrets": {
+        "acme": {
+          "isSet": true,
+          "isReadable": true
+        },
         "deepseek": {
           "isSet": true,
           "isReadable": true
@@ -3268,7 +3272,781 @@ Response:
 
 ## Models
 
+### GET /api/settings/models
 
+Providers, profiles, the default and the model of each role, with what is missing. Never a key. Operation `getModelSettings`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `missing_credential`, `environment_only`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:20:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "generation": {
+    "profile": "standard",
+    "builtIn": "standard"
+  },
+  "roles": [
+    {
+      "role": "provider",
+      "profile": "extraction",
+      "source": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "investigator",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "skeptic",
+      "profile": "second-opinion",
+      "source": "assigned",
+      "provider": "acme",
+      "model": "acme-large",
+      "problem": null
+    },
+    {
+      "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    }
+  ],
+  "profiles": [
+    {
+      "name": "standard",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": [
+        "investigator",
+        "dream"
+      ]
+    },
+    {
+      "name": "extraction",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 1048576,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 1048576
+      },
+      "usedBy": [
+        "provider"
+      ]
+    },
+    {
+      "name": "expert",
+      "origin": "built_in",
+      "provider": "acme",
+      "model": "acme-medium",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "acme-medium",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": []
+    },
+    {
+      "name": "second-opinion",
+      "origin": "added",
+      "provider": "acme",
+      "model": "acme-large",
+      "maxRequestBytes": 262144,
+      "builtIn": null,
+      "usedBy": [
+        "skeptic"
+      ]
+    }
+  ],
+  "unusableProfiles": [],
+  "providers": [
+    {
+      "name": "deepseek",
+      "adapter": "deepseek",
+      "baseUrl": "https://api.deepseek.com",
+      "builtInBaseUrl": "https://api.deepseek.com",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    },
+    {
+      "name": "acme",
+      "adapter": "openai-compatible",
+      "baseUrl": "https://models.example.com/v1",
+      "builtInBaseUrl": "https://models.example.com/v1",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    }
+  ],
+  "embedding": {
+    "profile": "local",
+    "provider": null,
+    "model": "Xenova/multilingual-e5-small",
+    "problem": null
+  },
+  "concurrentCalls": {
+    "value": 4,
+    "builtIn": 4
+  }
+}
+```
+
+</details>
+
+### PATCH /api/settings/models
+
+Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it. Operation `updateModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `invalid_input: unknown_profile`, `invalid_input: key_and_address`, `conflict: stale`, `unavailable: no_encryption_key`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 2,
+  "roles": {
+    "investigator": "expert"
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 3,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "generation": {
+    "profile": "standard",
+    "builtIn": "standard"
+  },
+  "roles": [
+    {
+      "role": "provider",
+      "profile": "extraction",
+      "source": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "investigator",
+      "profile": "expert",
+      "source": "assigned",
+      "provider": "acme",
+      "model": "acme-medium",
+      "problem": null
+    },
+    {
+      "role": "skeptic",
+      "profile": "second-opinion",
+      "source": "assigned",
+      "provider": "acme",
+      "model": "acme-large",
+      "problem": null
+    },
+    {
+      "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    }
+  ],
+  "profiles": [
+    {
+      "name": "standard",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": [
+        "dream"
+      ]
+    },
+    {
+      "name": "extraction",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 1048576,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 1048576
+      },
+      "usedBy": [
+        "provider"
+      ]
+    },
+    {
+      "name": "expert",
+      "origin": "built_in",
+      "provider": "acme",
+      "model": "acme-medium",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "acme-medium",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": [
+        "investigator"
+      ]
+    },
+    {
+      "name": "second-opinion",
+      "origin": "added",
+      "provider": "acme",
+      "model": "acme-large",
+      "maxRequestBytes": 262144,
+      "builtIn": null,
+      "usedBy": [
+        "skeptic"
+      ]
+    }
+  ],
+  "unusableProfiles": [],
+  "providers": [
+    {
+      "name": "deepseek",
+      "adapter": "deepseek",
+      "baseUrl": "https://api.deepseek.com",
+      "builtInBaseUrl": "https://api.deepseek.com",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    },
+    {
+      "name": "acme",
+      "adapter": "openai-compatible",
+      "baseUrl": "https://models.example.com/v1",
+      "builtInBaseUrl": "https://models.example.com/v1",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    }
+  ],
+  "embedding": {
+    "profile": "local",
+    "provider": null,
+    "model": "Xenova/multilingual-e5-small",
+    "problem": null
+  },
+  "concurrentCalls": {
+    "value": 4,
+    "builtIn": 4
+  }
+}
+```
+
+</details>
+
+### PUT /api/settings/models/providers/:provider/credential
+
+Replaces or clears the key of one provider. The next call uses it. Operation `setModelCredential`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 2,
+  "credential": {
+    "action": "clear"
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 3,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "generation": {
+    "profile": "standard",
+    "builtIn": "standard"
+  },
+  "roles": [
+    {
+      "role": "provider",
+      "profile": "extraction",
+      "source": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "investigator",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "skeptic",
+      "profile": "second-opinion",
+      "source": "assigned",
+      "provider": "acme",
+      "model": "acme-large",
+      "problem": "key_missing"
+    },
+    {
+      "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    }
+  ],
+  "profiles": [
+    {
+      "name": "standard",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": [
+        "investigator",
+        "dream"
+      ]
+    },
+    {
+      "name": "extraction",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 1048576,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 1048576
+      },
+      "usedBy": [
+        "provider"
+      ]
+    },
+    {
+      "name": "expert",
+      "origin": "built_in",
+      "provider": "acme",
+      "model": "acme-medium",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "acme-medium",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": []
+    },
+    {
+      "name": "second-opinion",
+      "origin": "added",
+      "provider": "acme",
+      "model": "acme-large",
+      "maxRequestBytes": 262144,
+      "builtIn": null,
+      "usedBy": [
+        "skeptic"
+      ]
+    }
+  ],
+  "unusableProfiles": [],
+  "providers": [
+    {
+      "name": "deepseek",
+      "adapter": "deepseek",
+      "baseUrl": "https://api.deepseek.com",
+      "builtInBaseUrl": "https://api.deepseek.com",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    },
+    {
+      "name": "acme",
+      "adapter": "openai-compatible",
+      "baseUrl": "https://models.example.com/v1",
+      "builtInBaseUrl": "https://models.example.com/v1",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": false,
+        "isReadable": true
+      }
+    }
+  ],
+  "embedding": {
+    "profile": "local",
+    "provider": null,
+    "model": "Xenova/multilingual-e5-small",
+    "problem": null
+  },
+  "concurrentCalls": {
+    "value": 4,
+    "builtIn": 4
+  }
+}
+```
+
+</details>
+
+### POST /api/settings/models/providers/:provider/test
+
+Asks a provider for its list of models, which costs nothing and runs no model. Stores nothing and also works during a pause. Operation `testModelProvider`. Only for an Admin. Errors: `forbidden`, `not_found`.
+
+More examples in the OpenAPI document: `refused`, `key_missing`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "provider": "acme",
+  "baseUrl": "https://models.example.com/v1",
+  "key": "stored",
+  "outcome": "listed",
+  "httpStatus": 200,
+  "profiles": [
+    {
+      "name": "expert",
+      "model": "acme-medium",
+      "isListed": true
+    },
+    {
+      "name": "second-opinion",
+      "model": "acme-large",
+      "isListed": false
+    }
+  ]
+}
+```
+
+</details>
+
+### POST /api/settings/models/reset
+
+Brings back what models.yaml says, for everything but the keys. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 2
+}
+```
+
+Response:
+
+```json
+{
+  "version": 3,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "generation": {
+    "profile": "standard",
+    "builtIn": "standard"
+  },
+  "roles": [
+    {
+      "role": "provider",
+      "profile": "extraction",
+      "source": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "investigator",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "skeptic",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    }
+  ],
+  "profiles": [
+    {
+      "name": "standard",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": [
+        "investigator",
+        "skeptic",
+        "dream"
+      ]
+    },
+    {
+      "name": "extraction",
+      "origin": "built_in",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "maxRequestBytes": 1048576,
+      "builtIn": {
+        "model": "deepseek-flash",
+        "maxRequestBytes": 1048576
+      },
+      "usedBy": [
+        "provider"
+      ]
+    },
+    {
+      "name": "expert",
+      "origin": "built_in",
+      "provider": "acme",
+      "model": "acme-medium",
+      "maxRequestBytes": 262144,
+      "builtIn": {
+        "model": "acme-medium",
+        "maxRequestBytes": 262144
+      },
+      "usedBy": []
+    }
+  ],
+  "unusableProfiles": [],
+  "providers": [
+    {
+      "name": "deepseek",
+      "adapter": "deepseek",
+      "baseUrl": "https://api.deepseek.com",
+      "builtInBaseUrl": "https://api.deepseek.com",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    },
+    {
+      "name": "acme",
+      "adapter": "openai-compatible",
+      "baseUrl": "https://models.example.com/v1",
+      "builtInBaseUrl": "https://models.example.com/v1",
+      "canChangeBaseUrl": true,
+      "credential": {
+        "isSet": true,
+        "isReadable": true
+      }
+    }
+  ],
+  "embedding": {
+    "profile": "local",
+    "provider": null,
+    "model": "Xenova/multilingual-e5-small",
+    "problem": null
+  },
+  "concurrentCalls": {
+    "value": 4,
+    "builtIn": 4
+  }
+}
+```
+
+</details>
+
+### GET /api/settings/models/usage
+
+Calls and tokens by day, role, profile and model, from the recorded calls. At most 31 days. Operation `getModelUsage`. Only for an Admin. Errors: `forbidden`.
+
+Query: `from`, `to`.
+
+More examples in the OpenAPI document: `unknown`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "from": "2026-12-14",
+  "to": "2026-12-20",
+  "lines": [
+    {
+      "day": "2026-12-20",
+      "purpose": "judgment",
+      "failed": 0,
+      "unfinished": 0,
+      "isPaid": true,
+      "inputTokens": {
+        "known": 9120,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 4096,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 830,
+        "unknownCalls": 1
+      },
+      "reasoningTokens": {
+        "known": 0,
+        "unknownCalls": 2
+      },
+      "totalTokens": {
+        "known": 9950,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": null,
+      "role": "investigator",
+      "profile": "standard",
+      "model": "deepseek/deepseek-flash",
+      "calls": 2
+    },
+    {
+      "day": "2026-12-20",
+      "purpose": "judgment",
+      "failed": 1,
+      "unfinished": 0,
+      "isPaid": true,
+      "inputTokens": {
+        "known": 6400,
+        "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 1210,
+        "unknownCalls": 1
+      },
+      "reasoningTokens": {
+        "known": 0,
+        "unknownCalls": 3
+      },
+      "totalTokens": {
+        "known": 7610,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": null,
+      "role": "provider",
+      "profile": "extraction",
+      "model": "deepseek/deepseek-flash",
+      "calls": 3
+    },
+    {
+      "day": "2026-12-20",
+      "purpose": "judgment",
+      "failed": 0,
+      "unfinished": 0,
+      "isPaid": true,
+      "inputTokens": {
+        "known": 5230,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 410,
+        "unknownCalls": 0
+      },
+      "reasoningTokens": {
+        "known": 0,
+        "unknownCalls": 1
+      },
+      "totalTokens": {
+        "known": 5640,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": null,
+      "role": "skeptic",
+      "profile": "second-opinion",
+      "model": "acme/acme-large",
+      "calls": 1
+    }
+  ],
+  "excludes": [
+    "private_reviews",
+    "index_maintenance"
+  ]
+}
+```
+
+</details>
 
 ## Runtime
 

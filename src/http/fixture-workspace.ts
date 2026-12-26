@@ -15,6 +15,7 @@ import {
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createFixtureIntake } from "./fixture-intake"
+import { createFixtureModels } from "./fixture-models"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
@@ -540,7 +541,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return handler(input)
     },
   ])
-  return { ...fixtureHandlers, ...createFixtureIntake(), ...Object.fromEntries(settling) }
+  return { ...fixtureHandlers, ...createFixtureIntake(), ...createFixtureModels(now), ...Object.fromEntries(settling) }
 }
 
 type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }

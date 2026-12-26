@@ -13,7 +13,7 @@ export const SETTINGS_EXAMPLES: Pick<Examples, keyof typeof SETTINGS_OPERATIONS>
     response: {
       areas: [
         { area: "github", version: 1, origin: "environment", updatedAt: at(0), updatedBy: null, secrets: { token: readable } },
-        { area: "models", version: 2, origin: "stored", updatedAt: at(20), updatedBy: "alex", secrets: { deepseek: readable } },
+        { area: "models", version: 2, origin: "stored", updatedAt: at(20), updatedBy: "alex", secrets: { acme: readable, deepseek: readable } },
         { area: "runtime", version: 0, origin: "default", updatedAt: null, updatedBy: null, secrets: {} },
         { area: "sign_in", version: 1, origin: "environment", updatedAt: at(0), updatedBy: null, secrets: { clientSecret: readable } },
         { area: "workspace", version: 0, origin: "default", updatedAt: null, updatedBy: null, secrets: {} },
