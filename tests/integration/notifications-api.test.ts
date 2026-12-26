@@ -104,9 +104,9 @@ async function publish(app: Application, id: string, { delivery = "notify" as "n
   await createInteractionStore(app.database).publish({ id, candidate, proposer: { kind: "skeptic", id: "skeptic" }, target: TARGET, basis, publishedAt: app.clock.now().toISOString(), ...content }, [])
 }
 const addTopic = (app: Application, id: string, name: string) => app.database.db.insert(tags).values({ id, key: name.toLowerCase(), name, description: name, createdAt: app.clock.now().toISOString() })
-// What the change of a role writes in its transaction.
-const recordRole = (app: Application, memberId: string, by: string | null, to: "admin" | "member") =>
-  app.database.db.insert(auditEvents).values({ at: app.clock.now().toISOString(), memberId: by, actorKind: by ? "member" : "operator", action: "member.role_changed", targetKind: "member", targetId: memberId, outcome: "applied", details: { from: to === "admin" ? "member" : "admin", to } })
+// A role that an operator gave, as `audit_events` records it.
+const recordRole = (app: Application, memberId: string, to: "admin" | "member") =>
+  app.database.db.insert(auditEvents).values({ at: app.clock.now().toISOString(), memberId: null, actorKind: "operator", action: "member.role_changed", targetKind: "member", targetId: memberId, outcome: "applied", details: { from: to === "admin" ? "member" : "admin", to } })
 const statedAt = (line: number, quote: string) => [extracted({ subject: "Mobile gateway", claim: quote, evidence: [{ lines: `L${line}`, quote }] })]
 const summary = ({ kind, target }: Notification) => [kind, target.type, target.label]
 const kindsOf = async (person: Person) => (await person.list()).items.map(({ kind }) => kind)
@@ -140,10 +140,12 @@ test("each kind reaches whom it concerns with what it is about, and nobody else"
   await app.sources.addRepository("example/harbor")
   await app.sources.backfill("example/harbor")
   expect(await app.sources.drain()).toMatchObject({ failed: 2 })
-  await recordRole(app, ben.id, mira.id, "admin")
 
-  // Two Tickets, a comment, two resolutions, what came of both, two failed deliveries and the role, each in its turn.
-  expect(await app.notifications.deliver()).toBe(10)
+  // Two Tickets, a comment, two resolutions, what came of both and two failed deliveries, each in its turn.
+  expect(await app.notifications.deliver()).toBe(9)
+  // The failures were told before Ben became an Admin.
+  await mira.ask("PATCH", `/api/members/${ben.id}`, { role: "admin" })
+  expect(await app.notifications.deliver()).toBe(1)
   const [one, two] = ["Is ticket-1 intended?", "Is ticket-2 intended?"]
   const inboxes = await Promise.all([mira, ben, eda].map(async person => (await person.list()).items.toReversed().map(summary)))
   const pullRequest = (await app.sources.pullRequests("example/harbor"))[0]!
@@ -372,7 +374,7 @@ describe("the delivery", () => {
     await app.notifications.deliver()
     expect(await inbox()).toEqual(["Is present intended?"])
     // An operator at the command line is no Admin who gave a role.
-    await recordRole(app, id, null, "admin")
+    await recordRole(app, id, "admin")
     expect(await app.notifications.deliver()).toBe(0)
   })
 
