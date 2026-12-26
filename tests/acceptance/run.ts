@@ -161,7 +161,7 @@ const staged = (allowedDomain: string, adminEmail: string) => ({ clientId: ACCEP
 // Scenario A, the first part: from an empty volume to the first Admin.
 async function firstSetup(): Promise<void> {
   await check("A1", "before the setup nobody gets in, and only a code from the command line opens it", async () => {
-    equal("a sign-in", await browser().signIn("ana").catch(() => "refused"), "refused")
+    equal("a sign-in", await browser().signIn("ana"), "/?signInError=setup_required")
     equal("without a code", (await ana.step("saveSetupSignIn", staged(ACCEPTANCE.domain, ACCEPTANCE.admin))).status, 401)
     const { body } = await ana.step("getSetupStatus")
     equal("the installation", [body.initialized, body.codeRedeemed, body.callbackUrl, body.problems], [false, false, `${BASE}/api/auth/google/callback`, []])
@@ -584,11 +584,18 @@ async function configuration(): Promise<void> {
     equal("the status", (await ana.call("getStatus")).model.reason, "model_key_missing")
     await compose("stop", "app")
     const [before, asked] = [await rowsOf(WAITING), await calls()]
-    // Under another key no stored secret can be read, that of the client at Google included.
+    // Under another key no stored secret can be read, that of the client at Google included. Nobody gets in any more, and
+    // whoever has a session keeps it.
     await restartWith({ SETTINGS_ENCRYPTION_KEY: "another-settings-key-of-32-characters" })
     const [problem] = await until("the server answers", authProblems)
     holds(problem!, problem!.includes("SETTINGS_ENCRYPTION_KEY"))
     await Bun.sleep(15_000)
+    equal("without a session", await statusOf("/api/session"), 401)
+    equal("a new sign-in", await browser().signIn("ana"), "/?signInError=failed")
+    equal("what the Admin sees", (await ana.call("getSignInSettings")).clientSecret, { isSet: false, isReadable: false })
+    // Without a setting of the deployment nothing is answered.
+    await restartWith({ SESSION_SECRET: "" })
+    await until("the server names the setting", async () => ((await authProblems()) || []).some(each => each.includes("SESSION_SECRET")))
     for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) equal(path, await statusOf(path), 503)
     equal("requests to GitHub and the model", await calls(), asked)
     equal("the rows", await rowsOf(WAITING), before)
@@ -606,7 +613,8 @@ async function configuration(): Promise<void> {
     const [read, settled] = [await calls(), await query(inputs)]
     const { repository, number } = PULL_REQUESTS.importLimit
     const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
-    equal("diffs that were read", reads(read) - reads(before), 1)
+    // Once at the start without the key, which halts the work and uses up no attempt, and once with it.
+    equal("diffs that were read", reads(read) - reads(before), 2)
     equal("attempts of each input", await query("select distinct attempts from intake_deliveries"), "1")
     // The simulated model finds nothing to record in the document and in the pull request. That is no failure.
     const { version } = await ana.call("getDocumentVersion", { params: { document: name, version: 1 } })

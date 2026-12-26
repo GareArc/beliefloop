@@ -113,7 +113,7 @@ Nobody creates a Ticket or edits a Belief by hand.
 | `signInError=account_disabled` | An Admin disabled the account |
 | `signInError=wrong_account` | The setup, a recovery or a replacement names one account, and another one signed in |
 | `signInError=settings_changed` | The sign-in was replaced meanwhile. Prepare the change again |
-| *The stored client secret of Google cannot be read* at `/readyz` | `SETTINGS_ENCRYPTION_KEY` is another one than before. Set the earlier key, or [recover](#9-another-domain-and-a-lost-admin). The status and the settings name other secrets that have to be entered again |
+| *The stored client secret of Google cannot be read* at `/readyz` | `SETTINGS_ENCRYPTION_KEY` is another one than before. Nobody new gets in and no work is done, while people with a session go on. Set the earlier key, or [recover](#9-another-domain-and-a-lost-admin). The status and the settings name other secrets that have to be entered again |
 | A change answers 503 *SETTINGS_ENCRYPTION_KEY is required* | An installation of an earlier version without the key. Set it and start again |
 | 403 on every write | The browser is at another origin than `PUBLIC_BASE_URL` |
 | `BOOTSTRAP_ADMIN_EMAIL is required` or `names a disabled account` at `/readyz` | The variables of an earlier version are not taken over yet, and nobody could administer the result. Set the address of the person who becomes an Admin and start again |

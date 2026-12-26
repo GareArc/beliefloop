@@ -83,6 +83,8 @@ export function createBrowsers(base: string, doubles: string) {
       const start = await request(`${AUTH_EXCHANGES[by].path}?${new URLSearchParams({ returnTo })}`)
       await note(by, start.status)
       const google = new URL(start.headers.get("Location")!)
+      // The server did not even begin.
+      if (google.origin === base) return google.pathname + google.search
       google.searchParams.set("as", person)
       const consent = await fetch(`${doubles}${google.pathname}${google.search}`, { headers: { Host: google.host }, redirect: "manual" })
       const back = new URL(consent.headers.get("Location")!)
