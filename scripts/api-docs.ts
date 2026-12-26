@@ -50,6 +50,7 @@ The schemas there are the contract. The server checks every request and every an
 - A list takes \`limit\` (up to 200) and \`offset\` and returns \`items\`, \`total\`, \`limit\` and \`offset\`. Remove duplicates by ID while you poll.
 - Poll every \`pollSeconds\` of \`GET /api/session\`, on focus and after a write. Nothing is pushed. Only an operation that answers with \`text/event-stream\` sends events, for the length of its answer.
 - An error is \`{ "error": { "code", "message", "retryable" } }\`: ${Object.entries(API_ERROR_STATUS).map(([code, status]) => `\`${code}\` (${status})`).join(", ")}. After a \`conflict\`, fetch the record again. After \`unauthenticated\`, offer the sign-in.
+- Every answer of a live server has \`X-Request-Id\`. The audit log names what the request did with the same ID.
 - \`mode\` of \`GET /api/session\` is \`live\`, \`replay\` or \`fixture\`. Show the last two visibly.
 - \`bun run dev:fixtures\` serves these examples without a database or a sign-in. \`bun run start\` serves the real ones.
 

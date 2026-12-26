@@ -51,7 +51,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const investigations = connectInvestigations({ ...foundation, ...cognition }, options.bindServices?.(platform) ?? defaultServices(foundation, cognition))
 
   const workspace = defineWorkspace(settingsService, directory.workspace)
-  const operations = createOperations({ ...foundation, ...cognition, people, investigations, backgroundWork: options.backgroundWork })
+  const operations = createOperations({ ...foundation, ...cognition, people, identity, investigations, backgroundWork: options.backgroundWork })
   const refused = (principal: Principal, operation: string) =>
     audit.refused({ actor: { kind: "member", memberId: principal.memberId }, action: AuditAction.AccessRefused, target: { kind: AuditTarget.Operation, id: operation } }, ApiErrorCode.Forbidden)
   const api = createApi(

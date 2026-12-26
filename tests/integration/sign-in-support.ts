@@ -1,5 +1,5 @@
 import { AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type Session, type SetupProgress, type SetupStatus } from "../../contracts/http"
-import { type Application, compose } from "../../src/composition"
+import { type Application, compose, type CompositionOptions } from "../../src/composition"
 import { loadAuthSettings } from "../../src/shared/config"
 import type { Clock } from "../../src/shared/clock"
 import { Browser } from "../browser"
@@ -35,17 +35,17 @@ export function startGoogle() {
 }
 export type Google = ReturnType<typeof startGoogle>
 
-export type Start = { environment?: Record<string, string>; key?: string | null; clock?: Clock }
+export type Start = { environment?: Record<string, string>; key?: string | null; clock?: Clock; more?: Partial<CompositionOptions> }
 
 // One database that several servers can use, at the same time or one after another.
 export async function createInstallation(google: Google) {
   const database = await createEmptyDatabase()
   const running = new Set<Application>()
   const logged: { event: string; [field: string]: unknown }[] = []
-  async function start({ environment = {}, key = KEY, clock }: Start = {}): Promise<Application> {
+  async function start({ environment = {}, key = KEY, clock, more }: Start = {}): Promise<Application> {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey: key, host: "127.0.0.1", port: 0 },
-      { log: (event, fields) => void logged.push({ event, ...fields }), clock, identity: { kind: "google", auth: loadAuthSettings({ ...DEPLOYMENT, ...environment }), issuer: { url: google.issuer, allowHttp: true } } },
+      { log: (event, fields) => void logged.push({ event, ...fields }), clock, identity: { kind: "google", auth: loadAuthSettings({ ...DEPLOYMENT, ...environment }), issuer: { url: google.issuer, allowHttp: true } }, ...more },
     )
     running.add(app)
     return app

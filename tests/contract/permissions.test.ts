@@ -41,6 +41,7 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "PATCH /api/me/filters/:filterId": "member",
   "DELETE /api/me/filters/:filterId": "member",
   "GET /api/setup": "member",
+  "GET /api/setup/readiness": "member",
   "POST /api/setup/completion": "admin",
   "GET /api/me/onboarding": "member",
   "POST /api/me/onboarding/acknowledgement": "member",

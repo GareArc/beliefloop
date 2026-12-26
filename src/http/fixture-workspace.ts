@@ -20,6 +20,7 @@ import {
   type OperationResult,
   PERMISSIONS,
   type Principal,
+  type ReadinessAction,
   type SettingsArea,
   type SettingsSummary,
   ProcessingState,
@@ -459,6 +460,16 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   const handlers: Partial<Handlers<ApiOperations>> = {
     listNextSteps: async ({ principal }) => ({ steps: nextStepsOf(principal) }),
     getSetup: async ({ principal }) => setupOf(principal),
+    async getReadiness({ principal, viewerId }) {
+      const { isReady, stages, prerequisites } = EXAMPLES.getReadiness.response
+      const forCaller = <P extends { action: ReadinessAction | null }>(part: P): P => ({ ...part, action: part.action && { ...part.action, canAct: part.action.by === "member" || (part.action.by === "admin" && principal.role === MemberRole.Admin) } })
+      const { installation } = stages
+      return {
+        isReady,
+        stages: { installation, activation: completion ? installation : forCaller(stages.activation), welcome: acknowledged.has(viewerId) ? installation : forCaller(stages.welcome) },
+        prerequisites: prerequisites.map(forCaller),
+      }
+    },
     completeSetup: async ({ principal }) => {
       completion ??= { completedAt: present(), completedBy: principal.memberId }
       return setupOf(principal)

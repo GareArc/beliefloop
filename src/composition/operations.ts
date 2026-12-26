@@ -1,7 +1,9 @@
 import { audited, RUNTIME_RULES } from "../application/audit"
 import { createGuidanceHandlers } from "../application/guidance"
 import { gitHubTokenState } from "../application/github-settings"
+import type { IdentityService } from "../application/identity"
 import type { People } from "../application/people"
+import { createReadinessHandlers } from "../application/readiness"
 import { createRuntimeHandlers, createTaskReaders } from "../application/runtime"
 import { createSetupService } from "../application/setup"
 import { createStatusHandlers, type ProcessFacts } from "../application/status"
@@ -14,10 +16,10 @@ import type { CompositionOptions, Investigations } from "./options"
 import type { Foundation } from "./platform"
 
 export type OperationsParts = Pick<Foundation, "clock" | "log" | "directory" | "database" | "memoryStorage" | "stores" | "runtimeSettings" | "gitHubCredential" | "paidCalls" | "modelSettings" | "audit"> &
-  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; investigations: Investigations; backgroundWork: CompositionOptions["backgroundWork"] }
+  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; identity: Pick<IdentityService, "state">; investigations: Investigations; backgroundWork: CompositionOptions["backgroundWork"] }
 
 // How the server is doing and what an operator can do about it (#88, #98): status, setup, guidance and the runtime.
-export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, audit, sources, interaction, projections, people, investigations, backgroundWork }: OperationsParts) {
+export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, audit, sources, interaction, projections, people, identity, investigations, backgroundWork }: OperationsParts) {
   const now = () => clock.now()
   const processFacts: ProcessFacts = {
     startedAt: now(),
@@ -66,6 +68,12 @@ export function createOperations({ clock, log, directory, database, memoryStorag
     welcome: setup.welcome,
     handlers: {
       ...setup.handlers,
+      ...createReadinessHandlers({
+        inspect: setup.inspect,
+        status: status.getStatus,
+        models: processFacts.models,
+        hasSignInProblem: async () => (await identity.state()).problems.length > 0,
+      }),
       ...createGuidanceHandlers({
         setup: setup.handlers,
         countUnread: async personId => (await interaction.count({ personId, unread: true, delivery: "notify" })).total,
