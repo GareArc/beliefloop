@@ -21,11 +21,12 @@ export const SignInError = {
 export type SignInError = ValueOf<typeof SignInError>
 export const SIGN_IN_ERROR_PARAM = "signInError"
 
-// A path of this server, so that a link cannot lead a member elsewhere after the sign-in.
+// A path of this server, so that a link cannot lead a member elsewhere after the sign-in. Percent-encoded, as
+// `location.pathname + location.search` gives it, so that it fits into the cookie of the attempt.
 const ReturnTo = z
   .string()
   .max(2_000)
-  .regex(/^\/(?![/\\])[^\s\\]*$/, "must be a path of this server")
+  .regex(/^\/(?![/\\])[!-[\]-~]*$/, "must be a percent-encoded path of this server")
 
 export const AUTH_EXCHANGES = {
   signIn: exchange({
@@ -42,7 +43,8 @@ export const AUTH_EXCHANGES = {
     summary: "Google sends the browser here. Register this exact address in the Google Cloud console, and never call it",
     status: 302,
     outcome: `To \`returnTo\`. The answer sets the session cookie, or \`${SIGN_IN_ERROR_PARAM}\` in the address says why not: ${Object.values(SignInError).join(", ")}`,
-    query: { code: z.string().optional(), state: z.string().optional(), error: z.string().optional() },
+    // Google adds others, which are ignored.
+    query: { code: z.string().optional(), state: z.string().optional(), error: z.string().optional(), iss: z.string().optional() },
   }),
   signOut: exchange({
     method: HttpMethod.Post,
