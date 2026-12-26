@@ -1,9 +1,11 @@
 import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm"
-import type { Timestamp } from "../../../contracts"
+import type { OperationFailure, Timestamp } from "../../../contracts"
+import { KEPT_SYNCS, SHOWN_PULL_REQUESTS } from "../../../contracts/http"
 import {
   AccessStatus,
   type ClaimedDelivery,
   COLLECTED_BRANCH,
+  CUT_OFF,
   DeliveryState,
   type Document,
   type DocumentContent,
@@ -16,6 +18,7 @@ import {
   pullRequestDeliveryId,
   type Repository,
   type SettledDelivery,
+  type SyncRecord,
   type VersionKey,
 } from "../../modules/sources"
 import type { Database } from "./database"
@@ -27,6 +30,7 @@ import {
   intakeDocumentVersions as versions,
   intakePullRequests as pullRequests,
   intakeRepositories as repositories,
+  intakeSyncs as syncs,
 } from "./schema/intake"
 import type { Queries } from "./transaction"
 
@@ -39,6 +43,33 @@ const newDelivery = (id: string, now: Date) => ({ id, state: DeliveryState.Pendi
 const isVersion = ({ document, version }: VersionKey) => and(eq(versions.document, document), eq(versions.version, version))
 const isNewest = sql`${versions.document} = ${documents.name} and ${versions.version} = (select max(later.version) from ${versions} as later where later.document = ${documents.name})`
 const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(repositories.pausedUntil, now.toISOString()))
+
+// A page stores its pull requests and moves the end of its reading in one transaction and with one time. The figure `found` is
+// counted, and which ones they were follows from the times.
+const isFoundBy = and(gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
+
+// Whoever calls these three holds the row of the repository under the present claim, so the last reading is its own.
+const lastSync = (repository: string) => sql`(select max(id) from intake_syncs where repository = ${repository})`
+
+async function beginSync(queries: Queries, repository: string, kind: SyncRecord["kind"], at: Timestamp): Promise<void> {
+  await queries.insert(syncs).values({ repository, kind, startedAt: at, endedAt: at, found: 0, failure: CUT_OFF })
+  const isOfKind = and(eq(syncs.repository, repository), eq(syncs.kind, kind))
+  const firstLeft = queries.select({ id: syncs.id }).from(syncs).where(isOfKind).orderBy(desc(syncs.id)).limit(1).offset(KEPT_SYNCS)
+  await queries.delete(syncs).where(and(isOfKind, lte(syncs.id, firstLeft)))
+}
+async function advanceSync(queries: Queries, repository: string, { found, at, isOver }: { found: number; at: Timestamp; isOver: boolean }): Promise<void> {
+  await queries
+    .update(syncs)
+    .set({ endedAt: at, found: sql`${syncs.found} + ${found}`, ...(isOver && { failure: null }) })
+    .where(eq(syncs.id, lastSync(repository)))
+}
+// One that is over stays as it is. Without a failure it was stopped, which is what stands there already.
+async function closeSync(queries: Queries, repository: string, failure: OperationFailure | null, at: Timestamp): Promise<void> {
+  await queries
+    .update(syncs)
+    .set({ endedAt: at, ...(failure && { failure }) })
+    .where(and(eq(syncs.id, lastSync(repository)), isNotNull(syncs.failure)))
+}
 
 export function createIntakeStore(database: Pick<Database, "db" | "transaction">): IntakeStore {
   const { db, transaction } = database
@@ -72,6 +103,26 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       .insert(versions)
       .values({ document, version, deliveryId, format, mediaType, text, contentHash, lines, bytes, coverage, addedAt: now.toISOString() })
     return { document, version, created: true }
+  }
+
+  // The numbers of the pull requests that each of these readings found, the last merged ones of each. One of the same moment
+  // belongs to the earlier reading.
+  async function foundBy(ids: number[]): Promise<Map<number, number[]>> {
+    if (ids.length === 0) return new Map()
+    const { repository, number, mergedAt } = pullRequests
+    const claimed = db
+      .selectDistinctOn([repository, number], { sync: syncs.id, number, mergedAt })
+      .from(syncs)
+      .innerJoin(pullRequests, and(eq(repository, syncs.repository), isFoundBy))
+      .where(inArray(syncs.id, ids))
+      .orderBy(repository, number, asc(syncs.id))
+      .as("claimed")
+    const ranked = db
+      .select({ sync: claimed.sync, number: claimed.number, rank: sql<number>`row_number() over (partition by ${claimed.sync} order by ${claimed.mergedAt} desc, ${claimed.number} desc)`.mapWith(Number).as("rank") })
+      .from(claimed)
+      .as("ranked")
+    const rows = await translated(() => db.select().from(ranked).where(lte(ranked.rank, SHOWN_PULL_REQUESTS)).orderBy(asc(ranked.rank)))
+    return new Map([...Map.groupBy(rows, ({ sync }) => sync)].map(([sync, own]) => [sync, own.map(({ number }) => number)]))
   }
 
   return {
@@ -231,6 +282,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .where(eq(repositories.repository, due.repository))
           .returning()
         const { repository, collectFrom, syncedTo, backfill } = row!
+        await beginSync(queries, repository, "sync", now.toISOString())
         return { repository, claim, collectFrom, syncedTo, backfill }
       }),
 
@@ -240,24 +292,31 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .update(repositories)
           .set({ nextSyncAt: leaseEnd.toISOString(), ...(syncedTo && { syncedTo }), ...(backfill && { backfill }) })
           .where(and(eq(repositories.repository, repository), eq(repositories.claim, claim)))
-          .returning({ repository: repositories.repository })
+          .returning({ backfill: repositories.backfill })
         if (owned.length === 0) return null
-        if (merged.length === 0) return 0
+        const at = now.toISOString()
+        // Written together with what the page showed and how far the listing was read, so that they cannot contradict each other.
+        const note = async (found: number) => {
+          await advanceSync(queries, repository, { found, at, isOver: syncedTo !== undefined || (backfill !== undefined && backfill.finishedAt !== null) })
+          if (syncedTo !== undefined && owned[0]!.backfill?.nextPage) await beginSync(queries, repository, "backfill", at)
+          return found
+        }
+        if (merged.length === 0) return note(0)
         const found = new Map(merged.map(pullRequest => [pullRequestDeliveryId(repository, pullRequest.number), pullRequest]))
         const added = await queries
           .insert(deliveries)
           .values([...found.keys()].map(id => newDelivery(id, now)))
           .onConflictDoNothing()
           .returning({ id: deliveries.id })
-        const rows = added.map(({ id }) => ({ repository, deliveryId: id, foundAt: now.toISOString(), ...found.get(id)! }))
+        const rows = added.map(({ id }) => ({ repository, deliveryId: id, foundAt: at, ...found.get(id)! }))
         if (rows.length > 0) await queries.insert(pullRequests).values(rows)
-        return rows.length
+        return note(rows.length)
       }),
 
-    async endCollection({ repository, claim }, { at, completed, nextSyncAt, access, pausedUntil, failure }) {
-      const now = at.toISOString()
-      const ended = await translated(() =>
-        db
+    endCollection: ({ repository, claim }, { at, completed, nextSyncAt, access, pausedUntil, failure }) =>
+      transaction(async queries => {
+        const now = at.toISOString()
+        const ended = await queries
           .update(repositories)
           .set({
             claim: null,
@@ -268,9 +327,36 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
             ...(access && { accessStatus: access, accessCheckedAt: now }),
           })
           .where(and(eq(repositories.repository, repository), eq(repositories.claim, claim)))
-          .returning({ repository: repositories.repository }),
+          .returning({ repository: repositories.repository })
+        if (ended.length === 0) return false
+        if (!completed) await closeSync(queries, repository, failure, now)
+        return true
+      }),
+
+    async syncs(repository, { limit, offset }) {
+      const isOwn = eq(syncs.repository, repository)
+      const [rows, [all]] = await translated(() =>
+        Promise.all([
+          // With the one before the page, because the two can share the moment at which one ended and the other began.
+          db.select().from(syncs).where(isOwn).orderBy(desc(syncs.id)).limit(limit + 1).offset(offset),
+          db.select({ total: count() }).from(syncs).where(isOwn),
+        ]),
       )
-      return ended.length > 0
+      const numbers = await foundBy(rows.filter(({ found }) => found > 0).map(({ id }) => id))
+      return { items: rows.slice(0, limit).map(row => ({ ...row, pullRequests: numbers.get(row.id) ?? [] })), total: all!.total }
+    },
+
+    async syncThatFound(repository, number) {
+      const [row] = await translated(() =>
+        db
+          .select(getTableColumns(syncs))
+          .from(syncs)
+          .innerJoin(pullRequests, and(eq(pullRequests.repository, syncs.repository), eq(pullRequests.number, number), isFoundBy))
+          .where(eq(syncs.repository, repository))
+          .orderBy(asc(syncs.id))
+          .limit(1),
+      )
+      return row ?? null
     },
 
     claimDelivery: ({ now, leaseEnd }) =>

@@ -5748,6 +5748,197 @@ Response:
 
 </details>
 
+### GET /api/runtime/tasks/:taskId
+
+One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words. Operation `getTask`. Only for an Admin. Errors: `forbidden`, `not_found`.
+
+More examples in the OpenAPI document: `paused`, `failed`, `running`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "task": {
+    "waitsFor": "retry_scheduled",
+    "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+    "failure": {
+      "code": "unavailable",
+      "message": "The model provider is not reachable",
+      "retryable": true
+    },
+    "retry": {
+      "operation": "retryPullRequest",
+      "params": {
+        "owner": "acme",
+        "name": "mobile",
+        "number": 29
+      }
+    },
+    "document": null,
+    "pullRequest": {
+      "repository": "acme/mobile",
+      "number": 29
+    },
+    "ticketId": null,
+    "beliefs": [],
+    "id": "pull-request/acme/mobile/29",
+    "kind": "pull_request",
+    "state": "pending",
+    "title": "Raise the upload limit",
+    "createdAt": "2026-12-20T09:08:00.000Z",
+    "finishedAt": null,
+    "attempts": 1
+  },
+  "origins": [
+    "pull_request_merged"
+  ],
+  "causes": [],
+  "attempts": {
+    "items": [
+      {
+        "number": 1,
+        "runId": "run-pull-request/acme/mobile/29-1",
+        "startedAt": "2026-12-20T09:08:00.000Z",
+        "endedAt": "2026-12-20T09:17:00.000Z",
+        "durationMs": 540000,
+        "outcome": "failed",
+        "failure": {
+          "code": "unavailable",
+          "retryable": true
+        }
+      }
+    ],
+    "total": 1
+  },
+  "recovery": [
+    {
+      "code": "wait",
+      "by": "nobody",
+      "operation": null,
+      "params": null
+    },
+    {
+      "code": "retry_pull_requests",
+      "by": "admin",
+      "operation": "retryPullRequest",
+      "params": {
+        "owner": "acme",
+        "name": "mobile",
+        "number": 29
+      }
+    }
+  ],
+  "foundBy": {
+    "id": 12,
+    "repository": "acme/mobile",
+    "kind": "sync",
+    "startedAt": "2026-12-20T09:10:00.000Z"
+  },
+  "links": []
+}
+```
+
+</details>
+
+### GET /api/runtime/diagnostics
+
+How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service. Operation `getRuntimeDiagnostics`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `paused`, `behind`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "observedAt": "2026-12-20T09:16:00.000Z",
+  "index": {
+    "lastCommit": 3,
+    "projections": [
+      {
+        "projection": "memory.hybrid",
+        "status": "ready",
+        "indexedTo": 3,
+        "behind": 0
+      },
+      {
+        "projection": "memory.cluster",
+        "status": "ready",
+        "indexedTo": 2,
+        "behind": 1
+      }
+    ]
+  },
+  "schedule": [
+    {
+      "kind": "projection",
+      "everySeconds": 1,
+      "lastAt": "2026-12-20T09:16:00.000Z",
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "collection",
+      "everySeconds": 300,
+      "lastAt": "2026-12-20T09:12:00.000Z",
+      "nextAt": "2026-12-20T09:17:00.000Z",
+      "heldBy": null
+    },
+    {
+      "kind": "investigation",
+      "everySeconds": 1,
+      "lastAt": "2026-12-20T09:14:00.000Z",
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "exploration",
+      "everySeconds": 21600,
+      "lastAt": "2026-12-20T09:12:00.000Z",
+      "nextAt": "2026-12-20T15:12:00.000Z",
+      "heldBy": null
+    },
+    {
+      "kind": "guidance",
+      "everySeconds": 60,
+      "lastAt": null,
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "sample",
+      "everySeconds": 21600,
+      "lastAt": null,
+      "nextAt": "2026-12-20T12:00:00.000Z",
+      "heldBy": null
+    }
+  ],
+  "allowance": {
+    "from": "2026-12-20T09:00:00.000Z",
+    "until": "2026-12-20T10:00:00.000Z",
+    "beliefs": {
+      "limit": 200,
+      "started": 4,
+      "left": 196
+    },
+    "inferred": {
+      "limit": 80,
+      "started": 0,
+      "left": 80
+    }
+  },
+  "retries": {
+    "attempts": 3,
+    "firstDelaySeconds": 60
+  }
+}
+```
+
+</details>
+
 ### POST /api/runtime/paid-calls/pause
 
 Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason. Operation `pausePaidCalls`. Only for an Admin. Errors: `forbidden`.
@@ -11240,6 +11431,199 @@ Response:
     "isSet": true,
     "isReadable": true
   }
+}
+```
+
+</details>
+
+### GET /api/settings/github/connection
+
+Asks GitHub now whose token is stored and what it reaches. A refusal is an answer, in `reason`. Operation `getGitHubConnection`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `noCredential`, `refused`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "credential": {
+    "isSet": true,
+    "isReadable": true
+  },
+  "account": {
+    "login": "acme-reader",
+    "kind": "user",
+    "url": "https://github.com/acme-reader"
+  },
+  "reach": "public_and_private"
+}
+```
+
+</details>
+
+### GET /api/settings/github/repositories
+
+Asks GitHub now for the repositories of the stored token, page by page, and says which ones were added already. If they cannot be listed, `reason` says why. It adds nothing. Operation `discoverRepositories`. Only for an Admin. Errors: `forbidden`.
+
+Query: `page` = 1, `limit` = 50.
+
+More examples in the OpenAPI document: `publicOnly`, `noCredential`, `insufficientPermission`, `rateLimited`, `noAnswer`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "reach": "public_and_private",
+  "items": [
+    {
+      "repository": "acme/design",
+      "url": "https://github.com/acme/design",
+      "defaultBranch": "main",
+      "visibility": "public",
+      "isArchivedOnGitHub": false,
+      "subscription": null
+    },
+    {
+      "repository": "acme/gateway",
+      "url": "https://github.com/acme/gateway",
+      "defaultBranch": "main",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": {
+        "enabled": true,
+        "archivedAt": null
+      }
+    },
+    {
+      "repository": "acme/legacy",
+      "url": "https://github.com/acme/legacy",
+      "defaultBranch": "main",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": {
+        "enabled": false,
+        "archivedAt": "2026-12-20T09:20:00.000Z"
+      }
+    },
+    {
+      "repository": "acme/reports",
+      "url": "https://github.com/acme/reports",
+      "defaultBranch": "master",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": null
+    }
+  ],
+  "page": 1,
+  "limit": 50,
+  "hasNext": false
+}
+```
+
+</details>
+
+### GET /api/settings/github/repositories/:owner/:name
+
+Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here. Operation `inspectRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+
+More examples in the OpenAPI document: `otherBranch`, `notFound`, `conflict: archived`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "repository": "acme/gateway",
+  "collectedBranch": "main",
+  "remote": {
+    "defaultBranch": "main",
+    "visibility": "private",
+    "isArchivedOnGitHub": false
+  },
+  "collectsDefaultBranch": true
+}
+```
+
+</details>
+
+### GET /api/integrations/github/repositories/:owner/:name/syncs
+
+The last readings of the listing of one repository, the last first, with what each found or why it failed. At most 100 of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says `getRepository`. Operation `listRepositorySyncs`. Errors: `not_found`.
+
+Query: `limit` = 50, `offset` = 0.
+
+More examples in the OpenAPI document: `never`, `backfilling`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": 13,
+      "kind": "sync",
+      "outcome": "completed",
+      "startedAt": "2026-12-20T09:28:00.000Z",
+      "endedAt": "2026-12-20T09:28:00.000Z",
+      "durationMs": 0,
+      "found": 0,
+      "failure": null,
+      "pullRequests": []
+    },
+    {
+      "id": 12,
+      "kind": "sync",
+      "outcome": "completed",
+      "startedAt": "2026-12-20T09:10:00.000Z",
+      "endedAt": "2026-12-20T09:10:00.000Z",
+      "durationMs": 0,
+      "found": 1,
+      "failure": null,
+      "pullRequests": [
+        {
+          "number": 412,
+          "taskId": "pull-request/acme/gateway/412"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "kind": "sync",
+      "outcome": "failed",
+      "startedAt": "2026-12-20T09:05:00.000Z",
+      "endedAt": "2026-12-20T09:05:00.000Z",
+      "durationMs": 0,
+      "found": 0,
+      "failure": {
+        "code": "unavailable",
+        "message": "GitHub could not be reached or did not answer in time",
+        "retryable": true
+      },
+      "pullRequests": []
+    }
+  ],
+  "total": 3,
+  "limit": 50,
+  "offset": 0
 }
 ```
 

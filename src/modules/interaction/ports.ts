@@ -72,7 +72,8 @@ export const HandoffState = { Pending: "pending", Running: "running", Succeeded:
 export type HandoffState = ValueOf<typeof HandoffState>
 // The handoff of one resolution, for a list of work. One whose process died is pending once its lease is over.
 export type HandoffRecord = Processing & { ticketId: Id; question: string; resolvedAt: Timestamp; state: HandoffState }
-export type HandoffQuery = { state?: HandoffState; limit: number; now: Date }
+// `ticketId` asks for the one of this Ticket.
+export type HandoffQuery = { state?: HandoffState; ticketId?: Id; limit: number; now: Date }
 
 export type StoredFinding = Finding & { discussion: DiscussionTurn[]; processing: Processing | null }
 

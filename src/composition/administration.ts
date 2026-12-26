@@ -1,5 +1,6 @@
 import { ActorKind } from "../../contracts"
 import { audited, createAuditHandlers, groupRules, intakeRules, signInRules } from "../application/audit"
+import { createGitHubDiagnosticsHandlers } from "../application/github-diagnostics"
 import { createGitHubSettingsHandlers, gitHubTokenState } from "../application/github-settings"
 import { createIntakeService } from "../application/intake"
 import { createMemberHandlers } from "../application/members"
@@ -42,5 +43,7 @@ export function createAdministration({ clock, log, directory, settingsService, g
     // Repositories and documents (#87), and the credential of GitHub (#97).
     ...audited(audit, intake, intakeRules(sources)),
     ...createGitHubSettingsHandlers({ credential: gitHubCredential, sources, now, log }),
+    // What GitHub says now, and how the last readings of each repository went (#122).
+    ...createGitHubDiagnosticsHandlers({ sources, tokenState: () => gitHubTokenState(gitHubCredential), now }),
   }
 }

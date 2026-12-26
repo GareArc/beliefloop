@@ -11471,6 +11471,670 @@
         }
       }
     },
+    "/api/runtime/tasks/{taskId}": {
+      "get": {
+        "operationId": "getTask",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "taskId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true,
+            "example": "pull-request/acme/mobile/29"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeTaskDetail"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "task": {
+                        "waitsFor": "retry_scheduled",
+                        "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+                        "failure": {
+                          "code": "unavailable",
+                          "message": "The model provider is not reachable",
+                          "retryable": true
+                        },
+                        "retry": {
+                          "operation": "retryPullRequest",
+                          "params": {
+                            "owner": "acme",
+                            "name": "mobile",
+                            "number": 29
+                          }
+                        },
+                        "document": null,
+                        "pullRequest": {
+                          "repository": "acme/mobile",
+                          "number": 29
+                        },
+                        "ticketId": null,
+                        "beliefs": [],
+                        "id": "pull-request/acme/mobile/29",
+                        "kind": "pull_request",
+                        "state": "pending",
+                        "title": "Raise the upload limit",
+                        "createdAt": "2026-12-20T09:08:00.000Z",
+                        "finishedAt": null,
+                        "attempts": 1
+                      },
+                      "origins": [
+                        "pull_request_merged"
+                      ],
+                      "causes": [],
+                      "attempts": {
+                        "items": [
+                          {
+                            "number": 1,
+                            "runId": "run-pull-request/acme/mobile/29-1",
+                            "startedAt": "2026-12-20T09:08:00.000Z",
+                            "endedAt": "2026-12-20T09:17:00.000Z",
+                            "durationMs": 540000,
+                            "outcome": "failed",
+                            "failure": {
+                              "code": "unavailable",
+                              "retryable": true
+                            }
+                          }
+                        ],
+                        "total": 1
+                      },
+                      "recovery": [
+                        {
+                          "code": "wait",
+                          "by": "nobody",
+                          "operation": null,
+                          "params": null
+                        },
+                        {
+                          "code": "retry_pull_requests",
+                          "by": "admin",
+                          "operation": "retryPullRequest",
+                          "params": {
+                            "owner": "acme",
+                            "name": "mobile",
+                            "number": 29
+                          }
+                        }
+                      ],
+                      "foundBy": {
+                        "id": 12,
+                        "repository": "acme/mobile",
+                        "kind": "sync",
+                        "startedAt": "2026-12-20T09:10:00.000Z"
+                      },
+                      "links": []
+                    }
+                  },
+                  "paused": {
+                    "summary": "The same task during a pause. Its attempts and its failure stay as they are",
+                    "value": {
+                      "task": {
+                        "waitsFor": "paused",
+                        "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+                        "failure": {
+                          "code": "unavailable",
+                          "message": "The model provider is not reachable",
+                          "retryable": true
+                        },
+                        "retry": {
+                          "operation": "retryPullRequest",
+                          "params": {
+                            "owner": "acme",
+                            "name": "mobile",
+                            "number": 29
+                          }
+                        },
+                        "document": null,
+                        "pullRequest": {
+                          "repository": "acme/mobile",
+                          "number": 29
+                        },
+                        "ticketId": null,
+                        "beliefs": [],
+                        "id": "pull-request/acme/mobile/29",
+                        "kind": "pull_request",
+                        "state": "pending",
+                        "title": "Raise the upload limit",
+                        "createdAt": "2026-12-20T09:08:00.000Z",
+                        "finishedAt": null,
+                        "attempts": 1
+                      },
+                      "origins": [
+                        "pull_request_merged"
+                      ],
+                      "causes": [],
+                      "attempts": {
+                        "items": [
+                          {
+                            "number": 1,
+                            "runId": "run-pull-request/acme/mobile/29-1",
+                            "startedAt": "2026-12-20T09:08:00.000Z",
+                            "endedAt": "2026-12-20T09:17:00.000Z",
+                            "durationMs": 540000,
+                            "outcome": "failed",
+                            "failure": {
+                              "code": "unavailable",
+                              "retryable": true
+                            }
+                          }
+                        ],
+                        "total": 1
+                      },
+                      "recovery": [
+                        {
+                          "code": "resume_paid_calls",
+                          "by": "admin",
+                          "operation": "resumePaidCalls",
+                          "params": null
+                        },
+                        {
+                          "code": "retry_pull_requests",
+                          "by": "admin",
+                          "operation": "retryPullRequest",
+                          "params": {
+                            "owner": "acme",
+                            "name": "mobile",
+                            "number": 29
+                          }
+                        }
+                      ],
+                      "foundBy": {
+                        "id": 12,
+                        "repository": "acme/mobile",
+                        "kind": "sync",
+                        "startedAt": "2026-12-20T09:10:00.000Z"
+                      },
+                      "links": []
+                    }
+                  },
+                  "failed": {
+                    "summary": "A document that nothing but a person tries again",
+                    "value": {
+                      "task": {
+                        "waitsFor": null,
+                        "nextAttemptAt": null,
+                        "failure": {
+                          "code": "malformed_output",
+                          "message": "The model gave no answer that could be used",
+                          "retryable": false
+                        },
+                        "retry": {
+                          "operation": "retryDocumentVersion",
+                          "params": {
+                            "document": "faq.txt",
+                            "version": 1
+                          }
+                        },
+                        "document": {
+                          "name": "faq.txt",
+                          "version": 1
+                        },
+                        "pullRequest": null,
+                        "ticketId": null,
+                        "beliefs": [],
+                        "id": "document/faq.txt/1",
+                        "kind": "document",
+                        "state": "failed",
+                        "title": "faq.txt, version 1",
+                        "createdAt": "2026-12-20T09:12:00.000Z",
+                        "finishedAt": "2026-12-20T09:13:00.000Z",
+                        "attempts": 1
+                      },
+                      "origins": [
+                        "document_added"
+                      ],
+                      "causes": [],
+                      "attempts": {
+                        "items": [
+                          {
+                            "number": 1,
+                            "runId": "run-document/faq.txt/1-1",
+                            "startedAt": "2026-12-20T09:12:00.000Z",
+                            "endedAt": "2026-12-20T09:13:00.000Z",
+                            "durationMs": 60000,
+                            "outcome": "failed",
+                            "failure": {
+                              "code": "malformed_output",
+                              "retryable": false
+                            }
+                          }
+                        ],
+                        "total": 1
+                      },
+                      "recovery": [
+                        {
+                          "code": "retry_documents",
+                          "by": "admin",
+                          "operation": "retryDocumentVersion",
+                          "params": {
+                            "document": "faq.txt",
+                            "version": 1
+                          }
+                        }
+                      ],
+                      "foundBy": null,
+                      "links": [
+                        {
+                          "key": "document:faq.txt",
+                          "ref": {
+                            "kind": "document",
+                            "document": "faq.txt"
+                          },
+                          "displayId": null,
+                          "title": "faq.txt",
+                          "destination": {
+                            "operation": "getDocument",
+                            "params": {
+                              "document": "faq.txt"
+                            },
+                            "query": {}
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "running": {
+                    "summary": "An investigation that runs",
+                    "value": {
+                      "task": {
+                        "waitsFor": null,
+                        "nextAttemptAt": null,
+                        "failure": null,
+                        "retry": null,
+                        "document": null,
+                        "pullRequest": null,
+                        "ticketId": null,
+                        "beliefs": [
+                          {
+                            "belief_id": "belief-mobile",
+                            "revision": 1
+                          }
+                        ],
+                        "id": "challenge-3-1",
+                        "kind": "investigation",
+                        "state": "running",
+                        "title": "The mobile gateway accepts request bodies of up to 50 MB.",
+                        "createdAt": "2026-12-20T09:13:00.000Z",
+                        "finishedAt": null,
+                        "attempts": 1
+                      },
+                      "origins": [
+                        "new_evidence"
+                      ],
+                      "causes": [
+                        "pull-acme-gateway-412"
+                      ],
+                      "attempts": {
+                        "items": [
+                          {
+                            "number": 1,
+                            "runId": "run-challenge-3-1-1",
+                            "startedAt": "2026-12-20T09:13:00.000Z",
+                            "endedAt": null,
+                            "durationMs": null,
+                            "outcome": "running",
+                            "failure": null
+                          }
+                        ],
+                        "total": 1
+                      },
+                      "recovery": [],
+                      "foundBy": null,
+                      "links": [
+                        {
+                          "key": "belief:belief-mobile@1",
+                          "ref": {
+                            "kind": "belief",
+                            "belief": {
+                              "belief_id": "belief-mobile",
+                              "revision": 1
+                            }
+                          },
+                          "displayId": "B-G42GP",
+                          "title": "The mobile gateway accepts request bodies of up to 50 MB.",
+                          "destination": {
+                            "operation": "getBelief",
+                            "params": {
+                              "beliefKey": "belief-mobile@1"
+                            },
+                            "query": {}
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime/diagnostics": {
+      "get": {
+        "operationId": "getRuntimeDiagnostics",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeDiagnostics"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "observedAt": "2026-12-20T09:16:00.000Z",
+                      "index": {
+                        "lastCommit": 3,
+                        "projections": [
+                          {
+                            "projection": "memory.hybrid",
+                            "status": "ready",
+                            "indexedTo": 3,
+                            "behind": 0
+                          },
+                          {
+                            "projection": "memory.cluster",
+                            "status": "ready",
+                            "indexedTo": 2,
+                            "behind": 1
+                          }
+                        ]
+                      },
+                      "schedule": [
+                        {
+                          "kind": "projection",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:16:00.000Z",
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "collection",
+                          "everySeconds": 300,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": "2026-12-20T09:17:00.000Z",
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "investigation",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:14:00.000Z",
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "exploration",
+                          "everySeconds": 21600,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": "2026-12-20T15:12:00.000Z",
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "guidance",
+                          "everySeconds": 60,
+                          "lastAt": null,
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "sample",
+                          "everySeconds": 21600,
+                          "lastAt": null,
+                          "nextAt": "2026-12-20T12:00:00.000Z",
+                          "heldBy": null
+                        }
+                      ],
+                      "allowance": {
+                        "from": "2026-12-20T09:00:00.000Z",
+                        "until": "2026-12-20T10:00:00.000Z",
+                        "beliefs": {
+                          "limit": 200,
+                          "started": 4,
+                          "left": 196
+                        },
+                        "inferred": {
+                          "limit": 80,
+                          "started": 0,
+                          "left": 80
+                        }
+                      },
+                      "retries": {
+                        "attempts": 3,
+                        "firstDelaySeconds": 60
+                      }
+                    }
+                  },
+                  "paused": {
+                    "summary": "A pause holds up everything that needs a paid call",
+                    "value": {
+                      "observedAt": "2026-12-20T09:16:00.000Z",
+                      "index": {
+                        "lastCommit": 3,
+                        "projections": [
+                          {
+                            "projection": "memory.hybrid",
+                            "status": "ready",
+                            "indexedTo": 3,
+                            "behind": 0
+                          },
+                          {
+                            "projection": "memory.cluster",
+                            "status": "ready",
+                            "indexedTo": 2,
+                            "behind": 1
+                          }
+                        ]
+                      },
+                      "schedule": [
+                        {
+                          "kind": "projection",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:16:00.000Z",
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "collection",
+                          "everySeconds": 300,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": "2026-12-20T09:17:00.000Z",
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "investigation",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:14:00.000Z",
+                          "nextAt": null,
+                          "heldBy": "paused"
+                        },
+                        {
+                          "kind": "exploration",
+                          "everySeconds": 21600,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": null,
+                          "heldBy": "paused"
+                        },
+                        {
+                          "kind": "guidance",
+                          "everySeconds": 60,
+                          "lastAt": null,
+                          "nextAt": null,
+                          "heldBy": "paused"
+                        },
+                        {
+                          "kind": "sample",
+                          "everySeconds": 21600,
+                          "lastAt": null,
+                          "nextAt": null,
+                          "heldBy": "paused"
+                        }
+                      ],
+                      "allowance": {
+                        "from": "2026-12-20T09:00:00.000Z",
+                        "until": "2026-12-20T10:00:00.000Z",
+                        "beliefs": {
+                          "limit": 200,
+                          "started": 4,
+                          "left": 196
+                        },
+                        "inferred": {
+                          "limit": 80,
+                          "started": 0,
+                          "left": 80
+                        }
+                      },
+                      "retries": {
+                        "attempts": 3,
+                        "firstDelaySeconds": 60
+                      }
+                    }
+                  },
+                  "behind": {
+                    "summary": "The search index is out of reach",
+                    "value": {
+                      "observedAt": "2026-12-20T09:16:00.000Z",
+                      "index": {
+                        "lastCommit": 3,
+                        "projections": [
+                          {
+                            "projection": "memory.hybrid",
+                            "status": "not_ready",
+                            "indexedTo": 0,
+                            "behind": 3
+                          }
+                        ]
+                      },
+                      "schedule": [
+                        {
+                          "kind": "projection",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:16:00.000Z",
+                          "nextAt": null,
+                          "heldBy": "unreachable"
+                        },
+                        {
+                          "kind": "collection",
+                          "everySeconds": 300,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": "2026-12-20T09:17:00.000Z",
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "investigation",
+                          "everySeconds": 1,
+                          "lastAt": "2026-12-20T09:14:00.000Z",
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "exploration",
+                          "everySeconds": 21600,
+                          "lastAt": "2026-12-20T09:12:00.000Z",
+                          "nextAt": "2026-12-20T15:12:00.000Z",
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "guidance",
+                          "everySeconds": 60,
+                          "lastAt": null,
+                          "nextAt": null,
+                          "heldBy": null
+                        },
+                        {
+                          "kind": "sample",
+                          "everySeconds": 21600,
+                          "lastAt": null,
+                          "nextAt": "2026-12-20T12:00:00.000Z",
+                          "heldBy": null
+                        }
+                      ],
+                      "allowance": {
+                        "from": "2026-12-20T09:00:00.000Z",
+                        "until": "2026-12-20T10:00:00.000Z",
+                        "beliefs": {
+                          "limit": 200,
+                          "started": 4,
+                          "left": 196
+                        },
+                        "inferred": {
+                          "limit": 80,
+                          "started": 0,
+                          "left": 80
+                        }
+                      },
+                      "retries": {
+                        "attempts": 3,
+                        "firstDelaySeconds": 60
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/runtime/paid-calls/pause": {
       "post": {
         "operationId": "pausePaidCalls",
@@ -28605,6 +29269,638 @@
           }
         }
       }
+    },
+    "/api/settings/github/connection": {
+      "get": {
+        "operationId": "getGitHubConnection",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Asks GitHub now whose token is stored and what it reaches. A refusal is an answer, in `reason`",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubConnection"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "available",
+                      "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+                      "retryAt": null,
+                      "credential": {
+                        "isSet": true,
+                        "isReadable": true
+                      },
+                      "account": {
+                        "login": "acme-reader",
+                        "kind": "user",
+                        "url": "https://github.com/acme-reader"
+                      },
+                      "reach": "public_and_private"
+                    }
+                  },
+                  "noCredential": {
+                    "summary": "No token is stored. Public repositories still work",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "credential_missing",
+                      "meaning": "No token is stored, so there is no account whose repositories could be listed. A public repository can be added by its name.",
+                      "retryAt": null,
+                      "credential": {
+                        "isSet": false,
+                        "isReadable": true
+                      },
+                      "account": null,
+                      "reach": null
+                    }
+                  },
+                  "refused": {
+                    "summary": "GitHub does not accept the token",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "credential_refused",
+                      "meaning": "GitHub does not accept the token. It can be wrong, revoked or over. Replace it.",
+                      "retryAt": null,
+                      "credential": {
+                        "isSet": true,
+                        "isReadable": true
+                      },
+                      "account": null,
+                      "reach": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/github/repositories": {
+      "get": {
+        "operationId": "discoverRepositories",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Asks GitHub now for the repositories of the stored token, page by page, and says which ones were added already. If they cannot be listed, `reason` says why. It adds nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisibleRepositories"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "available",
+                      "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+                      "retryAt": null,
+                      "reach": "public_and_private",
+                      "items": [
+                        {
+                          "repository": "acme/design",
+                          "url": "https://github.com/acme/design",
+                          "defaultBranch": "main",
+                          "visibility": "public",
+                          "isArchivedOnGitHub": false,
+                          "subscription": null
+                        },
+                        {
+                          "repository": "acme/gateway",
+                          "url": "https://github.com/acme/gateway",
+                          "defaultBranch": "main",
+                          "visibility": "private",
+                          "isArchivedOnGitHub": false,
+                          "subscription": {
+                            "enabled": true,
+                            "archivedAt": null
+                          }
+                        },
+                        {
+                          "repository": "acme/legacy",
+                          "url": "https://github.com/acme/legacy",
+                          "defaultBranch": "main",
+                          "visibility": "private",
+                          "isArchivedOnGitHub": false,
+                          "subscription": {
+                            "enabled": false,
+                            "archivedAt": "2026-12-20T09:20:00.000Z"
+                          }
+                        },
+                        {
+                          "repository": "acme/reports",
+                          "url": "https://github.com/acme/reports",
+                          "defaultBranch": "master",
+                          "visibility": "private",
+                          "isArchivedOnGitHub": false,
+                          "subscription": null
+                        }
+                      ],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  },
+                  "publicOnly": {
+                    "summary": "A classic token without the scope for private repositories",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "available",
+                      "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+                      "retryAt": null,
+                      "reach": "public_only",
+                      "items": [
+                        {
+                          "repository": "acme/design",
+                          "url": "https://github.com/acme/design",
+                          "defaultBranch": "main",
+                          "visibility": "public",
+                          "isArchivedOnGitHub": false,
+                          "subscription": null
+                        }
+                      ],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  },
+                  "noCredential": {
+                    "summary": "No token is stored",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "credential_missing",
+                      "meaning": "No token is stored, so there is no account whose repositories could be listed. A public repository can be added by its name.",
+                      "retryAt": null,
+                      "reach": null,
+                      "items": [],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  },
+                  "insufficientPermission": {
+                    "summary": "The token may not list repositories",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "insufficient_permission",
+                      "meaning": "GitHub knows the token and does not allow it this. Check its permissions. A repository can still be added by its name.",
+                      "retryAt": null,
+                      "reach": null,
+                      "items": [],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  },
+                  "rateLimited": {
+                    "summary": "GitHub limits the rate until a time",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "rate_limited",
+                      "meaning": "The rate limit of GitHub is used up until the given time.",
+                      "retryAt": "2026-12-20T09:50:00.000Z",
+                      "reach": null,
+                      "items": [],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  },
+                  "noAnswer": {
+                    "summary": "GitHub was not reached",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "no_answer",
+                      "meaning": "GitHub gave no usable answer in time. Try again later.",
+                      "retryAt": null,
+                      "reach": null,
+                      "items": [],
+                      "page": 1,
+                      "limit": 50,
+                      "hasNext": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/github/repositories/{owner}/{name}": {
+      "get": {
+        "operationId": "inspectRepository",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true,
+            "example": "acme"
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true,
+            "example": "gateway"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryInspection"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "available",
+                      "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+                      "retryAt": null,
+                      "repository": "acme/gateway",
+                      "collectedBranch": "main",
+                      "remote": {
+                        "defaultBranch": "main",
+                        "visibility": "private",
+                        "isArchivedOnGitHub": false
+                      },
+                      "collectsDefaultBranch": true
+                    }
+                  },
+                  "otherBranch": {
+                    "summary": "Nothing is collected, because the work is merged into another branch",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "available",
+                      "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+                      "retryAt": null,
+                      "repository": "acme/gateway",
+                      "collectedBranch": "main",
+                      "remote": {
+                        "defaultBranch": "master",
+                        "visibility": "private",
+                        "isArchivedOnGitHub": false
+                      },
+                      "collectsDefaultBranch": false
+                    }
+                  },
+                  "notFound": {
+                    "summary": "The repository is gone, or the token may not see it",
+                    "value": {
+                      "askedAt": "2026-12-20T09:41:00.000Z",
+                      "reason": "not_found",
+                      "meaning": "GitHub does not know this repository, or the token may not see it.",
+                      "retryAt": null,
+                      "repository": "acme/gateway",
+                      "collectedBranch": "main",
+                      "remote": null,
+                      "collectsDefaultBranch": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This repository is archived. Restore it first.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/integrations/github/repositories/{owner}/{name}/syncs": {
+      "get": {
+        "operationId": "listRepositorySyncs",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "The last readings of the listing of one repository, the last first, with what each found or why it failed. At most 100 of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says `getRepository`",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true,
+            "example": "acme"
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true,
+            "example": "gateway"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SyncAttempt"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": 13,
+                          "kind": "sync",
+                          "outcome": "completed",
+                          "startedAt": "2026-12-20T09:28:00.000Z",
+                          "endedAt": "2026-12-20T09:28:00.000Z",
+                          "durationMs": 0,
+                          "found": 0,
+                          "failure": null,
+                          "pullRequests": []
+                        },
+                        {
+                          "id": 12,
+                          "kind": "sync",
+                          "outcome": "completed",
+                          "startedAt": "2026-12-20T09:10:00.000Z",
+                          "endedAt": "2026-12-20T09:10:00.000Z",
+                          "durationMs": 0,
+                          "found": 1,
+                          "failure": null,
+                          "pullRequests": [
+                            {
+                              "number": 412,
+                              "taskId": "pull-request/acme/gateway/412"
+                            }
+                          ]
+                        },
+                        {
+                          "id": 11,
+                          "kind": "sync",
+                          "outcome": "failed",
+                          "startedAt": "2026-12-20T09:05:00.000Z",
+                          "endedAt": "2026-12-20T09:05:00.000Z",
+                          "durationMs": 0,
+                          "found": 0,
+                          "failure": {
+                            "code": "unavailable",
+                            "message": "GitHub could not be reached or did not answer in time",
+                            "retryable": true
+                          },
+                          "pullRequests": []
+                        }
+                      ],
+                      "total": 3,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  },
+                  "never": {
+                    "summary": "It was not read yet",
+                    "value": {
+                      "items": [],
+                      "total": 0,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  },
+                  "backfilling": {
+                    "summary": "A backfill runs after the sync before it. An earlier one was cut off",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 24,
+                          "kind": "backfill",
+                          "outcome": "running",
+                          "startedAt": "2026-12-20T09:27:00.000Z",
+                          "endedAt": null,
+                          "durationMs": null,
+                          "found": 3,
+                          "failure": null,
+                          "pullRequests": []
+                        },
+                        {
+                          "id": 23,
+                          "kind": "sync",
+                          "outcome": "completed",
+                          "startedAt": "2026-12-20T09:27:00.000Z",
+                          "endedAt": "2026-12-20T09:27:00.000Z",
+                          "durationMs": 0,
+                          "found": 0,
+                          "failure": null,
+                          "pullRequests": []
+                        },
+                        {
+                          "id": 22,
+                          "kind": "backfill",
+                          "outcome": "interrupted",
+                          "startedAt": "2026-12-20T09:20:00.000Z",
+                          "endedAt": "2026-12-20T09:21:00.000Z",
+                          "durationMs": 60000,
+                          "found": 2,
+                          "failure": null,
+                          "pullRequests": []
+                        }
+                      ],
+                      "total": 3,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -36455,6 +37751,1026 @@
         ],
         "additionalProperties": false
       },
+      "RuntimeTaskDetail": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "description": "The same record as in the list",
+            "$ref": "#/components/schemas/RuntimeTask"
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "document_added",
+                "pull_request_merged",
+                "ticket_resolved",
+                "new_evidence",
+                "new_inference",
+                "exploration",
+                "guidance_changed",
+                "sample",
+                "premise_withdrawn"
+              ]
+            },
+            "description": "Why it exists. An investigation can take Beliefs of several origins together. Empty if it is not recorded"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The operations whose Beliefs an investigation looks at, as in `getJudgment`. Empty for every other kind"
+          },
+          "attempts": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskAttempt"
+                },
+                "description": "The last ones, in the order in which they started"
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "items",
+              "total"
+            ],
+            "additionalProperties": false,
+            "description": "The attempts that asked, or were about to ask, a model. One that ended before, such as a pull request that GitHub did not give, shows only in `task.failure`"
+          },
+          "recovery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRecovery"
+            },
+            "description": "What lets it go on, the first thing first. `wait` means that it goes on by itself. Empty if it runs, if it is done, or if nothing can bring it back: an investigation or a check that failed has used up its limit of model calls"
+          },
+          "foundBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading of the repository that found the pull request. Null for every other kind, and if that reading is no longer kept"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntityLink"
+            },
+            "description": "The public records that it reads and that came of it: the document, the capture, Beliefs, the judgment and its published Tickets"
+          }
+        },
+        "required": [
+          "task",
+          "origins",
+          "causes",
+          "attempts",
+          "recovery",
+          "foundBy",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "TaskAttempt": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Counts every recorded attempt from the first one on, also those that `task.attempts` leaves out"
+          },
+          "runId": {
+            "description": "The run in the public trace",
+            "$ref": "#/components/schemas/Id"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it runs, and if no end was recorded"
+          },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "unfinished"
+            ],
+            "description": "`cancelled`: a stop of the server or a pause of paid calls ended it, and the task goes on. `unfinished`: no end was recorded, because its process died"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "already_decided",
+                      "unavailable",
+                      "timeout",
+                      "malformed_output",
+                      "truncated_output",
+                      "refused",
+                      "cancelled",
+                      "budget_exhausted",
+                      "unsupported_capability",
+                      "misconfigured",
+                      "paused",
+                      "invalid_input",
+                      "forbidden"
+                    ]
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "code",
+                  "retryable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The normalized code. Never what a provider answered"
+          }
+        },
+        "required": [
+          "number",
+          "runId",
+          "startedAt",
+          "endedAt",
+          "durationMs",
+          "outcome",
+          "failure"
+        ],
+        "additionalProperties": false
+      },
+      "TaskRecovery": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "set_model_key",
+              "correct_model_configuration",
+              "store_model_key",
+              "change_model_settings",
+              "turn_on_background_work",
+              "restore_memory_database",
+              "set_github_token",
+              "add_document",
+              "mark_guidance",
+              "add_repository",
+              "enable_repository",
+              "check_repository",
+              "collect_earlier_pull_requests",
+              "retry_documents",
+              "retry_pull_requests",
+              "retry_conclusions",
+              "resume_paid_calls",
+              "switch_on_investigation",
+              "wait",
+              "restore_repository",
+              "switch_on_maintenance"
+            ],
+            "description": "The codes of `NextAction`. `restore_repository`: its repository is archived. `switch_on_maintenance`: checks are switched off in the settings, and `triggerWork` starts them once"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "admin",
+              "member",
+              "nobody"
+            ]
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "addDocument",
+                  "setDocument",
+                  "retryDocumentVersion",
+                  "addRepository",
+                  "setRepository",
+                  "checkRepository",
+                  "backfillRepository",
+                  "retryPullRequest",
+                  "retryResolution",
+                  "resumePaidCalls",
+                  "updateRuntimeSettings",
+                  "updateGitHubSettings",
+                  "setModelCredential",
+                  "updateModelSettings",
+                  "restoreRepository"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The operation that does it. Null if none does"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Text"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its path parameters. Null if it has none"
+          }
+        },
+        "required": [
+          "code",
+          "by",
+          "operation",
+          "params"
+        ],
+        "additionalProperties": false
+      },
+      "SyncReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "repository": {
+            "description": "<owner>/<name> in small letters, as this server keeps it",
+            "$ref": "#/components/schemas/Text"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sync",
+              "backfill"
+            ]
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "repository",
+          "kind",
+          "startedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EntityLink": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/EntityKey"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "displayId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short label for people. Null for a document, a Topic and a member, whose title says enough"
+          },
+          "title": {
+            "description": "The recorded words that name it: a question, a claim, a location or a name",
+            "$ref": "#/components/schemas/Text"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          }
+        },
+        "required": [
+          "key",
+          "ref",
+          "displayId",
+          "title",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "EntityRef": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "ticket"
+              },
+              "ticketId": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "kind",
+              "ticketId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "belief"
+              },
+              "belief": {
+                "$ref": "#/components/schemas/BeliefRef"
+              }
+            },
+            "required": [
+              "kind",
+              "belief"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "source"
+              },
+              "source": {
+                "$ref": "#/components/schemas/SourceRef"
+              }
+            },
+            "required": [
+              "kind",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "document"
+              },
+              "document": {
+                "$ref": "#/components/schemas/Text"
+              }
+            },
+            "required": [
+              "kind",
+              "document"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "judgment"
+              },
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "kind",
+              "operationId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "topic"
+              },
+              "topicId": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "kind",
+              "topicId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "member"
+              },
+              "memberId": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "kind",
+              "memberId"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "One record by its stable reference. A Belief is an exact revision",
+        "type": "object"
+      },
+      "Destination": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getTicket"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "ticketId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getBelief"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "beliefKey": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                },
+                "required": [
+                  "beliefKey"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getSource"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "sourceId"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getSourceFragment"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "sourceId"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {
+                  "locator": {
+                    "$ref": "#/components/schemas/SourceLocator"
+                  }
+                },
+                "required": [
+                  "locator"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getDocument"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "document": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                },
+                "required": [
+                  "document"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getJudgment"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "operationId"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "getTopic"
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "topicId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "topicId"
+                ],
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "const": "listMembers"
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              },
+              "query": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "params",
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference",
+        "type": "object"
+      },
+      "RuntimeDiagnostics": {
+        "type": "object",
+        "properties": {
+          "observedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "index": {
+            "type": "object",
+            "properties": {
+              "lastCommit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The number of the last commit of Beliefs. 0 if there is none"
+              },
+              "projections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "projection": {
+                      "$ref": "#/components/schemas/Text"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "partial",
+                        "not_ready"
+                      ],
+                      "description": "`not_ready`: it answers nothing now, because it is out of reach or not built yet. The component `memory_projection` of `getRuntime` says which. `memory.cluster` only adds to a search, stands in the memory of the server and is built again after each start"
+                    },
+                    "indexedTo": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The commit up to which it is complete. 0 also if nobody can tell"
+                    },
+                    "behind": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many commits it does not cover yet"
+                    }
+                  },
+                  "required": [
+                    "projection",
+                    "status",
+                    "indexedTo",
+                    "behind"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "lastCommit",
+              "projections"
+            ],
+            "additionalProperties": false,
+            "description": "How far the search index follows what is recorded"
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntry"
+            },
+            "description": "Each kind once, always in the same order"
+          },
+          "allowance": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "until": {
+                "description": "When the next period begins",
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "beliefs": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "started": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "left": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "limit",
+                  "started",
+                  "left"
+                ],
+                "additionalProperties": false,
+                "description": "All Beliefs that start to be investigated. One that two roles look at counts twice"
+              },
+              "inferred": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "started": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "left": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "limit",
+                  "started",
+                  "left"
+                ],
+                "additionalProperties": false,
+                "description": "Those among them that the system concluded itself or looks at again. `left` is never more than what is left in all"
+              }
+            },
+            "required": [
+              "from",
+              "until",
+              "beliefs",
+              "inferred"
+            ],
+            "additionalProperties": false,
+            "description": "What the present period allows and what was used of it"
+          },
+          "retries": {
+            "type": "object",
+            "properties": {
+              "attempts": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "firstDelaySeconds": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "attempts",
+              "firstDelaySeconds"
+            ],
+            "additionalProperties": false,
+            "description": "How often an investigation or a conclusion that fails is tried in all, and how long it waits before the second attempt. The wait doubles each time"
+          }
+        },
+        "required": [
+          "observedAt",
+          "index",
+          "schedule",
+          "allowance",
+          "retries"
+        ],
+        "additionalProperties": false
+      },
+      "ScheduleEntry": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "projection",
+              "collection",
+              "investigation",
+              "exploration",
+              "guidance",
+              "sample"
+            ],
+            "description": "`projection`: the search index catches up. `collection`: each enabled repository is read. `investigation`: new Beliefs are looked for. `exploration`: a few Beliefs are investigated again. `guidance`: new versions of guidance are checked. `sample`: a few random Beliefs are checked"
+          },
+          "everySeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The interval that applies now"
+          },
+          "lastAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last did something. Null if it never did, or if it is not recorded"
+          },
+          "nextAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not before this time. Null if it is held up, or if it looks again with every interval"
+          },
+          "heldBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "unreachable",
+                  "not_prepared",
+                  "model_key_missing",
+                  "model_rejected",
+                  "never_called",
+                  "not_called_since_restart",
+                  "not_called_since_change",
+                  "last_call_succeeded",
+                  "last_call_failed",
+                  "switched_on",
+                  "serving",
+                  "background_off",
+                  "switched_off",
+                  "paused",
+                  "not_run_here",
+                  "nothing_added",
+                  "repositories_disabled",
+                  "access_refused",
+                  "sync_failed",
+                  "sync_due",
+                  "rate_limited",
+                  "working",
+                  "queued",
+                  "retry_scheduled",
+                  "repository_paused",
+                  "allowance_used",
+                  "some_failed",
+                  "last_task_failed",
+                  "nothing_left",
+                  "withheld"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What keeps it from starting anything now, in the words of `GET /api/status`. Null if nothing does"
+          }
+        },
+        "required": [
+          "kind",
+          "everySeconds",
+          "lastAt",
+          "nextAt",
+          "heldBy"
+        ],
+        "additionalProperties": false
+      },
       "TriggeredWork": {
         "type": "object",
         "properties": {
@@ -36848,131 +39164,6 @@
         ],
         "additionalProperties": false,
         "description": "One link of the evidence. Each end is a node of the answer, or stands in `gaps`"
-      },
-      "EntityRef": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "ticket"
-              },
-              "ticketId": {
-                "$ref": "#/components/schemas/Id"
-              }
-            },
-            "required": [
-              "kind",
-              "ticketId"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "belief"
-              },
-              "belief": {
-                "$ref": "#/components/schemas/BeliefRef"
-              }
-            },
-            "required": [
-              "kind",
-              "belief"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "source"
-              },
-              "source": {
-                "$ref": "#/components/schemas/SourceRef"
-              }
-            },
-            "required": [
-              "kind",
-              "source"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "document"
-              },
-              "document": {
-                "$ref": "#/components/schemas/Text"
-              }
-            },
-            "required": [
-              "kind",
-              "document"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "judgment"
-              },
-              "operationId": {
-                "$ref": "#/components/schemas/Id"
-              }
-            },
-            "required": [
-              "kind",
-              "operationId"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "topic"
-              },
-              "topicId": {
-                "$ref": "#/components/schemas/Id"
-              }
-            },
-            "required": [
-              "kind",
-              "topicId"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "member"
-              },
-              "memberId": {
-                "$ref": "#/components/schemas/Id"
-              }
-            },
-            "required": [
-              "kind",
-              "memberId"
-            ],
-            "additionalProperties": false
-          }
-        ],
-        "description": "One record by its stable reference. A Belief is an exact revision",
-        "type": "object"
       },
       "NotShown": {
         "minItems": 1,
@@ -38083,305 +40274,6 @@
           "status"
         ],
         "additionalProperties": false
-      },
-      "EntityLink": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "$ref": "#/components/schemas/EntityKey"
-          },
-          "ref": {
-            "$ref": "#/components/schemas/EntityRef"
-          },
-          "displayId": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Text"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A short label for people. Null for a document, a Topic and a member, whose title says enough"
-          },
-          "title": {
-            "description": "The recorded words that name it: a question, a claim, a location or a name",
-            "$ref": "#/components/schemas/Text"
-          },
-          "destination": {
-            "$ref": "#/components/schemas/Destination"
-          }
-        },
-        "required": [
-          "key",
-          "ref",
-          "displayId",
-          "title",
-          "destination"
-        ],
-        "additionalProperties": false
-      },
-      "Destination": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getTicket"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "ticketId": {
-                    "$ref": "#/components/schemas/Id"
-                  }
-                },
-                "required": [
-                  "ticketId"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getBelief"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "beliefKey": {
-                    "$ref": "#/components/schemas/Text"
-                  }
-                },
-                "required": [
-                  "beliefKey"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getSource"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "sourceId": {
-                    "$ref": "#/components/schemas/Id"
-                  }
-                },
-                "required": [
-                  "sourceId"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getSourceFragment"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "sourceId": {
-                    "$ref": "#/components/schemas/Id"
-                  }
-                },
-                "required": [
-                  "sourceId"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {
-                  "locator": {
-                    "$ref": "#/components/schemas/SourceLocator"
-                  }
-                },
-                "required": [
-                  "locator"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getDocument"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "document": {
-                    "$ref": "#/components/schemas/Text"
-                  }
-                },
-                "required": [
-                  "document"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getJudgment"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "operationId": {
-                    "$ref": "#/components/schemas/Id"
-                  }
-                },
-                "required": [
-                  "operationId"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "getTopic"
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "topicId": {
-                    "$ref": "#/components/schemas/Id"
-                  }
-                },
-                "required": [
-                  "topicId"
-                ],
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "operation": {
-                "type": "string",
-                "const": "listMembers"
-              },
-              "params": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              },
-              "query": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "operation",
-              "params",
-              "query"
-            ],
-            "additionalProperties": false
-          }
-        ],
-        "description": "The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference",
-        "type": "object"
       },
       "SearchCoverage": {
         "minItems": 7,
@@ -41151,6 +43043,493 @@
           "testedAt",
           "meaning",
           "rateLimit"
+        ],
+        "additionalProperties": false
+      },
+      "GitHubConnection": {
+        "type": "object",
+        "properties": {
+          "askedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "available",
+              "credential_missing",
+              "credential_unreadable",
+              "credential_refused",
+              "insufficient_permission",
+              "not_found",
+              "rate_limited",
+              "no_answer"
+            ],
+            "description": "Whether GitHub answered, and otherwise why there is nothing to show"
+          },
+          "meaning": {
+            "description": "The reason in the words of this server. Never those of GitHub",
+            "$ref": "#/components/schemas/Text"
+          },
+          "retryAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it is worth asking again. Only for `rate_limited`"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/SecretState"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "organization",
+                      "bot",
+                      "other"
+                    ]
+                  },
+                  "url": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                },
+                "required": [
+                  "login",
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account that the token belongs to. Null unless GitHub answered"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "public_only",
+                  "public_and_private",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered"
+          }
+        },
+        "required": [
+          "askedAt",
+          "reason",
+          "meaning",
+          "retryAt",
+          "credential",
+          "account",
+          "reach"
+        ],
+        "additionalProperties": false
+      },
+      "VisibleRepositories": {
+        "type": "object",
+        "properties": {
+          "askedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "available",
+              "credential_missing",
+              "credential_unreadable",
+              "credential_refused",
+              "insufficient_permission",
+              "not_found",
+              "rate_limited",
+              "no_answer"
+            ],
+            "description": "Whether GitHub answered, and otherwise why there is nothing to show"
+          },
+          "meaning": {
+            "description": "The reason in the words of this server. Never those of GitHub",
+            "$ref": "#/components/schemas/Text"
+          },
+          "retryAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it is worth asking again. Only for `rate_limited`"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "public_only",
+                  "public_and_private",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisibleRepositoryView"
+            },
+            "description": "Empty unless `reason` is `available`"
+          },
+          "page": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "hasNext": {
+            "type": "boolean",
+            "description": "Whether there is another page. GitHub does not say how many there are in all"
+          }
+        },
+        "required": [
+          "askedAt",
+          "reason",
+          "meaning",
+          "retryAt",
+          "reach",
+          "items",
+          "page",
+          "limit",
+          "hasNext"
+        ],
+        "additionalProperties": false
+      },
+      "VisibleRepositoryView": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "description": "<owner>/<name> in small letters, as this server keeps it",
+            "$ref": "#/components/schemas/Text"
+          },
+          "url": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "defaultBranch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private",
+              "internal"
+            ]
+          },
+          "isArchivedOnGitHub": {
+            "type": "boolean"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "archivedAt": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Timestamp"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "archivedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it stands here. Null if it was not added. An archived one has to be restored, not added"
+          }
+        },
+        "required": [
+          "repository",
+          "url",
+          "defaultBranch",
+          "visibility",
+          "isArchivedOnGitHub",
+          "subscription"
+        ],
+        "additionalProperties": false
+      },
+      "RepositoryInspection": {
+        "type": "object",
+        "properties": {
+          "askedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "available",
+              "credential_missing",
+              "credential_unreadable",
+              "credential_refused",
+              "insufficient_permission",
+              "not_found",
+              "rate_limited",
+              "no_answer"
+            ],
+            "description": "Whether GitHub answered, and otherwise why there is nothing to show"
+          },
+          "meaning": {
+            "description": "The reason in the words of this server. Never those of GitHub",
+            "$ref": "#/components/schemas/Text"
+          },
+          "retryAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it is worth asking again. Only for `rate_limited`"
+          },
+          "repository": {
+            "description": "<owner>/<name> in small letters, as this server keeps it",
+            "$ref": "#/components/schemas/Text"
+          },
+          "collectedBranch": {
+            "description": "Only pull requests into this branch are collected",
+            "$ref": "#/components/schemas/Text"
+          },
+          "remote": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "defaultBranch": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "private",
+                      "internal"
+                    ]
+                  },
+                  "isArchivedOnGitHub": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "defaultBranch",
+                  "visibility",
+                  "isArchivedOnGitHub"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What GitHub says about it now. Null unless it answered"
+          },
+          "collectsDefaultBranch": {
+            "description": "False if the default branch has another name than the collected one, which often explains why nothing is found. Null unless GitHub answered",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "askedAt",
+          "reason",
+          "meaning",
+          "retryAt",
+          "repository",
+          "collectedBranch",
+          "remote",
+          "collectsDefaultBranch"
+        ],
+        "additionalProperties": false
+      },
+      "SyncAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sync",
+              "backfill"
+            ],
+            "description": "`sync`: what changed since the last one. `backfill`: what an Admin asked for. It follows a sync and goes on where the last one stopped"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "description": "`completed` only if the listing was read to where it had to be read. `interrupted`: a restart, a crash or a change of the repository or the token cut it off. The next one reads what is missing"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it runs. Of an interrupted one, when it was last known to be at work"
+          },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "found": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many merged pull requests were new. What it found before it failed stays"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "already_decided",
+                      "unavailable",
+                      "timeout",
+                      "malformed_output",
+                      "truncated_output",
+                      "refused",
+                      "cancelled",
+                      "budget_exhausted",
+                      "unsupported_capability",
+                      "misconfigured",
+                      "paused",
+                      "invalid_input",
+                      "forbidden"
+                    ]
+                  },
+                  "message": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of a failed one. Never what GitHub answered"
+          },
+          "pullRequests": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "taskId": {
+                  "description": "For `getTask`, which only an Admin can ask",
+                  "$ref": "#/components/schemas/Id"
+                }
+              },
+              "required": [
+                "number",
+                "taskId"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The last merged ones among those that it found, at most 20"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "outcome",
+          "startedAt",
+          "endedAt",
+          "durationMs",
+          "found",
+          "failure",
+          "pullRequests"
         ],
         "additionalProperties": false
       }

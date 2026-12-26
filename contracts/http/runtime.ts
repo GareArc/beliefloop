@@ -1,11 +1,14 @@
 import { z } from "zod"
 import { BeliefRef } from "../cognition/belief"
 import { OperationErrorCode } from "../failure"
+import { ProjectionStatus } from "../read"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { Access } from "./access"
+import { EntityLink } from "./entity"
+import { SyncReference } from "./github-diagnostics"
 import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery } from "./operation"
 import { changeOf, settingsMeta } from "./settings"
-import { NextAction, OperationalState, STATUS_REASONS, type StatusReason } from "./status"
+import { ActionBy, HELPFUL_OPERATIONS, NextAction, NextActionCode, OperationalState, STATUS_REASONS, type StatusReason } from "./status"
 
 // The components and tasks of the server, and what an Admin can do to them. Owner: the runtime. The texts of `describe`
 // are part of the OpenAPI document. What every member may know stands in `GET /api/status`.
@@ -120,6 +123,109 @@ export const RuntimeTask = z.strictObject({
 })
 export type RuntimeTask = z.infer<typeof RuntimeTask>
 
+// Why a task exists.
+export const TaskOrigin = {
+  DocumentAdded: "document_added",
+  PullRequestMerged: "pull_request_merged",
+  TicketResolved: "ticket_resolved",
+  NewEvidence: "new_evidence",
+  NewInference: "new_inference",
+  Exploration: "exploration",
+  GuidanceChanged: "guidance_changed",
+  Sample: "sample",
+  PremiseWithdrawn: "premise_withdrawn",
+} as const
+export type TaskOrigin = ValueOf<typeof TaskOrigin>
+
+// How many attempts one answer holds at most.
+export const SHOWN_ATTEMPTS = 50
+export const TaskAttemptOutcome = { Running: "running", Completed: "completed", Failed: "failed", Cancelled: "cancelled", Unfinished: "unfinished" } as const
+export type TaskAttemptOutcome = ValueOf<typeof TaskAttemptOutcome>
+export const TaskAttempt = z.strictObject({
+  number: z.int().positive().describe("Counts every recorded attempt from the first one on, also those that `task.attempts` leaves out"),
+  runId: Id.describe("The run in the public trace"),
+  startedAt: Timestamp,
+  endedAt: Timestamp.nullable().describe("Null while it runs, and if no end was recorded"),
+  durationMs: Count.nullable(),
+  outcome: z.enum(TaskAttemptOutcome).describe("`cancelled`: a stop of the server or a pause of paid calls ended it, and the task goes on. `unfinished`: no end was recorded, because its process died"),
+  failure: z.strictObject({ code: z.enum(OperationErrorCode), retryable: z.boolean() }).nullable().describe("The normalized code. Never what a provider answered"),
+})
+export type TaskAttempt = z.infer<typeof TaskAttempt>
+
+// What a single task can need beside what helps a whole part.
+const RecoveryCode = { ...NextActionCode, RestoreRepository: "restore_repository", SwitchOnMaintenance: "switch_on_maintenance" } as const
+export const TaskRecovery = z.strictObject({
+  code: z.enum(RecoveryCode).describe("The codes of `NextAction`. `restore_repository`: its repository is archived. `switch_on_maintenance`: checks are switched off in the settings, and `triggerWork` starts them once"),
+  by: z.enum(ActionBy),
+  operation: z.enum([...HELPFUL_OPERATIONS, "restoreRepository"]).nullable().describe("The operation that does it. Null if none does"),
+  params: z.record(z.string(), z.union([Text, z.int()])).nullable().describe("Its path parameters. Null if it has none"),
+})
+export type TaskRecovery = z.infer<typeof TaskRecovery>
+
+export const RuntimeTaskDetail = z.strictObject({
+  task: RuntimeTask.describe("The same record as in the list"),
+  origins: z.array(z.enum(TaskOrigin)).describe("Why it exists. An investigation can take Beliefs of several origins together. Empty if it is not recorded"),
+  causes: z.array(Id).describe("The operations whose Beliefs an investigation looks at, as in `getJudgment`. Empty for every other kind"),
+  attempts: z.strictObject({
+    items: z.array(TaskAttempt).max(SHOWN_ATTEMPTS).describe("The last ones, in the order in which they started"),
+    total: Count,
+  }).describe("The attempts that asked, or were about to ask, a model. One that ended before, such as a pull request that GitHub did not give, shows only in `task.failure`"),
+  recovery: z.array(TaskRecovery).describe("What lets it go on, the first thing first. `wait` means that it goes on by itself. Empty if it runs, if it is done, or if nothing can bring it back: an investigation or a check that failed has used up its limit of model calls"),
+  foundBy: SyncReference.nullable().describe("The reading of the repository that found the pull request. Null for every other kind, and if that reading is no longer kept"),
+  links: z.array(EntityLink).describe("The public records that it reads and that came of it: the document, the capture, Beliefs, the judgment and its published Tickets"),
+})
+export type RuntimeTaskDetail = z.infer<typeof RuntimeTaskDetail>
+
+export const ScheduleKind = {
+  Projection: "projection",
+  Collection: "collection",
+  Investigation: "investigation",
+  Exploration: "exploration",
+  Guidance: "guidance",
+  Sample: "sample",
+} as const
+export type ScheduleKind = ValueOf<typeof ScheduleKind>
+
+export const ScheduleEntry = z.strictObject({
+  kind: z
+    .enum(ScheduleKind)
+    .describe("`projection`: the search index catches up. `collection`: each enabled repository is read. `investigation`: new Beliefs are looked for. `exploration`: a few Beliefs are investigated again. `guidance`: new versions of guidance are checked. `sample`: a few random Beliefs are checked"),
+  everySeconds: z.number().positive().describe("The interval that applies now"),
+  lastAt: Timestamp.nullable().describe("When it last did something. Null if it never did, or if it is not recorded"),
+  nextAt: Timestamp.nullable().describe("Not before this time. Null if it is held up, or if it looks again with every interval"),
+  heldBy: z.enum(COMPONENT_REASONS).nullable().describe("What keeps it from starting anything now, in the words of `GET /api/status`. Null if nothing does"),
+})
+export type ScheduleEntry = z.infer<typeof ScheduleEntry>
+
+const Allowance = z.strictObject({ limit: Count, started: Count, left: Count })
+export const RuntimeDiagnostics = z.strictObject({
+  observedAt: Timestamp,
+  index: z
+    .strictObject({
+      lastCommit: Count.describe("The number of the last commit of Beliefs. 0 if there is none"),
+      projections: z.array(
+        z.strictObject({
+          projection: Text,
+          status: z.enum(ProjectionStatus).describe("`not_ready`: it answers nothing now, because it is out of reach or not built yet. The component `memory_projection` of `getRuntime` says which. `memory.cluster` only adds to a search, stands in the memory of the server and is built again after each start"),
+          indexedTo: Count.describe("The commit up to which it is complete. 0 also if nobody can tell"),
+          behind: Count.describe("How many commits it does not cover yet"),
+        }),
+      ),
+    })
+    .describe("How far the search index follows what is recorded"),
+  schedule: z.array(ScheduleEntry).describe("Each kind once, always in the same order"),
+  allowance: z
+    .strictObject({
+      from: Timestamp,
+      until: Timestamp.describe("When the next period begins"),
+      beliefs: Allowance.describe("All Beliefs that start to be investigated. One that two roles look at counts twice"),
+      inferred: Allowance.describe("Those among them that the system concluded itself or looks at again. `left` is never more than what is left in all"),
+    })
+    .describe("What the present period allows and what was used of it"),
+  retries: z.strictObject({ attempts: z.int().positive(), firstDelaySeconds: z.number().nonnegative() }).describe("How often an investigation or a conclusion that fails is tried in all, and how long it waits before the second attempt. The wait doubles each time"),
+})
+export type RuntimeDiagnostics = z.infer<typeof RuntimeDiagnostics>
+
 export const WorkKind = { Collection: "collection", Investigation: "investigation", Maintenance: "maintenance" } as const
 export type WorkKind = ValueOf<typeof WorkKind>
 
@@ -193,6 +299,15 @@ export const RUNTIME_OPERATIONS = {
     query: { state: z.enum(RuntimeTaskState).optional(), kind: z.enum(RuntimeTaskKind).optional(), ...pageQuery },
     response: pageOf(RuntimeTask).extend({ counts: z.record(z.enum(RuntimeTaskState), Count).describe("Of the asked kind, or of all kinds, whatever `state` says") }),
   }),
+  getTask: operation({
+    method: HttpMethod.Get,
+    path: `${PATH}/tasks/:taskId`,
+    access: Access.Admin,
+    summary: "One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words",
+    params: { taskId: Id },
+    response: RuntimeTaskDetail,
+  }),
+  getRuntimeDiagnostics: operation({ method: HttpMethod.Get, path: `${PATH}/diagnostics`, access: Access.Admin, summary: "How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service", response: RuntimeDiagnostics }),
   pausePaidCalls: operation({
     method: HttpMethod.Post,
     path: `${PATH}/paid-calls/pause`,

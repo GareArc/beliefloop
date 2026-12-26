@@ -167,6 +167,34 @@ test("a pause shows in the status, the components and the tasks until somebody r
   expect((await send("POST", "/api/settings/runtime/reset", { expectedVersion: 1 })).body).toMatchObject({ version: 2, values })
 })
 
+test("every task of the list opens, follows a pause, and any other ID is unknown", async () => {
+  const { send, get } = open()
+  const look = async () => {
+    for (const task of (await get("listTasks", "/api/runtime/tasks")).items) expect((await get("getTask", `/api/runtime/tasks/${encodeURIComponent(task.id)}`)).task).toEqual(task)
+    return (await get("getRuntimeDiagnostics", "/api/runtime/diagnostics")).schedule.filter(({ heldBy }) => heldBy === "paused").length
+  }
+  expect(await look()).toBe(0)
+  await send("POST", "/api/runtime/paid-calls/pause", {})
+  expect(await look()).toBe(4)
+  for (const id of ["review-investigate-1-0-0-1", "document/none.md/1"]) expect((await send("GET", `/api/runtime/tasks/${encodeURIComponent(id)}`)).status).toBe(404)
+  expect((await send("GET", "/api/runtime/diagnostics", undefined, "robin")).status).toBe(403)
+})
+
+test("what GitHub shows needs a token, and names what was added", async () => {
+  const { send, get } = open()
+  const path = "/api/settings/github"
+  const visible = async () => (await get("discoverRepositories", `${path}/repositories`)).items
+  const free = (await visible()).find(({ subscription }) => subscription === null)!
+  await send("POST", "/api/integrations/github/repositories", { repository: free.repository })
+  expect((await visible()).find(({ repository }) => repository === free.repository)!.subscription).toEqual({ enabled: true, archivedAt: null })
+  expect((await get("inspectRepository", `${path}/repositories/${free.repository}`)).remote?.defaultBranch).toBe(free.defaultBranch)
+  expect((await get("listRepositorySyncs", `/api/integrations/github/repositories/${free.repository}/syncs`, "robin")).items).toEqual([])
+  expect((await get("listRepositorySyncs", "/api/integrations/github/repositories/acme/gateway/syncs?limit=1&offset=1")).items).toHaveLength(1)
+  await send("PATCH", path, { expectedVersion: 1, token: { action: "clear" } })
+  expect(await get("discoverRepositories", `${path}/repositories`)).toMatchObject({ reason: "credential_missing", items: [], reach: null })
+  expect(await get("getGitHubConnection", `${path}/connection`)).toMatchObject({ reason: "credential_missing", account: null, credential: { isSet: false } })
+})
+
 test("every Ticket has a graph and every Belief its replacements, also after a resolution", async () => {
   const { clock, send, get } = open()
   await send("POST", "/api/tickets/ticket-1/resolution", { conclusion: "The web gateway takes 50 MB." })

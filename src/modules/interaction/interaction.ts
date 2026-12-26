@@ -125,7 +125,7 @@ export type Interaction = TicketPublisher &
     // stays pending.
     isHalted(): boolean
     // How far the handover of the resolutions got, the last resolved first.
-    handoffs(query: { state?: HandoffState; limit: number }): Promise<HandoffRecord[]>
+    handoffs(query: { state?: HandoffState; ticketId?: Id; limit: number }): Promise<HandoffRecord[]>
     // Makes a failed or rejected handoff due again, with the identical snapshot. Every other one stays as it is.
     // Not found if the Ticket has no resolution.
     retry(ticketId: Id): Promise<ReadOutcome<ResolutionIntake>>

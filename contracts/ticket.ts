@@ -241,6 +241,8 @@ export interface OpenTicketReader {
   findOpen(beliefs: BeliefRef[], limit: number): Promise<Ticket[]>
 }
 
+export const resolutionSubmissionId = (ticketId: Id): Id => `resolution-${ticketId}`
+
 // The one submission of a resolution to the Human Provider: the question, the discussion and the conclusion as the final
 // turn, which alone authorizes assertions. The submission ID follows from the Ticket, so a retry of the same snapshot is
 // the same submission, and a second resolution cannot become another one.
@@ -249,7 +251,7 @@ export interface OpenTicketReader {
 export function resolutionSignal(ticket: Ticket, resolution: Resolution): HumanSignal {
   if (resolution.ticketId !== ticket.id) throw new RangeError("The resolution is of another Ticket")
   return {
-    submissionId: `resolution-${ticket.id}`,
+    submissionId: resolutionSubmissionId(ticket.id),
     author: resolution.resolver,
     turns: [
       { speaker: ticket.proposer, text: ticket.question },

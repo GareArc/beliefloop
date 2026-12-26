@@ -1,6 +1,7 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
 import { type AnswerKind, type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
+import { GITHUB_DIAGNOSTICS_EXAMPLES, GITHUB_DIAGNOSTICS_NAMED } from "./github-diagnostics-examples"
 import { GITHUB_SETTINGS_EXAMPLES, GITHUB_SETTINGS_NAMED } from "./github-settings-examples"
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
@@ -372,14 +373,16 @@ export const EXAMPLES: Examples = {
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
   ...intake.examples,
   ...GITHUB_SETTINGS_EXAMPLES,
+  ...GITHUB_DIAGNOSTICS_EXAMPLES,
 }
 
 // Of the requests that need no session.
 export const EXCHANGE_EXAMPLES = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...GITHUB_DIAGNOSTICS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
 export { INBOXES }
-export { countTasks, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
+export { countTasks, detailOfTask, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
+export { SYNCS, VISIBLE_REPOSITORIES } from "./github-diagnostics-examples"

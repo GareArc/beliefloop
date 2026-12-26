@@ -1144,6 +1144,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runtime/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words
+         * @description Only for an Admin.
+         */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service
+         * @description Only for an Admin.
+         */
+        get: operations["getRuntimeDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtime/paid-calls/pause": {
         parameters: {
             query?: never;
@@ -2205,6 +2245,83 @@ export interface paths {
          * @description Only for an Admin.
          */
         post: operations["resetGitHubSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now whose token is stored and what it reaches. A refusal is an answer, in `reason`
+         * @description Only for an Admin.
+         */
+        get: operations["getGitHubConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now for the repositories of the stored token, page by page, and says which ones were added already. If they cannot be listed, `reason` says why. It adds nothing
+         * @description Only for an Admin.
+         */
+        get: operations["discoverRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/repositories/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here
+         * @description Only for an Admin.
+         */
+        get: operations["inspectRepository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/syncs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last readings of the listing of one repository, the last first, with what each found or why it failed. At most 100 of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says `getRepository` */
+        get: operations["listRepositorySyncs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3917,6 +4034,227 @@ export interface components {
             /** @description The Beliefs that it investigates or checks */
             beliefs: components["schemas"]["BeliefRef"][];
         };
+        RuntimeTaskDetail: {
+            /** @description The same record as in the list */
+            task: components["schemas"]["RuntimeTask"];
+            /** @description Why it exists. An investigation can take Beliefs of several origins together. Empty if it is not recorded */
+            origins: ("document_added" | "pull_request_merged" | "ticket_resolved" | "new_evidence" | "new_inference" | "exploration" | "guidance_changed" | "sample" | "premise_withdrawn")[];
+            /** @description The operations whose Beliefs an investigation looks at, as in `getJudgment`. Empty for every other kind */
+            causes: components["schemas"]["Id"][];
+            /** @description The attempts that asked, or were about to ask, a model. One that ended before, such as a pull request that GitHub did not give, shows only in `task.failure` */
+            attempts: {
+                /** @description The last ones, in the order in which they started */
+                items: components["schemas"]["TaskAttempt"][];
+                total: number;
+            };
+            /** @description What lets it go on, the first thing first. `wait` means that it goes on by itself. Empty if it runs, if it is done, or if nothing can bring it back: an investigation or a check that failed has used up its limit of model calls */
+            recovery: components["schemas"]["TaskRecovery"][];
+            /** @description The reading of the repository that found the pull request. Null for every other kind, and if that reading is no longer kept */
+            foundBy: components["schemas"]["SyncReference"] | null;
+            /** @description The public records that it reads and that came of it: the document, the capture, Beliefs, the judgment and its published Tickets */
+            links: components["schemas"]["EntityLink"][];
+        };
+        TaskAttempt: {
+            /** @description Counts every recorded attempt from the first one on, also those that `task.attempts` leaves out */
+            number: number;
+            /** @description The run in the public trace */
+            runId: components["schemas"]["Id"];
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Null while it runs, and if no end was recorded */
+            endedAt: components["schemas"]["Timestamp"] | null;
+            durationMs: number | null;
+            /**
+             * @description `cancelled`: a stop of the server or a pause of paid calls ended it, and the task goes on. `unfinished`: no end was recorded, because its process died
+             * @enum {string}
+             */
+            outcome: "running" | "completed" | "failed" | "cancelled" | "unfinished";
+            /** @description The normalized code. Never what a provider answered */
+            failure: {
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+                retryable: boolean;
+            } | null;
+        };
+        TaskRecovery: {
+            /**
+             * @description The codes of `NextAction`. `restore_repository`: its repository is archived. `switch_on_maintenance`: checks are switched off in the settings, and `triggerWork` starts them once
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait" | "restore_repository" | "switch_on_maintenance";
+            /** @enum {string} */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation that does it. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings" | "restoreRepository") | null;
+            /** @description Its path parameters. Null if it has none */
+            params: {
+                [key: string]: components["schemas"]["Text"] | number;
+            } | null;
+        };
+        SyncReference: {
+            id: number;
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            /** @enum {string} */
+            kind: "sync" | "backfill";
+            startedAt: components["schemas"]["Timestamp"];
+        };
+        EntityLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EntityRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        /** @description One record by its stable reference. A Belief is an exact revision */
+        EntityRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        } | {
+            /** @constant */
+            kind: "document";
+            document: components["schemas"]["Text"];
+        } | {
+            /** @constant */
+            kind: "judgment";
+            operationId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "topic";
+            topicId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "member";
+            memberId: components["schemas"]["Id"];
+        };
+        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
+        Destination: {
+            /** @constant */
+            operation: "getTicket";
+            params: {
+                ticketId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getBelief";
+            params: {
+                beliefKey: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSource";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSourceFragment";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: {
+                locator: components["schemas"]["SourceLocator"];
+            };
+        } | {
+            /** @constant */
+            operation: "getDocument";
+            params: {
+                document: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getJudgment";
+            params: {
+                operationId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getTopic";
+            params: {
+                topicId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "listMembers";
+            params: Record<string, never>;
+            query: Record<string, never>;
+        };
+        RuntimeDiagnostics: {
+            observedAt: components["schemas"]["Timestamp"];
+            /** @description How far the search index follows what is recorded */
+            index: {
+                /** @description The number of the last commit of Beliefs. 0 if there is none */
+                lastCommit: number;
+                projections: {
+                    projection: components["schemas"]["Text"];
+                    /**
+                     * @description `not_ready`: it answers nothing now, because it is out of reach or not built yet. The component `memory_projection` of `getRuntime` says which. `memory.cluster` only adds to a search, stands in the memory of the server and is built again after each start
+                     * @enum {string}
+                     */
+                    status: "ready" | "partial" | "not_ready";
+                    /** @description The commit up to which it is complete. 0 also if nobody can tell */
+                    indexedTo: number;
+                    /** @description How many commits it does not cover yet */
+                    behind: number;
+                }[];
+            };
+            /** @description Each kind once, always in the same order */
+            schedule: components["schemas"]["ScheduleEntry"][];
+            /** @description What the present period allows and what was used of it */
+            allowance: {
+                from: components["schemas"]["Timestamp"];
+                /** @description When the next period begins */
+                until: components["schemas"]["Timestamp"];
+                /** @description All Beliefs that start to be investigated. One that two roles look at counts twice */
+                beliefs: {
+                    limit: number;
+                    started: number;
+                    left: number;
+                };
+                /** @description Those among them that the system concluded itself or looks at again. `left` is never more than what is left in all */
+                inferred: {
+                    limit: number;
+                    started: number;
+                    left: number;
+                };
+            };
+            /** @description How often an investigation or a conclusion that fails is tried in all, and how long it waits before the second attempt. The wait doubles each time */
+            retries: {
+                attempts: number;
+                firstDelaySeconds: number;
+            };
+        };
+        ScheduleEntry: {
+            /**
+             * @description `projection`: the search index catches up. `collection`: each enabled repository is read. `investigation`: new Beliefs are looked for. `exploration`: a few Beliefs are investigated again. `guidance`: new versions of guidance are checked. `sample`: a few random Beliefs are checked
+             * @enum {string}
+             */
+            kind: "projection" | "collection" | "investigation" | "exploration" | "guidance" | "sample";
+            /** @description The interval that applies now */
+            everySeconds: number;
+            /** @description When it last did something. Null if it never did, or if it is not recorded */
+            lastAt: components["schemas"]["Timestamp"] | null;
+            /** @description Not before this time. Null if it is held up, or if it looks again with every interval */
+            nextAt: components["schemas"]["Timestamp"] | null;
+            /** @description What keeps it from starting anything now, in the words of `GET /api/status`. Null if nothing does */
+            heldBy: ("ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "serving" | "background_off" | "switched_off" | "paused" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld") | null;
+        };
         TriggeredWork: {
             /** @enum {string} */
             kind: "collection" | "investigation" | "maintenance";
@@ -4019,36 +4357,6 @@ export interface components {
             reason: components["schemas"]["Text"] | null;
             /** @description Each citation of the capture by `from`, with its exact lines. One without a locator cites the whole capture. Empty for every type but `cites` */
             citations: components["schemas"]["SourceRef"][];
-        };
-        /** @description One record by its stable reference. A Belief is an exact revision */
-        EntityRef: {
-            /** @constant */
-            kind: "ticket";
-            ticketId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "belief";
-            belief: components["schemas"]["BeliefRef"];
-        } | {
-            /** @constant */
-            kind: "source";
-            source: components["schemas"]["SourceRef"];
-        } | {
-            /** @constant */
-            kind: "document";
-            document: components["schemas"]["Text"];
-        } | {
-            /** @constant */
-            kind: "judgment";
-            operationId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "topic";
-            topicId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "member";
-            memberId: components["schemas"]["Id"];
         };
         /** @description What stays out of this answer. `private_reviews`: questions that wait for their review or were dropped by it, and the work on them. It is the same in every answer, so it does not say whether there are any */
         NotShown: "private_reviews"[];
@@ -4289,73 +4597,6 @@ export interface components {
             at: components["schemas"]["Timestamp"] | null;
             /** @description Of a Ticket or a Belief. A retired Belief is found too, and this marks it. Null for every other kind */
             status: ("open" | "resolved" | "active" | "retired") | null;
-        };
-        EntityLink: {
-            key: components["schemas"]["EntityKey"];
-            ref: components["schemas"]["EntityRef"];
-            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
-            displayId: components["schemas"]["Text"] | null;
-            /** @description The recorded words that name it: a question, a claim, a location or a name */
-            title: components["schemas"]["Text"];
-            destination: components["schemas"]["Destination"];
-        };
-        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
-        Destination: {
-            /** @constant */
-            operation: "getTicket";
-            params: {
-                ticketId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getBelief";
-            params: {
-                beliefKey: components["schemas"]["Text"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getSource";
-            params: {
-                sourceId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getSourceFragment";
-            params: {
-                sourceId: components["schemas"]["Id"];
-            };
-            query: {
-                locator: components["schemas"]["SourceLocator"];
-            };
-        } | {
-            /** @constant */
-            operation: "getDocument";
-            params: {
-                document: components["schemas"]["Text"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getJudgment";
-            params: {
-                operationId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getTopic";
-            params: {
-                topicId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "listMembers";
-            params: Record<string, never>;
-            query: Record<string, never>;
         };
         /** @description Every kind once, also those that were not searched. Even if all are complete, no hit proves no absence */
         SearchCoverage: components["schemas"]["KindCoverage"][];
@@ -5002,6 +5243,119 @@ export interface components {
                 resetsAt: components["schemas"]["Timestamp"];
             } | null;
         };
+        GitHubConnection: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            credential: components["schemas"]["SecretState"];
+            /** @description The account that the token belongs to. Null unless GitHub answered */
+            account: {
+                login: components["schemas"]["Text"];
+                /** @enum {string} */
+                kind: "user" | "organization" | "bot" | "other";
+                url: components["schemas"]["Text"];
+            } | null;
+            /** @description What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered */
+            reach: ("public_only" | "public_and_private" | "unknown") | null;
+        };
+        VisibleRepositories: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            /** @description What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered */
+            reach: ("public_only" | "public_and_private" | "unknown") | null;
+            /** @description Empty unless `reason` is `available` */
+            items: components["schemas"]["VisibleRepositoryView"][];
+            page: number;
+            limit: number;
+            /** @description Whether there is another page. GitHub does not say how many there are in all */
+            hasNext: boolean;
+        };
+        VisibleRepositoryView: {
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            url: components["schemas"]["Text"];
+            defaultBranch: components["schemas"]["Text"];
+            /** @enum {string} */
+            visibility: "public" | "private" | "internal";
+            isArchivedOnGitHub: boolean;
+            /** @description How it stands here. Null if it was not added. An archived one has to be restored, not added */
+            subscription: {
+                enabled: boolean;
+                archivedAt: components["schemas"]["Timestamp"] | null;
+            } | null;
+        };
+        RepositoryInspection: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            /** @description Only pull requests into this branch are collected */
+            collectedBranch: components["schemas"]["Text"];
+            /** @description What GitHub says about it now. Null unless it answered */
+            remote: {
+                defaultBranch: components["schemas"]["Text"];
+                /** @enum {string} */
+                visibility: "public" | "private" | "internal";
+                isArchivedOnGitHub: boolean;
+            } | null;
+            /** @description False if the default branch has another name than the collected one, which often explains why nothing is found. Null unless GitHub answered */
+            collectsDefaultBranch: boolean | null;
+        };
+        SyncAttempt: {
+            id: number;
+            /**
+             * @description `sync`: what changed since the last one. `backfill`: what an Admin asked for. It follows a sync and goes on where the last one stopped
+             * @enum {string}
+             */
+            kind: "sync" | "backfill";
+            /**
+             * @description `completed` only if the listing was read to where it had to be read. `interrupted`: a restart, a crash or a change of the repository or the token cut it off. The next one reads what is missing
+             * @enum {string}
+             */
+            outcome: "running" | "completed" | "failed" | "interrupted";
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Null while it runs. Of an interrupted one, when it was last known to be at work */
+            endedAt: components["schemas"]["Timestamp"] | null;
+            durationMs: number | null;
+            /** @description How many merged pull requests were new. What it found before it failed stays */
+            found: number;
+            /** @description Only of a failed one. Never what GitHub answered */
+            failure: {
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            } | null;
+            /** @description The last merged ones among those that it found, at most 20 */
+            pullRequests: {
+                number: number;
+                /** @description For `getTask`, which only an Admin can ask */
+                taskId: components["schemas"]["Id"];
+            }[];
+        };
     };
     responses: {
         /** @description The request breaks the contract, or it names something that cannot be used */
@@ -5257,13 +5611,21 @@ export type RuntimeOverview = components['schemas']['RuntimeOverview'];
 export type PaidCalls = components['schemas']['PaidCalls'];
 export type RuntimeComponent = components['schemas']['RuntimeComponent'];
 export type RuntimeTask = components['schemas']['RuntimeTask'];
+export type RuntimeTaskDetail = components['schemas']['RuntimeTaskDetail'];
+export type TaskAttempt = components['schemas']['TaskAttempt'];
+export type TaskRecovery = components['schemas']['TaskRecovery'];
+export type SyncReference = components['schemas']['SyncReference'];
+export type EntityLink = components['schemas']['EntityLink'];
+export type EntityRef = components['schemas']['EntityRef'];
+export type Destination = components['schemas']['Destination'];
+export type RuntimeDiagnostics = components['schemas']['RuntimeDiagnostics'];
+export type ScheduleEntry = components['schemas']['ScheduleEntry'];
 export type TriggeredWork = components['schemas']['TriggeredWork'];
 export type RuntimeSettings = components['schemas']['RuntimeSettings'];
 export type BeliefGraph = components['schemas']['BeliefGraph'];
 export type EvidenceGraph = components['schemas']['EvidenceGraph'];
 export type GraphNode = components['schemas']['GraphNode'];
 export type GraphEdge = components['schemas']['GraphEdge'];
-export type EntityRef = components['schemas']['EntityRef'];
 export type NotShown = components['schemas']['NotShown'];
 export type BeliefReplacements = components['schemas']['BeliefReplacements'];
 export type Replacement = components['schemas']['Replacement'];
@@ -5276,8 +5638,6 @@ export type AnalyticsCoverage = components['schemas']['AnalyticsCoverage'];
 export type RunTotals = components['schemas']['RunTotals'];
 export type UsageTotals = components['schemas']['UsageTotals'];
 export type DiscoveryHit = components['schemas']['DiscoveryHit'];
-export type EntityLink = components['schemas']['EntityLink'];
-export type Destination = components['schemas']['Destination'];
 export type SearchCoverage = components['schemas']['SearchCoverage'];
 export type KindCoverage = components['schemas']['KindCoverage'];
 export type RelatedEntities = components['schemas']['RelatedEntities'];
@@ -5313,6 +5673,11 @@ export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
 export type DocumentComparison = components['schemas']['DocumentComparison'];
 export type GitHubSettings = components['schemas']['GitHubSettings'];
 export type GitHubTokenTest = components['schemas']['GitHubTokenTest'];
+export type GitHubConnection = components['schemas']['GitHubConnection'];
+export type VisibleRepositories = components['schemas']['VisibleRepositories'];
+export type VisibleRepositoryView = components['schemas']['VisibleRepositoryView'];
+export type RepositoryInspection = components['schemas']['RepositoryInspection'];
+export type SyncAttempt = components['schemas']['SyncAttempt'];
 export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
 export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
@@ -11923,6 +12288,60 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example pull-request/acme/mobile/29 */
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeTaskDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRuntimeDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeDiagnostics"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     pausePaidCalls: {
         parameters: {
             query?: never;
@@ -16450,6 +16869,137 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGitHubConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubConnection"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discoverRepositories: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisibleRepositories"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    inspectRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example acme */
+                owner: string;
+                /** @example gateway */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryInspection"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listRepositorySyncs: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @example acme */
+                owner: string;
+                /** @example gateway */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SyncAttempt"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
