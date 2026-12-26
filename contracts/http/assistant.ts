@@ -163,7 +163,6 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: CONVERSATIONS,
     summary: "Starts an empty one. Nothing is asked yet, and no model is called",
-   
     body: z.strictObject({ title: Text.trim().max(120).nullable().default(null) }),
     response: Conversation,
   }),
@@ -172,7 +171,6 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Delete,
     path: `${CONVERSATIONS}/:conversationId`,
     summary: "Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes",
-   
     params: conversationPath,
     body: z.strictObject({}),
     response: z.strictObject({ deleted: Id }),
@@ -182,7 +180,6 @@ export const ASSISTANT_OPERATIONS = {
     path: `${CONVERSATIONS}/:conversationId/messages`,
     summary:
       "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
-   
     answers: AnswerKind.Events,
     errors: [ApiErrorCode.Conflict],
     params: conversationPath,
@@ -193,7 +190,6 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${CONVERSATIONS}/:conversationId/messages/:messageId/stop`,
     summary: "Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is",
-   
     params: { ...conversationPath, messageId: Id },
     body: z.strictObject({}),
     response: AssistantAnswer,
