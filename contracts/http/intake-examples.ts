@@ -169,22 +169,20 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     return { name: versions[0]!.document, guidance: false, addedAt: at(12), allowedActions, versions }
   })
 
-  const [heading, blank, old] = text.trimEnd().split("\n") as [string, string, string]
-  const compared = { version: 1, format: "markdown" as const, contentHash: ruleSource.content_hash, lines: 3, bytes: 61, addedAt: at(0), endsWithLineFeed: true }
+  // Two versions that a fixture server holds, so that the documented request finds them.
+  const comparedOf = ({ version: { version, format, contentHash, lines, bytes, addedAt }, text }: typeof greeting) => ({ version, format, contentHash, lines, bytes, addedAt, endsWithLineFeed: text.endsWith("\n") })
   const comparison: DocumentComparison = {
-    document: "upload-rules.md",
-    from: compared,
-    to: { ...compared, version: 2, contentHash: hash("d"), bytes: 62, addedAt: at(40) },
+    document: "greeting.txt",
+    from: comparedOf(firstGreeting),
+    to: comparedOf(greeting),
     isIdentical: false,
     added: 1,
     removed: 1,
     hunks: [
       {
         lines: [
-          { change: "same", from: 1, to: 1, text: heading },
-          { change: "same", from: 2, to: 2, text: blank },
-          { change: "removed", from: 3, to: null, text: old },
-          { change: "added", from: null, to: 3, text: old.replace("50", "100") },
+          { change: "removed", from: 1, to: null, text: "Welcome!" },
+          { change: "added", from: null, to: 1, text: "Welcome to the team!" },
         ],
       },
     ],
@@ -245,7 +243,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       response: { ...document, versions: [{ ...version, ...queued, version: 2, contentHash: hash("d"), bytes: 62, addedAt: at(40) }, version] },
     },
     getDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, response: versionAnswer },
-    compareDocumentVersions: { params: { document: "upload-rules.md" }, query: { from: 1, to: 2 }, response: comparison },
+    compareDocumentVersions: { params: { document: "greeting.txt" }, query: { from: 1, to: 2 }, response: comparison },
     retryDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, body: {}, response: { ...version, ...queued } },
   }
 
@@ -316,7 +314,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     addDocumentVersion: { failures: unreadable },
     getDocumentVersion: { responses: { empty: { summary: "It was read and holds no Belief", value: greeting }, failed: { summary: "It failed. A retry is offered to an Admin", value: faq } } },
     compareDocumentVersions: {
-      responses: { identical: { summary: "Both hold the same bytes", value: { ...comparison, to: compared, isIdentical: true, added: 0, removed: 0, hunks: [] } } },
+      responses: { identical: { summary: "Both hold the same bytes", value: { ...comparison, to: comparison.from, isIdentical: true, added: 0, removed: 0, hunks: [] } } },
     },
     retryDocumentVersion: { failures: nothingToRetry },
   }

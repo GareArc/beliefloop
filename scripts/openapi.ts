@@ -141,6 +141,19 @@ function exchangeOf(name: string, { method, summary, status, outcome, query, bod
   }
 }
 
+// Gives the parameters the values of the examples, so that a tool can send every documented request as it stands.
+function addParameterExamples<D extends { paths?: object }>(document: D): D {
+  type Documented = { operationId: string; parameters?: { name: string; in: string; example?: unknown }[] }
+  for (const { operationId, parameters = [] } of Object.values(document.paths ?? {}).flatMap(methods => Object.values(methods as Record<string, Documented>))) {
+    const example = EXAMPLES[operationId as keyof ApiOperations] as { params?: Record<string, unknown>; query?: Record<string, unknown> } | undefined
+    for (const parameter of parameters) {
+      const value = (parameter.in === "path" ? example?.params : example?.query)?.[parameter.name]
+      if (value !== undefined) parameter.example = value
+    }
+  }
+  return document
+}
+
 // The HTTP contract as one OpenAPI document that refers to nothing outside of itself.
 export function openApiDocument() {
   const paths: Record<string, ZodOpenApiPathsObject[string]> = {}
@@ -152,7 +165,7 @@ export function openApiDocument() {
   for (const [tag, operations] of Object.entries(API_GROUPS)) {
     for (const [name, operation] of Object.entries<Operation<any, any, any, any>>(operations)) add(operation, operationOf(name, tag, operation))
   }
-  return createDocument(
+  const document = createDocument(
     {
       openapi: "3.1.0",
       info: {
@@ -198,4 +211,5 @@ export function openApiDocument() {
       },
     },
   )
+  return addParameterExamples(document)
 }

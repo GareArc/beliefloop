@@ -9282,23 +9282,23 @@ Response:
 
 ```json
 {
-  "document": "upload-rules.md",
+  "document": "greeting.txt",
   "from": {
     "version": 1,
-    "format": "markdown",
-    "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "lines": 3,
-    "bytes": 61,
-    "addedAt": "2026-12-20T09:00:00.000Z",
+    "format": "text",
+    "contentHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+    "lines": 1,
+    "bytes": 9,
+    "addedAt": "2026-12-20T09:12:00.000Z",
     "endsWithLineFeed": true
   },
   "to": {
     "version": 2,
-    "format": "markdown",
-    "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    "lines": 3,
-    "bytes": 62,
-    "addedAt": "2026-12-20T09:40:00.000Z",
+    "format": "text",
+    "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "lines": 1,
+    "bytes": 21,
+    "addedAt": "2026-12-20T09:12:00.000Z",
     "endsWithLineFeed": true
   },
   "isIdentical": false,
@@ -9308,28 +9308,16 @@ Response:
     {
       "lines": [
         {
-          "change": "same",
-          "from": 1,
-          "to": 1,
-          "text": "# Upload rules"
-        },
-        {
-          "change": "same",
-          "from": 2,
-          "to": 2,
-          "text": ""
-        },
-        {
           "change": "removed",
-          "from": 3,
+          "from": 1,
           "to": null,
-          "text": "Every client accepts uploads of up to 50 MB."
+          "text": "Welcome!"
         },
         {
           "change": "added",
           "from": null,
-          "to": 3,
-          "text": "Every client accepts uploads of up to 100 MB."
+          "to": 1,
+          "text": "Welcome to the team!"
         }
       ]
     }

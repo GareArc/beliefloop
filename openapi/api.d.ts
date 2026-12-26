@@ -5121,9 +5121,13 @@ export interface operations {
     searchMembers: {
         parameters: {
             query?: {
-                /** @description Every word of it occurs in the name, the address or the job title, in any case */
+                /**
+                 * @description Every word of it occurs in the name, the address or the job title, in any case
+                 * @example engineer
+                 */
                 text?: components["schemas"]["Text"];
                 role?: "admin" | "member";
+                /** @example active */
                 status?: "active" | "disabled";
                 /** @description Lets nobody through if there is no such group */
                 group?: components["schemas"]["Id"];
@@ -5189,6 +5193,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example robin */
                 memberId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -5241,6 +5246,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example robin */
                 memberId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -6213,6 +6219,7 @@ export interface operations {
         parameters: {
             query?: {
                 text?: components["schemas"]["Text"];
+                /** @example notify */
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
@@ -6312,6 +6319,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -6607,6 +6615,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -6928,6 +6937,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -7252,6 +7262,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -7602,6 +7613,7 @@ export interface operations {
     listBeliefs: {
         parameters: {
             query?: {
+                /** @example active */
                 state?: "active" | "retired";
                 kind?: "observed" | "asserted" | "inferred";
                 text?: components["schemas"]["Text"];
@@ -7718,7 +7730,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description An exact revision, `<belief_id>@<revision>` */
+                /**
+                 * @description An exact revision, `<belief_id>@<revision>`
+                 * @example belief-gateway@1
+                 */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
@@ -7879,6 +7894,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example source-upload-rules-1 */
                 sourceId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -7976,11 +7992,13 @@ export interface operations {
     getSourceFragment: {
         parameters: {
             query?: {
+                /** @example L3 */
                 locator?: components["schemas"]["SourceLocator"];
                 context?: number;
             };
             header?: never;
             path: {
+                /** @example source-upload-rules-1 */
                 sourceId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -8121,6 +8139,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example challenge-2-1 */
                 operationId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -8444,6 +8463,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -8817,6 +8837,7 @@ export interface operations {
     search: {
         parameters: {
             query: {
+                /** @example upload */
                 q: components["schemas"]["Text"];
                 kind?: "finding" | "belief" | "judgment" | "topic";
                 limit?: number;
@@ -9449,6 +9470,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example engineering */
                 groupId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -9498,6 +9520,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example engineering */
                 groupId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -9539,6 +9562,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example engineering */
                 groupId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -9604,7 +9628,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example engineering */
                 groupId: components["schemas"]["Id"];
+                /** @example alex */
                 memberId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -9674,7 +9700,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example engineering */
                 groupId: components["schemas"]["Id"];
+                /** @example robin */
                 memberId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -10141,7 +10169,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The name of a provider in `getModelSettings` */
+                /**
+                 * @description The name of a provider in `getModelSettings`
+                 * @example acme
+                 */
                 provider: string;
             };
             cookie?: never;
@@ -10327,7 +10358,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The name of a provider in `getModelSettings` */
+                /**
+                 * @description The name of a provider in `getModelSettings`
+                 * @example acme
+                 */
                 provider: string;
             };
             cookie?: never;
@@ -10573,7 +10607,10 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description An exact revision, `<belief_id>@<revision>` */
+                /**
+                 * @description An exact revision, `<belief_id>@<revision>`
+                 * @example belief-gap@1
+                 */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
@@ -10602,7 +10639,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description An exact revision, `<belief_id>@<revision>` */
+                /**
+                 * @description An exact revision, `<belief_id>@<revision>`
+                 * @example belief-gateway@1
+                 */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
@@ -10632,7 +10672,10 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description An exact revision, `<belief_id>@<revision>` */
+                /**
+                 * @description An exact revision, `<belief_id>@<revision>`
+                 * @example belief-rule@1
+                 */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
@@ -10661,6 +10704,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example ticket-1 */
                 ticketId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -10686,10 +10730,17 @@ export interface operations {
     getAnalyticsOverview: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
             };
             header?: never;
@@ -10767,12 +10818,22 @@ export interface operations {
     getTicketTrends: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
-                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                /**
+                 * @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month
+                 * @example day
+                 */
                 interval?: "day" | "week" | "month";
                 topic?: components["schemas"]["Id"];
                 classification?: "difference" | "open_question";
@@ -10852,12 +10913,22 @@ export interface operations {
     getBeliefTrends: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
-                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                /**
+                 * @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month
+                 * @example day
+                 */
                 interval?: "day" | "week" | "month";
                 kind?: "observed" | "asserted" | "inferred";
             };
@@ -10997,12 +11068,22 @@ export interface operations {
     getSourceStatistics: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
-                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                /**
+                 * @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month
+                 * @example day
+                 */
                 interval?: "day" | "week" | "month";
             };
             header?: never;
@@ -11081,10 +11162,17 @@ export interface operations {
     getTopicDistribution: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
             };
             header?: never;
@@ -11170,12 +11258,22 @@ export interface operations {
     getRunStatistics: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
-                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                /**
+                 * @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month
+                 * @example day
+                 */
                 interval?: "day" | "week" | "month";
                 role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
             };
@@ -11250,12 +11348,22 @@ export interface operations {
     getUsageStatistics: {
         parameters: {
             query: {
-                /** @description The first instant that counts */
+                /**
+                 * @description The first instant that counts
+                 * @example 2026-12-18T23:00:00.000Z
+                 */
                 from: components["schemas"]["Timestamp"];
-                /** @description The first instant that no longer counts. After `from` */
+                /**
+                 * @description The first instant that no longer counts. After `from`
+                 * @example 2026-12-21T23:00:00.000Z
+                 */
                 to: components["schemas"]["Timestamp"];
+                /** @example Europe/Berlin */
                 timeZone?: components["schemas"]["TimeZone"];
-                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                /**
+                 * @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month
+                 * @example day
+                 */
                 interval?: "day" | "week" | "month";
                 role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
                 model?: components["schemas"]["Text"];
@@ -11433,6 +11541,7 @@ export interface operations {
     discover: {
         parameters: {
             query?: {
+                /** @example upload */
                 q?: components["schemas"]["Text"];
                 kinds?: string;
                 /** @description Tickets of this active Topic, and the Beliefs that they adopted */
@@ -11505,6 +11614,7 @@ export interface operations {
     suggest: {
         parameters: {
             query: {
+                /** @example upl */
                 q: components["schemas"]["Text"];
                 kinds?: string;
                 limit?: number;
@@ -11543,7 +11653,10 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+                /**
+                 * @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it
+                 * @example ticket:ticket-1
+                 */
                 key: components["schemas"]["EntityKey"];
             };
             cookie?: never;
@@ -11736,6 +11849,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example conversation-1 */
                 conversationId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -11764,6 +11878,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example conversation-1 */
                 conversationId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -11805,6 +11920,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example conversation-1 */
                 conversationId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -11862,7 +11978,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example conversation-1 */
                 conversationId: components["schemas"]["Id"];
+                /** @example message-2 */
                 messageId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12104,6 +12222,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example notification-6 */
                 notificationId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12521,6 +12640,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example filter-1 */
                 filterId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12562,6 +12682,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example filter-1 */
                 filterId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12676,6 +12797,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example topic-upload-limits */
                 topicId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12717,6 +12839,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example topic-upload-limits */
                 topicId: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -12867,7 +12990,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -12895,7 +13020,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -12982,7 +13109,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13052,7 +13181,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13124,7 +13255,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13175,7 +13308,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13258,7 +13393,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13371,7 +13508,9 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
             };
             cookie?: never;
@@ -13404,8 +13543,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
+                /** @example 412 */
                 number: number;
             };
             cookie?: never;
@@ -13436,8 +13578,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example acme */
                 owner: string;
+                /** @example gateway */
                 name: string;
+                /** @example 412 */
                 number: number;
             };
             cookie?: never;
@@ -13720,6 +13865,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example upload-rules.md */
                 document: components["schemas"]["Text"];
             };
             cookie?: never;
@@ -13785,6 +13931,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example upload-rules.md */
                 document: components["schemas"]["Text"];
             };
             cookie?: never;
@@ -13862,6 +14009,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example upload-rules.md */
                 document: components["schemas"]["Text"];
             };
             cookie?: never;
@@ -13990,7 +14138,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example upload-rules.md */
                 document: components["schemas"]["Text"];
+                /** @example 1 */
                 version: number;
             };
             cookie?: never;
@@ -14020,12 +14170,15 @@ export interface operations {
     compareDocumentVersions: {
         parameters: {
             query: {
+                /** @example 1 */
                 from: number;
+                /** @example 2 */
                 to: number;
                 context?: number;
             };
             header?: never;
             path: {
+                /** @example greeting.txt */
                 document: components["schemas"]["Text"];
             };
             cookie?: never;
@@ -14053,7 +14206,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example upload-rules.md */
                 document: components["schemas"]["Text"];
+                /** @example 1 */
                 version: number;
             };
             cookie?: never;

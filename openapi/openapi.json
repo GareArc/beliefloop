@@ -864,7 +864,8 @@
               "description": "Every word of it occurs in the name, the address or the job title, in any case",
               "$ref": "#/components/schemas/Text"
             },
-            "description": "Every word of it occurs in the name, the address or the job title, in any case"
+            "description": "Every word of it occurs in the name, the address or the job title, in any case",
+            "example": "engineer"
           },
           {
             "in": "query",
@@ -886,7 +887,8 @@
                 "active",
                 "disabled"
               ]
-            }
+            },
+            "example": "active"
           },
           {
             "in": "query",
@@ -1031,7 +1033,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "robin"
           }
         ],
         "responses": {
@@ -1101,7 +1104,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "robin"
           }
         ],
         "requestBody": {
@@ -2434,7 +2438,8 @@
                 "board",
                 "notify"
               ]
-            }
+            },
+            "example": "notify"
           },
           {
             "in": "query",
@@ -2675,7 +2680,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "responses": {
@@ -2989,7 +2995,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "requestBody": {
@@ -3356,7 +3363,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "requestBody": {
@@ -3714,7 +3722,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "requestBody": {
@@ -4100,7 +4109,8 @@
                 "active",
                 "retired"
               ]
-            }
+            },
+            "example": "active"
           },
           {
             "in": "query",
@@ -4329,7 +4339,8 @@
               "$ref": "#/components/schemas/BeliefKeyParam"
             },
             "required": true,
-            "description": "An exact revision, `<belief_id>@<revision>`"
+            "description": "An exact revision, `<belief_id>@<revision>`",
+            "example": "belief-gateway@1"
           }
         ],
         "responses": {
@@ -4508,7 +4519,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "source-upload-rules-1"
           }
         ],
         "responses": {
@@ -4626,14 +4638,16 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "source-upload-rules-1"
           },
           {
             "in": "query",
             "name": "locator",
             "schema": {
               "$ref": "#/components/schemas/SourceLocator"
-            }
+            },
+            "example": "L3"
           },
           {
             "in": "query",
@@ -4868,7 +4882,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "challenge-2-1"
           }
         ],
         "responses": {
@@ -5210,7 +5225,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "responses": {
@@ -5702,7 +5718,8 @@
             "schema": {
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload"
           },
           {
             "in": "query",
@@ -6716,7 +6733,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "engineering"
           }
         ],
         "responses": {
@@ -6783,7 +6801,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "engineering"
           }
         ],
         "requestBody": {
@@ -6895,7 +6914,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "engineering"
           }
         ],
         "requestBody": {
@@ -6975,7 +6995,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "engineering"
           },
           {
             "in": "path",
@@ -6983,7 +7004,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "alex"
           }
         ],
         "requestBody": {
@@ -7082,7 +7104,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "engineering"
           },
           {
             "in": "path",
@@ -7090,7 +7113,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "robin"
           }
         ],
         "requestBody": {
@@ -8261,7 +8285,8 @@
               "description": "The name of a provider in `getModelSettings`"
             },
             "required": true,
-            "description": "The name of a provider in `getModelSettings`"
+            "description": "The name of a provider in `getModelSettings`",
+            "example": "acme"
           }
         ],
         "requestBody": {
@@ -8488,7 +8513,8 @@
               "description": "The name of a provider in `getModelSettings`"
             },
             "required": true,
-            "description": "The name of a provider in `getModelSettings`"
+            "description": "The name of a provider in `getModelSettings`",
+            "example": "acme"
           }
         ],
         "requestBody": {
@@ -9051,7 +9077,8 @@
               "$ref": "#/components/schemas/BeliefKeyParam"
             },
             "required": true,
-            "description": "An exact revision, `<belief_id>@<revision>`"
+            "description": "An exact revision, `<belief_id>@<revision>`",
+            "example": "belief-gap@1"
           },
           {
             "in": "query",
@@ -10026,7 +10053,8 @@
               "$ref": "#/components/schemas/BeliefKeyParam"
             },
             "required": true,
-            "description": "An exact revision, `<belief_id>@<revision>`"
+            "description": "An exact revision, `<belief_id>@<revision>`",
+            "example": "belief-gateway@1"
           }
         ],
         "responses": {
@@ -10236,7 +10264,8 @@
               "$ref": "#/components/schemas/BeliefKeyParam"
             },
             "required": true,
-            "description": "An exact revision, `<belief_id>@<revision>`"
+            "description": "An exact revision, `<belief_id>@<revision>`",
+            "example": "belief-rule@1"
           },
           {
             "in": "query",
@@ -10461,7 +10490,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "ticket-1"
           }
         ],
         "responses": {
@@ -11098,7 +11128,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -11108,7 +11139,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -11116,7 +11148,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           }
         ],
         "responses": {
@@ -11594,7 +11627,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -11604,7 +11638,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -11612,7 +11647,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           },
           {
             "in": "query",
@@ -11627,7 +11663,8 @@
                 "month"
               ]
             },
-            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month"
+            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month",
+            "example": "day"
           },
           {
             "in": "query",
@@ -12067,7 +12104,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12077,7 +12115,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12085,7 +12124,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           },
           {
             "in": "query",
@@ -12100,7 +12140,8 @@
                 "month"
               ]
             },
-            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month"
+            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month",
+            "example": "day"
           },
           {
             "in": "query",
@@ -12399,7 +12440,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12409,7 +12451,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12417,7 +12460,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           },
           {
             "in": "query",
@@ -12432,7 +12476,8 @@
                 "month"
               ]
             },
-            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month"
+            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month",
+            "example": "day"
           }
         ],
         "responses": {
@@ -12854,7 +12899,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12864,7 +12910,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -12872,7 +12919,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           }
         ],
         "responses": {
@@ -13041,7 +13089,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -13051,7 +13100,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -13059,7 +13109,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           },
           {
             "in": "query",
@@ -13074,7 +13125,8 @@
                 "month"
               ]
             },
-            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month"
+            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month",
+            "example": "day"
           },
           {
             "in": "query",
@@ -13535,7 +13587,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that counts"
+            "description": "The first instant that counts",
+            "example": "2026-12-18T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -13545,7 +13598,8 @@
               "$ref": "#/components/schemas/Timestamp"
             },
             "required": true,
-            "description": "The first instant that no longer counts. After `from`"
+            "description": "The first instant that no longer counts. After `from`",
+            "example": "2026-12-21T23:00:00.000Z"
           },
           {
             "in": "query",
@@ -13553,7 +13607,8 @@
             "schema": {
               "default": "UTC",
               "$ref": "#/components/schemas/TimeZone"
-            }
+            },
+            "example": "Europe/Berlin"
           },
           {
             "in": "query",
@@ -13568,7 +13623,8 @@
                 "month"
               ]
             },
-            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month"
+            "description": "One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month",
+            "example": "day"
           },
           {
             "in": "query",
@@ -14629,7 +14685,8 @@
             "schema": {
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
-            }
+            },
+            "example": "upload"
           },
           {
             "in": "query",
@@ -15875,7 +15932,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upl"
           },
           {
             "in": "query",
@@ -16027,7 +16085,8 @@
               "$ref": "#/components/schemas/EntityKey"
             },
             "required": true,
-            "description": "`<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it"
+            "description": "`<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it",
+            "example": "ticket:ticket-1"
           },
           {
             "in": "query",
@@ -16769,7 +16828,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "conversation-1"
           }
         ],
         "responses": {
@@ -17095,7 +17155,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "conversation-1"
           }
         ],
         "requestBody": {
@@ -17175,7 +17236,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "conversation-1"
           }
         ],
         "requestBody": {
@@ -17318,7 +17380,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "conversation-1"
           },
           {
             "in": "path",
@@ -17326,7 +17389,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "message-2"
           }
         ],
         "requestBody": {
@@ -17697,7 +17761,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "notification-6"
           }
         ],
         "requestBody": {
@@ -18363,7 +18428,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "filter-1"
           }
         ],
         "requestBody": {
@@ -18459,7 +18525,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "filter-1"
           }
         ],
         "requestBody": {
@@ -18662,7 +18729,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "topic-upload-limits"
           }
         ],
         "responses": {
@@ -18722,7 +18790,8 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             },
-            "required": true
+            "required": true,
+            "example": "topic-upload-limits"
           }
         ],
         "requestBody": {
@@ -19817,7 +19886,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -19826,7 +19896,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "responses": {
@@ -20006,7 +20077,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20015,7 +20087,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20147,7 +20220,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20156,7 +20230,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20256,7 +20331,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20265,7 +20341,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20367,7 +20444,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20376,7 +20454,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20576,7 +20655,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20585,7 +20665,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20728,7 +20809,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20737,7 +20819,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           }
         ],
         "requestBody": {
@@ -20909,7 +20992,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -20918,7 +21002,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           },
           {
             "in": "query",
@@ -21158,7 +21243,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -21167,7 +21253,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           },
           {
             "in": "path",
@@ -21177,7 +21264,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 412
           }
         ],
         "responses": {
@@ -21379,7 +21467,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "acme"
           },
           {
             "in": "path",
@@ -21388,7 +21477,8 @@
               "type": "string",
               "pattern": "^[\\w.-]+$"
             },
-            "required": true
+            "required": true,
+            "example": "gateway"
           },
           {
             "in": "path",
@@ -21398,7 +21488,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 412
           }
         ],
         "requestBody": {
@@ -22153,7 +22244,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload-rules.md"
           }
         ],
         "responses": {
@@ -22237,7 +22329,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload-rules.md"
           }
         ],
         "requestBody": {
@@ -22348,7 +22441,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload-rules.md"
           }
         ],
         "requestBody": {
@@ -22577,7 +22671,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload-rules.md"
           },
           {
             "in": "path",
@@ -22587,7 +22682,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 1
           }
         ],
         "responses": {
@@ -22795,7 +22891,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "greeting.txt"
           },
           {
             "in": "query",
@@ -22805,7 +22902,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 1
           },
           {
             "in": "query",
@@ -22815,7 +22913,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 2
           },
           {
             "in": "query",
@@ -22839,23 +22938,23 @@
                 "examples": {
                   "default": {
                     "value": {
-                      "document": "upload-rules.md",
+                      "document": "greeting.txt",
                       "from": {
                         "version": 1,
-                        "format": "markdown",
-                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                        "lines": 3,
-                        "bytes": 61,
-                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "format": "text",
+                        "contentHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+                        "lines": 1,
+                        "bytes": 9,
+                        "addedAt": "2026-12-20T09:12:00.000Z",
                         "endsWithLineFeed": true
                       },
                       "to": {
                         "version": 2,
-                        "format": "markdown",
-                        "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-                        "lines": 3,
-                        "bytes": 62,
-                        "addedAt": "2026-12-20T09:40:00.000Z",
+                        "format": "text",
+                        "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                        "lines": 1,
+                        "bytes": 21,
+                        "addedAt": "2026-12-20T09:12:00.000Z",
                         "endsWithLineFeed": true
                       },
                       "isIdentical": false,
@@ -22865,28 +22964,16 @@
                         {
                           "lines": [
                             {
-                              "change": "same",
-                              "from": 1,
-                              "to": 1,
-                              "text": "# Upload rules"
-                            },
-                            {
-                              "change": "same",
-                              "from": 2,
-                              "to": 2,
-                              "text": ""
-                            },
-                            {
                               "change": "removed",
-                              "from": 3,
+                              "from": 1,
                               "to": null,
-                              "text": "Every client accepts uploads of up to 50 MB."
+                              "text": "Welcome!"
                             },
                             {
                               "change": "added",
                               "from": null,
-                              "to": 3,
-                              "text": "Every client accepts uploads of up to 100 MB."
+                              "to": 1,
+                              "text": "Welcome to the team!"
                             }
                           ]
                         }
@@ -22898,23 +22985,23 @@
                   "identical": {
                     "summary": "Both hold the same bytes",
                     "value": {
-                      "document": "upload-rules.md",
+                      "document": "greeting.txt",
                       "from": {
                         "version": 1,
-                        "format": "markdown",
-                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                        "lines": 3,
-                        "bytes": 61,
-                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "format": "text",
+                        "contentHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+                        "lines": 1,
+                        "bytes": 9,
+                        "addedAt": "2026-12-20T09:12:00.000Z",
                         "endsWithLineFeed": true
                       },
                       "to": {
                         "version": 1,
-                        "format": "markdown",
-                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                        "lines": 3,
-                        "bytes": 61,
-                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "format": "text",
+                        "contentHash": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+                        "lines": 1,
+                        "bytes": 9,
+                        "addedAt": "2026-12-20T09:12:00.000Z",
                         "endsWithLineFeed": true
                       },
                       "isIdentical": true,
@@ -22965,7 +23052,8 @@
               "maxLength": 200,
               "$ref": "#/components/schemas/Text"
             },
-            "required": true
+            "required": true,
+            "example": "upload-rules.md"
           },
           {
             "in": "path",
@@ -22975,7 +23063,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "required": true
+            "required": true,
+            "example": 1
           }
         ],
         "requestBody": {
