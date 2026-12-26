@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
 import type { Timestamp } from "../../../contracts"
 import {
   AccessStatus,
@@ -41,9 +41,13 @@ const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(reposit
 export function createIntakeStore(database: Pick<Database, "db" | "transaction">): IntakeStore {
   const { db, transaction } = database
 
-  const changeRepository = async (repository: string, change: Partial<typeof repositories.$inferInsert>) => {
+  const changeRepository = async (
+    repository: string,
+    change: Parameters<ReturnType<typeof db.update<typeof repositories>>["set"]>[0],
+    condition?: SQL,
+  ) => {
     const changed = await translated(() =>
-      db.update(repositories).set(change).where(eq(repositories.repository, repository)).returning({ repository: repositories.repository }),
+      db.update(repositories).set(change).where(and(eq(repositories.repository, repository), condition)).returning({ repository: repositories.repository }),
     )
     return changed.length > 0
   }
@@ -77,21 +81,31 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
     },
 
     setEnabled: (repository, enabled, now) =>
-      changeRepository(repository, enabled ? { enabled, nextSyncAt: now.toISOString() } : { enabled, claim: null }),
+      enabled
+        ? changeRepository(repository, { enabled, nextSyncAt: now.toISOString() }, isNull(repositories.archivedAt))
+        : changeRepository(repository, { enabled, claim: null }),
+    setArchived: (repository, archived, now) =>
+      changeRepository(
+        repository,
+        archived ? { archivedAt: sql`coalesce(${repositories.archivedAt}, ${now.toISOString()}::timestamptz)`, enabled: false, claim: null } : { archivedAt: null },
+      ),
 
-    requestSync: (repository, now) => changeRepository(repository, { nextSyncAt: now.toISOString() }),
+    requestSync: (repository, now) => changeRepository(repository, { nextSyncAt: now.toISOString() }, eq(repositories.enabled, true)),
 
     requestBackfill: (repository, since, now) =>
       transaction(async queries => {
         const [row] = await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update")
-        if (!row) return false
-        const from = since ?? BEGINNING
+        if (!row?.enabled) return false
+        const { backfill } = row
+        const goesOn = backfill !== null && backfill.finishedAt === null && (backfill.since ?? BEGINNING) < (since ?? BEGINNING)
+        const start = goesOn ? backfill.since : since
+        const from = start ?? BEGINNING
         const at = now.toISOString()
         await queries
           .update(repositories)
           .set({
             collectFrom: from < row.collectFrom ? from : row.collectFrom,
-            backfill: { since, startedAt: at, nextPage: 1, reachedBackTo: null, finishedAt: null },
+            backfill: { since: start, startedAt: at, nextPage: 1, reachedBackTo: null, finishedAt: null },
             nextSyncAt: at,
             claim: null,
           })
@@ -120,6 +134,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
               repository: pullRequests.repository,
               state: deliveries.state,
               all: count(),
+              running: sql<number>`count(${deliveries.claim})`.mapWith(Number),
               backfilled: sql<number>`count(*) filter (where ${inBackfill})`.mapWith(Number),
             })
             .from(pullRequests)
@@ -135,6 +150,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           repository: row.repository,
           branch: COLLECTED_BRANCH,
           enabled: row.enabled,
+          archivedAt: row.archivedAt,
           access: { status: row.accessStatus, checkedAt: row.accessCheckedAt },
           collectFrom: row.collectFrom,
           lastSyncedAt: row.lastSyncedAt,
@@ -143,6 +159,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           pausedUntil: row.pausedUntil,
           failure: row.failure,
           pullRequests: toCounts(own.map(({ state, all }) => [state, all])),
+          runningPullRequests: own.find(({ state }) => state === DeliveryState.Pending)?.running ?? 0,
           backfill: "startedAt" in backfill ? { ...backfill, pullRequests: toCounts(own.map(({ state, backfilled }) => [state, backfilled])) } : null,
         }
       })
@@ -413,11 +430,12 @@ const toCounts = (counts: [DeliveryState, number][]): PullRequestCounts => ({
   ...Object.fromEntries(counts),
 })
 
-const toProcessing = ({ state, attempts, operationId, failure, settledAt, claim }: typeof deliveries.$inferSelect): Processing => ({
+const toProcessing = ({ state, attempts, operationId, failure, settledAt, claimableAt, claim }: typeof deliveries.$inferSelect): Processing => ({
   state,
   attempts,
   operationId,
   failure,
   settledAt,
+  nextAttemptAt: state === DeliveryState.Pending && claim === null ? claimableAt : null,
   isRunning: claim !== null,
 })

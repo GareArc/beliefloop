@@ -32,6 +32,7 @@ import {
   RateLimited,
   type Repository,
   type SettledDelivery,
+  StateConflict,
   type VersionKey,
 } from "./ports"
 import { createWorker } from "./worker"
@@ -105,14 +106,19 @@ export type Drained = Record<Exclude<DeliveryState, "pending">, number> & { pend
 export type Sources = {
   supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS; syncEveryMs: number }
 
-  // Starts enabled and collects what is merged from now on. Earlier pull requests need a backfill.
+  // Starts enabled and collects what is merged from now on. Earlier pull requests need a backfill. One that was added
+  // before, in any letter case, stays as it is. An archived one is refused with `StateConflict`, because adding starts a
+  // collection and restoring does not.
   addRepository(repository: string): Promise<Repository>
   // Disabling stops the collection and holds the pull requests whose diff was not read yet. What was admitted stays.
-  // Enabling again also collects what was merged meanwhile.
+  // Enabling again also collects what was merged meanwhile. An archived one cannot be enabled: `StateConflict`.
   setEnabled(repository: string, enabled: boolean): Promise<Repository>
+  // Archiving also disables, and everything that was collected stays. Restoring leaves the repository disabled, so that
+  // nobody starts a collection by accident.
+  setArchived(repository: string, archived: boolean): Promise<Repository>
   // Asks GitHub now, in bounded time. Works for a disabled repository too, and switches nothing.
   checkAccess(repository: string): Promise<Repository>
-  // Both let the next poll of any process collect at once.
+  // Both let the next poll of any process collect at once, and refuse a disabled repository with `StateConflict`.
   sync(repository: string): Promise<Repository>
   backfill(repository: string, options?: { since?: Date }): Promise<Repository>
   repositories(): Promise<Repository[]>
@@ -201,16 +207,17 @@ export function createSources(ports: SourcesPorts): Sources {
 
   const findRepository = async (repository: string) => (await store.repositories()).find(known => known.repository === repository) ?? null
 
-  async function repositoryOf(repository: string, isKnown = true): Promise<Repository> {
-    const found = isKnown && (await findRepository(repository))
+  async function repositoryOf(repository: string): Promise<Repository> {
+    const found = await findRepository(repository)
     if (!found) throw invalid(`The repository ${repository} was not added`)
     return found
   }
 
-  async function enabledRepository(text: string): Promise<string> {
-    const { repository, enabled } = await repositoryOf(toRepository(text))
-    if (!enabled) throw invalid(`The collection of ${repository} is disabled`)
-    return repository
+  // The store checks the state and changes it in one step. This says why it refused.
+  async function changed(repository: string, isDone: boolean): Promise<Repository> {
+    const found = await repositoryOf(repository)
+    if (isDone) return found
+    throw new StateConflict(found.archivedAt ? `The repository ${repository} is archived. Restore it first.` : `The collection of ${repository} is disabled`)
   }
 
   async function askAccess(repository: string): Promise<void> {
@@ -262,11 +269,17 @@ export function createSources(ports: SourcesPorts): Sources {
     async addRepository(text) {
       const repository = toRepository(text)
       await store.addRepository(repository, clock.now())
-      return repositoryOf(repository)
+      const found = await repositoryOf(repository)
+      if (found.archivedAt) throw new StateConflict(`The repository ${repository} is archived. Restore it instead of adding it again. What it brought in is still there.`)
+      return found
     },
     async setEnabled(text, enabled) {
       const repository = toRepository(text)
-      return repositoryOf(repository, await store.setEnabled(repository, enabled, clock.now()))
+      return changed(repository, await store.setEnabled(repository, enabled, clock.now()))
+    },
+    async setArchived(text, archived) {
+      const repository = toRepository(text)
+      return changed(repository, await store.setArchived(repository, archived, clock.now()))
     },
     async checkAccess(text) {
       const { repository } = await repositoryOf(toRepository(text))
@@ -283,13 +296,13 @@ export function createSources(ports: SourcesPorts): Sources {
       return repositoryOf(repository)
     },
     async sync(text) {
-      const repository = await enabledRepository(text)
-      return repositoryOf(repository, await store.requestSync(repository, clock.now()))
+      const repository = toRepository(text)
+      return changed(repository, await store.requestSync(repository, clock.now()))
     },
     async backfill(text, { since } = {}) {
-      const repository = await enabledRepository(text)
+      const repository = toRepository(text)
       const from = since ? Timestamp.parse(since.toISOString()) : null
-      return repositoryOf(repository, await store.requestBackfill(repository, from, clock.now()))
+      return changed(repository, await store.requestBackfill(repository, from, clock.now()))
     },
     repositories: () => store.repositories(),
     repository: async name => findRepository(toRepository(name)),

@@ -16,6 +16,7 @@ import {
   type IntakeStore,
   RateLimited,
   type SourcesPorts,
+  StateConflict,
 } from "../../src/modules/sources"
 import { parseSourcesCommand } from "../../src/sources-command"
 import { ControlledClock } from "../clock"
@@ -264,6 +265,22 @@ test("disabling stops collection and keeps what was admitted, and enabling again
   await sources.setEnabled(REPOSITORY, true)
   expect(await sources.drain()).toMatchObject({ admitted: 2, pending: 0 })
   expect(Object.keys(await statesOf())).toEqual(["41", "42", "45"])
+})
+
+test("an archived repository refuses to start again by itself, also if only the module is asked", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  const { sources, clock } = startProcess(github, [observed()])
+  await expect(sources.setArchived(REPOSITORY, true)).rejects.toMatchObject({ message: expect.stringContaining("was not added") })
+  await sources.addRepository(REPOSITORY)
+  await sources.backfill(REPOSITORY)
+  await sources.drain()
+  const archived = await sources.setArchived(REPOSITORY, true)
+  expect(archived).toMatchObject({ enabled: false, archivedAt: clock.now().toISOString(), isCollecting: false })
+  const attempts = [() => sources.addRepository(REPOSITORY), () => sources.setEnabled(REPOSITORY, true), () => sources.sync(REPOSITORY), () => sources.backfill(REPOSITORY)]
+  for (const attempt of attempts) await expect(attempt()).rejects.toBeInstanceOf(StateConflict)
+  expect(await sources.repository(REPOSITORY)).toEqual(archived)
+  expect((await sources.cognitionOf({ repository: REPOSITORY, number: 41 }))!.beliefs).toHaveLength(1)
+  expect(await sources.setArchived(REPOSITORY, false)).toEqual({ ...archived, archivedAt: null })
 })
 
 test("disabling during a collection ends it", async () => {

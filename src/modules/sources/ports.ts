@@ -69,11 +69,20 @@ export class AccessRefused extends OperationError {
   }
 }
 
-export class NameTaken extends OperationError {
+// The present state of the record does not allow what was asked. The message says what to do instead.
+export class StateConflict extends OperationError {
+  override name = "StateConflict"
+
+  constructor(message: string) {
+    super(OperationErrorCode.InvalidInput, message)
+  }
+}
+
+export class NameTaken extends StateConflict {
   override name = "NameTaken"
 
   constructor() {
-    super(OperationErrorCode.InvalidInput, "A document with this name and other content exists. Add a version to it instead.")
+    super("A document with this name and other content exists. Add a version to it instead.")
   }
 }
 
@@ -90,6 +99,8 @@ export type Processing = {
   // How the last attempt failed. A pending one that failed before is tried again.
   failure: OperationFailure | null
   settledAt: Timestamp | null
+  // When a pending one may be tried. Null once it is over and while an attempt has it.
+  nextAttemptAt: Timestamp | null
   // Whether an attempt has it now. It stays set until the lease runs out if the process of that attempt died.
   isRunning: boolean
 }
@@ -158,6 +169,8 @@ export type Repository = {
   repository: string
   branch: typeof COLLECTED_BRANCH
   enabled: boolean
+  // Null while it is shown. An archived one is disabled, and everything that it brought in stays.
+  archivedAt: Timestamp | null
   access: { status: AccessStatus; checkedAt: Timestamp | null }
   collectFrom: Timestamp
   lastSyncedAt: Timestamp | null
@@ -169,6 +182,8 @@ export type Repository = {
   // Why the last collection ended early.
   failure: OperationFailure | null
   pullRequests: PullRequestCounts
+  // How many of the pending ones an attempt has now.
+  runningPullRequests: number
   // The counts are the known pull requests that were merged in the period that the backfill covers.
   backfill: (Omit<Backfill, "nextPage"> & { pullRequests: PullRequestCounts }) | null
 }
@@ -236,11 +251,15 @@ export type VersionKey = { document: string; version: number }
 export interface IntakeStore {
   // False if it exists.
   addRepository(repository: string, now: Date): Promise<boolean>
-  // Disabling ends a running collection. These three are false for an unknown repository.
+  // Disabling ends a running collection. These four are false for an unknown repository, and the state can refuse them:
+  // an archived one cannot be enabled, and a disabled one is not synced or backfilled.
   setEnabled(repository: string, enabled: boolean, now: Date): Promise<boolean>
+  // Archiving also disables. Restoring leaves it disabled. The time of the first archiving stays.
+  setArchived(repository: string, archived: boolean, now: Date): Promise<boolean>
   // Lets the next poll collect. Neither passes a pause.
   requestSync(repository: string, now: Date): Promise<boolean>
-  // Also lets collection reach back to `since` from now on, and ends a running collection so that it starts again.
+  // Also lets collection reach back to `since` from now on, and ends a running collection so that it starts again. An
+  // unfinished backfill that reaches further back keeps its own start, so that none of its period is left out.
   requestBackfill(repository: string, since: Timestamp | null, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>

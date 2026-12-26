@@ -4,9 +4,19 @@ import { SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
 import { ContentHash, Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { Access } from "./access"
-import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery } from "./operation"
+import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation"
+import { OperationalState } from "./status"
 
-// Built-in data sources: merged pull requests of GitHub and documents. Owner: M2 behind the intake service.
+// Built-in data sources: merged pull requests of GitHub and documents. Owner: M2 behind the intake service. The texts of
+// `describe` are part of the OpenAPI document.
+//
+// What is collected
+// - Only pull requests that were merged into `main`, from the moment on in which the repository was added. Earlier ones need
+//   a backfill. Open ones, drafts, other branches and plain commits are never read.
+// - A pull request is delivered once, whatever is added, synced, backfilled, disabled or archived again.
+// - A repository is a subscription under its GitHub name, in lower case. There is no operation that points it at another
+//   one: add the other repository and disable or archive this one, whose history stays under its own name.
+// - Nothing is ever deleted. Archiving hides a repository, and every record of it opens at its direct address.
 
 const Count = z.int().nonnegative()
 const Repository = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must be <owner>/<name>")
@@ -39,6 +49,96 @@ export const IntakeCapabilities = z.strictObject({
 })
 export type IntakeCapabilities = z.infer<typeof IntakeCapabilities>
 
+// What the server does with a record: the shared vocabulary, and the one reason behind it. Each reason belongs to exactly
+// one state, so a screen that knows only the state is right too.
+const statusOf = <const R extends string>(reasons: Readonly<Record<R, OperationalState>>, meaning: string) =>
+  z
+    .strictObject({
+      state: z.enum(OperationalState),
+      reason: z.enum(Object.keys(reasons) as [R, ...R[]]),
+      until: Timestamp.nullable().describe("When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first"),
+    })
+    .describe(meaning)
+
+// In the order in which one hides the next.
+export const REPOSITORY_REASONS = {
+  archived: OperationalState.Disabled,
+  disabled: OperationalState.Disabled,
+  syncing: OperationalState.Running,
+  access_refused: OperationalState.Unconfigured,
+  rate_limited: OperationalState.Waiting,
+  sync_failed: OperationalState.Failed,
+  processing: OperationalState.Running,
+  model_unconfigured: OperationalState.Unconfigured,
+  processing_queued: OperationalState.Waiting,
+  sync_due: OperationalState.Waiting,
+  pull_requests_failed: OperationalState.Failed,
+  nothing_collected: OperationalState.Idle,
+  up_to_date: OperationalState.Idle,
+} as const satisfies Record<string, OperationalState>
+export type RepositoryReason = keyof typeof REPOSITORY_REASONS
+export const RepositoryStatus = statusOf(
+  REPOSITORY_REASONS,
+  [
+    "What happens with the repository now. The first of these reasons that applies:",
+    "`archived` or `disabled` by a person;",
+    "`syncing`: GitHub is being read;",
+    "`access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait;",
+    "`rate_limited` by GitHub `until`;",
+    "`sync_failed`: the last sync failed otherwise and is repeated `until`;",
+    "`processing`: a found pull request is being read;",
+    "`model_unconfigured`: pull requests wait until an operator corrects the model configuration;",
+    "`processing_queued`: pull requests wait for their turn or for a retry;",
+    "`sync_due`: the next sync starts within seconds;",
+    "`pull_requests_failed`: nothing is left to do, and some pull requests failed;",
+    "`nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill;",
+    "`up_to_date`: everything that was found is processed. The next sync is `until`.",
+  ].join(" "),
+)
+export type RepositoryStatus = z.infer<typeof RepositoryStatus>
+
+export const PROCESSING_REASONS = {
+  admitted: OperationalState.Idle,
+  empty: OperationalState.Idle,
+  failed: OperationalState.Failed,
+  processing: OperationalState.Running,
+  archived: OperationalState.Disabled,
+  disabled: OperationalState.Disabled,
+  model_unconfigured: OperationalState.Unconfigured,
+  access_refused: OperationalState.Unconfigured,
+  rate_limited: OperationalState.Waiting,
+  retry_scheduled: OperationalState.Waiting,
+  queued: OperationalState.Waiting,
+} as const satisfies Record<string, OperationalState>
+export type ProcessingReason = keyof typeof PROCESSING_REASONS
+export const ProcessingStatus = statusOf(
+  PROCESSING_REASONS,
+  [
+    "What happens with the pull request or version now.",
+    "It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries.",
+    "`processing`: it is being read now.",
+    "Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`).",
+  ].join(" "),
+)
+export type ProcessingStatus = z.infer<typeof ProcessingStatus>
+
+export const RepositoryAction = {
+  Enable: "enable",
+  Disable: "disable",
+  CheckAccess: "check_access",
+  Sync: "sync",
+  Backfill: "backfill",
+  Archive: "archive",
+  Restore: "restore",
+} as const
+export type RepositoryAction = ValueOf<typeof RepositoryAction>
+export const DocumentAction = { AddVersion: "add_version", SetGuidance: "set_guidance" } as const
+export type DocumentAction = ValueOf<typeof DocumentAction>
+export const ProcessingAction = { Retry: "retry" } as const
+export type ProcessingAction = ValueOf<typeof ProcessingAction>
+const actionsOf = <T extends Record<string, string>>(actions: T) =>
+  z.array(z.enum(actions)).describe("What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`")
+
 export const IntakeState = { Pending: "pending", Admitted: "admitted", Empty: "empty", Failed: "failed" } as const
 export type IntakeState = ValueOf<typeof IntakeState>
 const StateCounts = z.strictObject({ pending: Count, admitted: Count, empty: Count, failed: Count })
@@ -46,37 +146,42 @@ const StateCounts = z.strictObject({ pending: Count, admitted: Count, empty: Cou
 export const IntakeProcessing = z.strictObject({
   state: z.enum(IntakeState),
   attempts: Count,
-  failure: OperationFailure.nullable(),
+  failure: OperationFailure.nullable().describe("How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere"),
   settledAt: Timestamp.nullable(),
-  canRetry: z.boolean(),
+  canRetry: z.boolean().describe("The same as `retry` in `allowedActions`"),
 })
 export type IntakeProcessing = z.infer<typeof IntakeProcessing>
 
 export const RepositoryView = z.strictObject({
-  repository: Repository,
-  branch: Text,
-  // What a person chose. Whether the server may read the repository is `access`.
-  enabled: z.boolean(),
-  access: z.strictObject({ status: z.enum(["unknown", "authorized", "denied", "not_found"]), checkedAt: Timestamp.nullable() }),
-  collectFrom: Timestamp,
-  lastSyncedAt: Timestamp.nullable(),
-  // Whether GitHub is being read for it right now.
-  isSyncing: z.boolean(),
-  // Null while it is disabled or being synced.
-  nextSyncAt: Timestamp.nullable(),
-  // Nothing is read before, for example because a rate limit is used up.
-  pausedUntil: Timestamp.nullable(),
-  failure: OperationFailure.nullable(),
-  pullRequests: StateCounts,
+  repository: Repository.describe("Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription"),
+  url: z.url(),
+  status: RepositoryStatus,
+  allowedActions: actionsOf(RepositoryAction),
+  branch: Text.describe("The only branch that is collected. Merged into it does not mean deployed"),
+  enabled: z.boolean().describe("What a person chose. Whether the server may read the repository says `access`"),
+  archivedAt: Timestamp.nullable().describe("Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read"),
+  access: z
+    .strictObject({ status: z.enum(["unknown", "authorized", "denied", "not_found"]), checkedAt: Timestamp.nullable() })
+    .describe("What GitHub said last. `not_found` also covers a private repository that the token of the server may not see, because GitHub does not tell them apart"),
+  collectFrom: Timestamp.describe("Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill"),
+  lastSyncedAt: Timestamp.nullable().describe("When GitHub was last read completely"),
+  isSyncing: z.boolean().describe("Whether GitHub is being read for it now"),
+  syncEverySeconds: Count,
+  nextSyncAt: Timestamp.nullable().describe("Null while it is disabled or being synced"),
+  pausedUntil: Timestamp.nullable().describe("Nothing of it is read before, because GitHub limits the rate or refused access"),
+  failure: OperationFailure.nullable().describe("Why the last sync or access check failed. A failed pull request has its own"),
+  pullRequests: StateCounts.describe("Every pull request that was found, by its state"),
+  runningPullRequests: Count.describe("How many of the pending ones are being read now"),
   backfill: z
     .strictObject({
-      since: Timestamp.nullable(),
+      since: Timestamp.nullable().describe("Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start"),
       startedAt: Timestamp,
-      reachedBackTo: Timestamp.nullable(),
-      finishedAt: Timestamp.nullable(),
-      pullRequests: StateCounts,
+      reachedBackTo: Timestamp.nullable().describe("How far the listing was read, by the last update of a pull request"),
+      finishedAt: Timestamp.nullable().describe("When the listing was read. The pull requests can still wait to be processed"),
+      pullRequests: StateCounts.describe("Those merged in its period, from `since` to `startedAt`"),
     })
-    .nullable(),
+    .nullable()
+    .describe("The last one that a person asked for"),
 })
 export type RepositoryView = z.infer<typeof RepositoryView>
 
@@ -89,6 +194,8 @@ export const PullRequestView = z.strictObject({
   // Merged into the branch. That says nothing about a deployment.
   mergedAt: Timestamp,
   foundAt: Timestamp,
+  status: ProcessingStatus,
+  allowedActions: actionsOf(ProcessingAction),
   processing: IntakeProcessing,
   // How many Beliefs its admission created, whatever became of them. Zero while nothing was admitted.
   beliefCount: Count,
@@ -116,6 +223,8 @@ export const DocumentVersionView = z.strictObject({
   // What the captured text leaves out, in the words that its Source carries.
   coverage: Text,
   addedAt: Timestamp,
+  status: ProcessingStatus,
+  allowedActions: actionsOf(ProcessingAction),
   processing: IntakeProcessing,
   // How many Beliefs its admission created, whatever became of them. Zero while nothing was admitted.
   beliefCount: Count,
@@ -130,8 +239,8 @@ export const DocumentView = z.strictObject({
   // Team guidance, which a person sets. A new version of it asks Dream for one check of older Beliefs.
   guidance: z.boolean(),
   addedAt: Timestamp,
-  // The newest first. No version ever changes.
-  versions: z.array(DocumentVersionView).min(1),
+  allowedActions: actionsOf(DocumentAction),
+  versions: z.array(DocumentVersionView).min(1).describe("The newest first. No version ever changes, and its evidence cites its own text. The state of the document is that of the first one"),
 })
 export type DocumentView = z.infer<typeof DocumentView>
 
@@ -163,23 +272,25 @@ const REPOSITORY = "/api/integrations/github/repositories/:owner/:name"
 
 export const INTAKE_OPERATIONS = {
   getIntakeCapabilities: operation({ method: HttpMethod.Get, path: "/api/integrations/capabilities", summary: "What collection and documents support", response: IntakeCapabilities }),
-  listRepositories: operation({ method: HttpMethod.Get, path: "/api/integrations/github/repositories", summary: "Configured repositories with their progress", response: z.strictObject({ repositories: z.array(RepositoryView) }) }),
-  addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged from now on", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
+  listRepositories: operation({ method: HttpMethod.Get, path: "/api/integrations/github/repositories", summary: "Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those", query: { archived: queryFlag.optional() }, response: z.strictObject({ repositories: z.array(RepositoryView) }) }),
+  addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
   getRepository: operation({ method: HttpMethod.Get, path: REPOSITORY, summary: "One repository", params: repositoryPath, response: RepositoryView }),
-  setRepository: operation({ method: HttpMethod.Patch, access: Access.Admin, path: REPOSITORY, summary: "Enables or disables collection. What was admitted stays", params: repositoryPath, body: z.strictObject({ enabled: z.boolean() }), response: RepositoryView }),
-  checkRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/access`, summary: "Asks GitHub now whether the repository can be read", params: repositoryPath, body: empty, response: RepositoryView }),
-  syncRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/sync`, summary: "Collects as soon as possible", params: repositoryPath, body: empty, response: RepositoryView }),
-  backfillRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/backfill`, summary: "Collects what was merged since a date", params: repositoryPath, body: z.strictObject({ since: Timestamp }), response: RepositoryView }),
+  setRepository: operation({ method: HttpMethod.Patch, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: REPOSITORY, summary: "Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled", params: repositoryPath, body: z.strictObject({ enabled: z.boolean() }), response: RepositoryView }),
+  archiveRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/archive`, summary: "Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing", params: repositoryPath, body: empty, response: RepositoryView }),
+  restoreRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/restore`, summary: "Shows an archived one again. It stays disabled until somebody enables it", params: repositoryPath, body: empty, response: RepositoryView }),
+  checkRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/access`, summary: "Asks GitHub now whether the repository can be read, also for a disabled one. A refusal is an answer, in `access`. `unavailable` if GitHub does not answer or limits the rate, with the time. `conflict` if it is archived", params: repositoryPath, body: empty, response: RepositoryView }),
+  syncRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/sync`, summary: "Collects at once. `conflict` if it is disabled, archived or paused until a time", params: repositoryPath, body: empty, response: RepositoryView }),
+  backfillRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/backfill`, summary: "Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived", params: repositoryPath, body: z.strictObject({ since: Timestamp }), response: RepositoryView }),
   listPullRequests: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests`, summary: "The collection history, the last merged first", params: repositoryPath, query: { state: z.enum(IntakeState).optional(), ...pageQuery }, response: pageOf(PullRequestView) }),
   getPullRequest: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests/:number`, summary: "One pull request and what it brought in", params: pullRequestPath, response: z.strictObject({ pullRequest: PullRequestView, admitted: AdmittedView }) }),
-  retryPullRequest: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/pull-requests/:number/retry`, summary: "Tries a failed or waiting one again now. `conflict` if there is nothing to retry", params: pullRequestPath, body: empty, response: PullRequestView }),
+  retryPullRequest: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/pull-requests/:number/retry`, summary: "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry", params: pullRequestPath, body: empty, response: PullRequestView }),
 
   listDocuments: operation({ method: HttpMethod.Get, path: "/api/documents", summary: "Documents by name, each with all its versions", response: z.strictObject({ documents: z.array(DocumentView) }) }),
-  previewDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/preview", summary: "Exactly what would be captured. Writes nothing", body: z.strictObject({ name: DocumentName, ...DocumentContent }), response: DocumentPreviewView }),
+  previewDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/preview", summary: "Exactly what would be captured. Writes nothing. `invalid_input` if it is too large or holds no text, `unsupported` for another format or encoding", body: z.strictObject({ name: DocumentName, ...DocumentContent }), response: DocumentPreviewView }),
   addDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict, ApiErrorCode.Unsupported], path: "/api/documents", summary: "Adds a document. `conflict` if the name is taken with other content", body: z.strictObject({ name: DocumentName, guidance: z.boolean().default(false), ...DocumentContent }), response: DocumentView }),
   getDocument: operation({ method: HttpMethod.Get, path: "/api/documents/:document", summary: "One document", params: documentPath, response: DocumentView }),
   setDocument: operation({ method: HttpMethod.Patch, access: Access.Admin, path: "/api/documents/:document", summary: "Marks it as team guidance or not", params: documentPath, body: z.strictObject({ guidance: z.boolean() }), response: DocumentView }),
-  addDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/:document/versions", summary: "Adds a version. The same content again adds none", params: documentPath, body: z.strictObject(DocumentContent), response: DocumentView }),
+  addDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/:document/versions", summary: "Adds a version. The content of the newest one again adds none", params: documentPath, body: z.strictObject(DocumentContent), response: DocumentView }),
   getDocumentVersion: operation({
     method: HttpMethod.Get,
     path: "/api/documents/:document/versions/:version",
@@ -187,5 +298,5 @@ export const INTAKE_OPERATIONS = {
     params: versionPath,
     response: z.strictObject({ version: DocumentVersionView, text: Text, admitted: AdmittedView }),
   }),
-  retryDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/documents/:document/versions/:version/retry", summary: "Tries a failed or waiting one again now", params: versionPath, body: empty, response: DocumentVersionView }),
+  retryDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/documents/:document/versions/:version/retry", summary: "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry", params: versionPath, body: empty, response: DocumentVersionView }),
 }
