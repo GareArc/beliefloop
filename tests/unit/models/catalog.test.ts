@@ -39,6 +39,11 @@ describe("the catalog", () => {
   test("two selected endpoints under one name are refused, because the key of one would go to the other", () => {
     const other = { ...acme, baseUrl: "https://other.example.com/v1" }
     expect(() => catalogOf({ ...CONFIG, profiles: { ...CONFIG.profiles, other }, roles: { skeptic: "expert", dream: "other" } })).toThrow("another endpoint")
+    // A second address of DeepSeek, such as a proxy, takes a name of its own.
+    const proxy = { adapter: "deepseek", model: "deepseek-flash", baseUrl: "https://proxy.example.com", keyEnv: "PROXY_KEY" }
+    const withProxy = (own: object) => ({ ...CONFIG, profiles: { ...CONFIG.profiles, proxy: { ...proxy, ...own } }, roles: { dream: "proxy" } })
+    expect(() => catalogOf(withProxy({}))).toThrow("another endpoint")
+    expect(catalogOf(withProxy({ provider: "deepseek-proxy" })).providers.get("deepseek-proxy")).toMatchObject({ baseUrl: proxy.baseUrl, variables: ["PROXY_KEY"] })
   })
 })
 

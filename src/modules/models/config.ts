@@ -28,19 +28,19 @@ const remote = {
   maxRequestBytes,
 }
 // `provider` tells endpoints apart that serve a model under the same name, in usage and in vector spaces.
+const ProviderName = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be a short lowercase name")
 const openAICompatible = {
   ...remote,
   adapter: z.literal(Adapter.OpenAICompatible),
-  provider: z.string().regex(/^[a-z][a-z0-9-]*$/, "must be a short lowercase name"),
+  provider: ProviderName,
   baseUrl: BaseUrl,
 }
 // False declares a model without tool calling, so that a request with tools fails before any call.
 const tools = z.boolean().default(true)
 
 const GenerationProfile = z.discriminatedUnion("adapter", [
-  z
-    .strictObject({ ...remote, adapter: z.literal(Adapter.DeepSeek), baseUrl: BaseUrl.optional(), tools })
-    .transform(profile => ({ ...profile, provider: Adapter.DeepSeek })),
+  // Another name is only needed for a second address, such as that of a proxy.
+  z.strictObject({ ...remote, adapter: z.literal(Adapter.DeepSeek), provider: ProviderName.default(Adapter.DeepSeek), baseUrl: BaseUrl.optional(), tools }),
   z.strictObject({ ...openAICompatible, tools }),
 ])
 const EmbeddingProfile = z.discriminatedUnion("adapter", [
