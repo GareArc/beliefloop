@@ -21,7 +21,7 @@ For the team that builds the product screens. The API and its generated contract
 
 A live server with a key calls a paid model on its own. `BACKGROUND_WORK=reduced` or `off` limits that, see [what costs money](paid-work.md). The two other modes cost nothing.
 
-With the fixture server and a replay the members are simulated and nobody signs in at Google. A live server needs the [sign-in settings](deployment.md#2-settings), with `PUBLIC_BASE_URL` as the address of the page: `http://localhost:5173` for the dev server, which passes `/api` on. See [for the frontend](deployment.md#9-for-the-frontend).
+With the fixture server and a replay the members are simulated and nobody signs in at Google. A live server needs the [sign-in settings](deployment.md#2-settings), with `PUBLIC_BASE_URL` as the address of the page: `http://localhost:5173` for the dev server, which passes `/api` on. See [for the frontend](deployment.md#10-for-the-frontend).
 
 Every server listens on port 3000, so switching the mode means switching the server. For one that runs elsewhere, name it: `VITE_API_TARGET=http://127.0.0.1:3190 bun run dev:web`.
 
@@ -45,7 +45,15 @@ The server says which mode it is in, and nothing in the client chooses one. Put 
 - Every error has the body `{ "error": { "code", "message", "retryable" } }`. The contract lists the exact statuses of each operation. Only the sign-in steps answer with a redirect or without a body.
 - `X-Member-Id` selects a simulated member on the fixture server and in a replay. It is no part of the contract, and a live server ignores it.
 
+- Every operation can answer 503 `unavailable`. If all of them do, `getSession` included, the server has no complete sign-in configuration. Show the message: only an operator can correct it, at `/readyz` and in the log. Nobody is signed out by it, so do not send people to the sign-in.
+
 **Changed since the first contract.** 401 and 403 exist, and all operations need a session. `getSession` has `authentication`, `permissions`, `expiresAt`, `setupCompletedAt`, `onboardedAt` and `features.signOut`. A repository, pull request and version have `status` and `allowedActions`, and a repository can be archived. A member has `email`, `avatarUrl`, `role` and `isActive`, and `title` can be null. `listMembers` has `historical`: people whom earlier records name and who have no account. They can be shown and filtered by, and not mentioned.
+
+**New state `degraded`.** A `status.state` has one more value. It means that everything goes on and single inputs failed. `failed` is left for something that does not work as a whole.
+
+- *Repository:* the reason `pull_requests_failed` is now `degraded` and was `failed`. `pullRequests.failed` says how many, `listPullRequests` with `state: "failed"` which ones. Each of them has the state `failed` of its own, its `processing.failure`, and `retry` in `allowedActions` for an Admin. The state goes away with the last failure.
+- *`getStatus`:* the reason `some_failed` of `documents`, `pullRequests` and `conclusions` is `degraded` as well.
+- *Repository as a whole:* `sync_failed` stays `failed`, and `access_refused`, `rate_limited`, `disabled` and `archived` keep their states. They come before `pull_requests_failed`, so read `pullRequests.failed` if you want to show both.
 
 ## Hooks
 
@@ -71,12 +79,21 @@ const { member, members, groups, nameOf, select } = useViewer()
 
 `bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
 
+## Setup of the workspace
+
+`completeSetup` records that an Admin finished the setup. It is no judgment about the knowledge, so do not call the workspace ready, complete or verified because of it.
+
+- **Recommend guidance first, and let people skip it.** A document with the team's rules is what later findings are compared with. `steps.guidance.state` is `open` while none is marked as guidance. `needs` then offers `addDocument`, and also `setDocument` if a document is there that could be marked. `documents` and `guidanceDocuments` count both.
+- **Skipping needs no request.** The step stays in `outstanding`, also after the completion, so you can offer it later in the same way. Documents can be added at any time.
+- **What the button needs** is one of these: a document, a repository that GitHub lets the server read, or a Belief from before. `completionBlock` is `no_input` without any of them. It never waits for the model, an investigation or a finding.
+- **The personal welcome is separate.** A new member finds the setup done and gets only the own welcome. Nothing that a member does resets the setup.
+
 ## Screens of the prototype
 
 | Screen | Operations | Fields and notes |
 |---|---|---|
 | Sidebar, account | `getSession`, `listMembers`, `countFindings`, `listTopics` | Badge: `unread` of `countFindings` with `delivery: "notify"`. Pins: `listTopics` with `pinned: true`. The account menu shows `member` and signs out. |
-| Setup of the workspace | `getSetup`, `completeSetup` | `steps` with `state` and `needs`: what helps, who can do it and which operation does it. `canComplete` and `completionBlock` for the button. One input is enough, no step has to be done. |
+| Setup of the workspace | `getSetup`, `completeSetup` | `steps` with `state` and `needs`: what helps, who can do it and which operation does it. `canComplete` and `completionBlock` for the button. One input is enough, no step has to be done. See [below](#setup-of-the-workspace). |
 | Personal welcome | `getOnboarding`, `acknowledgeOnboarding`, `updateProfile` | `isFirstVisit`, `missingProfileFields`. |
 | Members | `listMembers`, `updateMember` | `role`, `isActive`. For Admins. |
 | Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |

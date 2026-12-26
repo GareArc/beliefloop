@@ -120,6 +120,10 @@ Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/be
 | 20 Restart | Acceptance 20 | `passed` |
 | 21 Signing out and disabling | Acceptance 21 | `passed` |
 | 22 Upgrade with data of preset members | Acceptance with `--from`, `tests/integration/members-upgrade.test.ts` | `passed`: each earlier row is unchanged, nothing is read again |
+| 24–25 Wrong sign-in settings with a valid model key: no request to GitHub or a model, and the queue is worked off once after the correction | Acceptance 24 and 25, `tests/integration/paused-work.test.ts` | `passed`, simulated GitHub and model |
+| 26 Another domain with the same database and secret, the first Admin of it, and going back | Acceptance 26a and 26b, `tests/integration/sign-in.test.ts`, `members.test.ts` | `passed`, simulated Google |
+| 27 The documented recovery of a lost Admin | Acceptance 27 runs the statement of the guide | `passed` |
+| 28 One failed pull request of a hundred: `degraded`, retry and recovery | `tests/integration/status-api.test.ts`, `tests/unit/intake-state.test.ts` | `passed`, simulated GitHub and model |
 | 23 Requests and responses against the OpenAPI document | Acceptance 23, `tests/contract` | `passed` |
 
 The upgrade starts from the image of `f1b8d58`, the version before: `bun run accept:foundation --from <image>`.

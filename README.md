@@ -34,7 +34,7 @@ docker compose up --build --wait
 curl -fsS http://127.0.0.1:3000/readyz
 ```
 
-`ready: true` stands for both databases and the sign-in settings. If one is missing, the server refuses every request and names it there. Compose builds the app and web client and starts PostgreSQL with pgvector. The app prepares Core and Memory on the same server. Without a model key, extraction and investigation wait.
+`ready: true` stands for both databases and the sign-in settings. If one is missing, the server refuses every request, starts no work of its own and names the setting there. Compose builds the app and web client and starts PostgreSQL with pgvector. The app prepares Core and Memory on the same server. Without a model key, extraction and investigation wait.
 
 **Open [the integration harness](http://localhost:3000/harness) and sign in.** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are built separately on the [generated API contract](openapi/README.md). An empty Inbox is expected on a fresh database, and `GET /api/status` says why.
 
