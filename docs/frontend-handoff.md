@@ -45,7 +45,7 @@ The server says which mode it is in, and nothing in the client chooses one. Put 
 - Every error has the body `{ "error": { "code", "message", "retryable" } }`. The contract lists the exact statuses of each operation. Only the sign-in steps answer with a redirect or without a body.
 - `X-Member-Id` selects a simulated member on the fixture server and in a replay. It is no part of the contract, and a live server ignores it.
 
-**Changed since the first contract.** 401 and 403 exist, and all operations need a session. `getSession` has `authentication`, `permissions`, `expiresAt`, `setupCompletedAt`, `onboardedAt` and `features.signOut`. A member has `email`, `avatarUrl`, `role` and `isActive`, and `title` can be null. `listMembers` has `historical`: people whom earlier records name and who have no account. They can be shown and filtered by, and not mentioned.
+**Changed since the first contract.** 401 and 403 exist, and all operations need a session. `getSession` has `authentication`, `permissions`, `expiresAt`, `setupCompletedAt`, `onboardedAt` and `features.signOut`. A repository, pull request and version have `status` and `allowedActions`, and a repository can be archived. A member has `email`, `avatarUrl`, `role` and `isActive`, and `title` can be null. `listMembers` has `historical`: people whom earlier records name and who have no account. They can be shown and filtered by, and not mentioned.
 
 ## Hooks
 
@@ -90,8 +90,8 @@ const { member, members, groups, nameOf, select } = useViewer()
 | All Topics (全部主题) | `listTopics`, `pinTopic` | `findings`, `beliefs.active`, `beliefs.retired`, `unreadPriority`, `isPinned`. |
 | Activity (核查动态) | `listActivity`, `listJudgments` | 核查记录 `investigation`, 数据同步 `intake`, 约定沉淀 `feedback`, 自动整理 `maintenance`, and `publication`. `counts` ignore the filter. `judgmentId`, `ticketIds`, `beliefs` and `intake` are the links. |
 | Search (⌘K) | `search` | Four lists with totals. The jumps to pages belong to the client. |
-| Data sources, GitHub PR | `listRepositories`, `getRepository`, `addRepository`, `setRepository`, `checkRepository`, `syncRepository`, `backfillRepository`, `listPullRequests`, `getPullRequest`, `retryPullRequest` | `access.status` is what GitHub allows and `enabled` what a person chose. Show progress from `isSyncing`, `backfill` and `pullRequests`. |
-| Data sources, documents | `getIntakeCapabilities`, `listDocuments`, `previewDocument`, `addDocument`, `addDocumentVersion`, `getDocumentVersion`, `setDocument`, `retryDocumentVersion` | Compare the file size with `documents.maxBytes` before an upload. `base64Of(file)` from `@/api/document-file` gives the body. |
+| Data sources, GitHub PR | `listRepositories`, `getRepository`, `addRepository`, `setRepository`, `checkRepository`, `syncRepository`, `backfillRepository`, `archiveRepository`, `restoreRepository`, `listPullRequests`, `getPullRequest`, `retryPullRequest` | Show `status`: one `state`, its `reason` and `until`. Do not derive it from the other fields. `allowedActions` names the buttons for this person now, and is empty for a Member. Archived ones only come with `archived: true`. There is no rename: another repository is another subscription. |
+| Data sources, documents | `getIntakeCapabilities`, `listDocuments`, `previewDocument`, `addDocument`, `addDocumentVersion`, `getDocumentVersion`, `setDocument`, `retryDocumentVersion` | `status` and `allowedActions` as above, and the state of a document is that of `versions[0]`. Compare the file size with `documents.maxBytes` before an upload. `base64Of(file)` from `@/api/document-file` gives the body. |
 
 ### Analysis drawer
 
@@ -128,7 +128,7 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 | Other branches, open, draft or bot PRs, path filters | Leave them out | Merged pull requests into the main branch only. |
 | 最近 20 个 PR | `backfillRepository` with `since` | A backfill starts at a date. |
 | Word upload, images, headings as locators | `documents.formats`, `omissions[]`, `L12-L18` | UTF-8 Markdown and plain text. A locator names lines. |
-| Remove a document | Leave it out | Admitted evidence stays. |
+| Remove a document or a repository | Archive the repository. A document has no such action | Admitted evidence stays. |
 | 存在冲突 on a document | `admitted.linkedFindings[]` with `isResolved` | A link does not say that there is a conflict now. |
 | Number of words and sections, 版本说明, who uploaded | `lines`, `bytes`, `beliefCount`, `addedAt` | Not recorded. |
 

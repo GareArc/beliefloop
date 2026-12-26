@@ -353,7 +353,7 @@ async function seedBefore(): Promise<void> {
     return (await as("alex", "GET", "/api/findings")).items[0]
   })
   ticketId = finding.id
-  await as("alex", "POST", "/api/findings/read", { ticketIds: [ticketId], read: true })
+  await as("alex", "PUT", "/api/findings/read", { ticketIds: [ticketId], read: true })
   await as("alex", "POST", `/api/tickets/${ticketId}/comments`, { text: "Written by a preset member.", mentions: ["robin"] })
   await as("robin", "POST", `/api/tickets/${ticketId}/resolution`, { conclusion: CONCLUSIONS.scoped.text })
   await until("the answer is read", async () => (await as("robin", "GET", `/api/tickets/${ticketId}`)).resolution.processing.state === "admitted")
