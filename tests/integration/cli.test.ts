@@ -2,14 +2,18 @@ import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { SESSION_COOKIE } from "../../contracts/http"
 import { compose } from "../../src/composition"
+import type { Database } from "../../src/infrastructure/postgres/database"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
+import { members, memberSessions } from "../../src/infrastructure/postgres/schema/members"
+import { createSessionTokens } from "../../src/infrastructure/secrets"
 import { ConfigurationError } from "../../src/shared/config"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor, status } from "../unit/models/support"
 import { createStoredCore } from "./canonical"
 import type { ProcessOptions } from "./dispatch-process"
-import { createMigratedDatabase, spawnApp } from "./support"
+import { createMigratedDatabase, SIGN_IN_ENVIRONMENT, spawnApp } from "./support"
 
 setDefaultTimeout(15_000)
 
@@ -23,6 +27,14 @@ beforeEach(async () => {
   migrated = await createMigratedDatabase()
 })
 afterEach(() => migrated.drop())
+
+// The headers of a member who signed in earlier, written as the sign-in stores it.
+async function sessionIn({ db }: Database): Promise<Record<string, string>> {
+  const [token, now, later] = ["simulated-token", new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()]
+  await db.insert(members).values({ id: "member-1", issuer: "https://accounts.example.com", subject: "1", email: "ada@example.com", googleName: "Ada Osei", role: "member", firstSignedInAt: now, lastSignedInAt: now })
+  await db.insert(memberSessions).values({ id: createSessionTokens(SIGN_IN_ENVIRONMENT.SESSION_SECRET).idOf(token), memberId: "member-1", createdAt: now, expiresAt: later })
+  return { Cookie: `${SESSION_COOKIE}=${token}` }
+}
 
 const real = (...command: string[]) => spawnApp({ DATABASE_URL: migrated.url }, ["src/main.ts", ...command])
 const simulated = (...command: string[]) => {
@@ -57,7 +69,9 @@ test("with background work off or reduced, the server and a drain start less of 
   const start = (work: string, ...command: string[]) => spawnApp({ DATABASE_URL: migrated.url, BACKGROUND_WORK: work }, ["src/main.ts", ...command])
 
   const app = start("off")
-  await app.waitUntilListening()
+  const url = await app.waitUntilListening()
+  const session = await sessionIn(migrated.database)
+  expect(await (await fetch(`${url}/api/session`, { headers: session })).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
   expect(await app.waitFor("background_work_limited")).toMatchObject({ mode: "off", note: expect.stringContaining("background work is off") })
   // Dispatch reads the Commit Log with its first poll, so this is long enough to see that it does not run.
   await Bun.sleep(1_500)

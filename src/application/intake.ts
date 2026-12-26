@@ -31,6 +31,7 @@ import {
   type Sources,
   StateConflict,
 } from "../modules/sources"
+import { shownFailure } from "./failures"
 import {
   canManage,
   documentActions,
@@ -132,7 +133,7 @@ export function createIntakeService({ sources, tickets, hasToken, hasModelKey = 
     const { state, attempts, failure, settledAt } = processing
     const moment = present()
     const allowedActions = retryActions(principal, processing, repository, moment)
-    const view: IntakeProcessing = { state, attempts, failure, settledAt, canRetry: allowedActions.length > 0 }
+    const view: IntakeProcessing = { state, attempts, failure: shownFailure(failure), settledAt, canRetry: allowedActions.length > 0 }
     return { status: processingStatus(processing, repository, moment), allowedActions, processing: view }
   }
   const countOf = async ({ state, operationId }: Processing) =>

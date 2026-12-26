@@ -93,7 +93,7 @@ Nobody creates a Ticket or edits a Belief by hand.
 | Google: *redirect_uri_mismatch* | The registered URI is not exactly `<PUBLIC_BASE_URL>/api/auth/google/callback` |
 | Back with `signInError=domain_not_allowed` | `GOOGLE_ALLOWED_DOMAIN` is not the primary domain of the account's Google Workspace, or the address has another domain |
 | `signInError=expired` | More than ten minutes passed, the page was opened twice, or it was started at another address than `PUBLIC_BASE_URL`, such as `127.0.0.1` in place of `localhost` |
-| `signInError=failed` | The server cannot reach Google, or Google refused the client secret. The log has the event `sign_in_refused` |
+| `signInError=failed` | The log has the event `sign_in_failed` with the `reason`: `provider_unavailable` (the server cannot reach Google), `client_refused` (client ID or secret) or `answer_refused` |
 | `signInError=account_disabled` | An Admin disabled the account |
 | 403 on every write | The browser is at another origin than `PUBLIC_BASE_URL` |
 | Nobody is an Admin | Set `BOOTSTRAP_ADMIN_EMAIL`, restart, and sign in again with that account |
@@ -104,9 +104,11 @@ Nobody creates a Ticket or edits a Belief by hand.
 
 `git pull`, add the new settings to `.env`, then `docker compose up --build --wait`. Migrations run at the start and only add. Never use `docker compose down --volumes`: it deletes the data. Take a copy first: `docker compose exec -T db pg_dump --username beliefloop --format custom beliefloop > beliefloop.dump`.
 
-From a version without a sign-in: the five required settings are new, so the first start without them is unhealthy and changes no record. What the preset members wrote stays under their names. No account takes it over, also not one with the same name, and read state and pins start empty. Sources that were read are not read again. Keep `workspace.yaml`: it holds the names of the preset members.
+From a version without a sign-in: the five required settings are new, so the first start without them is unhealthy and nobody gets in. The server works on in the background all the same: it reads enabled repositories and calls the paid model. Set them before you start it, or set `BACKGROUND_WORK=off` and leave out `DEEPSEEK_API_KEY` until then. What the preset members wrote stays under their names. No account takes it over, also not one with the same name, and read state and pins start empty. Sources that were read are not read again. Keep `workspace.yaml`: it holds the names of the preset members.
 
-If the only Admin has left, an operator sets the role in the database: `docker compose exec db psql --username beliefloop --command "update members set role = 'admin' where email = 'someone@example.com'"`.
+**Another domain.** The domain is checked at the sign-in only. When you change `GOOGLE_ALLOWED_DOMAIN`, change `SESSION_SECRET` too, or the sessions of the old domain last up to seven days. An Admin of the old domain still counts as the active one, so make the new one an Admin in the database, as below. A person whom Google Workspace disables keeps the session for up to seven days, unless an Admin disables the account here.
+
+If the only Admin has left, an operator sets the role in the database: `docker compose exec db psql --username beliefloop --command "update members set role = 'admin' where email = 'someone@example.com'"`. The new Admin then disables the old account.
 
 ## 9. For the frontend
 

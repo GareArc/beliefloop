@@ -205,7 +205,8 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
             .offset(offset),
         )
         for (const { at, data } of calls) {
-          const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].parse(data)
+          // One record that cannot be read must not take the status away from everybody.
+          const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].safeParse(data).data ?? {}
           if (model && failure?.code !== OperationErrorCode.Cancelled) return { at, failureCode: failure?.code ?? null }
         }
         if (calls.length < CALLS_PER_READ) return null

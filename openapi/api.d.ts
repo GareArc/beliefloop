@@ -392,7 +392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The exact lines of a capture. Without a locator it starts at the first line */
+        /** The exact lines of a capture. Without a locator it starts at the first line. `unsupported` for a capture without lines, such as an image */
         get: operations["getSourceFragment"];
         put?: never;
         post?: never;
@@ -4805,6 +4805,7 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

@@ -109,6 +109,10 @@ const skipQuietWindow = () => query("update candidates set quiet_until = now() -
 const rowsOf = (tables: string[]) =>
   Promise.all(tables.map(async table => [table, await query(`select count(*) || ' ' || coalesce(md5(string_agg(t::text, '|' order by t::text)), '') from ${table} t`)] as const)).then(rows => Object.fromEntries(rows) as Record<string, string>)
 
+// A digest of each row, so that rows which the server adds meanwhile are told from rows that changed or went.
+const digestsOf = (tables: string[]) =>
+  Promise.all(tables.map(async table => [table, (await query(`select md5(t::text) from ${table} t`)).split("\n").filter(Boolean)] as const)).then(rows => Object.fromEntries(rows) as Record<string, string[]>)
+
 const { browser, used } = createBrowsers(BASE, DOUBLES)
 const ana = browser()
 const ben = browser()
@@ -365,7 +369,7 @@ async function seedBefore(): Promise<void> {
 }
 
 async function upgrade(): Promise<void> {
-  let before: Record<string, string> = {}
+  let before: Record<string, string[]> = {}
   let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number> })
   const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
   await check("U1", "the earlier version runs on a new volume and leaves data of preset members", async () => {
@@ -379,14 +383,16 @@ async function upgrade(): Promise<void> {
       return JSON.stringify(await calls()) === now
     })
     await compose("stop", "app")
-    ;[before, asked] = [await rowsOf(KEPT), await calls()]
+    ;[before, asked] = [await digestsOf(KEPT), await calls()]
     return ticketId
   })
   await check("22a", "docker compose up --build --wait upgrades the volume, and no recorded row changes", async () => {
     await compose("up", "--build", "--detach", "--wait")
-    const after = await rowsOf(KEPT)
-    equal("the rows", after, before)
-    return Object.entries(after).map(([table, row]) => `${table} ${row.split(" ")[0]}`).join(", ")
+    const after = await digestsOf(KEPT)
+    holds("earlier rows", KEPT.every(table => before[table]?.length))
+    for (const table of KEPT) equal(`rows of ${table} that changed or went`, before[table]!.filter(row => !after[table]!.includes(row)).length, 0)
+    // The new version works on, for example on a check that the stop had cut off.
+    return KEPT.map(table => `${table} ${before[table]!.length}${after[table]!.length > before[table]!.length ? ` (and ${after[table]!.length - before[table]!.length} new)` : ""}`).join(", ")
   })
   await check("2", "the preset members are no way in any more", async () => {
     for (const memberId of ["alex", "robin"]) equal(memberId, await statusOf("/api/session", { headers: { "X-Member-Id": memberId } }), 401)

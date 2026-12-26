@@ -44,7 +44,9 @@ describe("simulated members", () => {
   const handlers = createMemberHandlers({ people: presetPeople(directory), members: null })
 
   test("can be read", async () => {
-    expect((await handlers.listMembers(input("alex"))).members.map(({ id }) => id)).toEqual(["alex", "robin", "sam", "jo"])
+    const { members, groups } = await handlers.listMembers(input("alex"))
+    expect(members.map(({ id }) => id)).toEqual(["alex", "robin", "sam", "jo"])
+    expect(groups).toHaveLength(2)
     expect(Profile.parse(await handlers.getProfile(input("robin")))).toMatchObject({ member: { id: "robin", email: null }, googleName: null, firstSignedInAt: null })
   })
 

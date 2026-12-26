@@ -2218,7 +2218,7 @@ Response:
 
 ### GET /api/sources/:sourceId/fragment
 
-The exact lines of a capture. Without a locator it starts at the first line. Operation `getSourceFragment`. Errors: `not_found`.
+The exact lines of a capture. Without a locator it starts at the first line. `unsupported` for a capture without lines, such as an image. Operation `getSourceFragment`. Errors: `not_found`, `unsupported`.
 
 Query: `locator`, `context` = 3.
 

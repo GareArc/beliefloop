@@ -303,6 +303,16 @@ test("a wrong model configuration is visible, and a retry says that it needs a r
   expect((await next.call("getDocumentVersion", { params })).version).toMatchObject({ processing: { state: "admitted", failure: null }, beliefCount: 1 })
 })
 
+test("an answer that nobody accepted is not quoted to the members", async () => {
+  const secretive = stated("lines the model made up", "limited to 20 MB.")
+  const { sources, call } = startServer(undefined, { "Upload rules": Array(8).fill(secretive) })
+  await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
+  await sources.drain()
+  const { version } = await call("getDocumentVersion", { params: { document: rule.name, version: 1 } })
+  expect(version.processing.failure).toMatchObject({ code: "malformed_output", message: "The model gave no answer that could be used" })
+  expect(JSON.stringify(await call("listDocuments"))).not.toContain("made up")
+})
+
 test("each version keeps its own text, citations and findings, also after an update that drops a clause", async () => {
   const [first, second] = [rule.text, rule.text.replace(/^Attachments sent from the mobile app.*\n/m, "")]
   expect(second.length).toBeLessThan(first.length)

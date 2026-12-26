@@ -3451,7 +3451,7 @@
         "tags": [
           "Beliefs, sources, judgments, activity and search"
         ],
-        "summary": "The exact lines of a capture. Without a locator it starts at the first line",
+        "summary": "The exact lines of a capture. Without a locator it starts at the first line. `unsupported` for a capture without lines, such as an image",
         "x-access": "member",
         "parameters": [
           {
@@ -3535,6 +3535,9 @@
           },
           "404": {
             "$ref": "#/components/responses/Error_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"

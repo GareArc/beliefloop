@@ -48,7 +48,8 @@ const MAX_BODY_BYTES = 1024 * 1024
 const TRANSLATED: Partial<Record<OperationErrorCode, ApiErrorCode>> = {
   [OperationErrorCode.InvalidInput]: ApiErrorCode.InvalidInput,
   [OperationErrorCode.UnsupportedCapability]: ApiErrorCode.Unsupported,
-  [OperationErrorCode.Misconfigured]: ApiErrorCode.Unsupported,
+  // An operator has to act, for example after a wrong database password. The build does support the operation.
+  [OperationErrorCode.Misconfigured]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Unavailable]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Timeout]: ApiErrorCode.Unavailable,
 }

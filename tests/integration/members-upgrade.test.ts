@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { type Database, migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
+import { traceEvents, traceRuns } from "../../src/infrastructure/postgres/schema/trace"
 import { createTopicStore } from "../../src/infrastructure/postgres/topic-store"
 import { createInteraction } from "../../src/modules/interaction"
 import { ControlledClock } from "../clock"
@@ -68,6 +69,10 @@ async function fillHistory(database: Database) {
   await db.execute(sql`insert into intake_documents (name, guidance, added_at) values ('uploads.md', true, ${AT})`)
   await db.execute(sql`insert into intake_document_versions (document, version, delivery_id, format, media_type, text, content_hash, lines, bytes, coverage, added_at)
     values ('uploads.md', 1, 'delivery-1', 'markdown', 'text/markdown', 'At most 20 MB', ${`sha256:${"0".repeat(64)}`}, 1, 13, 'The whole text.', ${AT})`)
+  // PostgreSQL can store this text and not take it apart, so no migration may look inside.
+  await db.insert(traceRuns).values({ runId: "run-nul", taskId: "investigate-nul", nextSequence: 1 })
+  const data = { callId: "call-1", output: `An answer with ${String.fromCharCode(0)}`, failure: null, model: { model: "deepseek/simulated", usage: null } }
+  await db.insert(traceEvents).values({ runId: "run-nul", sequence: 0, timestamp: AT, name: "call.ended", links: [], data })
   return { resolved, open }
 }
 
