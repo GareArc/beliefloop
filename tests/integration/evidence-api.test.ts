@@ -16,6 +16,7 @@ import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { createLegacyDatabases } from "./legacy"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -41,7 +42,7 @@ const vendor = Bun.serve({
 const open = (url: string, vendorUrl = vendor.url.href.replace(/\/$/, "/v1")) =>
   compose(
     { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github: new FakeGitHub([]) },
+    { identity: SIMULATED_IDENTITY, log: () => {}, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github: new FakeGitHub([]) },
   )
 
 async function answered(app: Pick<Application, "api">, path: string) {

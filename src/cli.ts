@@ -2,10 +2,10 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { ExecutionMode } from "../contracts/http"
-import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, reduced } from "./composition"
+import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, type IdentityOption, reduced } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { BackgroundWork, loadConfig, type ServerConfig } from "./shared/config"
+import { BackgroundWork, loadAuthConfig, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
@@ -58,6 +58,10 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       app.investigations.runtime.start()
       app.investigations.maintenance.start()
     }
+    // The server stays up, so that its health probe can say the same.
+    const { problems } = app.identity
+    if (problems.length > 0) log("sign_in_not_configured", { problems, action: "Set these variables and restart. Until then every business operation is refused" })
+    if (config.backgroundWork !== BackgroundWork.Full) log("background_work_limited", { mode: config.backgroundWork, note: BACKGROUND_NOTES[config.backgroundWork] })
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
@@ -214,13 +218,19 @@ function withBackgroundWork(options: CliOptions & { log: Log }, work: Background
   return { ...options, settings: work === BackgroundWork.Reduced ? reduced(settings) : settings, session: { ...session, note } }
 }
 
+// Only from the environment. A script that wants a simulated identity passes it itself.
+function identityOf(environment: Record<string, string | undefined>): IdentityOption {
+  const loaded = loadAuthConfig(environment)
+  return "config" in loaded ? { kind: "google", config: loaded.config } : { kind: "unconfigured", problems: loaded.problems }
+}
+
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
   if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
-  const app = await compose(config, withBackgroundWork(options, config.backgroundWork))
+  const app = await compose(config, withBackgroundWork({ identity: identityOf(process.env), ...options }, config.backgroundWork))
   const stop = new AbortController()
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {

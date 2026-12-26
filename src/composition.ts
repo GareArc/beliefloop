@@ -22,14 +22,16 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MEMBER_OPERATIONS, SETUP_OPERATIONS } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
+import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
+import { type People, presetPeople } from "./application/people"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
-import { createApi } from "./http/api"
+import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
@@ -64,7 +66,7 @@ import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
-import type { Config } from "./shared/config"
+import type { AuthConfig, Config } from "./shared/config"
 import type { Log } from "./shared/log"
 import { type Directory, toDirectory } from "./shared/workspace"
 
@@ -188,8 +190,17 @@ export type CognitiveServices = {
   investigator?: Investigator
 }
 
+// How members identify themselves.
+// - google: a deployment. People sign in, and accounts are stored.
+// - simulated: preset members without a sign-in. Only a script for a fixture, a replay, a demonstration or a test asks
+//   for it. No environment variable can.
+// - unconfigured: every business operation is refused.
+export type IdentityOption = { kind: "google"; config: AuthConfig } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
+
 export type CompositionOptions = {
   log: Log
+  // Unconfigured unless it is set, so that nobody serves the API without a decision about it.
+  identity?: IdentityOption
   clock?: Clock
   settings?: Settings
   // The text of another models.yaml.
@@ -218,12 +229,14 @@ export type Investigations = {
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
-// migrated. The application is ready only with both. Core cognition does not depend on Memory: commits, exact reads and
+// migrated. The application is ready only with both and with a usable sign-in. Core cognition does not depend on Memory: commits, exact reads and
 // dispatch keep working while Memory is down, and search then reports the projection as not ready.
 export type Readiness = {
   ready: boolean
   core: { ready: boolean; database: "reachable" | "unreachable" }
   memory: MemoryReadiness
+  // Whether people can sign in at all, and otherwise what an operator has to correct. It names settings and no value.
+  auth: { ready: boolean; problems: string[] }
 }
 
 export type Application = Platform & {
@@ -237,8 +250,9 @@ export type Application = Platform & {
   interaction: Interaction
   // M6: the topic catalog.
   topics: Topics
-  // The preset workspace with its members.
+  // The workspace, its groups and the preset members.
   directory: Directory
+  identity: IdentityService
   // The HTTP operations of `contracts/http`.
   api: Hono
   // The Core database.
@@ -458,12 +472,34 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
+  const { identity, people } = identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+
+  function identify(option: IdentityOption): { identity: IdentityService; people: People } {
+    const people = presetPeople(directory)
+    if (option.kind === "simulated") return { identity: simulatedIdentity(people), people }
+    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people }
+    return { identity: unconfiguredIdentity([]), people }
+  }
+
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
     {
+      // Members (#86).
+      ...notBuilt(MEMBER_OPERATIONS),
+      listMembers: () => people.directory(),
+      getProfile: async ({ viewerId }) => ({ member: (await people.find(viewerId))!, googleName: null, displayName: null, firstSignedInAt: null, lastSignedInAt: null }),
+      // Setup and personal welcome (#88).
+      ...notBuilt(SETUP_OPERATIONS),
+      getSetup: async () => ({ completedAt: null }),
+      getOnboarding: async () => ({ acknowledgedAt: null }),
+      // Status (#88).
+      getStatus: async () => ({ pollSeconds: 10, serverTime: clock.now().toISOString() }),
       ...createWorkspaceHandlers({
-        directory,
+        workspace: directory.workspace,
+        people,
+        authentication: identity.authentication,
+        welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }),
         interaction,
         topics,
         canonical: core,
@@ -483,12 +519,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createTopicHandlers(topics),
       ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
-    { log, memberOf: directory.memberOf, document: openApi },
+    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, document: openApi },
   )
 
   return {
     ...platform,
     directory,
+    identity,
     api,
     ingestion,
     sources,
@@ -499,10 +536,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     memoryStorage,
     async readiness() {
       const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+      const { problems } = identity
       return {
-        ready: core.ready && memoryReadiness.ready,
+        ready: core.ready && memoryReadiness.ready && problems.length === 0,
         core: { ready: core.ready, database: core.database },
         memory: memoryReadiness,
+        auth: { ready: problems.length === 0, problems },
       }
     },
     projections,

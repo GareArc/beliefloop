@@ -1,5 +1,5 @@
 import { beliefKey, BeliefRef } from "@contracts"
-import { API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, HttpMethod, MEMBER_HEADER } from "@contracts/http"
+import { API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, HttpMethod, SIMULATED_MEMBER_HEADER } from "@contracts/http"
 import { z } from "zod"
 import { currentMemberId } from "@/api/viewer"
 
@@ -99,7 +99,7 @@ export function urlOf(name: OperationName, { params = {}, query = {} }: AnyInput
 async function call(name: OperationName, input: AnyInput = {}, { signal, memberId = currentMemberId() }: CallOptions = {}): Promise<unknown> {
   const { method, response: schema } = API_OPERATIONS[name]
   const headers = new Headers({ Accept: "application/json" })
-  if (memberId !== null) headers.set(MEMBER_HEADER, memberId)
+  if (memberId !== null) headers.set(SIMULATED_MEMBER_HEADER, memberId)
   const init: RequestInit = { method, headers, signal }
   if (method !== HttpMethod.Get) {
     headers.set("Content-Type", "application/json")

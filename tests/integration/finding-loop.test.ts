@@ -5,7 +5,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { type Belief, type BeliefRef, type ModelMessage, ReadStatus, TraceEventName } from "../../contracts"
-import { MEMBER_HEADER } from "../../contracts/http"
+import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
@@ -20,6 +20,7 @@ import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -148,7 +149,7 @@ async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) 
   const open = async () => {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-      { log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
+      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
     )
     ends.push(async () => {
       await app.investigations.runtime.stop()
@@ -313,7 +314,7 @@ test("a board question that repeats an open priority Ticket is still suppressed"
 
 // The answer of the workspace to one member, over HTTP.
 async function read<T>({ api }: Application, path: string, member: string): Promise<T> {
-  const response = await api.request(path, { headers: { [MEMBER_HEADER]: member } })
+  const response = await api.request(path, { headers: { [SIMULATED_MEMBER_HEADER]: member } })
   expect([path, response.status]).toEqual([path, 200])
   return (await response.json()) as T
 }

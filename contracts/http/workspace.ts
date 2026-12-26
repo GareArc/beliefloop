@@ -6,9 +6,11 @@ import { OperationFailure } from "../failure"
 import { Classification, ReviewDelivery } from "../judgment"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { DiscussionTurn } from "../ticket"
-import { HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation"
+import { Permission } from "./access"
+import { Member } from "./members"
+import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation"
 
-// Session, directory, findings, discussion and resolution. Owner: M6 behind the workspace service.
+// Session, findings, discussion and resolution. Owner: M6 behind the workspace service.
 
 // - live: real services and real models.
 // - replay: recorded responses of a real run. Nothing is computed and no model is called.
@@ -17,21 +19,29 @@ import { HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation
 export const ExecutionMode = { Live: "live", Replay: "replay", Fixture: "fixture" } as const
 export type ExecutionMode = ValueOf<typeof ExecutionMode>
 
-export const Member = z.strictObject({ id: Id, name: Text, title: Text.nullable(), groupIds: z.array(Id) })
-export type Member = z.infer<typeof Member>
-// Groups organize people. They change neither what anybody sees nor what is investigated.
-export const Group = z.strictObject({ id: Id, name: Text })
-export type Group = z.infer<typeof Group>
+// - google: a person signed in. Every deployment uses this.
+// - simulated: a preset member of a fixture, a replay or a demonstration. The server never falls back to it.
+export const Authentication = { Google: "google", Simulated: "simulated" } as const
+export type Authentication = ValueOf<typeof Authentication>
 
 export const Session = z.strictObject({
   mode: z.enum(ExecutionMode),
   // Says where a replay, a fixture or a demonstration comes from. Null in an ordinary live run.
   modeNote: Text.nullable(),
+  authentication: z.enum(Authentication),
   workspace: z.strictObject({ id: Id, name: Text }),
-  // The member that `X-Member-Id` selected, or the first one without the header.
+  // The signed-in member.
   member: Member,
+  // What the role allows. A screen offers a control only if its permission stands here.
+  permissions: z.array(z.enum(Permission)),
+  // When the sign-in has to be repeated. Null for a simulated member.
+  expiresAt: Timestamp.nullable(),
+  // When the shared setup was done. Null means that an Admin still has to finish it. `GET /api/setup` says what is left.
+  setupCompletedAt: Timestamp.nullable(),
+  // When this member acknowledged the personal welcome. Null on the first visit.
+  onboardedAt: Timestamp.nullable(),
   // What this build offers, so that a screen can leave out what has no effect.
-  features: z.strictObject({ switchWorkspace: z.literal(false), signOut: z.literal(false), push: z.literal(false) }),
+  features: z.strictObject({ switchWorkspace: z.literal(false), signOut: z.boolean(), push: z.literal(false) }),
   // How often a screen should ask again. It also asks again on focus and after a write.
   pollSeconds: z.int().positive(),
   serverTime: Timestamp,
@@ -172,13 +182,7 @@ const ticketId = { ticketId: Id }
 const memberIds = z.array(Id).max(50)
 
 export const WORKSPACE_OPERATIONS = {
-  getSession: operation({ method: HttpMethod.Get, path: "/api/session", summary: "Mode, workspace and present member", response: Session }),
-  listMembers: operation({
-    method: HttpMethod.Get,
-    path: "/api/members",
-    summary: "The preset directory",
-    response: z.strictObject({ members: z.array(Member), groups: z.array(Group) }),
-  }),
+  getSession: operation({ method: HttpMethod.Get, path: "/api/session", summary: "The signed-in member with mode, workspace and permissions. `unauthenticated` if nobody is signed in", response: Session }),
   listFindings: operation({
     method: HttpMethod.Get,
     path: "/api/findings",
@@ -204,6 +208,7 @@ export const WORKSPACE_OPERATIONS = {
   addComment: operation({
     method: HttpMethod.Post,
     path: "/api/tickets/:ticketId/comments",
+    errors: [ApiErrorCode.Conflict],
     summary: "Adds one contribution. `conflict` once the Ticket is resolved",
     params: ticketId,
     body: z.strictObject({ text: Text, mentions: memberIds.default([]), references: z.array(BeliefRef).max(20).default([]) }),
@@ -212,6 +217,7 @@ export const WORKSPACE_OPERATIONS = {
   resolveTicket: operation({
     method: HttpMethod.Post,
     path: "/api/tickets/:ticketId/resolution",
+    errors: [ApiErrorCode.Conflict],
     summary: "Closes the Ticket for good. The same member and conclusion again returns it, and any other one is a `conflict`",
     params: ticketId,
     body: z.strictObject({ conclusion: Text }),
@@ -220,6 +226,7 @@ export const WORKSPACE_OPERATIONS = {
   retryResolution: operation({
     method: HttpMethod.Post,
     path: "/api/tickets/:ticketId/resolution/retry",
+    errors: [ApiErrorCode.Conflict],
     summary: "Reads a conclusion again whose processing failed. Changes nothing in any other state, and is a `conflict` on an open Ticket",
     params: ticketId,
     body: z.strictObject({}),

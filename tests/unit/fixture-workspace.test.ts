@@ -1,21 +1,20 @@
 import { expect, test } from "bun:test"
 import { beliefKey } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, MEMBER_HEADER, type OperationResult } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER, type OperationResult } from "../../contracts/http"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
+import { exampleApi } from "../identity"
 
 type Result<K extends keyof ApiOperations> = OperationResult<ApiOperations[K]>
-const members = EXAMPLES.listMembers.response.members
 
 function open() {
   const clock = { now: Date.UTC(2026, 11, 21) }
   const api = createApi(API_OPERATIONS, createFixtureWorkspace({ now: () => clock.now, processingMs: 1000 }), {
     log: () => undefined,
-    memberOf: id => members.find(member => member.id === (id ?? "alex")) ?? null,
+    ...exampleApi(),
   })
   const send = async (method: string, path: string, body?: object, member = "alex") => {
-    const init = { method, headers: { [MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) }
+    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) }
     const response = await api.fetch(new Request(`http://local${path}`, init))
     return { status: response.status, body: (await response.json()) as any }
   }

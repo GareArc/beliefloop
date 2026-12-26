@@ -8,6 +8,7 @@ import {
   type FindingSummary,
   type Handlers,
   type OperationResult,
+  PERMISSIONS,
   ProcessingState,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
@@ -354,8 +355,9 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
   const present = () => new Date(now()).toISOString()
 
   const handlers: Partial<Handlers<ApiOperations>> = {
-    getSession: async ({ viewerId }) => ({
+    getSession: async ({ viewerId, principal }) => ({
       ...EXAMPLES.getSession.response,
+      permissions: [...PERMISSIONS[principal.role]],
       member: found(EXAMPLES.listMembers.response.members.find(({ id }) => id === viewerId)),
       pollSeconds: POLL_SECONDS,
       serverTime: present(),

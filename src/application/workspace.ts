@@ -9,10 +9,12 @@ import {
   type OperationFailure,
   ReadStatus,
   type SourceRef,
+  type Timestamp,
 } from "../../contracts"
 import {
   ApiError,
   ApiErrorCode,
+  type Authentication,
   type CitedBeliefView,
   displayId,
   DisplayKind,
@@ -22,6 +24,7 @@ import {
   FindingStatus,
   type HandlerInput,
   type Handlers,
+  PERMISSIONS,
   ProcessingState,
   type ProcessingView,
   type TicketDetail,
@@ -37,17 +40,21 @@ import {
   ResolveStatus,
 } from "../modules/interaction"
 import type { Clock } from "../shared/clock"
-import type { Directory } from "../shared/workspace"
 import { processingStateOf, summariesOf, type TopicNames } from "./findings"
+import type { People } from "./people"
 
 export type WorkspacePorts = {
-  directory: Directory
+  workspace: { id: Id; name: string }
+  people: People
   interaction: Interaction
   topics: TopicNames
   canonical: Pick<CanonicalReader, "get" | "readSource">
   clock: Clock
   // Whether this process computes or replays, with a note for the reader.
   session: { mode: ExecutionMode; note: string | null }
+  authentication: Authentication
+  // When the shared setup was done and when this member acknowledged the welcome.
+  welcome(memberId: Id): Promise<{ setupCompletedAt: Timestamp | null; onboardedAt: Timestamp | null }>
 }
 
 type FilterQuery = HandlerInput<(typeof WORKSPACE_OPERATIONS)["countFindings"]>["query"]
@@ -85,17 +92,25 @@ const HALTED: OperationFailure = {
 }
 
 export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof WORKSPACE_OPERATIONS> {
-  const { directory, interaction, topics, canonical, clock, session } = ports
+  const { workspace, people, interaction, topics, canonical, clock, session, authentication } = ports
 
-  function requireMembers(ids: Id[]): void {
-    const unknown = ids.find(id => !directory.memberOf(id))
-    if (unknown !== undefined) throw new ApiError(ApiErrorCode.InvalidInput, `There is no member ${unknown}`)
+  // Only an active account can be mentioned.
+  async function requireMentionable(ids: Id[]): Promise<void> {
+    for (const id of ids) {
+      if (!(await people.find(id))?.isActive) throw new ApiError(ApiErrorCode.InvalidInput, `There is no active member ${id}`)
+    }
+  }
+  // Earlier records can name somebody who has no account, or a disabled one.
+  async function requireKnown(id: Id): Promise<void> {
+    if (await people.find(id)) return
+    const { historical } = await people.directory()
+    if (!historical.some(person => person.id === id)) throw new ApiError(ApiErrorCode.InvalidInput, `There is no member ${id}`)
   }
 
   // The list and the counts both go through here. Null if nothing can match, because the Topic is not active. Nobody
   // learns whether a pending one exists.
   async function filtersOf({ topic, untagged, participant, status, ...same }: FilterQuery, viewerId: Id): Promise<FindingFilters | null> {
-    if (participant !== undefined) requireMembers([participant])
+    if (participant !== undefined) await requireKnown(participant)
     const filters: FindingFilters = { ...same, participant, personId: viewerId }
     if (status) filters.resolved = status === FindingStatus.Resolved
     if (untagged !== undefined) filters[untagged ? "noneOf" : "anyOf"] = await topics.activeIds()
@@ -173,18 +188,23 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
   }
 
   return {
-    async getSession({ viewerId }) {
+    async getSession({ principal }) {
+      const member = await people.find(principal.memberId)
+      if (!member) throw new ApiError(ApiErrorCode.Unauthenticated, "Sign in to continue")
       return {
         mode: session.mode,
         modeNote: session.note,
-        workspace: directory.workspace,
-        member: directory.memberOf(viewerId)!,
-        features: { switchWorkspace: false, signOut: false, push: false },
+        authentication,
+        workspace,
+        member,
+        permissions: [...PERMISSIONS[principal.role]],
+        expiresAt: principal.expiresAt,
+        ...(await ports.welcome(member.id)),
+        features: { switchWorkspace: false, signOut: true, push: false },
         pollSeconds: POLL_SECONDS,
         serverTime: clock.now().toISOString(),
       }
     },
-    listMembers: async () => ({ members: directory.members, groups: directory.groups }),
 
     async listFindings({ query: { sort, limit, offset, ...query }, viewerId }) {
       const filters = await filtersOf(query, viewerId)
@@ -212,7 +232,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     getTicket: ({ params: { ticketId }, viewerId }) => detailOf(ticketId, viewerId),
 
     async addComment({ params: { ticketId }, body: { text, mentions, references }, viewerId }) {
-      requireMembers(mentions)
+      await requireMentionable(mentions)
       const { status } = await interaction.comment(ticketId, {
         personId: viewerId,
         text,

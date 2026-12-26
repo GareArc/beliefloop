@@ -19,6 +19,7 @@ import { FakeGitHub, fromScenario } from "../github"
 import { answer, extracted, ingestionHarness, routedModel } from "../ingestion-harness"
 import { createStoredCore, emptyBeliefSpace } from "./canonical"
 import { createMigratedDatabase } from "./support"
+import { simulatedApi } from "../identity"
 
 const START = Date.parse("2026-03-04T00:00:00.000Z")
 const SINCE = "2026-01-01T00:00:00.000Z"
@@ -54,7 +55,7 @@ function startServer(github = new FakeGitHub([]), routes: Record<string, Scripte
   const logged: unknown[] = []
   const api = createApi(INTAKE_OPERATIONS, createIntakeService({ sources, tickets: interaction, hasToken: false, now }), {
     log: (...entry) => void logged.push(entry),
-    memberOf: () => ({ id: "alex" }),
+    ...simulatedApi(),
   })
   const http = createHttpApp(async () => ({ ready: true }), { api })
 

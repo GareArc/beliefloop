@@ -1,12 +1,13 @@
-# The one default workspace and its preset members. They are demonstration identities, not accounts: nobody signs in, and
-# a request names its member with the header X-Member-Id. The first member is used without it.
+# The one default workspace, its groups, and preset members. A person signs in with Google and gets an account in the
+# database, so the preset members are no accounts. A fixture, a replay or a demonstration uses them without a sign-in, and
+# a deployment only looks up their names for records from before the sign-in existed. Keep them for that.
 # Groups organize people. They change neither what a member sees nor what is investigated.
 workspace: { id: default, name: BeliefLoop }
 groups:
   - { id: product, name: Product }
   - { id: engineering, name: Engineering }
 members:
-  - { id: alex, name: Alex Chen, title: Product lead, groups: [product] }
+  - { id: alex, name: Alex Chen, title: Product lead, groups: [product], admin: true }
   - { id: robin, name: Robin Park, title: Backend engineer, groups: [engineering] }
   - { id: sam, name: Sam Rivera, title: Security engineer, groups: [engineering] }
   - { id: jo, name: Jo Lindqvist, title: Support engineer, groups: [product] }

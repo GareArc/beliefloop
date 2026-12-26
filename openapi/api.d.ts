@@ -4,17 +4,51 @@
  */
 
 export interface paths {
-    "/api/session": {
+    "/api/auth/google/login": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Mode, workspace and present member */
-        get: operations["getSession"];
+        /** Starts the sign-in. Navigate the browser here */
+        get: operations["signIn"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google sends the browser here. Register this exact address in the Google Cloud console, and never call it */
+        get: operations["completeSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends the session on the server and removes its cookie. Does nothing without one */
+        post: operations["signOut"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28,8 +62,151 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The preset directory */
+        /** Everybody who has signed in, and who else stands in earlier records */
         get: operations["listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The own profile */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/api/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left
+         * @description Only for an Admin.
+         */
+        patch: operations["updateMember"];
+        trace?: never;
+    };
+    "/api/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the shared setup of the workspace got */
+        get: operations["getSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marks the shared setup as done, once for everybody. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The personal welcome of the member */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/onboarding/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records that the member has seen the welcome. Again, it changes nothing */
+        post: operations["acknowledgeOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the system is doing. Reads records only and calls no model and no other service */
+        get: operations["getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in member with mode, workspace and permissions. `unauthenticated` if nobody is signed in */
+        get: operations["getSession"];
         put?: never;
         post?: never;
         delete?: never;
@@ -388,7 +565,10 @@ export interface paths {
         /** Configured repositories with their progress */
         get: operations["listRepositories"];
         put?: never;
-        /** Adds one, checks access and collects what is merged from now on */
+        /**
+         * Adds one, checks access and collects what is merged from now on
+         * @description Only for an Admin.
+         */
         post: operations["addRepository"];
         delete?: never;
         options?: never;
@@ -410,7 +590,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Enables or disables collection. What was admitted stays */
+        /**
+         * Enables or disables collection. What was admitted stays
+         * @description Only for an Admin.
+         */
         patch: operations["setRepository"];
         trace?: never;
     };
@@ -423,7 +606,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asks GitHub now whether the repository can be read */
+        /**
+         * Asks GitHub now whether the repository can be read
+         * @description Only for an Admin.
+         */
         post: operations["checkRepository"];
         delete?: never;
         options?: never;
@@ -440,7 +626,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Collects as soon as possible */
+        /**
+         * Collects as soon as possible
+         * @description Only for an Admin.
+         */
         post: operations["syncRepository"];
         delete?: never;
         options?: never;
@@ -457,7 +646,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Collects what was merged since a date */
+        /**
+         * Collects what was merged since a date
+         * @description Only for an Admin.
+         */
         post: operations["backfillRepository"];
         delete?: never;
         options?: never;
@@ -508,7 +700,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tries a failed or waiting one again now. `conflict` if there is nothing to retry */
+        /**
+         * Tries a failed or waiting one again now. `conflict` if there is nothing to retry
+         * @description Only for an Admin.
+         */
         post: operations["retryPullRequest"];
         delete?: never;
         options?: never;
@@ -526,7 +721,10 @@ export interface paths {
         /** Documents by name, each with all its versions */
         get: operations["listDocuments"];
         put?: never;
-        /** Adds a document. `conflict` if the name is taken with other content */
+        /**
+         * Adds a document. `conflict` if the name is taken with other content
+         * @description Only for an Admin.
+         */
         post: operations["addDocument"];
         delete?: never;
         options?: never;
@@ -543,7 +741,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exactly what would be captured. Writes nothing */
+        /**
+         * Exactly what would be captured. Writes nothing
+         * @description Only for an Admin.
+         */
         post: operations["previewDocument"];
         delete?: never;
         options?: never;
@@ -565,7 +766,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Marks it as team guidance or not */
+        /**
+         * Marks it as team guidance or not
+         * @description Only for an Admin.
+         */
         patch: operations["setDocument"];
         trace?: never;
     };
@@ -578,7 +782,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adds a version. The same content again adds none */
+        /**
+         * Adds a version. The same content again adds none
+         * @description Only for an Admin.
+         */
         post: operations["addDocumentVersion"];
         delete?: never;
         options?: never;
@@ -612,7 +819,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tries a failed or waiting one again now */
+        /**
+         * Tries a failed or waiting one again now
+         * @description Only for an Admin.
+         */
         post: operations["retryDocumentVersion"];
         delete?: never;
         options?: never;
@@ -635,43 +845,78 @@ export interface components {
         /** @description An exact revision, `<belief_id>@<revision>` */
         BeliefKeyParam: string;
         SourceLocator: string;
-        Session: {
-            /** @enum {string} */
-            mode: "live" | "replay" | "fixture";
-            modeNote: components["schemas"]["Text"] | null;
-            workspace: {
+        ApiFailure: {
+            error: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
+        Directory: {
+            members: components["schemas"]["Member"][];
+            historical: {
                 id: components["schemas"]["Id"];
                 name: components["schemas"]["Text"];
-            };
-            member: components["schemas"]["Member"];
-            features: {
-                /** @constant */
-                switchWorkspace: false;
-                /** @constant */
-                signOut: false;
-                /** @constant */
-                push: false;
-            };
-            pollSeconds: number;
-            serverTime: components["schemas"]["Timestamp"];
+            }[];
+            groups: components["schemas"]["Group"][];
         };
         Member: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
             title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
             groupIds: components["schemas"]["Id"][];
-        };
-        ApiFailure: {
-            error: {
-                /** @enum {string} */
-                code: "invalid_input" | "not_found" | "conflict" | "unsupported" | "unavailable" | "internal";
-                message: components["schemas"]["Text"];
-                retryable: boolean;
-            };
         };
         Group: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
+        };
+        Profile: {
+            member: components["schemas"]["Member"];
+            googleName: components["schemas"]["Text"] | null;
+            displayName: components["schemas"]["Text"] | null;
+            firstSignedInAt: components["schemas"]["Timestamp"] | null;
+            lastSignedInAt: components["schemas"]["Timestamp"] | null;
+        };
+        WorkspaceSetup: {
+            completedAt: components["schemas"]["Timestamp"] | null;
+        };
+        Onboarding: {
+            acknowledgedAt: components["schemas"]["Timestamp"] | null;
+        };
+        SystemStatus: {
+            pollSeconds: number;
+            serverTime: components["schemas"]["Timestamp"];
+        };
+        Session: {
+            /** @enum {string} */
+            mode: "live" | "replay" | "fixture";
+            modeNote: components["schemas"]["Text"] | null;
+            /** @enum {string} */
+            authentication: "google" | "simulated";
+            workspace: {
+                id: components["schemas"]["Id"];
+                name: components["schemas"]["Text"];
+            };
+            member: components["schemas"]["Member"];
+            permissions: ("participate" | "manage_workspace" | "manage_sources" | "manage_members")[];
+            expiresAt: components["schemas"]["Timestamp"] | null;
+            setupCompletedAt: components["schemas"]["Timestamp"] | null;
+            onboardedAt: components["schemas"]["Timestamp"] | null;
+            features: {
+                /** @constant */
+                switchWorkspace: false;
+                signOut: boolean;
+                /** @constant */
+                push: false;
+            };
+            pollSeconds: number;
+            serverTime: components["schemas"]["Timestamp"];
         };
         FindingSummary: {
             id: components["schemas"]["Id"];
@@ -1214,20 +1459,152 @@ export interface components {
         };
     };
     responses: {
-        /** @description An error: `invalid_input` (400), `not_found` (404), `conflict` (409), `unsupported` (422), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. */
-        Failure: {
+        /** @description The request breaks the contract, or it names something that cannot be used */
+        Error_invalid_input: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "invalid_input",
+                 *         "message": "The request breaks the contract, or it names something that cannot be used",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description A defect of the server */
+        Error_internal: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "internal",
+                 *         "message": "A defect of the server",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description Something that is needed is down or not configured. Trying again can help */
+        Error_unavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unavailable",
+                 *         "message": "Something that is needed is down or not configured. Trying again can help",
+                 *         "retryable": true
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description The member may not do this, or the write came from another origin */
+        Error_forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "forbidden",
+                 *         "message": "The member may not do this, or the write came from another origin",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login` */
+        Error_unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unauthenticated",
+                 *         "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description There is no such record */
+        Error_not_found: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_found",
+                 *         "message": "There is no such record",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+        Error_conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "conflict",
+                 *         "message": "The state changed meanwhile or does not allow it. Fetch the record again",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description This build does not support what was asked */
+        Error_unsupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unsupported",
+                 *         "message": "This build does not support what was asked",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
     };
-    parameters: {
-        /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-        Member: string;
-    };
+    parameters: never;
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1238,10 +1615,15 @@ export type Timestamp = components['schemas']['Timestamp'];
 export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
-export type Session = components['schemas']['Session'];
-export type Member = components['schemas']['Member'];
 export type ApiFailure = components['schemas']['ApiFailure'];
+export type Directory = components['schemas']['Directory'];
+export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
+export type Profile = components['schemas']['Profile'];
+export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
+export type Onboarding = components['schemas']['Onboarding'];
+export type SystemStatus = components['schemas']['SystemStatus'];
+export type Session = components['schemas']['Session'];
 export type FindingSummary = components['schemas']['FindingSummary'];
 export type ActorRef = components['schemas']['ActorRef'];
 export type TopicRef = components['schemas']['TopicRef'];
@@ -1288,17 +1670,492 @@ export type AdmittedView = components['schemas']['AdmittedView'];
 export type DocumentView = components['schemas']['DocumentView'];
 export type DocumentVersionView = components['schemas']['DocumentVersionView'];
 export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
-export type ResponseFailure = components['responses']['Failure'];
-export type ParameterMember = components['parameters']['Member'];
+export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
+export type ResponseErrorInternal = components['responses']['Error_internal'];
+export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
+export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
+export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
+export type ResponseErrorNotFound = components['responses']['Error_not_found'];
+export type ResponseErrorConflict = components['responses']['Error_conflict'];
+export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
 export type $defs = Record<string, never>;
 export interface operations {
+    signIn: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google. The answer sets a cookie for this attempt that lasts a few minutes */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    completeSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, failed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Nobody is signed in */
+            204: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "members": [
+                     *         {
+                     *           "id": "alex",
+                     *           "name": "Alex Chen",
+                     *           "title": "Product lead",
+                     *           "email": "alex@example.com",
+                     *           "avatarUrl": "https://example.com/alex.png",
+                     *           "role": "admin",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "product"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "historical": [
+                     *         {
+                     *           "id": "sam",
+                     *           "name": "Sam Rivera"
+                     *         }
+                     *       ],
+                     *       "groups": [
+                     *         {
+                     *           "id": "product",
+                     *           "name": "Product"
+                     *         },
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Directory"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "member": {
+                     *         "id": "alex",
+                     *         "name": "Alex Chen",
+                     *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
+                     *         "groupIds": [
+                     *           "product"
+                     *         ]
+                     *       },
+                     *       "googleName": "Alexandra Chen",
+                     *       "displayName": "Alex Chen",
+                     *       "firstSignedInAt": "2026-12-18T08:00:00.000Z",
+                     *       "lastSignedInAt": "2026-12-20T08:30:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "displayName": "Alex Chen",
+                 *       "title": "Product lead"
+                 *     }
+                 */
+                "application/json": {
+                    displayName?: components["schemas"]["Text"] | null;
+                    title?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "member": {
+                     *         "id": "alex",
+                     *         "name": "Alex Chen",
+                     *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
+                     *         "groupIds": [
+                     *           "product"
+                     *         ]
+                     *       },
+                     *       "googleName": "Alexandra Chen",
+                     *       "displayName": "Alex Chen",
+                     *       "firstSignedInAt": "2026-12-18T08:00:00.000Z",
+                     *       "lastSignedInAt": "2026-12-20T08:30:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "role": "admin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "admin" | "member";
+                    isActive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "admin",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "completedAt": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceSetup"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "completedAt": "2026-12-20T09:00:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceSetup"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgedAt": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    acknowledgeOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgedAt": "2026-12-20T09:01:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "pollSeconds": 10,
+                     *       "serverTime": "2026-12-20T09:29:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     getSession: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1318,17 +2175,31 @@ export interface operations {
                      *         "id": "default",
                      *         "name": "BeliefLoop"
                      *       },
+                     *       "authentication": "simulated",
                      *       "member": {
                      *         "id": "alex",
                      *         "name": "Alex Chen",
                      *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
                      *         "groupIds": [
                      *           "product"
                      *         ]
                      *       },
+                     *       "permissions": [
+                     *         "participate",
+                     *         "manage_workspace",
+                     *         "manage_sources",
+                     *         "manage_members"
+                     *       ],
+                     *       "expiresAt": null,
+                     *       "setupCompletedAt": "2026-12-20T09:00:00.000Z",
+                     *       "onboardedAt": null,
                      *       "features": {
                      *         "switchWorkspace": false,
-                     *         "signOut": false,
+                     *         "signOut": true,
                      *         "push": false
                      *       },
                      *       "pollSeconds": 10,
@@ -1338,66 +2209,10 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
-            default: components["responses"]["Failure"];
-        };
-    };
-    listMembers: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The answer */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "members": [
-                     *         {
-                     *           "id": "alex",
-                     *           "name": "Alex Chen",
-                     *           "title": "Product lead",
-                     *           "groupIds": [
-                     *             "product"
-                     *           ]
-                     *         },
-                     *         {
-                     *           "id": "robin",
-                     *           "name": "Robin Park",
-                     *           "title": "Backend engineer",
-                     *           "groupIds": [
-                     *             "engineering"
-                     *           ]
-                     *         }
-                     *       ],
-                     *       "groups": [
-                     *         {
-                     *           "id": "product",
-                     *           "name": "Product"
-                     *         },
-                     *         {
-                     *           "id": "engineering",
-                     *           "name": "Engineering"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": {
-                        members: components["schemas"]["Member"][];
-                        groups: components["schemas"]["Group"][];
-                    };
-                };
-            };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listFindings: {
@@ -1417,10 +2232,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1490,7 +2302,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     countFindings: {
@@ -1507,10 +2322,7 @@ export interface operations {
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1537,16 +2349,16 @@ export interface operations {
                     "application/json": components["schemas"]["FindingCounts"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     markFindings: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1585,16 +2397,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTicket: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -1879,16 +2692,17 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addComment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2197,16 +3011,19 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     resolveTicket: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2518,16 +3335,19 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryResolution: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2867,7 +3687,13 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listBeliefs: {
@@ -2880,10 +3706,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2977,16 +3800,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getBelief: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 /** @description An exact revision, `<belief_id>@<revision>` */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
@@ -3137,16 +3960,17 @@ export interface operations {
                     "application/json": components["schemas"]["BeliefDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getSource: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 sourceId: components["schemas"]["Id"];
             };
@@ -3231,7 +4055,11 @@ export interface operations {
                     "application/json": components["schemas"]["SourceDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getSourceFragment: {
@@ -3240,10 +4068,7 @@ export interface operations {
                 locator?: components["schemas"]["SourceLocator"];
                 context?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 sourceId: components["schemas"]["Id"];
             };
@@ -3298,7 +4123,11 @@ export interface operations {
                     "application/json": components["schemas"]["SourceFragment"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listJudgments: {
@@ -3308,10 +4137,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3372,16 +4198,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getJudgment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 operationId: components["schemas"]["Id"];
             };
@@ -3694,16 +4520,17 @@ export interface operations {
                     "application/json": components["schemas"]["JudgmentDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTicketTrace: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -3935,7 +4762,11 @@ export interface operations {
                     "application/json": components["schemas"]["TicketTrace"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listActivity: {
@@ -3945,10 +4776,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4068,7 +4896,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     search: {
@@ -4078,10 +4909,7 @@ export interface operations {
                 kind?: "finding" | "belief" | "judgment" | "topic";
                 limit?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4225,7 +5053,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listTopics: {
@@ -4236,10 +5067,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4280,16 +5108,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTopic: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 topicId: components["schemas"]["Id"];
             };
@@ -4320,16 +5148,17 @@ export interface operations {
                     "application/json": components["schemas"]["TopicSummary"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     pinTopic: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 topicId: components["schemas"]["Id"];
             };
@@ -4371,16 +5200,18 @@ export interface operations {
                     "application/json": components["schemas"]["TopicSummary"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getIntakeCapabilities: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4437,16 +5268,16 @@ export interface operations {
                     "application/json": components["schemas"]["IntakeCapabilities"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listRepositories: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4491,16 +5322,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4550,16 +5381,17 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4601,16 +5433,17 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     setRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4663,16 +5496,18 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     checkRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4719,16 +5554,18 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     syncRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4775,16 +5612,19 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     backfillRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4848,7 +5688,13 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listPullRequests: {
@@ -4858,10 +5704,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4910,16 +5753,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getPullRequest: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4992,16 +5836,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryPullRequest: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -5044,16 +5889,19 @@ export interface operations {
                     "application/json": components["schemas"]["PullRequestView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listDocuments: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5102,16 +5950,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5178,16 +6026,19 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     previewDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5236,16 +6087,18 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentPreviewView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5290,16 +6143,17 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     setDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5355,16 +6209,18 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5448,16 +6304,19 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
                 version: number;
@@ -5533,16 +6392,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
                 version: number;
@@ -5586,7 +6446,13 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentVersionView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
 }

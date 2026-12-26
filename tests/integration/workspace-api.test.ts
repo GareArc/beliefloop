@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import type { z } from "zod"
 import { type BeliefRef, OperationError, OperationErrorCode } from "../../contracts"
-import { type FindingCounts, type FindingSummary, MEMBER_HEADER, type TicketDetail, WORKSPACE_OPERATIONS } from "../../contracts/http"
+import { type FindingCounts, type FindingSummary, SIMULATED_MEMBER_HEADER, type TicketDetail, WORKSPACE_OPERATIONS } from "../../contracts/http"
 import { CONCLUSIONS, DISCUSSION } from "../../evals/development/scenario"
 import { createFindingViews, type TopicNames } from "../../src/application/findings"
 import { createWorkspaceHandlers, type WorkspacePorts } from "../../src/application/workspace"
@@ -12,17 +12,16 @@ import { type Database, openDatabase } from "../../src/infrastructure/postgres/d
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createInteraction, type InteractionPorts } from "../../src/modules/interaction"
-import { toDirectory } from "../../src/shared/workspace"
 import { ControlledClock } from "../clock"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
 import { answer, ingestionHarness } from "../ingestion-harness"
 import { contentsOf, createStoredCore } from "./canonical"
 import { createFinding, emptyEverything, NOTIFIED, ON_THE_BOARD, publishedBy, TWO_DEFAULTS } from "./interaction-support"
 import { createMigratedDatabase } from "./support"
+import { directory, people, simulatedApi } from "../identity"
 
 setDefaultTimeout(30_000)
 
-const directory = toDirectory(Bun.YAML.parse(await Bun.file(new URL("../../workspace.yaml", import.meta.url)).text()))
 const RETRY_MS = 5_000
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
@@ -65,15 +64,15 @@ function serve({ database = migrated.database, clock = new ControlledClock(), st
     ...ports,
   })
   const logged: string[] = []
-  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ directory, interaction, topics, canonical: core, clock, session }), {
+  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ workspace: directory.workspace, people, interaction, topics, canonical: core, clock, session, authentication: "simulated", welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }), {
     log: event => logged.push(event),
-    memberOf: directory.memberOf,
+    ...simulatedApi(),
   })
 
   async function send(method: string, path: string, { as, body }: { as?: string; body?: unknown } = {}) {
     const response = await api.request(path, {
       method,
-      headers: { ...(as !== undefined && { [MEMBER_HEADER]: as }), ...(method !== "GET" && { "Content-Type": "application/json" }) },
+      headers: { ...(as !== undefined && { [SIMULATED_MEMBER_HEADER]: as }), ...(method !== "GET" && { "Content-Type": "application/json" }) },
       ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }),
     })
     return { status: response.status, body: (await response.json()) as any }
@@ -113,8 +112,6 @@ test("the session names the member that the header selects, and says what a proc
   expect(await get<object>("/api/session")).toMatchObject({ mode: "live", modeNote: null, member: { id: "alex" }, workspace: { id: "default" }, serverTime: "2026-01-01T00:00:00.000Z" })
   expect(await get<object>("/api/session", "robin")).toMatchObject({ member: { id: "robin", groupIds: ["engineering"] } })
   expect(errorOf(await send("GET", "/api/session", { as: "nobody" }))).toEqual([400, "invalid_input"])
-  const { members, groups } = await get<{ members: object[]; groups: object[] }>("/api/members")
-  expect([members.length, groups.length]).toEqual([4, 2])
   const replaying = serve({ session: { mode: "replay", note: "Recorded on 24 December at a1b2c3d" } })
   expect(await replaying.get<object>("/api/session")).toMatchObject({ mode: "replay", modeNote: "Recorded on 24 December at a1b2c3d" })
 })

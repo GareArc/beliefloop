@@ -1,6 +1,9 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
 import { type ApiOperations, displayId, type OperationInput, type OperationResult } from "./index"
+import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
+import { SETUP_EXAMPLES } from "./setup-examples"
+import { STATUS_EXAMPLES } from "./status-examples"
 
 // One invented scenario, told once through every operation: a rule allows uploads of 50 MB, a merged pull request sets
 // the web gateway to 20 MB, two members discuss it and one of them resolves it. The tests validate every example.
@@ -12,10 +15,6 @@ export type Examples = { [K in keyof ApiOperations]: Example<K> }
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString()
 const hash = (digit: string) => `sha256:${digit.repeat(64)}`
 
-const members = [
-  { id: "alex", name: "Alex Chen", title: "Product lead", groupIds: ["product"] },
-  { id: "robin", name: "Robin Park", title: "Backend engineer", groupIds: ["engineering"] },
-]
 const person = (id: string) => ({ kind: "human" as const, id })
 const provider = { kind: "provider" as const, id: "provider" }
 const skeptic = { kind: "skeptic" as const, id: "skeptic" }
@@ -190,18 +189,25 @@ const document = { name: "upload-rules.md", guidance: false, addedAt: at(0), ver
 const filters = { delivery: "notify" as const }
 
 export const EXAMPLES: Examples = {
+  ...MEMBER_EXAMPLES,
+  ...SETUP_EXAMPLES,
+  ...STATUS_EXAMPLES,
   getSession: {
     response: {
       mode: "fixture",
       modeNote: "Invented examples. No model or service produced them.",
       workspace: { id: "default", name: "BeliefLoop" },
-      member: members[0]!,
-      features: { switchWorkspace: false, signOut: false, push: false },
+      authentication: "simulated",
+      member: MEMBERS[0]!,
+      permissions: ["participate", "manage_workspace", "manage_sources", "manage_members"],
+      expiresAt: null,
+      setupCompletedAt: at(0),
+      onboardedAt: null,
+      features: { switchWorkspace: false, signOut: true, push: false },
       pollSeconds: 10,
       serverTime: at(29),
     },
   },
-  listMembers: { response: { members, groups: [{ id: "product", name: "Product" }, { id: "engineering", name: "Engineering" }] } },
   listFindings: { query: {}, response: page([openFinding, ordinary]) },
   countFindings: { query: filters, response: { total: 1, unread: 1, priority: 1, priorityUnread: 1, open: 1, resolved: 0, difference: 1, openQuestion: 0 } },
   markFindings: { body: { ticketIds: ["ticket-1"], read: true }, response: { marked: ["ticket-1"] } },

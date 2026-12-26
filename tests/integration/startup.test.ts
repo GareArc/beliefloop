@@ -36,6 +36,7 @@ const READY = {
     migrated: true,
     extensions: { vector: expect.stringMatching(/^\d/), pg_trgm: expect.stringMatching(/^\d/) },
   },
+  auth: { ready: true, problems: [] },
 }
 
 describe("startup", () => {
@@ -50,6 +51,22 @@ describe("startup", () => {
     const { code, output } = await app.exit("SIGTERM")
     expect(code).toBe(0)
     expect(output).toContain(`"event":"memory_database_created"`)
+  })
+
+  test("without a usable sign-in it serves its health probe and refuses everything else, and names the settings but no value", async () => {
+    const app = spawnApp({ DATABASE_URL: database.url, GOOGLE_CLIENT_SECRET: undefined, GOOGLE_ALLOWED_DOMAIN: "https://wrong.example", SESSION_SECRET: "too-short-secret" })
+    const url = await app.waitUntilListening()
+    const probe = await fetch(`${url}/readyz`)
+    const problems = ["GOOGLE_CLIENT_SECRET is required", "GOOGLE_ALLOWED_DOMAIN must be one domain, such as example.com", "SESSION_SECRET must have at least 32 characters"]
+    expect([probe.status, await probe.json()]).toEqual([503, { ...READY, ready: false, auth: { ready: false, problems } }])
+    for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) {
+      const refused = await fetch(`${url}${path}`, { headers: { "X-Member-Id": "alex" }, redirect: "manual" })
+      expect([path, refused.status]).toEqual([path, 503])
+    }
+    const { output } = await app.exit("SIGTERM")
+    expect(output).toContain(`"event":"sign_in_not_configured"`)
+    expect(output).not.toContain("wrong.example")
+    expect(output).not.toContain("too-short-secret")
   })
 
   test("restarts against an already migrated database", async () => {

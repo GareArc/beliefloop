@@ -3,7 +3,8 @@ import { BeliefRef } from "../cognition/belief"
 import { SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
 import { ContentHash, Id, Text, Timestamp, type ValueOf } from "../primitives"
-import { HttpMethod, operation, pageOf, pageQuery } from "./operation"
+import { Access } from "./access"
+import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery } from "./operation"
 
 // Built-in data sources: merged pull requests of GitHub and documents. Owner: M2 behind the intake service.
 
@@ -163,22 +164,22 @@ const REPOSITORY = "/api/integrations/github/repositories/:owner/:name"
 export const INTAKE_OPERATIONS = {
   getIntakeCapabilities: operation({ method: HttpMethod.Get, path: "/api/integrations/capabilities", summary: "What collection and documents support", response: IntakeCapabilities }),
   listRepositories: operation({ method: HttpMethod.Get, path: "/api/integrations/github/repositories", summary: "Configured repositories with their progress", response: z.strictObject({ repositories: z.array(RepositoryView) }) }),
-  addRepository: operation({ method: HttpMethod.Post, path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged from now on", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
+  addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged from now on", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
   getRepository: operation({ method: HttpMethod.Get, path: REPOSITORY, summary: "One repository", params: repositoryPath, response: RepositoryView }),
-  setRepository: operation({ method: HttpMethod.Patch, path: REPOSITORY, summary: "Enables or disables collection. What was admitted stays", params: repositoryPath, body: z.strictObject({ enabled: z.boolean() }), response: RepositoryView }),
-  checkRepository: operation({ method: HttpMethod.Post, path: `${REPOSITORY}/access`, summary: "Asks GitHub now whether the repository can be read", params: repositoryPath, body: empty, response: RepositoryView }),
-  syncRepository: operation({ method: HttpMethod.Post, path: `${REPOSITORY}/sync`, summary: "Collects as soon as possible", params: repositoryPath, body: empty, response: RepositoryView }),
-  backfillRepository: operation({ method: HttpMethod.Post, path: `${REPOSITORY}/backfill`, summary: "Collects what was merged since a date", params: repositoryPath, body: z.strictObject({ since: Timestamp }), response: RepositoryView }),
+  setRepository: operation({ method: HttpMethod.Patch, access: Access.Admin, path: REPOSITORY, summary: "Enables or disables collection. What was admitted stays", params: repositoryPath, body: z.strictObject({ enabled: z.boolean() }), response: RepositoryView }),
+  checkRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/access`, summary: "Asks GitHub now whether the repository can be read", params: repositoryPath, body: empty, response: RepositoryView }),
+  syncRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/sync`, summary: "Collects as soon as possible", params: repositoryPath, body: empty, response: RepositoryView }),
+  backfillRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/backfill`, summary: "Collects what was merged since a date", params: repositoryPath, body: z.strictObject({ since: Timestamp }), response: RepositoryView }),
   listPullRequests: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests`, summary: "The collection history, the last merged first", params: repositoryPath, query: { state: z.enum(IntakeState).optional(), ...pageQuery }, response: pageOf(PullRequestView) }),
   getPullRequest: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests/:number`, summary: "One pull request and what it brought in", params: pullRequestPath, response: z.strictObject({ pullRequest: PullRequestView, admitted: AdmittedView }) }),
-  retryPullRequest: operation({ method: HttpMethod.Post, path: `${REPOSITORY}/pull-requests/:number/retry`, summary: "Tries a failed or waiting one again now. `conflict` if there is nothing to retry", params: pullRequestPath, body: empty, response: PullRequestView }),
+  retryPullRequest: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/pull-requests/:number/retry`, summary: "Tries a failed or waiting one again now. `conflict` if there is nothing to retry", params: pullRequestPath, body: empty, response: PullRequestView }),
 
   listDocuments: operation({ method: HttpMethod.Get, path: "/api/documents", summary: "Documents by name, each with all its versions", response: z.strictObject({ documents: z.array(DocumentView) }) }),
-  previewDocument: operation({ method: HttpMethod.Post, path: "/api/documents/preview", summary: "Exactly what would be captured. Writes nothing", body: z.strictObject({ name: DocumentName, ...DocumentContent }), response: DocumentPreviewView }),
-  addDocument: operation({ method: HttpMethod.Post, path: "/api/documents", summary: "Adds a document. `conflict` if the name is taken with other content", body: z.strictObject({ name: DocumentName, guidance: z.boolean().default(false), ...DocumentContent }), response: DocumentView }),
+  previewDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/preview", summary: "Exactly what would be captured. Writes nothing", body: z.strictObject({ name: DocumentName, ...DocumentContent }), response: DocumentPreviewView }),
+  addDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict, ApiErrorCode.Unsupported], path: "/api/documents", summary: "Adds a document. `conflict` if the name is taken with other content", body: z.strictObject({ name: DocumentName, guidance: z.boolean().default(false), ...DocumentContent }), response: DocumentView }),
   getDocument: operation({ method: HttpMethod.Get, path: "/api/documents/:document", summary: "One document", params: documentPath, response: DocumentView }),
-  setDocument: operation({ method: HttpMethod.Patch, path: "/api/documents/:document", summary: "Marks it as team guidance or not", params: documentPath, body: z.strictObject({ guidance: z.boolean() }), response: DocumentView }),
-  addDocumentVersion: operation({ method: HttpMethod.Post, path: "/api/documents/:document/versions", summary: "Adds a version. The same content again adds none", params: documentPath, body: z.strictObject(DocumentContent), response: DocumentView }),
+  setDocument: operation({ method: HttpMethod.Patch, access: Access.Admin, path: "/api/documents/:document", summary: "Marks it as team guidance or not", params: documentPath, body: z.strictObject({ guidance: z.boolean() }), response: DocumentView }),
+  addDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/:document/versions", summary: "Adds a version. The same content again adds none", params: documentPath, body: z.strictObject(DocumentContent), response: DocumentView }),
   getDocumentVersion: operation({
     method: HttpMethod.Get,
     path: "/api/documents/:document/versions/:version",
@@ -186,5 +187,5 @@ export const INTAKE_OPERATIONS = {
     params: versionPath,
     response: z.strictObject({ version: DocumentVersionView, text: Text, admitted: AdmittedView }),
   }),
-  retryDocumentVersion: operation({ method: HttpMethod.Post, path: "/api/documents/:document/versions/:version/retry", summary: "Tries a failed or waiting one again now", params: versionPath, body: empty, response: DocumentVersionView }),
+  retryDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/documents/:document/versions/:version/retry", summary: "Tries a failed or waiting one again now", params: versionPath, body: empty, response: DocumentVersionView }),
 }

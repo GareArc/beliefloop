@@ -1,28 +1,47 @@
 import { Hono } from "hono"
+import { parse as parseCookies, serialize } from "hono/utils/cookie"
 import { hasDuplicates, OperationError, OperationErrorCode } from "../../contracts"
 import {
   API_ERROR_STATUS,
   type ApiFailure,
   ApiError,
   ApiErrorCode,
+  type CookieChange,
+  type Cookies,
+  errorsOf,
+  type Exchange,
+  type ExchangeHandlers,
+  type ExchangeResult,
+  type Exchanges,
   type Handlers,
   HttpMethod,
-  MEMBER_HEADER,
+  isAllowed,
   type Operation,
   type Operations,
+  type Principal,
+  SIMULATED_MEMBER_HEADER,
 } from "../../contracts/http"
 import type { Log } from "../shared/log"
 
-export type ApiOptions = {
+// What a request brings to say who sent it. Only a simulated identity reads `simulatedMember`.
+export type Credentials = { cookies: Cookies; simulatedMember: string | null }
+
+export type ApiOptions<E extends Exchanges = Exchanges> = {
   log: Log
-  // The member that a request names, or the default one for null. Null if there is no such member.
-  memberOf(id: string | null): { id: string } | null
+  // Rejects with `unauthenticated` if nobody is signed in.
+  authenticate(credentials: Credentials): Promise<Principal>
+  // The steps of the sign-in, which need no session.
+  exchanges?: { operations: E; handlers: ExchangeHandlers<E> }
+  // The origin that browsers use, for example `https://beliefloop.example.com`. A write from another one is refused, and
+  // cookies are only sent over HTTPS if it has it. Null for a simulated identity, which has no cookie to protect.
+  publicOrigin: string | null
   // The OpenAPI document of these operations, served as it is.
   document?: object
 }
 
 type AnyOperation = Operation<any, any, any, any>
-type AnyHandler = (input: { params: unknown; query: unknown; body: unknown; viewerId: string }) => Promise<unknown>
+type AnyHandler = (input: { params: unknown; query: unknown; body: unknown; principal: Principal; viewerId: string }) => Promise<unknown>
+type AnyExchange = (input: { query: unknown; body: unknown; cookies: Cookies }) => Promise<ExchangeResult>
 
 const MAX_BODY_BYTES = 1024 * 1024
 
@@ -61,39 +80,91 @@ async function bodyOf(request: Request, method: HttpMethod): Promise<unknown> {
   }
 }
 
-// Turns the table of operations into routes. A route validates, calls its handler and validates the answer. Everything
-// else is the work of the application service behind the handler.
-export function createApi<T extends Operations>(operations: T, handlers: Handlers<T>, { log, memberOf, document }: ApiOptions): Hono {
+const forbidden = (message: string) => new ApiError(ApiErrorCode.Forbidden, message)
+
+function queryOf(url: string): Record<string, string> {
+  const queries = [...new URL(url).searchParams]
+  if (hasDuplicates(queries, ([key]) => key)) throw invalid("A query parameter stands twice")
+  return Object.fromEntries(queries)
+}
+
+// Returns the parsed parts, or rejects with every problem of the first part that has one.
+function parseAll(parts: Record<string, { success: boolean; data?: unknown; error?: any }>): Record<string, unknown> {
+  for (const [part, { success, error }] of Object.entries(parts)) {
+    if (!success) throw invalid(`${part}: ${error.issues.map(({ path, message }: { path: PropertyKey[]; message: string }) => `${path.join(".")} ${message}`.trim()).join("; ")}`)
+  }
+  return Object.fromEntries(Object.entries(parts).map(([part, { data }]) => [part, data]))
+}
+
+// Turns the table of operations into routes. A route checks who asks and whether they may, validates, calls its handler
+// and validates the answer. Everything else is the work of the application service behind the handler.
+export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: Handlers<T>, options: ApiOptions<E>): Hono {
+  const { log, authenticate, exchanges, publicOrigin, document } = options
   const api = new Hono()
-  for (const [name, definition] of Object.entries<AnyOperation>(operations)) {
-    const handler = handlers[name as keyof T] as unknown as AnyHandler
+  const NO_STORE = { "Cache-Control": "no-store" }
+
+  // A browser names the page that a write comes from. A program that is no browser can leave it out, and it brings no
+  // cookie of somebody else.
+  function checkOrigin({ method, headers }: Request): void {
+    const origin = headers.get("origin")
+    if (method === HttpMethod.Get || publicOrigin === null || origin === null || origin === publicOrigin) return
+    throw forbidden("This write comes from another origin than PUBLIC_BASE_URL names")
+  }
+
+  const setCookie = ({ name, value, maxAgeSeconds, path = "/" }: CookieChange) =>
+    serialize(name, value, { path, maxAge: maxAgeSeconds, httpOnly: true, sameSite: "Lax", secure: publicOrigin?.startsWith("https://") ?? false })
+
+  function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
+    const failure = toApiError(error)
+    if (failure.code === ApiErrorCode.Internal && !(error instanceof ApiError)) {
+      log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
+    }
+    if (declared && !declared.includes(failure.code)) log("api_error_undeclared", { operation: name, code: failure.code })
+    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: NO_STORE })
+  }
+
+  for (const [name, definition] of Object.entries<Exchange<any, any>>(exchanges?.operations ?? {})) {
+    const handler = exchanges!.handlers[name as keyof E] as unknown as AnyExchange
     api.on(definition.method, definition.path, async context => {
       try {
-        const member = memberOf(context.req.header(MEMBER_HEADER) ?? null)
-        if (!member) throw invalid(`${MEMBER_HEADER} names no member of this workspace`)
-        const queries = [...new URL(context.req.url).searchParams]
-        if (hasDuplicates(queries, ([key]) => key)) throw invalid("A query parameter stands twice")
-        const parsed = {
-          params: definition.params.safeParse(context.req.param()),
-          query: definition.query.safeParse(Object.fromEntries(queries)),
+        checkOrigin(context.req.raw)
+        const parsed = parseAll({
+          query: definition.query.safeParse(queryOf(context.req.url)),
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
-        }
-        for (const [part, { success, error }] of Object.entries(parsed)) {
-          if (!success) throw invalid(`${part}: ${error.issues.map(({ path, message }: { path: PropertyKey[]; message: string }) => `${path.join(".")} ${message}`.trim()).join("; ")}`)
-        }
-        const result = await handler({ params: parsed.params.data, query: parsed.query.data, body: parsed.body.data, viewerId: member.id })
+        }) as { query: unknown; body: unknown }
+        const { location, cookies = [] } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
+        const headers = new Headers(NO_STORE)
+        if (location !== undefined) headers.set("Location", location)
+        for (const cookie of cookies) headers.append("Set-Cookie", setCookie(cookie))
+        return new Response(null, { status: definition.status, headers })
+      } catch (error) {
+        return failed(name, error, null)
+      }
+    })
+  }
+
+  for (const [name, definition] of Object.entries<AnyOperation>(operations)) {
+    const handler = handlers[name as keyof T] as unknown as AnyHandler
+    const declared = errorsOf(definition)
+    api.on(definition.method, definition.path, async context => {
+      try {
+        checkOrigin(context.req.raw)
+        const principal = await authenticate({ cookies: cookiesOf(context.req.raw), simulatedMember: context.req.header(SIMULATED_MEMBER_HEADER) ?? null })
+        if (!isAllowed(principal, definition.access)) throw forbidden("Only an Admin may do this")
+        const parsed = parseAll({
+          params: definition.params.safeParse(context.req.param()),
+          query: definition.query.safeParse(queryOf(context.req.url)),
+          body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
+        }) as { params: unknown; query: unknown; body: unknown }
+        const result = await handler({ ...parsed, principal, viewerId: principal.memberId })
         const answer = definition.response.safeParse(result)
         if (!answer.success) {
           log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }: { path: PropertyKey[]; code: string }) => `${path.join(".")} ${code}`) })
           throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
         }
-        return context.json(answer.data as object, 200, { "Cache-Control": "no-store" })
+        return context.json(answer.data as object, 200, NO_STORE)
       } catch (error) {
-        const failure = toApiError(error)
-        if (failure.code === ApiErrorCode.Internal && !(error instanceof ApiError)) {
-          log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
-        }
-        return context.json(failureOf(failure), API_ERROR_STATUS[failure.code] as 400, { "Cache-Control": "no-store" })
+        return failed(name, error, declared)
       }
     })
   }
@@ -101,6 +172,8 @@ export function createApi<T extends Operations>(operations: T, handlers: Handler
   api.all("/api/*", context => context.json(failureOf(new ApiError(ApiErrorCode.NotFound, "There is no such operation")), 404))
   return api
 }
+
+const cookiesOf = (request: Request): Cookies => parseCookies(request.headers.get("cookie") ?? "")
 
 // Handlers of a group that this build does not have yet. They say so and never invent an answer.
 export function notBuilt<T extends Operations>(operations: T): Handlers<T> {

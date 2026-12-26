@@ -48,6 +48,7 @@ async function start() {
   const double = serveGitHubDouble(PORT + 1, isNew ? ["webLimit"] : ["webLimit", ...(await collected())])
   console.log(`The demo opens at http://127.0.0.1:${PORT}. Its GitHub is simulated at ${double.url}`)
   await runCli(["serve"], {
+    identity: { kind: "simulated" },
     settings,
     github: createGitHubReader({ apiUrl: double.url.origin }),
     session: { mode: ExecutionMode.Live, note: `Development demo with real models. The documents, the people and GitHub are invented. A question waits ${QUIET_SECONDS} seconds for its review instead of 10 minutes.` },
@@ -105,6 +106,7 @@ async function replay() {
   }
   const app = await compose(configOf(REPLAY, PORT), {
     log: logToConsole,
+    identity: { kind: "simulated" },
     settings,
     github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse },
     session: {

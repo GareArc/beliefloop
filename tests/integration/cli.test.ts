@@ -57,8 +57,8 @@ test("with background work off or reduced, the server and a drain start less of 
   const start = (work: string, ...command: string[]) => spawnApp({ DATABASE_URL: migrated.url, BACKGROUND_WORK: work }, ["src/main.ts", ...command])
 
   const app = start("off")
-  const url = await app.waitUntilListening()
-  expect(await (await fetch(`${url}/api/session`)).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
+  await app.waitUntilListening()
+  expect(await app.waitFor("background_work_limited")).toMatchObject({ mode: "off", note: expect.stringContaining("background work is off") })
   // Dispatch reads the Commit Log with its first poll, so this is long enough to see that it does not run.
   await Bun.sleep(1_500)
   expect((await app.exit("SIGTERM")).code).toBe(0)
