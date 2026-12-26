@@ -57,8 +57,8 @@ export type StoredNotice = Omit<Notice, "personId"> & { id: Id; at: Timestamp; i
 type Told = Pick<Ticket, "id" | "question" | "proposer" | "delivery" | "tags">
 
 // Something that another owner recorded and that may concern somebody. `key` follows from the record alone, so every
-// process and every attempt gives the same one. A failure has its time in it. It settles again only after a person asked
-// for another try, and that is a new occurrence.
+// process and every attempt gives the same one. Each failure for good is an occurrence of its own. A retry erases none, and
+// what fails and is tried again on its own is none.
 export type Occurrence = { key: string; at: Timestamp } & (
   | { type: "ticket_published"; ticket: Told }
   | { type: "commented"; ticket: Told; turn: DiscussionTurn }

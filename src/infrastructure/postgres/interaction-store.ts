@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, not, or, type SQL, sql } from "drizzle-orm"
 import {
   ActorKind,
+  type AdmissionResult,
   AdmissionStatus,
   type BeliefRef,
   Classification,
@@ -21,6 +22,7 @@ import type { Database } from "./database"
 import { translated } from "./errors"
 import { contains, rankedSearch } from "./ranked-search"
 import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
+import { failureOccurrences } from "./schema/notifications"
 import type { Queries } from "./transaction"
 
 type TicketRow = typeof tickets.$inferSelect
@@ -322,7 +324,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return renewed.length > 0
     },
 
-    async settle(handoff, settlement) {
+    settle(handoff, settlement) {
       const change =
         "admission" in settlement
           ? { admission: settlement.admission, settledAt: settlement.settledAt.toISOString(), lastFailure: null }
@@ -331,14 +333,19 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
               claimableAt: settlement.claimableAt.toISOString(),
               ...(!settlement.countsAttempt && { attempts: sql`${ticketResolutions.attempts} - 1` }),
             }
-      const settled = await translated(() =>
-        db
+      return transaction(async queries => {
+        const settled = await queries
           .update(ticketResolutions)
           .set({ ...change, claim: null })
           .where(presentClaim(handoff))
-          .returning({ ticketId: ticketResolutions.ticketId }),
-      )
-      return settled.length > 0
+          .returning({ ticketId: ticketResolutions.ticketId })
+        if (settled.length === 0) return false
+        if ("admission" in settlement && isFailure(settlement.admission)) {
+          const { admission, settledAt } = settlement
+          await queries.insert(failureOccurrences).values({ at: settledAt.toISOString(), failed: { type: "conclusion_failed", ticketId: handoff.ticket.id, admission } })
+        }
+        return true
+      })
     },
 
     async restart(ticketId, now) {
@@ -380,6 +387,7 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
 
 const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
 
+const isFailure = ({ status }: AdmissionResult) => status === AdmissionStatus.Failed || status === AdmissionStatus.Rejected
 const isFailedAdmission = sql`${ticketResolutions.admission} ->> 'status' in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`
 
 const carriesOneOf = (tagIds: Id[]): SQL =>

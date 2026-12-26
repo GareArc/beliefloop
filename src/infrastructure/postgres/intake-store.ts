@@ -32,6 +32,7 @@ import {
   intakeRepositories as repositories,
   intakeSyncs as syncs,
 } from "./schema/intake"
+import { failureOccurrences } from "./schema/notifications"
 import type { Queries } from "./transaction"
 
 // Earlier than any pull request.
@@ -89,10 +90,19 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
   const changeOwned = async (
     { id, claim }: Pick<ClaimedDelivery, "id" | "claim">,
     change: Parameters<ReturnType<typeof db.update<typeof deliveries>>["set"]>[0],
+    queries: Queries = db,
   ) => {
     const owned = and(eq(deliveries.id, id), eq(deliveries.claim, claim), isPending)
-    const changed = await translated(() => db.update(deliveries).set(change).where(owned).returning({ id: deliveries.id }))
+    const changed = await translated(() => queries.update(deliveries).set(change).where(owned).returning({ id: deliveries.id }))
     return changed.length > 0
+  }
+
+  async function subjectOf(queries: Queries, deliveryId: string): Promise<SettledDelivery["subject"]> {
+    const { repository, number, title } = pullRequests
+    const [pullRequest] = await queries.select({ repository, number, title }).from(pullRequests).where(eq(pullRequests.deliveryId, deliveryId))
+    if (pullRequest) return pullRequest
+    const [version] = await queries.select({ document: versions.document, version: versions.version }).from(versions).where(eq(versions.deliveryId, deliveryId))
+    return version!
   }
 
   async function insertVersion(queries: Queries, document: string, version: number, content: DocumentContent, now: Date) {
@@ -397,7 +407,14 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
     settleDelivery(owner, settlement, now) {
       const { state } = settlement
       const failure = "failure" in settlement ? settlement.failure : null
-      if (state !== DeliveryState.Pending) return changeOwned(owner, { state, failure, claim: null, settledAt: now.toISOString() })
+      if (state !== DeliveryState.Pending) {
+        const at = now.toISOString()
+        return transaction(async queries => {
+          if (!(await changeOwned(owner, { state, failure, claim: null, settledAt: at }, queries))) return false
+          if (failure) await queries.insert(failureOccurrences).values({ at, failed: { type: "intake_failed", subject: await subjectOf(queries, owner.id), failure } })
+          return true
+        })
+      }
       const attempts = settlement.countsAttempt ? {} : { attempts: sql`${deliveries.attempts} - 1` }
       return changeOwned(owner, { failure, claim: null, claimableAt: settlement.claimableAt.toISOString(), ...attempts })
     },

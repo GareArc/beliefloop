@@ -347,6 +347,7 @@ export interface IntakeStore {
   // Names the operation before the Provider is asked, so that a later attempt can find its commit.
   beginDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, operationId: Id): Promise<boolean>
   renewDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, leaseEnd: Date): Promise<boolean>
+  // Records a failure for good in the same transaction, so that a retry cannot erase that it happened.
   settleDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, settlement: Settlement, now: Date): Promise<boolean>
   // Tries a failed or waiting delivery again now, with a new set of attempts. False if there is nothing to retry.
   retryDelivery(id: Id, now: Date): Promise<boolean>

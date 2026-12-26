@@ -3,14 +3,16 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { SQL } from "bun"
 import { sql } from "drizzle-orm"
-import type { BeliefRef, Timestamp } from "../../contracts"
+import { type AdmissionResult, AdmissionStatus, type BeliefRef, MutationStatus, OperationError, OperationErrorCode, type Timestamp } from "../../contracts"
 import type { Notification, NotificationCounts, NotificationKind } from "../../contracts/http"
 import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS } from "../../src/composition"
 import { NOTIFICATIONS_POLL_MS } from "../../src/composition/background"
+import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
 import { auditEvents } from "../../src/infrastructure/postgres/schema/audit"
-import { notificationEvents, notifications } from "../../src/infrastructure/postgres/schema/notifications"
+import { failureOccurrences, notificationEvents, notifications } from "../../src/infrastructure/postgres/schema/notifications"
 import { tags } from "../../src/infrastructure/postgres/schema/topics"
+import { DeliveryState } from "../../src/modules/sources"
 import { loadAuthSettings } from "../../src/shared/config"
 import { type Clock, systemClock } from "../../src/shared/clock"
 import { ControlledClock } from "../clock"
@@ -387,6 +389,154 @@ describe("the delivery", () => {
     expect(await app.database.db.execute(sql`select 1 from trace_runs`)).not.toHaveLength(0)
     expect(await app.notifications.deliver()).toBe(0)
     expect(await ben.counts()).toMatchObject({ unread: 0 })
+  })
+})
+
+describe("a failure that nobody was told of yet", () => {
+  const RETRIES = { settings: { ...DEFAULT_SETTINGS, attempts: 3, retryDelayMs: 1_000 }, sourcesPolicy: { attempts: 3, retryDelayMs: 1_000 } }
+  const occurrences = (app: Application) => app.database.db.$count(failureOccurrences)
+  const retryDocument = (person: Person) => person.ask("POST", "/api/documents/rules.md/versions/1/retry", {})
+  const retryConclusion = (person: Person) => person.ask("POST", "/api/tickets/ticket-1/resolution/retry", {})
+  // A document and a conclusion that wait to be read.
+  async function begin(app: Application) {
+    const { mira, ben, eda } = await team(app)
+    await mira.ask("POST", "/api/documents", { name: "rules.md", content: { text: "Limits are 20 MB.\n" } })
+    await publish(app, "ticket-1", { delivery: "board" })
+    await ben.ask("POST", "/api/tickets/ticket-1/resolution", { conclusion: "It stays." })
+    return { mira, ben, eda }
+  }
+  async function work(app: Application) {
+    await app.sources.drain()
+    await app.interaction.processResolutions()
+  }
+
+  test("is told once although a retry succeeded at once, by one of several workers that started afterwards", async () => {
+    const app = await open()
+    const { mira, ben, eda } = await begin(app)
+    vendor.beliefs = [{ claim: "nonsense" }]
+    await work(app)
+    const failedAt = [
+      ((await mira.ask("GET", "/api/documents/rules.md")) as any).versions[0].processing.settledAt,
+      (await app.interaction.handoffs({ limit: 1 }))[0]!.settledAt,
+    ]
+    app.advance(60_000)
+
+    await retryDocument(mira)
+    vendor.beliefs = statedAt(1, "Limits are 20 MB.")
+    expect(await app.sources.drain()).toMatchObject({ admitted: 1, failed: 0 })
+    await retryConclusion(ben)
+    vendor.beliefs = statedAt(9, "It stays.")
+    expect(await app.interaction.processResolutions()).toMatchObject([{ admission: { status: "admitted" } }])
+    expect(await count(app)).toEqual([0, 0])
+
+    // Nothing of the process that saw the failures is left.
+    const others = await Promise.all([open({ ahead: 60_000 }), open({ ahead: 60_000 })])
+    const told = await Promise.all([...others, ...others].map(({ notifications }) => notifications.deliver()))
+    // The Ticket, its resolution, the admission and both failures.
+    expect(told.reduce((sum, number) => sum + number)).toBe(5)
+    const [intake, conclusion] = [(await mira.list()).items, (await ben.list()).items]
+    expect(intake.map(summary)).toEqual([["intake_failed", "document", "rules.md"]])
+    expect(conclusion.map(summary).toSorted()).toEqual([["conclusion_admitted", "belief", "Mobile gateway"], ["conclusion_failed", "ticket", "Is ticket-1 intended?"]])
+    const excerpt = "The model gave no answer that could be used"
+    expect(intake[0]).toMatchObject({ at: failedAt[0], excerpt, target: { document: "rules.md", version: 1, canOpen: true } })
+    expect(conclusion.find(({ kind }) => kind === "conclusion_failed")).toMatchObject({ at: failedAt[1], excerpt, target: { ticketId: "ticket-1", canOpen: true } })
+    expect((await eda.list()).total).toBe(0)
+    expect(await (await open()).notifications.deliver()).toBe(0)
+  })
+
+  test("is one of its own each time that it ends for good, and none while it is tried again on its own", async () => {
+    const app = await open(RETRIES)
+    const { mira, ben } = await begin(app)
+    vendor.status = 500
+    const attempt = async (times: number) => {
+      for (let time = 0; time < times; time++) {
+        app.advance(10_000)
+        await work(app)
+      }
+    }
+    await attempt(2)
+    expect(await occurrences(app)).toBe(0)
+    await attempt(1)
+    expect(await occurrences(app)).toBe(2)
+    await retryDocument(mira)
+    await retryConclusion(ben)
+    await attempt(2)
+    expect(await occurrences(app)).toBe(2)
+    await attempt(1)
+    expect(await occurrences(app)).toBe(4)
+    await retryDocument(mira)
+    await retryConclusion(ben)
+
+    await app.notifications.deliver()
+    const failures = async () => [(await mira.list("?kind=intake_failed")).total, (await ben.list("?kind=conclusion_failed")).total]
+    expect(await failures()).toEqual([2, 2])
+    // Attempts that succeed after an outage leave none.
+    await attempt(1)
+    vendor.status = 200
+    vendor.beliefs = []
+    await attempt(1)
+    await app.notifications.deliver()
+    expect([await failures(), await occurrences(app)]).toEqual([[2, 2], 4])
+  })
+
+  test("is also one that no process lived to report, or that Lifecycle or a missing diff caused", async () => {
+    const github = new FakeGitHub([fromScenario("webLimit")])
+    github.fail = call => {
+      if (call.startsWith("read")) throw new OperationError(OperationErrorCode.UnsupportedCapability, "The diff is larger than GitHub returns")
+    }
+    const app = await open({ github })
+    const { mira, ben } = await begin(app)
+    const [intake, interaction] = [createIntakeStore(app.database), createInteractionStore(app.database)]
+    // Each process dies with its claim. Only a later one finds that no attempt is left.
+    const dead = () => ({ now: app.clock.now(), leaseEnd: app.clock.now() })
+    await intake.claimDelivery(dead())
+    for (let times = 0; times < 2; times++) await interaction.claim(dead())
+    expect(await occurrences(app)).toBe(0)
+    await app.sources.addRepository("example/harbor")
+    await app.sources.backfill("example/harbor")
+    await work(app)
+    expect(vendor.calls).toBe(0)
+    await retryConclusion(ben)
+    const rejected: AdmissionResult = { status: AdmissionStatus.Rejected, rejection: { status: MutationStatus.Forbidden, reason: "No Provider" } }
+    const handoff = (await interaction.claim(dead()))!
+    await interaction.settle(handoff, { admission: rejected, settledAt: app.clock.now() })
+    await retryConclusion(ben)
+
+    await app.notifications.deliver()
+    const excerpts = async (person: Person, kind: string) => (await person.list(`?kind=${kind}`)).items.map(({ excerpt }) => excerpt).toSorted()
+    expect(await excerpts(mira, "intake_failed")).toEqual(["Every attempt stopped without a result", "The diff is larger than GitHub returns"])
+    expect(await excerpts(ben, "conclusion_failed")).toEqual(["Lifecycle rejected the admission: forbidden", "No attempt is left, and the last one stopped without a result"])
+  })
+
+  test("is recorded by the owner of the claim alone, together with the end of the work or not at all", async () => {
+    const app = await open()
+    const { mira, ben } = await begin(app)
+    const [intake, interaction] = [createIntakeStore(app.database), createInteractionStore(app.database)]
+    const now = app.clock.now()
+    const failure = { code: OperationErrorCode.Refused, message: "Refused", retryable: false }
+    const failDelivery = (owner: { id: string; claim: string }) => intake.settleDelivery(owner, { state: DeliveryState.Failed, failure }, now)
+    const failHandoff = (owner: Parameters<typeof interaction.settle>[0]) => interaction.settle(owner, { admission: { status: AdmissionStatus.Failed, failure }, settledAt: now })
+    const claims = async () => [(await intake.claimDelivery({ now, leaseEnd: now }))!, (await interaction.claim({ now, leaseEnd: now }))!] as const
+
+    const stale = await claims()
+    const present = await claims()
+    expect([await failDelivery(stale[0]), await failHandoff(stale[1]), await occurrences(app)]).toEqual([false, false, 0])
+
+    await app.database.db.execute(sql`alter table failure_occurrences rename to away`)
+    await expect(failDelivery(present[0])).rejects.toThrow()
+    await expect(failHandoff(present[1])).rejects.toThrow()
+    await app.database.db.execute(sql`alter table away rename to failure_occurrences`)
+    // Neither ended, so the claims still hold.
+    expect([await failDelivery(present[0]), await failHandoff(present[1]), await occurrences(app)]).toEqual([true, true, 2])
+    expect([await failDelivery(present[0]), await failHandoff(present[1]), await occurrences(app)]).toEqual([false, false, 2])
+
+    // Two failures of the same millisecond are still two.
+    await intake.retryDelivery(present[0].id, now)
+    await interaction.restart("ticket-1", now)
+    const again = await claims()
+    expect([await failDelivery(again[0]), await failHandoff(again[1])]).toEqual([true, true])
+    await app.notifications.deliver()
+    expect([(await mira.list("?kind=intake_failed")).total, (await ben.list("?kind=conclusion_failed")).total]).toEqual([2, 2])
   })
 })
 

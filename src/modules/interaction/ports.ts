@@ -124,6 +124,7 @@ export interface InteractionStore {
   claim(input: { now: Date; leaseEnd: Date }): Promise<Handoff | null>
   // Both do nothing and return false if the claim is no longer the present one.
   renew(handoff: Pick<Handoff, "ticket" | "claim">, leaseEnd: Date): Promise<boolean>
+  // Records a failure for good in the same transaction, so that a retry cannot erase that it happened.
   settle(handoff: Pick<Handoff, "ticket" | "claim">, settlement: Settlement): Promise<boolean>
   // Makes a handoff that ended without an admission pending again. Changes nothing for any other.
   restart(ticketId: Id, now: Date): Promise<void>

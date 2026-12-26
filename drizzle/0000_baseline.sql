@@ -282,6 +282,12 @@ CREATE TABLE "sign_in_changes" (
 	CONSTRAINT "sign_in_changes_claim_unique" UNIQUE("claim_hash")
 );
 --> statement-breakpoint
+CREATE TABLE "failure_occurrences" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "failure_occurrences_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"at" timestamp(3) with time zone NOT NULL,
+	"failed" jsonb NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "notification_events" (
 	"key" text PRIMARY KEY NOT NULL,
 	"occurred_at" timestamp(3) with time zone NOT NULL,
@@ -406,6 +412,7 @@ CREATE TABLE "trace_events" (
 	"links" json NOT NULL,
 	"data" json NOT NULL,
 	"decides_operation" text,
+	"facts" jsonb GENERATED ALWAYS AS (case when "trace_events"."name" in ('call.started', 'call.ended', 'run.ended') and json_typeof("trace_events"."data") = 'object' then (regexp_replace(replace("trace_events"."data"::text, '\\', '\u005c'), '\\u(0000|d[89a-f][0-9a-f]{2})', '?', 'gi')::jsonb - '{input,output}'::text[]) #- '{failure,message}' end) STORED,
 	CONSTRAINT "trace_events_pk" PRIMARY KEY("run_id","sequence"),
 	CONSTRAINT "trace_events_decides_operation_unique" UNIQUE("decides_operation")
 );

@@ -1,23 +1,20 @@
 import { and, asc, count, desc, eq, inArray, isNull, isNotNull, lt, max, not, notInArray, type SQL, sql } from "drizzle-orm"
 import { AdmissionStatus, type Timestamp } from "../../../contracts"
 import { type NoticeKind, type NoticeTarget, type NotificationStore, type Occurrence, type StoredNotice, targetKey, type Viewer } from "../../modules/notifications"
-import { DeliveryState } from "../../modules/sources"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { auditEvents } from "./schema/audit"
 import { beliefRevisions } from "./schema/cognition"
-import { intakeDeliveries as deliveries, intakeDocumentVersions as versions, intakePullRequests as pullRequests } from "./schema/intake"
+import { intakeDocumentVersions as versions, intakePullRequests as pullRequests } from "./schema/intake"
 import { ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
-import { notificationEvents as events, notificationPreferences as preferences, notifications } from "./schema/notifications"
+import { failureOccurrences as failures, notificationEvents as events, notificationPreferences as preferences, notifications } from "./schema/notifications"
 import { tagPins } from "./schema/topics"
 import type { Queries } from "./transaction"
 
 const toTold = ({ id, question, delivery, tags, proposerKind, proposerId }: typeof tickets.$inferSelect) => ({ id, question, delivery, tags, proposer: { kind: proposerKind, id: proposerId } })
 
-// A key is made in the query, so that one join finds what has no row. The time of a failure is in milliseconds.
+// A key is made in the query, so that one join finds what has no row.
 const keyOf = (prefix: string, ...parts: SQL[]) => sql<string>`(${prefix}::text || ${sql.join(parts, sql` || '/' || `)})`
-const millisecondsOf = (moment: SQL) => sql`(extract(epoch from ${moment}) * 1000)::bigint`
-const instantOf = (moment: SQL) => sql<Timestamp>`${moment}`.mapWith((value: string | Date) => new Date(value).toISOString())
 const oldestFirst = (one: Occurrence, other: Occurrence) => (one.at < other.at ? -1 : one.at > other.at ? 1 : one.key < other.key ? -1 : 1)
 
 export function createNotificationStore({ db, transaction }: Pick<Database, "db" | "transaction">): NotificationStore {
@@ -59,40 +56,34 @@ export function createNotificationStore({ db, transaction }: Pick<Database, "db"
     return rows.map(({ ticket, ...row }) => ({ type: "ticket_resolved", ...row, ticket: toTold(ticket) }))
   }
 
-  // An admission without a Belief is no failure, so nobody is told of it.
-  async function concluded(page: Page): Promise<Occurrence[]> {
+  // An admission is final. One without a Belief is no failure, so nobody is told of it.
+  async function admitted(page: Page): Promise<Occurrence[]> {
     const { admission, settledAt, snapshot, ticketId } = ticketResolutions
-    const status = sql`${admission} ->> 'status'`
-    // The time is missing in what was settled before it was kept.
-    const at = sql`coalesce(${settledAt}, (${snapshot} ->> 'resolvedAt')::timestamptz)`
-    const key = sql<string>`case when ${status} = ${AdmissionStatus.Admitted} then ${keyOf("conclusion.admitted/", sql`${ticketId}`)} else ${keyOf("conclusion.failed/", sql`${ticketId}`, millisecondsOf(at))} end`
+    const key = keyOf("conclusion.admitted/", sql`${ticketId}`)
     const rows = await db
-      .select({ key, at: instantOf(at), resolution: snapshot, admission, ticket: tickets })
+      .select({ key, at: settledAt, resolution: snapshot, admission, ticket: tickets })
       .from(ticketResolutions)
       .innerJoin(tickets, eq(tickets.id, ticketId))
-      .where(and(inArray(status, [AdmissionStatus.Admitted, AdmissionStatus.Failed, AdmissionStatus.Rejected]), isUntold(key, page)))
-      .orderBy(at, asc(ticketId))
+      .where(and(sql`${admission} ->> 'status' = ${AdmissionStatus.Admitted}`, isUntold(key, page)))
+      .orderBy(asc(settledAt), asc(ticketId))
       .limit(page.limit)
-    return rows.map(({ admission, ticket, ...row }) => ({ type: "conclusion_settled", ...row, admission: admission!, ticket: toTold(ticket) }))
+    return rows.map(({ at, admission, ticket, ...row }) => ({ type: "conclusion_settled", ...row, at: at!, admission: admission!, ticket: toTold(ticket) }))
   }
 
-  async function unread(page: Page): Promise<Occurrence[]> {
-    const key = keyOf("intake.failed/", sql`${deliveries.id}`, millisecondsOf(sql`${deliveries.settledAt}`))
+  // Never from the delivery or the resolution, because a retry may have cleared the failure there.
+  async function failed(page: Page): Promise<Occurrence[]> {
+    const key = keyOf("failure/", sql`${failures.id}`)
     const rows = await db
-      .select({
-        key,
-        at: deliveries.settledAt,
-        failure: deliveries.failure,
-        pullRequest: { repository: pullRequests.repository, number: pullRequests.number, title: pullRequests.title },
-        version: { document: versions.document, version: versions.version },
-      })
-      .from(deliveries)
-      .leftJoin(pullRequests, eq(pullRequests.deliveryId, deliveries.id))
-      .leftJoin(versions, eq(versions.deliveryId, deliveries.id))
-      .where(and(eq(deliveries.state, DeliveryState.Failed), isNotNull(deliveries.settledAt), isUntold(key, page)))
-      .orderBy(asc(deliveries.settledAt), asc(deliveries.id))
+      .select({ key, at: failures.at, failed: failures.failed, resolution: ticketResolutions.snapshot, ticket: tickets })
+      .from(failures)
+      .leftJoin(tickets, eq(tickets.id, sql`${failures.failed} ->> 'ticketId'`))
+      .leftJoin(ticketResolutions, eq(ticketResolutions.ticketId, tickets.id))
+      .where(isUntold(key, page))
+      .orderBy(asc(failures.at), asc(failures.id))
       .limit(page.limit)
-    return rows.map(({ key, at, failure, pullRequest, version }) => ({ type: "intake_failed", key, at: at!, failure: failure!, subject: (pullRequest ?? version)! }))
+    return rows.map(({ key, at, failed, resolution, ticket }) =>
+      failed.type === "intake_failed" ? { key, at, ...failed } : { type: "conclusion_settled", key, at, admission: failed.admission, resolution: resolution!, ticket: toTold(ticket!) },
+    )
   }
 
   // Only what an Admin did to somebody. The first Admin of an installation needs no word from it.
@@ -107,7 +98,7 @@ export function createNotificationStore({ db, transaction }: Pick<Database, "db"
       .limit(page.limit)
     return rows.map(({ key, at, memberId, changedBy, details }) => ({ type: "role_changed", key, at, memberId: memberId!, changedBy: changedBy!, role: details.to as "admin" | "member" }))
   }
-  const FEEDS = [published, commented, resolved, concluded, unread, promoted]
+  const FEEDS = [published, commented, resolved, admitted, failed, promoted]
 
   const visibleTo = ({ personId, hidden }: Viewer) => and(eq(notifications.personId, personId), hidden.length > 0 ? notInArray(notifications.kind, hidden) : undefined)
   async function latestOf(queries: Queries, viewer: Viewer): Promise<Timestamp | null> {
