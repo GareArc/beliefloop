@@ -80,7 +80,7 @@ test("the generated types carry a workflow: read a finding, discuss it and admin
   expect(error!.error.code).toBe("conflict")
 
   const { data: capabilities } = await client.GET("/api/capabilities")
-  expect(capabilities!.features.find(({ id }) => id === "analytics")!.supported).toBe("none")
+  expect(capabilities!.features.find(({ id }) => id === "analytics")!.supported).toBe("all")
   const overview = await client.GET("/api/analytics/overview", { params: { query: { from: "2026-12-14T00:00:00.000Z", to: "2026-12-21T00:00:00.000Z" } } })
   expect(overview.error).toBeUndefined()
   expect(overview.data!.now.tickets.open).toBeGreaterThan(0)

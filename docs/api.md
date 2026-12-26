@@ -1000,20 +1000,12 @@ Response:
     },
     {
       "id": "analytics",
-      "supported": "none",
-      "plannedOperations": [
-        "getAnalyticsOverview",
-        "getTicketTrends",
-        "getBeliefTrends",
-        "getSourceStatistics",
-        "getTopicDistribution",
-        "getRunStatistics",
-        "getUsageStatistics"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
-      "state": null,
-      "reason": null,
+      "state": "idle",
+      "reason": "ready",
       "action": null
     },
     {
@@ -5052,7 +5044,7 @@ Response:
 
 ### POST /api/settings/models/reset
 
-Brings back what models.yaml says, for everything but the keys. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -5190,6 +5182,94 @@ Response:
     "value": 4,
     "builtIn": 4
   }
+}
+```
+
+</details>
+
+### GET /api/settings/models/prices
+
+The prices that the cost of a call is estimated by. None until an Admin enters one. Operation `getModelPrices`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `none`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:20:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "prices": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "inputUsdPerMillion": 0.3,
+      "cachedInputUsdPerMillion": 0.03,
+      "outputUsdPerMillion": 0.5
+    }
+  ],
+  "unpriced": [
+    "acme/acme-large",
+    "acme/acme-medium"
+  ]
+}
+```
+
+</details>
+
+### PATCH /api/settings/models/prices
+
+Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay. Operation `updateModelPrices`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `invalid_input: unknown_provider`, `invalid_input: no_model`, `conflict: stale`, `unavailable: no_encryption_key`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 2,
+  "prices": {
+    "acme/acme-large": {
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": null,
+      "outputUsdPerMillion": 8
+    }
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 3,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "prices": [
+    {
+      "model": "acme/acme-large",
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": null,
+      "outputUsdPerMillion": 8
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "inputUsdPerMillion": 0.3,
+      "cachedInputUsdPerMillion": 0.03,
+      "outputUsdPerMillion": 0.5
+    }
+  ],
+  "unpriced": [
+    "acme/acme-medium"
+  ]
 }
 ```
 
@@ -7136,7 +7216,7 @@ Response:
 
 ### GET /api/analytics/overview
 
-The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`. Operation `getAnalyticsOverview`. Errors: `not_implemented`.
+The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`. Operation `getAnalyticsOverview`.
 
 Query: `from`, `to`, `timeZone` = UTC.
 
@@ -7233,7 +7313,7 @@ Response:
 
 ### GET /api/analytics/tickets
 
-Published and resolved Tickets over time. Every filter narrows it. Operation `getTicketTrends`. Errors: `not_implemented`.
+Published and resolved Tickets over time. Every filter narrows it. Operation `getTicketTrends`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `topic`, `classification` (difference, open_question), `delivery` (board, notify).
 
@@ -7311,7 +7391,7 @@ Response:
 
 ### GET /api/analytics/beliefs
 
-Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality. Operation `getBeliefTrends`. Errors: `not_implemented`.
+Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality. Operation `getBeliefTrends`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `kind` (observed, asserted, inferred).
 
@@ -7396,7 +7476,7 @@ Response:
 
 ### GET /api/analytics/sources
 
-What each repository and all documents brought in, and how current each one is. Operation `getSourceStatistics`. Errors: `not_implemented`.
+What each repository and all documents brought in, and how current each one is. Operation `getSourceStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day.
 
@@ -7487,7 +7567,7 @@ Response:
 
 ### GET /api/analytics/topics
 
-How the Tickets that were published in a period spread over the active Topics. Operation `getTopicDistribution`. Errors: `not_implemented`.
+How the Tickets that were published in a period spread over the active Topics. Operation `getTopicDistribution`.
 
 Query: `from`, `to`, `timeZone` = UTC.
 
@@ -7536,7 +7616,7 @@ Response:
 
 ### GET /api/analytics/runs
 
-The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private. Operation `getRunStatistics`. Errors: `not_implemented`.
+The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private. Operation `getRunStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `role` (provider, investigator, skeptic, dream, assistant).
 
@@ -7639,7 +7719,7 @@ Response:
 
 ### GET /api/analytics/usage
 
-Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions. Operation `getUsageStatistics`. Errors: `not_implemented`.
+Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions. Operation `getUsageStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `role` (provider, investigator, skeptic, dream, assistant), `model`.
 
@@ -7855,7 +7935,8 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0012,
         "unknownCalls": 0
-      }
+      },
+      "isPaid": true
     },
     {
       "model": "deepseek/deepseek-pro",
@@ -7880,8 +7961,378 @@ Response:
       "estimatedCostUsd": {
         "known": null,
         "unknownCalls": 2
+      },
+      "isPaid": true
+    }
+  ],
+  "byProfile": [
+    {
+      "profile": "extraction",
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 4000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 1024,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 320,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 4320,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0007,
+        "unknownCalls": 0
+      }
+    },
+    {
+      "profile": "expert",
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 9120,
+        "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+        "known": 4096,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 830,
+        "unknownCalls": 1
+      },
+      "totalTokens": {
+        "known": 9950,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      }
+    },
+    {
+      "profile": "standard",
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 3000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 2048,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 250,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 3250,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0005,
+        "unknownCalls": 0
       }
     }
+  ],
+  "withoutRole": {
+    "calls": 0,
+    "failed": 0,
+    "inputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "outputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "totalTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "estimatedCostUsd": {
+      "known": 0,
+      "unknownCalls": 0
+    }
+  },
+  "byTask": {
+    "tasks": [
+      {
+        "taskId": "document-upload-rules-1",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 2100,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 0,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 180,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2280,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0004,
+          "unknownCalls": 0
+        },
+        "role": "provider"
+      },
+      {
+        "taskId": "pull-request-gateway-41",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 1900,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 1024,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 140,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2040,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0003,
+          "unknownCalls": 0
+        },
+        "role": "provider"
+      },
+      {
+        "taskId": "investigate-1-1",
+        "calls": 2,
+        "failed": 0,
+        "inputTokens": {
+          "known": 9120,
+          "unknownCalls": 1
+        },
+        "cachedInputTokens": {
+          "known": 4096,
+          "unknownCalls": 1
+        },
+        "outputTokens": {
+          "known": 830,
+          "unknownCalls": 1
+        },
+        "totalTokens": {
+          "known": 9950,
+          "unknownCalls": 1
+        },
+        "estimatedCostUsd": {
+          "known": null,
+          "unknownCalls": 2
+        },
+        "role": "investigator"
+      },
+      {
+        "taskId": "explore-1-investigator-1",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 3000,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 2048,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 250,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 3250,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0005,
+          "unknownCalls": 0
+        },
+        "role": "investigator"
+      }
+    ],
+    "others": {
+      "tasks": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
+      }
+    }
+  },
+  "bySource": {
+    "sources": [
+      {
+        "kind": "document",
+        "name": "upload-rules.md",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 2100,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 0,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 180,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2280,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0004,
+          "unknownCalls": 0
+        },
+        "sharedCalls": 2
+      },
+      {
+        "kind": "repository",
+        "name": "acme/gateway",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 1900,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 1024,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 140,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2040,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0003,
+          "unknownCalls": 0
+        },
+        "sharedCalls": 2
+      }
+    ],
+    "others": {
+      "sources": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
+      }
+    },
+    "shared": {
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 9120,
+        "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+        "known": 4096,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 830,
+        "unknownCalls": 1
+      },
+      "totalTokens": {
+        "known": 9950,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      }
+    },
+    "unattributed": {
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 3000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 2048,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 250,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 3250,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0005,
+        "unknownCalls": 0
+      }
+    }
+  },
+  "excludes": [
+    "private_reviews",
+    "index_maintenance"
   ]
 }
 ```

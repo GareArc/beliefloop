@@ -358,6 +358,9 @@ test("search looks at findings, Beliefs and judgments, and `kind` keeps the tota
   expect(archive).toMatchObject({ beliefs: { items: [], total: 1 }, judgments: { total: 1, items: [{ operationId: "investigate-1" }] } })
 })
 
+const DAY_MS = 86_400_000
+const PERIOD = new URLSearchParams({ from: new Date(Date.now() - 30 * DAY_MS).toISOString(), to: new Date(Date.now() + DAY_MS).toISOString() })
+
 // Every GET operation with every record that the database holds. A planned one reads nothing and says so with 501, and it
 // belongs here as soon as it is built.
 async function everyPath(current: Application): Promise<string[]> {
@@ -381,9 +384,10 @@ async function everyPath(current: Application): Promise<string[]> {
   })
   const more = ["finding", "aligned", "none"].map(outcome => `/api/judgments?outcome=${outcome}`)
   const provenance = [...sources.map(id => `/api/provenance?sourceId=${id}`), ...tickets.map(id => `/api/provenance?ticketId=${id}`)]
-  // These have to name their words, and a provenance its subject.
+  // These have to name their words, a provenance its subject and the analytics their period.
   const needsWords = ["/api/search", "/api/provenance", "/api/discovery/suggestions"]
-  return [...paths.filter(path => !path.includes("/:") && !needsWords.includes(path)), ...more, ...text, ...typed, ...provenance]
+  const period = (path: string) => (path.startsWith("/api/analytics/") ? `${path}?${PERIOD}` : path)
+  return [...paths.filter(path => !path.includes("/:") && !needsWords.includes(path)).map(period), ...more, ...text, ...typed, ...provenance]
 }
 
 // The members of these servers are simulated, so there is no sign-in to show.
@@ -533,8 +537,9 @@ test("another process without a model answers everything the same", async () => 
       const { status, text } = await answered(replay, path)
       // The model settings show the address in the models.yaml of their own process.
       const expected = path === "/api/settings/models" ? text.replaceAll(nowhere, here) : text
-      // The overview of the runtime says when its own process started.
-      const comparable = (answer: string) => (path === "/api/runtime" ? answer.replace(/"startedAt":"[^"]+"/, "") : answer)
+      // The overview of the runtime says when its own process started, and the analytics when they counted.
+      const own = path === "/api/runtime" ? /"startedAt":"[^"]+"/ : path.startsWith("/api/analytics/") ? /"computedAt":"[^"]+"/ : null
+      const comparable = (answer: string) => (own ? answer.replace(own, "") : answer)
       const other = await answered(app, path)
       expect([path, { status, text: comparable(expected) }]).toEqual([path, { ...other, text: comparable(other.text) }])
     }

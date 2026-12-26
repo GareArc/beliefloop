@@ -12,6 +12,7 @@ import {
   TraceEventName,
   type TraceRef,
 } from "../../../contracts"
+import { estimateCost, type ModelPrice } from "../../modules/models"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { PaidCallGate } from "../../shared/paid-calls"
 
@@ -37,6 +38,8 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
   readUsage: (vendorUsage: unknown) => ModelUsage | null
   // Whether somebody has read a part of the answer already. Then no other attempt may follow.
   isRead?: () => boolean
+  // The price of the model that answered, as it is when the call starts. Left out if nobody can know one.
+  priceOf?: (model: string) => ModelPrice | null
 } & Partial<RunScope>
 
 export type Completed<T> = { value: T; charge: ModelCharge; trace?: TraceRef }
@@ -149,7 +152,10 @@ export async function callOnce<T>(
       failure: classify(error, call.signal),
     }
   })
-  const { output, charge } = reply
+  const { output } = reply
+  // Stored with the call, so that a later price does not change what an earlier call is said to have cost.
+  const estimatedCost = estimateCost(call.priceOf?.(reply.charge.model) ?? null, reply.charge.usage)
+  const charge: ModelCharge = { ...reply.charge, ...(estimatedCost !== undefined && { estimatedCost }) }
   call.allowance?.recordUsage(charge.usage)
   const failure = "failure" in reply ? reply.failure : null
   const trace = await call.trace?.record({

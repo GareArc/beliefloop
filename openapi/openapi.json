@@ -2385,20 +2385,12 @@
                     },
                     {
                       "id": "analytics",
-                      "supported": "none",
-                      "plannedOperations": [
-                        "getAnalyticsOverview",
-                        "getTicketTrends",
-                        "getBeliefTrends",
-                        "getSourceStatistics",
-                        "getTopicDistribution",
-                        "getRunStatistics",
-                        "getUsageStatistics"
-                      ],
+                      "supported": "all",
+                      "plannedOperations": [],
                       "permitted": "all",
                       "configured": true,
-                      "state": null,
-                      "reason": null,
+                      "state": "idle",
+                      "reason": "ready",
                       "action": null
                     },
                     {
@@ -9496,7 +9488,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Brings back what models.yaml says, for everything but the keys. Added profiles are removed",
+        "summary": "Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -9685,6 +9677,267 @@
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/models/prices": {
+      "get": {
+        "operationId": "getModelPrices",
+        "tags": [
+          "Models"
+        ],
+        "summary": "The prices that the cost of a call is estimated by. None until an Admin enters one",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPrices"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": 2,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:20:00.000Z",
+                      "updatedBy": "alex",
+                      "canChange": true,
+                      "prices": [
+                        {
+                          "model": "deepseek/deepseek-flash",
+                          "inputUsdPerMillion": 0.3,
+                          "cachedInputUsdPerMillion": 0.03,
+                          "outputUsdPerMillion": 0.5
+                        }
+                      ],
+                      "unpriced": [
+                        "acme/acme-large",
+                        "acme/acme-medium"
+                      ]
+                    }
+                  },
+                  "none": {
+                    "summary": "Nobody entered a price, so the cost of every call is unknown",
+                    "value": {
+                      "version": 2,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:20:00.000Z",
+                      "updatedBy": "alex",
+                      "canChange": true,
+                      "prices": [],
+                      "unpriced": [
+                        "acme/acme-large",
+                        "acme/acme-medium",
+                        "deepseek/deepseek-flash"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateModelPrices",
+        "tags": [
+          "Models"
+        ],
+        "summary": "Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 2,
+                "prices": {
+                  "acme/acme-large": {
+                    "inputUsdPerMillion": 2,
+                    "cachedInputUsdPerMillion": null,
+                    "outputUsdPerMillion": 8
+                  }
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  },
+                  "prices": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ModelPrice"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": "By `<provider>/<model>`. Null removes a price. A model that is left out keeps its own"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "prices"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 3,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:40:00.000Z",
+                  "updatedBy": "alex",
+                  "canChange": true,
+                  "prices": [
+                    {
+                      "model": "acme/acme-large",
+                      "inputUsdPerMillion": 2,
+                      "cachedInputUsdPerMillion": null,
+                      "outputUsdPerMillion": 8
+                    },
+                    {
+                      "model": "deepseek/deepseek-flash",
+                      "inputUsdPerMillion": 0.3,
+                      "cachedInputUsdPerMillion": 0.03,
+                      "outputUsdPerMillion": 0.5
+                    }
+                  ],
+                  "unpriced": [
+                    "acme/acme-medium"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPrices"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "unknown_provider": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "There is no provider \"nobody\"",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "no_model": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "\"deepseek\" does not name a model. Write <provider>/<model>",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "stale": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Somebody changed the model settings meanwhile. Read them again",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "description": "Something that is needed is down or not configured. Trying again can help",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "no_encryption_key": {
+                    "value": {
+                      "error": {
+                        "code": "unavailable",
+                        "message": "SETTINGS_ENCRYPTION_KEY is required to change the models",
+                        "retryable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -14472,9 +14725,8 @@
           "Analytics"
         ],
         "summary": "The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -14955,9 +15207,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -14971,9 +15220,8 @@
           "Analytics"
         ],
         "summary": "Published and resolved Tickets over time. Every filter narrows it",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -15432,9 +15680,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -15448,9 +15693,8 @@
           "Analytics"
         ],
         "summary": "Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -15768,9 +16012,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -15784,9 +16025,8 @@
           "Analytics"
         ],
         "summary": "What each repository and all documents brought in, and how current each one is",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -16227,9 +16467,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -16243,9 +16480,8 @@
           "Analytics"
         ],
         "summary": "How the Tickets that were published in a period spread over the active Topics",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -16417,9 +16653,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -16433,9 +16666,8 @@
           "Analytics"
         ],
         "summary": "The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -16915,9 +17147,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -16931,9 +17160,8 @@
           "Analytics"
         ],
         "summary": "Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -17228,7 +17456,7 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
                           }
                         },
                         "required": [
@@ -17424,7 +17652,7 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
                           }
                         },
                         "required": [
@@ -17446,6 +17674,194 @@
                         "type": "object",
                         "properties": {
                           "model": {
+                            "$ref": "#/components/schemas/Text"
+                          },
+                          "isPaid": {
+                            "type": "boolean",
+                            "description": "False for a model that runs on the server itself"
+                          },
+                          "calls": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Requests that were sent to a provider, repetitions included"
+                          },
+                          "failed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "inputTokens": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Tokens that the providers reported"
+                          },
+                          "cachedInputTokens": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The part of the input that the provider took from its cache"
+                          },
+                          "outputTokens": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Tokens that the providers reported"
+                          },
+                          "totalTokens": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Tokens that the providers reported"
+                          },
+                          "estimatedCostUsd": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "isPaid",
+                          "calls",
+                          "failed",
+                          "inputTokens",
+                          "cachedInputTokens",
+                          "outputTokens",
+                          "totalTokens",
+                          "estimatedCostUsd"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "By the name of the model that answered, with its provider in front"
+                    },
+                    "byProfile": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "profile": {
                             "$ref": "#/components/schemas/Text"
                           },
                           "calls": {
@@ -17606,11 +18022,11 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
                           }
                         },
                         "required": [
-                          "model",
+                          "profile",
                           "calls",
                           "failed",
                           "inputTokens",
@@ -17621,7 +18037,821 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "By the name of the model that answered, with its provider in front"
+                      "description": "By the profile at the time of the call, also if it was changed or removed since"
+                    },
+                    "withoutRole": {
+                      "description": "Calls whose record does not say who made them. `byRole` and this add up to `totals`",
+                      "$ref": "#/components/schemas/UsageTotals"
+                    },
+                    "byTask": {
+                      "type": "object",
+                      "properties": {
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "taskId": {
+                                "description": "The same for every attempt, and the ID of the judgment if it made one",
+                                "$ref": "#/components/schemas/Id"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "provider",
+                                      "investigator",
+                                      "skeptic",
+                                      "dream",
+                                      "assistant"
+                                    ],
+                                    "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "calls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Requests that were sent to a provider, repetitions included"
+                              },
+                              "failed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "inputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "cachedInputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The part of the input that the provider took from its cache"
+                              },
+                              "outputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "totalTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "estimatedCostUsd": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              }
+                            },
+                            "required": [
+                              "taskId",
+                              "role",
+                              "calls",
+                              "failed",
+                              "inputTokens",
+                              "cachedInputTokens",
+                              "outputTokens",
+                              "totalTokens",
+                              "estimatedCostUsd"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The 50 that cost the most. While no cost is known, those with the most tokens"
+                        },
+                        "others": {
+                          "type": "object",
+                          "properties": {
+                            "tasks": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "calls": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Requests that were sent to a provider, repetitions included"
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "inputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "cachedInputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The part of the input that the provider took from its cache"
+                            },
+                            "outputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "totalTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "estimatedCostUsd": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            }
+                          },
+                          "required": [
+                            "tasks",
+                            "calls",
+                            "failed",
+                            "inputTokens",
+                            "cachedInputTokens",
+                            "outputTokens",
+                            "totalTokens",
+                            "estimatedCostUsd"
+                          ],
+                          "additionalProperties": false,
+                          "description": "All other ones together. Answers of the assistant are always here, because a conversation belongs to one member"
+                        }
+                      },
+                      "required": [
+                        "tasks",
+                        "others"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Every call counts for exactly one task, so both parts add up to `totals`"
+                    },
+                    "bySource": {
+                      "type": "object",
+                      "properties": {
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "repository",
+                                  "document",
+                                  "conclusions"
+                                ],
+                                "description": "`repository`: its pull requests. `document`: all its versions. `conclusions`: the conclusions of all Tickets together"
+                              },
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/Text"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The repository or the document. Null for `conclusions`"
+                              },
+                              "calls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Requests that were sent to a provider, repetitions included"
+                              },
+                              "failed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "inputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "cachedInputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "The part of the input that the provider took from its cache"
+                              },
+                              "outputTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "totalTokens": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Tokens that the providers reported"
+                              },
+                              "estimatedCostUsd": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              },
+                              "sharedCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Calls that it caused together with something else. They are in `shared` and not in the other numbers here. Two sources can both name the same call, so never add these up"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "name",
+                              "calls",
+                              "failed",
+                              "inputTokens",
+                              "cachedInputTokens",
+                              "outputTokens",
+                              "totalTokens",
+                              "estimatedCostUsd",
+                              "sharedCalls"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "What was caused by one source alone: the 50 that cost the most"
+                        },
+                        "others": {
+                          "type": "object",
+                          "properties": {
+                            "sources": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "calls": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Requests that were sent to a provider, repetitions included"
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "inputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "cachedInputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The part of the input that the provider took from its cache"
+                            },
+                            "outputTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "totalTokens": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Tokens that the providers reported"
+                            },
+                            "estimatedCostUsd": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            }
+                          },
+                          "required": [
+                            "sources",
+                            "calls",
+                            "failed",
+                            "inputTokens",
+                            "cachedInputTokens",
+                            "outputTokens",
+                            "totalTokens",
+                            "estimatedCostUsd"
+                          ],
+                          "additionalProperties": false,
+                          "description": "All further sources together"
+                        },
+                        "shared": {
+                          "description": "Work with several causes, such as an investigation of Beliefs from two sources. It is not divided, because nothing says which part belongs to which",
+                          "$ref": "#/components/schemas/UsageTotals"
+                        },
+                        "unattributed": {
+                          "description": "Work that no source caused, such as periodic exploration and answers of the assistant, or whose cause is not recorded",
+                          "$ref": "#/components/schemas/UsageTotals"
+                        }
+                      },
+                      "required": [
+                        "sources",
+                        "others",
+                        "shared",
+                        "unattributed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Every call counts in exactly one of the four parts, so they add up to `totals`. A source counts for its own reading and for everything that followed from it"
+                    },
+                    "excludes": {
+                      "$ref": "#/components/schemas/UsageExcludes"
                     }
                   },
                   "required": [
@@ -17633,7 +18863,12 @@
                     "buckets",
                     "totals",
                     "byRole",
-                    "byModel"
+                    "byModel",
+                    "byProfile",
+                    "withoutRole",
+                    "byTask",
+                    "bySource",
+                    "excludes"
                   ],
                   "additionalProperties": false
                 },
@@ -17844,7 +19079,8 @@
                           "estimatedCostUsd": {
                             "known": 0.0012,
                             "unknownCalls": 0
-                          }
+                          },
+                          "isPaid": true
                         },
                         {
                           "model": "deepseek/deepseek-pro",
@@ -17869,8 +19105,378 @@
                           "estimatedCostUsd": {
                             "known": null,
                             "unknownCalls": 2
+                          },
+                          "isPaid": true
+                        }
+                      ],
+                      "byProfile": [
+                        {
+                          "profile": "extraction",
+                          "calls": 2,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 4000,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 1024,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 320,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 4320,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0.0007,
+                            "unknownCalls": 0
+                          }
+                        },
+                        {
+                          "profile": "expert",
+                          "calls": 2,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 9120,
+                            "unknownCalls": 1
+                          },
+                          "cachedInputTokens": {
+                            "known": 4096,
+                            "unknownCalls": 1
+                          },
+                          "outputTokens": {
+                            "known": 830,
+                            "unknownCalls": 1
+                          },
+                          "totalTokens": {
+                            "known": 9950,
+                            "unknownCalls": 1
+                          },
+                          "estimatedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
+                          }
+                        },
+                        {
+                          "profile": "standard",
+                          "calls": 1,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 3000,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 2048,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 250,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 3250,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0.0005,
+                            "unknownCalls": 0
                           }
                         }
+                      ],
+                      "withoutRole": {
+                        "calls": 0,
+                        "failed": 0,
+                        "inputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "cachedInputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "outputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "totalTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "estimatedCostUsd": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        }
+                      },
+                      "byTask": {
+                        "tasks": [
+                          {
+                            "taskId": "document-upload-rules-1",
+                            "calls": 1,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 2100,
+                              "unknownCalls": 0
+                            },
+                            "cachedInputTokens": {
+                              "known": 0,
+                              "unknownCalls": 0
+                            },
+                            "outputTokens": {
+                              "known": 180,
+                              "unknownCalls": 0
+                            },
+                            "totalTokens": {
+                              "known": 2280,
+                              "unknownCalls": 0
+                            },
+                            "estimatedCostUsd": {
+                              "known": 0.0004,
+                              "unknownCalls": 0
+                            },
+                            "role": "provider"
+                          },
+                          {
+                            "taskId": "pull-request-gateway-41",
+                            "calls": 1,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 1900,
+                              "unknownCalls": 0
+                            },
+                            "cachedInputTokens": {
+                              "known": 1024,
+                              "unknownCalls": 0
+                            },
+                            "outputTokens": {
+                              "known": 140,
+                              "unknownCalls": 0
+                            },
+                            "totalTokens": {
+                              "known": 2040,
+                              "unknownCalls": 0
+                            },
+                            "estimatedCostUsd": {
+                              "known": 0.0003,
+                              "unknownCalls": 0
+                            },
+                            "role": "provider"
+                          },
+                          {
+                            "taskId": "investigate-1-1",
+                            "calls": 2,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 9120,
+                              "unknownCalls": 1
+                            },
+                            "cachedInputTokens": {
+                              "known": 4096,
+                              "unknownCalls": 1
+                            },
+                            "outputTokens": {
+                              "known": 830,
+                              "unknownCalls": 1
+                            },
+                            "totalTokens": {
+                              "known": 9950,
+                              "unknownCalls": 1
+                            },
+                            "estimatedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 2
+                            },
+                            "role": "investigator"
+                          },
+                          {
+                            "taskId": "explore-1-investigator-1",
+                            "calls": 1,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 3000,
+                              "unknownCalls": 0
+                            },
+                            "cachedInputTokens": {
+                              "known": 2048,
+                              "unknownCalls": 0
+                            },
+                            "outputTokens": {
+                              "known": 250,
+                              "unknownCalls": 0
+                            },
+                            "totalTokens": {
+                              "known": 3250,
+                              "unknownCalls": 0
+                            },
+                            "estimatedCostUsd": {
+                              "known": 0.0005,
+                              "unknownCalls": 0
+                            },
+                            "role": "investigator"
+                          }
+                        ],
+                        "others": {
+                          "tasks": 0,
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        }
+                      },
+                      "bySource": {
+                        "sources": [
+                          {
+                            "kind": "document",
+                            "name": "upload-rules.md",
+                            "calls": 1,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 2100,
+                              "unknownCalls": 0
+                            },
+                            "cachedInputTokens": {
+                              "known": 0,
+                              "unknownCalls": 0
+                            },
+                            "outputTokens": {
+                              "known": 180,
+                              "unknownCalls": 0
+                            },
+                            "totalTokens": {
+                              "known": 2280,
+                              "unknownCalls": 0
+                            },
+                            "estimatedCostUsd": {
+                              "known": 0.0004,
+                              "unknownCalls": 0
+                            },
+                            "sharedCalls": 2
+                          },
+                          {
+                            "kind": "repository",
+                            "name": "acme/gateway",
+                            "calls": 1,
+                            "failed": 0,
+                            "inputTokens": {
+                              "known": 1900,
+                              "unknownCalls": 0
+                            },
+                            "cachedInputTokens": {
+                              "known": 1024,
+                              "unknownCalls": 0
+                            },
+                            "outputTokens": {
+                              "known": 140,
+                              "unknownCalls": 0
+                            },
+                            "totalTokens": {
+                              "known": 2040,
+                              "unknownCalls": 0
+                            },
+                            "estimatedCostUsd": {
+                              "known": 0.0003,
+                              "unknownCalls": 0
+                            },
+                            "sharedCalls": 2
+                          }
+                        ],
+                        "others": {
+                          "sources": 0,
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        },
+                        "shared": {
+                          "calls": 2,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 9120,
+                            "unknownCalls": 1
+                          },
+                          "cachedInputTokens": {
+                            "known": 4096,
+                            "unknownCalls": 1
+                          },
+                          "outputTokens": {
+                            "known": 830,
+                            "unknownCalls": 1
+                          },
+                          "totalTokens": {
+                            "known": 9950,
+                            "unknownCalls": 1
+                          },
+                          "estimatedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
+                          }
+                        },
+                        "unattributed": {
+                          "calls": 1,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 3000,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 2048,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 250,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 3250,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0.0005,
+                            "unknownCalls": 0
+                          }
+                        }
+                      },
+                      "excludes": [
+                        "private_reviews",
+                        "index_maintenance"
                       ]
                     }
                   },
@@ -17999,7 +19605,140 @@
                         }
                       },
                       "byRole": [],
-                      "byModel": []
+                      "byModel": [],
+                      "byProfile": [],
+                      "withoutRole": {
+                        "calls": 0,
+                        "failed": 0,
+                        "inputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "cachedInputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "outputTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "totalTokens": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "estimatedCostUsd": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        }
+                      },
+                      "byTask": {
+                        "tasks": [],
+                        "others": {
+                          "tasks": 0,
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        }
+                      },
+                      "bySource": {
+                        "sources": [],
+                        "others": {
+                          "sources": 0,
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        },
+                        "shared": {
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        },
+                        "unattributed": {
+                          "calls": 0,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          }
+                        }
+                      },
+                      "excludes": [
+                        "private_reviews",
+                        "index_maintenance"
+                      ]
                     }
                   }
                 }
@@ -18014,9 +19753,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
@@ -27140,6 +28876,42 @@
         "description": "Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one",
         "type": "object"
       },
+      "ModelPrice": {
+        "type": "object",
+        "properties": {
+          "inputUsdPerMillion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "cachedInputUsdPerMillion": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost"
+          },
+          "outputUsdPerMillion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Also for reasoning, which the output includes"
+          }
+        },
+        "required": [
+          "inputUsdPerMillion",
+          "cachedInputUsdPerMillion",
+          "outputUsdPerMillion"
+        ],
+        "additionalProperties": false,
+        "description": "US dollars for a million tokens, as an Admin entered them. The server knows no price of its own"
+      },
       "RuntimeSettingsValues": {
         "type": "object",
         "properties": {
@@ -33684,6 +35456,112 @@
         ],
         "additionalProperties": false
       },
+      "ModelPrices": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Send it back as `expectedVersion`. 0 while nothing was stored"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "default",
+              "environment",
+              "stored"
+            ],
+            "description": "`environment`: taken over once from the environment. Changes there have no effect any more"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who changed it last. Null if it was the server or an operator at its command line"
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "As in `getModelSettings`"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "description": "`<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for",
+                  "$ref": "#/components/schemas/Text"
+                },
+                "inputUsdPerMillion": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "cachedInputUsdPerMillion": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost"
+                },
+                "outputUsdPerMillion": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Also for reasoning, which the output includes"
+                }
+              },
+              "required": [
+                "model",
+                "inputUsdPerMillion",
+                "cachedInputUsdPerMillion",
+                "outputUsdPerMillion"
+              ],
+              "additionalProperties": false
+            },
+            "description": "By name. Each call is estimated once, by the price of the moment in which it is made"
+          },
+          "unpriced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "The models of the present profiles that have no price. What they cost is unknown, and not 0"
+          }
+        },
+        "required": [
+          "version",
+          "origin",
+          "updatedAt",
+          "updatedBy",
+          "canChange",
+          "prices",
+          "unpriced"
+        ],
+        "additionalProperties": false
+      },
       "ModelUsageReport": {
         "type": "object",
         "properties": {
@@ -33706,15 +35584,7 @@
             "description": "By day, role, profile, model and purpose. The last day first. A day without a call has no line"
           },
           "excludes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "private_reviews",
-                "index_maintenance"
-              ]
-            },
-            "description": "What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher"
+            "$ref": "#/components/schemas/UsageExcludes"
           }
         },
         "required": [
@@ -33937,7 +35807,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing"
+            "description": "Each call by the price that `getModelPrices` had when it was made, so a later price changes nothing here. It is no bill. Null: nobody knows, because the model had no price then or the provider reported no tokens. 0 if `isPaid` is false"
           }
         },
         "required": [
@@ -33958,6 +35828,17 @@
           "estimatedCostUsd"
         ],
         "additionalProperties": false
+      },
+      "UsageExcludes": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "private_reviews",
+            "index_maintenance"
+          ]
+        },
+        "description": "What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher"
       },
       "RuntimeOverview": {
         "type": "object",
@@ -36125,7 +38006,7 @@
               "unknownCalls"
             ],
             "additionalProperties": false,
-            "description": "An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free"
+            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
           }
         },
         "required": [
@@ -39402,23 +41283,6 @@
               "error": {
                 "code": "not_found",
                 "message": "There is no such record",
-                "retryable": false
-              }
-            },
-            "schema": {
-              "$ref": "#/components/schemas/ApiFailure"
-            }
-          }
-        }
-      },
-      "Error_not_implemented": {
-        "description": "The operation is planned. A live server checks the request like any other and then says that the feature is pending",
-        "content": {
-          "application/json": {
-            "example": {
-              "error": {
-                "code": "not_implemented",
-                "message": "Feature pending",
                 "retryable": false
               }
             },

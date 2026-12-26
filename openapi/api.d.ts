@@ -1050,7 +1050,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Brings back what models.yaml says, for everything but the keys. Added profiles are removed
+         * Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed
          * @description Only for an Admin.
          */
         post: operations["resetModelSettings"];
@@ -1058,6 +1058,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The prices that the cost of a call is estimated by. None until an Admin enters one
+         * @description Only for an Admin.
+         */
+        get: operations["getModelPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay
+         * @description Only for an Admin.
+         */
+        patch: operations["updateModelPrices"];
         trace?: never;
     };
     "/api/settings/models/usage": {
@@ -1316,10 +1340,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity` */
         get: operations["getAnalyticsOverview"];
         put?: never;
         post?: never;
@@ -1336,10 +1357,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Published and resolved Tickets over time. Every filter narrows it
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Published and resolved Tickets over time. Every filter narrows it */
         get: operations["getTicketTrends"];
         put?: never;
         post?: never;
@@ -1356,10 +1374,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality */
         get: operations["getBeliefTrends"];
         put?: never;
         post?: never;
@@ -1376,10 +1391,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * What each repository and all documents brought in, and how current each one is
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What each repository and all documents brought in, and how current each one is */
         get: operations["getSourceStatistics"];
         put?: never;
         post?: never;
@@ -1396,10 +1408,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * How the Tickets that were published in a period spread over the active Topics
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** How the Tickets that were published in a period spread over the active Topics */
         get: operations["getTopicDistribution"];
         put?: never;
         post?: never;
@@ -1416,10 +1425,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private */
         get: operations["getRunStatistics"];
         put?: never;
         post?: never;
@@ -1436,10 +1442,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions */
         get: operations["getUsageStatistics"];
         put?: never;
         post?: never;
@@ -2277,6 +2280,14 @@ export interface components {
         SecretChange: components["schemas"]["SecretReplacement"] | {
             /** @constant */
             action: "clear";
+        };
+        /** @description US dollars for a million tokens, as an Admin entered them. The server knows no price of its own */
+        ModelPrice: {
+            inputUsdPerMillion: number;
+            /** @description For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost */
+            cachedInputUsdPerMillion: number | null;
+            /** @description Also for reasoning, which the output includes */
+            outputUsdPerMillion: number;
         };
         RuntimeSettingsValues: {
             /** @description Looking for new pull requests */
@@ -3690,6 +3701,32 @@ export interface components {
                 isListed: boolean | null;
             }[];
         };
+        ModelPrices: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description As in `getModelSettings` */
+            canChange: boolean;
+            /** @description By name. Each call is estimated once, by the price of the moment in which it is made */
+            prices: {
+                /** @description `<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for */
+                model: components["schemas"]["Text"];
+                inputUsdPerMillion: number;
+                /** @description For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost */
+                cachedInputUsdPerMillion: number | null;
+                /** @description Also for reasoning, which the output includes */
+                outputUsdPerMillion: number;
+            }[];
+            /** @description The models of the present profiles that have no price. What they cost is unknown, and not 0 */
+            unpriced: components["schemas"]["Text"][];
+        };
         ModelUsageReport: {
             /** Format: date */
             from: string;
@@ -3700,8 +3737,7 @@ export interface components {
             to: string;
             /** @description By day, role, profile, model and purpose. The last day first. A day without a call has no line */
             lines: components["schemas"]["ModelUsageLine"][];
-            /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
-            excludes: ("private_reviews" | "index_maintenance")[];
+            excludes: components["schemas"]["UsageExcludes"];
         };
         ModelUsageLine: {
             /**
@@ -3749,12 +3785,14 @@ export interface components {
                 known: number;
                 unknownCalls: number;
             };
-            /** @description Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing */
+            /** @description Each call by the price that `getModelPrices` had when it was made, so a later price changes nothing here. It is no bill. Null: nobody knows, because the model had no price then or the provider reported no tokens. 0 if `isPaid` is false */
             estimatedCostUsd: {
                 known: number;
                 unknownCalls: number;
             } | null;
         };
+        /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
+        UsageExcludes: ("private_reviews" | "index_maintenance")[];
         RuntimeOverview: {
             /** @description When to ask again */
             pollSeconds: number;
@@ -4230,7 +4268,7 @@ export interface components {
                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                 unknownCalls: number;
             };
-            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
             estimatedCostUsd: {
                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                 known: number | null;
@@ -5110,24 +5148,6 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description The operation is planned. A live server checks the request like any other and then says that the feature is pending */
-        Error_not_implemented: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "not_implemented",
-                 *         "message": "Feature pending",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
     };
     parameters: never;
     requestBodies: never;
@@ -5146,6 +5166,7 @@ export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
 export type UpdateModelSettings = components['schemas']['UpdateModelSettings'];
 export type SecretChange = components['schemas']['SecretChange'];
+export type ModelPrice = components['schemas']['ModelPrice'];
 export type RuntimeSettingsValues = components['schemas']['RuntimeSettingsValues'];
 export type TimeZone = components['schemas']['TimeZone'];
 export type EntityKey = components['schemas']['EntityKey'];
@@ -5228,8 +5249,10 @@ export type ModelRoleView = components['schemas']['ModelRoleView'];
 export type ModelProfileView = components['schemas']['ModelProfileView'];
 export type ModelProviderView = components['schemas']['ModelProviderView'];
 export type ModelProviderCheck = components['schemas']['ModelProviderCheck'];
+export type ModelPrices = components['schemas']['ModelPrices'];
 export type ModelUsageReport = components['schemas']['ModelUsageReport'];
 export type ModelUsageLine = components['schemas']['ModelUsageLine'];
+export type UsageExcludes = components['schemas']['UsageExcludes'];
 export type RuntimeOverview = components['schemas']['RuntimeOverview'];
 export type PaidCalls = components['schemas']['PaidCalls'];
 export type RuntimeComponent = components['schemas']['RuntimeComponent'];
@@ -5298,7 +5321,6 @@ export type ResponseErrorUnsupported = components['responses']['Error_unsupporte
 export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
 export type ResponseErrorNotFound = components['responses']['Error_not_found'];
-export type ResponseErrorNotImplemented = components['responses']['Error_not_implemented'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -6822,20 +6844,12 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "analytics",
-                     *           "supported": "none",
-                     *           "plannedOperations": [
-                     *             "getAnalyticsOverview",
-                     *             "getTicketTrends",
-                     *             "getBeliefTrends",
-                     *             "getSourceStatistics",
-                     *             "getTopicDistribution",
-                     *             "getRunStatistics",
-                     *             "getUsageStatistics"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
-                     *           "state": null,
-                     *           "reason": null,
+                     *           "state": "idle",
+                     *           "reason": "ready",
                      *           "action": null
                      *         },
                      *         {
@@ -11684,6 +11698,134 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    getModelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPrices"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateModelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "prices": {
+                 *         "acme/acme-large": {
+                 *           "inputUsdPerMillion": 2,
+                 *           "cachedInputUsdPerMillion": null,
+                 *           "outputUsdPerMillion": 8
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    /** @description By `<provider>/<model>`. Null removes a price. A model that is left out keeps its own */
+                    prices: {
+                        [key: string]: components["schemas"]["ModelPrice"] | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "prices": [
+                     *         {
+                     *           "model": "acme/acme-large",
+                     *           "inputUsdPerMillion": 2,
+                     *           "cachedInputUsdPerMillion": null,
+                     *           "outputUsdPerMillion": 8
+                     *         },
+                     *         {
+                     *           "model": "deepseek/deepseek-flash",
+                     *           "inputUsdPerMillion": 0.3,
+                     *           "cachedInputUsdPerMillion": 0.03,
+                     *           "outputUsdPerMillion": 0.5
+                     *         }
+                     *       ],
+                     *       "unpriced": [
+                     *         "acme/acme-medium"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelPrices"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
     getModelUsage: {
         parameters: {
             query?: {
@@ -12457,7 +12599,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12552,7 +12693,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12707,7 +12847,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12801,7 +12940,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12897,7 +13035,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12987,7 +13124,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13078,7 +13214,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -13124,7 +13260,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -13135,6 +13271,8 @@ export interface operations {
                         /** @description By the name of the model that answered, with its provider in front */
                         byModel: {
                             model: components["schemas"]["Text"];
+                            /** @description False for a model that runs on the server itself */
+                            isPaid: boolean;
                             /** @description Requests that were sent to a provider, repetitions included */
                             calls: number;
                             failed: number;
@@ -13166,7 +13304,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -13174,13 +13312,245 @@ export interface operations {
                                 unknownCalls: number;
                             };
                         }[];
+                        /** @description By the profile at the time of the call, also if it was changed or removed since */
+                        byProfile: {
+                            profile: components["schemas"]["Text"];
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        /** @description Calls whose record does not say who made them. `byRole` and this add up to `totals` */
+                        withoutRole: components["schemas"]["UsageTotals"];
+                        /** @description Every call counts for exactly one task, so both parts add up to `totals` */
+                        byTask: {
+                            /** @description The 50 that cost the most. While no cost is known, those with the most tokens */
+                            tasks: {
+                                /** @description The same for every attempt, and the ID of the judgment if it made one */
+                                taskId: components["schemas"]["Id"];
+                                role: ("provider" | "investigator" | "skeptic" | "dream" | "assistant") | null;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            }[];
+                            /** @description All other ones together. Answers of the assistant are always here, because a conversation belongs to one member */
+                            others: {
+                                tasks: number;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            };
+                        };
+                        /** @description Every call counts in exactly one of the four parts, so they add up to `totals`. A source counts for its own reading and for everything that followed from it */
+                        bySource: {
+                            /** @description What was caused by one source alone: the 50 that cost the most */
+                            sources: {
+                                /**
+                                 * @description `repository`: its pull requests. `document`: all its versions. `conclusions`: the conclusions of all Tickets together
+                                 * @enum {string}
+                                 */
+                                kind: "repository" | "document" | "conclusions";
+                                /** @description The repository or the document. Null for `conclusions` */
+                                name: components["schemas"]["Text"] | null;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Calls that it caused together with something else. They are in `shared` and not in the other numbers here. Two sources can both name the same call, so never add these up */
+                                sharedCalls: number;
+                            }[];
+                            /** @description All further sources together */
+                            others: {
+                                sources: number;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            };
+                            /** @description Work with several causes, such as an investigation of Beliefs from two sources. It is not divided, because nothing says which part belongs to which */
+                            shared: components["schemas"]["UsageTotals"];
+                            /** @description Work that no source caused, such as periodic exploration and answers of the assistant, or whose cause is not recorded */
+                            unattributed: components["schemas"]["UsageTotals"];
+                        };
+                        excludes: components["schemas"]["UsageExcludes"];
                     };
                 };
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

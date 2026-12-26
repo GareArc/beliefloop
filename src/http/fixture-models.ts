@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type Handlers, type MODEL_OPERATIONS, ModelRole, type ModelSettings } from "../../contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type MODEL_OPERATIONS, type ModelPrice, type ModelPrices, ModelRole, type ModelSettings } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 
 // The model settings of the fixture server. What an Admin writes is visible afterwards, a stale version conflicts, and the
@@ -13,6 +13,7 @@ type State = Pick<ModelSettings, "version" | "origin" | "updatedAt" | "updatedBy
   addresses: Map<string, string>
   keys: Map<string, string>
   concurrentCalls: number
+  prices: Map<string, ModelPrice>
 }
 type ModelHandlers = Handlers<typeof MODEL_OPERATIONS>
 
@@ -41,6 +42,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
     addresses: new Map(example.providers.map(({ name, baseUrl }) => [name, baseUrl])),
     keys: new Map(example.providers.map(({ name }) => [name, "stored"])),
     concurrentCalls: example.concurrentCalls.value,
+    prices: new Map(EXAMPLES.getModelPrices.response.prices.map(({ model, ...price }) => [model, price])),
   }
 
   function viewOf(of: State): ModelSettings {
@@ -68,15 +70,22 @@ export function createFixtureModels(now: () => number): ModelHandlers {
     }
   }
 
-  function write({ expectedVersion, validateOnly }: { expectedVersion: number; validateOnly: boolean }, viewerId: string, change: (next: State) => void): ModelSettings {
+  function pricesOf({ version, origin, updatedAt, updatedBy, profiles, prices }: State): ModelPrices {
+    const used = [...new Set([...profiles.values()].map(({ provider, model }) => `${provider}/${model}`))].sort()
+    const known = [...prices].sort(([a], [b]) => (a < b ? -1 : 1)).map(([model, price]) => ({ model, ...price }))
+    return { version, origin, updatedAt, updatedBy, canChange: true, prices: known, unpriced: used.filter(model => !prices.has(model)) }
+  }
+
+  function write({ expectedVersion, validateOnly }: { expectedVersion: number; validateOnly: boolean }, viewerId: string, change: (next: State) => void): State {
     if (expectedVersion !== state.version) throw new ApiError(ApiErrorCode.Conflict, "Somebody changed the model settings meanwhile. Read them again")
-    const next: State = { ...state, assigned: { ...state.assigned }, profiles: new Map(state.profiles), addresses: new Map(state.addresses), keys: new Map(state.keys) }
+    const next: State = { ...state, assigned: { ...state.assigned }, profiles: new Map(state.profiles), addresses: new Map(state.addresses), keys: new Map(state.keys), prices: new Map(state.prices) }
     change(next)
     for (const name of [next.generation, ...Object.values(next.assigned)]) if (!next.profiles.has(name)) throw invalid(`There is no profile "${name}"`)
     Object.assign(next, { version: state.version + 1, origin: "stored", updatedAt: new Date(now()).toISOString(), updatedBy: viewerId })
     if (!validateOnly) state = next
-    return viewOf(next)
+    return next
   }
+  const change = (...args: Parameters<typeof write>) => viewOf(write(...args))
   const setKey = (next: State, provider: string, change: { action: "replace"; value: string } | { action: "clear" }) => (change.action === "clear" ? next.keys.delete(provider) : next.keys.set(provider, change.value))
   function checkProvider(name: string, code: ApiErrorCode = ApiErrorCode.InvalidInput): void {
     if (!state.addresses.has(name)) throw new ApiError(code, `There is no provider "${name}"`)
@@ -101,7 +110,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
   return {
     getModelSettings: async () => viewOf(state),
     updateModelSettings: async ({ body, viewerId }) =>
-      write(body, viewerId, next => {
+      change(body, viewerId, next => {
         const { generation, roles = {}, profiles = {}, providers = {}, credentials = {}, concurrentCalls } = body
         for (const [name, change] of Object.entries(profiles)) changeProfile(next, name, change)
         if (generation !== undefined) next.generation = generation ?? example.generation.builtIn
@@ -126,7 +135,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
       }),
     setModelCredential: async ({ params: { provider }, body, viewerId }) => {
       checkProvider(provider, ApiErrorCode.NotFound)
-      return write(body, viewerId, next => setKey(next, provider, body.credential))
+      return change(body, viewerId, next => setKey(next, provider, body.credential))
     },
     testModelProvider: async ({ params: { provider }, body }) => {
       checkProvider(provider, ApiErrorCode.NotFound)
@@ -144,7 +153,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
       }
     },
     resetModelSettings: async ({ body, viewerId }) =>
-      write(body, viewerId, next => {
+      change(body, viewerId, next => {
         const builtIn = new Map(example.providers.map(({ name, builtInBaseUrl }) => [name, builtInBaseUrl]))
         if (!body.keepKeys && [...builtIn].some(([name, address]) => next.keys.has(name) && next.addresses.get(name) !== address)) throw invalid("The address of a provider changes. Confirm that the stored key goes there")
         next.assigned = {}
@@ -153,6 +162,19 @@ export function createFixtureModels(now: () => number): ModelHandlers {
         next.addresses = builtIn
         next.concurrentCalls = example.concurrentCalls.builtIn
       }),
+    getModelPrices: async () => pricesOf(state),
+    updateModelPrices: async ({ body, viewerId }) =>
+      pricesOf(
+        write(body, viewerId, next => {
+          for (const [model, price] of Object.entries(body.prices)) {
+            const [provider = "", ...name] = model.split("/")
+            if (price !== null && name.join("/").trim() === "") throw invalid(`"${model}" does not name a model. Write <provider>/<model>`)
+            if (price !== null) checkProvider(provider)
+            if (price === null) next.prices.delete(model)
+            else next.prices.set(model, price)
+          }
+        }),
+      ),
     getModelUsage: async ({ query }) => {
       const { from, to } = EXAMPLES.getModelUsage.response
       const period = { from: query.from ?? from, to: query.to ?? to }

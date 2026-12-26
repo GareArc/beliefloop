@@ -103,11 +103,11 @@ test("a missing key is named and never its value, and what waits says so", async
   expect(status.documents).toMatchObject({ reason: "model_key_missing", counts: { waiting: 1 } })
   expect(status.investigation.reason).toBe("model_key_missing")
   expect(status.review.reason).toBe("model_key_missing")
-  // The same moment, by feature: a missing key is a state of something that is built, and what is planned has none.
+  // The same moment, by feature: a missing key is a state of what needs it, and counting needs none.
   const { features } = await started.capabilities()
   const of = (id: string) => features.find(feature => feature.id === id)
   expect(of("models")).toMatchObject({ supported: "all", configured: false, permitted: "all", state: "unconfigured", reason: "model_key_missing" })
-  expect(of("analytics")).toMatchObject({ supported: "none", permitted: "all", state: null, reason: null, action: null })
+  expect(of("analytics")).toMatchObject({ supported: "all", permitted: "all", state: "idle", reason: "ready", action: null })
   expect(JSON.stringify(features)).not.toContain("ABSENT_MODEL_KEY")
 })
 

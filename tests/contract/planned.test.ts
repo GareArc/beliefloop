@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { Access, AnswerKind, ApiError, ApiErrorCode, API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, MODE_HEADER, operation } from "../../contracts/http"
+import { Access, AnswerKind, ApiError, ApiErrorCode, API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, MODE_HEADER, operation, type Operations } from "../../contracts/http"
 import document from "../../openapi/openapi.json"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
@@ -53,7 +53,9 @@ describe("a planned operation", () => {
   })
 })
 
-const names = (Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]).filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned)
+// Every operation of the product that is planned. There can be none.
+const PRODUCT: Operations = API_OPERATIONS
+const names = (Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]).filter(name => PRODUCT[name]!.status === ImplementationStatus.Planned)
 describe.each(names)("the planned %s", name => {
   const { method, access, answers } = API_OPERATIONS[name]
   const live = (role: "admin" | "member" | null) =>

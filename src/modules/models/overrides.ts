@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ActorKind, Text } from "../../../contracts"
 import { EndpointUrl } from "../../shared/config"
 import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
+import { ModelPrices } from "./prices"
 
 // The roles that call a model. The Distiller is deferred, and a person or an agent calls none.
 export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream, ActorKind.Assistant] as const
@@ -23,9 +24,11 @@ export const ModelOverrides = z.strictObject({
   profiles: z.record(Text, Changes),
   providers: z.record(Text, z.strictObject({ baseUrl: EndpointUrl })),
   concurrentCalls: z.int().positive().nullable(),
+  // models.yaml has no price, so none is known until somebody enters it.
+  prices: ModelPrices.default({}),
 })
 export type ModelOverrides = z.infer<typeof ModelOverrides>
-export const NO_OVERRIDES: ModelOverrides = { generation: null, roles: {}, profiles: {}, providers: {}, concurrentCalls: null }
+export const NO_OVERRIDES: ModelOverrides = { generation: null, roles: {}, profiles: {}, providers: {}, concurrentCalls: null, prices: {} }
 
 export type ProfileOrigin = "built_in" | "changed" | "added"
 export type RoleSource = "assigned" | "built_in" | "default"

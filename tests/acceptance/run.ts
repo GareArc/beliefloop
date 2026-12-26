@@ -339,7 +339,7 @@ async function frontend(): Promise<void> {
     return { status: response.status, body: await response.json(), mode: response.headers.get("X-Execution-Mode") }
   }
   await check("E", "nothing is planned any more, and what was planned before answers live and never with an example", async () => {
-    equal("planned", names.filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned), [])
+    equal("planned", names.filter(name => !([ImplementationStatus.Implemented] as string[]).includes(API_OPERATIONS[name].status)), [])
     const { features } = await ana.call("getCapabilities")
     equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations), [])
     const alex = browser()

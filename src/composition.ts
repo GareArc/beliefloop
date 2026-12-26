@@ -67,7 +67,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
       ...createDiscovery({ ...foundation, ...cognition, people }),
       ...createPersonalPart({ ...foundation, ...identified }),
-      ...createMeasurement(foundation),
+      ...createMeasurement({ ...foundation, topics, people }),
       ...assistance.handlers,
       ...operations.handlers,
       ...personal,
