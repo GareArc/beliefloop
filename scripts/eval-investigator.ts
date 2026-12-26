@@ -50,6 +50,7 @@ import { createProjectionStore } from "../src/infrastructure/postgres/projection
 import { createCognitiveInterface, createMemory, MEMORY_CAPABILITIES } from "../src/modules/memory"
 import type { InvestigationLimits } from "../src/runtime/investigation"
 import { administer, createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
+import { checkout } from "./checkout"
 import { type Plan, report, type Verdicts } from "./eval-investigator-report"
 import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
 import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
@@ -407,12 +408,6 @@ async function run(out: string) {
     await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, batch, repeat].join("_")}.json`, record)
     console.error(`${scenario.id} ${configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
   }
-}
-
-// Which code made the run. A checkout that cannot say it is reported as such.
-async function checkout(): Promise<{ commit: string; dirty: boolean }> {
-  const git = (...args: string[]) => Bun.$`git ${args}`.cwd(HOME).quiet().nothrow().text()
-  return { commit: (await git("rev-parse", "HEAD")).trim() || "unknown", dirty: (await git("status", "--porcelain", "--untracked-files=no")).trim() !== "" }
 }
 
 async function plansOf(out: string): Promise<Plan> {

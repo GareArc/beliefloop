@@ -30,6 +30,7 @@
     "eval:skeptic": "bun scripts/eval-skeptic.ts",
     "eval:dream": "bun scripts/eval-dream.ts",
     "eval:skeptic:repeats": "bun scripts/eval-skeptic-repeats.ts",
+    "eval:offline": "bun scripts/eval-offline.ts",
     "eval:gate3": "bun scripts/eval-gate3.ts",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:api --check && bun run docs:check",
