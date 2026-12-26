@@ -3,6 +3,7 @@ import type { Health } from "../application/runtime"
 import type { MemoryStorage } from "../infrastructure/postgres/memory-database"
 import type { Interaction } from "../modules/interaction"
 import type { Memory } from "../modules/memory"
+import type { Notifications } from "../modules/notifications"
 import type { Sources } from "../modules/sources"
 import { createPeriodicTrigger, type PeriodicTrigger } from "../runtime/periodic"
 import { type Clock, pause, within } from "../shared/clock"
@@ -11,6 +12,9 @@ import { type Settings, stopTimeOf } from "./options"
 
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
 const SOURCES_POLL_MS = 5_000
+// How often the records are searched for something to tell. A client asks every ten seconds, so nobody would see a quicker
+// one, and no write has to know that somebody is told of it.
+export const NOTIFICATIONS_POLL_MS = 2_000
 
 // Polls `sources`. Its stop ends in bounded time and once for all, so that `serve` can stop it beside the runs and `close`
 // again.
@@ -129,6 +133,34 @@ export function handResolutionsOver(interaction: Interaction, clock: Clock, log:
     } catch (error) {
       const { code } = toFailure(error)
       if (failing !== code && !stopping.signal.aborted) log("resolutions_not_processed", { code })
+      failing = code
+    }
+  })
+  return {
+    start() {
+      stopping = new AbortController()
+      trigger.start()
+    },
+    async stop() {
+      stopping.abort()
+      await trigger.stop()
+    },
+  }
+}
+
+// A failure of the whole pass is logged once per run of failures. What was not told stays recorded where it happened, and
+// the next tick of any process finds it.
+export function tellMembers(notifications: Pick<Notifications, "deliver">, clock: Clock, log: Log): PeriodicTrigger {
+  let stopping = new AbortController()
+  let failing: string | null = null
+  const trigger = createPeriodicTrigger(clock, NOTIFICATIONS_POLL_MS, async () => {
+    try {
+      const told = await notifications.deliver(stopping.signal)
+      if (told > 0) log("notifications_delivered", { occurrences: told })
+      failing = null
+    } catch (error) {
+      const { code } = toFailure(error)
+      if (failing !== code && !stopping.signal.aborted) log("notifications_not_delivered", { code })
       failing = code
     }
   })

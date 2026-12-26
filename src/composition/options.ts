@@ -25,6 +25,7 @@ import type { Ingestion } from "../modules/ingestion"
 import type { Interaction } from "../modules/interaction"
 import type { Memory } from "../modules/memory"
 import type { ModelSettings } from "../modules/models"
+import type { Notifications } from "../modules/notifications"
 import type { SettingsService } from "../modules/settings"
 import type { GitHubReader, Sources, SourcesPolicy } from "../modules/sources"
 import type { Topics } from "../modules/topics"
@@ -227,6 +228,9 @@ export type Application = Platform & {
   projections: PeriodicTrigger
   // Hands resolutions to the Human Provider in the background. Started by the command that serves.
   resolutions: PeriodicTrigger
+  // The personal inboxes, and what fills them in the background. Started by the command that serves.
+  notifications: Notifications
+  deliveries: PeriodicTrigger
   investigations: Investigations
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>

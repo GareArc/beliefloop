@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../../contracts/http"
+import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, ImplementationStatus, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, NotificationKind, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
+import { NoticeKind } from "../../src/modules/notifications"
 import { exampleApi, principalOf } from "../identity"
 
 const PUBLIC = "https://beliefloop.example.com"
 type Name = keyof typeof NOTIFICATION_OPERATIONS
 const NAMES = Object.keys(NOTIFICATION_OPERATIONS) as Name[]
+const isPlanned = (name: Name) => NOTIFICATION_OPERATIONS[name].status === ImplementationStatus.Planned
 
-// A live server that was even given answers for these operations.
+// A live server that was even given answers for the planned operations.
 const serve = (isSignedIn = true) =>
   createApi(API_OPERATIONS, fixtureHandlers, {
     ...exampleApi(),
@@ -35,13 +37,21 @@ const outcomeOf = async (response: Response | Promise<Response>) => {
 }
 
 describe("the personal operations", () => {
-  test.each(NAMES)("%s: a live server says that it is pending, after the session, the origin and the input", async name => {
-    expect(NOTIFICATION_OPERATIONS[name]).toMatchObject({ status: "planned", access: "member" })
+  test("the inbox is built, for every member", () => {
+    const inbox = NAMES.filter(name => /Notification/.test(name))
+    expect(inbox).toHaveLength(6)
+    expect(inbox.filter(isPlanned)).toEqual([])
+    expect(new Set(NAMES.map(name => NOTIFICATION_OPERATIONS[name].access))).toEqual(new Set(["member"]))
+    expect<string[]>(Object.values(NoticeKind)).toEqual(Object.values(NotificationKind))
+  })
+
+  test.each(NAMES)("%s: a live server checks the session, the origin and the input first, and says what is pending", async name => {
     expect(await outcomeOf(serve(false).fetch(requestOf(name)))).toEqual([401, "live"])
     // Nobody can name the member whom it is about.
     expect(await outcomeOf(serve().fetch(requestOf(name, { wrong: true })))).toEqual([400, "live"])
     if (NOTIFICATION_OPERATIONS[name].method !== "GET") expect(await outcomeOf(serve().fetch(requestOf(name, { origin: "https://evil.example.com" })))).toEqual([403, "live"])
     const response = await serve().fetch(requestOf(name))
+    if (!isPlanned(name)) return expect(response.status).toBe(200)
     expect([response.status, await response.json()]).toEqual([501, { error: { code: "not_implemented", message: "Feature pending", retryable: false } }])
   })
 
