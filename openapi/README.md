@@ -23,9 +23,13 @@ console.log(ticket?.finding.question, error?.error.code)
 
 The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. [zod-openapi](https://github.com/samchungy/zod-openapi) turns them into the document, and [openapi-typescript](https://openapi-ts.dev) turns the document into the types. **Do not edit the two files.**
 
-1. A [commit hook](../.githooks/pre-commit) regenerates both whenever a commit changes the contract, and adds them to that commit. `bun install` turns the hook on, unless you have a `core.hooksPath` of your own.
-2. `bun run docs:api` does the same by hand.
-3. `bun run check` fails while a file is out of date, also in CI. This catches a commit that was made without the hook.
+Nobody has to think of it:
+
+1. **On a commit.** A [hook](../.githooks/pre-commit) regenerates both whenever a commit changes the contract, and adds them to that commit. `bun install` turns it on, unless you have a `core.hooksPath` of your own.
+2. **On a pull request.** A [workflow](../.github/workflows/api-contract.yml) regenerates them again and commits a difference to the branch. This covers a rebase, a merge and a machine without the hook. Pull before you go on if it did.
+3. **As a last check,** `bun run check` fails while a file is out of date, also in CI.
+
+**A merge conflict in these files:** resolve the contract only, and commit whatever stands in the generated files. They are written anew. `bun run docs:api` does it by hand.
 
 This folder is a package of its own because the type generator needs TypeScript 5, and the repository uses 7.
 
