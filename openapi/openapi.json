@@ -6274,6 +6274,1116 @@
         }
       }
     },
+    "/api/me/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "The own notifications, the last first. Reading the list marks nothing",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "finding_published",
+                "pinned_topic",
+                "mentioned",
+                "ticket_resolved",
+                "conclusion_admitted",
+                "conclusion_failed",
+                "intake_failed",
+                "role_changed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "notification-7",
+                      "kind": "intake_failed",
+                      "at": "2026-12-20T09:33:00.000Z",
+                      "actor": null,
+                      "excerpt": "The diff is larger than GitHub returns",
+                      "target": {
+                        "type": "pull_request",
+                        "repository": "acme/billing",
+                        "number": 7,
+                        "label": "Import the old invoices",
+                        "canOpen": true
+                      },
+                      "isRead": false
+                    },
+                    {
+                      "id": "notification-6",
+                      "kind": "mentioned",
+                      "at": "2026-12-20T09:28:00.000Z",
+                      "actor": {
+                        "kind": "human",
+                        "id": "robin"
+                      },
+                      "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                      "target": {
+                        "type": "ticket",
+                        "ticketId": "ticket-1",
+                        "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                        "canOpen": true
+                      },
+                      "isRead": false
+                    },
+                    {
+                      "kind": "finding_published",
+                      "at": "2026-12-20T09:26:00.000Z",
+                      "actor": {
+                        "kind": "skeptic",
+                        "id": "skeptic"
+                      },
+                      "excerpt": null,
+                      "target": {
+                        "type": "ticket",
+                        "ticketId": "ticket-1",
+                        "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                        "canOpen": true
+                      },
+                      "isRead": false,
+                      "id": "notification-4"
+                    },
+                    {
+                      "id": "notification-3",
+                      "kind": "pinned_topic",
+                      "at": "2026-12-20T09:26:00.000Z",
+                      "actor": {
+                        "kind": "skeptic",
+                        "id": "skeptic"
+                      },
+                      "excerpt": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                      "target": {
+                        "type": "topic",
+                        "topicId": "topic-upload-limits",
+                        "label": "Upload limits",
+                        "canOpen": true
+                      },
+                      "isRead": true
+                    },
+                    {
+                      "id": "notification-2",
+                      "kind": "conclusion_admitted",
+                      "at": "2026-12-20T09:09:00.000Z",
+                      "actor": null,
+                      "excerpt": "The mobile gateway has to accept 50 MB, like every other client.",
+                      "target": {
+                        "type": "belief",
+                        "belief": {
+                          "belief_id": "belief-answer-ticket-3",
+                          "revision": 1
+                        },
+                        "label": "Mobile gateway",
+                        "canOpen": true
+                      },
+                      "isRead": true
+                    }
+                  ],
+                  "total": 5,
+                  "limit": 50,
+                  "offset": 0,
+                  "asOf": "2026-12-20T09:35:00.000Z"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "asOf": {
+                      "description": "The answer knows everything that was made before this moment. Send it as `before` to mark all as read",
+                      "$ref": "#/components/schemas/Timestamp"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset",
+                    "asOf"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/notifications/counts": {
+      "get": {
+        "operationId": "countUnreadNotifications",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "How many notifications are unread, for a badge",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "unread": 3,
+                  "byKind": {
+                    "finding_published": 1,
+                    "pinned_topic": 0,
+                    "mentioned": 1,
+                    "ticket_resolved": 0,
+                    "conclusion_admitted": 0,
+                    "conclusion_failed": 0,
+                    "intake_failed": 1,
+                    "role_changed": 0
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/notifications/{notificationId}/read": {
+      "put": {
+        "operationId": "markNotificationRead",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notificationId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "read": true
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "read": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "read"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "notification-6",
+                  "kind": "mentioned",
+                  "at": "2026-12-20T09:28:00.000Z",
+                  "actor": {
+                    "kind": "human",
+                    "id": "robin"
+                  },
+                  "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                  "target": {
+                    "type": "ticket",
+                    "ticketId": "ticket-1",
+                    "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                    "canOpen": true
+                  },
+                  "isRead": true
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/notifications/read": {
+      "put": {
+        "operationId": "markAllNotificationsRead",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Marks everything as read that was made before a moment. Again, it changes nothing",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "before": "2026-12-20T09:35:00.000Z"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "description": "`asOf` of the list that the member saw, so that nothing is marked that came later. `invalid_input` if it is in the future",
+                    "$ref": "#/components/schemas/Timestamp"
+                  }
+                },
+                "required": [
+                  "before"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "marked": 3,
+                  "counts": {
+                    "unread": 0,
+                    "byKind": {
+                      "finding_published": 0,
+                      "pinned_topic": 0,
+                      "mentioned": 0,
+                      "ticket_resolved": 0,
+                      "conclusion_admitted": 0,
+                      "conclusion_failed": 0,
+                      "intake_failed": 0,
+                      "role_changed": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marked": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many this request changed"
+                    },
+                    "counts": {
+                      "description": "What is still unread",
+                      "$ref": "#/components/schemas/NotificationCounts"
+                    }
+                  },
+                  "required": [
+                    "marked",
+                    "counts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/notification-preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Which kinds make a notification for the member",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "inApp": {
+                    "finding_published": true,
+                    "pinned_topic": true,
+                    "mentioned": true,
+                    "ticket_resolved": true,
+                    "conclusion_admitted": true,
+                    "conclusion_failed": true,
+                    "intake_failed": true,
+                    "role_changed": true
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateNotificationPreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Turns kinds on or off for the member. What is left out stays",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "inApp": {
+                  "pinned_topic": false
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inApp": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "finding_published",
+                        "pinned_topic",
+                        "mentioned",
+                        "ticket_resolved",
+                        "conclusion_admitted",
+                        "conclusion_failed",
+                        "intake_failed",
+                        "role_changed"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "required": [
+                  "inApp"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "inApp": {
+                    "finding_published": true,
+                    "pinned_topic": false,
+                    "mentioned": true,
+                    "ticket_resolved": true,
+                    "conclusion_admitted": true,
+                    "conclusion_failed": true,
+                    "intake_failed": true,
+                    "role_changed": true
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/preferences": {
+      "get": {
+        "operationId": "getPreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Language and time zone of the member. Null follows the browser, also when that changes",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "language": null,
+                  "timeZone": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Changes the own language or time zone. Null goes back to the browser, and what is left out stays",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "timeZone": "Europe/Berlin"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 35,
+                        "pattern": "\\S",
+                        "$ref": "#/components/schemas/Text"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers"
+                  },
+                  "timeZone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "\\S",
+                        "$ref": "#/components/schemas/Text"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "language": null,
+                  "timeZone": "Europe/Berlin"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/filters": {
+      "get": {
+        "operationId": "listSavedFilters",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "The own saved filters by name, for one list or for all",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "list",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "findings",
+                "beliefs",
+                "judgments",
+                "activity",
+                "topics",
+                "members"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "filters": [
+                    {
+                      "id": "filter-1",
+                      "name": "Open uploads",
+                      "query": {
+                        "list": "findings",
+                        "filters": {
+                          "topic": "topic-upload-limits",
+                          "status": "open",
+                          "unread": "true"
+                        }
+                      },
+                      "createdAt": "2026-12-20T09:20:00.000Z",
+                      "updatedAt": "2026-12-20T09:20:00.000Z"
+                    },
+                    {
+                      "id": "filter-2",
+                      "name": "What we agreed on",
+                      "query": {
+                        "list": "beliefs",
+                        "filters": {
+                          "state": "active",
+                          "kind": "asserted"
+                        }
+                      },
+                      "createdAt": "2026-12-20T09:21:00.000Z",
+                      "updatedAt": "2026-12-20T09:21:00.000Z"
+                    }
+                  ]
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedFilter"
+                      }
+                    }
+                  },
+                  "required": [
+                    "filters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSavedFilter",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Open uploads",
+                "query": {
+                  "list": "findings",
+                  "filters": {
+                    "topic": "topic-upload-limits",
+                    "status": "open",
+                    "unread": "true"
+                  }
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "description": "No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise",
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "query": {
+                    "$ref": "#/components/schemas/SavedQuery"
+                  }
+                },
+                "required": [
+                  "name",
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "filter-1",
+                  "name": "Open uploads",
+                  "query": {
+                    "list": "findings",
+                    "filters": {
+                      "topic": "topic-upload-limits",
+                      "status": "open",
+                      "unread": "true"
+                    }
+                  },
+                  "createdAt": "2026-12-20T09:20:00.000Z",
+                  "updatedAt": "2026-12-20T09:20:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFilter"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/filters/{filterId}": {
+      "patch": {
+        "operationId": "updateSavedFilter",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filterId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Unread uploads"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "description": "No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise",
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "query": {
+                    "$ref": "#/components/schemas/SavedQuery"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "filter-1",
+                  "name": "Unread uploads",
+                  "query": {
+                    "list": "findings",
+                    "filters": {
+                      "topic": "topic-upload-limits",
+                      "status": "open",
+                      "unread": "true"
+                    }
+                  },
+                  "createdAt": "2026-12-20T09:20:00.000Z",
+                  "updatedAt": "2026-12-20T09:23:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFilter"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSavedFilter",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Deletes one. `not_found` if it is gone already or belongs to somebody else",
+        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
+        "x-access": "member",
+        "x-implementation-status": "planned",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filterId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "deleted": "filter-1"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "$ref": "#/components/schemas/Id"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error_not_implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "operationId": "listTopics",
@@ -10443,6 +11553,266 @@
         "minimum": 0,
         "maximum": 9007199254740991,
         "description": "The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet"
+      },
+      "SavedQuery": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "findings"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "delivery": {
+                    "type": "string",
+                    "enum": [
+                      "board",
+                      "notify"
+                    ]
+                  },
+                  "classification": {
+                    "type": "string",
+                    "enum": [
+                      "difference",
+                      "open_question"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved"
+                    ]
+                  },
+                  "unread": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  },
+                  "topic": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "untagged": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  },
+                  "participant": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "from": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  },
+                  "to": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": [
+                      "newest",
+                      "oldest"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "beliefs"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "retired"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "observed",
+                      "asserted",
+                      "inferred"
+                    ]
+                  },
+                  "text": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "sourceId": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "judgments"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "finding",
+                      "aligned",
+                      "none"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "activity"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "investigation",
+                      "publication",
+                      "intake",
+                      "feedback",
+                      "maintenance"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "topics"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "pinned": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "string",
+                "const": "members"
+              },
+              "filters": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "member"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disabled"
+                    ]
+                  },
+                  "group": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": [
+                      "name",
+                      "role",
+                      "last_sign_in"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "list",
+              "filters"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved",
+        "type": "object"
       },
       "ApiFailure": {
         "type": "object",
@@ -14898,6 +16268,470 @@
         ],
         "additionalProperties": false
       },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "finding_published",
+              "pinned_topic",
+              "mentioned",
+              "ticket_resolved",
+              "conclusion_admitted",
+              "conclusion_failed",
+              "intake_failed",
+              "role_changed"
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who caused it. Null if it was the server"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words that it is about: a comment, a conclusion or a failure. Null if the label says it all"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NotificationTarget"
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "Of this notification. The read state of a Ticket is another one"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "actor",
+          "excerpt",
+          "target",
+          "isRead"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ticket"
+              },
+              "ticketId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "ticketId",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "belief"
+              },
+              "belief": {
+                "$ref": "#/components/schemas/BeliefRef"
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "belief",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "source"
+              },
+              "sourceId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "sourceId",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "document"
+              },
+              "document": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "document",
+              "version",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "pull_request"
+              },
+              "repository": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "number": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "repository",
+              "number",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "topic"
+              },
+              "topicId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "topicId",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "member"
+              },
+              "memberId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "label": {
+                "description": "What to call it, as it was when the notification was made",
+                "$ref": "#/components/schemas/Text"
+              },
+              "canOpen": {
+                "type": "boolean",
+                "description": "False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link"
+              }
+            },
+            "required": [
+              "type",
+              "memberId",
+              "label",
+              "canOpen"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "type": "object"
+      },
+      "NotificationCounts": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "byKind": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "finding_published",
+              "pinned_topic",
+              "mentioned",
+              "ticket_resolved",
+              "conclusion_admitted",
+              "conclusion_failed",
+              "intake_failed",
+              "role_changed"
+            ],
+            "description": "The unread ones",
+            "properties": {
+              "finding_published": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pinned_topic": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "mentioned": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ticket_resolved": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "conclusion_admitted": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "conclusion_failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "intake_failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "role_changed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "required": [
+          "unread",
+          "byKind"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "inApp": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "finding_published",
+              "pinned_topic",
+              "mentioned",
+              "ticket_resolved",
+              "conclusion_admitted",
+              "conclusion_failed",
+              "intake_failed",
+              "role_changed"
+            ],
+            "description": "Whether something of this kind makes a notification from now on. Those that are there stay. All of them do at first",
+            "properties": {
+              "finding_published": {
+                "type": "boolean"
+              },
+              "pinned_topic": {
+                "type": "boolean"
+              },
+              "mentioned": {
+                "type": "boolean"
+              },
+              "ticket_resolved": {
+                "type": "boolean"
+              },
+              "conclusion_admitted": {
+                "type": "boolean"
+              },
+              "conclusion_failed": {
+                "type": "boolean"
+              },
+              "intake_failed": {
+                "type": "boolean"
+              },
+              "role_changed": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "inApp"
+        ],
+        "additionalProperties": false
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 35,
+                "pattern": "\\S",
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers"
+          },
+          "timeZone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "\\S",
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser"
+          }
+        },
+        "required": [
+          "language",
+          "timeZone"
+        ],
+        "additionalProperties": false
+      },
+      "SavedFilter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "query": {
+            "$ref": "#/components/schemas/SavedQuery"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "query",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
       "IntakeCapabilities": {
         "type": "object",
         "properties": {
@@ -15942,6 +17776,23 @@
               "error": {
                 "code": "unsupported",
                 "message": "This build does not support what was asked",
+                "retryable": false
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiFailure"
+            }
+          }
+        }
+      },
+      "Error_not_implemented": {
+        "description": "The operation is planned. A live server checks the request like any other and then says that the feature is pending",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "not_implemented",
+                "message": "Feature pending",
                 "retryable": false
               }
             },

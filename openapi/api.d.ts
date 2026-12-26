@@ -656,6 +656,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own notifications, the last first. Reading the list marks nothing
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many notifications are unread, for a badge
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["countUnreadNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        put: operations["markNotificationRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks everything as read that was made before a moment. Again, it changes nothing
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        put: operations["markAllNotificationsRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which kinds make a notification for the member
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turns kinds on or off for the member. What is left out stays
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
+    "/api/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Language and time zone of the member. Null follows the browser, also when that changes
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the own language or time zone. Null goes back to the browser, and what is left out stays
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updatePreferences"];
+        trace?: never;
+    };
+    "/api/me/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own saved filters by name, for one list or for all
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listSavedFilters"];
+        put?: never;
+        /**
+         * Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["createSavedFilter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/filters/{filterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes one. `not_found` if it is gone already or belongs to somebody else
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        delete: operations["deleteSavedFilter"];
+        options?: never;
+        head?: never;
+        /**
+         * Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updateSavedFilter"];
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -1056,6 +1232,76 @@ export interface components {
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
+        /** @description The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved */
+        SavedQuery: {
+            /** @constant */
+            list: "findings";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                delivery?: "board" | "notify";
+                /** @enum {string} */
+                classification?: "difference" | "open_question";
+                /** @enum {string} */
+                status?: "open" | "resolved";
+                /** @enum {string} */
+                unread?: "true" | "false";
+                topic?: components["schemas"]["Id"];
+                /** @enum {string} */
+                untagged?: "true" | "false";
+                participant?: components["schemas"]["Id"];
+                from?: components["schemas"]["Timestamp"];
+                to?: components["schemas"]["Timestamp"];
+                /** @enum {string} */
+                sort?: "newest" | "oldest";
+            };
+        } | {
+            /** @constant */
+            list: "beliefs";
+            filters: {
+                /** @enum {string} */
+                state?: "active" | "retired";
+                /** @enum {string} */
+                kind?: "observed" | "asserted" | "inferred";
+                text?: components["schemas"]["Text"];
+                sourceId?: components["schemas"]["Id"];
+            };
+        } | {
+            /** @constant */
+            list: "judgments";
+            filters: {
+                /** @enum {string} */
+                outcome?: "finding" | "aligned" | "none";
+            };
+        } | {
+            /** @constant */
+            list: "activity";
+            filters: {
+                /** @enum {string} */
+                type?: "investigation" | "publication" | "intake" | "feedback" | "maintenance";
+            };
+        } | {
+            /** @constant */
+            list: "topics";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                pinned?: "true" | "false";
+            };
+        } | {
+            /** @constant */
+            list: "members";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                role?: "admin" | "member";
+                /** @enum {string} */
+                status?: "active" | "disabled";
+                group?: components["schemas"]["Id"];
+                /** @enum {string} */
+                sort?: "name" | "role" | "last_sign_in";
+            };
+        };
         ApiFailure: {
             error: {
                 /** @enum {string} */
@@ -1987,6 +2233,118 @@ export interface components {
             /** @description Active ones by name, then disabled ones */
             members: components["schemas"]["Member"][];
         };
+        Notification: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "finding_published" | "pinned_topic" | "mentioned" | "ticket_resolved" | "conclusion_admitted" | "conclusion_failed" | "intake_failed" | "role_changed";
+            at: components["schemas"]["Timestamp"];
+            /** @description Who caused it. Null if it was the server */
+            actor: components["schemas"]["ActorRef"] | null;
+            /** @description The words that it is about: a comment, a conclusion or a failure. Null if the label says it all */
+            excerpt: components["schemas"]["Text"] | null;
+            target: components["schemas"]["NotificationTarget"];
+            /** @description Of this notification. The read state of a Ticket is another one */
+            isRead: boolean;
+        };
+        NotificationTarget: {
+            /** @constant */
+            type: "ticket";
+            ticketId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "belief";
+            belief: components["schemas"]["BeliefRef"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "source";
+            sourceId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "document";
+            document: components["schemas"]["Text"];
+            version: number | null;
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "pull_request";
+            repository: components["schemas"]["Text"];
+            number: number;
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "topic";
+            topicId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "member";
+            memberId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        };
+        NotificationCounts: {
+            unread: number;
+            /** @description The unread ones */
+            byKind: {
+                finding_published: number;
+                pinned_topic: number;
+                mentioned: number;
+                ticket_resolved: number;
+                conclusion_admitted: number;
+                conclusion_failed: number;
+                intake_failed: number;
+                role_changed: number;
+            };
+        };
+        NotificationPreferences: {
+            /** @description Whether something of this kind makes a notification from now on. Those that are there stay. All of them do at first */
+            inApp: {
+                finding_published: boolean;
+                pinned_topic: boolean;
+                mentioned: boolean;
+                ticket_resolved: boolean;
+                conclusion_admitted: boolean;
+                conclusion_failed: boolean;
+                intake_failed: boolean;
+                role_changed: boolean;
+            };
+        };
+        Preferences: {
+            /** @description A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers */
+            language: components["schemas"]["Text"] | null;
+            /** @description An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser */
+            timeZone: components["schemas"]["Text"] | null;
+        };
+        SavedFilter: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            query: components["schemas"]["SavedQuery"];
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
         IntakeCapabilities: {
             github: {
                 branch: components["schemas"]["Text"];
@@ -2320,6 +2678,24 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
+        /** @description The operation is planned. A live server checks the request like any other and then says that the feature is pending */
+        Error_not_implemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_implemented",
+                 *         "message": "Feature pending",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -2333,6 +2709,7 @@ export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
+export type SavedQuery = components['schemas']['SavedQuery'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type Directory = components['schemas']['Directory'];
 export type Member = components['schemas']['Member'];
@@ -2393,6 +2770,12 @@ export type SettingsChange = components['schemas']['SettingsChange'];
 export type WorkspaceView = components['schemas']['WorkspaceView'];
 export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
+export type Notification = components['schemas']['Notification'];
+export type NotificationTarget = components['schemas']['NotificationTarget'];
+export type NotificationCounts = components['schemas']['NotificationCounts'];
+export type NotificationPreferences = components['schemas']['NotificationPreferences'];
+export type Preferences = components['schemas']['Preferences'];
+export type SavedFilter = components['schemas']['SavedFilter'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
@@ -2411,6 +2794,7 @@ export type ResponseErrorUnauthenticated = components['responses']['Error_unauth
 export type ResponseErrorNotFound = components['responses']['Error_not_found'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
 export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
+export type ResponseErrorNotImplemented = components['responses']['Error_not_implemented'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -6892,6 +7276,693 @@ export interface operations {
             404: components["responses"]["Error_not_found"];
             422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unread?: "true" | "false";
+                kind?: "finding_published" | "pinned_topic" | "mentioned" | "ticket_resolved" | "conclusion_admitted" | "conclusion_failed" | "intake_failed" | "role_changed";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "notification-7",
+                     *           "kind": "intake_failed",
+                     *           "at": "2026-12-20T09:33:00.000Z",
+                     *           "actor": null,
+                     *           "excerpt": "The diff is larger than GitHub returns",
+                     *           "target": {
+                     *             "type": "pull_request",
+                     *             "repository": "acme/billing",
+                     *             "number": 7,
+                     *             "label": "Import the old invoices",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false
+                     *         },
+                     *         {
+                     *           "id": "notification-6",
+                     *           "kind": "mentioned",
+                     *           "at": "2026-12-20T09:28:00.000Z",
+                     *           "actor": {
+                     *             "kind": "human",
+                     *             "id": "robin"
+                     *           },
+                     *           "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                     *           "target": {
+                     *             "type": "ticket",
+                     *             "ticketId": "ticket-1",
+                     *             "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false
+                     *         },
+                     *         {
+                     *           "kind": "finding_published",
+                     *           "at": "2026-12-20T09:26:00.000Z",
+                     *           "actor": {
+                     *             "kind": "skeptic",
+                     *             "id": "skeptic"
+                     *           },
+                     *           "excerpt": null,
+                     *           "target": {
+                     *             "type": "ticket",
+                     *             "ticketId": "ticket-1",
+                     *             "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false,
+                     *           "id": "notification-4"
+                     *         },
+                     *         {
+                     *           "id": "notification-3",
+                     *           "kind": "pinned_topic",
+                     *           "at": "2026-12-20T09:26:00.000Z",
+                     *           "actor": {
+                     *             "kind": "skeptic",
+                     *             "id": "skeptic"
+                     *           },
+                     *           "excerpt": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *           "target": {
+                     *             "type": "topic",
+                     *             "topicId": "topic-upload-limits",
+                     *             "label": "Upload limits",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": true
+                     *         },
+                     *         {
+                     *           "id": "notification-2",
+                     *           "kind": "conclusion_admitted",
+                     *           "at": "2026-12-20T09:09:00.000Z",
+                     *           "actor": null,
+                     *           "excerpt": "The mobile gateway has to accept 50 MB, like every other client.",
+                     *           "target": {
+                     *             "type": "belief",
+                     *             "belief": {
+                     *               "belief_id": "belief-answer-ticket-3",
+                     *               "revision": 1
+                     *             },
+                     *             "label": "Mobile gateway",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": true
+                     *         }
+                     *       ],
+                     *       "total": 5,
+                     *       "limit": 50,
+                     *       "offset": 0,
+                     *       "asOf": "2026-12-20T09:35:00.000Z"
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["Notification"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read */
+                        asOf: components["schemas"]["Timestamp"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    countUnreadNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "unread": 3,
+                     *       "byKind": {
+                     *         "finding_published": 1,
+                     *         "pinned_topic": 0,
+                     *         "mentioned": 1,
+                     *         "ticket_resolved": 0,
+                     *         "conclusion_admitted": 0,
+                     *         "conclusion_failed": 0,
+                     *         "intake_failed": 1,
+                     *         "role_changed": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationCounts"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "read": true
+                 *     }
+                 */
+                "application/json": {
+                    read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "notification-6",
+                     *       "kind": "mentioned",
+                     *       "at": "2026-12-20T09:28:00.000Z",
+                     *       "actor": {
+                     *         "kind": "human",
+                     *         "id": "robin"
+                     *       },
+                     *       "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                     *       "target": {
+                     *         "type": "ticket",
+                     *         "ticketId": "ticket-1",
+                     *         "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *         "canOpen": true
+                     *       },
+                     *       "isRead": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "before": "2026-12-20T09:35:00.000Z"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description `asOf` of the list that the member saw, so that nothing is marked that came later. `invalid_input` if it is in the future */
+                    before: components["schemas"]["Timestamp"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "marked": 3,
+                     *       "counts": {
+                     *         "unread": 0,
+                     *         "byKind": {
+                     *           "finding_published": 0,
+                     *           "pinned_topic": 0,
+                     *           "mentioned": 0,
+                     *           "ticket_resolved": 0,
+                     *           "conclusion_admitted": 0,
+                     *           "conclusion_failed": 0,
+                     *           "intake_failed": 0,
+                     *           "role_changed": 0
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description How many this request changed */
+                        marked: number;
+                        /** @description What is still unread */
+                        counts: components["schemas"]["NotificationCounts"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inApp": {
+                     *         "finding_published": true,
+                     *         "pinned_topic": true,
+                     *         "mentioned": true,
+                     *         "ticket_resolved": true,
+                     *         "conclusion_admitted": true,
+                     *         "conclusion_failed": true,
+                     *         "intake_failed": true,
+                     *         "role_changed": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "inApp": {
+                 *         "pinned_topic": false
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    inApp: {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inApp": {
+                     *         "finding_published": true,
+                     *         "pinned_topic": false,
+                     *         "mentioned": true,
+                     *         "ticket_resolved": true,
+                     *         "conclusion_admitted": true,
+                     *         "conclusion_failed": true,
+                     *         "intake_failed": true,
+                     *         "role_changed": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "language": null,
+                     *       "timeZone": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "timeZone": "Europe/Berlin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers */
+                    language?: components["schemas"]["Text"] | null;
+                    /** @description An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser */
+                    timeZone?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "language": null,
+                     *       "timeZone": "Europe/Berlin"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSavedFilters: {
+        parameters: {
+            query?: {
+                list?: "findings" | "beliefs" | "judgments" | "activity" | "topics" | "members";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "filters": [
+                     *         {
+                     *           "id": "filter-1",
+                     *           "name": "Open uploads",
+                     *           "query": {
+                     *             "list": "findings",
+                     *             "filters": {
+                     *               "topic": "topic-upload-limits",
+                     *               "status": "open",
+                     *               "unread": "true"
+                     *             }
+                     *           },
+                     *           "createdAt": "2026-12-20T09:20:00.000Z",
+                     *           "updatedAt": "2026-12-20T09:20:00.000Z"
+                     *         },
+                     *         {
+                     *           "id": "filter-2",
+                     *           "name": "What we agreed on",
+                     *           "query": {
+                     *             "list": "beliefs",
+                     *             "filters": {
+                     *               "state": "active",
+                     *               "kind": "asserted"
+                     *             }
+                     *           },
+                     *           "createdAt": "2026-12-20T09:21:00.000Z",
+                     *           "updatedAt": "2026-12-20T09:21:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        filters: components["schemas"]["SavedFilter"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Open uploads",
+                 *       "query": {
+                 *         "list": "findings",
+                 *         "filters": {
+                 *           "topic": "topic-upload-limits",
+                 *           "status": "open",
+                 *           "unread": "true"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise */
+                    name: components["schemas"]["Text"];
+                    query: components["schemas"]["SavedQuery"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "filter-1",
+                     *       "name": "Open uploads",
+                     *       "query": {
+                     *         "list": "findings",
+                     *         "filters": {
+                     *           "topic": "topic-upload-limits",
+                     *           "status": "open",
+                     *           "unread": "true"
+                     *         }
+                     *       },
+                     *       "createdAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedAt": "2026-12-20T09:20:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedFilter"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filterId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "filter-1"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filterId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Unread uploads"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise */
+                    name?: components["schemas"]["Text"];
+                    query?: components["schemas"]["SavedQuery"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "filter-1",
+                     *       "name": "Unread uploads",
+                     *       "query": {
+                     *         "list": "findings",
+                     *         "filters": {
+                     *           "topic": "topic-upload-limits",
+                     *           "status": "open",
+                     *           "unread": "true"
+                     *         }
+                     *       },
+                     *       "createdAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedAt": "2026-12-20T09:23:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedFilter"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

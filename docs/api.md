@@ -3697,7 +3697,460 @@ Response:
 
 ## Notifications
 
+### GET /api/me/notifications
 
+The own notifications, the last first. Reading the list marks nothing. Operation `listNotifications`. Errors: `not_implemented`.
+
+Query: `unread` (true, false), `kind` (finding_published, pinned_topic, mentioned, ticket_resolved, conclusion_admitted, conclusion_failed, intake_failed, role_changed), `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "notification-7",
+      "kind": "intake_failed",
+      "at": "2026-12-20T09:33:00.000Z",
+      "actor": null,
+      "excerpt": "The diff is larger than GitHub returns",
+      "target": {
+        "type": "pull_request",
+        "repository": "acme/billing",
+        "number": 7,
+        "label": "Import the old invoices",
+        "canOpen": true
+      },
+      "isRead": false
+    },
+    {
+      "id": "notification-6",
+      "kind": "mentioned",
+      "at": "2026-12-20T09:28:00.000Z",
+      "actor": {
+        "kind": "human",
+        "id": "robin"
+      },
+      "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+      "target": {
+        "type": "ticket",
+        "ticketId": "ticket-1",
+        "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+        "canOpen": true
+      },
+      "isRead": false
+    },
+    {
+      "kind": "finding_published",
+      "at": "2026-12-20T09:26:00.000Z",
+      "actor": {
+        "kind": "skeptic",
+        "id": "skeptic"
+      },
+      "excerpt": null,
+      "target": {
+        "type": "ticket",
+        "ticketId": "ticket-1",
+        "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+        "canOpen": true
+      },
+      "isRead": false,
+      "id": "notification-4"
+    },
+    {
+      "id": "notification-3",
+      "kind": "pinned_topic",
+      "at": "2026-12-20T09:26:00.000Z",
+      "actor": {
+        "kind": "skeptic",
+        "id": "skeptic"
+      },
+      "excerpt": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+      "target": {
+        "type": "topic",
+        "topicId": "topic-upload-limits",
+        "label": "Upload limits",
+        "canOpen": true
+      },
+      "isRead": true
+    },
+    {
+      "id": "notification-2",
+      "kind": "conclusion_admitted",
+      "at": "2026-12-20T09:09:00.000Z",
+      "actor": null,
+      "excerpt": "The mobile gateway has to accept 50 MB, like every other client.",
+      "target": {
+        "type": "belief",
+        "belief": {
+          "belief_id": "belief-answer-ticket-3",
+          "revision": 1
+        },
+        "label": "Mobile gateway",
+        "canOpen": true
+      },
+      "isRead": true
+    }
+  ],
+  "total": 5,
+  "limit": 50,
+  "offset": 0,
+  "asOf": "2026-12-20T09:35:00.000Z"
+}
+```
+
+</details>
+
+### GET /api/me/notifications/counts
+
+How many notifications are unread, for a badge. Operation `countUnreadNotifications`. Errors: `not_implemented`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "unread": 3,
+  "byKind": {
+    "finding_published": 1,
+    "pinned_topic": 0,
+    "mentioned": 1,
+    "ticket_resolved": 0,
+    "conclusion_admitted": 0,
+    "conclusion_failed": 0,
+    "intake_failed": 1,
+    "role_changed": 0
+  }
+}
+```
+
+</details>
+
+### PUT /api/me/notifications/:notificationId/read
+
+Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`. Operation `markNotificationRead`. Errors: `forbidden`, `not_found`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "read": true
+}
+```
+
+Response:
+
+```json
+{
+  "id": "notification-6",
+  "kind": "mentioned",
+  "at": "2026-12-20T09:28:00.000Z",
+  "actor": {
+    "kind": "human",
+    "id": "robin"
+  },
+  "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+  "target": {
+    "type": "ticket",
+    "ticketId": "ticket-1",
+    "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+    "canOpen": true
+  },
+  "isRead": true
+}
+```
+
+</details>
+
+### PUT /api/me/notifications/read
+
+Marks everything as read that was made before a moment. Again, it changes nothing. Operation `markAllNotificationsRead`. Errors: `forbidden`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "before": "2026-12-20T09:35:00.000Z"
+}
+```
+
+Response:
+
+```json
+{
+  "marked": 3,
+  "counts": {
+    "unread": 0,
+    "byKind": {
+      "finding_published": 0,
+      "pinned_topic": 0,
+      "mentioned": 0,
+      "ticket_resolved": 0,
+      "conclusion_admitted": 0,
+      "conclusion_failed": 0,
+      "intake_failed": 0,
+      "role_changed": 0
+    }
+  }
+}
+```
+
+</details>
+
+### GET /api/me/notification-preferences
+
+Which kinds make a notification for the member. Operation `getNotificationPreferences`. Errors: `not_implemented`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "inApp": {
+    "finding_published": true,
+    "pinned_topic": true,
+    "mentioned": true,
+    "ticket_resolved": true,
+    "conclusion_admitted": true,
+    "conclusion_failed": true,
+    "intake_failed": true,
+    "role_changed": true
+  }
+}
+```
+
+</details>
+
+### PATCH /api/me/notification-preferences
+
+Turns kinds on or off for the member. What is left out stays. Operation `updateNotificationPreferences`. Errors: `forbidden`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "inApp": {
+    "pinned_topic": false
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "inApp": {
+    "finding_published": true,
+    "pinned_topic": false,
+    "mentioned": true,
+    "ticket_resolved": true,
+    "conclusion_admitted": true,
+    "conclusion_failed": true,
+    "intake_failed": true,
+    "role_changed": true
+  }
+}
+```
+
+</details>
+
+### GET /api/me/preferences
+
+Language and time zone of the member. Null follows the browser, also when that changes. Operation `getPreferences`. Errors: `not_implemented`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "language": null,
+  "timeZone": null
+}
+```
+
+</details>
+
+### PATCH /api/me/preferences
+
+Changes the own language or time zone. Null goes back to the browser, and what is left out stays. Operation `updatePreferences`. Errors: `forbidden`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "timeZone": "Europe/Berlin"
+}
+```
+
+Response:
+
+```json
+{
+  "language": null,
+  "timeZone": "Europe/Berlin"
+}
+```
+
+</details>
+
+### GET /api/me/filters
+
+The own saved filters by name, for one list or for all. Operation `listSavedFilters`. Errors: `not_implemented`.
+
+Query: `list` (findings, beliefs, judgments, activity, topics, members).
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "filters": [
+    {
+      "id": "filter-1",
+      "name": "Open uploads",
+      "query": {
+        "list": "findings",
+        "filters": {
+          "topic": "topic-upload-limits",
+          "status": "open",
+          "unread": "true"
+        }
+      },
+      "createdAt": "2026-12-20T09:20:00.000Z",
+      "updatedAt": "2026-12-20T09:20:00.000Z"
+    },
+    {
+      "id": "filter-2",
+      "name": "What we agreed on",
+      "query": {
+        "list": "beliefs",
+        "filters": {
+          "state": "active",
+          "kind": "asserted"
+        }
+      },
+      "createdAt": "2026-12-20T09:21:00.000Z",
+      "updatedAt": "2026-12-20T09:21:00.000Z"
+    }
+  ]
+}
+```
+
+</details>
+
+### POST /api/me/filters
+
+Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. Operation `createSavedFilter`. Errors: `forbidden`, `conflict`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "name": "Open uploads",
+  "query": {
+    "list": "findings",
+    "filters": {
+      "topic": "topic-upload-limits",
+      "status": "open",
+      "unread": "true"
+    }
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "id": "filter-1",
+  "name": "Open uploads",
+  "query": {
+    "list": "findings",
+    "filters": {
+      "topic": "topic-upload-limits",
+      "status": "open",
+      "unread": "true"
+    }
+  },
+  "createdAt": "2026-12-20T09:20:00.000Z",
+  "updatedAt": "2026-12-20T09:20:00.000Z"
+}
+```
+
+</details>
+
+### PATCH /api/me/filters/:filterId
+
+Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list. Operation `updateSavedFilter`. Errors: `forbidden`, `not_found`, `conflict`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "name": "Unread uploads"
+}
+```
+
+Response:
+
+```json
+{
+  "id": "filter-1",
+  "name": "Unread uploads",
+  "query": {
+    "list": "findings",
+    "filters": {
+      "topic": "topic-upload-limits",
+      "status": "open",
+      "unread": "true"
+    }
+  },
+  "createdAt": "2026-12-20T09:20:00.000Z",
+  "updatedAt": "2026-12-20T09:23:00.000Z"
+}
+```
+
+</details>
+
+### DELETE /api/me/filters/:filterId
+
+Deletes one. `not_found` if it is gone already or belongs to somebody else. Operation `deleteSavedFilter`. Errors: `forbidden`, `not_found`, `not_implemented`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "deleted": "filter-1"
+}
+```
+
+</details>
 
 ## Topics
 

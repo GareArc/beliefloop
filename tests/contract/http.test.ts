@@ -7,7 +7,7 @@ import { exampleApi, principalOf } from "../identity"
 
 const NAMES = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
 const logged: unknown[] = []
-const options = { log: (...entry: unknown[]) => void logged.push(entry), ...exampleApi() }
+const options = { mode: "fixture" as const, log: (...entry: unknown[]) => void logged.push(entry), ...exampleApi() }
 const serve = (handlers: Partial<Handlers<ApiOperations>> = {}) => createApi(API_OPERATIONS, { ...fixtureHandlers, ...handlers }, options)
 
 function requestOf(name: keyof ApiOperations): Request {
@@ -77,6 +77,7 @@ describe("who may call it", () => {
   const as = (role: "admin" | "member" | null, publicOrigin: string | null = PUBLIC) =>
     createApi(API_OPERATIONS, fixtureHandlers, {
       ...simulated,
+      mode: "fixture",
       publicOrigin,
       log: () => undefined,
       async authenticate() {

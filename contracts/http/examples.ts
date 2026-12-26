@@ -11,7 +11,7 @@ import { EXPLORER_EXAMPLES } from "./explorer-examples"
 import { ANALYTICS_EXAMPLES } from "./analytics-examples"
 import { DISCOVERY_EXAMPLES } from "./discovery-examples"
 import { ASSISTANT_EXAMPLES } from "./assistant-examples"
-import { NOTIFICATION_EXAMPLES } from "./notifications-examples"
+import { INBOXES, NOTIFICATION_EXAMPLES } from "./notifications-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
@@ -349,3 +349,4 @@ export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: 
 export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
+export { INBOXES }

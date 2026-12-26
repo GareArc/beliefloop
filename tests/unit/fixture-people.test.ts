@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { API_OPERATIONS, type ApiOperations, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { beliefKey } from "../../contracts"
+import { API_OPERATIONS, type ApiOperations, type NotificationTarget, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { simulatedApi } from "../identity"
@@ -60,4 +61,82 @@ test("a new name of the Workspace, a profile and a role are there for the next r
   expect((await get("getSession", "/api/session", "robin")).permissions).toContain("manage_members")
   await send("PATCH", "/api/members/alex", { isActive: false }, "robin")
   expect((await send("GET", "/api/session")).status).toBe(401)
+})
+
+const pathOf = (target: NotificationTarget): string => {
+  if (target.type === "ticket") return `/api/tickets/${target.ticketId}`
+  if (target.type === "belief") return `/api/beliefs/${encodeURIComponent(beliefKey(target.belief))}`
+  if (target.type === "source") return `/api/sources/${target.sourceId}`
+  if (target.type === "document") return `/api/documents/${target.document}`
+  if (target.type === "topic") return `/api/topics/${target.topicId}`
+  if (target.type === "member") return `/api/members/${target.memberId}`
+  return `/api/integrations/github/repositories/${target.repository}/pull-requests/${target.number}`
+}
+
+test("a notification opens what it names, or says that it cannot", async () => {
+  const { send, get } = open()
+  for (const member of ["alex", "robin"]) {
+    const { items } = await get("listNotifications", "/api/me/notifications", member)
+    for (const { target } of items) {
+      const { status, body } = await send("GET", pathOf(target), undefined, member)
+      expect([target.label, status]).toEqual([target.label, target.canOpen ? 200 : 404])
+      if (target.type === "ticket") expect(target.label).toBe(body.finding.question)
+    }
+  }
+})
+
+test("two members have inboxes of their own, and reading one changes no Ticket and nobody else", async () => {
+  const { clock, send, get } = open()
+  const inboxOf = (member: string) => get("listNotifications", "/api/me/notifications", member)
+  const unreadOf = async (member: string) => (await get("countUnreadNotifications", "/api/me/notifications/counts", member)).unread
+  const [alex, robin] = [await inboxOf("alex"), await inboxOf("robin")]
+  expect(alex.items.filter(({ id }) => robin.items.some(other => other.id === id))).toEqual([])
+  expect([await unreadOf("alex"), await unreadOf("robin")]).toEqual([3, 2])
+  const findings = [await get("listFindings", "/api/findings"), await get("listFindings", "/api/findings", "robin")]
+  const about = alex.items.find(({ target, isRead }) => target.type === "ticket" && !isRead)!
+
+  const mark = (member: string, read = true) => send("PUT", `/api/me/notifications/${about.id}/read`, { read }, member)
+  expect((await mark("robin")).status).toBe(404)
+  for (let times = 0; times < 2; times++) expect(await mark("alex")).toMatchObject({ status: 200, body: { id: about.id, isRead: true } })
+  expect([await unreadOf("alex"), await unreadOf("robin")]).toEqual([2, 2])
+  expect((await get("listNotifications", "/api/me/notifications?unread=true")).total).toBe(2)
+
+  // Only what was made before the list that the member saw.
+  const all = (before: string) => send("PUT", "/api/me/notifications/read", { before })
+  const newest = alex.items.find(({ isRead }) => !isRead)!
+  expect((await all(newest.at)).body).toMatchObject({ marked: 1, counts: { unread: 1, byKind: { [newest.kind]: 1 } } })
+  expect((await all(new Date(clock.now + 1).toISOString())).status).toBe(400)
+  expect((await all(alex.asOf)).body).toMatchObject({ marked: 1, counts: { unread: 0 } })
+  expect((await all(alex.asOf)).body).toMatchObject({ marked: 0, counts: { unread: 0 } })
+  expect(await inboxOf("robin")).toEqual(robin)
+  expect([await get("listFindings", "/api/findings"), await get("listFindings", "/api/findings", "robin")]).toEqual(findings)
+
+  // And the other way round.
+  await send("PUT", "/api/findings/read", { ticketIds: ["ticket-1"], read: true }, "robin")
+  expect(await unreadOf("robin")).toBe(2)
+})
+
+test("preferences and saved filters belong to one member, and a saved filter fits its list", async () => {
+  const { send, get } = open()
+  await send("PATCH", "/api/me/preferences", { timeZone: "Asia/Shanghai" })
+  expect((await send("PATCH", "/api/me/preferences", { language: "zh-CN" })).body).toEqual({ language: "zh-CN", timeZone: "Asia/Shanghai" })
+  expect(await get("getPreferences", "/api/me/preferences", "robin")).toEqual({ language: null, timeZone: null })
+  expect((await send("PATCH", "/api/me/preferences", { language: null })).body).toEqual({ language: null, timeZone: "Asia/Shanghai" })
+  expect((await send("PATCH", "/api/me/notification-preferences", { inApp: { mentioned: false } })).body.inApp).toMatchObject({ mentioned: false, role_changed: true })
+  expect((await get("getNotificationPreferences", "/api/me/notification-preferences", "robin")).inApp.mentioned).toBe(true)
+
+  const filtersOf = (member: string, query = "") => get("listSavedFilters", `/api/me/filters${query}`, member).then(({ filters }) => filters)
+  expect(await filtersOf("robin")).toEqual([])
+  const query = { list: "findings", filters: { status: "open", unread: "true" } }
+  const { status, body: saved } = await send("POST", "/api/me/filters", { name: "Mine", query }, "robin")
+  expect([status, saved.query]).toEqual([200, query])
+  expect((await get("listFindings", `/api/findings?${new URLSearchParams(saved.query.filters)}`, "robin")).total).toBe(2)
+  expect((await send("POST", "/api/me/filters", { name: "mINE", query }, "robin")).status).toBe(409)
+  expect((await send("PATCH", `/api/me/filters/${saved.id}`, { query: { list: "beliefs", filters: {} } }, "robin")).status).toBe(400)
+  expect((await send("PATCH", `/api/me/filters/${saved.id}`, { name: "Yours" }, "robin")).body).toMatchObject({ name: "Yours", query })
+  // Somebody else can neither see, change nor delete it.
+  for (const [method, body] of [["PATCH", { name: "x" }], ["DELETE", {}]] as const) expect((await send(method, `/api/me/filters/${saved.id}`, body)).status).toBe(404)
+  expect((await filtersOf("alex", "?list=beliefs")).map(({ name }) => name)).toEqual(["What we agreed on"])
+  expect((await send("DELETE", `/api/me/filters/${saved.id}`, {}, "robin")).body).toEqual({ deleted: saved.id })
+  expect([await filtersOf("robin"), (await filtersOf("alex")).length]).toEqual([[], 2])
 })

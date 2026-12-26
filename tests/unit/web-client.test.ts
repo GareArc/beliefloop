@@ -14,7 +14,7 @@ const conflict = async () => {
   throw new ApiError(ApiErrorCode.Conflict, "It is resolved")
 }
 const seen: Request[] = []
-const server = createApi(API_OPERATIONS, { ...fixtureHandlers, resolveTicket: conflict }, { log: () => undefined, ...exampleApi() })
+const server = createApi(API_OPERATIONS, { ...fixtureHandlers, resolveTicket: conflict }, { log: () => undefined, mode: "fixture", ...exampleApi() })
 let answer: (request: Request) => Response | Promise<Response> = request => server.fetch(request)
 const fetching = spyOn(globalThis, "fetch")
 
