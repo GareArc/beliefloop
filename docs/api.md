@@ -116,7 +116,7 @@ Response:
 
 ### PATCH /api/me
 
-Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. Operation `updateProfile`. Errors: `forbidden`.
+Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member. Operation `updateProfile`. Errors: `forbidden`, `unsupported`.
 
 <details><summary>Example</summary>
 
@@ -156,7 +156,7 @@ Response:
 
 ### PATCH /api/members/:memberId
 
-Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left. Operation `updateMember`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members. Operation `updateMember`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`, `unsupported`.
 
 <details><summary>Example</summary>
 

@@ -56,7 +56,7 @@
               "default": "/",
               "type": "string",
               "maxLength": 2000,
-              "pattern": "^\\/(?![/\\\\])[^\\s\\\\]*$"
+              "pattern": "^\\/(?![/\\\\])[!-[\\]-~]*$"
             }
           }
         ],
@@ -117,6 +117,13 @@
           {
             "in": "query",
             "name": "error",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "iss",
             "schema": {
               "type": "string"
             }
@@ -338,7 +345,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here",
+        "summary": "Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member",
         "x-access": "member",
         "parameters": [],
         "requestBody": {
@@ -355,7 +362,9 @@
                   "displayName": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "maxLength": 80,
+                        "pattern": "\\S",
                         "$ref": "#/components/schemas/Text"
                       },
                       {
@@ -366,7 +375,9 @@
                   "title": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "maxLength": 80,
+                        "pattern": "\\S",
                         "$ref": "#/components/schemas/Text"
                       },
                       {
@@ -418,6 +429,9 @@
           "403": {
             "$ref": "#/components/responses/Error_forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
@@ -433,7 +447,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left",
+        "summary": "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -509,6 +523,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -10248,6 +10265,23 @@
           }
         }
       },
+      "Error_unsupported": {
+        "description": "This build does not support what was asked",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "unsupported",
+                "message": "This build does not support what was asked",
+                "retryable": false
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiFailure"
+            }
+          }
+        }
+      },
       "Error_not_found": {
         "description": "There is no such record",
         "content": {
@@ -10273,23 +10307,6 @@
               "error": {
                 "code": "conflict",
                 "message": "The state changed meanwhile or does not allow it. Fetch the record again",
-                "retryable": false
-              }
-            },
-            "schema": {
-              "$ref": "#/components/schemas/ApiFailure"
-            }
-          }
-        }
-      },
-      "Error_unsupported": {
-        "description": "This build does not support what was asked",
-        "content": {
-          "application/json": {
-            "example": {
-              "error": {
-                "code": "unsupported",
-                "message": "This build does not support what was asked",
                 "retryable": false
               }
             },

@@ -86,7 +86,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here */
+        /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member */
         patch: operations["updateProfile"];
         trace?: never;
     };
@@ -104,7 +104,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left
+         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
          * @description Only for an Admin.
          */
         patch: operations["updateMember"];
@@ -1549,6 +1549,24 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
+        /** @description This build does not support what was asked */
+        Error_unsupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unsupported",
+                 *         "message": "This build does not support what was asked",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
         /** @description There is no such record */
         Error_not_found: {
             headers: {
@@ -1578,24 +1596,6 @@ export interface components {
                  *       "error": {
                  *         "code": "conflict",
                  *         "message": "The state changed meanwhile or does not allow it. Fetch the record again",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
-        /** @description This build does not support what was asked */
-        Error_unsupported: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "unsupported",
-                 *         "message": "This build does not support what was asked",
                  *         "retryable": false
                  *       }
                  *     }
@@ -1675,9 +1675,9 @@ export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
 export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
 export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
+export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
 export type ResponseErrorNotFound = components['responses']['Error_not_found'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
-export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -1713,6 +1713,7 @@ export interface operations {
                 code?: string;
                 state?: string;
                 error?: string;
+                iss?: string;
             };
             header?: never;
             path?: never;
@@ -1933,6 +1934,7 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -1989,6 +1991,7 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

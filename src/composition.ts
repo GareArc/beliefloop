@@ -30,10 +30,12 @@ import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from ".
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
 import { memberPeople, type People, presetPeople } from "./application/people"
+import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi, notBuilt } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
+import { createGoogleIdentityProvider, type GoogleOptions } from "./infrastructure/google/identity-provider"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
@@ -44,8 +46,10 @@ import { createInteractionStore } from "./infrastructure/postgres/interaction-st
 import { createMemberStore } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createSessionStore } from "./infrastructure/postgres/session-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
+import { createSeal, createSessionTokens } from "./infrastructure/secrets"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
@@ -53,6 +57,7 @@ import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
 import { createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
+import { createSessions } from "./modules/sessions"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -198,7 +203,8 @@ export type CognitiveServices = {
 // - simulated: preset members without a sign-in. Only a script for a fixture, a replay, a demonstration or a test asks
 //   for it. No environment variable can.
 // - unconfigured: every business operation is refused.
-export type IdentityOption = { kind: "google"; config: AuthConfig } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
+// `issuer` replaces Google in a test and is never read from the environment.
+export type IdentityOption = { kind: "google"; config: AuthConfig; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
 
 export type CompositionOptions = {
   log: Log
@@ -484,7 +490,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     // Accounts (#86).
     const members = createMembers({ store: createMemberStore(database), clock, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
     const people = memberPeople({ members, participants: interaction.participants, preset: directory })
-    return { identity: unconfiguredIdentity([]), people, members }
+    return { identity: signInWith(option, members), people, members }
+  }
+
+  // Sign-in with Google (#85).
+  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members): IdentityService {
+    const { clientId, clientSecret, allowedDomain, publicOrigin, sessionSecret } = config
+    return createSignIn({
+      provider: createGoogleIdentityProvider({ clientId, clientSecret, allowedDomain, issuer, redirectUri: publicOrigin + CALLBACK_PATH }),
+      members,
+      sessions: createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock }),
+      seal: createSeal(sessionSecret, "sign-in attempt v1"),
+      clock,
+      log,
+      allowedDomain,
+      publicOrigin,
+    })
   }
 
   // One application service per group of operations.
