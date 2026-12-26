@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
 import type { Timestamp } from "../../../contracts"
 import {
   AccessStatus,
@@ -204,6 +204,12 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         ...pullRequest,
         processing: toProcessing(delivery),
       }))
+    },
+
+    async hastenSync(latest) {
+      const nextSyncAt = latest.toISOString()
+      const isLater = and(repositories.enabled, isNull(repositories.claim), isNull(repositories.pausedUntil), gt(repositories.nextSyncAt, nextSyncAt))
+      await translated(() => db.update(repositories).set({ nextSyncAt }).where(isLater))
     },
 
     claimCollection: ({ now, leaseEnd }) =>
@@ -456,4 +462,5 @@ const toProcessing = ({ state, attempts, operationId, failure, settledAt, claima
   settledAt,
   nextAttemptAt: state === DeliveryState.Pending && claim === null ? claimableAt : null,
   isRunning: claim !== null,
+  ...(claim !== null && { leaseEnd: claimableAt }),
 })

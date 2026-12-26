@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { beliefKey } from "../../contracts"
 import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER, type OperationResult } from "../../contracts/http"
+import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { exampleApi } from "../identity"
@@ -141,6 +142,31 @@ test("the setup is completed once by an Admin, and each member has a welcome of 
   expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
 })
 
+test("a pause shows in the status, the components and the tasks until somebody resumes, and the settings keep what was stored", async () => {
+  const { send, get } = open()
+  expect((await send("POST", "/api/runtime/paid-calls/pause", {}, "robin")).status).toBe(403)
+  const paused = { isPaused: true, changedAt: "2026-12-21T00:00:00.000Z", changedBy: "alex", reason: "The bill" }
+  expect((await send("POST", "/api/runtime/paid-calls/pause", { reason: "The bill" })).body).toEqual(paused)
+  expect((await send("POST", "/api/runtime/paid-calls/pause", { reason: "Again" })).body).toEqual(paused)
+  const seen = async () => ({ status: await get("getStatus", "/api/status", "robin"), runtime: await get("getRuntime", "/api/runtime"), tasks: await get("listTasks", "/api/runtime/tasks") })
+  const during = await seen()
+  expect(during).toMatchObject({ status: { model: { state: "paused" }, investigation: { state: "paused" } }, runtime: { paidCalls: paused }, tasks: { counts: { pending: 2, running: 0 } } })
+  expect(during.runtime.components.filter(({ state }) => state === "paused")).toHaveLength(6)
+  expect(during.tasks.items.filter(({ state }) => state === "pending").map(({ waitsFor }) => waitsFor)).toEqual(["paused", "paused"])
+  expect((await send("POST", "/api/runtime/work", { kind: "maintenance" })).status).toBe(409)
+  expect((await send("POST", "/api/runtime/work", { kind: "collection" })).status).toBe(200)
+  await send("POST", "/api/runtime/paid-calls/resume", {})
+  expect(await seen()).toMatchObject({ status: { model: { state: "idle" } }, runtime: { paidCalls: { isPaused: false } }, tasks: { counts: { pending: 1, running: 1 } } })
+
+  const { values } = await get("getRuntimeSettings", "/api/settings/runtime")
+  const slower = { ...values, collection: { everyMinutes: 60 } }
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values: slower, validateOnly: true })).body).toMatchObject({ version: 0, values: slower })
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values: slower })).body).toMatchObject({ version: 1, updatedBy: "alex" })
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values })).status).toBe(409)
+  expect((await get("getRuntimeSettings", "/api/settings/runtime")).values).toEqual(slower)
+  expect((await send("POST", "/api/settings/runtime/reset", { expectedVersion: 1 })).body).toMatchObject({ version: 2, values })
+})
+
 test("every Ticket has a graph and every Belief its replacements, also after a resolution", async () => {
   const { clock, send, get } = open()
   await send("POST", "/api/tickets/ticket-1/resolution", { conclusion: "The web gateway takes 50 MB." })
@@ -235,4 +261,19 @@ test("a change of the models is visible, a stale one conflicts, and no key comes
   expect((await send("PATCH", PATH, { expectedVersion: after.version, validateOnly: true, generation: "nothing" })).status).toBe(400)
   expect(await get("getModelSettings", PATH)).toEqual(after)
   expect((await send("GET", PATH, undefined, "robin")).status).toBe(403)
+})
+
+test("the overview of the settings names the version of every area as it is now", async () => {
+  const { send, get } = open()
+  const overview = async () => Object.fromEntries((await get("listSettings", "/api/settings")).areas.map(({ area, version, updatedBy, secrets }) => [area, { version, updatedBy, secrets }]))
+  const before = await overview()
+  expect(before).toEqual(Object.fromEntries(EXAMPLES.listSettings.response.areas.map(({ area, version, updatedBy, secrets }) => [area, { version, updatedBy, secrets }])))
+  const runtime = await get("getRuntimeSettings", "/api/settings/runtime")
+  await send("PUT", "/api/settings/runtime", { expectedVersion: runtime.version, values: runtime.values })
+  await send("PATCH", "/api/settings/github", { expectedVersion: before.github!.version, token: { action: "clear" } })
+  await send("PATCH", "/api/workspace", { expectedVersion: before.workspace!.version, name: "Harbor" })
+  const after = await overview()
+  const raised = (area: string) => ({ version: before[area]!.version + 1, updatedBy: "alex" })
+  expect(after).toMatchObject({ runtime: raised("runtime"), github: { ...raised("github"), secrets: { token: { isSet: false } } }, workspace: raised("workspace") })
+  expect([after.models, after.sign_in]).toEqual([before.models, before.sign_in])
 })

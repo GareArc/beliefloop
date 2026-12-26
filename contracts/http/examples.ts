@@ -7,7 +7,7 @@ import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
 import { AUTH_EXAMPLES, SIGN_IN_EXAMPLES, SIGN_IN_NAMED } from "./sign-in-settings-examples"
 import { MODEL_EXAMPLES, MODEL_NAMED_EXAMPLES } from "./models-examples"
-import { RUNTIME_EXAMPLES } from "./runtime-examples"
+import { RUNTIME_EXAMPLES, RUNTIME_NAMED } from "./runtime-examples"
 import { explorerExamples } from "./explorer-examples"
 import { ANALYTICS_EXAMPLES, ANALYTICS_NAMED } from "./analytics-examples"
 import { discoveryExamples } from "./discovery-examples"
@@ -374,7 +374,8 @@ export const EXAMPLES: Examples = {
 export const EXCHANGE_EXAMPLES = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...MODEL_NAMED_EXAMPLES }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
 export { INBOXES }
+export { countTasks, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"

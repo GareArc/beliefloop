@@ -15,7 +15,7 @@ import {
 import { isCollected } from "./pull-request"
 
 export type CollectionPolicy = {
-  // Between two scheduled collections of one repository.
+  // Between two scheduled collections of one repository. It can change, so read it where it is needed.
   syncEveryMs: number
   // How far each sync reads back behind the last one. What it sees again is known by its number and stays as it is.
   overlapMs: number
@@ -44,7 +44,7 @@ class ClaimLost extends Error {}
 // Reads the listing of every repository that is due: first what was updated since the last sync, then the backfill that
 // a person asked for. It records which pull requests to ingest and reads no diff.
 export function createCollector({ store, github, clock, log, policy, stop }: CollectorPorts) {
-  const { syncEveryMs, overlapMs, retryDelayMs, leaseMs } = policy
+  const { overlapMs, retryDelayMs, leaseMs } = policy
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
   async function collect(claimed: ClaimedCollection): Promise<void> {
@@ -95,22 +95,24 @@ export function createCollector({ store, github, clock, log, policy, stop }: Col
     const failure = error.toFailure()
     if (error instanceof RateLimited) return { ...ended, nextSyncAt: error.resumeAt, pausedUntil: error.resumeAt, failure }
     if (error instanceof AccessRefused) {
-      const next = later(syncEveryMs)
+      const next = later(policy.syncEveryMs)
       return { ...ended, nextSyncAt: next, pausedUntil: next, access: error.status, failure }
     }
-    return { ...ended, nextSyncAt: later(failure.retryable ? retryDelayMs : syncEveryMs), pausedUntil: null, failure }
+    return { ...ended, nextSyncAt: later(failure.retryable ? retryDelayMs : policy.syncEveryMs), pausedUntil: null, failure }
   }
 
   return {
     // Collects one repository after another until none is due.
     async collectDue(): Promise<void> {
+      // A shorter interval than before applies to the present wait too.
+      await store.hastenSync(later(policy.syncEveryMs))
       while (!stop.aborted) {
         const claimed = await store.claimCollection({ now: clock.now(), leaseEnd: later(leaseMs) })
         if (!claimed) return
         let end: CollectionEnd
         try {
           await collect(claimed)
-          const nextSyncAt = later(syncEveryMs)
+          const nextSyncAt = later(policy.syncEveryMs)
           end = { at: clock.now(), completed: true, nextSyncAt, access: AccessStatus.Authorized, pausedUntil: null, failure: null }
         } catch (error) {
           if (error instanceof ClaimLost) continue

@@ -27,7 +27,7 @@ export function startVendor() {
 }
 
 // With `gitHubUrl` the real reader asks that address instead of a FakeGitHub.
-type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string; settingsKey?: string | null } & Pick<CompositionOptions, "backgroundWork" | "workspaceConfig" | "gitHubUrl"> &
+type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string; settingsKey?: string | null } & Pick<CompositionOptions, "backgroundWork" | "isReduced" | "workspaceConfig" | "gitHubUrl"> &
   Partial<Pick<CompositionOptions, "log">>
 
 // One process as `serve` composes it, but with nothing running in the background, so a test decides when something is

@@ -126,7 +126,8 @@ export function createHybridProjection(ports: HybridPorts) {
       const { vectors } = await served.encoder.embed([text], scope)
       return { vector: vectors[0]!, notes: [] }
     } catch (error) {
-      if (!(error instanceof OperationError) || error.code === OperationErrorCode.Cancelled) throw error
+      // A pause has to reach whoever pays for the run, or it would go on with half of its search.
+      if (!(error instanceof OperationError) || error.code === OperationErrorCode.Cancelled || error.code === OperationErrorCode.Paused) throw error
       return { vector: null, notes: [`No cosine channel: the query could not be embedded (${error.code}).`] }
     }
   }

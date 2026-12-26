@@ -1986,12 +1986,12 @@
                     },
                     {
                       "id": "runtime",
-                      "supported": "none",
+                      "supported": "all",
                       "plannedOperations": [],
-                      "permitted": "none",
+                      "permitted": "all",
                       "configured": true,
-                      "state": null,
-                      "reason": null,
+                      "state": "idle",
+                      "reason": "ready",
                       "action": null
                     },
                     {
@@ -9049,6 +9049,2096 @@
           },
           "403": {
             "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime": {
+      "get": {
+        "operationId": "getRuntime",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Every component of the server with its state, its counts and its last failure, and whether paid model calls are paused. It reads records only and calls no model and no other service",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOverview"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "pollSeconds": 15,
+                      "startedAt": "2026-12-20T09:00:00.000Z",
+                      "backgroundWork": "full",
+                      "paidCalls": {
+                        "isPaused": false,
+                        "changedAt": null,
+                        "changedBy": null,
+                        "reason": null
+                      },
+                      "components": [
+                        {
+                          "kind": "api",
+                          "state": "running",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "serving"
+                        },
+                        {
+                          "kind": "database",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "memory_projection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:16:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "collection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T09:17:00.000Z",
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "documents",
+                          "state": "degraded",
+                          "action": {
+                            "code": "retry_documents",
+                            "by": "admin",
+                            "operation": "retryDocumentVersion"
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 1
+                          },
+                          "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+                          "lastFailure": {
+                            "at": "2026-12-20T09:13:00.000Z",
+                            "code": "malformed_output"
+                          },
+                          "nextRunAt": null,
+                          "reason": "some_failed"
+                        },
+                        {
+                          "kind": "pull_requests",
+                          "state": "waiting",
+                          "action": {
+                            "code": "wait",
+                            "by": "nobody",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 1,
+                            "running": 0,
+                            "failed": 1
+                          },
+                          "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+                          "lastFailure": {
+                            "at": "2026-12-20T09:11:00.000Z",
+                            "code": "unsupported_capability"
+                          },
+                          "nextRunAt": "2026-12-20T09:18:00.000Z",
+                          "reason": "retry_scheduled"
+                        },
+                        {
+                          "kind": "conclusions",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_added"
+                        },
+                        {
+                          "kind": "investigation",
+                          "state": "running",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 1,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:14:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "working"
+                        },
+                        {
+                          "kind": "review",
+                          "state": "unknown",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "withheld"
+                        },
+                        {
+                          "kind": "maintenance",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T12:00:00.000Z",
+                          "reason": "nothing_left"
+                        }
+                      ]
+                    }
+                  },
+                  "idle": {
+                    "summary": "Nothing is left to do",
+                    "value": {
+                      "pollSeconds": 15,
+                      "startedAt": "2026-12-20T09:00:00.000Z",
+                      "backgroundWork": "full",
+                      "paidCalls": {
+                        "isPaused": false,
+                        "changedAt": null,
+                        "changedBy": null,
+                        "reason": null
+                      },
+                      "components": [
+                        {
+                          "kind": "api",
+                          "state": "running",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "serving"
+                        },
+                        {
+                          "kind": "database",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "memory_projection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:16:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "collection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T09:17:00.000Z",
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "documents",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "pull_requests",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "conclusions",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_added"
+                        },
+                        {
+                          "kind": "investigation",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:14:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "review",
+                          "state": "unknown",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "withheld"
+                        },
+                        {
+                          "kind": "maintenance",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T12:00:00.000Z",
+                          "reason": "nothing_left"
+                        }
+                      ]
+                    }
+                  },
+                  "paused": {
+                    "summary": "An Admin paused paid calls. Collection goes on",
+                    "value": {
+                      "pollSeconds": 15,
+                      "startedAt": "2026-12-20T09:00:00.000Z",
+                      "backgroundWork": "full",
+                      "paidCalls": {
+                        "isPaused": true,
+                        "changedAt": "2026-12-20T09:15:00.000Z",
+                        "changedBy": "alex",
+                        "reason": "The bill of this month is higher than planned"
+                      },
+                      "components": [
+                        {
+                          "kind": "api",
+                          "state": "running",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "serving"
+                        },
+                        {
+                          "kind": "database",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "memory_projection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:16:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "collection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T09:17:00.000Z",
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "documents",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 1
+                          },
+                          "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+                          "lastFailure": {
+                            "at": "2026-12-20T09:13:00.000Z",
+                            "code": "malformed_output"
+                          },
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        },
+                        {
+                          "kind": "pull_requests",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": {
+                            "pending": 1,
+                            "running": 0,
+                            "failed": 1
+                          },
+                          "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+                          "lastFailure": {
+                            "at": "2026-12-20T09:11:00.000Z",
+                            "code": "unsupported_capability"
+                          },
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        },
+                        {
+                          "kind": "conclusions",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        },
+                        {
+                          "kind": "investigation",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": {
+                            "pending": 1,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:14:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        },
+                        {
+                          "kind": "review",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        },
+                        {
+                          "kind": "maintenance",
+                          "state": "paused",
+                          "action": {
+                            "code": "resume_paid_calls",
+                            "by": "admin",
+                            "operation": "resumePaidCalls"
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "paused"
+                        }
+                      ]
+                    }
+                  },
+                  "unconfigured": {
+                    "summary": "The key of the model is missing",
+                    "value": {
+                      "pollSeconds": 15,
+                      "startedAt": "2026-12-20T09:00:00.000Z",
+                      "backgroundWork": "full",
+                      "paidCalls": {
+                        "isPaused": false,
+                        "changedAt": null,
+                        "changedBy": null,
+                        "reason": null
+                      },
+                      "components": [
+                        {
+                          "kind": "api",
+                          "state": "running",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "serving"
+                        },
+                        {
+                          "kind": "database",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "memory_projection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:16:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "collection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T09:17:00.000Z",
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "documents",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        },
+                        {
+                          "kind": "pull_requests",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        },
+                        {
+                          "kind": "conclusions",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        },
+                        {
+                          "kind": "investigation",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:14:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        },
+                        {
+                          "kind": "review",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        },
+                        {
+                          "kind": "maintenance",
+                          "state": "unconfigured",
+                          "action": {
+                            "code": "set_model_key",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "model_key_missing"
+                        }
+                      ]
+                    }
+                  },
+                  "failed": {
+                    "summary": "The last investigation failed, and the search index is out of reach",
+                    "value": {
+                      "pollSeconds": 15,
+                      "startedAt": "2026-12-20T09:00:00.000Z",
+                      "backgroundWork": "full",
+                      "paidCalls": {
+                        "isPaused": false,
+                        "changedAt": null,
+                        "changedBy": null,
+                        "reason": null
+                      },
+                      "components": [
+                        {
+                          "kind": "api",
+                          "state": "running",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "serving"
+                        },
+                        {
+                          "kind": "database",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "ready"
+                        },
+                        {
+                          "kind": "memory_projection",
+                          "state": "failed",
+                          "action": {
+                            "code": "restore_memory_database",
+                            "by": "operator",
+                            "operation": null
+                          },
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:09:00.000Z",
+                          "lastFailure": {
+                            "at": "2026-12-20T09:16:00.000Z",
+                            "code": "unavailable"
+                          },
+                          "nextRunAt": null,
+                          "reason": "unreachable"
+                        },
+                        {
+                          "kind": "collection",
+                          "state": "idle",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T09:17:00.000Z",
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "documents",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "pull_requests",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_left"
+                        },
+                        {
+                          "kind": "conclusions",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "nothing_added"
+                        },
+                        {
+                          "kind": "investigation",
+                          "state": "failed",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 1
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": {
+                            "at": "2026-12-20T09:14:00.000Z",
+                            "code": "budget_exhausted"
+                          },
+                          "nextRunAt": null,
+                          "reason": "last_task_failed"
+                        },
+                        {
+                          "kind": "review",
+                          "state": "unknown",
+                          "action": null,
+                          "counts": null,
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": null,
+                          "reason": "withheld"
+                        },
+                        {
+                          "kind": "maintenance",
+                          "state": "idle",
+                          "action": null,
+                          "counts": {
+                            "pending": 0,
+                            "running": 0,
+                            "failed": 0
+                          },
+                          "lastSuccessAt": null,
+                          "lastFailure": null,
+                          "nextRunAt": "2026-12-20T12:00:00.000Z",
+                          "reason": "nothing_left"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "What waits, runs, failed or was done, over all kinds of work, the last created first. Private reviews are left out and not counted. Tasks of archived repositories are left out too",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "document",
+                "pull_request",
+                "conclusion",
+                "investigation",
+                "maintenance"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RuntimeTask"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "pending",
+                        "running",
+                        "succeeded",
+                        "failed"
+                      ],
+                      "description": "Of the asked kind, or of all kinds, whatever `state` says",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "running": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "succeeded": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset",
+                    "counts"
+                  ],
+                  "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "items": [
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": null,
+                          "retry": null,
+                          "document": null,
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [
+                            {
+                              "belief_id": "belief-mobile",
+                              "revision": 1
+                            }
+                          ],
+                          "id": "challenge-3-1",
+                          "kind": "investigation",
+                          "state": "running",
+                          "title": "The mobile gateway accepts request bodies of up to 50 MB.",
+                          "createdAt": "2026-12-20T09:13:00.000Z",
+                          "finishedAt": null,
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": {
+                            "code": "malformed_output",
+                            "message": "The model gave no answer that could be used",
+                            "retryable": false
+                          },
+                          "retry": {
+                            "operation": "retryDocumentVersion",
+                            "params": {
+                              "document": "faq.txt",
+                              "version": 1
+                            }
+                          },
+                          "document": {
+                            "name": "faq.txt",
+                            "version": 1
+                          },
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "document/faq.txt/1",
+                          "kind": "document",
+                          "state": "failed",
+                          "title": "faq.txt, version 1",
+                          "createdAt": "2026-12-20T09:12:00.000Z",
+                          "finishedAt": "2026-12-20T09:13:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": null,
+                          "retry": null,
+                          "document": null,
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [
+                            {
+                              "belief_id": "belief-gateway",
+                              "revision": 1
+                            }
+                          ],
+                          "id": "challenge-2-1",
+                          "kind": "investigation",
+                          "state": "succeeded",
+                          "title": "The web gateway refuses request bodies above 20 MB.",
+                          "createdAt": "2026-12-20T09:12:00.000Z",
+                          "finishedAt": "2026-12-20T09:14:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": "retry_scheduled",
+                          "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+                          "failure": {
+                            "code": "unavailable",
+                            "message": "The model provider is not reachable",
+                            "retryable": true
+                          },
+                          "retry": {
+                            "operation": "retryPullRequest",
+                            "params": {
+                              "owner": "acme",
+                              "name": "mobile",
+                              "number": 29
+                            }
+                          },
+                          "document": null,
+                          "pullRequest": {
+                            "repository": "acme/mobile",
+                            "number": 29
+                          },
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "pull-request/acme/mobile/29",
+                          "kind": "pull_request",
+                          "state": "pending",
+                          "title": "Raise the upload limit",
+                          "createdAt": "2026-12-20T09:08:00.000Z",
+                          "finishedAt": null,
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": {
+                            "code": "unsupported_capability",
+                            "message": "The pull request is too large to be read",
+                            "retryable": false
+                          },
+                          "retry": {
+                            "operation": "retryPullRequest",
+                            "params": {
+                              "owner": "acme",
+                              "name": "billing",
+                              "number": 7
+                            }
+                          },
+                          "document": null,
+                          "pullRequest": {
+                            "repository": "acme/billing",
+                            "number": 7
+                          },
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "pull-request/acme/billing/7",
+                          "kind": "pull_request",
+                          "state": "failed",
+                          "title": "Import the old invoices",
+                          "createdAt": "2026-12-20T09:08:00.000Z",
+                          "finishedAt": "2026-12-20T09:11:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": null,
+                          "retry": null,
+                          "document": {
+                            "name": "upload-rules.md",
+                            "version": 1
+                          },
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "document/upload-rules.md/1",
+                          "kind": "document",
+                          "state": "succeeded",
+                          "title": "upload-rules.md, version 1",
+                          "createdAt": "2026-12-20T09:00:00.000Z",
+                          "finishedAt": "2026-12-20T09:01:00.000Z",
+                          "attempts": 1
+                        }
+                      ],
+                      "total": 6,
+                      "limit": 50,
+                      "offset": 0,
+                      "counts": {
+                        "pending": 1,
+                        "running": 1,
+                        "succeeded": 2,
+                        "failed": 2
+                      }
+                    }
+                  },
+                  "paused": {
+                    "summary": "Everything that is not done waits for the end of the pause",
+                    "value": {
+                      "items": [
+                        {
+                          "waitsFor": "paused",
+                          "nextAttemptAt": "2026-12-20T09:13:00.000Z",
+                          "failure": null,
+                          "retry": null,
+                          "document": null,
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [
+                            {
+                              "belief_id": "belief-mobile",
+                              "revision": 1
+                            }
+                          ],
+                          "id": "challenge-3-1",
+                          "kind": "investigation",
+                          "state": "pending",
+                          "title": "The mobile gateway accepts request bodies of up to 50 MB.",
+                          "createdAt": "2026-12-20T09:13:00.000Z",
+                          "finishedAt": null,
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": {
+                            "code": "malformed_output",
+                            "message": "The model gave no answer that could be used",
+                            "retryable": false
+                          },
+                          "retry": {
+                            "operation": "retryDocumentVersion",
+                            "params": {
+                              "document": "faq.txt",
+                              "version": 1
+                            }
+                          },
+                          "document": {
+                            "name": "faq.txt",
+                            "version": 1
+                          },
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "document/faq.txt/1",
+                          "kind": "document",
+                          "state": "failed",
+                          "title": "faq.txt, version 1",
+                          "createdAt": "2026-12-20T09:12:00.000Z",
+                          "finishedAt": "2026-12-20T09:13:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": null,
+                          "retry": null,
+                          "document": null,
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [
+                            {
+                              "belief_id": "belief-gateway",
+                              "revision": 1
+                            }
+                          ],
+                          "id": "challenge-2-1",
+                          "kind": "investigation",
+                          "state": "succeeded",
+                          "title": "The web gateway refuses request bodies above 20 MB.",
+                          "createdAt": "2026-12-20T09:12:00.000Z",
+                          "finishedAt": "2026-12-20T09:14:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": "paused",
+                          "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+                          "failure": {
+                            "code": "unavailable",
+                            "message": "The model provider is not reachable",
+                            "retryable": true
+                          },
+                          "retry": {
+                            "operation": "retryPullRequest",
+                            "params": {
+                              "owner": "acme",
+                              "name": "mobile",
+                              "number": 29
+                            }
+                          },
+                          "document": null,
+                          "pullRequest": {
+                            "repository": "acme/mobile",
+                            "number": 29
+                          },
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "pull-request/acme/mobile/29",
+                          "kind": "pull_request",
+                          "state": "pending",
+                          "title": "Raise the upload limit",
+                          "createdAt": "2026-12-20T09:08:00.000Z",
+                          "finishedAt": null,
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": {
+                            "code": "unsupported_capability",
+                            "message": "The pull request is too large to be read",
+                            "retryable": false
+                          },
+                          "retry": {
+                            "operation": "retryPullRequest",
+                            "params": {
+                              "owner": "acme",
+                              "name": "billing",
+                              "number": 7
+                            }
+                          },
+                          "document": null,
+                          "pullRequest": {
+                            "repository": "acme/billing",
+                            "number": 7
+                          },
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "pull-request/acme/billing/7",
+                          "kind": "pull_request",
+                          "state": "failed",
+                          "title": "Import the old invoices",
+                          "createdAt": "2026-12-20T09:08:00.000Z",
+                          "finishedAt": "2026-12-20T09:11:00.000Z",
+                          "attempts": 1
+                        },
+                        {
+                          "waitsFor": null,
+                          "nextAttemptAt": null,
+                          "failure": null,
+                          "retry": null,
+                          "document": {
+                            "name": "upload-rules.md",
+                            "version": 1
+                          },
+                          "pullRequest": null,
+                          "ticketId": null,
+                          "beliefs": [],
+                          "id": "document/upload-rules.md/1",
+                          "kind": "document",
+                          "state": "succeeded",
+                          "title": "upload-rules.md, version 1",
+                          "createdAt": "2026-12-20T09:00:00.000Z",
+                          "finishedAt": "2026-12-20T09:01:00.000Z",
+                          "attempts": 1
+                        }
+                      ],
+                      "total": 6,
+                      "limit": 50,
+                      "offset": 0,
+                      "counts": {
+                        "pending": 2,
+                        "running": 0,
+                        "succeeded": 2,
+                        "failed": 2
+                      }
+                    }
+                  },
+                  "noTasks": {
+                    "summary": "Nothing was added yet",
+                    "value": {
+                      "items": [],
+                      "total": 0,
+                      "limit": 50,
+                      "offset": 0,
+                      "counts": {
+                        "pending": 0,
+                        "running": 0,
+                        "succeeded": 0,
+                        "failed": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime/paid-calls/pause": {
+      "post": {
+        "operationId": "pausePaidCalls",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "The bill of this month is higher than planned"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "description": "Every Admin can read it",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "isPaused": true,
+                  "changedAt": "2026-12-20T09:15:00.000Z",
+                  "changedBy": "alex",
+                  "reason": "The bill of this month is higher than planned"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PaidCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime/paid-calls/resume": {
+      "post": {
+        "operationId": "resumePaidCalls",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Ends the pause. What waited goes on by itself, each task where it stood. Asking again changes nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "isPaused": false,
+                  "changedAt": "2026-12-20T09:40:00.000Z",
+                  "changedBy": "alex",
+                  "reason": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PaidCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/runtime/work": {
+      "post": {
+        "operationId": "triggerWork",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Starts one kind of work now and does not wait for it. It also starts what is switched off in the settings, and keeps to every limit. `conflict` says what is in the way: a pause of paid calls, a missing or refused model configuration, or BACKGROUND_WORK. Collection costs no model call, so a pause does not stop it",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "kind": "collection"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "collection",
+                      "investigation",
+                      "maintenance"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "kind": "collection",
+                  "acceptedAt": "2026-12-20T09:16:00.000Z",
+                  "started": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TriggeredWork"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "paused": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Paid model calls are paused. Resume them first",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "unconfigured": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "The key of the model is missing. Set it first",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "refused": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "The provider refuses the model configuration. Correct it first",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "off": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "BACKGROUND_WORK is off in this deployment. Whoever runs the server has to change it",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "notRunHere": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This server does no work on its own",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/runtime": {
+      "get": {
+        "operationId": "getRuntimeSettings",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "How often the server works on its own, and within which limits",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeSettings"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": 0,
+                      "origin": "default",
+                      "updatedAt": null,
+                      "updatedBy": null,
+                      "values": {
+                        "collection": {
+                          "everyMinutes": 5
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 200,
+                          "inferredBeliefsPerHour": 80,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": true,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": true,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": true,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      },
+                      "backgroundWork": "full",
+                      "effective": {
+                        "collection": {
+                          "everyMinutes": 5
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 200,
+                          "inferredBeliefsPerHour": 80,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": true,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": true,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": true,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      }
+                    }
+                  },
+                  "reduced": {
+                    "summary": "The deployment allows less than what is stored",
+                    "value": {
+                      "version": 1,
+                      "origin": "stored",
+                      "updatedAt": "2026-12-20T09:20:00.000Z",
+                      "updatedBy": "alex",
+                      "values": {
+                        "collection": {
+                          "everyMinutes": 30
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 100,
+                          "inferredBeliefsPerHour": 40,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": true,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": true,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": true,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      },
+                      "backgroundWork": "reduced",
+                      "effective": {
+                        "collection": {
+                          "everyMinutes": 30
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 20,
+                          "inferredBeliefsPerHour": 5,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": false,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": false,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": false,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateRuntimeSettings",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Replaces these settings. The next decision of every process uses them, without a restart. `conflict` if somebody was faster",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 0,
+                "values": {
+                  "collection": {
+                    "everyMinutes": 30
+                  },
+                  "investigation": {
+                    "isEnabled": true,
+                    "beliefsPerHour": 100,
+                    "inferredBeliefsPerHour": 40,
+                    "modelCalls": 10
+                  },
+                  "challenge": {
+                    "isEnabled": true,
+                    "modelCalls": 8
+                  },
+                  "exploration": {
+                    "isEnabled": true,
+                    "everyHours": 6,
+                    "beliefs": 5
+                  },
+                  "review": {
+                    "modelCalls": 6
+                  },
+                  "maintenance": {
+                    "checksGuidance": true,
+                    "takesSamples": true,
+                    "everyHours": 6,
+                    "beliefs": 5,
+                    "modelCalls": 4
+                  }
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  },
+                  "values": {
+                    "$ref": "#/components/schemas/RuntimeSettingsValues"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 1,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:20:00.000Z",
+                  "updatedBy": "alex",
+                  "values": {
+                    "collection": {
+                      "everyMinutes": 30
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 100,
+                      "inferredBeliefsPerHour": 40,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  },
+                  "backgroundWork": "full",
+                  "effective": {
+                    "collection": {
+                      "everyMinutes": 30
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 100,
+                      "inferredBeliefsPerHour": 40,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "stale": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Somebody changed these settings meanwhile. Read them again",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/runtime/reset": {
+      "post": {
+        "operationId": "resetRuntimeSettings",
+        "tags": [
+          "Runtime"
+        ],
+        "summary": "Brings back the defaults of the product. `conflict` if somebody was faster",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 1
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 2,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:20:00.000Z",
+                  "updatedBy": "alex",
+                  "values": {
+                    "collection": {
+                      "everyMinutes": 5
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 200,
+                      "inferredBeliefsPerHour": 80,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  },
+                  "backgroundWork": "full",
+                  "effective": {
+                    "collection": {
+                      "everyMinutes": 5
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 200,
+                      "inferredBeliefsPerHour": 80,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "stale": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Somebody changed these settings meanwhile. Read them again",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -21572,7 +23662,7 @@
                     "value": {
                       "error": {
                         "code": "conflict",
-                        "message": "Nothing is processed until the model configuration is corrected and the server restarts",
+                        "message": "Nothing is processed until the model configuration is corrected. It then goes on by itself",
                         "retryable": false
                       }
                     }
@@ -23149,7 +25239,7 @@
                     "value": {
                       "error": {
                         "code": "conflict",
-                        "message": "Nothing is processed until the model configuration is corrected and the server restarts",
+                        "message": "Nothing is processed until the model configuration is corrected. It then goes on by itself",
                         "retryable": false
                       }
                     }
@@ -23866,6 +25956,174 @@
         ],
         "description": "Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one",
         "type": "object"
+      },
+      "RuntimeSettingsValues": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "object",
+            "properties": {
+              "everyMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440,
+                "description": "How often each enabled repository is read. Reading GitHub costs no model call. Each repository is switched on and off by itself"
+              }
+            },
+            "required": [
+              "everyMinutes"
+            ],
+            "additionalProperties": false,
+            "description": "Looking for new pull requests"
+          },
+          "investigation": {
+            "type": "object",
+            "properties": {
+              "isEnabled": {
+                "type": "boolean",
+                "description": "Whether new Beliefs are investigated by themselves. While it is off they wait. What has started goes on, and so do the private reviews"
+              },
+              "beliefsPerHour": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "The most Beliefs that start in one hour. A Belief that two roles look at counts twice. This is what bounds the cost"
+              },
+              "inferredBeliefsPerHour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "How many of them may be conclusions of the system itself or be looked at again. The rest stays free for new evidence. At most `beliefsPerHour`"
+              },
+              "modelCalls": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 20,
+                "description": "The most model calls of one investigation of up to ten Beliefs, over all its attempts. A task that has started keeps its limit"
+              }
+            },
+            "required": [
+              "isEnabled",
+              "beliefsPerHour",
+              "inferredBeliefsPerHour",
+              "modelCalls"
+            ],
+            "additionalProperties": false,
+            "description": "Comparing new Beliefs with what is known"
+          },
+          "challenge": {
+            "type": "object",
+            "properties": {
+              "isEnabled": {
+                "type": "boolean",
+                "description": "Beliefs that come in while it is off are not challenged later"
+              },
+              "modelCalls": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 20,
+                "description": "The most model calls of one such investigation, over all its attempts. A task that has started keeps its limit"
+              }
+            },
+            "required": [
+              "isEnabled",
+              "modelCalls"
+            ],
+            "additionalProperties": false,
+            "description": "The second investigation of each new Belief, by the Skeptic. Off costs about half as much"
+          },
+          "exploration": {
+            "type": "object",
+            "properties": {
+              "isEnabled": {
+                "type": "boolean"
+              },
+              "everyHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 168
+              },
+              "beliefs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "How many at a time"
+              }
+            },
+            "required": [
+              "isEnabled",
+              "everyHours",
+              "beliefs"
+            ],
+            "additionalProperties": false,
+            "description": "Investigating a few Beliefs again that were investigated longest ago. It counts for the limits per hour"
+          },
+          "review": {
+            "type": "object",
+            "properties": {
+              "modelCalls": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 20,
+                "description": "The most model calls of one review, over all its attempts. A task that has started keeps its limit"
+              }
+            },
+            "required": [
+              "modelCalls"
+            ],
+            "additionalProperties": false,
+            "description": "The last check of a question. It cannot be switched off, because no question is published without it"
+          },
+          "maintenance": {
+            "type": "object",
+            "properties": {
+              "checksGuidance": {
+                "type": "boolean",
+                "description": "Whether a new version of guidance is checked against what is known by itself. While it is off, the versions wait"
+              },
+              "takesSamples": {
+                "type": "boolean",
+                "description": "Whether a few random Beliefs are checked in every period"
+              },
+              "everyHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 168,
+                "description": "The length of that period"
+              },
+              "beliefs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "How many Beliefs each sample takes"
+              },
+              "modelCalls": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 20,
+                "description": "The most model calls of the check of one Belief, over all its attempts. A task that has started keeps its limit"
+              }
+            },
+            "required": [
+              "checksGuidance",
+              "takesSamples",
+              "everyHours",
+              "beliefs",
+              "modelCalls"
+            ],
+            "additionalProperties": false,
+            "description": "Checking whether what is known still holds"
+          }
+        },
+        "required": [
+          "collection",
+          "investigation",
+          "challenge",
+          "exploration",
+          "review",
+          "maintenance"
+        ],
+        "additionalProperties": false
       },
       "TimeZone": {
         "type": "string",
@@ -25030,9 +27288,11 @@
               "retry_documents",
               "retry_pull_requests",
               "retry_conclusions",
+              "resume_paid_calls",
+              "switch_on_investigation",
               "wait"
             ],
-            "description": "What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done."
+            "description": "What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done."
           },
           "by": {
             "type": "string",
@@ -25058,6 +27318,8 @@
                   "backfillRepository",
                   "retryPullRequest",
                   "retryResolution",
+                  "resumePaidCalls",
+                  "updateRuntimeSettings",
                   "updateGitHubSettings",
                   "setModelCredential",
                   "updateModelSettings"
@@ -25197,6 +27459,7 @@
                     "enum": [
                       "unconfigured",
                       "disabled",
+                      "paused",
                       "waiting",
                       "running",
                       "idle",
@@ -25242,6 +27505,7 @@
                     "enum": [
                       "unconfigured",
                       "disabled",
+                      "paused",
                       "waiting",
                       "running",
                       "idle",
@@ -25296,6 +27560,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -25308,6 +27573,7 @@
               "reason": {
                 "type": "string",
                 "enum": [
+                  "paused",
                   "model_key_missing",
                   "model_rejected",
                   "never_called",
@@ -25401,7 +27667,7 @@
               "lastCall"
             ],
             "additionalProperties": false,
-            "description": "The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case."
+            "description": "The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case."
           },
           "backgroundWork": {
             "type": "object",
@@ -25411,6 +27677,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -25468,6 +27735,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -25639,6 +27907,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -25653,6 +27922,8 @@
                 "enum": [
                   "working",
                   "background_off",
+                  "switched_off",
+                  "paused",
                   "model_key_missing",
                   "model_rejected",
                   "queued",
@@ -25756,7 +28027,7 @@
               "counts"
             ],
             "additionalProperties": false,
-            "description": "Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees"
+            "description": "Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `switched_off` by an Admin, so new Beliefs wait; `paused`: an Admin paused paid model calls; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees"
           },
           "review": {
             "type": "object",
@@ -25766,6 +28037,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -25779,6 +28051,7 @@
                 "type": "string",
                 "enum": [
                   "background_off",
+                  "paused",
                   "model_key_missing",
                   "withheld"
                 ],
@@ -25814,7 +28087,7 @@
               "lastPublishedAt"
             ],
             "additionalProperties": false,
-            "description": "The last check of a question before it is published. Apart from the two settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing"
+            "description": "The last check of a question before it is published. Apart from the three settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing"
           }
         },
         "required": [
@@ -25840,6 +28113,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",
@@ -25854,6 +28128,7 @@
             "enum": [
               "nothing_added",
               "working",
+              "paused",
               "model_key_missing",
               "model_rejected",
               "queued",
@@ -25910,7 +28185,7 @@
           "counts"
         ],
         "additionalProperties": false,
-        "description": "Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read."
+        "description": "Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read."
       },
       "PullRequestsStatus": {
         "type": "object",
@@ -25920,6 +28195,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",
@@ -25934,6 +28210,7 @@
             "enum": [
               "nothing_added",
               "working",
+              "paused",
               "model_key_missing",
               "model_rejected",
               "queued",
@@ -25992,7 +28269,7 @@
           "counts"
         ],
         "additionalProperties": false,
-        "description": "Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out."
+        "description": "Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out."
       },
       "ConclusionsStatus": {
         "type": "object",
@@ -26002,6 +28279,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",
@@ -26016,6 +28294,7 @@
             "enum": [
               "nothing_added",
               "working",
+              "paused",
               "model_key_missing",
               "model_rejected",
               "queued",
@@ -26072,7 +28351,7 @@
           "counts"
         ],
         "additionalProperties": false,
-        "description": "Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read."
+        "description": "Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read."
       },
       "Capabilities": {
         "type": "object",
@@ -26153,6 +28432,7 @@
                 "enum": [
                   "unconfigured",
                   "disabled",
+                  "paused",
                   "waiting",
                   "running",
                   "idle",
@@ -26183,7 +28463,10 @@
                   "last_call_succeeded",
                   "last_call_failed",
                   "switched_on",
+                  "serving",
                   "background_off",
+                  "switched_off",
+                  "paused",
                   "not_run_here",
                   "nothing_added",
                   "repositories_disabled",
@@ -29808,6 +32091,725 @@
         ],
         "additionalProperties": false
       },
+      "RuntimeOverview": {
+        "type": "object",
+        "properties": {
+          "pollSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "When to ask again"
+          },
+          "startedAt": {
+            "description": "When the process that answers was started",
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "backgroundWork": {
+            "type": "string",
+            "enum": [
+              "full",
+              "reduced",
+              "off",
+              "unknown"
+            ],
+            "description": "BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay"
+          },
+          "paidCalls": {
+            "$ref": "#/components/schemas/PaidCalls"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuntimeComponent"
+            },
+            "description": "Each component once, always in the same order"
+          }
+        },
+        "required": [
+          "pollSeconds",
+          "startedAt",
+          "backgroundWork",
+          "paidCalls",
+          "components"
+        ],
+        "additionalProperties": false
+      },
+      "PaidCalls": {
+        "type": "object",
+        "properties": {
+          "isPaused": {
+            "type": "boolean"
+          },
+          "changedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last paused or resumed. Null if it never was"
+          },
+          "changedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who did it"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the member gave as the reason of the pause"
+          }
+        },
+        "required": [
+          "isPaused",
+          "changedAt",
+          "changedBy",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "Whether paid model calls are paused. It holds for every process of this deployment"
+      },
+      "RuntimeComponent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "api",
+              "database",
+              "memory_projection",
+              "collection",
+              "documents",
+              "pull_requests",
+              "conclusions",
+              "investigation",
+              "review",
+              "maintenance"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "paused",
+              "waiting",
+              "running",
+              "idle",
+              "degraded",
+              "failed",
+              "unknown"
+            ],
+            "description": "Follows from `reason`. `paused`: an Admin paused paid model calls. `disabled`: switched off by the deployment or by an Admin"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "unreachable",
+              "not_prepared",
+              "model_key_missing",
+              "model_rejected",
+              "never_called",
+              "not_called_since_restart",
+              "not_called_since_change",
+              "last_call_succeeded",
+              "last_call_failed",
+              "switched_on",
+              "serving",
+              "background_off",
+              "switched_off",
+              "paused",
+              "not_run_here",
+              "nothing_added",
+              "repositories_disabled",
+              "access_refused",
+              "sync_failed",
+              "sync_due",
+              "rate_limited",
+              "working",
+              "queued",
+              "retry_scheduled",
+              "repository_paused",
+              "allowance_used",
+              "some_failed",
+              "last_task_failed",
+              "nothing_left",
+              "withheld"
+            ],
+            "description": "The same codes as in `GET /api/status`"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Waits for its first attempt, for a retry or for something else"
+                  },
+                  "running": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "failed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Ended without a result"
+                  }
+                },
+                "required": [
+                  "pending",
+                  "running",
+                  "failed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if the component works off no tasks, or if telling would show something private"
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if there was none, or if it is not recorded"
+          },
+          "lastFailure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Timestamp"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null if only the failure was recorded"
+                  },
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "already_decided",
+                      "unavailable",
+                      "timeout",
+                      "malformed_output",
+                      "truncated_output",
+                      "refused",
+                      "cancelled",
+                      "budget_exhausted",
+                      "unsupported_capability",
+                      "misconfigured",
+                      "paused",
+                      "invalid_input",
+                      "forbidden"
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "code"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last failure among the tasks that are not done, by its normalized code. Never what a provider answered"
+          },
+          "nextRunAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it goes on by itself, if that is known. Null also means at once, if something is queued"
+          }
+        },
+        "required": [
+          "kind",
+          "state",
+          "reason",
+          "action",
+          "counts",
+          "lastSuccessAt",
+          "lastFailure",
+          "nextRunAt"
+        ],
+        "additionalProperties": false
+      },
+      "RuntimeTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable: the same record keeps it through every attempt and retry",
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "document",
+              "pull_request",
+              "conclusion",
+              "investigation",
+              "maintenance"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "description": "`succeeded` says that it was done, and not that anything was found"
+          },
+          "waitsFor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "retry_scheduled",
+                  "paused",
+                  "model_key_missing",
+                  "model_rejected",
+                  "repository_paused",
+                  "repositories_disabled",
+                  "background_off",
+                  "switched_off",
+                  "not_run_here"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it does not run yet, in the words of `GET /api/status`. `queued`: it starts within seconds. Null unless it is pending"
+          },
+          "title": {
+            "description": "What it is about, in words for a list",
+            "$ref": "#/components/schemas/Text"
+          },
+          "createdAt": {
+            "description": "When the document was added, the pull request was merged, the Ticket was resolved or the task was started",
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it succeeded or failed. Null before, or if it is not recorded"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Since it came up or since a person last retried it. Neither a pause nor a wrong configuration counts"
+          },
+          "nextAttemptAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it may start. Null unless it is pending"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "already_decided",
+                      "unavailable",
+                      "timeout",
+                      "malformed_output",
+                      "truncated_output",
+                      "refused",
+                      "cancelled",
+                      "budget_exhausted",
+                      "unsupported_capability",
+                      "misconfigured",
+                      "paused",
+                      "invalid_input",
+                      "forbidden"
+                    ]
+                  },
+                  "message": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the last attempt failed. A pending one is tried again by itself"
+          },
+          "retry": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "operation": {
+                        "type": "string",
+                        "const": "retryDocumentVersion"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "document": {
+                            "$ref": "#/components/schemas/Text"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "document",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "operation": {
+                        "type": "string",
+                        "const": "retryPullRequest"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "owner": {
+                            "$ref": "#/components/schemas/Text"
+                          },
+                          "name": {
+                            "$ref": "#/components/schemas/Text"
+                          },
+                          "number": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "owner",
+                          "name",
+                          "number"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "operation": {
+                        "type": "string",
+                        "const": "retryResolution"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "ticketId": {
+                            "$ref": "#/components/schemas/Id"
+                          }
+                        },
+                        "required": [
+                          "ticketId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The operation that tries it again, with its path parameters. Null if there is nothing to retry. Investigations and maintenance have none: their limit of model calls holds for all attempts together"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The document version that it reads, or whose guidance it checks"
+          },
+          "pullRequest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "repository",
+                  "number"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticketId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Ticket whose conclusion it reads"
+          },
+          "beliefs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BeliefRef"
+            },
+            "description": "The Beliefs that it investigates or checks"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "waitsFor",
+          "title",
+          "createdAt",
+          "finishedAt",
+          "attempts",
+          "nextAttemptAt",
+          "failure",
+          "retry",
+          "document",
+          "pullRequest",
+          "ticketId",
+          "beliefs"
+        ],
+        "additionalProperties": false
+      },
+      "TriggeredWork": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "collection",
+              "investigation",
+              "maintenance"
+            ]
+          },
+          "acceptedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many repositories are read next, or how many investigations were started. 0 if nothing waits or if the limit of this hour is used up. Null for maintenance, which finds out by itself"
+          }
+        },
+        "required": [
+          "kind",
+          "acceptedAt",
+          "started"
+        ],
+        "additionalProperties": false
+      },
+      "RuntimeSettings": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Send it back as `expectedVersion`. 0 while nothing was stored"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "default",
+              "environment",
+              "stored"
+            ],
+            "description": "`environment`: taken over once from the environment. Changes there have no effect any more"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who changed it last. Null if it was the server or an operator at its command line"
+          },
+          "values": {
+            "description": "What was set, or the defaults of the product",
+            "$ref": "#/components/schemas/RuntimeSettingsValues"
+          },
+          "backgroundWork": {
+            "type": "string",
+            "enum": [
+              "full",
+              "reduced",
+              "off",
+              "unknown"
+            ],
+            "description": "BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay"
+          },
+          "effective": {
+            "description": "What applies now. It differs from `values` where BACKGROUND_WORK allows less. A pause of paid calls does not show here",
+            "$ref": "#/components/schemas/RuntimeSettingsValues"
+          }
+        },
+        "required": [
+          "version",
+          "origin",
+          "updatedAt",
+          "updatedBy",
+          "values",
+          "backgroundWork",
+          "effective"
+        ],
+        "additionalProperties": false
+      },
       "BeliefGraph": {
         "type": "object",
         "properties": {
@@ -32837,6 +35839,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",
@@ -33186,6 +36189,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",
@@ -33305,6 +36309,7 @@
             "enum": [
               "unconfigured",
               "disabled",
+              "paused",
               "waiting",
               "running",
               "idle",

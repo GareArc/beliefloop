@@ -1,6 +1,8 @@
 import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { type Adjustable, present } from "../shared/adjustable"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
+import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
 import { ModelConfigurationError } from "../shared/model-configuration"
 import { type BatchPolicy, type ExplorationPolicy, type InvestigatingRole, periodOf, readFeed, type SeedAllowance } from "./batches"
 import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement, type StartedBatch } from "./dispatch-store"
@@ -11,12 +13,18 @@ import type { Review } from "./review"
 
 const FEED_PAGE = 100
 
-export type RuntimePolicy = {
+// What an Admin can change while the server runs. Each poll asks for it.
+export type RuntimeSchedule = {
+  // Whether new Seeds start by themselves. They wait while it is false, and reviews go on.
+  isInvestigating: boolean
   // Who investigates each Seed.
   roles: InvestigatingRole[]
-  batch: BatchPolicy
   allowance: SeedAllowance
   exploration: ExplorationPolicy
+}
+
+export type RuntimePolicy = {
+  batch: BatchPolicy
   concurrentRuns: number
   // Attempts that may infer. One more can finish a recorded decision.
   attempts: number
@@ -35,6 +43,8 @@ export type RuntimePorts = {
   clock: Clock
   log: Log
   policy: RuntimePolicy
+  schedule: Adjustable<RuntimeSchedule>
+  paidWork?: PaidWork
 }
 
 // `waitingSeeds` wait for a later period and `waitingCandidates` for the end of their quiet window. Neither is a failure.
@@ -45,80 +55,97 @@ export type Drained = {
   halted: boolean
   waitingSeeds: number
   waitingCandidates: number
+  // Only if an Admin paused paid calls. Then what is pending waits for the release.
+  paused?: true
 }
 
 export type Runtime = {
   // Dispatches new Seeds, explores and reviews candidates until `stop`.
   start(): void
   // Dispatches everything that may start now, without waiting for a batch to fill, and ends when no task is pending or
-  // when claiming has halted. It starts Seeds in the present period only and reviews only what has waited long enough, so
+  // when claiming has halted or is paused. It starts Seeds in the present period only and reviews only what has waited long enough, so
   // it ends although every investigation can give new Seeds. What still waits is stored, and a later start or drain goes
   // on with it. Rejects if the storage fails. No timer of `start` is involved, so nothing is explored.
   drain(): Promise<Drained>
+  // Starts what waits now, within the allowance and also if investigations are switched off, and resolves with the number
+  // of new tasks. It waits for none of them.
+  trigger(): Promise<number>
+  // Whether a wrong model configuration holds up the tasks in this process, until it changes.
+  isHalted(): boolean
   // Cancels the runs and gives their tasks back. Ends in bounded time, whatever a run does.
   stop(): Promise<void>
 }
 
 type Step = "flush" | "work"
 
-export function createRuntime({ feed, store, investigation, review, clock, log, policy }: RuntimePorts): Runtime {
+export function createRuntime({ feed, store, investigation, review, clock, log, policy, schedule, paidWork = UNSUPERVISED }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
-  let halted = false
+  const guard = guardPaidWork(paidWork)
   const failing = new Set<Step>()
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
   // Takes in what was committed since the last poll. The cursor and what follows from the commits are stored together.
-  async function readNews(): Promise<void> {
+  async function readNews(roles: InvestigatingRole[]): Promise<void> {
     while (!stopping.signal.aborted) {
       const from = await store.cursor()
       const entries = await feed.read({ after: from, limit: FEED_PAGE })
       const last = entries.at(-1)
       if (!last) return
-      await store.advance({ from, to: last.commit.watermark, roles: policy.roles, ...readFeed(entries) })
+      await store.advance({ from, to: last.commit.watermark, roles, ...readFeed(entries) })
     }
   }
 
-  const { roles, batch, allowance, exploration } = policy
-  const startOptions = () => ({ now: clock.now(), roles, batch, allowance })
-  const present = () => periodOf(clock.now(), allowance.periodMs).getTime()
+  const { batch } = policy
+  const startOptions = ({ roles, allowance }: RuntimeSchedule) => ({ now: clock.now(), roles, batch, allowance })
+  const periodNow = ({ allowance }: RuntimeSchedule) => periodOf(clock.now(), allowance.periodMs).getTime()
 
   let heldIn: number | null = null
-  function report(event: string, { tasks, seeds, held }: StartedBatch): void {
+  function report(event: string, { tasks, seeds, held }: StartedBatch, current: RuntimeSchedule): void {
     if (tasks > 0) log(event, { tasks, seeds })
     // Once per period, not once per poll.
-    if (!held || heldIn === present()) return
-    heldIn = present()
-    log("seeds_held", { until: new Date(heldIn + allowance.periodMs).toISOString() })
+    if (!held || heldIn === periodNow(current)) return
+    heldIn = periodNow(current)
+    log("seeds_held", { until: new Date(heldIn + current.allowance.periodMs).toISOString() })
   }
 
-  // `period` limits a drain to the period in which it began.
-  async function flush(flushNow: boolean, period?: number): Promise<void> {
-    await readNews()
-    while (!stopping.signal.aborted && (period ?? present()) === present()) {
-      const started = await store.start({ ...startOptions(), flushNow })
-      report("batch_flushed", started)
+  // `period` limits a drain to the period in which it began. Resolves with the number of tasks that investigate.
+  async function flush(current: RuntimeSchedule, { flushNow, period }: { flushNow: boolean; period?: number }): Promise<number> {
+    let tasks = 0
+    await readNews(current.roles)
+    // Tasks that nobody may work on would only pile up beyond the allowance of one period. What was committed is kept.
+    await guard.admit()
+    if (guard.isPaused()) return tasks
+    while (current.isInvestigating && !stopping.signal.aborted && (period ?? periodNow(current)) === periodNow(current)) {
+      const started = await store.start({ ...startOptions(current), flushNow })
+      report("batch_flushed", started, current)
       if (started.tasks === 0) break
+      tasks += started.tasks
     }
-    if (stopping.signal.aborted) return
+    if (stopping.signal.aborted) return tasks
     const reviews = await store.startReviews(clock.now())
     if (reviews > 0) log("reviews_started", { reviews })
+    return tasks
   }
 
   // The time of the last exploration is stored, so neither a restart nor a second process explores more often.
-  let exploreAt: number | null = null
-  async function explore(): Promise<void> {
+  let exploredAt: number | null = null
+  let notBefore = 0
+  async function explore(current: RuntimeSchedule): Promise<void> {
+    const { exploration } = current
+    if (exploration.seeds === 0) return
     const now = clock.now().getTime()
-    exploreAt ??= ((await store.lastExploration())?.getTime() ?? now) + exploration.everyMs
-    if (now < exploreAt) return
+    exploredAt ??= (await store.lastExploration())?.getTime() ?? now
+    if (now < Math.max(exploredAt + exploration.everyMs, notBefore)) return
     const { heads } = await feed.snapshot()
     const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
-    const started = await store.explore(shuffled(active), { ...startOptions(), exploration })
-    report("exploration_started", started)
+    const started = await store.explore(shuffled(active), { ...startOptions(current), exploration })
+    report("exploration_started", started, current)
     // A Seed that waits, or a used-up allowance, only puts it off.
-    exploreAt = now + (started.tasks > 0 ? exploration.everyMs : batch.maxAgeMs)
+    if (started.tasks > 0) exploredAt = now
+    else notBefore = now + batch.maxAgeMs
   }
 
   // One line when the storage starts to fail and one when every step works again, instead of one per poll.
@@ -133,23 +160,25 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
   }
 
   function hire(): void {
-    if (halted || stopping.signal.aborted || workers.size >= policy.concurrentRuns) return
+    if (stopping.signal.aborted || workers.size >= policy.concurrentRuns) return
     const worker = watchStorage("work", work).finally(() => workers.delete(worker))
     workers.add(worker)
   }
 
   async function work(): Promise<void> {
-    while (!halted && !stopping.signal.aborted) {
+    while (!stopping.signal.aborted) {
+      const admission = await guard.admit()
+      if (!admission) return
       const task = await store.claim({ now: clock.now(), leaseEnd: later(policy.leaseMs) })
       if (!task) return
       // Where there was one task, there may be more.
       hire()
-      const settlement = await attempt(task)
+      const settlement = await attempt(task, admission)
       await settle(task, settlement)
     }
   }
 
-  async function attempt(task: ClaimedTask): Promise<Settlement> {
+  async function attempt(task: ClaimedTask, admission: Admission): Promise<Settlement> {
     const { taskId, attempts, failure: lastFailure } = task
     const surplus = attempts - policy.attempts
     // Even the closing attempt stopped without a word. Nothing is tried again, or a task that kills its process would do
@@ -163,21 +192,21 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
       else await investigation(task, options)
       return { state: DispatchState.Completed }
     } catch (error) {
-      return settlementOf(toOperationError(error), task)
+      return settlementOf(toOperationError(error), task, admission)
     }
   }
 
-  function settlementOf(error: OperationError, { attempts, failure: lastFailure }: ClaimedTask): Settlement {
+  function settlementOf(error: OperationError, { attempts, failure: lastFailure }: ClaimedTask, admission: Admission): Settlement {
     const failure = toFailure(error)
     const { Pending, Failed } = DispatchState
-    if (error.code === OperationErrorCode.Cancelled && stopping.signal.aborted) {
+    // Neither a stop nor a pause of paid calls says anything about the task. It goes on where it stands.
+    if ((error.code === OperationErrorCode.Cancelled && stopping.signal.aborted) || error.code === OperationErrorCode.Paused) {
       return { state: Pending, claimableAt: clock.now(), failure: lastFailure, countsAttempt: false }
     }
-    // The fault lies in the deployment, so every other task would fail in the same way. This process claims nothing more
-    // until an operator corrects its configuration and restarts it. Evidence still comes in and waits as pending tasks.
+    // The fault lies in the configuration, so every other task would fail in the same way. This process claims nothing more
+    // until the configuration changes. Evidence still comes in and waits as pending tasks.
     if (error.code === OperationErrorCode.Misconfigured) {
-      if (!halted) log("dispatch_halted", diagnose(error, failure))
-      halted = true
+      if (guard.halt(admission)) log("dispatch_halted", diagnose(error, failure))
       return { state: Pending, claimableAt: clock.now(), failure, countsAttempt: false }
     }
     if (!failure.retryable || attempts > policy.attempts) return { state: Failed, failure }
@@ -197,8 +226,9 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
 
   async function poll(): Promise<void> {
     await watchStorage("flush", async () => {
-      await flush(false)
-      await explore()
+      const current = await present(schedule)
+      await flush(current, { flushNow: false })
+      if (current.isInvestigating && !guard.isPaused()) await explore(current)
     })
     hire()
   }
@@ -208,21 +238,29 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     start: () => timer.start(),
 
     async drain() {
-      const period = present()
+      const period = periodNow(await present(schedule))
       for (;;) {
-        await flush(true, period)
+        await flush(await present(schedule), { flushNow: true, period })
         const pending = await store.countPending()
-        if (pending === 0 || halted || stopping.signal.aborted) {
+        const isBlocked = () => guard.isHalted() || guard.isPaused()
+        if (pending === 0 || isBlocked() || stopping.signal.aborted) {
           const { seeds: waitingSeeds, candidates: waitingCandidates } = await store.countWaiting()
-          return { ...ended, pending, halted, waitingSeeds, waitingCandidates }
+          return { ...ended, pending, halted: guard.isHalted(), waitingSeeds, waitingCandidates, ...(guard.isPaused() && { paused: true as const }) }
         }
         hire()
         while (workers.size > 0) await Promise.all(workers)
         // What is left waits for its retry, or another process works on it.
-        const isDone = halted || (await store.countPending()) === 0
+        const isDone = isBlocked() || (await store.countPending()) === 0
         if (!isDone) await pause(clock, policy.pollMs, stopping.signal)
       }
     },
+
+    async trigger() {
+      const tasks = await flush({ ...(await present(schedule)), isInvestigating: true }, { flushNow: true })
+      hire()
+      return tasks
+    },
+    isHalted: guard.isHalted,
 
     async stop() {
       stopping.abort()
@@ -248,10 +286,9 @@ const silentEnd = () =>
 
 // Only names from the configuration and the fixed text of the failure, which never holds a key or a provider answer.
 function diagnose(error: OperationError, { code, message: reason }: OperationFailure) {
-  if (!(error instanceof ModelConfigurationError)) return { category: "deployment", code, reason, action: RESTART }
+  if (!(error instanceof ModelConfigurationError)) return { category: "deployment", code, reason, action: CORRECT_DEPLOYMENT }
   return { category: "model_configuration", code, reason, ...error.profile, action: CORRECT_MODEL }
 }
-const RESTART = "Correct the deployment configuration and restart Runtime. Pending tasks continue after the restart."
-const CORRECT_MODEL =
-  "Correct this model profile or the credentials it names in the startup configuration, then restart Runtime. " +
-  "Pending tasks continue after the restart, without losing an attempt."
+const GOES_ON = "Pending tasks then continue by themselves, without losing an attempt."
+const CORRECT_DEPLOYMENT = `Correct the configuration that the reason names. A change of the model settings is noticed at once, and anything else needs a restart. ${GOES_ON}`
+const CORRECT_MODEL = `Correct this model profile or its credentials in the model settings. A profile or a key that comes from the deployment needs a restart instead. ${GOES_ON}`

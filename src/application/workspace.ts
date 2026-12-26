@@ -92,7 +92,7 @@ const ORDER_OF: Record<FindingSort, FindingOrder> = {
 
 const HALTED: OperationFailure = {
   code: OperationErrorCode.Misconfigured,
-  message: "The model configuration is wrong or incomplete. The conclusion waits until it is corrected and the application restarted",
+  message: "The model configuration is wrong or incomplete. The conclusion waits, and goes on by itself once it is corrected",
   retryable: false,
 }
 

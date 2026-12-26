@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type ApiOperations, type Handlers, type MODEL_OPERATIONS, ModelRole, type ModelSettings, type SettingsArea } from "../../contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type MODEL_OPERATIONS, ModelRole, type ModelSettings } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 
 // The model settings of the fixture server. What an Admin writes is visible afterwards, a stale version conflicts, and the
@@ -14,7 +14,7 @@ type State = Pick<ModelSettings, "version" | "origin" | "updatedAt" | "updatedBy
   keys: Map<string, string>
   concurrentCalls: number
 }
-type ModelHandlers = Handlers<typeof MODEL_OPERATIONS> & Pick<Handlers<ApiOperations>, "listSettings">
+type ModelHandlers = Handlers<typeof MODEL_OPERATIONS>
 
 const example = EXAMPLES.getModelSettings.response
 const DEFAULT_BYTES = 256 * 1024
@@ -93,14 +93,6 @@ export function createFixtureModels(now: () => number): ModelHandlers {
   }
 
   return {
-    // The overview names the version and the keys too.
-    listSettings: async () => ({
-      areas: EXAMPLES.listSettings.response.areas.map(summary => {
-        if (summary.area !== ("models" satisfies SettingsArea)) return summary
-        const { version, origin, updatedAt, updatedBy, providers } = viewOf(state)
-        return { ...summary, version, origin, updatedAt, updatedBy, secrets: Object.fromEntries(providers.map(({ name, credential }) => [name, credential])) }
-      }),
-    }),
     getModelSettings: async () => viewOf(state),
     updateModelSettings: async ({ body, viewerId }) =>
       write(body, viewerId, next => {

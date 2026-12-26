@@ -20,6 +20,8 @@ import {
   type OperationResult,
   PERMISSIONS,
   type Principal,
+  type SettingsArea,
+  type SettingsSummary,
   ProcessingState,
   toGraph,
 } from "../../contracts/http"
@@ -29,14 +31,15 @@ import { createFixtureIntake } from "./fixture-intake"
 import { createFixtureModels } from "./fixture-models"
 import { createFixtureNotifications } from "./fixture-notifications"
 import { createFixtureOrganization } from "./fixture-organization"
+import { createFixtureRuntime } from "./fixture-runtime"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
 // and can fail, pins, and the setup and the welcome before and after. Every link in an answer leads to a record. Everything
 // is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`,
-// members, groups and the Workspace in `fixture-organization.ts`, the inboxes in `fixture-notifications.ts`, and the
-// assistant in `fixture-assistant.ts`. The real server is the reference.
+// members, groups and the Workspace in `fixture-organization.ts`, the inboxes in `fixture-notifications.ts`, the background
+// work in `fixture-runtime.ts`, and the assistant in `fixture-assistant.ts`. The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
 // assertion, and everything else is admitted.
@@ -632,16 +635,40 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       return handler(input)
     },
   ])
-  return {
+  return withSettingsOverview({
     ...fixtureHandlers,
     // Which operations are planned is told as a live server would, although a fixture answers them too.
     getCapabilities: async ({ principal }) => capabilitiesOf(EXAMPLES.getStatus.response, principal),
     ...createFixtureIntake({ now }),
     ...createFixtureModels(now),
+    ...createFixtureRuntime(now),
     ...organization.handlers,
     ...createFixtureNotifications(now),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),
     ...Object.fromEntries(settling),
+  })
+}
+
+// The overview of the settings, as the operation of each area answers now. Wrap the handlers again if others replace some.
+export function withSettingsOverview(handlers: Handlers<ApiOperations>): Handlers<ApiOperations> {
+  const summary = (area: SettingsArea, { version, origin, updatedAt, updatedBy }: Omit<SettingsSummary, "area" | "secrets">, secrets: SettingsSummary["secrets"] = {}): SettingsSummary => ({ area, version, origin, updatedAt, updatedBy, secrets })
+  return {
+    ...handlers,
+    async listSettings({ principal, viewerId }) {
+      const input = { params: {}, query: {}, body: undefined, principal, viewerId }
+      const github = await handlers.getGitHubSettings(input)
+      const models = await handlers.getModelSettings(input)
+      const signIn = await handlers.getSignInSettings(input)
+      return {
+        areas: [
+          summary("github", github, { token: github.token }),
+          summary("models", models, Object.fromEntries(models.providers.map(({ name, credential }) => [name, credential]))),
+          summary("runtime", await handlers.getRuntimeSettings(input)),
+          summary("sign_in", signIn, { clientSecret: signIn.clientSecret }),
+          summary("workspace", await handlers.getWorkspace(input)),
+        ],
+      }
+    },
   }
 }
 

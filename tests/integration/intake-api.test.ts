@@ -301,13 +301,13 @@ test("a pull request that waits or failed can be tried again, and nothing else c
   expect((await call("getRepository", { params: harbor })).pullRequests).toEqual({ pending: 0, admitted: 2, empty: 0, failed: 0 })
 })
 
-test("a wrong model configuration is visible, and a retry says that it needs a restart", async () => {
+test("a wrong model configuration is visible, and a retry says that it waits for the correction", async () => {
   const { sources, call, refused } = startServer(undefined, { "Upload rules": [{ error: OperationErrorCode.Misconfigured }] })
   await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
   await sources.drain()
   const params = { document: rule.name, version: 1 }
   expect((await call("getDocumentVersion", { params })).version.processing).toMatchObject({ state: "pending", attempts: 0, failure: { code: "misconfigured" }, canRetry: false })
-  expect(await refused("retryDocumentVersion", { params })).toMatchObject({ status: 409, message: expect.stringContaining("restarts") })
+  expect(await refused("retryDocumentVersion", { params })).toMatchObject({ status: 409, message: expect.stringContaining("until the model configuration is corrected") })
   // The next process goes on with it.
   const next = startServer(undefined, { "Upload rules": [stated("L2", "limited to 20 MB.")] })
   await next.sources.drain()

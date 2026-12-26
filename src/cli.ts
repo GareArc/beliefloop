@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { ExecutionMode } from "../contracts/http"
-import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, type IdentityOption, reduced } from "./composition"
+import { type Application, compose, type CompositionOptions, type IdentityOption } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
 import { pause } from "./shared/clock"
@@ -257,9 +257,9 @@ const BACKGROUND_NOTES: Readonly<Record<BackgroundWork, string | null>> = {
 
 function withBackgroundWork(options: CliOptions & { log: Log }, work: BackgroundWork): CompositionOptions {
   if (work === BackgroundWork.Full) return options
-  const { settings = DEFAULT_SETTINGS, session = { mode: ExecutionMode.Live, note: null } } = options
+  const { session = { mode: ExecutionMode.Live, note: null } } = options
   const note = [BACKGROUND_NOTES[work], session.note].filter(Boolean).join(" ")
-  return { ...options, settings: work === BackgroundWork.Reduced ? reduced(settings) : settings, session: { ...session, note } }
+  return { ...options, isReduced: work === BackgroundWork.Reduced, session: { ...session, note } }
 }
 
 // Only from the environment. A script that wants a simulated identity passes it itself.

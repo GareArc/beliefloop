@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
 import { AdmissionStatus, BeliefState, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
+import type { InvestigationTask } from "../../application/runtime-tasks"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
 import { DeliveryState } from "../../modules/sources"
 import { type InvestigatingRole, periodOf, type SeedAllowance, SeedOrigin, seedsLeft } from "../../runtime/batches"
@@ -37,7 +38,7 @@ function pendingFacts({ isPending, claim, claimableAt, failure, isHeld = sql`fal
   }
 }
 
-const NOTHING: WorkFacts = { waiting: 0, retrying: 0, held: 0, running: 0, admitted: 0, empty: 0, failed: 0, isDue: false, nextAttemptAt: null, paused: 0, pausedUntil: null, retryable: 0, lastActivityAt: null }
+const NOTHING: WorkFacts = { waiting: 0, retrying: 0, held: 0, running: 0, admitted: 0, empty: 0, failed: 0, isDue: false, nextAttemptAt: null, paused: 0, pausedUntil: null, retryable: 0, lastActivityAt: null, lastSucceededAt: null }
 
 // The newest one nearly always answers.
 const CALLS_PER_READ = 5
@@ -47,7 +48,7 @@ export type OperationalRecordsOptions = { roles: InvestigatingRole[]; allowance:
 // The queries behind `GET /api/status`, which every open screen polls. They count small tables and read Trace through an
 // index only. A review is excluded wherever its task or its run could show, because it would tell that there is a private
 // candidate. That table itself is read nowhere here.
-export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, allowance }: OperationalRecordsOptions): OperationalRecords {
+export function createOperationalRecords({ db }: Pick<Database, "db">, schedule: () => Promise<OperationalRecordsOptions>): OperationalRecords {
   return {
     async intake(now) {
       const isPullRequest = sql<boolean>`${pullRequests.deliveryId} is not null`
@@ -71,6 +72,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
               paused: tally(isPausedNow),
               pausedUntil: earliest(sql`${repositories.pausedUntil}`, isPausedNow),
               lastActivityAt: sql<Instant>`max(${deliveries.settledAt})`,
+              lastSucceededAt: sql<Instant>`max(${deliveries.settledAt}) filter (where not ${isFailed})`,
             })
             .from(deliveries)
             .leftJoin(pullRequests, eq(pullRequests.deliveryId, deliveries.id))
@@ -85,7 +87,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
         const row = rows.find(row => row.isPullRequest === kind)
         if (!row) return NOTHING
         const { isPullRequest: _, ...facts } = row
-        return { ...facts, nextAttemptAt: toTimestamp(row.nextAttemptAt), pausedUntil: toTimestamp(row.pausedUntil), lastActivityAt: toTimestamp(row.lastActivityAt) }
+        return { ...facts, nextAttemptAt: toTimestamp(row.nextAttemptAt), pausedUntil: toTimestamp(row.pausedUntil), lastActivityAt: toTimestamp(row.lastActivityAt), lastSucceededAt: toTimestamp(row.lastSucceededAt) }
       }
       return { documents: factsOf(false), pullRequests: factsOf(true), documentCount: documents!.all, guidanceCount: documents!.guidance }
     },
@@ -141,6 +143,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
     },
 
     async investigation(now) {
+      const { roles, allowance } = await schedule()
       const isWaitingSeed = and(isNull(seeds.startedAt), inArray(seeds.role, roles))
       const isEvidence = sql`${seeds.origin} = ${SeedOrigin.Evidence}`
       const period = periodOf(now, allowance.periodMs)
@@ -207,7 +210,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
         for (const { at, data } of calls) {
           // One record that cannot be read must not take the status away from everybody.
           const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].safeParse(data).data ?? {}
-          if (model && failure?.code !== OperationErrorCode.Cancelled) return { at, failureCode: failure?.code ?? null }
+          if (model && failure?.code !== OperationErrorCode.Cancelled && failure?.code !== OperationErrorCode.Paused) return { at, failureCode: failure?.code ?? null }
         }
         if (calls.length < CALLS_PER_READ) return null
       }
@@ -217,5 +220,36 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, { roles, 
       const [row] = await translated(() => db.select({ at: sql<Instant>`max(${tickets.publishedAt})` }).from(tickets))
       return toTimestamp(row!.at)
     },
+  }
+}
+
+// The investigations as a list, the last started first. A review stands in the same table and is never told.
+export function createInvestigationTasks({ db }: Pick<Database, "db">) {
+  return async ({ state, limit, now }: { state?: InvestigationTask["state"]; limit: number; now: Date }): Promise<InvestigationTask[]> => {
+    const { taskId, role, seeds: beliefs, attempts, failure, claim, claimableAt } = dispatches
+    const present = sql<InvestigationTask["state"]>`case
+      when ${dispatches.state} = ${DispatchState.Completed} then 'succeeded'
+      when ${dispatches.state} = ${DispatchState.Failed} then 'failed'
+      when ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then 'running'
+      else 'pending' end`
+    // Written out, because a column in the list of a query with one table comes without the name of its table.
+    const eventTime = (edge: "min" | "max") => sql.raw(`(select ${edge}(e."timestamp") from trace_events e join trace_runs r on r.run_id = e.run_id where r.task_id = dispatches.task_id)`)
+    // A task from before the schedule has no Seed there.
+    const startedAt = sql<Instant>`coalesce((select min(s.started_at) from seeds s where s.task_id = dispatches.task_id), ${eventTime("min")}, ${claimableAt})`
+    const lastEventAt = sql<Instant>`${eventTime("max")}`
+    const rows = await translated(() =>
+      db
+        .select({ taskId, role, beliefs, attempts, failure, claimableAt, state: present, startedAt, lastEventAt })
+        .from(dispatches)
+        .where(and(isNull(dispatches.review), state && eq(present, state)))
+        .orderBy(sql`${startedAt} desc`, desc(taskId))
+        .limit(limit),
+    )
+    return rows.map(({ claimableAt, startedAt, lastEventAt, ...row }) => ({
+      ...row,
+      startedAt: toTimestamp(startedAt)!,
+      endedAt: row.state === "succeeded" || row.state === "failed" ? toTimestamp(lastEventAt) : null,
+      nextAttemptAt: row.state === "pending" ? claimableAt : null,
+    }))
   }
 }

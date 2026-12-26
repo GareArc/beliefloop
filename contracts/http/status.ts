@@ -14,6 +14,7 @@ import { HttpMethod, operation } from "./operation"
 
 // - unconfigured: something that an operator has to provide is missing, or it was refused.
 // - disabled: somebody switched it off on purpose.
+// - paused: an Admin paused paid model calls. Everything that waits goes on once somebody resumes them.
 // - waiting: there is work, and it has not started or waits for a time or for something else.
 // - running: an attempt works on it now.
 // - idle: nothing is left to do. It says nothing about whether anything was found.
@@ -23,6 +24,7 @@ import { HttpMethod, operation } from "./operation"
 export const OperationalState = {
   Unconfigured: "unconfigured",
   Disabled: "disabled",
+  Paused: "paused",
   Waiting: "waiting",
   Running: "running",
   Idle: "idle",
@@ -47,7 +49,10 @@ export const STATUS_REASONS = {
   last_call_failed: OperationalState.Failed,
 
   switched_on: OperationalState.Running,
+  serving: OperationalState.Running,
   background_off: OperationalState.Disabled,
+  switched_off: OperationalState.Disabled,
+  paused: OperationalState.Paused,
   not_run_here: OperationalState.Unknown,
 
   nothing_added: OperationalState.Idle,
@@ -87,6 +92,8 @@ export const NextActionCode = {
   RetryDocuments: "retry_documents",
   RetryPullRequests: "retry_pull_requests",
   RetryConclusions: "retry_conclusions",
+  ResumePaidCalls: "resume_paid_calls",
+  SwitchOnInvestigation: "switch_on_investigation",
   Wait: "wait",
 } as const
 export type NextActionCode = ValueOf<typeof NextActionCode>
@@ -109,6 +116,8 @@ export const HELPFUL_OPERATIONS = [
   "backfillRepository",
   "retryPullRequest",
   "retryResolution",
+  "resumePaidCalls",
+  "updateRuntimeSettings",
   "updateGitHubSettings",
   "setModelCredential",
   "updateModelSettings",
@@ -131,6 +140,8 @@ export const NextAction = z
           "`restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself.",
           "`set_github_token`: private repositories need one. It applies at once, without a restart.",
           "`collect_earlier_pull_requests`: ask for a backfill.",
+          "`resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them.",
+          "`switch_on_investigation`: an Admin switched it off in the settings.",
           "`wait`: nothing has to be done.",
         ].join(" "),
       ),
@@ -169,10 +180,11 @@ const partOf = <const R extends StatusReason, S extends z.ZodRawShape>(reasons: 
 const lastActivity = (meaning: string) => ({ lastActivityAt: Timestamp.nullable().describe(`${meaning}. Null if there was none`) })
 const goesOn = { until: Timestamp.nullable().describe("When the server goes on by itself, if it waits for a time that it knows") }
 
-const WORK_REASONS = ["nothing_added", "working", "model_key_missing", "model_rejected", "queued", "retry_scheduled", "some_failed", "nothing_left", "not_run_here"] as const
+const WORK_REASONS = ["nothing_added", "working", "paused", "model_key_missing", "model_rejected", "queued", "retry_scheduled", "some_failed", "nothing_left", "not_run_here"] as const
 const WORK_TEXT = [
   "The first of these reasons that applies:",
   "`working`: at least one is being read now;",
+  "`paused`: some wait, and none is read until an Admin resumes paid model calls;",
   "`model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model;",
   "`not_run_here`: some wait, and this server does not process them, as in a replay;",
   "`queued`: the next one starts within seconds;",
@@ -204,9 +216,10 @@ export const SystemStatus = z.strictObject({
     })
     .describe("Whether the storage answers now. `GET /readyz` is for the operator and stays separate"),
   model: partOf(
-    ["model_key_missing", "model_rejected", "never_called", "not_called_since_restart", "not_called_since_change", "last_call_succeeded", "last_call_failed"],
+    ["paused", "model_key_missing", "model_rejected", "never_called", "not_called_since_restart", "not_called_since_change", "last_call_succeeded", "last_call_failed"],
     [
       "The language model. Nothing is called to find this out, so it only tells how the last recorded call ended.",
+      "`paused`: an Admin paused all paid calls, whatever else is true;",
       "`model_key_missing`: the server has no key, and nothing that needs the model runs;",
       "`never_called`: a key is set, and nobody knows whether it works;",
       "`model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more;",
@@ -273,10 +286,11 @@ export const SystemStatus = z.strictObject({
     ...lastActivity("When a Belief was last created or retired"),
   }),
   investigation: partOf(
-    ["working", "background_off", "model_key_missing", "model_rejected", "queued", "retry_scheduled", "allowance_used", "not_run_here", "last_task_failed", "nothing_left"],
+    ["working", "background_off", "switched_off", "paused", "model_key_missing", "model_rejected", "queued", "retry_scheduled", "allowance_used", "not_run_here", "last_task_failed", "nothing_left"],
     [
       "Comparing new Beliefs with what is known. The first of these reasons that applies:",
-      "`working` now; `background_off` by an operator; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model;",
+      "`working` now; `background_off` by an operator; `switched_off` by an Admin, so new Beliefs wait; `paused`: an Admin paused paid model calls;",
+      "`model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model;",
       "`queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again;",
       "`allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate;",
       "`last_task_failed`: the last one ended without a result and is not tried again;",
@@ -297,8 +311,8 @@ export const SystemStatus = z.strictObject({
     },
   ),
   review: partOf(
-    ["background_off", "model_key_missing", "withheld"],
-    "The last check of a question before it is published. Apart from the two settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing",
+    ["background_off", "paused", "model_key_missing", "withheld"],
+    "The last check of a question before it is published. Apart from the three settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing",
     { lastPublishedAt: Timestamp.nullable().describe("When a finding was last published. Null if none ever was") },
   ),
 })
