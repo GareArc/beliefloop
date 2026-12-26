@@ -431,6 +431,15 @@ describe("a resolution", () => {
     expect(await server.ticket(id)).toEqual(admitted)
   })
 
+  test("needs a conclusion, and without one the Ticket stays open", async () => {
+    const server = serve()
+    const { id } = await server.publish(await createFinding(migrated.database))
+    for (const body of [{}, { conclusion: "" }, { conclusion: " \n" }]) {
+      expect(errorOf(await server.send("POST", `/api/tickets/${id}/resolution`, { as: "robin", body }))).toEqual([400, "invalid_input"])
+    }
+    expect(await server.ticket(id)).toMatchObject({ canComment: true, resolution: null, finding: { status: "open" } })
+  })
+
   test("that asserted nothing stays closed", async () => {
     const finding = await createFinding(migrated.database)
     const server = serve({ steps: [answer()] })
