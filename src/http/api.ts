@@ -17,6 +17,8 @@ export type ApiOptions = {
   log: Log
   // The member that a request names, or the default one for null. Null if there is no such member.
   memberOf(id: string | null): { id: string } | null
+  // The OpenAPI document of these operations, served as it is.
+  document?: object
 }
 
 type AnyOperation = Operation<any, any, any, any>
@@ -61,7 +63,7 @@ async function bodyOf(request: Request, method: HttpMethod): Promise<unknown> {
 
 // Turns the table of operations into routes. A route validates, calls its handler and validates the answer. Everything
 // else is the work of the application service behind the handler.
-export function createApi<T extends Operations>(operations: T, handlers: Handlers<T>, { log, memberOf }: ApiOptions): Hono {
+export function createApi<T extends Operations>(operations: T, handlers: Handlers<T>, { log, memberOf, document }: ApiOptions): Hono {
   const api = new Hono()
   for (const [name, definition] of Object.entries<AnyOperation>(operations)) {
     const handler = handlers[name as keyof T] as unknown as AnyHandler
@@ -95,6 +97,7 @@ export function createApi<T extends Operations>(operations: T, handlers: Handler
       }
     })
   }
+  if (document) api.get("/api/openapi.json", context => context.json(document))
   api.all("/api/*", context => context.json(failureOf(new ApiError(ApiErrorCode.NotFound, "There is no such operation")), 404))
   return api
 }
