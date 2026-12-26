@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.3.11",
   "scripts": {
+    "prepare": "git config core.hooksPath > /dev/null || git config core.hooksPath .githooks || true",
     "start": "bun src/main.ts",
     "dev:fixtures": "bun scripts/serve-fixtures.ts",
     "docs:api": "bun scripts/api-docs.ts",

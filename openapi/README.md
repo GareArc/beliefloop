@@ -11,6 +11,10 @@ For example, types for a TypeScript client:
 bunx openapi-typescript openapi/openapi.json --output api.d.ts
 ```
 
-**Do not edit the file.** The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. After a change there, run `bun run docs:api`. `bun run check` fails while the file is out of date.
+**Do not edit the file.** The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. Everything else follows from them:
+
+1. A [commit hook](../.githooks/pre-commit) regenerates the file whenever a commit changes the contract, and adds it to that commit. `bun install` turns the hook on, unless you have a `core.hooksPath` of your own.
+2. `bun run docs:api` does the same by hand.
+3. `bun run check` fails while the file is out of date, also in CI. This catches a commit that was made without the hook.
 
 **What it cannot say.** Rules that compare fields, such as "a retired Belief names its reason", are checked by the server only. Client code inside this repository uses the [typed client](../docs/frontend-handoff.md) and does not need this file.
