@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { createPaidCallControl } from "../../src/infrastructure/postgres/paid-call-gate"
-import { openDatabase } from "../../src/infrastructure/postgres/database"
+import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { paidCallControl, settings, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
 import { createSettingsStore } from "../../src/infrastructure/postgres/settings-store"
 import { createVault } from "../../src/infrastructure/secrets"
 import { createSettings } from "../../src/modules/settings"
+import { auditIn } from "../audit"
 import { createMigratedDatabase } from "./support"
 
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
@@ -91,11 +92,12 @@ describe("settings", () => {
 })
 
 describe("the pause of paid calls", () => {
+  const controlOf = (database: Database) => createPaidCallControl(database, auditIn(database))
   const change = { by: "alex", at: "2026-12-20T09:00:00.000Z", reason: "too expensive" }
 
   test("once a pause is acknowledged no call starts in any process, and started calls finish", async () => {
     const processes = [openDatabase(migrated.url), openDatabase(migrated.url)]
-    const gates = processes.map(createPaidCallControl)
+    const gates = processes.map(controlOf)
     // Counts the requests that would have cost money.
     let started = 0
     let finished = 0
@@ -118,7 +120,7 @@ describe("the pause of paid calls", () => {
     expect([started, finished]).toEqual([atAcknowledgment, atAcknowledgment])
     await expect(gates[1]!.check()).rejects.toMatchObject({ code: "paused" })
     // It is no state of a process.
-    expect(await createPaidCallControl(migrated.database).state()).toMatchObject({ isPaused: true, changedBy: "alex", reason: "too expensive" })
+    expect(await controlOf(migrated.database).state()).toMatchObject({ isPaused: true, changedBy: "alex", reason: "too expensive" })
     await gates[1]!.release(change)
     await Bun.sleep(100)
     isStopping = true
@@ -128,18 +130,18 @@ describe("the pause of paid calls", () => {
   })
 
   test("without its record or its database nothing is spent", async () => {
-    const gate = createPaidCallControl(migrated.database)
+    const gate = controlOf(migrated.database)
     await migrated.database.db.delete(paidCallControl)
     const send = () => Promise.reject(new Error("must not be sent"))
     await expect(gate.issue(send)).rejects.toMatchObject({ code: "paused" })
     await gate.release(change)
     await gate.check()
     const closed = openDatabase("postgres://nobody:nothing@127.0.0.1:1/none")
-    await expect(createPaidCallControl(closed).issue(send)).rejects.toMatchObject({ code: "unavailable" })
+    await expect(controlOf(closed).issue(send)).rejects.toMatchObject({ code: "unavailable" })
     await closed.close()
   })
 
   test("the failure of a request is the failure of its call", async () => {
-    await expect(createPaidCallControl(migrated.database).issue(() => Promise.reject(new Error("vendor")))).rejects.toThrow("vendor")
+    await expect(controlOf(migrated.database).issue(() => Promise.reject(new Error("vendor")))).rejects.toThrow("vendor")
   })
 })

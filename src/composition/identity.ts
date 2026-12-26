@@ -21,17 +21,17 @@ import type { Foundation } from "./platform"
 // The accounts are null with a simulated identity, whose members come from workspace.yaml.
 export type Identified = { identity: IdentityService; people: People; members: Members | null; groups: Groups | null; signIn: SignInSettingsPorts | null }
 
-export type IdentityParts = Pick<Foundation, "clock" | "log" | "database" | "directory" | "vault"> & { settings: Foundation["settingsService"]; interaction: Pick<Interaction, "participants"> }
+export type IdentityParts = Pick<Foundation, "clock" | "log" | "database" | "directory" | "vault" | "audit"> & { settings: Foundation["settingsService"]; interaction: Pick<Interaction, "participants"> }
 
 // Who is a member and how they sign in. There is no fallback from one kind to another.
-export async function identify({ clock, log, database, directory, vault, settings, interaction }: IdentityParts, option: IdentityOption): Promise<Identified> {
+export async function identify({ clock, log, database, directory, vault, audit, settings, interaction }: IdentityParts, option: IdentityOption): Promise<Identified> {
   const preset = { people: presetPeople(directory), members: null, groups: null, signIn: null }
   if (option.kind === "simulated") return { ...preset, identity: simulatedIdentity(preset.people) }
   if (option.kind === "unconfigured") return { ...preset, identity: unconfiguredIdentity(option.problems) }
   // Accounts (#86).
   const { auth, issuer } = option
   const signInSettings = defineSignInSettings(settings)
-  const membersOf = (policy: PolicyOf) => createMembers({ store: createMemberStore(database, policy), clock })
+  const membersOf = (policy: PolicyOf) => createMembers({ store: createMemberStore(database, policy), clock, audit })
   const policy: PolicyOf = read => policyOf(signInSettings, read)
   const members = membersOf(policy)
   const groups = createGroups({ store: createGroupStore(database), clock })
@@ -51,7 +51,7 @@ export async function identify({ clock, log, database, directory, vault, setting
   const { publicOrigin, sessionSecret } = auth.config
   const callbackUrl = publicOrigin + CALLBACK_PATH
   const provider = createGoogleIdentityProvider({ issuer, redirectUri: callbackUrl })
-  const changes = vault && createSignInChanges({ store: createChangeStore(database), tokens: createSetupTokens(sessionSecret), vault, clock })
+  const changes = vault && createSignInChanges({ store: createChangeStore(database), tokens: createSetupTokens(sessionSecret), vault, clock, audit })
   const identity = createSignIn({
     provider,
     members,
@@ -59,6 +59,7 @@ export async function identify({ clock, log, database, directory, vault, setting
     settings: signInSettings,
     changes,
     activate: createActivate(database, policy),
+    audit,
     seal: createSeal(sessionSecret, "sign-in attempt v1"),
     clock,
     log,

@@ -9,6 +9,7 @@ import { createSessionStore } from "../../src/infrastructure/postgres/session-st
 import type { Members } from "../../src/modules/members"
 import { SESSION_LIFETIME_MS } from "../../src/modules/sessions"
 import { loadAuthSettings } from "../../src/shared/config"
+import { memoryAudit } from "../audit"
 import { Browser } from "../browser"
 import { type SimulatedGoogle, startSimulatedGoogle } from "../simulated-google"
 import { createStoredMembers } from "./member-support"
@@ -161,14 +162,16 @@ test("every business operation needs a session, also a read, and no header repla
   }
 })
 
+const signedIn = memoryAudit().audit.settled({ actor: { kind: "server" }, action: "session.signed_in", target: null, outcome: "applied" })
+
 test("no session for an account that does not exist or is disabled, and an expired row goes with the next sign-in", async () => {
   const store = createSessionStore(app.database)
   const session = { createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-01-02T00:00:00.000Z" }
-  expect(await store.add({ id: "s-1", memberId: "nobody", ...session })).toBe(false)
-  expect(await store.add({ id: "s-2", memberId: miraId, ...session })).toBe(true)
+  expect(await store.add({ id: "s-1", memberId: "nobody", ...session }, signedIn)).toBe(false)
+  expect(await store.add({ id: "s-2", memberId: miraId, ...session }, signedIn)).toBe(true)
   expect(await store.find("s-2")).toEqual({ memberId: miraId, expiresAt: session.expiresAt })
   await setActive(false)
-  expect(await store.add({ id: "s-3", memberId: miraId, ...session })).toBe(false)
+  expect(await store.add({ id: "s-3", memberId: miraId, ...session }, signedIn)).toBe(false)
   await setActive(true)
   await browser().signIn({ as: "mira" })
   expect((await storedSessions()).filter(({ id }) => id.startsWith("s-"))).toEqual([])
@@ -207,7 +210,7 @@ test("a session that starts while its account is being disabled waits and is ref
   const disabling = disable(held.promise, started.resolve)
   await started.promise
   let isDone = false
-  const adding = store.add({ id: "late", memberId: miraId, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2099-01-01T00:00:00.000Z" }).finally(() => (isDone = true))
+  const adding = store.add({ id: "late", memberId: miraId, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2099-01-01T00:00:00.000Z" }, signedIn).finally(() => (isDone = true))
   await Bun.sleep(100)
   expect(isDone).toBe(false)
   held.resolve()

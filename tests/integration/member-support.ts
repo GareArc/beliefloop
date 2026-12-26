@@ -23,6 +23,7 @@ import { createGroups, createMembers, type Members, type VerifiedIdentity } from
 import { createSettings } from "../../src/modules/settings"
 import { createSources } from "../../src/modules/sources"
 import { createTopics } from "../../src/modules/topics"
+import { auditIn } from "../audit"
 import { ControlledClock } from "../clock"
 import { ScriptedModel } from "../doubles/model"
 import { FakeGitHub } from "../github"
@@ -47,7 +48,7 @@ export const BEN = identityOf("Ben Ruiz", "ben@example.com")
 export const CLEO = identityOf("Cleo Maas", "cleo@example.com")
 
 export const createStoredMembers = (database: Database, clock = new ControlledClock(), bootstrapAdminEmail: string | null = BOOTSTRAP, allowedDomain = "example.com") =>
-  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock })
+  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock, audit: auditIn(database, clock) })
 
 // SIMULATED sign-in: whoever `start` names gets a session, without Google and with a token that is stored as it is. The
 // accounts, their role and the end of a session are those of the members module and its tables.

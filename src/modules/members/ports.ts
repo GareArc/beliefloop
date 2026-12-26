@@ -1,4 +1,5 @@
 import type { Id, Timestamp } from "../../../contracts"
+import type { AuditRecord } from "../audit"
 
 // What the identity provider proved about a person. `issuer` and `subject` identify the person and never change. An email
 // address can be renamed or given to somebody else, so it never finds an account.
@@ -51,6 +52,8 @@ export type AccountsInTurn = {
   // Stores the role and the activation of this account. `at` is when it was disabled, if it is.
   setStanding(account: Pick<Account, "id" | "role" | "isActive">, at: Timestamp): Promise<void>
   endSessions(id: Id): Promise<void>
+  // Stands or falls with everything else that `work` does.
+  record(event: AuditRecord): Promise<void>
 }
 
 export interface MemberStore {

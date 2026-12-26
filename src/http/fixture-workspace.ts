@@ -26,6 +26,7 @@ import {
   toGraph,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
+import { fixtureAudit } from "./fixture-audit"
 import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
 import { createFixtureModels } from "./fixture-models"
@@ -639,6 +640,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     ...fixtureHandlers,
     // Which operations are planned is told as a live server would, although a fixture answers them too.
     getCapabilities: async ({ principal }) => capabilitiesOf(EXAMPLES.getStatus.response, principal),
+    ...fixtureAudit,
     ...createFixtureIntake({ now }),
     ...createFixtureModels(now),
     ...createFixtureRuntime(now),

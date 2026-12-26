@@ -1,5 +1,5 @@
 import { OperationError, OperationErrorCode } from "../contracts"
-import { API_OPERATIONS, AUTH_EXCHANGES } from "../contracts/http"
+import { API_OPERATIONS, ApiErrorCode, AUTH_EXCHANGES, type Principal } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { defineWorkspace } from "./application/organization"
 import { createAdministration } from "./composition/administration"
@@ -13,6 +13,7 @@ import type { Application, CompositionOptions, Platform } from "./composition/op
 import { type Assets, createPlatform } from "./composition/platform"
 import { createApi } from "./http/api"
 import { probeDatabase } from "./infrastructure/postgres/database"
+import { AuditAction, AuditTarget } from "./modules/audit"
 import { systemClock, within } from "./shared/clock"
 import type { Config } from "./shared/config"
 
@@ -41,7 +42,7 @@ const ASSETS: Assets = {
 // databases, creates every service once and starts nothing. Each part in `composition/` says in its type what it takes.
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const foundation = await createPlatform(config, options, ASSETS)
-  const { log, clock, settings, directory, database, memoryStorage, settingsService, core, models, memory, paidCalls, modelSettings } = foundation
+  const { log, clock, settings, directory, database, memoryStorage, settingsService, core, models, memory, paidCalls, modelSettings, audit, requests } = foundation
   const cognition = createCognition(foundation, options)
   const { ingestion, sources, interaction, topics, collection, projections, resolutions } = cognition
   const identified = await identify({ ...foundation, settings: settingsService, interaction }, options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
@@ -51,6 +52,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
 
   const workspace = defineWorkspace(settingsService, directory.workspace)
   const operations = createOperations({ ...foundation, ...cognition, people, investigations, backgroundWork: options.backgroundWork })
+  const refused = (principal: Principal, operation: string) =>
+    audit.refused({ actor: { kind: "member", memberId: principal.memberId }, action: AuditAction.AccessRefused, target: { kind: AuditTarget.Operation, id: operation } }, ApiErrorCode.Forbidden)
   const api = createApi(
     API_OPERATIONS,
     {
@@ -59,7 +62,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createMeasurement(foundation),
       ...operations.handlers,
     },
-    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
+    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi, requests, refused },
   )
 
   return {
@@ -68,6 +71,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     settings: settingsService,
     modelSettings,
     paidCalls,
+    audit,
     identity,
     api,
     ingestion,

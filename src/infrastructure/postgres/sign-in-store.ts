@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm"
 import type { Activate, ChangeOutcome, ChangeStore, StoredChange } from "../../modules/sign-in"
+import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { type PolicyOf, takeTurn } from "./member-store"
@@ -26,11 +27,14 @@ export function createChangeStore({ db, transaction }: Pick<Database, "db" | "tr
       }),
 
     // One statement, so that of several browsers with the same code one gets in.
-    async redeem(codeHash, claimHash, now) {
-      const isUnused = and(eq(changes.codeHash, codeHash), isNull(changes.claimHash), gt(changes.codeExpiresAt, now), isOpenAt(now))
-      const [row] = await translated(() => db.update(changes).set({ claimHash }).where(isUnused).returning())
-      return row ? toChange(row) : null
-    },
+    redeem: (codeHash, claimHash, now, redeemed) =>
+      transaction(async queries => {
+        const isUnused = and(eq(changes.codeHash, codeHash), isNull(changes.claimHash), gt(changes.codeExpiresAt, now), isOpenAt(now))
+        const [row] = await queries.update(changes).set({ claimHash }).where(isUnused).returning()
+        if (!row) return null
+        await addAuditRecord(queries, redeemed(row.purpose))
+        return toChange(row)
+      }),
 
     async find(by, now) {
       const matches = "id" in by ? eq(changes.id, by.id) : "claimHash" in by ? eq(changes.claimHash, by.claimHash) : eq(changes.purpose, by.purpose)
@@ -67,7 +71,7 @@ export const createActivate =
           await queries.update(changes).set(endedAt(now, "activated")).where(eq(changes.id, id))
           await queries.update(changes).set(endedAt(now, "superseded")).where(and(isNull(changes.endedAt), ne(changes.id, id)))
         },
-        addSession: session => addSession(queries, session),
+        addSession: (session, signedIn) => addSession(queries, session, signedIn),
         endSessionsOutside: domain => removeSessionsOutside(queries, domain),
       })
     })

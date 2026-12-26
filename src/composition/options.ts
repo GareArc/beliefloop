@@ -21,6 +21,7 @@ import type { Models } from "../infrastructure/models"
 import { CALL_LIMIT_MS, type Database } from "../infrastructure/postgres/database"
 import type { MemoryReadiness, MemoryStorage } from "../infrastructure/postgres/memory-database"
 import type { PaidCallControl } from "../infrastructure/postgres/paid-call-gate"
+import type { Audit } from "../modules/audit"
 import type { Ingestion } from "../modules/ingestion"
 import type { Interaction } from "../modules/interaction"
 import type { Memory } from "../modules/memory"
@@ -215,6 +216,8 @@ export type Application = Platform & {
   settings: SettingsService
   // Stands before every paid model call of every process that uses this database.
   paidCalls: PaidCallControl
+  // Who did what to the administration. An operator at the command line leaves a record too.
+  audit: Audit
   identity: IdentityService
   // The HTTP operations of `contracts/http`.
   api: Hono
