@@ -1,13 +1,13 @@
-import { Permission, SIGN_IN_ERROR_PARAM } from "@contracts/http"
+import { SIGN_IN_ERROR_PARAM } from "@contracts/http"
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useSearch } from "@tanstack/react-router"
-import { Database, Users } from "lucide-react"
 import { z } from "zod"
 import { ActivityWorkspace } from "@/features/activity/activity-workspace"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
+import { MembersWorkspace } from "@/features/members/members-workspace"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
-import { PhasePlaceholder } from "@/features/shell/phase-placeholder"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
+import { SourcesWorkspace } from "@/features/sources/sources-workspace"
 import { HarnessSearch } from "@/harness/search"
 
 const InboxSearch = z.object({
@@ -29,6 +29,10 @@ const ActivitySearch = z.object({
   tab: z.enum(["all", "judgments", "publication", "intake", "feedback", "maintenance"]).optional().catch(undefined),
 })
 
+const SourcesSearch = z.object({
+  tab: z.enum(["github", "documents"]).optional().catch(undefined),
+})
+
 function InboxPage() {
   const { ticket } = useSearch({ from: "/_workbench/inbox" })
   return <FindingsWorkspace mode="inbox" selectedTicketId={ticket} />
@@ -47,6 +51,11 @@ function KnowledgePage() {
 function ActivityPage() {
   const { tab } = useSearch({ from: "/_workbench/activity" })
   return <ActivityWorkspace activeTab={tab ?? "all"} />
+}
+
+function SourcesPage() {
+  const { tab } = useSearch({ from: "/_workbench/sources" })
+  return <SourcesWorkspace activeTab={tab ?? "github"} />
 }
 
 function SetupPage() {
@@ -108,28 +117,14 @@ const activityRoute = createRoute({
 const sourcesRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/sources",
-  component: () => (
-    <PhasePlaceholder
-      title="Data sources"
-      icon={Database}
-      phaseLabel="Phase 5"
-      description="GitHub pull request repositories and team guidance/reference document management."
-    />
-  ),
+  validateSearch: SourcesSearch,
+  component: SourcesPage,
 })
 
 const membersRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/members",
-  component: () => (
-    <PhasePlaceholder
-      title="Members"
-      icon={Users}
-      phaseLabel="Phase 5"
-      requiredPermission={Permission.ManageMembers}
-      description="Admin directory for updating member roles and active account status."
-    />
-  ),
+  component: MembersWorkspace,
 })
 
 const setupRoute = createRoute({

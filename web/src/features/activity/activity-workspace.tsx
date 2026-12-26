@@ -273,11 +273,13 @@ function ActivityRow({
   onInspectAnalysis: (operationId: string, ticketId?: string) => void
   onInspectBelief: (ref: ActivityEvent["beliefs"][number]) => void
   onOpenFinding: (ticketId: string) => void
-  onOpenSources: () => void
+  onOpenSources: (tab?: "github" | "documents") => void
 }) {
   const typeMeta = ACTIVITY_TYPE_META[event.type]
   const TypeIcon = typeMeta.icon
   const outcomeStyle = getActivityOutcomeStyle(event.outcome)
+
+  const intakeTab = event.intake && "document" in event.intake ? "documents" : "github"
 
   const handlePrimaryOpen = () => {
     if (event.ticketIds.length > 0) {
@@ -287,7 +289,7 @@ function ActivityRow({
     } else if (event.beliefs.length > 0) {
       onInspectBelief(event.beliefs[0]!)
     } else if (event.intake) {
-      onOpenSources()
+      onOpenSources(intakeTab)
     }
   }
 
@@ -362,7 +364,7 @@ function ActivityRow({
             {event.intake && (
               <button
                 type="button"
-                onClick={onOpenSources}
+                onClick={() => onOpenSources(intakeTab)}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 text-xs font-medium text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
               >
                 {"repository" in event.intake ? (
@@ -466,8 +468,8 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
     void navigate({ to: "/findings", search: { ticket: ticketId } })
   }
 
-  const handleOpenSources = () => {
-    void navigate({ to: "/sources" })
+  const handleOpenSources = (tab?: "github" | "documents") => {
+    void navigate({ to: "/sources", search: tab === "documents" ? { tab: "documents" } : {} })
   }
 
   const isJudgments = activeTab === "judgments"
@@ -582,7 +584,7 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
                     Show all outcomes
                   </Button>
                 ) : (
-                  <Button variant="outline" size="sm" onClick={handleOpenSources}>
+                  <Button variant="outline" size="sm" onClick={() => handleOpenSources()}>
                     Go to Data sources
                   </Button>
                 )}
@@ -621,7 +623,7 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
                   View all activity
                 </Button>
               ) : (
-                <Button variant="outline" size="sm" onClick={handleOpenSources}>
+                <Button variant="outline" size="sm" onClick={() => handleOpenSources()}>
                   Go to Data sources
                 </Button>
               )}
