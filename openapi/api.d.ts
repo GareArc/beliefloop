@@ -1522,10 +1522,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own notifications, the last first. Reading the list marks nothing
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own notifications, the last first. Reading the list marks nothing */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1542,10 +1539,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * How many notifications are unread, for a badge
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** How many notifications are unread, for a badge */
         get: operations["countUnreadNotifications"];
         put?: never;
         post?: never;
@@ -1563,10 +1557,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found` */
         put: operations["markNotificationRead"];
         post?: never;
         delete?: never;
@@ -1583,10 +1574,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Marks everything as read that was made before a moment. Again, it changes nothing
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Marks everything as read that was made before a moment. Again, it changes nothing */
         put: operations["markAllNotificationsRead"];
         post?: never;
         delete?: never;
@@ -1602,20 +1590,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Which kinds make a notification for the member
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Which kinds make a notification for the member */
         get: operations["getNotificationPreferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Turns kinds on or off for the member. What is left out stays
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Turns kinds on or off for the member. What is left out stays */
         patch: operations["updateNotificationPreferences"];
         trace?: never;
     };
@@ -6380,14 +6362,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "notifications",
-                     *           "supported": "none",
+                     *           "supported": "some",
                      *           "plannedOperations": [
-                     *             "listNotifications",
-                     *             "countUnreadNotifications",
-                     *             "markNotificationRead",
-                     *             "markAllNotificationsRead",
-                     *             "getNotificationPreferences",
-                     *             "updateNotificationPreferences",
                      *             "getPreferences",
                      *             "updatePreferences",
                      *             "listSavedFilters",
@@ -6397,8 +6373,8 @@ export interface operations {
                      *           ],
                      *           "permitted": "all",
                      *           "configured": true,
-                     *           "state": null,
-                     *           "reason": null,
+                     *           "state": "idle",
+                     *           "reason": "ready",
                      *           "action": null
                      *         }
                      *       ]
@@ -13018,7 +12994,7 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
-                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read */
+                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read. It follows the last notification of the member and not the clock, so that one that is being made at this moment stays unread */
                         asOf: components["schemas"]["Timestamp"];
                     };
                 };
@@ -13026,7 +13002,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13066,7 +13041,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13126,7 +13100,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13187,7 +13160,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13226,7 +13198,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13281,7 +13252,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

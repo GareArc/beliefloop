@@ -924,14 +924,8 @@ Response:
     },
     {
       "id": "notifications",
-      "supported": "none",
+      "supported": "some",
       "plannedOperations": [
-        "listNotifications",
-        "countUnreadNotifications",
-        "markNotificationRead",
-        "markAllNotificationsRead",
-        "getNotificationPreferences",
-        "updateNotificationPreferences",
         "getPreferences",
         "updatePreferences",
         "listSavedFilters",
@@ -941,8 +935,8 @@ Response:
       ],
       "permitted": "all",
       "configured": true,
-      "state": null,
-      "reason": null,
+      "state": "idle",
+      "reason": "ready",
       "action": null
     }
   ]
@@ -8250,7 +8244,7 @@ Response:
 
 ### GET /api/me/notifications
 
-The own notifications, the last first. Reading the list marks nothing. Operation `listNotifications`. Errors: `not_implemented`.
+The own notifications, the last first. Reading the list marks nothing. Operation `listNotifications`.
 
 Query: `unread` (true, false), `kind` (finding_published, pinned_topic, mentioned, ticket_resolved, conclusion_admitted, conclusion_failed, intake_failed, role_changed), `limit` = 50, `offset` = 0.
 
@@ -8356,7 +8350,7 @@ Response:
 
 ### GET /api/me/notifications/counts
 
-How many notifications are unread, for a badge. Operation `countUnreadNotifications`. Errors: `not_implemented`.
+How many notifications are unread, for a badge. Operation `countUnreadNotifications`.
 
 <details><summary>Example</summary>
 
@@ -8382,7 +8376,7 @@ Response:
 
 ### PUT /api/me/notifications/:notificationId/read
 
-Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`. Operation `markNotificationRead`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`. Operation `markNotificationRead`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -8420,7 +8414,7 @@ Response:
 
 ### PUT /api/me/notifications/read
 
-Marks everything as read that was made before a moment. Again, it changes nothing. Operation `markAllNotificationsRead`. Errors: `forbidden`, `not_implemented`.
+Marks everything as read that was made before a moment. Again, it changes nothing. Operation `markAllNotificationsRead`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8457,7 +8451,7 @@ Response:
 
 ### GET /api/me/notification-preferences
 
-Which kinds make a notification for the member. Operation `getNotificationPreferences`. Errors: `not_implemented`.
+Which kinds make a notification for the member. Operation `getNotificationPreferences`.
 
 <details><summary>Example</summary>
 
@@ -8482,7 +8476,7 @@ Response:
 
 ### PATCH /api/me/notification-preferences
 
-Turns kinds on or off for the member. What is left out stays. Operation `updateNotificationPreferences`. Errors: `forbidden`, `not_implemented`.
+Turns kinds on or off for the member. What is left out stays. Operation `updateNotificationPreferences`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 

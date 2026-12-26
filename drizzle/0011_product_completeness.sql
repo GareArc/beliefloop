@@ -92,6 +92,7 @@ CREATE TABLE "saved_filters" (
 	CONSTRAINT "saved_filters_name_unique" UNIQUE("person_id","list","key")
 );
 --> statement-breakpoint
+ALTER TABLE "ticket_resolutions" ADD COLUMN "settled_at" timestamp(3) with time zone;--> statement-breakpoint
 ALTER TABLE "member_sessions" ADD COLUMN "public_id" text DEFAULT gen_random_uuid()::text NOT NULL;--> statement-breakpoint
 ALTER TABLE "assistant_messages" ADD CONSTRAINT "assistant_messages_conversation_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."assistant_conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "intake_syncs" ADD CONSTRAINT "intake_syncs_repository_fk" FOREIGN KEY ("repository") REFERENCES "public"."intake_repositories"("repository") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -101,5 +102,6 @@ CREATE UNIQUE INDEX "assistant_messages_running_unique" ON "assistant_messages" 
 CREATE INDEX "audit_events_at_index" ON "audit_events" USING btree ("at");--> statement-breakpoint
 CREATE INDEX "audit_events_target_index" ON "audit_events" USING btree ("target_kind","target_id");--> statement-breakpoint
 CREATE INDEX "intake_syncs_repository_index" ON "intake_syncs" USING btree ("repository","id");--> statement-breakpoint
+CREATE INDEX "notification_events_delivered_index" ON "notification_events" USING btree ("delivered_at");--> statement-breakpoint
 CREATE INDEX "notifications_person_index" ON "notifications" USING btree ("person_id","created_at");--> statement-breakpoint
 ALTER TABLE "member_sessions" ADD CONSTRAINT "member_sessions_public_unique" UNIQUE("public_id");

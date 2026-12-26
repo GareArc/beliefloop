@@ -2034,14 +2034,8 @@
                     },
                     {
                       "id": "notifications",
-                      "supported": "none",
+                      "supported": "some",
                       "plannedOperations": [
-                        "listNotifications",
-                        "countUnreadNotifications",
-                        "markNotificationRead",
-                        "markAllNotificationsRead",
-                        "getNotificationPreferences",
-                        "updateNotificationPreferences",
                         "getPreferences",
                         "updatePreferences",
                         "listSavedFilters",
@@ -2051,8 +2045,8 @@
                       ],
                       "permitted": "all",
                       "configured": true,
-                      "state": null,
-                      "reason": null,
+                      "state": "idle",
+                      "reason": "ready",
                       "action": null
                     }
                   ]
@@ -19583,9 +19577,8 @@
           "Notifications"
         ],
         "summary": "The own notifications, the last first. Reading the list marks nothing",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -19757,7 +19750,7 @@
                       "maximum": 9007199254740991
                     },
                     "asOf": {
-                      "description": "The answer knows everything that was made before this moment. Send it as `before` to mark all as read",
+                      "description": "The answer knows everything that was made before this moment. Send it as `before` to mark all as read. It follows the last notification of the member and not the clock, so that one that is being made at this moment stays unread",
                       "$ref": "#/components/schemas/Timestamp"
                     }
                   },
@@ -19782,9 +19775,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19798,9 +19788,8 @@
           "Notifications"
         ],
         "summary": "How many notifications are unread, for a badge",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "responses": {
           "200": {
@@ -19835,9 +19824,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19851,9 +19837,8 @@
           "Notifications"
         ],
         "summary": "Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19930,9 +19915,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19946,9 +19928,8 @@
           "Notifications"
         ],
         "summary": "Marks everything as read that was made before a moment. Again, it changes nothing",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -20029,9 +20010,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -20045,9 +20023,8 @@
           "Notifications"
         ],
         "summary": "Which kinds make a notification for the member",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "responses": {
           "200": {
@@ -20081,9 +20058,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -20095,9 +20069,8 @@
           "Notifications"
         ],
         "summary": "Turns kinds on or off for the member. What is left out stays",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -20173,9 +20146,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
