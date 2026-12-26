@@ -20,6 +20,7 @@ import type { Sources } from "../modules/sources"
 import { tracedCall } from "../modules/trace"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
+import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
 import { type AttemptPorts, forRole, resume } from "./attempt"
 import { allowanceOf, historyOf } from "./budget"
 import { toFailure, toOperationError } from "./failure"
@@ -52,6 +53,7 @@ export type MaintenancePorts = AttemptPorts & {
   log: Log
   policy: MaintenancePolicy
   limits: MaintenanceLimits
+  paidWork?: PaidWork
 }
 
 export type Maintained = { taskId: Id } & RecordedMaintenanceRun
@@ -74,10 +76,10 @@ type Pass = { runs: number; made: Maintained[] }
 // so after a restart its outcome, its recorded change or what is left of its model calls is found there. Nothing is
 // queued. A lost random check does not matter, and guidance stays pending in M2 until it is acknowledged.
 export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
-  const { dream, sources, catalog, clock, log, policy, limits } = ports
+  const { dream, sources, catalog, clock, log, policy, limits, paidWork = UNSUPERVISED } = ports
   let stopping = new AbortController()
   let running: Promise<unknown> = Promise.resolve()
-  let halted = false
+  const guard = guardPaidWork(paidWork)
   let failing: string | null = null
   let sampledPeriod: number | null = null
   const reported = new Set<Id>()
@@ -89,18 +91,21 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     return next
   }
 
-  const isStopped = (pass: Pass) => halted || stopping.signal.aborted || pass.runs <= 0
+  const isStopped = (pass: Pass) => guard.isHalted() || guard.isPaused() || stopping.signal.aborted || pass.runs <= 0
 
   // Finds the outcome of a task or makes one attempt at it, and then looks at what rests on the Beliefs that it retired.
   async function settle(task: Task, pass: Pass): Promise<Settled> {
     const history = await historyOf(ports.traces, task.taskId)
     const known = runsIn(history).find(({ outcome }) => outcome)?.outcome
-    if (!known) {
+    let outcome = known
+    if (!outcome) {
       if (isGivenUp(history)) return giveUp(task)
       if (isStopped(pass) || !isDue(history)) return "waiting"
+      const admission = await guard.admit()
+      if (!admission) return "waiting"
       pass.runs -= 1
+      outcome = (await attempt(task, history, admission)) ?? undefined
     }
-    const outcome = known ?? (await attempt(task, history))
     if (!outcome) return "waiting"
     if (!known) pass.made.push({ taskId: task.taskId, ...targetOf(task), outcome })
     // A merge keeps the claim with all its evidence, so nothing that rests on it loses anything.
@@ -125,7 +130,7 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     }))
   }
 
-  async function attempt(task: Task, history: TraceEvent[]) {
+  async function attempt(task: Task, history: TraceEvent[], admission: Admission) {
     const { taskId, causes, target, trigger } = task
     // An attempt that was cut off before its write may have decided, and then nobody pays for another decision.
     const decided = history.findLast(({ name }) => name === TraceEventName.MaintenanceRecorded)
@@ -148,12 +153,11 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
       return outcome
     } catch (error) {
       const { code } = toFailure(toOperationError(error))
-      if (stopping.signal.aborted) return null
+      if (stopping.signal.aborted || code === OperationErrorCode.Paused) return null
       log("maintenance_failed", { taskId, code })
-      // Every other task would fail in the same way until an operator corrects the configuration and restarts.
-      if (code === OperationErrorCode.Misconfigured) {
-        halted = true
-        log("maintenance_halted", { code, action: "Correct the model configuration and restart" })
+      // Every other task would fail in the same way until the configuration changes.
+      if (code === OperationErrorCode.Misconfigured && guard.halt(admission)) {
+        log("maintenance_halted", { code, action: "Correct the model configuration. Maintenance then goes on by itself" })
       }
       return null
     }
@@ -223,7 +227,9 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
 
   async function poll(): Promise<void> {
     try {
+      const isAdmitted = await guard.admit()
       await checkGuidance({ runs: policy.runs, made: [] })
+      if (!isAdmitted) return
       const period = Math.floor(clock.now().getTime() / policy.everyMs) * policy.everyMs
       if (sampledPeriod !== period && (await checkSample(String(period), samplePass([])))) sampledPeriod = period
       failing = null
@@ -249,6 +255,7 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     pass: () =>
       alone(async () => {
         const made: Maintained[] = []
+        await guard.admit()
         await checkGuidance({ runs: policy.runs, made })
         await checkSample(`now-${clock.now().getTime()}`, samplePass(made))
         return made
@@ -261,8 +268,9 @@ const targetOf = ({ target, trigger, guidance }: MaintenanceTarget): Maintenance
 const runsIn = (history: TraceEvent[]): RecordedMaintenanceRun[] =>
   [...Map.groupBy(history, ({ runId }) => runId).values()].flatMap(events => maintenanceIn(events) ?? [])
 
-// The attempts that failed by themselves. A stop and a wrong deployment say nothing about the task.
-const NOT_ITS_FAULT: ReadonlySet<OperationErrorCode> = new Set([OperationErrorCode.Cancelled, OperationErrorCode.Misconfigured])
+// The attempts that failed by themselves. A stop, a pause of paid calls and a wrong configuration say nothing
+// about the task.
+const NOT_ITS_FAULT: ReadonlySet<OperationErrorCode> = new Set([OperationErrorCode.Cancelled, OperationErrorCode.Paused, OperationErrorCode.Misconfigured])
 const failuresIn = (history: TraceEvent[]) =>
   history
     .filter(({ name }) => name === TraceEventName.RunEnded)

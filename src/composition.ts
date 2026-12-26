@@ -22,7 +22,7 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, SettingsArea } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
@@ -84,6 +84,7 @@ import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
 import type { AuthConfig, BackgroundWork, Config } from "./shared/config"
 import type { Log } from "./shared/log"
+import type { PaidWork } from "./shared/paid-work"
 import { type Directory, toDirectory } from "./shared/workspace"
 
 // Both resolve for src/ and for the bundled dist/, which sit one level below the root.
@@ -319,8 +320,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
   const core = createCognitiveCore({ ...stores, now })
-  const settingsService = createSettings({ store: createSettingsStore(database), vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
+  const settingsStore = createSettingsStore(database)
+  const settingsService = createSettings({ store: settingsStore, vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
   const paidCalls = createPaidCallControl(database)
+  const paidWork: PaidWork = {
+    isPaused: async () => (await paidCalls.state()).isPaused,
+    configurationVersion: async () => (await settingsStore.read(SettingsArea.Models))?.version ?? 0,
+  }
   const models = createModels(modelConfig, process.env, paidCalls)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
   const memory = createMemory({
@@ -353,6 +359,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     attempts: settings.attempts,
     retryDelayMs: settings.retryDelayMs,
     leaseMs: settings.handoffLeaseMs,
+    paidWork,
   })
   const sources = createSources({
     store: createIntakeStore(database),
@@ -363,6 +370,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     log,
     policy: options.sourcesPolicy,
     findings: interaction,
+    paidWork,
   })
   const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
   let collectionStopped: Promise<void> | null = null
@@ -472,6 +480,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       log,
       policy: settings.maintenance,
       limits: { ...settings.maintenanceLimits, projectionWaitMs: limits.projectionWaitMs },
+      paidWork,
     })
 
     return {
@@ -485,6 +494,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         clock,
         log,
         policy: { roles, batch, allowance, exploration, concurrentRuns, attempts, ...timing },
+        paidWork,
       }),
       async investigate(taskId, seeds, stop) {
         const now = clock.now()
@@ -727,16 +737,17 @@ function maintainProjections(
 function handResolutionsOver(interaction: Interaction, clock: Clock, log: Log, { pollMs }: Settings): PeriodicTrigger {
   let stopping = new AbortController()
   let failing: string | null = null
-  let reported = false
+  let wasHalted = false
   const trigger = createPeriodicTrigger(clock, pollMs, async () => {
     try {
       for (const { ticketId, admission } of await interaction.processResolutions(stopping.signal)) {
         log("resolution_processed", { ticketId, status: admission?.status ?? "pending" })
       }
-      if (interaction.isHalted() && !reported) {
-        reported = true
-        log("resolutions_halted", { code: OperationErrorCode.Misconfigured, action: "Correct the model configuration and restart" })
+      const isHalted = interaction.isHalted()
+      if (isHalted && !wasHalted) {
+        log("resolutions_halted", { code: OperationErrorCode.Misconfigured, action: "Correct the model configuration. What waits then goes on by itself" })
       }
+      wasHalted = isHalted
       failing = null
     } catch (error) {
       const { code } = toFailure(error)

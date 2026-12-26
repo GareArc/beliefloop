@@ -284,7 +284,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         "admission" in settlement
           ? { admission: settlement.admission, lastFailure: null }
           : {
-              lastFailure: settlement.lastFailure,
+              ...(settlement.lastFailure && { lastFailure: settlement.lastFailure }),
               claimableAt: settlement.claimableAt.toISOString(),
               ...(!settlement.countsAttempt && { attempts: sql`${ticketResolutions.attempts} - 1` }),
             }

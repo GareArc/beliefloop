@@ -1,6 +1,7 @@
 import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
+import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
 import { ModelConfigurationError } from "../shared/model-configuration"
 import { type BatchPolicy, type ExplorationPolicy, type InvestigatingRole, periodOf, readFeed, type SeedAllowance } from "./batches"
 import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement, type StartedBatch } from "./dispatch-store"
@@ -35,6 +36,7 @@ export type RuntimePorts = {
   clock: Clock
   log: Log
   policy: RuntimePolicy
+  paidWork?: PaidWork
 }
 
 // `waitingSeeds` wait for a later period and `waitingCandidates` for the end of their quiet window. Neither is a failure.
@@ -45,13 +47,15 @@ export type Drained = {
   halted: boolean
   waitingSeeds: number
   waitingCandidates: number
+  // Only if an Admin paused paid calls. Then what is pending waits for the release.
+  paused?: true
 }
 
 export type Runtime = {
   // Dispatches new Seeds, explores and reviews candidates until `stop`.
   start(): void
   // Dispatches everything that may start now, without waiting for a batch to fill, and ends when no task is pending or
-  // when claiming has halted. It starts Seeds in the present period only and reviews only what has waited long enough, so
+  // when claiming has halted or is paused. It starts Seeds in the present period only and reviews only what has waited long enough, so
   // it ends although every investigation can give new Seeds. What still waits is stored, and a later start or drain goes
   // on with it. Rejects if the storage fails. No timer of `start` is involved, so nothing is explored.
   drain(): Promise<Drained>
@@ -61,11 +65,11 @@ export type Runtime = {
 
 type Step = "flush" | "work"
 
-export function createRuntime({ feed, store, investigation, review, clock, log, policy }: RuntimePorts): Runtime {
+export function createRuntime({ feed, store, investigation, review, clock, log, policy, paidWork = UNSUPERVISED }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
-  let halted = false
+  const guard = guardPaidWork(paidWork)
   const failing = new Set<Step>()
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
@@ -97,6 +101,9 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
   // `period` limits a drain to the period in which it began.
   async function flush(flushNow: boolean, period?: number): Promise<void> {
     await readNews()
+    // Tasks that nobody may work on would only pile up beyond the allowance of one period. What was committed is kept.
+    await guard.admit()
+    if (guard.isPaused()) return
     while (!stopping.signal.aborted && (period ?? present()) === present()) {
       const started = await store.start({ ...startOptions(), flushNow })
       report("batch_flushed", started)
@@ -133,23 +140,25 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
   }
 
   function hire(): void {
-    if (halted || stopping.signal.aborted || workers.size >= policy.concurrentRuns) return
+    if (stopping.signal.aborted || workers.size >= policy.concurrentRuns) return
     const worker = watchStorage("work", work).finally(() => workers.delete(worker))
     workers.add(worker)
   }
 
   async function work(): Promise<void> {
-    while (!halted && !stopping.signal.aborted) {
+    while (!stopping.signal.aborted) {
+      const admission = await guard.admit()
+      if (!admission) return
       const task = await store.claim({ now: clock.now(), leaseEnd: later(policy.leaseMs) })
       if (!task) return
       // Where there was one task, there may be more.
       hire()
-      const settlement = await attempt(task)
+      const settlement = await attempt(task, admission)
       await settle(task, settlement)
     }
   }
 
-  async function attempt(task: ClaimedTask): Promise<Settlement> {
+  async function attempt(task: ClaimedTask, admission: Admission): Promise<Settlement> {
     const { taskId, attempts, failure: lastFailure } = task
     const surplus = attempts - policy.attempts
     // Even the closing attempt stopped without a word. Nothing is tried again, or a task that kills its process would do
@@ -163,21 +172,21 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
       else await investigation(task, options)
       return { state: DispatchState.Completed }
     } catch (error) {
-      return settlementOf(toOperationError(error), task)
+      return settlementOf(toOperationError(error), task, admission)
     }
   }
 
-  function settlementOf(error: OperationError, { attempts, failure: lastFailure }: ClaimedTask): Settlement {
+  function settlementOf(error: OperationError, { attempts, failure: lastFailure }: ClaimedTask, admission: Admission): Settlement {
     const failure = toFailure(error)
     const { Pending, Failed } = DispatchState
-    if (error.code === OperationErrorCode.Cancelled && stopping.signal.aborted) {
+    // Neither a stop nor a pause of paid calls says anything about the task. It goes on where it stands.
+    if ((error.code === OperationErrorCode.Cancelled && stopping.signal.aborted) || error.code === OperationErrorCode.Paused) {
       return { state: Pending, claimableAt: clock.now(), failure: lastFailure, countsAttempt: false }
     }
-    // The fault lies in the deployment, so every other task would fail in the same way. This process claims nothing more
-    // until an operator corrects its configuration and restarts it. Evidence still comes in and waits as pending tasks.
+    // The fault lies in the configuration, so every other task would fail in the same way. This process claims nothing more
+    // until the configuration changes. Evidence still comes in and waits as pending tasks.
     if (error.code === OperationErrorCode.Misconfigured) {
-      if (!halted) log("dispatch_halted", diagnose(error, failure))
-      halted = true
+      if (guard.halt(admission)) log("dispatch_halted", diagnose(error, failure))
       return { state: Pending, claimableAt: clock.now(), failure, countsAttempt: false }
     }
     if (!failure.retryable || attempts > policy.attempts) return { state: Failed, failure }
@@ -198,7 +207,7 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
   async function poll(): Promise<void> {
     await watchStorage("flush", async () => {
       await flush(false)
-      await explore()
+      if (!guard.isPaused()) await explore()
     })
     hire()
   }
@@ -212,14 +221,15 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
       for (;;) {
         await flush(true, period)
         const pending = await store.countPending()
-        if (pending === 0 || halted || stopping.signal.aborted) {
+        const isBlocked = () => guard.isHalted() || guard.isPaused()
+        if (pending === 0 || isBlocked() || stopping.signal.aborted) {
           const { seeds: waitingSeeds, candidates: waitingCandidates } = await store.countWaiting()
-          return { ...ended, pending, halted, waitingSeeds, waitingCandidates }
+          return { ...ended, pending, halted: guard.isHalted(), waitingSeeds, waitingCandidates, ...(guard.isPaused() && { paused: true as const }) }
         }
         hire()
         while (workers.size > 0) await Promise.all(workers)
         // What is left waits for its retry, or another process works on it.
-        const isDone = halted || (await store.countPending()) === 0
+        const isDone = isBlocked() || (await store.countPending()) === 0
         if (!isDone) await pause(clock, policy.pollMs, stopping.signal)
       }
     },
@@ -248,10 +258,9 @@ const silentEnd = () =>
 
 // Only names from the configuration and the fixed text of the failure, which never holds a key or a provider answer.
 function diagnose(error: OperationError, { code, message: reason }: OperationFailure) {
-  if (!(error instanceof ModelConfigurationError)) return { category: "deployment", code, reason, action: RESTART }
+  if (!(error instanceof ModelConfigurationError)) return { category: "deployment", code, reason, action: CORRECT_DEPLOYMENT }
   return { category: "model_configuration", code, reason, ...error.profile, action: CORRECT_MODEL }
 }
-const RESTART = "Correct the deployment configuration and restart Runtime. Pending tasks continue after the restart."
-const CORRECT_MODEL =
-  "Correct this model profile or the credentials it names in the startup configuration, then restart Runtime. " +
-  "Pending tasks continue after the restart, without losing an attempt."
+const GOES_ON = "Pending tasks then continue by themselves, without losing an attempt."
+const CORRECT_DEPLOYMENT = `Correct the configuration that the reason names. A change of the model settings is noticed at once, and anything else needs a restart. ${GOES_ON}`
+const CORRECT_MODEL = `Correct this model profile or its credentials in the model settings. A profile or a key that comes from the deployment needs a restart instead. ${GOES_ON}`

@@ -210,6 +210,8 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
     } catch (error) {
       context.signal.throwIfAborted()
       const code = error instanceof OperationError ? error.code : "defect"
+      // The whole run is given back, and nothing about the capability failed.
+      if (code === OperationErrorCode.Paused) throw error
       // The message of an unexpected error can hold anything, so it goes no further.
       const why = error instanceof OperationError ? clip(error.message, NOTE_CHARS) : "It failed unexpectedly"
       limit(seeds, [`${capability} could not answer (${code}).`])

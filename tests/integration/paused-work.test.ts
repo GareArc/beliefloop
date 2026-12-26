@@ -2,17 +2,13 @@
 // start with the corrected settings works it off once. SIMULATED: the model, GitHub and the cognitive roles.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
+import { CONCLUSIONS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { githubDouble } from "../../scripts/github-double"
 import type { Database } from "../../src/infrastructure/postgres/database"
-import { createGitHubReader } from "../../src/infrastructure/github/reader"
-import { compose } from "../../src/composition"
-import { ControlledClock } from "../clock"
-import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
+import { SIMULATED_KEY } from "../simulated-services"
 import type { ProcessOptions } from "./dispatch-process"
-import { conclude, createFinding, discuss, publishedBy } from "./interaction-support"
-import { encoderA } from "./memory-support"
-import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
+import { fillQueue } from "./queue-support"
+import { createEmptyDatabase, spawnApp } from "./support"
 
 setDefaultTimeout(90_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -53,24 +49,6 @@ const TABLES = ["intake_deliveries", "intake_pull_requests", "intake_repositorie
 const contentsOf = async ({ db }: Database) =>
   Object.fromEntries(await Promise.all(TABLES.map(async table => [table, (await db.execute(sql.raw(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`))).map(({ row }) => row)] as const)))
 
-// A document that nobody read, a due repository with an earlier pull request, a conclusion that nobody admitted, and Beliefs
-// that nobody investigated.
-async function fillQueue(databaseUrl: string) {
-  const app = await compose(
-    { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
-    { log: () => {}, clock: new ControlledClock(Date.now()), github: createGitHubReader({ apiUrl: double.url.origin }), encoder: encoderA(), modelConfig: simulatedModels(vendorUrl) },
-  )
-  const { repository, mergedAt } = PULL_REQUESTS.webLimit
-  await app.sources.addDocument({ name: DOCUMENTS.exception.name, content: DOCUMENTS.exception.text })
-  await app.sources.addRepository(repository)
-  await app.sources.backfill(repository, { since: new Date(mergedAt) })
-  const finding = await createFinding(app.database)
-  const ticket = await publishedBy(app.interaction, await finding.approve())
-  await discuss(app.interaction, ticket.id)
-  await conclude(app.interaction, ticket.id)
-  return { app, ticketId: ticket.id }
-}
-
 const WRONG: [string, Record<string, string | undefined>, string][] = [
   ["the domain is missing", { GOOGLE_ALLOWED_DOMAIN: undefined }, "GOOGLE_ALLOWED_DOMAIN is required"],
   ["the first Admin is missing", { BOOTSTRAP_ADMIN_EMAIL: undefined }, "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin"],
@@ -78,7 +56,7 @@ const WRONG: [string, Record<string, string | undefined>, string][] = [
 
 test.each(WRONG)("while %s, nothing outside is asked and nothing that waits changes, and the corrected start does it all once", async (_, environment, problem) => {
   const database = await createEmptyDatabase()
-  const { app, ticketId } = await fillQueue(database.url)
+  const { app, ticketId } = await fillQueue(database.url, vendorUrl, double.url.origin)
   try {
     Object.assign(asked, { github: 0 })
     prompts.length = 0

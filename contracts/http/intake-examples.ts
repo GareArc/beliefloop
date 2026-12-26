@@ -210,7 +210,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
 
   const isArchived = "This repository is archived. Restore it first."
   const isDisabled = "The collection of this repository is disabled"
-  const nothingToRetry = { conflict: { nothingToRetry: "There is nothing to retry", noModel: "Nothing is processed until the model configuration is corrected and the server restarts" } }
+  const nothingToRetry = { conflict: { nothingToRetry: "There is nothing to retry", noModel: "Nothing is processed until the model configuration is corrected. It then goes on by itself" } }
   const unreadable = {
     invalid_input: { tooLarge: "The document has 300000 bytes. The limit is 262144.", noText: "The document holds no text" },
     unsupported: { otherFormat: "Only these files can be read: .md, .markdown, .txt", notUtf8: "The file is not UTF-8 text" },

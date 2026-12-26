@@ -12,6 +12,7 @@ import {
 } from "../../../contracts"
 import { type Clock, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
+import { type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import type { Ingestion } from "../ingestion"
 import { createCollector } from "./collector"
 import { type DocumentInput, type DocumentPreview, previewDocument, SUPPORTED_DOCUMENTS } from "./documents"
@@ -84,6 +85,7 @@ export type SourcesPorts = {
   policy?: Partial<SourcesPolicy>
   // Without it, findings are unknown.
   findings?: FindingLookup
+  paidWork?: PaidWork
 }
 
 export type DeliveryKey = { repository: string; number: number } | VersionKey
@@ -101,7 +103,12 @@ export type Maintenance = VersionKey & { operationId: Id; beliefs: BeliefRef[] }
 
 export type IntakeEvent = SettledDelivery & { beliefs: BeliefRef[] }
 
-export type Drained = Record<Exclude<DeliveryState, "pending">, number> & { pending: number; halted: boolean }
+export type Drained = Record<Exclude<DeliveryState, "pending">, number> & {
+  pending: number
+  halted: boolean
+  // Only if an Admin paused paid calls. Then what is pending waits for the release.
+  paused?: true
+}
 
 export type Sources = {
   supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS; syncEveryMs: number }
@@ -157,10 +164,11 @@ export type Sources = {
   // was acknowledged before.
   acknowledge(key: VersionKey): Promise<boolean>
 
-  // Whether a wrong or missing model configuration ended the deliveries in this process. What waits stays pending.
+  // Whether a wrong or missing model configuration holds up the deliveries in this process, until it changes. What waits
+  // stays pending.
   isHalted(): boolean
   // Starts to collect what is due and to work on what waits, and waits for neither. A long backfill therefore holds up no
-  // document.
+  // document. A pause of paid calls holds up the deliveries, and not the collection, which costs no model call.
   poll(): Promise<void>
   // Collects and works until nothing is due. What waits for a retry, a pause or an enabled repository stays pending.
   drain(): Promise<Drained>
@@ -199,6 +207,7 @@ export function createSources(ports: SourcesPorts): Sources {
     clock,
     log,
     policy: { ...policy, accessRetryMs: policy.syncEveryMs },
+    paidWork: ports.paidWork ?? UNSUPERVISED,
     stop,
   })
   const workers = new Set<Promise<void>>()
@@ -257,7 +266,7 @@ export function createSources(ports: SourcesPorts): Sources {
   }
 
   function hire(): void {
-    while (workers.size < policy.concurrentDeliveries && !stop.aborted && !worker.isHalted()) {
+    while (workers.size < policy.concurrentDeliveries && !stop.aborted) {
       const working = watchStorage(() => worker.work()).finally(() => workers.delete(working))
       workers.add(working)
     }
@@ -380,7 +389,7 @@ export function createSources(ports: SourcesPorts): Sources {
       await collector.collectDue()
       const count = (state: keyof typeof settled) => void (settled[state] += 1)
       await Promise.all(Array.from({ length: policy.concurrentDeliveries }, () => worker.work(count)))
-      return { ...settled, pending: await store.countPending(), halted: worker.isHalted() }
+      return { ...settled, pending: await store.countPending(), halted: worker.isHalted(), ...(worker.isPaused() && { paused: true as const }) }
     },
     async stop() {
       stopping.abort(new OperationError(OperationErrorCode.Cancelled, "The application is stopping"))

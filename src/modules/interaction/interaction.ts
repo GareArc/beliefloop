@@ -33,6 +33,7 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import {
   type FindingCounts,
   type FindingFilters,
@@ -59,6 +60,7 @@ export type InteractionPorts = {
   // How long a handoff stays with a process that has died. A living one renews its lease three times in this span, so it
   // has to be long enough for a slow database call or two.
   leaseMs: number
+  paidWork?: PaidWork
 }
 
 export type FindingListFilter = Partial<FindingQuery>
@@ -108,11 +110,13 @@ export type Interaction = TicketPublisher &
     comment(ticketId: Id, input: CommentInput): Promise<CommentResult>
     // Ends the discussion for good. The same resolution submitted again gets the stored one.
     resolve(ticketId: Id, input: { personId: Id; conclusion: string }): Promise<ResolveResult>
-    // Hands every resolution that is due to the Human Provider, one after another, and returns what became of each.
+    // Hands every resolution that is due to the Human Provider, one after another, and returns what became of each. Nothing
+    // is handed over while paid calls are paused.
     // Several processes may call it at once.
     // A stop gives the present one back.
     processResolutions(stop?: AbortSignal): Promise<ResolutionIntake[]>
-    // Whether a wrong or missing model configuration ended the handover in this process. What waits stays pending.
+    // Whether a wrong or missing model configuration holds up the handover in this process, until it changes. What waits
+    // stays pending.
     isHalted(): boolean
     // Makes a failed or rejected handoff due again, with the identical snapshot. Every other one stays as it is.
     // Not found if the Ticket has no resolution.
@@ -184,10 +188,11 @@ const recordable = (failure: OperationFailure): OperationFailure =>
   Text.safeParse(failure.message).success ? failure : { ...failure, message: failure.code }
 
 export function createInteraction(ports: InteractionPorts): Interaction {
-  const { store, beliefs, deliver, clock, tagsOf = async () => [], attempts, retryDelayMs, leaseMs } = ports
+  const { store, beliefs, deliver, clock, tagsOf = async () => [], attempts, retryDelayMs, leaseMs, paidWork = UNSUPERVISED } = ports
 
-  // A wrong or missing model key fails every handoff in the same way, so this process claims none until it is restarted.
-  let isHalted = false
+  // A wrong or missing model key fails every handoff in the same way, so this process claims none until the configuration
+  // changes.
+  const guard = guardPaidWork(paidWork)
 
   // The clocks of two processes can differ, so a time is never earlier than what already stands in the Ticket.
   const timeAfter = (ticket: Ticket, discussion: DiscussionTurn[]): Timestamp => {
@@ -225,12 +230,18 @@ export function createInteraction(ports: InteractionPorts): Interaction {
   }
 
   // Null if it is tried again on its own, or if another process has taken the handoff over.
-  async function settle(handoff: Handoff, result: AdmissionResult, stop?: AbortSignal): Promise<AdmissionResult | null> {
+  async function settle(handoff: Handoff, result: AdmissionResult, admission: Admission, stop?: AbortSignal): Promise<AdmissionResult | null> {
     if (result.status === AdmissionStatus.Failed) {
       const failure = recordable(result.failure)
+      // Nothing was admitted, and nobody is to blame. It waits for the release with its snapshot as it is.
+      if (failure.code === OperationErrorCode.Paused) {
+        await store.settle(handoff, { claimableAt: clock.now(), countsAttempt: false })
+        return null
+      }
       const isStopped = failure.code === OperationErrorCode.Cancelled && stop?.aborted
-      if (failure.code === OperationErrorCode.Misconfigured) isHalted = true
-      if (isStopped || isHalted) {
+      const isMisconfigured = failure.code === OperationErrorCode.Misconfigured
+      if (isMisconfigured) guard.halt(admission)
+      if (isStopped || isMisconfigured) {
         await store.settle(handoff, { lastFailure: failure, claimableAt: clock.now(), countsAttempt: false })
         return null
       }
@@ -317,7 +328,9 @@ export function createInteraction(ports: InteractionPorts): Interaction {
 
     async processResolutions(stop) {
       const processed: ResolutionIntake[] = []
-      while (!stop?.aborted && !isHalted) {
+      while (!stop?.aborted) {
+        const admission = await guard.admit()
+        if (!admission) break
         const now = clock.now()
         const handoff = await store.claim({ now, leaseEnd: new Date(now.getTime() + leaseMs) })
         if (!handoff) break
@@ -331,12 +344,12 @@ export function createInteraction(ports: InteractionPorts): Interaction {
           handoff.attempts > attempts + 1
             ? silentEnd()
             : await whileHolding(handoff, () => deliver(signal, { causes: [ticket.candidate.operationId], stop }), stop)
-        processed.push({ ticketId: ticket.id, admission: await settle(handoff, result, stop) })
+        processed.push({ ticketId: ticket.id, admission: await settle(handoff, result, admission, stop) })
       }
       return processed
     },
 
-    isHalted: () => isHalted,
+    isHalted: guard.isHalted,
     async retry(ticketId) {
       await store.restart(ticketId, clock.now())
       return outcome((await store.find(ticketId))?.intake ?? null)

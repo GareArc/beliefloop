@@ -95,7 +95,7 @@ export const repositoryRefusal = (action: RepositoryAction, repository: Reposito
 export function retryRefusal({ state, failure, isRunning }: Processing, repository: Repository | null, { isModelReady }: Moment): string | null {
   const refusal = repository && off(repository)
   if (refusal) return refusal
-  if (!isModelReady) return "Nothing is processed until the model configuration is corrected and the server restarts"
+  if (!isModelReady) return "Nothing is processed until the model configuration is corrected. It then goes on by itself"
   const canRetry = state === DeliveryState.Failed || (state === DeliveryState.Pending && failure !== null && !isRunning)
   return canRetry ? null : "There is nothing to retry"
 }
