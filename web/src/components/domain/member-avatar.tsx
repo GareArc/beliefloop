@@ -1,6 +1,6 @@
 import type { Member } from "@contracts/http"
 import { UserRound } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useViewer } from "@/api/hooks"
 import { cn } from "@/lib/utils"
 
@@ -46,13 +46,10 @@ export function MemberAvatar({
   const seed = member?.id ?? id ?? displayName
   const sizeClass = size === "lg" ? "size-[30px] text-[0.75rem]" : size === "xs" ? "size-[18px] text-[0.625rem]" : "size-[21px] text-[0.6875rem]"
   const avatarUrl = member?.avatarUrl ?? null
-  const [imgFailed, setImgFailed] = useState(() => (avatarUrl ? failedAvatarUrls.has(avatarUrl) : false))
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const isFailed = avatarUrl !== null && (failedAvatarUrls.has(avatarUrl) || failedUrl === avatarUrl)
 
-  useEffect(() => {
-    setImgFailed(avatarUrl ? failedAvatarUrls.has(avatarUrl) : false)
-  }, [avatarUrl])
-
-  if (avatarUrl && !imgFailed) {
+  if (avatarUrl && !isFailed) {
     return (
       <img
         src={avatarUrl}
@@ -60,7 +57,7 @@ export function MemberAvatar({
         aria-hidden="true"
         onError={() => {
           failedAvatarUrls.add(avatarUrl)
-          setImgFailed(true)
+          setFailedUrl(avatarUrl)
         }}
         className={cn("flex-none rounded-full object-cover", sizeClass, className)}
       />

@@ -52,6 +52,7 @@ export function ToolButton({ icon: Icon, label, iconSize = 17, className, type =
   return (
     <Tooltip content={label}>
       <button
+        // oxlint-disable-next-line react/button-has-type -- `type` defaults to "button" and is typed as ButtonHTMLAttributes["type"]
         type={type}
         aria-label={label}
         className={cn(

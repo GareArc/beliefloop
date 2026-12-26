@@ -1,5 +1,5 @@
 import { Authentication } from "@contracts/http"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { MemberAvatar } from "@/components/domain/member-avatar"
@@ -19,19 +19,20 @@ export function ProfileModal() {
   const profileQuery = useApiQuery("getProfile", undefined, { enabled: open && Boolean(session) })
   const updateProfile = useApiMutation("updateProfile")
 
-  const [displayName, setDisplayName] = useState("")
-  const [title, setTitle] = useState("")
-
-  useEffect(() => {
-    if (!open) return
-    const p = profileQuery.data
-    setDisplayName(p?.displayName ?? "")
-    setTitle(p?.member.title ?? member?.title ?? "")
-  }, [open, profileQuery.data, member?.title])
+  const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null)
+  const [draftTitle, setDraftTitle] = useState<string | null>(null)
 
   if (!open || !session || !member) return null
 
   const isSimulated = session.authentication === Authentication.Simulated
+  const displayName = draftDisplayName ?? profileQuery.data?.displayName ?? ""
+  const title = draftTitle ?? profileQuery.data?.member.title ?? member.title ?? ""
+
+  const closeModal = () => {
+    setDraftDisplayName(null)
+    setDraftTitle(null)
+    setActiveModal(null)
+  }
 
   const handleSave = () => {
     updateProfile.mutate(
@@ -44,14 +45,14 @@ export function ProfileModal() {
       {
         onSuccess: () => {
           showToast("Profile updated")
-          setActiveModal(null)
+          closeModal()
         },
       },
     )
   }
 
   return (
-    <Modal open onOpenChange={next => !next && setActiveModal(null)} title="Profile" locked={updateProfile.isPending}>
+    <Modal open onOpenChange={next => !next && closeModal()} title="Profile" locked={updateProfile.isPending}>
       <ModalBody className="flex flex-col gap-5">
         <div className="flex items-center gap-3 rounded-[10px] border border-hairline bg-inset p-3.5">
           <MemberAvatar member={member} size="lg" />
@@ -79,11 +80,11 @@ export function ProfileModal() {
                 maxLength={80}
                 placeholder={profileQuery.data?.googleName ?? member.name}
                 value={displayName}
-                onChange={e => setDisplayName(e.target.value)}
+                onChange={e => setDraftDisplayName(e.target.value)}
               />
             </Field>
             <Field label="Title" htmlFor="profile-title" hint="Shown next to your name in the directory and sidebar.">
-              <Input id="profile-title" maxLength={80} placeholder="e.g. Product Lead" value={title} onChange={e => setTitle(e.target.value)} />
+              <Input id="profile-title" maxLength={80} placeholder="e.g. Product Lead" value={title} onChange={e => setDraftTitle(e.target.value)} />
             </Field>
           </div>
         )}
@@ -98,7 +99,7 @@ export function ProfileModal() {
       </ModalBody>
 
       <ModalFooter>
-        <Button variant="ghost" onClick={() => setActiveModal(null)} disabled={updateProfile.isPending}>
+        <Button variant="ghost" onClick={closeModal} disabled={updateProfile.isPending}>
           {isSimulated ? "Close" : "Cancel"}
         </Button>
         {!isSimulated && (

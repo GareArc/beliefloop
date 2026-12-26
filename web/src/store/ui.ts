@@ -5,7 +5,9 @@ import { persist } from "zustand/middleware"
 export type ThemeMode = "light" | "dark"
 
 export type InspectEntry =
-  { type: "belief"; ref: BeliefRef } | { type: "source"; ref: SourceRef } | { type: "analysis"; operationId: string; ticketId?: string }
+  | { type: "belief"; ref: BeliefRef }
+  | { type: "source"; ref: SourceRef }
+  | { type: "analysis"; operationId: string; ticketId?: string }
 
 export type ActiveModal = "search" | "topics" | "help" | "profile" | null
 

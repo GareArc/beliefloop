@@ -1,6 +1,6 @@
 import { Outlet } from "@tanstack/react-router"
 import { Hash, PanelLeftOpen, Search } from "lucide-react"
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { ModeBanner } from "@/components/mode-banner"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { ToastViewport } from "@/components/ui/toast"
@@ -131,17 +131,24 @@ export function WorkbenchLayout() {
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [activeModal, inspectStack.length, isMobile, mobileNavOpen, popInspect, setActiveModal, setMobileNavOpen, toggleSidebarCollapsed])
 
-  const menuButton =
-    isMobile || sidebarCollapsed ? (
-      <ToolButton icon={PanelLeftOpen} label="Expand sidebar ([)" onClick={() => (isMobile ? setMobileNavOpen(true) : toggleSidebarCollapsed())} />
-    ) : null
+  const shellValue = useMemo<ShellContextValue>(
+    () => ({
+      isMobile,
+      isNarrow,
+      menuButton:
+        isMobile || sidebarCollapsed ? (
+          <ToolButton icon={PanelLeftOpen} label="Expand sidebar ([)" onClick={() => (isMobile ? setMobileNavOpen(true) : toggleSidebarCollapsed())} />
+        ) : null,
+    }),
+    [isMobile, isNarrow, setMobileNavOpen, sidebarCollapsed, toggleSidebarCollapsed],
+  )
 
   return (
     <TooltipProvider>
       <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
         <ModeBanner />
         <AuthGate>
-          <ShellContext.Provider value={{ isMobile, isNarrow, menuButton }}>
+          <ShellContext.Provider value={shellValue}>
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {!isMobile && !sidebarCollapsed && <Sidebar />}
               <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

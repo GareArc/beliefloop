@@ -30,6 +30,13 @@ import { useUiStore } from "@/store/ui"
 
 const SETUP_STEP_KEYS = ["guidance", "repository", "ingestion", "knowledge"] as const
 
+function navLinkClass(active: boolean): string {
+  return cn(
+    "mb-0.5 flex min-h-[38px] w-full items-center gap-[11px] rounded-[var(--radius)] px-3 py-2 text-sm font-normal transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+    active ? "bg-accent font-semibold text-purple" : "text-secondary-text hover:bg-navhover hover:text-foreground",
+  )
+}
+
 export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const pathname = useRouterState({ select: state => state.location.pathname })
   const searchStr = useRouterState({ select: state => state.location.searchStr })
@@ -89,12 +96,6 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   }
 
   const setupDoneCount = setup.data ? SETUP_STEP_KEYS.filter(key => setup.data.steps[key].state === "done").length : 0
-
-  const navLinkClass = (active: boolean) =>
-    cn(
-      "mb-0.5 flex min-h-[38px] w-full items-center gap-[11px] rounded-[var(--radius)] px-3 py-2 text-sm font-normal transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-      active ? "bg-accent font-semibold text-purple" : "text-secondary-text hover:bg-navhover hover:text-foreground",
-    )
 
   return (
     <nav

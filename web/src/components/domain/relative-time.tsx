@@ -51,7 +51,7 @@ function onVisibilityChange(): void {
   }
   const now = Date.now()
   const detectedTz = getDefaultTimeZone()
-  for (const fn of [...visibilitySubscribers]) fn(now, detectedTz)
+  for (const fn of visibilitySubscribers) fn(now, detectedTz)
   scheduleNextBoundary()
 }
 

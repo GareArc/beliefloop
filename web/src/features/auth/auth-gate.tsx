@@ -46,13 +46,13 @@ function ServiceUnavailableView({ message, onRetry }: { message: string; onRetry
 export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const session = useApiQuery("getSession")
-  const [sessionExpired, setSessionExpired] = useState(false)
+  const [expiredAt, setExpiredAt] = useState<number | null>(null)
 
   // Drop cached data and show sign-in if any other operation answers 401 unauthenticated.
   useEffect(() => {
     const handleUnauthenticated = (error: unknown) => {
       if (!hasCode(error, ApiErrorCode.Unauthenticated)) return
-      setSessionExpired(true)
+      setExpiredAt(Date.now())
       queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] === "api" && queryKey[2] !== "getSession" })
       void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "api" && queryKey[2] === "getSession" })
     }
@@ -76,11 +76,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [queryClient])
 
-  useEffect(() => {
-    if (session.data && sessionExpired) {
-      setSessionExpired(false)
-    }
-  }, [session.data, sessionExpired])
+  const sessionExpired = expiredAt !== null && (!session.data || session.dataUpdatedAt <= expiredAt)
 
   // 503 unavailable must NEVER redirect to sign-in.
   if (hasCode(session.error, ApiErrorCode.Unavailable)) {

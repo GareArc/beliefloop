@@ -48,15 +48,15 @@ function cleanReturnTo(): string {
   return `${url.pathname}${search ? `?${search}` : ""}`
 }
 
+function handleSignIn(): void {
+  window.location.href = signInUrl(cleanReturnTo())
+}
+
 export function SignInPage({ sessionExpired = false }: { sessionExpired?: boolean }) {
   const theme = useUiStore(state => state.theme)
   const toggleTheme = useUiStore(state => state.toggleTheme)
   const errorCode = readSignInError()
   const errorInfo = errorCode ? SIGN_IN_ERROR_MESSAGES[errorCode] : null
-
-  const handleSignIn = () => {
-    window.location.href = signInUrl(cleanReturnTo())
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">

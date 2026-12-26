@@ -31,5 +31,6 @@ export const buttonVariants = cva(
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants>
 
 export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
+  // oxlint-disable-next-line react/button-has-type -- `type` defaults to "button" and is typed as ButtonHTMLAttributes["type"]
   return <button type={type} data-slot="button" className={cn(buttonVariants({ variant, size }), className)} {...props} />
 }
