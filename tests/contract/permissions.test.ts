@@ -68,6 +68,8 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "PUT /api/settings/models/providers/:provider/credential": "admin",
   "POST /api/settings/models/providers/:provider/test": "admin",
   "POST /api/settings/models/reset": "admin",
+  "GET /api/settings/models/prices": "admin",
+  "PATCH /api/settings/models/prices": "admin",
   "GET /api/settings/models/usage": "admin",
   "GET /api/beliefs": "member",
   "GET /api/beliefs/:beliefKey": "member",

@@ -1,5 +1,5 @@
 import type { Examples, NamedExamples } from "./examples"
-import type { MODEL_OPERATIONS, ModelSettings, ModelUsageLine } from "./models"
+import type { MODEL_OPERATIONS, ModelPrices, ModelSettings, ModelUsageLine } from "./models"
 
 const at = (minute: number) => `2026-12-20T09:${String(minute).padStart(2, "0")}:00.000Z`
 const DEEPSEEK = "https://api.deepseek.com"
@@ -79,6 +79,12 @@ const LINES: ModelUsageLine[] = [
   line({ role: "skeptic", profile: "second-opinion", model: "acme/acme-large", calls: 1, inputTokens: tokens(5230), cachedInputTokens: tokens(0, 1), outputTokens: tokens(410), totalTokens: tokens(5640) }),
 ]
 
+const { version, origin, updatedAt, updatedBy } = settings
+const FLASH_PRICE = { model: "deepseek/deepseek-flash", inputUsdPerMillion: 0.3, cachedInputUsdPerMillion: 0.03, outputUsdPerMillion: 0.5 }
+const LARGE_PRICE = { inputUsdPerMillion: 2, cachedInputUsdPerMillion: null, outputUsdPerMillion: 8 }
+// Invented prices, as everything else here.
+const prices: ModelPrices = { version, origin, updatedAt, updatedBy, canChange: true, prices: [FLASH_PRICE], unpriced: ["acme/acme-large", "acme/acme-medium"] }
+
 export const MODEL_EXAMPLES: Pick<Examples, keyof typeof MODEL_OPERATIONS> = {
   getModelSettings: { response: settings },
   updateModelSettings: { body: { expectedVersion: 2, roles: { investigator: "expert" } }, response: changed },
@@ -99,6 +105,11 @@ export const MODEL_EXAMPLES: Pick<Examples, keyof typeof MODEL_OPERATIONS> = {
     },
   },
   resetModelSettings: { body: { expectedVersion: 2 }, response: restored },
+  getModelPrices: { response: prices },
+  updateModelPrices: {
+    body: { expectedVersion: 2, prices: { "acme/acme-large": LARGE_PRICE } },
+    response: { ...prices, version: 3, updatedAt: at(40), prices: [{ model: "acme/acme-large", ...LARGE_PRICE }, FLASH_PRICE], unpriced: ["acme/acme-medium"] },
+  },
   getModelUsage: { query: {}, response: { from: "2026-12-14", to: "2026-12-20", lines: LINES, excludes: ["private_reviews", "index_maintenance"] } },
 }
 
@@ -121,6 +132,18 @@ export const MODEL_NAMED_EXAMPLES: NamedExamples = {
           'The address of "acme" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST',
         key_and_address: 'The address of "acme" changes. Send its key with the same change, or confirm that the stored key goes there',
       },
+      conflict: { stale: "Somebody changed the model settings meanwhile. Read them again" },
+      unavailable: { no_encryption_key: "SETTINGS_ENCRYPTION_KEY is required to change the models" },
+    },
+  },
+  getModelPrices: {
+    responses: {
+      none: { summary: "Nobody entered a price, so the cost of every call is unknown", value: { ...prices, prices: [], unpriced: ["acme/acme-large", "acme/acme-medium", "deepseek/deepseek-flash"] } },
+    },
+  },
+  updateModelPrices: {
+    failures: {
+      invalid_input: { unknown_provider: 'There is no provider "nobody"', no_model: '"deepseek" does not name a model. Write <provider>/<model>' },
       conflict: { stale: "Somebody changed the model settings meanwhile. Read them again" },
       unavailable: { no_encryption_key: "SETTINGS_ENCRYPTION_KEY is required to change the models" },
     },

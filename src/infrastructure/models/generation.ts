@@ -33,7 +33,7 @@ import {
   type Reply,
   throwIfStopped,
 } from "./calls"
-import { Adapter, type GenerationProfile } from "../../modules/models"
+import { Adapter, type GenerationProfile, type ModelSettings } from "../../modules/models"
 import { normalizeUsage } from "./usage"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
@@ -53,7 +53,7 @@ const ProviderState = z.strictObject({
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-export type BoundGeneration = { profile: GenerationProfile; apiKey: string }
+export type BoundGeneration = Pick<Awaited<ReturnType<ModelSettings["generation"]>>, "profile" | "apiKey" | "priceOf">
 
 // `bound` says what to call and with which key, and is asked again for every physical call.
 export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate): ModelGateway {
@@ -64,12 +64,12 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
       // What is wrong with the request or the settings is told before the call waits for a slot.
       prepare(request, (await bound()).profile)
       const next = async (): Promise<ModelCall<Answer<T>>> => {
-        const { profile, apiKey } = await bound()
+        const { profile, apiKey, priceOf } = await bound()
         const prepared = prepare(request, profile)
         const model = createModel(profile, apiKey, gate)
         const send = () => ask(model, profile, request, prepared, signal)
         const call = { operation: "model.generate", provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
-        return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, trace, signal, allowance, gate }
+        return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, trace, signal, allowance, gate, priceOf }
       }
       const completed = await callWithRetries(slots, signal, next)
       return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }

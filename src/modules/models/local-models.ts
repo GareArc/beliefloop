@@ -10,3 +10,9 @@ export const LOCAL_MODELS = {
   },
 } as const
 export type LocalModelName = keyof typeof LOCAL_MODELS
+
+export const LOCAL_PROVIDER = "transformers.js"
+// What the recorded name of every model that runs on this machine begins with. No configured provider has a dot in its name,
+// so a profile cannot pass for one.
+export const LOCAL_MODEL_PREFIX = `${LOCAL_PROVIDER}/`
+export const runsLocally = (model: string) => model.startsWith(LOCAL_MODEL_PREFIX)

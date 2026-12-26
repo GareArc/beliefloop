@@ -1,5 +1,6 @@
 export { Adapter, createEndpointPolicy, type EmbeddingProfile, type EndpointPolicy, type GenerationProfile, type LocalEmbeddingProfile, type ModelCatalog, type ModelConfig, type ModelProvider, parseModelCatalog, parseModelConfig, type RemoteEmbeddingProfile } from "./config"
-export { LOCAL_MODELS } from "./local-models"
+export { LOCAL_MODEL_PREFIX, LOCAL_MODELS, LOCAL_PROVIDER, runsLocally } from "./local-models"
 export { MODEL_ROLES, type ModelOverrides, type ModelRole, type ModelSelection, type SelectedRole } from "./overrides"
+export { estimateCost, type ModelPrice, type ModelPrices } from "./prices"
 export { CheckOutcome, type EndpointCheck, type EndpointChecker } from "./check"
 export { createModelSettings, keyMissing, notApproved, type ModelPatch, type ModelProblem, type ModelReadiness, type ModelSettings, type ModelState } from "./settings"
