@@ -32,8 +32,7 @@ describe.each(DATABASES)("%s migrations", (_, schemaFiles, folder) => {
   test("every migration file holds the statements between its two snapshots", async () => {
     const { snapshots, statements } = await readMigrations(folder)
     for (const [index, next] of snapshots.entries()) {
-      const previous = snapshots[index - 1]
-      if (!previous) continue
+      const previous = snapshots[index - 1] ?? generateDrizzleJson({})
       const expected = await generateMigration(previous, next)
       expect(expected).not.toEqual([])
       expect(statements[index]).toEqual(expect.arrayContaining(expected.map(statement => statement.trim())))
@@ -56,7 +55,11 @@ test("the Core and Memory histories share no table, and Core holds nothing of a 
   expect(core.statements.flat().some(statement => /projection/i.test(statement))).toBe(false)
 })
 
-test("the Memory database installs the extensions its projection needs", async () => {
-  const { statements } = await readMigrations(MEMORY_MIGRATIONS)
-  expect(statements[0]).toEqual(["CREATE EXTENSION IF NOT EXISTS vector;", "CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
+test("each database installs the extensions that its queries need, before anything else", async () => {
+  const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
+  const installed = (statements: string[]) => statements.filter(statement => /create extension/i.test(statement))
+  // The search for similar Topics compares words in Core.
+  expect(installed(core.statements.flat())).toEqual(["CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
+  expect(core.statements[0]![0]).toBe("CREATE EXTENSION IF NOT EXISTS pg_trgm;")
+  expect(memory.statements[0]!.slice(0, 2)).toEqual(["CREATE EXTENSION IF NOT EXISTS vector;", "CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
 })

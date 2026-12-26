@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+--> statement-breakpoint
 CREATE TABLE "assistant_conversations" (
 	"id" text PRIMARY KEY NOT NULL,
 	"person_id" text NOT NULL,

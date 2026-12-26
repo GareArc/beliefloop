@@ -69,7 +69,7 @@ async function refuseForeignHistory(client: SQL, migrationsFolder: string): Prom
   )
 }
 
-// `required` names the extensions this database needs. The Core database needs none of its own.
+// `required` names the extensions this database needs. Core names none: its first migration installs pg_trgm.
 export async function probeDatabase(db: Queries, required: readonly string[] = []): Promise<DatabaseReadiness> {
   const installed = await readExtensions(db).catch(() => null)
   const extensions = Object.fromEntries(required.map(name => [name, installed?.get(name) ?? null]))
