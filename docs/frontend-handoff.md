@@ -4,27 +4,32 @@ For the team that builds the product screens. The API and its generated contract
 
 ## Operation readiness
 
-Target for [API readiness](https://github.com/GareArc/beliefloop/issues/92). Until generated contracts expose these fields, use the shipped operations below. The prototype in #37 is a design reference. Record its reviewed version and unmapped interactions before claiming screen coverage.
-
-Use one generated OpenAPI document. Each operation declares `x-implementation-status` as `implemented` or `planned`. Fixture mode is an independent session mode. A planned operation includes the future success schema and examples and the current live error. Generate TypeScript and documentation from the same executable contract. Preserve existing operation IDs and successful behavior.
+Some operations are built, and others are planned: their route, access, validation and answers are fixed, and the logic behind them is missing. `x-implementation-status` in the [OpenAPI document](../openapi/README.md) and the column *Status* in [api.md](api.md) say which. A fixture server answers both kinds in the same way, so build the screen against it now.
 
 | Signal | Client behavior |
 |---|---|
-| Planned, valid authorized request in live mode | Show feature pending. HTTP 501 with `{"error":{"code":"not_implemented","message":"Feature pending","retryable":false}}`. No work scheduled or domain writes |
-| Fixture mode | Label examples. Exercise success, empty, error and partial results with stable synthetic references and no live dependencies |
+| Planned operation on a live server | Show "feature pending". HTTP 501 with `{"error":{"code":"not_implemented","message":"Feature pending","retryable":false}}`. No work scheduled or domain writes |
+| `X-Execution-Mode: fixture` on every answer | Label examples. Exercise success, empty, error and partial results with stable synthetic references and no live dependencies |
 | Implemented but not configured | Show the missing prerequisite and a permitted setup action. Never treat missing credentials as planned |
 | No session or insufficient permission | Follow sign-in or hide privileged actions. The server still enforces access |
 | Temporary outage or conflict | Use the declared error and retry policy. Refresh stale state before another write |
 
-Expose effective capability information for the current user (supported, configured, permitted, operational state and safe reason). Reuse session and integration reads where sufficient. A frontend visibility check cannot authorize a request. Only explicitly scoped bootstrap and sign-in exchanges may bypass normal session admission for setup.
+**What to offer.** `getCapabilities` tells the viewer for each feature:
 
-For each user action record the owning domain, role, method/path, operation ID, success, errors, fixture, implementation status and test in the [handoff matrix](https://github.com/GareArc/beliefloop/issues/92). Include filtering, pagination, sort stability and time boundaries when relevant. Verify schema parity, unauthorized denial, invalid input and authorized planned responses with a generated consumer.
+| Field | Means |
+|---|---|
+| `supported` | `all`, `some` or `none` of its operations are built. `plannedOperations` names the others |
+| `permitted` | Which part of it this person may use: `all`, `some` or `none` |
+| `configured` | `false`: something has to be set up first. `null`: it needs nothing |
+| `state`, `reason`, `action` | The codes of `getStatus`, with the next step if this person can take it |
+
+Use it for navigation and empty states. It decides nothing: the server checks every request. The coverage matrix in [#92](https://github.com/GareArc/beliefloop/issues/92) maps each action of a person to its operation, permission, status, fixture and test.
 
 ## What is ready
 
 | Part | State |
 |---|---|
-| Backend and HTTP API | Ready to bind. Every operation in [api.md](api.md) answers from real modules, and tests call each of them over HTTP. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
+| Backend and HTTP API | Ready to bind. Operations that are marked as implemented in [api.md](api.md) answer from real modules, and tests call each of them over HTTP. Planned ones answer 501. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
 | Typed client and hooks, `web/src/api` | Ready. The harness and its browser test use them |
 | Harness, `/harness` | Ready as a tool. It is no product interface |
 | Product screens, `web/src/features` | None exists. The folder is empty, `/` shows only the name, and so no screen uses the API yet |
@@ -45,17 +50,20 @@ Every server listens on port 3000, so switching the mode means switching the ser
 
 The server says which mode it is in, and nothing in the client chooses one. Put `<ModeBanner />` from `@/components/mode-banner` above everything else. It shows a fixture, a replay and any note of the server, and nothing in an ordinary live run.
 
-**Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Repositories show every state, and enabling, archiving, restoring and adding one work. Sync, backfill, access check and a new document answer with an example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds.
+`bun run dev:fixtures --setup` starts as a new installation, to build the [first setup](#first-setup-of-an-installation). A generated client is [tested](../tests/contract/generated-client.test.ts) with every operation of that server.
+
+**Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Repositories show every state, and enabling, archiving, restoring and adding one work. Sync, backfill, access check and a new document answer with an example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds. A question to the assistant with `#fail` breaks off, and one with `#empty` finds nothing.
 
 ## Sign-in, roles and errors
 
 | Situation | What to do |
 |---|---|
+| Start of the page | Ask `getSetupStatus`, which needs no session. `initialized: false` leads to the [first setup](#first-setup-of-an-installation) |
 | `getSession` answers 401 `unauthenticated` | Show the sign-in. It is a navigation and no `fetch`: `location.href = "/api/auth/google/login?returnTo=" + encodeURIComponent(path)`. The browser comes back to `returnTo` with a session cookie |
-| `?signInError=<code>` in the address | The sign-in did not work: `cancelled`, `expired`, `domain_not_allowed`, `email_not_verified`, `account_disabled` or `failed`. Nobody has a session then |
+| `?signInError=<code>` in the address | The sign-in did not work: `cancelled`, `expired`, `domain_not_allowed`, `email_not_verified`, `account_disabled`, `wrong_account`, `settings_changed`, `setup_required` or `failed`. An earlier session stays |
 | 401 from any other operation | The session ended or the account was disabled. Drop what is cached and show the sign-in |
 | Signing out | `POST /api/auth/logout` with `Content-Type: application/json` and `{}`. It answers 204. Load the page again afterwards |
-| A control for an Admin | Show it if its permission stands in `getSession.permissions`: `manage_workspace`, `manage_sources`, `manage_members`. Everybody has `participate`. Operations for an Admin are marked in the contract and answer 403 `forbidden` to others |
+| A control for an Admin | Show it if its permission stands in `getSession.permissions`: they begin with `manage_`. Everybody has `participate`. Operations for an Admin are marked in the contract and answer 403 `forbidden` to others |
 | `getSession.setupCompletedAt` is null | The shared setup is open. An Admin sees the steps of `getSetup`. Others can use everything meanwhile |
 | `getSession.onboardedAt` is null | The first visit of this person. Show the welcome, then send `acknowledgeOnboarding`. It is independent of the setup |
 
@@ -97,6 +105,31 @@ const { member, members, groups, nameOf, select } = useViewer()
 
 `bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
 
+## First setup of an installation
+
+A page without a session, at `/setup`, where `setup-code` sends the operator. All steps belong to one browser, because a cookie holds the claim.
+
+1. `getSetupStatus`. Show `callbackUrl`: it has to be registered at Google.
+2. `redeemSetupCode` with the code of the operator.
+3. `saveSetupSignIn` with the client, the domain and the address of the first Admin. `getSetupSignIn` gives back what is staged, without the secret, after a reload.
+4. `testSetupSignIn` says whether Google accepts the client. It cannot check the callback.
+5. Navigate to `/api/auth/setup/google?returnTo=…`. The person comes back as an Admin with a session, or with `signInError`, and then nothing changed.
+
+The same page serves `setup-code --recover`. `getSetupStatus` then says `codeRedeemed`, while `initialized` is true.
+
+## Settings
+
+For Admins. Every area works alike, and [api.md](api.md) has the forms.
+
+- An answer has the `version` of its area. Send it as `expectedVersion`. `conflict` means that somebody was faster: read again and show what changed.
+- A secret is never sent back, only `isSet` and `isReadable`. Leave its field out to keep it. Otherwise send `{ action: "replace", value }` or `{ action: "clear" }`.
+- `origin` is `default`, `environment` (taken over once) or `stored`. A change answers 503 if the server has no `SETTINGS_ENCRYPTION_KEY`: show the message.
+- A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
+- A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
+- Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.
+
+**Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
+
 ## Setup of the workspace
 
 `completeSetup` records that an Admin finished the setup. It is no judgment about the knowledge, so do not call the workspace ready, complete or verified because of it.
@@ -113,7 +146,10 @@ const { member, members, groups, nameOf, select } = useViewer()
 | Sidebar, account | `getSession`, `listMembers`, `countFindings`, `listTopics` | Badge: `unread` of `countFindings` with `delivery: "notify"`. Pins: `listTopics` with `pinned: true`. The account menu shows `member` and signs out. |
 | Setup of the workspace | `getSetup`, `completeSetup` | `steps` with `state` and `needs`: what helps, who can do it and which operation does it. `canComplete` and `completionBlock` for the button. One input is enough, no step has to be done. See [below](#setup-of-the-workspace). |
 | Personal welcome | `getOnboarding`, `acknowledgeOnboarding`, `updateProfile` | `isFirstVisit`, `missingProfileFields`. |
-| Members | `listMembers`, `updateMember` | `role`, `isActive`. For Admins. |
+| Members, groups | `searchMembers`, `getMember`, `updateMember`, `listGroups`, `createGroup`, `updateGroup`, `deleteGroup`, `addGroupMember`, `removeGroupMember` | Everybody reads, Admins change. A group labels people and changes no access. |
+| Workspace settings | `getWorkspace`, `updateWorkspace`, `listSettings`, `listSettingsChanges` | Who changed what and when, without the values. |
+| Models and usage | `getModelSettings`, `updateModelSettings`, `setModelCredential`, `testModelProvider`, `getModelUsage` | `problems` names what is missing. Usage leaves out the private reviews and says so, so the bill can be higher. |
+| Runtime | `getRuntime`, `listTasks`, `pausePaidCalls`, `resumePaidCalls`, `triggerWork`, `getRuntimeSettings`, `updateRuntimeSettings` | `waitsFor` says why a task does not run. `retry` names the operation that tries it again. |
 | Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |
 | Inbox (提醒) | `listFindings` with `delivery: "notify"` | `question` is the title. `isRead`, `topics[]` (can be empty), `commentCount`, `publishedAt`. |
 | All findings (全部发现) | `listFindings`, `countFindings` | Same filters for both: `delivery`, `classification`, `status`, `unread`, `topic`, `untagged`, `participant`, `from`, `to`, `text`. `sort` is `newest` or `oldest`. |

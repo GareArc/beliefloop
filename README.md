@@ -26,7 +26,7 @@ When one team changes a shared contract, other teams often don't find out until 
 You need Docker with Compose v2 and an OAuth client in a Google Workspace. No host Bun install is needed.
 
 1. In the Google Cloud console, create an OAuth client of the type *Web application* with the redirect URI `http://localhost:3000/api/auth/google/callback`. [Step by step](docs/deployment.md#1-register-the-sign-in-at-google).
-2. `cp .env.example .env` and fill in the client, your Workspace domain, a random `SESSION_SECRET` and `BOOTSTRAP_ADMIN_EMAIL`. Leave `DEEPSEEK_API_KEY` unset to avoid paid calls.
+2. `cp .env.example .env` and fill in a random `SESSION_SECRET` and `SETTINGS_ENCRYPTION_KEY`, the client, your Workspace domain and `BOOTSTRAP_ADMIN_EMAIL`. The first start takes the last four over, and an Admin changes them later without a restart. Leave `DEEPSEEK_API_KEY` unset to avoid paid calls.
 3. Start it:
 
 ```sh
@@ -44,7 +44,7 @@ Stop with `docker compose down` to keep the database volume. Adding `--volumes` 
 
 ### Try a real change
 
-1. Set `DEEPSEEK_API_KEY` in the private `.env`. For private repositories also set a read-only `GITHUB_TOKEN`. Run `docker compose up --build --wait` again. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
+1. As an Admin, store the key of the model with [`setModelCredential`](docs/api.md#models), and for private repositories a read-only token with `updateGitHubSettings`. Until a screen exists, `DEEPSEEK_API_KEY` and `GITHUB_TOKEN` in the private `.env` work too: a start takes each of them over while nothing is stored. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
 2. As an Admin, in **Documents**, preview and submit a short team rule marked **team guidance**. Check **Knowledge** for the extracted Beliefs before adding a related change.
 3. In **Repositories**, add `owner/name`. Collection starts at registration. Use **Sync now** for new merges or **Backfill** with a recent start date for an existing merged PR.
 4. Follow processing in **Activity** and **Analyses**. A change may produce no Ticket. Ordinary candidates wait about ten minutes before final review.

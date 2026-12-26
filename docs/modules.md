@@ -17,6 +17,8 @@ Agree on shared schemas, a sanitized scenario and contract-compatible test doubl
 | [M7 Platform](#m7-platform) | Fake clock, fake services and a failing model | Real dispatch from M1, M4 and M5 execution |
 | [M8 Trace](#m8-trace) | Interleaved run events and historical refs | Instrument M7 calls and M3 reads, link M1 commits to M6 |
 
+Sign-in, members and groups, settings, model settings and the runtime administration are modules beside M1–M8, with the [same rules](architecture.md#product-boundaries). A planned operation of the API is a slice to start with: its contract, fixtures and contract tests stand, and the owner writes the use case and its adapter.
+
 Every module must run independently through the same public service entry used by the application. Supply a repeatable fixture, contract tests, a failure case and evidence from a real integration. Record the command, observed output and limitations. Label mocks and replay. A module demo alone cannot establish product acceptance.
 
 ## M1 Cognitive Core
