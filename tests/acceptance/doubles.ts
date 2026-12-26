@@ -2,6 +2,7 @@ import { PULL_REQUESTS } from "../../evals/development/scenario"
 import { githubDouble } from "../../scripts/github-double"
 import { startSimulatedGoogle } from "../simulated-google"
 import { answerAsVendor, type VendorOptions } from "../simulated-vendor"
+import { streamed } from "../streaming-vendor"
 import { ACCEPTANCE, PEOPLE } from "./people"
 
 // SIMULATED Google, GitHub and model for the acceptance run in Docker Compose. The names of the real services lead here
@@ -25,6 +26,8 @@ let githubRequests = 0
 let githubWithToken = 0
 // Every answered call of a model: which key it brought and which model it named. The keys are invented.
 const modelCalls: { key: number; model: string }[] = []
+// As the simulated model of tests/simulated-vendor.ts reports it.
+const USAGE = { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 }
 const bearerOf = (request: Request) => request.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? ""
 const limits = { limit: 5000, remaining: 4990, reset: Math.floor(Date.now() / 1000) + 3600 }
 
@@ -48,12 +51,21 @@ async function answer(request: Request): Promise<Response> {
     if (key < 0) return Response.json({ error: { message: "simulated refusal of the key" } }, { status: 401 })
     // The list of models costs nothing and is no call.
     if (request.method === "GET" && url.pathname.endsWith("/models")) return Response.json({ object: "list", data: ACCEPTANCE.models.map(id => ({ id, object: "model" })) })
-    const { messages, model } = (await request.json()) as { messages: { role: string; content: string }[]; model: string }
+    const { messages, model, stream } = (await request.json()) as { messages: { role: string; content: string }[]; model: string; stream?: boolean }
     modelCalls.push({ key, model })
+    // The assistant looks for nothing more and cites the first record, and one that it was not given.
+    if (messages.some(({ role, content }) => role === "system" && content.includes("You prepare the answer to a question"))) {
+      vendor.asked.push("assistant")
+      return Response.json({ model: "served", choices: [{ message: { role: "assistant", content: '{"ready":true}' }, finish_reason: "stop" }], usage: USAGE })
+    }
+    if (stream) {
+      vendor.asked.push("assistant")
+      return streamed(["The records name a limit [", "1", "]. Nothing else", " is known [99]."], { usage: USAGE })()
+    }
     return Response.json(answerAsVendor(messages, vendor))
   }
   // For the run itself.
-  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, github: github.reads, githubRequests, githubWithToken, modelCalls })
+  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, asked: Object.fromEntries(Object.entries(Object.groupBy(vendor.asked, role => role)).map(([role, calls]) => [role, calls!.length])), github: github.reads, githubRequests, githubWithToken, modelCalls })
   if (url.pathname.startsWith("/control/merge/")) return Response.json({ merged: github.merge(url.pathname.split("/").at(-1) as keyof typeof CATALOG, new Date().toISOString()) })
   if (url.pathname === "/control/model") {
     isModelDown = url.searchParams.get("down") === "true"

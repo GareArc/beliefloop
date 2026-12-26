@@ -4,8 +4,10 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, type ModelUsageReport } from "../../contracts/http"
+import { EXAMPLES } from "../../contracts/http/examples"
 import { requestOf } from "../requests"
 import { type Browser, createBrowsers } from "./client"
+import { completeness } from "./completeness"
 import { ACCEPTANCE } from "./people"
 
 // The integrated acceptance of the product. It builds the image, starts it with Docker Compose in a project of its own,
@@ -114,7 +116,7 @@ async function until<T>(what: string, probe: () => Promise<T | null | undefined 
 }
 
 const statusOf = async (path: string, init?: RequestInit) => (await fetch(`${BASE}${path}`, { redirect: "manual", ...init })).status
-const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[] }
+const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; asked: Record<string, number>; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[] }
 // A question waits ten minutes for its review. The run does not.
 const skipQuietWindow = () => query("update candidates set quiet_until = now() - interval '1 second' where state = 'waiting'")
 const rowsOf = (tables: string[]) =>
@@ -127,6 +129,12 @@ const digestsOf = (tables: string[]) =>
 const { browser, used, forget } = createBrowsers(BASE, DOUBLES)
 const ana = browser()
 const ben = browser()
+
+async function restart(): Promise<void> {
+  await compose("restart", "app")
+  await compose("up", "--detach", "--no-build", "--wait")
+}
+const product = completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, asked: async () => (await calls()).asked, control: async path => (await fetch(`${DOUBLES}/control/${path}`)).json() })
 
 async function publishedFinding(viewer: Browser, except: string[] = []) {
   return until("a published finding", async () => {
@@ -147,10 +155,18 @@ async function fresh(): Promise<void> {
   await settings()
   await sources()
   await cognition()
+  await product.evidence(ticketId, laterId)
+  await product.discovery(ticketId)
+  await product.inbox(ticketId)
+  await product.assistant()
+  await product.measurement()
+  await product.preferences()
   await persistence()
   await dynamicSettings()
   await pausing()
   await frontend()
+  await product.audit()
+  await product.isolation()
   await leaving()
   await configuration()
 }
@@ -247,8 +263,7 @@ async function dynamicSettings(): Promise<void> {
     equal("a change of an old version", (await ana.refused("updateModelSettings", { body: { expectedVersion: version, concurrentCalls: 2 } })).code, "conflict")
   })
   await check("B2", "a restart keeps the settings, and the usage is told by model and role", async () => {
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     equal("after the restart", await readOne("fourth.md"), { key: 1, model: ACCEPTANCE.models[1] })
     const usage: ModelUsageReport = await ana.call("getModelUsage")
     const text = JSON.stringify(usage)
@@ -288,8 +303,7 @@ async function pausing(): Promise<void> {
     return waiting.join(", ")
   })
   await check("C2", "neither a restart nor other settings end the pause", async () => {
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     const { version } = await ana.call("getModelSettings")
     await ana.call("setModelCredential", { params: { provider: "deepseek" }, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[0]) } })
     await Bun.sleep(8_000)
@@ -306,14 +320,16 @@ async function pausing(): Promise<void> {
     const { model, github } = await calls()
     equal("one call for each input", model - held, 2)
     equal("reads of the diff", github[`example/harbor#${PULL_REQUESTS.uncovered.number}`], 1)
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     await Bun.sleep(8_000)
     equal("after another restart", (await calls()).model, model)
   })
 }
 
-// Scenarios E and F: every operation as somebody who may not call it, and every planned one as somebody who may.
+// The operations that only answered 501 before #113.
+const ONCE_PLANNED = ["getBeliefGraph", "getBeliefImpact", "getAnalyticsOverview", "getTicketTrends", "getBeliefTrends", "getSourceStatistics", "getTopicDistribution", "getRunStatistics", "getUsageStatistics", "discover", "suggest", "listRelated", "listConversations", "createConversation", "getConversation", "deleteConversation", "askAssistant", "stopAnswer", "listNotifications", "countUnreadNotifications", "markNotificationRead", "markAllNotificationsRead", "getNotificationPreferences", "updateNotificationPreferences", "getPreferences", "updatePreferences", "listSavedFilters", "createSavedFilter", "updateSavedFilter", "deleteSavedFilter"] as const satisfies (keyof ApiOperations)[]
+
+// Scenarios E and F: every operation as somebody who may not call it, and those that were planned as somebody who may.
 async function frontend(): Promise<void> {
   const names = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
   const outcomeOf = async (name: keyof ApiOperations, cookie: string | undefined) => {
@@ -322,14 +338,21 @@ async function frontend(): Promise<void> {
     const response = await fetch(new Request(request, { headers }))
     return { status: response.status, body: await response.json(), mode: response.headers.get("X-Execution-Mode") }
   }
-  await check("E", "every planned operation says 501 to a request that is right, and never answers with an example", async () => {
-    const planned = names.filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned)
-    for (const name of planned) {
-      equal(name, await outcomeOf(name, ana.session()), { status: 501, body: { error: { code: "not_implemented", message: "Feature pending", retryable: false } }, mode: "live" })
-    }
+  await check("E", "nothing is planned any more, and what was planned before answers live and never with an example", async () => {
+    equal("planned", names.filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned), [])
     const { features } = await ana.call("getCapabilities")
-    equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations).toSorted(), planned.toSorted())
-    return `${planned.length} of ${names.length} operations`
+    equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations), [])
+    const alex = browser()
+    await alex.signIn("alex")
+    const outcomes: Record<number, number> = {}
+    for (const name of ONCE_PLANNED) {
+      const { status, body, mode } = await outcomeOf(name, alex.session())
+      holds(`${name} answers with ${status}`, [200, 404].includes(status) && mode === "live")
+      // The records of the examples do not exist here, so nothing of them can be found.
+      if (API_OPERATIONS[name].method === HttpMethod.Get) holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
+      outcomes[status] = (outcomes[status] ?? 0) + 1
+    }
+    return `${ONCE_PLANNED.length} operations: ${Object.entries(outcomes).map(([status, times]) => `${times} × ${status}`).join(", ")}`
   })
   await check("F1", "without a session every operation is refused, and a Member is refused every administration", async () => {
     for (const name of names) equal(name, (await outcomeOf(name, undefined)).status, 401)
@@ -531,12 +554,11 @@ async function cognition(): Promise<void> {
   })
 }
 
-const HISTORY = ["members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
+const HISTORY = ["audit_events", "notification_events", "notifications", "members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
 async function persistence(): Promise<void> {
   await check("20", "a restart keeps accounts, sessions, setup and history", async () => {
     const [before, asked] = [await rowsOf(HISTORY), await calls()]
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     equal("the rows", await rowsOf(HISTORY), before)
     equal("the same session", (await ben.call("getSession")).member.name, "Benno Roth")
     holds("the Ticket", (await ben.call("getTicket", { params: { ticketId } })).resolution)
@@ -696,7 +718,7 @@ async function seedBefore(): Promise<void> {
 
 async function upgrade(): Promise<void> {
   let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[] })
+  let asked = await Promise.resolve({ model: 0, asked: {} as Record<string, number>, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[] })
   const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
   await check("U1", "the earlier version runs on a new volume and leaves data of two people", async () => {
     await run(["docker", "tag", values.from!, IMAGE])

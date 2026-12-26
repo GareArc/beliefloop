@@ -4,7 +4,7 @@ For the team that builds the product screens. The API and its generated contract
 
 ## Operation readiness
 
-Some operations are built, and others are planned: their route, access, validation and answers are fixed, and the logic behind them is missing. `x-implementation-status` in the [OpenAPI document](../openapi/README.md) and the column *Status* in [api.md](api.md) say which. A fixture server answers both kinds in the same way, so build the screen against it now.
+Every operation is built at the moment. A later one can be planned: its route, access, validation and answers are fixed, and the logic behind it is missing. `x-implementation-status` in the [OpenAPI document](../openapi/README.md) and the column *Status* in [api.md](api.md) say which. A fixture server answers both kinds in the same way, so build the screen against it now.
 
 | Signal | Client behavior |
 |---|---|
@@ -29,7 +29,7 @@ Use it for navigation and empty states. It decides nothing: the server checks ev
 
 | Part | State |
 |---|---|
-| Backend and HTTP API | Ready to bind. Operations that are marked as implemented in [api.md](api.md) answer from real modules, and tests call each of them over HTTP. Planned ones answer 501. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
+| Backend and HTTP API | Ready to bind. Operations that are marked as implemented in [api.md](api.md) answer from real modules, and tests call each of them over HTTP. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
 | Typed client and hooks, `web/src/api` | Ready. The harness and its browser test use them |
 | Harness, `/harness` | Ready as a tool. It is no product interface |
 | Product screens, `web/src/features` | None exists. The folder is empty, `/` shows only the name, and so no screen uses the API yet |
