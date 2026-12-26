@@ -2,7 +2,7 @@
 // localhost and count what they are asked, the sign-in and GitHub. Each composed application stands for one process.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "../../contracts"
-import { type Capabilities, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "../../contracts/http"
+import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "../../contracts/http"
 import { type Application, compose } from "../../src/composition"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { traceEvents } from "../../src/infrastructure/postgres/schema/trace"
@@ -30,7 +30,7 @@ const PATH = "/api/settings/models"
 
 // Knows some keys, and names what it was asked: the key and the model of each generation.
 function startVendor(...keys: string[]) {
-  const vendor = { keys, calls: [] as { key: string; model: string; maxTokens: number }[], lists: [] as string[], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } as object | undefined }
+  const vendor = { keys, calls: [] as { key: string; model: string; maxTokens: number }[], lists: [] as string[], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } as object | undefined, answersAs: null as string | null }
   const server = Bun.serve({
     port: 0,
     async fetch(received) {
@@ -44,7 +44,7 @@ function startVendor(...keys: string[]) {
       if (!vendor.keys.includes(key)) return new Response(`${VENDOR_WORDS} ${key}`, { status: 401 })
       if (received.method === "GET") return Response.json({ object: "list", data: [{ id: "deepseek-flash" }, { id: "acme-medium" }] })
       const { model } = vendor.calls.at(-1)!
-      return Response.json({ model, choices: [{ message: { role: "assistant", content: '{"answer":"yes"}' }, finish_reason: "stop" }], usage: vendor.usage })
+      return Response.json({ model: vendor.answersAs ?? model, choices: [{ message: { role: "assistant", content: '{"answer":"yes"}' }, finish_reason: "stop" }], usage: vendor.usage })
     },
   })
   afterAll(() => server.stop(true))
@@ -72,7 +72,7 @@ let logged: unknown[] = []
 let answers: string[] = []
 beforeEach(async () => {
   deepseek.keys = [ENV_KEY, NEW_KEY]
-  for (const vendor of [deepseek, acme, custom]) Object.assign(vendor, { calls: [], lists: [], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })
+  for (const vendor of [deepseek, acme, custom]) Object.assign(vendor, { calls: [], lists: [], status: 200, usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 }, answersAs: null })
   process.env[VARIABLES[0]] = ENV_KEY
   delete process.env[VARIABLES[1]]
   ;[open, logged, answers] = [[], [], []]
@@ -114,6 +114,8 @@ async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own =
     credential: (provider: string, body: object) => ok<ModelSettings>("PUT", `${PATH}/providers/${provider}/credential`, body),
     check: (provider: string, body: object = {}) => ok<ModelProviderCheck>("POST", `${PATH}/providers/${provider}/test`, body),
     reset: (body: object) => ok<ModelSettings>("POST", `${PATH}/reset`, body),
+    prices: () => ok<ModelPrices>("GET", `${PATH}/prices`),
+    setPrices: (expectedVersion: number, prices: object) => ok<ModelPrices>("PATCH", `${PATH}/prices`, { expectedVersion, prices }),
     usage: (query = "") => ok<ModelUsageReport>("GET", `${PATH}/usage${query}`),
     status: () => ok<SystemStatus>("GET", "/api/status"),
     investigation: async () => ({
@@ -444,6 +446,99 @@ describe("the usage", () => {
     expect((await process.usage("?from=2020-01-01&to=2020-01-31")).lines).toEqual([])
     for (const query of ["?from=2020-01-01&to=2020-02-01", "?from=2020-01-02&to=2020-01-01", "?from=yesterday"]) expect((await process.send("GET", `${PATH}/usage${query}`)).status).toBe(400)
     await close()
+  })
+})
+
+describe("the prices", () => {
+  const FLASH = "deepseek/deepseek-flash"
+  const price = (input: number, cached: number | null, output: number) => ({ inputUsdPerMillion: input, cachedInputUsdPerMillion: cached, outputUsdPerMillion: output })
+  const cached = (hits?: number) => ({ prompt_tokens: 1_000, completion_tokens: 100, total_tokens: 1_100, ...(hits !== undefined && { prompt_tokens_details: { cached_tokens: hits } }) })
+  const today = () => new Date().toISOString().slice(0, 10)
+
+  test("nothing has a price until an Admin enters one, and each call keeps the estimate of its moment, also after a restart", async () => {
+    // The trace takes the time of the machine, and the analytics count up to the time of the application.
+    const process = await start({ clock: systemClock })
+    const { context, close } = await startRun(ActorKind.Skeptic, "investigate-1")
+    const period = { from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 86_400_000).toISOString() }
+    const costs = async () => (await openedEvents()).flatMap(({ name, data }) => (name === TraceEventName.CallEnded ? [(data as { model: { estimatedCost?: number } }).model.estimatedCost] : []))
+    const ask = () => process.ask(ActorKind.Skeptic, context)
+    expect(await process.prices()).toMatchObject({ version: 1, canChange: true, prices: [], unpriced: ["acme/acme-medium", FLASH] })
+
+    deepseek.usage = cached(400)
+    await ask()
+    expect(await costs()).toEqual([undefined])
+    expect((await process.usage(`?from=${today()}&to=${today()}`)).lines).toMatchObject([{ calls: 1, estimatedCostUsd: null }])
+
+    expect(await process.setPrices(1, { [FLASH]: price(2, 0.5, 8) })).toMatchObject({ version: 2, updatedBy: "alex", prices: [{ model: FLASH, ...price(2, 0.5, 8) }], unpriced: ["acme/acme-medium"] })
+    await ask()
+    // Without the number of cached tokens the cost is unknown as long as they have a price of their own.
+    deepseek.usage = cached()
+    await ask()
+    await process.setPrices(2, { [FLASH]: price(10, null, 0) })
+    await ask()
+    deepseek.usage = undefined
+    await ask()
+    // The model that answers counts, whatever was asked for.
+    ;[deepseek.usage, deepseek.answersAs] = [cached(0), "deepseek-flash-2"]
+    await ask()
+    const stored = [undefined, 0.0022, undefined, 0.01, undefined, undefined]
+    expect(await costs()).toEqual(stored)
+
+    const total = { known: 0.0122, unknownCalls: 4 }
+    const tell = async (from: typeof process) => (await from.send("GET", `/api/analytics/usage?${new URLSearchParams(period)}`)).body
+    const before = await tell(process)
+    expect(before).toMatchObject({ totals: { calls: 6, estimatedCostUsd: total }, byModel: [{ model: FLASH, calls: 5, isPaid: true, estimatedCostUsd: { known: 0.0122, unknownCalls: 3 } }, { model: `${FLASH}-2`, calls: 1, estimatedCostUsd: { known: null, unknownCalls: 1 } }] })
+    const { lines } = await process.usage(`?from=${today()}&to=${today()}`)
+    expect(lines.map(({ model, estimatedCostUsd }) => [model, estimatedCostUsd])).toEqual([[FLASH, { known: 0.0122, unknownCalls: 3 }], [`${FLASH}-2`, null]])
+
+    // Another price, a removed one and a new process change nothing that was called before.
+    expect((await process.setPrices(3, { [FLASH]: price(500, 500, 500) })).version).toBe(4)
+    expect(await process.setPrices(4, { [FLASH]: null })).toMatchObject({ version: 5, prices: [] })
+    const next = await start({ clock: systemClock })
+    const after = await tell(next)
+    expect({ ...after, computedAt: null }).toEqual({ ...before, computedAt: null })
+    expect(await costs()).toEqual(stored)
+    // The new process uses what is committed now.
+    await next.setPrices(5, { [`${FLASH}-2`]: price(1, 1, 0) })
+    await next.ask(ActorKind.Skeptic, context)
+    expect((await costs()).at(-1)).toBe(0.001)
+    await close()
+  })
+
+  test("a change is checked, versioned and audited, and a reset leaves the prices", async () => {
+    const process = await start()
+    await process.setPrices(1, { [FLASH]: price(1, null, 2), "acme/other/name": price(0, 0, 0) })
+    const refused = [
+      [{ expectedVersion: 1, prices: { [FLASH]: null } }, 409, "somebody was faster"],
+      [{ expectedVersion: 2, prices: { "nobody/model": price(1, 1, 1) } }, 400, "no such provider"],
+      [{ expectedVersion: 2, prices: { deepseek: price(1, 1, 1) } }, 400, "no model"],
+      [{ expectedVersion: 2, prices: { "deepseek/": price(1, 1, 1) } }, 400, "no model"],
+      [{ expectedVersion: 2, prices: { constructor: price(1, 1, 1) } }, 400, "no provider either"],
+      [{ expectedVersion: 2, prices: { [FLASH]: price(-1, 1, 1) } }, 400, "less than nothing"],
+      [{ expectedVersion: 2, prices: { [FLASH]: { inputUsdPerMillion: 1 } } }, 400, "half a price"],
+      [{ expectedVersion: 2, prices: Object.fromEntries(Array.from({ length: 201 }, (_, index) => [`deepseek/${index}`, price(1, 1, 1)])) }, 400, "too many"],
+    ] as const
+    for (const [body, status, why] of refused) expect([why, (await process.send("PATCH", `${PATH}/prices`, body)).status]).toEqual([why, status])
+    for (const [method, body] of [["GET", undefined], ["PATCH", { expectedVersion: 2, prices: {} }]] as const) expect((await process.send(method, `${PATH}/prices`, body, "robin")).status).toBe(403)
+    const kept = [{ model: "acme/other/name", ...price(0, 0, 0) }, { model: FLASH, ...price(1, null, 2) }]
+    const checked = (await process.send("PATCH", `${PATH}/prices`, { expectedVersion: 2, validateOnly: true, prices: { [FLASH]: null } })).body
+    expect(checked).toMatchObject({ prices: [kept[0]] })
+    expect(await process.prices()).toMatchObject({ version: 2, prices: kept })
+
+    await process.update({ expectedVersion: 2, roles: { skeptic: "expert" } })
+    await process.reset({ expectedVersion: 3 })
+    expect(await process.prices()).toMatchObject({ version: 4, prices: kept })
+    const traces = openDatabase(database.url)
+    const changes = await traces.db.select().from(settingsChanges)
+    await traces.close()
+    expect(changes.filter(({ area, outcome }) => area === "models" && outcome === "applied").map(({ version, action, actor }) => [version, action, actor]).slice(-3)).toEqual([[2, "updated", { kind: "member", memberId: "alex" }], [3, "updated", { kind: "member", memberId: "alex" }], [4, "reset", { kind: "member", memberId: "alex" }]] as never)
+  })
+
+  test("without a key for the settings nothing can be entered, and it says so", async () => {
+    const process = await start({ settingsKey: null })
+    expect(await process.prices()).toMatchObject({ canChange: false, prices: [] })
+    expect((await process.send("PATCH", `${PATH}/prices`, { expectedVersion: 0, prices: { [FLASH]: price(1, 1, 1) } })).status).not.toBe(200)
+    expect((await process.prices()).prices).toEqual([])
   })
 })
 
