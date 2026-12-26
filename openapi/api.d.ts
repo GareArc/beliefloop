@@ -579,7 +579,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision */
+        /** Beliefs, the last created or retired first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly */
         get: operations["listBeliefs"];
         put?: never;
         post?: never;
@@ -589,14 +589,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}": {
+    "/api/beliefs/{beliefId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** One exact revision with its evidence and history */
+        /** One Belief with its evidence, its origin and its retirement */
         get: operations["getBelief"];
         put?: never;
         post?: never;
@@ -1288,14 +1288,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/graph": {
+    "/api/beliefs/{beliefId}/graph": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges */
+        /** The evidence around one Belief: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges */
         get: operations["getBeliefGraph"];
         put?: never;
         post?: never;
@@ -1305,7 +1305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/replacements": {
+    "/api/beliefs/{beliefId}/replacements": {
         parameters: {
             query?: never;
             header?: never;
@@ -1322,7 +1322,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/impact": {
+    "/api/beliefs/{beliefId}/impact": {
         parameters: {
             query?: never;
             header?: never;
@@ -2346,10 +2346,9 @@ export interface components {
         Timestamp: string;
         BeliefRef: {
             belief_id: components["schemas"]["Id"];
-            revision: number;
         };
-        /** @description An exact revision, `<belief_id>@<revision>` */
-        BeliefKeyParam: string;
+        /** @description The ID of a Belief */
+        BeliefKeyParam: components["schemas"]["Id"];
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
@@ -2458,7 +2457,7 @@ export interface components {
         };
         /** @description The IANA name of the time zone in which days, weeks and months begin */
         TimeZone: components["schemas"]["Text"];
-        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A capture has no locator in it */
         EntityKey: components["schemas"]["Text"];
         /** @description The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved */
         SavedQuery: {
@@ -3207,7 +3206,6 @@ export interface components {
             roles: ("target" | "premise" | "discussion")[];
             belief: components["schemas"]["Belief"] | null;
             isActive: boolean;
-            current: components["schemas"]["Belief"] | null;
             sources: {
                 ref: components["schemas"]["SourceRef"];
                 displayId: components["schemas"]["Text"];
@@ -3216,7 +3214,6 @@ export interface components {
         };
         Belief: {
             id: components["schemas"]["Id"];
-            revision: number;
             subject: components["schemas"]["Text"];
             aspect: components["schemas"]["Text"];
             claim: components["schemas"]["Text"];
@@ -3224,18 +3221,25 @@ export interface components {
             /** @enum {string} */
             kind: "observed" | "asserted" | "inferred";
             /** @enum {string} */
-            state: "active" | "retired";
-            /** @enum {string} */
             confidence: "low" | "medium" | "high";
             basis: components["schemas"]["Basis"];
-            retirement_reason?: components["schemas"]["Text"];
-            replaced_by?: components["schemas"]["BeliefRef"];
-            recorded_at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            state: "active" | "retired";
+            created_at: components["schemas"]["Timestamp"];
+            created_watermark: components["schemas"]["Watermark"];
+            retirement?: components["schemas"]["Retirement"];
         };
         Basis: {
             source_refs: components["schemas"]["SourceRef"][];
             premise_refs: components["schemas"]["BeliefRef"][];
             reason: components["schemas"]["Text"];
+        };
+        Watermark: number;
+        Retirement: {
+            at: components["schemas"]["Timestamp"];
+            watermark: components["schemas"]["Watermark"];
+            reason: components["schemas"]["Text"];
+            replaced_by?: components["schemas"]["BeliefRef"];
         };
         DiscussionTurn: {
             speaker: components["schemas"]["ActorRef"];
@@ -3283,7 +3287,8 @@ export interface components {
             scope: components["schemas"]["Text"];
             /** @enum {string} */
             confidence: "low" | "medium" | "high";
-            recordedAt: components["schemas"]["Timestamp"];
+            createdAt: components["schemas"]["Timestamp"];
+            retiredAt: components["schemas"]["Timestamp"] | null;
             origins: components["schemas"]["Text"][];
         };
         BeliefCounts: {
@@ -3301,12 +3306,8 @@ export interface components {
         BeliefDetail: {
             belief: components["schemas"]["Belief"];
             displayId: components["schemas"]["Text"];
-            isCurrent: boolean;
-            head: components["schemas"]["BeliefRef"];
-            revisions: {
-                belief: components["schemas"]["Belief"];
-                origin: components["schemas"]["Origin"] | null;
-            }[];
+            created: components["schemas"]["Origin"] | null;
+            retired: components["schemas"]["Origin"] | null;
             replacedBy: components["schemas"]["BeliefSummary"] | null;
             replaces: components["schemas"]["BeliefSummary"][];
             premises: components["schemas"]["CitedBelief"][];
@@ -3388,7 +3389,7 @@ export interface components {
             results: components["schemas"]["SeedResultView"][];
             runs: components["schemas"]["RunView"][];
             recordedBy: components["schemas"]["Id"];
-            beliefs: components["schemas"]["CitedBelief"][];
+            beliefs: components["schemas"]["ObservedBelief"][];
             sources: components["schemas"]["CitedSource"][];
         };
         SeedResultView: {
@@ -3452,7 +3453,6 @@ export interface components {
             /** @enum {string} */
             status: "ready" | "partial" | "not_ready";
         };
-        Watermark: number;
         EvidenceUseView: {
             record: {
                 belief: components["schemas"]["BeliefRef"];
@@ -3461,7 +3461,13 @@ export interface components {
             };
             /** @enum {string} */
             stage: "hit" | "opened" | "adopted";
+            observed: components["schemas"]["Observation"] | null;
             seeds: components["schemas"]["BeliefRef"][] | "unknown";
+        };
+        Observation: {
+            /** @enum {string} */
+            state: "active" | "retired";
+            at: components["schemas"]["Timestamp"];
         };
         ModelUsageView: {
             model: components["schemas"]["Text"];
@@ -3484,6 +3490,11 @@ export interface components {
                 known: number;
                 unknownCalls: number;
             };
+        };
+        ObservedBelief: {
+            ref: components["schemas"]["BeliefRef"];
+            belief: components["schemas"]["BeliefSummary"] | null;
+            observed: components["schemas"]["Observation"] | null;
         };
         TicketTrace: {
             ticketId: components["schemas"]["Id"];
@@ -3511,6 +3522,7 @@ export interface components {
         EvidenceNode: {
             ref: components["schemas"]["BeliefRef"];
             belief: components["schemas"]["BeliefSummary"] | null;
+            observed: components["schemas"]["Observation"] | null;
             premises: components["schemas"]["BeliefRef"][];
             sources: components["schemas"]["SourceRef"][];
         };
@@ -4107,7 +4119,7 @@ export interface components {
             title: components["schemas"]["Text"];
             destination: components["schemas"]["Destination"];
         };
-        /** @description One record by its stable reference. A Belief is an exact revision */
+        /** @description One record by its stable reference. A Belief is named by its ID alone */
         EntityRef: {
             /** @constant */
             kind: "ticket";
@@ -4149,7 +4161,7 @@ export interface components {
             /** @constant */
             operation: "getBelief";
             params: {
-                beliefKey: components["schemas"]["Text"];
+                beliefId: components["schemas"]["Id"];
             };
             query: Record<string, never>;
         } | {
@@ -4321,7 +4333,7 @@ export interface components {
             /** @constant */
             kind: "belief";
             ref: components["schemas"]["BeliefRef"];
-            /** @description The words are those of the revision in `ref`, and `state` is that of the present head. So a Belief that was retired since is still here, and `retired` marks it */
+            /** @description As it is now. A Belief that was retired since is still here, and `state` marks it */
             belief: components["schemas"]["BeliefSummary"];
         } | {
             id: components["schemas"]["EntityKey"];
@@ -4346,10 +4358,10 @@ export interface components {
             /** @description Stable. It follows from the type and both ends, so there is one edge of each type between two records */
             id: components["schemas"]["Text"];
             /**
-             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket. `follows`: a later revision of the same Belief, such as its retirement. What cited the Belief before stays at the revision that it cited.
+             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket.
              * @enum {string}
              */
-            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in" | "follows";
+            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in";
             /** @description What rests on the other end. Every edge leads from a record to what it needs, so following `from` to `to` ends at the original captures */
             from: components["schemas"]["EntityKey"];
             to: components["schemas"]["EntityKey"];
@@ -4373,7 +4385,7 @@ export interface components {
         Replacement: {
             /** @description The Belief that was retired */
             retired: components["schemas"]["BeliefSummary"];
-            /** @description What its retirement names as the replacement, as an exact revision with the present state of that Belief. Null if it was retired without one */
+            /** @description What its retirement names as the replacement, as it is now. Null if it was retired without one */
             replacedBy: components["schemas"]["CitedBelief"] | null;
             /** @description The recorded reason of the retirement */
             reason: components["schemas"]["Text"];
@@ -4396,7 +4408,7 @@ export interface components {
                 /** @description Each capture once, however many of its lines are cited */
                 sources: number;
             };
-            /** @description What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one */
+            /** @description What rests on it, directly or through other Beliefs. The nearest first */
             beliefs: {
                 belief: components["schemas"]["BeliefSummary"];
                 /** @description 1 if it has this Belief as a premise. The shortest way counts */
@@ -4433,7 +4445,7 @@ export interface components {
         Provenance: {
             /** @description What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way */
             record: components["schemas"]["ProvenanceRecord"] | null;
-            /** @description How far the reading got. `settledAt` is null for a conclusion that an earlier version read, because that time was not recorded. Null without a `record`, and for a Ticket that nobody resolved */
+            /** @description How far the reading got. `settledAt` is null for a conclusion that is not read yet. Null without a `record`, and for a Ticket that nobody resolved */
             processing: {
                 /** @enum {string} */
                 state: "pending" | "admitted" | "empty" | "failed";
@@ -4451,7 +4463,7 @@ export interface components {
             /** @description What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture */
             direct: {
                 beliefs: {
-                    /** @description The first exact revision that cites the capture */
+                    /** @description The Belief that cites the capture */
                     ref: components["schemas"]["BeliefRef"];
                     belief: components["schemas"]["BeliefSummary"];
                     /** @description Exactly what it cites. `getSourceFragment` shows the lines */
@@ -4467,7 +4479,7 @@ export interface components {
             };
             /** @description What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again */
             downstream: {
-                /** @description What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one */
+                /** @description What rests on it, directly or through other Beliefs. The nearest first */
                 beliefs: {
                     belief: components["schemas"]["BeliefSummary"];
                     /** @description 1 if it has this Belief as a premise. The shortest way counts */
@@ -4514,7 +4526,7 @@ export interface components {
             usage: components["schemas"]["ModelUsageView"][];
         };
         AnalyticsCoverage: {
-            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted */
+            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted. If that is work of the assistant, it is the begin of its day in UTC */
             recordedSince: components["schemas"]["Timestamp"] | null;
             /** @description Which part of the period cannot be trusted as a total. Empty if everything is counted */
             incomplete: {
@@ -4757,7 +4769,7 @@ export interface components {
         Citation: {
             /** @description The text has it in brackets, as `[1]`, right after what rests on it */
             number: number;
-            /** @description The Ticket, the exact Belief or the exact lines of a capture */
+            /** @description The Ticket, the Belief or the exact lines of a capture */
             link: components["schemas"]["EvidenceLink"];
             /** @description The recorded words that it rests on. Null if the title has them */
             excerpt: components["schemas"]["Text"] | null;
@@ -5559,6 +5571,8 @@ export type SourceRef = components['schemas']['SourceRef'];
 export type CitedBeliefView = components['schemas']['CitedBeliefView'];
 export type Belief = components['schemas']['Belief'];
 export type Basis = components['schemas']['Basis'];
+export type Watermark = components['schemas']['Watermark'];
+export type Retirement = components['schemas']['Retirement'];
 export type DiscussionTurn = components['schemas']['DiscussionTurn'];
 export type ResolutionView = components['schemas']['ResolutionView'];
 export type ProcessingView = components['schemas']['ProcessingView'];
@@ -5580,9 +5594,10 @@ export type SeedResultView = components['schemas']['SeedResultView'];
 export type JudgmentOutputView = components['schemas']['JudgmentOutputView'];
 export type RunView = components['schemas']['RunView'];
 export type ProjectionProgress = components['schemas']['ProjectionProgress'];
-export type Watermark = components['schemas']['Watermark'];
 export type EvidenceUseView = components['schemas']['EvidenceUseView'];
+export type Observation = components['schemas']['Observation'];
 export type ModelUsageView = components['schemas']['ModelUsageView'];
+export type ObservedBelief = components['schemas']['ObservedBelief'];
 export type TicketTrace = components['schemas']['TicketTrace'];
 export type EvidenceNode = components['schemas']['EvidenceNode'];
 export type ReuseView = components['schemas']['ReuseView'];
@@ -7655,25 +7670,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -7681,10 +7692,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -7694,50 +7705,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -7745,10 +7727,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -7766,28 +7748,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7801,8 +7761,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -7811,10 +7770,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -7832,28 +7791,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7882,8 +7819,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -7922,8 +7858,7 @@ export interface operations {
                  *       ],
                  *       "references": [
                  *         {
-                 *           "belief_id": "belief-gateway",
-                 *           "revision": 1
+                 *           "belief_id": "belief-gateway"
                  *         }
                  *       ]
                  *     }
@@ -7975,25 +7910,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -8001,10 +7932,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -8014,50 +7945,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -8065,10 +7967,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -8086,28 +7988,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8121,8 +8001,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -8131,10 +8010,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -8152,28 +8031,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8202,8 +8059,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -8284,25 +8140,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -8310,10 +8162,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -8323,50 +8175,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -8374,10 +8197,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -8395,28 +8218,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8430,8 +8231,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -8440,10 +8240,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -8461,28 +8261,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8511,8 +8289,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -8603,25 +8380,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -8629,10 +8402,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -8642,50 +8415,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -8693,10 +8437,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -8714,28 +8458,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8749,8 +8471,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -8759,10 +8480,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -8780,28 +8501,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -8830,8 +8529,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -8852,16 +8550,15 @@ export interface operations {
                      *           "beliefs": [
                      *             {
                      *               "ref": {
-                     *                 "belief_id": "belief-answer",
-                     *                 "revision": 1
+                     *                 "belief_id": "belief-answer"
                      *               },
                      *               "displayId": "B-48O2P",
                      *               "belief": {
                      *                 "id": "belief-answer",
-                     *                 "revision": 1,
                      *                 "state": "active",
                      *                 "confidence": "high",
-                     *                 "recorded_at": "2026-12-20T09:31:00.000Z",
+                     *                 "created_at": "2026-12-20T09:31:00.000Z",
+                     *                 "created_watermark": 31,
                      *                 "subject": "Web gateway",
                      *                 "aspect": "Upload limit",
                      *                 "claim": "The web gateway has to accept uploads of up to 50 MB.",
@@ -8934,8 +8631,7 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "kind": "inferred",
@@ -8945,13 +8641,13 @@ export interface operations {
                      *           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *           "scope": "Web client",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *           "createdAt": "2026-12-20T09:14:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "kind": "observed",
@@ -8961,15 +8657,15 @@ export interface operations {
                      *           "claim": "The web gateway refuses request bodies above 20 MB.",
                      *           "scope": "acme/gateway main at 9f1c2d3",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *           "createdAt": "2026-12-20T09:11:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": [
                      *             "https://github.com/acme/gateway/pull/412"
                      *           ]
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "kind": "asserted",
@@ -8979,7 +8675,8 @@ export interface operations {
                      *           "claim": "Every client accepts uploads of up to 50 MB.",
                      *           "scope": "All clients",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *           "createdAt": "2026-12-20T09:01:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": [
                      *             "document:upload-rules.md"
                      *           ]
@@ -9023,10 +8720,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gateway@1
+                 * @description The ID of a Belief
+                 * @example belief-gateway
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -9042,10 +8739,10 @@ export interface operations {
                      * @example {
                      *       "belief": {
                      *         "id": "belief-gateway",
-                     *         "revision": 1,
                      *         "state": "active",
                      *         "confidence": "high",
-                     *         "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *         "created_at": "2026-12-20T09:11:00.000Z",
+                     *         "created_watermark": 11,
                      *         "subject": "Web gateway",
                      *         "aspect": "Upload limit",
                      *         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -9063,46 +8760,16 @@ export interface operations {
                      *         }
                      *       },
                      *       "displayId": "B-KX4GV",
-                     *       "isCurrent": true,
-                     *       "head": {
-                     *         "belief_id": "belief-gateway",
-                     *         "revision": 1
+                     *       "created": {
+                     *         "operationId": "pull-acme-gateway-412",
+                     *         "actor": {
+                     *           "kind": "provider",
+                     *           "id": "provider"
+                     *         },
+                     *         "at": "2026-12-20T09:11:00.000Z",
+                     *         "ticketId": null
                      *       },
-                     *       "revisions": [
-                     *         {
-                     *           "belief": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
-                     *           "origin": {
-                     *             "operationId": "pull-acme-gateway-412",
-                     *             "actor": {
-                     *               "kind": "provider",
-                     *               "id": "provider"
-                     *             },
-                     *             "at": "2026-12-20T09:11:00.000Z",
-                     *             "ticketId": null
-                     *           }
-                     *         }
-                     *       ],
+                     *       "retired": null,
                      *       "replacedBy": null,
                      *       "replaces": [],
                      *       "premises": [],
@@ -9129,8 +8796,7 @@ export interface operations {
                      *       "citedBy": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "kind": "inferred",
@@ -9140,7 +8806,8 @@ export interface operations {
                      *           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *           "scope": "Web client",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *           "createdAt": "2026-12-20T09:14:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": []
                      *         }
                      *       ],
@@ -9226,8 +8893,7 @@ export interface operations {
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -9237,7 +8903,8 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
@@ -9469,13 +9136,11 @@ export interface operations {
                      *       "results": [
                      *         {
                      *           "seed": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -9485,7 +9150,8 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
@@ -9500,8 +9166,7 @@ export interface operations {
                      *               "type": "inferred",
                      *               "belief": {
                      *                 "ref": {
-                     *                   "belief_id": "belief-gap",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gap"
                      *                 },
                      *                 "displayId": "B-JDXYX",
                      *                 "kind": "inferred",
@@ -9511,18 +9176,17 @@ export interface operations {
                      *                 "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *                 "scope": "Web client",
                      *                 "confidence": "high",
-                     *                 "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *                 "createdAt": "2026-12-20T09:14:00.000Z",
+                     *                 "retiredAt": null,
                      *                 "origins": []
                      *               },
                      *               "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *               "premises": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "sources": [],
@@ -9536,12 +9200,10 @@ export interface operations {
                      *               "delivery": "notify",
                      *               "premises": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "sources": [],
@@ -9574,12 +9236,10 @@ export interface operations {
                      *               "query": "upload size limit",
                      *               "hits": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "contributions": [
@@ -9596,15 +9256,17 @@ export interface operations {
                      *             {
                      *               "record": {
                      *                 "belief": {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 }
                      *               },
                      *               "stage": "adopted",
+                     *               "observed": {
+                     *                 "state": "active",
+                     *                 "at": "2026-12-20T09:13:00.000Z"
+                     *               },
                      *               "seeds": [
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ]
                      *             },
@@ -9616,6 +9278,7 @@ export interface operations {
                      *                 }
                      *               },
                      *               "stage": "opened",
+                     *               "observed": null,
                      *               "seeds": "unknown"
                      *             }
                      *           ],
@@ -9649,13 +9312,11 @@ export interface operations {
                      *       "beliefs": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -9665,21 +9326,24 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:13:00.000Z"
                      *           }
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -9689,21 +9353,24 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:13:00.000Z"
                      *           }
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gap",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gap"
                      *             },
                      *             "displayId": "B-JDXYX",
                      *             "kind": "inferred",
@@ -9713,9 +9380,11 @@ export interface operations {
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *             "scope": "Web client",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *             "createdAt": "2026-12-20T09:14:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": []
-                     *           }
+                     *           },
+                     *           "observed": null
                      *         }
                      *       ],
                      *       "sources": [
@@ -9773,28 +9442,23 @@ export interface operations {
                      *       "ticketId": "ticket-1",
                      *       "roots": [
                      *         {
-                     *           "belief_id": "belief-gap",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gap"
                      *         },
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "nodes": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gap",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gap"
                      *             },
                      *             "displayId": "B-JDXYX",
                      *             "kind": "inferred",
@@ -9804,30 +9468,31 @@ export interface operations {
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *             "scope": "Web client",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *             "createdAt": "2026-12-20T09:14:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": []
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [
                      *             {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ],
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -9837,10 +9502,15 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [],
                      *           "sources": [
@@ -9852,13 +9522,11 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -9868,10 +9536,15 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [],
                      *           "sources": [
@@ -9935,13 +9608,12 @@ export interface operations {
                      *           "id": "skeptic"
                      *         },
                      *         "at": "2026-12-20T09:26:00.000Z",
-                     *         "reason": "Both records are current, and nothing explains the lower limit."
+                     *         "reason": "Both records are Active, and nothing explains the lower limit."
                      *       },
                      *       "reuse": [
                      *         {
                      *           "belief": {
-                     *             "belief_id": "belief-answer",
-                     *             "revision": 1
+                     *             "belief_id": "belief-answer"
                      *           },
                      *           "judgment": {
                      *             "runId": "run-12",
@@ -10046,8 +9718,7 @@ export interface operations {
                      *           ],
                      *           "beliefs": [
                      *             {
-                     *               "belief_id": "belief-answer",
-                     *               "revision": 1
+                     *               "belief_id": "belief-answer"
                      *             }
                      *           ],
                      *           "intake": null
@@ -10083,8 +9754,7 @@ export interface operations {
                      *           "ticketIds": [],
                      *           "beliefs": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ],
                      *           "intake": {
@@ -10180,8 +9850,7 @@ export interface operations {
                      *         "items": [
                      *           {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -10191,15 +9860,15 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
                      *           },
                      *           {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -10209,7 +9878,8 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
@@ -12808,10 +12478,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gap@1
+                 * @description The ID of a Belief
+                 * @example belief-gap
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -12839,10 +12509,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gateway@1
+                 * @description The ID of a Belief
+                 * @example belief-gateway
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -12872,10 +12542,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-rule@1
+                 * @description The ID of a Belief
+                 * @example belief-rule
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -14113,7 +13783,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it
+                 * @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A capture has no locator in it
                  * @example ticket:ticket-1
                  */
                 key: components["schemas"]["EntityKey"];
@@ -14597,8 +14267,7 @@ export interface operations {
                      *           "target": {
                      *             "type": "belief",
                      *             "belief": {
-                     *               "belief_id": "belief-answer-ticket-3",
-                     *               "revision": 1
+                     *               "belief_id": "belief-answer-ticket-3"
                      *             },
                      *             "label": "Mobile gateway",
                      *             "canOpen": true
