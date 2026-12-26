@@ -93,14 +93,14 @@ The balance of the account shows what some of them cost, in USD: demo runs 3, 4 
 
 ## Product Foundation
 
-Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/beliefloop/issues/84) to [#89](https://github.com/GareArc/beliefloop/issues/89)), with C1–C16 and both gates left as they are. **Build:** `d09b923` on `feature/product-foundation`.
+Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/beliefloop/issues/84) to [#89](https://github.com/GareArc/beliefloop/issues/89)), with C1–C16 and both gates left as they are. **Build:** `8473659` on `feature/product-foundation`.
 
 **What is real in this evidence.** The images, Compose, PostgreSQL, the migrations, the HTTP API, the OpenAPI document and the embedding model. **What is simulated:** Google as an OpenID provider that signs its own tokens, GitHub, and the generation model, which answers from a script. Every person and repository is invented.
 
 | Level | State |
 |---|---|
-| Automated, on real PostgreSQL | 1763 unit and contract tests, 773 integration tests, `bun run check` and `smoke:compose`: `passed` |
-| Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 24 of 24 checks on an empty volume and 8 of 8 on one that the earlier version filled |
+| Automated, on real PostgreSQL | 1763 unit and contract tests, 779 integration tests, `bun run check` and `smoke:compose`: `passed`. One [older timing race](https://github.com/GareArc/beliefloop/issues/69) of a recovery test showed up in the run of the whole suite. Repeated alone, the test passes, and fails once in 160 times on this build and on the one before |
+| Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 29 of 29 checks on an empty volume and 8 of 8 on one that the earlier version filled |
 | Harness | `bun run test:web`: `passed` on fixtures, on the replay and on a live server with two signed-in people |
 | Sign-in at the real Google | `pending`: needs the client of the operator |
 | Real GitHub and a real model through this build | `pending`: no such call was made. Earlier runs above used them before the sign-in existed |
