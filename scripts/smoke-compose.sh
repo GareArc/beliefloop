@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" DB_PORT="${SMOKE_DB_PORT:-54329}"
+# A complete sign-in configuration with invented values. Nobody signs in here.
+export GOOGLE_CLIENT_ID=smoke-client GOOGLE_CLIENT_SECRET=smoke-client-secret GOOGLE_ALLOWED_DOMAIN=example.com
+export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters BOOTSTRAP_ADMIN_EMAIL=
 trap 'docker compose down --volumes --timeout 5 >/dev/null 2>&1' EXIT
 
 docker compose up --build --detach --wait
@@ -12,6 +15,15 @@ readiness=$(curl --fail --silent --show-error "http://127.0.0.1:${PORT}/readyz")
 echo "${readiness}"
 grep --quiet '"core":{"ready":true' <<<"${readiness}"
 grep --quiet '"memory":{"ready":true' <<<"${readiness}"
+grep --quiet '"auth":{"ready":true' <<<"${readiness}"
+
+for path in api/session api/findings api/documents; do
+  status=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'X-Member-Id: alex' "http://127.0.0.1:${PORT}/${path}")
+  echo "${path} without a session: ${status}"
+  [ "$status" = 401 ]
+done
+[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/openapi.json")" = 200 ]
+
 memory_tables=$(docker compose exec -T db psql --username beliefloop --dbname beliefloop_memory --tuples-only --no-align \
   --command "select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public'")
 echo "memory database tables: ${memory_tables}"
@@ -20,6 +32,19 @@ core_projection_tables=$(docker compose exec -T db psql --username beliefloop --
   --command "select count(*) from information_schema.tables where table_name like 'projection%'")
 echo "projection tables in the core database: ${core_projection_tables}"
 [ "$core_projection_tables" = 0 ]
+
+# Without the domain nobody gets in, and the probe names the setting.
+GOOGLE_ALLOWED_DOMAIN='' docker compose up --detach --no-build app
+unconfigured=""
+for _ in $(seq 30); do
+  unconfigured=$(curl --silent "http://127.0.0.1:${PORT}/readyz" || true)
+  grep --quiet '"auth":{"ready":false' <<<"${unconfigured}" && break
+  sleep 1
+done
+echo "readiness without a domain: ${unconfigured}"
+grep --quiet 'GOOGLE_ALLOWED_DOMAIN is required' <<<"${unconfigured}"
+[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/session")" = 503 ]
+docker compose up --detach --no-build --wait app
 
 docker compose stop db
 status=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/readyz")

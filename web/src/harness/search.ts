@@ -1,3 +1,4 @@
+import { SignInError } from "@contracts/http"
 import { z } from "zod"
 
 export const VIEWS = [
@@ -25,5 +26,7 @@ export const HarnessSearch = z.object({
   locator: z.string().optional().catch(undefined),
   // The number of a pull request or the version of a document.
   number: z.number().optional().catch(undefined),
+  // Why a sign-in did not work.
+  signInError: z.enum(SignInError).optional().catch(undefined),
 })
 export type HarnessSearch = z.infer<typeof HarnessSearch>

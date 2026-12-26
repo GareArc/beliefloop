@@ -1,5 +1,5 @@
 import { beliefKey, BeliefRef } from "@contracts"
-import { API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, HttpMethod, SIMULATED_MEMBER_HEADER } from "@contracts/http"
+import { API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, HttpMethod, SIMULATED_MEMBER_HEADER } from "@contracts/http"
 import { z } from "zod"
 import { currentMemberId } from "@/api/viewer"
 
@@ -128,6 +128,17 @@ async function call(name: OperationName, input: AnyInput = {}, { signal, memberI
   const answer = schema.safeParse(payload)
   if (!answer.success) throw new ApiRequestError(response.status, ClientErrorCode.Contract, `The answer of ${name} breaks the contract: ${z.prettifyError(answer.error)}`, false)
   return answer.data
+}
+
+// The sign-in is a navigation and no request of a script. Google sends the browser back to `returnTo`, a path of this server.
+// If it did not work, `signInError` stands in that address.
+export const signInUrl = (returnTo: string) => `${AUTH_EXCHANGES.signIn.path}?${new URLSearchParams({ returnTo })}`
+
+// Ends the session on the server. Load the page again afterwards, so that nothing of the member stays in memory.
+export async function signOut(): Promise<void> {
+  const { method, path } = AUTH_EXCHANGES.signOut
+  const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: "{}" })
+  if (!response.ok) throw new HttpError(response.status, `The sign-out failed with status ${response.status}`)
 }
 
 export const api = Object.fromEntries(
