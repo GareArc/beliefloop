@@ -525,8 +525,9 @@ test("another process without a model answers everything the same", async () => 
       const { status, text } = await answered(replay, path)
       // The model settings show the address in the models.yaml of their own process.
       const expected = path === "/api/settings/models" ? text.replaceAll(nowhere, here) : text
-      // The overview of the runtime says when its own process started.
-      const comparable = (answer: string) => (path === "/api/runtime" ? answer.replace(/"startedAt":"[^"]+"/, "") : answer)
+      // The overview of the runtime says when its own process started, and what asks GitHub or looks at the schedule when it did.
+      const ownTime = path === "/api/runtime" ? /"startedAt":"[^"]+"/ : /^\{"(askedAt|observedAt)":"[^"]+"/
+      const comparable = (answer: string) => answer.replace(ownTime, "")
       const other = await answered(app, path)
       expect([path, { status, text: comparable(expected) }]).toEqual([path, { ...other, text: comparable(other.text) }])
     }

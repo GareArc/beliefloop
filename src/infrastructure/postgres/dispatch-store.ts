@@ -29,7 +29,8 @@ async function lockSchedule(queries: Queries): Promise<Watermark> {
   return row.watermark
 }
 
-async function startedIn(queries: Queries, now: Date, { periodMs }: SeedAllowance) {
+// How many Seeds started in the period of `now`, and how many of them were no new evidence.
+export async function startedIn(queries: Queries, now: Date, { periodMs }: SeedAllowance) {
   const [row] = await queries
     .select({
       all: count(),

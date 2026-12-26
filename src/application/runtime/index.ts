@@ -10,22 +10,26 @@ import {
   type RuntimeTask,
   RuntimeTaskKind,
   RuntimeTaskState,
+  type ScheduleKind,
   type StatusReason,
   type SystemStatus,
   type WaitingReason,
   WorkKind,
 } from "../../../contracts/http"
 import type { ModelReadiness } from "../../modules/models"
-import { StateConflict, type Sources } from "../../modules/sources"
+import { type Repository, StateConflict, type Sources } from "../../modules/sources"
 import type { BackgroundWork } from "../../shared/config"
 import type { Log } from "../../shared/log"
 import { failureOf, nextSyncOf, pauseOf } from "../intake-state"
+import { createTaskDetails, type TaskDetailPorts } from "./detail"
+import { nextSampleAt, readDiagnostics, type SchedulePorts } from "./diagnostics"
 import type { RuntimePolicies } from "./settings"
-import { lastCreatedFirst, type TaskQuery, type TaskReader } from "./tasks"
+import { lastCreatedFirst, type MaintenanceReader, type TaskFinder, type TaskQuery, type TaskReader } from "./tasks"
 import { INVESTIGATING, modelAction, modelOf, type OperationalRecords, part, type Roles } from "../status"
 
 export { createRuntimeSettings, type RuntimePolicies } from "./settings"
-export { createTaskReaders, type InvestigationTask, type MaintenanceTask } from "./tasks"
+export type { TaskRuns } from "./detail"
+export { createTaskFinder, createTaskReaders, type InvestigationOrigin, type InvestigationTask, type MaintenanceTask } from "./tasks"
 
 type Failure = RuntimeComponent["lastFailure"]
 // How the last tries of something without tasks went, in this process.
@@ -35,6 +39,9 @@ export type RuntimePorts = {
   status(): Promise<SystemStatus>
   records: Pick<OperationalRecords, "intake" | "investigation">
   tasks: Record<RuntimeTaskKind, TaskReader>
+  findTask: TaskFinder
+  details: TaskDetailPorts
+  schedule: SchedulePorts
   sources: Pick<Sources, "repositories" | "sync" | "isHalted">
   paidCalls: {
     state(): Promise<PaidCalls>
@@ -44,9 +51,10 @@ export type RuntimePorts = {
   // What this process runs. `isHalted` says that a wrong model configuration holds it up.
   investigations: { trigger(): Promise<number>; isHalted(): Promise<boolean> }
   maintenance: { trigger(): void; isHalted(): Promise<boolean> }
+  checks: MaintenanceReader
   projection(): Health
   models(): Promise<ModelReadiness>
-  policies(): Promise<Pick<RuntimePolicies, "checksGuidance" | "maintenance">>
+  policies(): Promise<Pick<RuntimePolicies, "syncEveryMs" | "investigates" | "allowance" | "exploration" | "checksGuidance" | "maintenance">>
   startedAt: Date
   // Null if this process does no work on its own.
   mode: BackgroundWork | null
@@ -54,7 +62,7 @@ export type RuntimePorts = {
   now(): Date
 }
 
-type RuntimeHandlers = Pick<Handlers<typeof RUNTIME_OPERATIONS>, "getRuntime" | "listTasks" | "pausePaidCalls" | "resumePaidCalls" | "triggerWork">
+type RuntimeHandlers = Pick<Handlers<typeof RUNTIME_OPERATIONS>, "getRuntime" | "listTasks" | "getTask" | "getRuntimeDiagnostics" | "pausePaidCalls" | "resumePaidCalls" | "triggerWork">
 type Part = Pick<RuntimeComponent, "state" | "reason" | "action">
 type Counts = Record<RuntimeTaskState, number>
 
@@ -86,6 +94,7 @@ const countIn = (tasks: RuntimeTask[], state: RuntimeTaskState) => tasks.filter(
 // them. What is private stays out, because nothing here ever asks for it.
 export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
   const { records, tasks: readers, sources, paidCalls, investigations, maintenance, mode, log, now } = ports
+  const detailOf = createTaskDetails(ports.details)
 
   // One look at everything, so that an answer does not contradict itself.
   async function look() {
@@ -119,18 +128,24 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
       maintenance: checked,
     }
     const query = (kind: RuntimeTaskKind, limit: number, state?: RuntimeTaskState): TaskQuery => ({ ...base, limit, state, block: blocks[kind] })
-    return { at, status, paid, intake, policies, models, checks, checking, counts, query }
+    return { at, status, paid, intake, policies, models, isModelReady, checks, checking, counts, query }
   }
   type Look = Awaited<ReturnType<typeof look>>
 
-  async function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Promise<Part> {
-    if (counts.running > 0) return part("working")
+  // What keeps work that nobody asks for from starting, in the order in which somebody has to deal with it. Null if nothing
+  // does.
+  function holdOf({ isOn, isPaused, models, roles, isHalted }: { isOn: boolean; isPaused: boolean; models: ModelReadiness; roles: Roles; isHalted: boolean }): Part | null {
     if (mode === "off") return part("background_off")
     if (mode === null) return part("not_run_here")
-    if (!checksGuidance && sample === 0) return part("switched_off", null)
+    if (!isOn) return part("switched_off", null)
     if (isPaused) return part("paused")
-    const problem = missing(models, CHECKING) ?? ((await maintenance.isHalted()) ? partFor("model_rejected", models) : null)
-    if (problem) return problem
+    return missing(models, roles) ?? (isHalted ? partFor("model_rejected", models) : null)
+  }
+
+  async function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Promise<Part> {
+    if (counts.running > 0) return part("working")
+    const hold = holdOf({ isOn: checksGuidance || sample > 0, isPaused, models, roles: CHECKING, isHalted: await maintenance.isHalted() })
+    if (hold) return hold
     if (counts.pending > 0) return part(checks.some(({ state, nextAttemptAt }) => state === Pending && nextAttemptAt === null) ? "queued" : "retry_scheduled")
     const ended = checks.filter(({ finishedAt }) => finishedAt !== null).toSorted((a, b) => (a.finishedAt! < b.finishedAt! ? 1 : -1))
     return part(ended[0]?.state === Failed ? "last_task_failed" : "nothing_left")
@@ -147,7 +162,6 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
 
   async function components(seen: Look): Promise<RuntimeComponent[]> {
     const { at, status, intake, policies, checks, checking, counts, query } = seen
-    const stamp = at.toISOString()
     const [repositories, investigated] = await Promise.all([sources.repositories(), records.investigation(at)])
     const enabled = repositories.filter(({ archivedAt, enabled }) => archivedAt === null && enabled)
     const isServing = mode !== null
@@ -186,7 +200,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
         ...NOTHING,
         lastSuccessAt: last(enabled.map(({ lastSyncedAt }) => lastSyncedAt)),
         lastFailure: lastOf(enabled.map(failureOf).map(failure => failure && { at: null, code: failure.code })),
-        nextRunAt: isServing ? (enabled.flatMap(repository => nextSyncOf(repository, stamp) ?? []).toSorted()[0] ?? null) : null,
+        nextRunAt: isServing ? nextCollection(enabled, at) : null,
       },
       working(RuntimeComponentKind.Documents, RuntimeTaskKind.Document, status.documents, intake.documents.lastSucceededAt, documents),
       working(RuntimeComponentKind.PullRequests, RuntimeTaskKind.PullRequest, status.pullRequests, intake.pullRequests.lastSucceededAt, pullRequests),
@@ -201,10 +215,50 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
         counts: shown(RuntimeTaskKind.Maintenance),
         lastSuccessAt: last(checks.map(({ state, finishedAt }) => (state === Succeeded ? finishedAt : null))),
         lastFailure: failureIn(checks),
-        nextRunAt: takesSamples ? new Date((Math.floor(at.getTime() / everyMs) + 1) * everyMs).toISOString() : null,
+        nextRunAt: takesSamples ? nextSampleAt(at, everyMs) : null,
       },
     ]
   }
+
+  async function diagnostics() {
+    const { at, status, paid, policies, models } = await look()
+    const [repositories, investigated, checks, isInvestigationHalted, isCheckHalted] = await Promise.all([
+      sources.repositories(),
+      records.investigation(at),
+      ports.checks(),
+      investigations.isHalted(),
+      maintenance.isHalted(),
+    ])
+    const enabled = repositories.filter(({ archivedAt, enabled }) => archivedAt === null && enabled)
+    const hold = (isOn: boolean, roles: Roles, isHalted: boolean) => holdOf({ isOn, isPaused: paid.isPaused, models, roles, isHalted })?.reason ?? null
+    const lastCheck = (trigger: "guidance" | "sample") => last(checks.filter(check => check.trigger === trigger).map(({ startedAt }) => startedAt))
+    const isServing = mode !== null
+    const { checksGuidance, investigates, exploration, maintenance: { sample } } = policies
+    const held: Record<ScheduleKind, StatusReason | null> = {
+      projection: isServing ? (status.database.memory.reason === "ready" ? null : status.database.memory.reason) : "not_run_here",
+      // Reading GitHub costs no model call, so nothing but the repositories themselves holds it up.
+      collection: !isServing ? "not_run_here" : enabled.length === 0 ? status.github.reason : null,
+      investigation: hold(investigates, INVESTIGATING, isInvestigationHalted) ?? (status.investigation.reason === "allowance_used" ? "allowance_used" : null),
+      exploration: hold(investigates && exploration.seeds > 0, INVESTIGATING, isInvestigationHalted),
+      guidance: hold(checksGuidance, CHECKING, isCheckHalted),
+      sample: hold(sample > 0, CHECKING, isCheckHalted),
+    }
+    return readDiagnostics(ports.schedule, {
+      now: at,
+      policies,
+      held,
+      lastAt: {
+        projection: ports.projection().lastSuccessAt,
+        collection: last(enabled.map(({ lastSyncedAt }) => lastSyncedAt)),
+        investigation: investigated.lastFinishedAt,
+        guidance: lastCheck("guidance"),
+        sample: lastCheck("sample"),
+      },
+      nextCollectionAt: nextCollection(enabled, at),
+      investigationUntil: status.investigation.until,
+    })
+  }
+  const nextCollection = (enabled: Repository[], at: Date) => enabled.flatMap(repository => nextSyncOf(repository, at.toISOString()) ?? []).toSorted()[0] ?? null
 
   // What keeps this server from starting paid work, or null.
   async function obstacle(isHalted: boolean, roles: Roles): Promise<string | null> {
@@ -261,6 +315,16 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
       const total = state === undefined ? all.pending + all.running + all.succeeded + all.failed : all[state]
       return { items: found.flat().toSorted(lastCreatedFirst).slice(offset, offset + limit), total, limit, offset, counts: all }
     },
+
+    async getTask({ params: { taskId } }) {
+      const { models, isModelReady, query } = await look()
+      const found = await ports.findTask(taskId, kind => query(kind, 1))
+      // The same words for an ID that never was and for one that is private.
+      if (!found) throw new ApiError(ApiErrorCode.NotFound, "There is no such task")
+      const lacking = missing(models, READING)?.reason
+      return detailOf(found, { models, readerProblem: isModelReady ? null : lacking === "model_key_missing" ? "model_key_missing" : "model_rejected" })
+    },
+    getRuntimeDiagnostics: diagnostics,
 
     async pausePaidCalls({ principal, body }) {
       const state = await paidCalls.pause({ by: principal.memberId, at: now().toISOString(), reason: body.reason ?? null })

@@ -146,7 +146,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         return { findings: rows.map(toFinding), total: await queries.$count(tickets, matches) }
       }),
 
-    async handoffs({ state, limit, now }) {
+    async handoffs({ state, ticketId, limit, now }) {
       const { admission, claim, claimableAt, lastFailure, attempts, snapshot } = ticketResolutions
       const resolvedAt = sql<Timestamp>`(${snapshot} ->> 'resolvedAt')`
       const present = sql<HandoffState>`case
@@ -159,7 +159,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt })
           .from(ticketResolutions)
           .innerJoin(tickets, eq(tickets.id, ticketResolutions.ticketId))
-          .where(state && eq(present, state))
+          .where(and(state && eq(present, state), ticketId === undefined ? undefined : eq(tickets.id, ticketId)))
           .orderBy(sql`${resolvedAt}::timestamptz desc`, desc(tickets.id))
           .limit(limit),
       )

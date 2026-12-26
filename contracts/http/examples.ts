@@ -380,5 +380,5 @@ export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.name
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
 export { INBOXES }
-export { countTasks, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
+export { countTasks, detailOfTask, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
 export { SYNCS, VISIBLE_REPOSITORIES } from "./github-diagnostics-examples"

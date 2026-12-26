@@ -1,5 +1,5 @@
 import { ApiError, ApiErrorCode, type Handlers, type PaidCalls, type RUNTIME_OPERATIONS, type RuntimeSettings, type STATUS_OPERATIONS } from "../../contracts/http"
-import { countTasks, EXAMPLES, pausedTasks, RUNTIME_FIXTURE } from "../../contracts/http/examples"
+import { countTasks, detailOfTask, EXAMPLES, pausedTasks, RUNTIME_FIXTURE } from "../../contracts/http/examples"
 
 type FixtureRuntime = Handlers<typeof RUNTIME_OPERATIONS> & Handlers<typeof STATUS_OPERATIONS>
 
@@ -23,6 +23,7 @@ export function createFixtureRuntime(now: () => number): FixtureRuntime {
     if (paidCalls.isPaused !== isPaused) paidCalls = { isPaused, changedAt: stamp(), changedBy: memberId, reason }
     return paidCalls
   }
+  const tasks = () => (paidCalls.isPaused ? pausedTasks(EXAMPLES.listTasks.response.items) : EXAMPLES.listTasks.response.items)
 
   return {
     async getStatus() {
@@ -39,9 +40,14 @@ export function createFixtureRuntime(now: () => number): FixtureRuntime {
       }
     },
     getRuntime: async () => ({ ...(paidCalls.isPaused ? RUNTIME_FIXTURE.paused : EXAMPLES.getRuntime.response), paidCalls }),
+    async getTask({ params: { taskId } }) {
+      const task = tasks().find(({ id }) => id === taskId)
+      if (!task) throw new ApiError(ApiErrorCode.NotFound, "There is no such task")
+      return detailOfTask(task)
+    },
+    getRuntimeDiagnostics: async () => (paidCalls.isPaused ? RUNTIME_FIXTURE.pausedDiagnostics : EXAMPLES.getRuntimeDiagnostics.response),
     async listTasks({ query: { kind, state, limit, offset } }) {
-      const { items } = EXAMPLES.listTasks.response
-      const asked = (paidCalls.isPaused ? pausedTasks(items) : items).filter(task => kind === undefined || task.kind === kind)
+      const asked = tasks().filter(task => kind === undefined || task.kind === kind)
       const matching = asked.filter(task => state === undefined || task.state === state)
       return { items: matching.slice(offset, offset + limit), total: matching.length, limit, offset, counts: countTasks(asked) }
     },

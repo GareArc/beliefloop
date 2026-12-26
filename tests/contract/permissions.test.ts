@@ -49,6 +49,8 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/settings/changes": "admin",
   "GET /api/runtime": "admin",
   "GET /api/runtime/tasks": "admin",
+  "GET /api/runtime/tasks/:taskId": "admin",
+  "GET /api/runtime/diagnostics": "admin",
   "POST /api/runtime/paid-calls/pause": "admin",
   "POST /api/runtime/paid-calls/resume": "admin",
   "POST /api/runtime/work": "admin",
