@@ -18,6 +18,8 @@
     "build:web": "vite build --config web/vite.config.ts",
     "build": "bun run build:server && bun run build:web",
     "typecheck": "tsc --noEmit && tsc --project web/tsconfig.json --noEmit",
+    "lint:web": "biome lint web",
+    "format:web": "biome check --write web",
     "test": "bun test tests/unit tests/contract",
     "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
     "db:generate": "drizzle-kit generate",
@@ -34,7 +36,7 @@
     "eval:offline": "bun scripts/eval-offline.ts",
     "eval:gate3": "bun scripts/eval-gate3.ts",
     "docs:check": "python3 scripts/check_docs.py",
-    "check": "bun run typecheck && bun run test && bun run build && bun run docs:api --check && bun run docs:check",
+    "check": "bun run typecheck && bun run lint:web && bun run test && bun run build && bun run docs:api --check && bun run docs:check",
     "accept:foundation": "bun tests/acceptance/run.ts",
     "smoke:compose": "scripts/smoke-compose.sh",
     "simulate:dispatch": "bun scripts/simulate-dispatch.ts",
@@ -58,6 +60,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.171.0",
