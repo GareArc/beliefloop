@@ -171,7 +171,9 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
         await Bun.sleep(3000)
         return Bun.deepEquals(before, (await modelNow()).asked) && { answer, before }
       })
-      const { extraction = 0, investigator = 0, skeptic = 0, plan = 0, dream = 0, assistant = 0 } = usage.before
+      // Reviews are private, so what they asked is in no report: `review`, `compare` and `review plan`.
+      const { extraction = 0, investigator = 0, plan = 0, skeptic = 0, "skeptic plan": skepticPlan = 0, dream = 0, assistant = 0, review = 0 } = usage.before
+      holds("a review", review > 0)
       // The embeddings of the search run on the server and cost nothing. The settings of the models tell them apart.
       const { lines } = await ana.call("getModelUsage")
       const callsOf = (found: typeof lines) => {
@@ -179,7 +181,7 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
         for (const { role, calls } of found) sums[String(role)] = (sums[String(role)] ?? 0) + calls
         return sums
       }
-      const expected = { provider: extraction, investigator: investigator + plan, skeptic, dream, assistant }
+      const expected = { provider: extraction, investigator: investigator + plan, skeptic: skeptic + skepticPlan, dream, assistant }
       equal("calls by role", callsOf(lines.filter(({ isPaid }) => isPaid)), Object.fromEntries(Object.entries(expected).filter(([, calls]) => calls > 0)))
       equal("both reports", Object.fromEntries(usage.answer.byRole.map(({ role, calls }) => [role, calls])), callsOf(lines))
       const paid = Object.values(expected).reduce((total, calls) => total + calls, 0)
@@ -236,7 +238,10 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       const { id } = await ben.call("createSavedFilter", { body: { name: "Answered", query } })
       kept.filter = id
       equal("the same name", (await ben.refused("createSavedFilter", { body: { name: "answered", query } })).code, "conflict")
-      const [before, session] = [await rowsOf(PERSONAL), await ben.call("getSession")]
+      const inbox = async () => (await ben.call("listNotifications", { query: { limit: 100 } })).items.map(({ id }) => id)
+      const [before, session, told] = [await rowsOf(PERSONAL), await ben.call("getSession"), await inbox()]
+      // Later questions can have added to it.
+      equal("the inbox since the first look", told.slice(-kept.inbox.length), kept.inbox)
       await restart()
       equal("the rows", await rowsOf(PERSONAL), before)
       equal("the session", (await ben.call("getSession")).member.id, session.member.id)
@@ -245,7 +250,7 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       equal("the filter", filters.map(({ name, query }) => [name, query]), [["Answered", query]])
       const { items } = await ben.call("listFindings", { query: filters[0]!.query.filters })
       holds("what it finds", items.length > 0 && items.every(({ status }) => status === "resolved"))
-      equal("the inbox", (await ben.call("listNotifications", { query: { limit: 100 } })).items.map(({ id }) => id), kept.inbox)
+      equal("the inbox", await inbox(), told)
       equal("the conversation", (await ben.call("getConversation", { params: { conversationId: kept.conversation } })).messages.length, 2)
       equal("a kind that is off", (await ben.call("getNotificationPreferences")).inApp.pinned_topic, false)
     })

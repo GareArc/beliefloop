@@ -32,6 +32,7 @@ let githubRequests = 0
 let githubWithToken = 0
 // Every answered call of a model: which key it brought and which model it named. The keys are invented.
 const modelCalls: { key: number; model: string }[] = []
+const PLANNERS = [["You plan a search for conflicts", "skeptic plan"], ["You plan the last check", "review plan"]] as const
 // As the simulated model of tests/simulated-vendor.ts reports it.
 const USAGE = { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 }
 const bearerOf = (request: Request) => request.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? ""
@@ -78,7 +79,11 @@ async function answer(request: Request): Promise<Response> {
       vendor.asked.push("assistant")
       return streamed(["The records name a limit [", "1", "]. Nothing else", " is known [99]."], { usage: USAGE })()
     }
-    return Response.json(answerAsVendor(messages, vendor))
+    const answered = answerAsVendor(messages, vendor)
+    // Each role plans on its own, and only the plan of a review is private.
+    const planner = PLANNERS.find(([start]) => messages.some(({ role, content }) => role === "system" && content.includes(start)))
+    if (planner && vendor.asked.at(-1) === "plan") vendor.asked[vendor.asked.length - 1] = planner[1]
+    return Response.json(answered)
   }
   // For the run itself.
   if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, asked: Object.fromEntries(Object.entries(Object.groupBy(vendor.asked, role => role)).map(([role, calls]) => [role, calls!.length])), github: github.reads, githubRequests, githubWithToken, modelCalls, waiting })
