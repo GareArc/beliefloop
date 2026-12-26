@@ -484,9 +484,15 @@ test("a few hundred Beliefs and judgments answer in well under a second", async 
 test("another process without a model answers everything the same", async () => {
   const paths = (await everyPath(app)).filter(path => path !== "/api/session")
   const before = modelCalls
-  const replay = await open(database.url, "http://127.0.0.1:1/v1")
+  const [here, nowhere] = [vendor.url.href.replace(/\/$/, "/v1"), "http://127.0.0.1:1/v1"]
+  const replay = await open(database.url, nowhere)
   try {
-    for (const path of paths) expect([path, await answered(replay, path)]).toEqual([path, await answered(app, path)])
+    for (const path of paths) {
+      const { status, text } = await answered(replay, path)
+      // The model settings show the address in the models.yaml of their own process.
+      const expected = path === "/api/settings/models" ? text.replaceAll(nowhere, here) : text
+      expect([path, { status, text: expected }]).toEqual([path, await answered(app, path)])
+    }
   } finally {
     await replay.close()
   }
