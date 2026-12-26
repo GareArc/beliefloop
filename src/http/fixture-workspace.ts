@@ -12,12 +12,13 @@ import {
   ProcessingState,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
+import { createFixtureIntake } from "./fixture-intake"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
 // and can fail, and pins. Every link in an answer leads to a record. Everything is invented and gone when it stops.
-// Filters are as simple as they can be, and writes to data sources change nothing. The real server is the reference.
+// Filters are as simple as they can be. The data sources are in `fixture-intake.ts`. The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
 // assertion, and everything else is admitted.
@@ -510,7 +511,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return handler(input)
     },
   ])
-  return { ...fixtureHandlers, ...Object.fromEntries(settling) }
+  return { ...fixtureHandlers, ...createFixtureIntake(), ...Object.fromEntries(settling) }
 }
 
 type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }
