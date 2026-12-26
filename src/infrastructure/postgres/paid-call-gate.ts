@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm"
 import type { Id, Timestamp } from "../../../contracts"
+import { type Audit, AuditAction } from "../../modules/audit"
 import { type PaidCallGate, paidCallsPaused } from "../../shared/paid-calls"
+import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { paidCallControl } from "./schema/settings"
@@ -18,8 +20,8 @@ const THE_ROW = eq(paidCallControl.id, "all")
 
 // Admission and acknowledgment meet at one row. Each request starts while its transaction holds a shared lock on the row,
 // and a pause has to change the row, so it waits for the requests that are being started and lets in none after them. If
-// the database cannot be asked, no call starts.
-export function createPaidCallControl({ db, transaction }: Pick<Database, "db" | "transaction">): PaidCallControl {
+// the database cannot be asked, no call starts. A pause and its record are one transaction.
+export function createPaidCallControl({ db, transaction }: Pick<Database, "db" | "transaction">, audit: Pick<Audit, "settled">): PaidCallControl {
   const stateOf = (row: typeof paidCallControl.$inferSelect | undefined): PaidCallState => {
     // The migration wrote it. Without it nobody can tell, and then nothing may be spent.
     if (!row) return { isPaused: true, changedAt: null, changedBy: null, reason: "The record of the pause is missing" }
@@ -33,7 +35,10 @@ export function createPaidCallControl({ db, transaction }: Pick<Database, "db" |
   const change = (isPaused: boolean, by: Id, at: Timestamp, reason: string | null) =>
     transaction(async queries => {
       const [row] = await queries.select().from(paidCallControl).where(THE_ROW).for("update")
-      if (row && row.isPaused === isPaused) return stateOf(row)
+      const isSo = row?.isPaused === isPaused
+      const entry = { actor: { kind: "member", memberId: by }, action: isPaused ? AuditAction.PaidCallsPaused : AuditAction.PaidCallsResumed, target: null } as const
+      await addAuditRecord(queries, audit.settled({ ...entry, outcome: isSo ? "unchanged" : "applied" }))
+      if (isSo) return stateOf(row)
       const next = { isPaused, changedBy: by, changedAt: at, reason }
       await queries.insert(paidCallControl).values({ id: "all", ...next }).onConflictDoUpdate({ target: paidCallControl.id, set: next })
       return next

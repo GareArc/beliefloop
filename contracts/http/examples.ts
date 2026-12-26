@@ -14,6 +14,7 @@ import { discoveryExamples } from "./discovery-examples"
 import { assistantExamples } from "./assistant-examples"
 import { INBOXES, NOTIFICATION_EXAMPLES } from "./notifications-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
+import { AUDIT_EXAMPLES } from "./audit-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
 import { CAPABILITY_EXAMPLES } from "./capabilities-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
@@ -215,6 +216,7 @@ export const EXAMPLES: Examples = {
   ...MEMBER_EXAMPLES,
   ...SETUP_EXAMPLES,
   ...SETTINGS_EXAMPLES,
+  ...AUDIT_EXAMPLES,
   ...ORGANIZATION_EXAMPLES,
   ...SIGN_IN_EXAMPLES,
   ...MODEL_EXAMPLES,

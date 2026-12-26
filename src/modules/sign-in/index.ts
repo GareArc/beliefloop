@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { EmailDomain, type Id, type Timestamp } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import { type Audit, AuditAction } from "../audit"
 import { domainOf, type MemberPolicy } from "../members"
 import type { SecretVault, Settings, SettingsService, SettingsStore } from "../settings"
 import { ChangePurpose, type ChangeStore, type SetupTokens, type StoredChange } from "./ports"
@@ -83,9 +84,9 @@ export type SignInChanges = {
   discard(): Promise<void>
 }
 
-export type ChangePorts = { store: ChangeStore; tokens: SetupTokens; vault: SecretVault; clock: Clock }
+export type ChangePorts = { store: ChangeStore; tokens: SetupTokens; vault: SecretVault; clock: Clock; audit: Pick<Audit, "attempt" | "settled"> }
 
-export function createSignInChanges({ store, tokens, vault, clock }: ChangePorts): SignInChanges {
+export function createSignInChanges({ store, tokens, vault, clock, audit }: ChangePorts): SignInChanges {
   const now = () => clock.now().toISOString()
   const later = (ms: number) => new Date(clock.now().getTime() + ms).toISOString()
   // Part of the seal, so that a candidate opens in its own row only.
@@ -114,13 +115,17 @@ export function createSignInChanges({ store, tokens, vault, clock }: ChangePorts
   return {
     async issueCode(purpose) {
       const [code, expiresAt] = [tokens.create(), later(CODE_LIFETIME_MS)]
-      await store.begin({ ...newChange(purpose, SETUP_LIFETIME_MS), codeHash: tokens.idOf(code), codeExpiresAt: expiresAt }, [ChangePurpose.Bootstrap, ChangePurpose.Recovery])
+      await audit.attempt({ actor: { kind: "operator" }, action: AuditAction.SetupCodeIssued, target: null, details: { purpose } }, () =>
+        store.begin({ ...newChange(purpose, SETUP_LIFETIME_MS), codeHash: tokens.idOf(code), codeExpiresAt: expiresAt }, [ChangePurpose.Bootstrap, ChangePurpose.Recovery]),
+      )
       return { code, expiresAt }
     },
 
     async redeem(code) {
       const claim = tokens.create()
-      const change = await store.redeem(tokens.idOf(code), tokens.idOf(claim), now())
+      const change = await store.redeem(tokens.idOf(code), tokens.idOf(claim), now(), purpose =>
+        audit.settled({ actor: { kind: "operator" }, action: AuditAction.SetupCodeRedeemed, target: null, outcome: "applied", details: { purpose } }),
+      )
       return change && { claim, change: open(change) }
     },
 

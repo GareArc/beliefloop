@@ -1,6 +1,9 @@
+import { audited, RUNTIME_RULES } from "../application/audit"
 import { createGuidanceHandlers } from "../application/guidance"
 import { gitHubTokenState } from "../application/github-settings"
+import type { IdentityService } from "../application/identity"
 import type { People } from "../application/people"
+import { createReadinessHandlers } from "../application/readiness"
 import { createRuntimeHandlers, createTaskReaders } from "../application/runtime"
 import { createSetupService } from "../application/setup"
 import { createStatusHandlers, type ProcessFacts } from "../application/status"
@@ -13,11 +16,11 @@ import { investigatingRoles } from "./investigations"
 import type { CompositionOptions, Investigations } from "./options"
 import type { Foundation } from "./platform"
 
-export type OperationsParts = Pick<Foundation, "clock" | "log" | "directory" | "database" | "memoryStorage" | "stores" | "runtimeSettings" | "gitHubCredential" | "paidCalls" | "modelSettings"> &
-  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; investigations: Investigations; assistant: Assistant; backgroundWork: CompositionOptions["backgroundWork"] }
+export type OperationsParts = Pick<Foundation, "clock" | "log" | "directory" | "database" | "memoryStorage" | "stores" | "runtimeSettings" | "gitHubCredential" | "paidCalls" | "modelSettings" | "audit"> &
+  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; identity: Pick<IdentityService, "state">; investigations: Investigations; assistant: Assistant; backgroundWork: CompositionOptions["backgroundWork"] }
 
 // How the server is doing and what an operator can do about it (#88, #98): status, setup, guidance and the runtime.
-export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, sources, interaction, projections, people, investigations, assistant, backgroundWork }: OperationsParts) {
+export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, audit, sources, interaction, projections, people, identity, investigations, assistant, backgroundWork }: OperationsParts) {
   const now = () => clock.now()
   const processFacts: ProcessFacts = {
     startedAt: now(),
@@ -47,10 +50,32 @@ export function createOperations({ clock, log, directory, database, memoryStorag
     },
     now,
   })
+  const runtime = createRuntimeHandlers({
+    status: status.getStatus,
+    records,
+    tasks: createTaskReaders({ sources, interaction, investigations: createInvestigationTasks(database), maintenance: investigations.maintenanceTasks, catalog: stores.catalog }),
+    sources,
+    paidCalls,
+    investigations: investigations.runtime,
+    maintenance: investigations.maintenance,
+    projection: projections.health,
+    models: processFacts.models,
+    policies: runtimeSettings.policies,
+    startedAt: processFacts.startedAt,
+    mode: processFacts.backgroundWork,
+    log,
+    now,
+  })
   return {
     welcome: setup.welcome,
     handlers: {
       ...setup.handlers,
+      ...createReadinessHandlers({
+        inspect: setup.inspect,
+        status: status.getStatus,
+        models: processFacts.models,
+        hasSignInProblem: async () => (await identity.state()).problems.length > 0,
+      }),
       ...createGuidanceHandlers({
         setup: setup.handlers,
         countUnread: async personId => (await interaction.count({ personId, unread: true, delivery: "notify" })).total,
@@ -58,22 +83,7 @@ export function createOperations({ clock, log, directory, database, memoryStorag
       }),
       ...status,
       ...runtimeSettings.handlers,
-      ...createRuntimeHandlers({
-        status: status.getStatus,
-        records,
-        tasks: createTaskReaders({ sources, interaction, investigations: createInvestigationTasks(database), maintenance: investigations.maintenanceTasks, catalog: stores.catalog }),
-        sources,
-        paidCalls,
-        investigations: investigations.runtime,
-        maintenance: investigations.maintenance,
-        projection: projections.health,
-        models: processFacts.models,
-        policies: runtimeSettings.policies,
-        startedAt: processFacts.startedAt,
-        mode: processFacts.backgroundWork,
-        log,
-        now,
-      }),
+      ...audited(audit, runtime, RUNTIME_RULES),
     },
   }
 }

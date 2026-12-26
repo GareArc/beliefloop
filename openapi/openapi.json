@@ -36,6 +36,9 @@
       "name": "Settings"
     },
     {
+      "name": "Audit log"
+    },
+    {
       "name": "Workspace and groups"
     },
     {
@@ -1329,6 +1332,128 @@
           },
           "422": {
             "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/setup/readiness": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "Setup and status"
+        ],
+        "summary": "What first use needs: each prerequisite with its state, what holds it up and who can do what about it. For every member. Reads records only and calls no model and no other service",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "isReady": true,
+                  "stages": {
+                    "installation": {
+                      "state": "done",
+                      "blocker": null,
+                      "action": null
+                    },
+                    "activation": {
+                      "state": "open",
+                      "blocker": null,
+                      "action": {
+                        "code": "complete_setup",
+                        "by": "admin",
+                        "operation": "completeSetup",
+                        "canAct": true
+                      }
+                    },
+                    "welcome": {
+                      "state": "open",
+                      "blocker": null,
+                      "action": {
+                        "code": "acknowledge_welcome",
+                        "by": "member",
+                        "operation": "acknowledgeOnboarding",
+                        "canAct": true
+                      }
+                    }
+                  },
+                  "prerequisites": [
+                    {
+                      "id": "admin_sign_in",
+                      "requirement": "required",
+                      "state": "done",
+                      "blocker": null,
+                      "action": null
+                    },
+                    {
+                      "id": "first_input",
+                      "requirement": "required",
+                      "state": "done",
+                      "blocker": null,
+                      "action": null
+                    },
+                    {
+                      "id": "model_credential",
+                      "requirement": "optional",
+                      "state": "done",
+                      "blocker": null,
+                      "action": null
+                    },
+                    {
+                      "id": "source_connection",
+                      "requirement": "optional",
+                      "state": "open",
+                      "blocker": "nothing_added",
+                      "action": {
+                        "code": "add_repository",
+                        "by": "admin",
+                        "operation": "addRepository",
+                        "canAct": true
+                      }
+                    },
+                    {
+                      "id": "first_ingestion",
+                      "requirement": "optional",
+                      "state": "in_progress",
+                      "blocker": null,
+                      "action": null
+                    },
+                    {
+                      "id": "first_belief",
+                      "requirement": "optional",
+                      "state": "in_progress",
+                      "blocker": null,
+                      "action": null
+                    },
+                    {
+                      "id": "processing",
+                      "requirement": "optional",
+                      "state": "done",
+                      "blocker": null,
+                      "action": null
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -6239,6 +6364,378 @@
                     "total",
                     "limit",
                     "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/audit-events": {
+      "get": {
+        "operationId": "listAuditEvents",
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "by",
+            "schema": {
+              "description": "The ID of the member who acted",
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The ID of the member who acted"
+          },
+          {
+            "in": "query",
+            "name": "byKind",
+            "schema": {
+              "description": "The `kind` of the actor",
+              "type": "string",
+              "enum": [
+                "member",
+                "operator",
+                "server",
+                "unknown"
+              ]
+            },
+            "description": "The `kind` of the actor"
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "session.signed_in",
+                "access.refused",
+                "setup.code_issued",
+                "setup.code_redeemed",
+                "setup.completed",
+                "sign_in.prepared",
+                "sign_in.discarded",
+                "settings.imported",
+                "settings.updated",
+                "settings.reset",
+                "settings.activated",
+                "member.registered",
+                "member.role_changed",
+                "member.disabled",
+                "member.enabled",
+                "group.created",
+                "group.updated",
+                "group.deleted",
+                "group.member_added",
+                "group.member_removed",
+                "repository.added",
+                "repository.enabled",
+                "repository.disabled",
+                "repository.archived",
+                "repository.restored",
+                "repository.checked",
+                "repository.sync_requested",
+                "repository.backfill_requested",
+                "pull_request.retried",
+                "document.added",
+                "document.version_added",
+                "document.guidance_changed",
+                "document.retried",
+                "paid_calls.paused",
+                "paid_calls.resumed",
+                "work.triggered"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "started",
+                "applied",
+                "unchanged",
+                "refused",
+                "failed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetKind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "member",
+                "group",
+                "repository",
+                "pull_request",
+                "document",
+                "work",
+                "operation",
+                "settings",
+                "workspace"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "schema": {
+              "description": "The exact `id` of a target",
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "The exact `id` of a target"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Inclusive",
+              "$ref": "#/components/schemas/Timestamp"
+            },
+            "description": "Inclusive"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Exclusive",
+              "$ref": "#/components/schemas/Timestamp"
+            },
+            "description": "Exclusive"
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "description": "The ID of an event. Only what follows it in the list",
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The ID of an event. Only what follows it in the list"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "audit:7",
+                      "at": "2026-12-20T09:40:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "alex"
+                      },
+                      "target": {
+                        "kind": "work",
+                        "id": "collection"
+                      },
+                      "outcome": "started",
+                      "reason": null,
+                      "details": {},
+                      "correlationId": "request-40",
+                      "endedAt": null,
+                      "action": "work.triggered"
+                    },
+                    {
+                      "id": "audit:6",
+                      "at": "2026-12-20T09:30:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "alex"
+                      },
+                      "target": {
+                        "kind": "repository",
+                        "id": "acme/gateway"
+                      },
+                      "outcome": "applied",
+                      "reason": null,
+                      "details": {},
+                      "correlationId": "request-30",
+                      "endedAt": "2026-12-20T09:30:00.000Z",
+                      "action": "repository.added"
+                    },
+                    {
+                      "id": "settings:5",
+                      "at": "2026-12-20T09:21:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "robin"
+                      },
+                      "target": {
+                        "kind": "settings",
+                        "id": "models"
+                      },
+                      "outcome": "refused",
+                      "reason": "conflict",
+                      "details": {
+                        "version": null,
+                        "keys": [
+                          "roles"
+                        ]
+                      },
+                      "correlationId": "request-21",
+                      "endedAt": "2026-12-20T09:21:00.000Z",
+                      "action": "settings.updated"
+                    },
+                    {
+                      "id": "audit:5",
+                      "at": "2026-12-20T09:15:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "alex"
+                      },
+                      "target": {
+                        "kind": "member",
+                        "id": "alex"
+                      },
+                      "outcome": "refused",
+                      "reason": "last_admin",
+                      "details": {},
+                      "correlationId": "request-15",
+                      "endedAt": "2026-12-20T09:15:00.000Z",
+                      "action": "member.disabled"
+                    },
+                    {
+                      "id": "audit:4",
+                      "at": "2026-12-20T09:12:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "alex"
+                      },
+                      "target": {
+                        "kind": "member",
+                        "id": "robin"
+                      },
+                      "outcome": "applied",
+                      "reason": null,
+                      "details": {
+                        "from": "member",
+                        "to": "admin"
+                      },
+                      "correlationId": "request-12",
+                      "endedAt": "2026-12-20T09:12:00.000Z",
+                      "action": "member.role_changed"
+                    },
+                    {
+                      "id": "audit:3",
+                      "at": "2026-12-20T09:10:00.000Z",
+                      "actor": {
+                        "kind": "member",
+                        "memberId": "alex"
+                      },
+                      "target": {
+                        "kind": "member",
+                        "id": "alex"
+                      },
+                      "outcome": "applied",
+                      "reason": null,
+                      "details": {},
+                      "correlationId": "request-10",
+                      "endedAt": "2026-12-20T09:10:00.000Z",
+                      "action": "session.signed_in"
+                    },
+                    {
+                      "id": "audit:2",
+                      "at": "2026-12-20T09:05:00.000Z",
+                      "actor": {
+                        "kind": "unknown",
+                        "memberId": null
+                      },
+                      "target": null,
+                      "outcome": "refused",
+                      "reason": "domain_not_allowed",
+                      "details": {},
+                      "correlationId": "request-5",
+                      "endedAt": "2026-12-20T09:05:00.000Z",
+                      "action": "session.signed_in"
+                    },
+                    {
+                      "id": "audit:1",
+                      "at": "2026-12-20T09:01:00.000Z",
+                      "actor": {
+                        "kind": "operator",
+                        "memberId": null
+                      },
+                      "target": null,
+                      "outcome": "applied",
+                      "reason": null,
+                      "details": {
+                        "purpose": "bootstrap"
+                      },
+                      "correlationId": null,
+                      "endedAt": "2026-12-20T09:01:00.000Z",
+                      "action": "setup.code_issued"
+                    }
+                  ],
+                  "limit": 50,
+                  "nextAfter": null
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEvent"
+                      }
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "nextAfter": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null on the last page"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "limit",
+                    "nextAfter"
                   ],
                   "additionalProperties": false
                 }
@@ -27390,6 +27887,394 @@
         ],
         "additionalProperties": false
       },
+      "Readiness": {
+        "type": "object",
+        "properties": {
+          "isReady": {
+            "type": "boolean",
+            "description": "Whether every required prerequisite is done. It says nothing about the quality of the knowledge, and whether an Admin completed the setup is in `stages.activation`"
+          },
+          "stages": {
+            "type": "object",
+            "properties": {
+              "installation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "blocked",
+                      "done"
+                    ],
+                    "description": "`open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there"
+                  },
+                  "blocker": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sign_in_misconfigured",
+                          "no_input",
+                          "access_unknown",
+                          "nothing_found",
+                          "nothing_added",
+                          "repositories_disabled",
+                          "access_refused",
+                          "model_key_missing",
+                          "model_rejected",
+                          "last_call_failed",
+                          "paused",
+                          "some_failed",
+                          "background_off",
+                          "switched_off",
+                          "not_run_here",
+                          "unreachable",
+                          "not_prepared"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why it is not done, as a code. Null if it is done, or if nothing holds it up"
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReadinessAction"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null if it is done, or if nothing has to be done"
+                  }
+                },
+                "required": [
+                  "state",
+                  "blocker",
+                  "action"
+                ],
+                "additionalProperties": false,
+                "description": "People can sign in, and one of them is an Admin. Whoever reads this has signed in, and it can still break for others later"
+              },
+              "activation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "blocked",
+                      "done"
+                    ],
+                    "description": "`open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there"
+                  },
+                  "blocker": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sign_in_misconfigured",
+                          "no_input",
+                          "access_unknown",
+                          "nothing_found",
+                          "nothing_added",
+                          "repositories_disabled",
+                          "access_refused",
+                          "model_key_missing",
+                          "model_rejected",
+                          "last_call_failed",
+                          "paused",
+                          "some_failed",
+                          "background_off",
+                          "switched_off",
+                          "not_run_here",
+                          "unreachable",
+                          "not_prepared"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why it is not done, as a code. Null if it is done, or if nothing holds it up"
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReadinessAction"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null if it is done, or if nothing has to be done"
+                  }
+                },
+                "required": [
+                  "state",
+                  "blocker",
+                  "action"
+                ],
+                "additionalProperties": false,
+                "description": "An Admin completed the shared setup, once for everybody. `no_input` if there is nothing yet that it could be completed with"
+              },
+              "welcome": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "blocked",
+                      "done"
+                    ],
+                    "description": "`open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there"
+                  },
+                  "blocker": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sign_in_misconfigured",
+                          "no_input",
+                          "access_unknown",
+                          "nothing_found",
+                          "nothing_added",
+                          "repositories_disabled",
+                          "access_refused",
+                          "model_key_missing",
+                          "model_rejected",
+                          "last_call_failed",
+                          "paused",
+                          "some_failed",
+                          "background_off",
+                          "switched_off",
+                          "not_run_here",
+                          "unreachable",
+                          "not_prepared"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why it is not done, as a code. Null if it is done, or if nothing holds it up"
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReadinessAction"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null if it is done, or if nothing has to be done"
+                  }
+                },
+                "required": [
+                  "state",
+                  "blocker",
+                  "action"
+                ],
+                "additionalProperties": false,
+                "description": "The caller acknowledged the personal welcome. It can be left open for ever, and it holds up nothing"
+              }
+            },
+            "required": [
+              "installation",
+              "activation",
+              "welcome"
+            ],
+            "additionalProperties": false,
+            "description": "Three things that do not depend on each other once somebody can sign in"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "admin_sign_in",
+                    "first_input",
+                    "model_credential",
+                    "source_connection",
+                    "first_ingestion",
+                    "first_belief",
+                    "processing"
+                  ],
+                  "description": "`admin_sign_in`: an Admin can sign in; `first_input`: a document, a connected repository or a Belief, without which the setup cannot be completed; `model_credential`: every model has its key. Done does not say that a key works; `source_connection`: GitHub lets the server read an enabled repository; `first_ingestion`: something was read to its end, also if it held no Belief; `first_belief`: there is one. `nothing_found` if everything was read and held none, which is a valid result; `processing`: the server can compare new Beliefs with what is known. Whether the last comparison succeeded is in `GET /api/status`."
+                },
+                "requirement": {
+                  "type": "string",
+                  "enum": [
+                    "required",
+                    "optional"
+                  ],
+                  "description": "`required`: the setup cannot be completed without it. `optional`: it can, and the product does less until it is there"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "in_progress",
+                    "blocked",
+                    "done"
+                  ],
+                  "description": "`open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there"
+                },
+                "blocker": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sign_in_misconfigured",
+                        "no_input",
+                        "access_unknown",
+                        "nothing_found",
+                        "nothing_added",
+                        "repositories_disabled",
+                        "access_refused",
+                        "model_key_missing",
+                        "model_rejected",
+                        "last_call_failed",
+                        "paused",
+                        "some_failed",
+                        "background_off",
+                        "switched_off",
+                        "not_run_here",
+                        "unreachable",
+                        "not_prepared"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it is not done, as a code. Null if it is done, or if nothing holds it up"
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReadinessAction"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null if it is done, or if nothing has to be done"
+                }
+              },
+              "required": [
+                "id",
+                "requirement",
+                "state",
+                "blocker",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Always all of them, in the order in which they build on each other"
+          }
+        },
+        "required": [
+          "isReady",
+          "stages",
+          "prerequisites"
+        ],
+        "additionalProperties": false
+      },
+      "ReadinessAction": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "set_model_key",
+              "correct_model_configuration",
+              "store_model_key",
+              "change_model_settings",
+              "turn_on_background_work",
+              "restore_memory_database",
+              "set_github_token",
+              "add_document",
+              "mark_guidance",
+              "add_repository",
+              "enable_repository",
+              "check_repository",
+              "collect_earlier_pull_requests",
+              "retry_documents",
+              "retry_pull_requests",
+              "retry_conclusions",
+              "resume_paid_calls",
+              "switch_on_investigation",
+              "wait",
+              "complete_setup",
+              "acknowledge_welcome",
+              "recover_sign_in"
+            ],
+            "description": "As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "admin",
+              "member",
+              "nobody"
+            ]
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "addDocument",
+                  "setDocument",
+                  "retryDocumentVersion",
+                  "addRepository",
+                  "setRepository",
+                  "checkRepository",
+                  "backfillRepository",
+                  "retryPullRequest",
+                  "retryResolution",
+                  "resumePaidCalls",
+                  "updateRuntimeSettings",
+                  "updateGitHubSettings",
+                  "setModelCredential",
+                  "updateModelSettings",
+                  "completeSetup",
+                  "acknowledgeOnboarding"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The operation of this API that does it. Null if none does"
+          },
+          "canAct": {
+            "type": "boolean",
+            "description": "Whether the role of the caller is enough. If not, tell who can: `by`"
+          }
+        },
+        "required": [
+          "code",
+          "by",
+          "operation",
+          "canAct"
+        ],
+        "additionalProperties": false,
+        "description": "The best next step"
+      },
       "WorkspaceSetup": {
         "type": "object",
         "properties": {
@@ -31445,6 +32330,209 @@
           "outcome",
           "version",
           "keys"
+        ],
+        "additionalProperties": false
+      },
+      "AuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "member",
+                  "operator",
+                  "server",
+                  "unknown"
+                ]
+              },
+              "memberId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "memberId"
+            ],
+            "additionalProperties": false,
+            "description": "`operator` is somebody at the command line of the server, or with a code from there. `unknown` is somebody whom a sign-in or a setup did not let in"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "session.signed_in",
+              "access.refused",
+              "setup.code_issued",
+              "setup.code_redeemed",
+              "setup.completed",
+              "sign_in.prepared",
+              "sign_in.discarded",
+              "settings.imported",
+              "settings.updated",
+              "settings.reset",
+              "settings.activated",
+              "member.registered",
+              "member.role_changed",
+              "member.disabled",
+              "member.enabled",
+              "group.created",
+              "group.updated",
+              "group.deleted",
+              "group.member_added",
+              "group.member_removed",
+              "repository.added",
+              "repository.enabled",
+              "repository.disabled",
+              "repository.archived",
+              "repository.restored",
+              "repository.checked",
+              "repository.sync_requested",
+              "repository.backfill_requested",
+              "pull_request.retried",
+              "document.added",
+              "document.version_added",
+              "document.guidance_changed",
+              "document.retried",
+              "paid_calls.paused",
+              "paid_calls.resumed",
+              "work.triggered"
+            ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "member",
+                      "group",
+                      "repository",
+                      "pull_request",
+                      "document",
+                      "work",
+                      "operation",
+                      "settings",
+                      "workspace"
+                    ]
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was about: an ID, or the name of a repository, a document, an area of the settings or an operation of this API"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "started",
+              "applied",
+              "unchanged",
+              "refused",
+              "failed"
+            ],
+            "description": "Only `applied` changed anything for certain. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A code that says why it was refused or failed. For a sign-in one of the values of `signInError`"
+          },
+          "details": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                }
+              ]
+            },
+            "description": "Names and safe values that belong to the action, such as `from` and `to` of a role. Never a secret or a text of the request"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for everything that one request did, and in its answer as `X-Request-Id`. Null for what no request did"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it is `started`"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "target",
+          "outcome",
+          "reason",
+          "details",
+          "correlationId",
+          "endedAt"
         ],
         "additionalProperties": false
       },

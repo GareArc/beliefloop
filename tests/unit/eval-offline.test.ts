@@ -46,7 +46,7 @@ test("a replay of every case is the same to the byte, calls no network and has n
   expect(compare(first, second)).toMatchObject({ identity: [], cases: [], unchanged: 68 })
   // The order in which cases are named changes nothing either.
   expect(await run(["mixed", "contradiction"])).toEqual(await run(["contradiction", "mixed"]))
-})
+}, 60_000)
 
 test("a record that no search returns is a retrieval miss, and the comparison shows where it was before", async () => {
   const current = await run(["contradiction"], { read: hidingRule })

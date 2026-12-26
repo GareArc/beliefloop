@@ -67,7 +67,8 @@ export function createOrganizationHandlers({ workspaceId, workspace, people, gro
     getWorkspace: async () => viewOf(await workspace.current()),
     async updateWorkspace({ body: { expectedVersion, validateOnly, ...given }, viewerId: memberId }) {
       const { values, version } = await workspace.current()
-      if (version !== expectedVersion) throw changedMeanwhile()
+      // One that came too late goes on to `change`, which records the conflict.
+      if (version < expectedVersion) throw changedMeanwhile()
       const { name = values.name, description = values.description } = given
       return change({ actor: { kind: "member", memberId }, expectedVersion, values: { name, description } }, validateOnly)
     },

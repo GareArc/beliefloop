@@ -1,5 +1,6 @@
 import { OperationError, OperationErrorCode } from "../../contracts"
 import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type ExchangeResult, SETUP_COOKIE, type SetupProgress, SetupPurpose } from "../../contracts/http"
+import { type Audit, AuditAction } from "../modules/audit"
 import { domainOf } from "../modules/members"
 import { type Candidate, type GoogleClient, type IdentityProvider, type OpenChange, readSignIn, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
@@ -21,6 +22,7 @@ export type SetupPorts = {
   provider: Pick<IdentityProvider, "check">
   settings: SignInSettings
   changes: SignInChanges | null
+  audit: Audit
   clock: Clock
   log: Log
   state: IdentityService["state"]
@@ -32,7 +34,7 @@ export type SetupPorts = {
 
 // The first setup of an installation, and the recovery of one that nobody can sign in to. Both begin with a code from the
 // command line of the server, and nothing over HTTP can replace it.
-export function createSetup({ provider, settings, changes, clock, log, state, start, callbackUrl, address }: SetupPorts): { exchanges: SetupExchanges; issueCode: IdentityService["issueSetupCode"] } {
+export function createSetup({ provider, settings, changes, audit, clock, log, state, start, callbackUrl, address }: SetupPorts): { exchanges: SetupExchanges; issueCode: IdentityService["issueSetupCode"] } {
   const isInitialized = async () => (await readSignIn(settings)).status !== "absent"
   // A first setup is over once there are settings, whoever still holds a claim.
   const isOver = async ({ purpose }: OpenChange) => purpose === SetupPurpose.Bootstrap && (await isInitialized())
@@ -80,6 +82,7 @@ export function createSetup({ provider, settings, changes, clock, log, state, st
         const redeemed = await changes.redeem(code)
         if (!redeemed || (await isOver(redeemed.change))) {
           log("setup_code_refused")
+          await audit.refused({ actor: { kind: "unknown" }, action: AuditAction.SetupCodeRedeemed, target: null }, ApiErrorCode.Forbidden)
           throw new ApiError(ApiErrorCode.Forbidden, "This code is wrong, was used before, is too old, or a later one replaced it. An operator creates another one at the command line of the server")
         }
         const { claim, change } = redeemed
@@ -96,8 +99,11 @@ export function createSetup({ provider, settings, changes, clock, log, state, st
         const current = await readSignIn(settings)
         const clientSecret = given?.value ?? secretFor(clientId, [change.candidate, current.status === "usable" ? current.client : null])
         if (clientSecret === undefined) throw new ApiError(ApiErrorCode.InvalidInput, "clientSecret is required, because the server has none for this client")
-        const staged = await changes!.stage(change, { clientId, clientSecret, allowedDomain, adminEmail })
-        if (!staged) throw new ApiError(ApiErrorCode.Conflict, "This setup is over. An operator creates another code")
+        const staged = await audit.attempt({ actor: { kind: "operator" }, action: AuditAction.SignInPrepared, target: null, details: { purpose: change.purpose } }, async () => {
+          const stored = await changes!.stage(change, { clientId, clientSecret, allowedDomain, adminEmail })
+          if (!stored) throw new ApiError(ApiErrorCode.Conflict, "This setup is over. An operator creates another code")
+          return stored
+        })
         return { body: progressOf(staged) }
       },
 

@@ -6,6 +6,7 @@ import { ASSISTANT_OPERATIONS } from "./assistant"
 import { DISCOVERY_OPERATIONS } from "./discovery"
 import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
+import { AUDIT_OPERATIONS } from "./audit"
 import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
 import { INTAKE_OPERATIONS } from "./intake"
 import { MEMBER_OPERATIONS } from "./members"
@@ -50,7 +51,7 @@ export const FEATURES = {
   sign_in: SIGN_IN_OPERATIONS,
   models: MODEL_OPERATIONS,
   runtime: RUNTIME_OPERATIONS,
-  settings: SETTINGS_OPERATIONS,
+  settings: { ...SETTINGS_OPERATIONS, ...AUDIT_OPERATIONS },
   status: STATUS_OPERATIONS,
   assistant: ASSISTANT_OPERATIONS,
   notifications: NOTIFICATION_OPERATIONS,

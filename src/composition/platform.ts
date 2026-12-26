@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url"
+import { explain } from "../application/audit"
 import { defineGitHubCredential, importGitHubToken } from "../application/github-settings"
 import { createRuntimeSettings } from "../application/runtime"
+import { createRequestScope } from "../infrastructure/http/request-scope"
 import { createModelsFrom } from "../infrastructure/models"
+import { createAuditReader, createAuditStore } from "../infrastructure/postgres/audit-store"
 import { createCanonicalStores } from "../infrastructure/postgres/canonical-stores"
 import { migrateDatabase, openDatabase } from "../infrastructure/postgres/database"
 import { createMemoryStorage } from "../infrastructure/postgres/memory-database"
@@ -10,6 +13,7 @@ import { createProjectionStore } from "../infrastructure/postgres/projection-sto
 import { createSettingsStore } from "../infrastructure/postgres/settings-store"
 import { createPostgresTraceStore } from "../infrastructure/postgres/trace-store"
 import { createVault } from "../infrastructure/secrets"
+import { createAudit } from "../modules/audit"
 import { createCognitiveCore } from "../modules/cognitive-core"
 import { createMemory } from "../modules/memory"
 import { createModelSettings, parseModelCatalog } from "../modules/models"
@@ -45,7 +49,10 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const traces = createPostgresTraceStore(database)
   const core = createCognitiveCore({ ...stores, now: () => clock.now() })
   const vault = config.settingsKey ? createVault(config.settingsKey) : null
-  const settingsService = createSettings({ store: createSettingsStore(database), vault, clock, log })
+  // Who did what to the administration (#123).
+  const requests = createRequestScope()
+  const audit = createAudit({ store: createAuditStore(database), clock, log, correlationId: requests.id, explain })
+  const settingsService = createSettings({ store: createSettingsStore(database), vault, clock, log, correlationId: requests.id })
   const runtimeSettings = createRuntimeSettings({
     settings: settingsService,
     initial: { ...settings, syncEveryMs: options.sourcesPolicy?.syncEveryMs ?? DEFAULT_SOURCES_POLICY.syncEveryMs, investigates: true, checksGuidance: true },
@@ -57,7 +64,7 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const takenOver = await importGitHubToken(gitHubCredential, process.env.GITHUB_TOKEN)
   if (takenOver === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   if (takenOver === "present" && process.env.GITHUB_TOKEN?.trim()) log("environment_ignored", { area: "github", variables: ["GITHUB_TOKEN"], note: "The settings hold the token. Change it there" })
-  const paidCalls = createPaidCallControl(database)
+  const paidCalls = createPaidCallControl(database, audit)
   const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, canStoreKeys: Boolean(config.settingsKey), log })
   await modelSettings.importEnvironment()
   const { problems } = await modelSettings.readiness()
@@ -75,7 +82,7 @@ export async function createPlatform(config: Config, options: CompositionOptions
     encoder: options.encoder ?? models.embedding,
     clock,
   })
-  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, settingsService, runtimeSettings, gitHubCredential, paidCalls, modelSettings, models, paidWork, memory }
+  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelSettings, models, paidWork, memory }
 }
 // What the other parts take from it. Each one names the fields that it needs.
 export type Foundation = Awaited<ReturnType<typeof createPlatform>>

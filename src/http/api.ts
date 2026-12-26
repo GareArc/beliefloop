@@ -27,10 +27,12 @@ import {
   type Operations,
   PENDING_MESSAGE,
   type Principal,
+  REQUEST_HEADER,
   SIMULATED_MEMBER_HEADER,
   type StreamFailed,
 } from "../../contracts/http"
 import type { Log } from "../shared/log"
+import type { RequestScope } from "../shared/request-scope"
 import type { z } from "zod"
 
 // What a request brings to say who sent it. Only a simulated identity reads `simulatedMember`.
@@ -48,6 +50,10 @@ export type ApiOptions<E extends Exchanges = Exchanges> = {
   // On every answer, so that nobody takes an example for a fact. Only a `fixture` answers a planned operation, with the
   // handler that it brings for it. Any other server refuses it, whatever it was given.
   mode?: ExecutionMode
+  // Gives each request an ID, which its records, its log lines and its answer have in common.
+  requests?: RequestScope
+  // Hears of a write that a member without the role asked for.
+  refused?(principal: Principal, operation: string): Promise<void>
   // The OpenAPI document of these operations, served as it is.
   document?: object
 }
@@ -116,9 +122,13 @@ function parseAll(parts: Record<string, { success: boolean; data?: unknown; erro
 // Turns the table of operations into routes. A route checks who asks and whether they may, validates, calls its handler
 // and validates the answer. Everything else is the work of the application service behind the handler.
 export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: LiveHandlers<T> | Handlers<T>, options: ApiOptions<E>): Hono {
-  const { log, authenticate, exchanges, publicOrigin, document, mode = ExecutionMode.Live } = options
+  const { log, authenticate, exchanges, publicOrigin, document, requests, mode = ExecutionMode.Live } = options
   const api = new Hono()
-  const HEADERS = { "Cache-Control": "no-store", [MODE_HEADER]: mode }
+  const headers = () => {
+    const id = requests?.id()
+    return { "Cache-Control": "no-store", [MODE_HEADER]: mode, ...(id && { [REQUEST_HEADER]: id }) }
+  }
+  if (requests) api.use("/api/*", (_, next) => requests.run(next))
 
   // A browser names the page that a write comes from. A program that is no browser can leave it out, and it brings no
   // cookie of somebody else.
@@ -134,7 +144,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
   function failureFrom(name: string, error: unknown, declared: ApiErrorCode[] | null): ApiError {
     const failure = toApiError(error)
     if (failure.code === ApiErrorCode.Internal && !(error instanceof ApiError)) {
-      log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
+      log("api_failed", { operation: name, ...(requests && { requestId: requests.id() }), code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
     }
     if (declared && !declared.includes(failure.code)) log("api_error_undeclared", { operation: name, code: failure.code })
     return failure
@@ -142,7 +152,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
 
   function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
     const failure = failureFrom(name, error, declared)
-    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: HEADERS })
+    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: headers() })
   }
 
   function checkedAnswer(name: string, schema: z.ZodType, result: unknown): unknown {
@@ -193,7 +203,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
       },
     })
     // A proxy that collects an answer before it passes it on would hold every event back.
-    return new Response(body, { headers: { ...HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" } })
+    return new Response(body, { headers: { ...headers(), "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" } })
   }
 
   for (const [name, definition] of Object.entries<Exchange<any, any, any>>(exchanges?.operations ?? {})) {
@@ -206,11 +216,11 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { query: unknown; body: unknown }
         const { location, cookies = [], body } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
-        const headers = new Headers(HEADERS)
-        if (location !== undefined) headers.set("Location", location)
-        for (const cookie of cookies) headers.append("Set-Cookie", setCookie(cookie))
-        if (definition.status !== 200) return new Response(null, { status: definition.status, headers })
-        return Response.json(checkedAnswer(name, definition.response, body), { headers })
+        const answer = new Headers(headers())
+        if (location !== undefined) answer.set("Location", location)
+        for (const cookie of cookies) answer.append("Set-Cookie", setCookie(cookie))
+        if (definition.status !== 200) return new Response(null, { status: definition.status, headers: answer })
+        return Response.json(checkedAnswer(name, definition.response, body), { headers: answer })
       } catch (error) {
         return failed(name, error, null)
       }
@@ -225,7 +235,10 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
       try {
         checkOrigin(context.req.raw)
         const principal = await authenticate({ cookies: cookiesOf(context.req.raw), simulatedMember: context.req.header(SIMULATED_MEMBER_HEADER) ?? null })
-        if (!isAllowed(principal, definition.access)) throw forbidden("Only an Admin may do this")
+        if (!isAllowed(principal, definition.access)) {
+          if (definition.method !== HttpMethod.Get) await options.refused?.(principal, name)
+          throw forbidden("Only an Admin may do this")
+        }
         const parsed = parseAll({
           params: definition.params.safeParse(context.req.param()),
           query: definition.query.safeParse(queryOf(context.req.url)),
@@ -233,7 +246,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
         }) as { params: unknown; query: unknown; body: unknown }
         const result = await handler({ ...parsed, principal, viewerId: principal.memberId })
         if (definition.answers === AnswerKind.Events) return streamed(name, definition.response, result as AsyncIterable<unknown>, declared)
-        return context.json(checkedAnswer(name, definition.response, result) as object, 200, HEADERS)
+        return context.json(checkedAnswer(name, definition.response, result) as object, 200, headers())
       } catch (error) {
         return failed(name, error, declared)
       }

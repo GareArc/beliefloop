@@ -1,6 +1,7 @@
 import { z } from "zod"
-import { OperationError, OperationErrorCode } from "../../contracts"
+import { type Id, OperationError, OperationErrorCode } from "../../contracts"
 import { Access, ApiError, ApiErrorCode, AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, isAllowed, SESSION_COOKIE, SETUP_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
+import { type Audit, AuditAction, AuditTarget } from "../modules/audit"
 import { type Members, register, registerAdmin } from "../modules/members"
 import type { Sessions } from "../modules/sessions"
 import { type Activate, AttemptSecrets, type Candidate, ChangePurpose, type GoogleClient, type IdentityProvider, IdentityProviderError, type OpenChange, type ProvenClaims, ProviderProblem, readSignIn, refusalOf, type SignInChanges, type SignInSettings } from "../modules/sign-in"
@@ -29,6 +30,7 @@ export type SignInPorts = {
   // Null if the server has no key for secrets. Then nothing can be set up or changed.
   changes: SignInChanges | null
   activate: Activate
+  audit: Audit
   seal: Seal
   clock: Clock
   log: Log
@@ -53,7 +55,7 @@ const identityIn = ({ issuer, subject, email: written, name, avatarUrl }: Proven
 //
 // Every step reads the settings as they are committed at that moment, so a change needs no restart.
 export function createSignIn(ports: SignInPorts): IdentityService {
-  const { provider, members, sessions, settings, changes, activate, seal, clock, log, publicOrigin } = ports
+  const { provider, members, sessions, settings, changes, activate, audit, seal, clock, log, publicOrigin } = ports
   const attemptCookie = (value: string, maxAgeSeconds: number): CookieChange => ({ name: ATTEMPT_COOKIE, value, maxAgeSeconds, path: ATTEMPT_PATH })
   const sessionCookie = (value: string, maxAgeSeconds: number): CookieChange => ({ name: SESSION_COOKIE, value, maxAgeSeconds })
 
@@ -65,13 +67,18 @@ export function createSignIn(ports: SignInPorts): IdentityService {
     return url.href
   }
 
-  function refused(returnTo: string, code: SignInError): ExchangeResult {
+  const signedIn = (memberId: Id) =>
+    audit.settled({ actor: { kind: "member", memberId }, action: AuditAction.SignedIn, target: { kind: AuditTarget.Member, id: memberId }, outcome: "applied" })
+
+  // `memberId` only if Google proved the identity of this account. Nothing else is recorded about the person.
+  async function refused(returnTo: string, code: SignInError, memberId: Id | null = null): Promise<ExchangeResult> {
+    await audit.refused({ actor: { kind: "unknown" }, action: AuditAction.SignedIn, target: memberId === null ? null : { kind: AuditTarget.Member, id: memberId } }, code)
     log("sign_in_refused", { code })
     return { location: addressOf(returnTo, code), cookies: [attemptCookie("", 0)] }
   }
 
   // The browser is on its way, so it gets back to the application whatever happens.
-  function failed(returnTo: string, error: unknown): ExchangeResult {
+  function failed(returnTo: string, error: unknown): Promise<ExchangeResult> {
     const reason = error instanceof IdentityProviderError ? error.problem : error instanceof OperationError ? error.code : "defect"
     log("sign_in_failed", { reason })
     return refused(returnTo, SignInError.Failed)
@@ -112,8 +119,8 @@ export function createSignIn(ports: SignInPorts): IdentityService {
     if (refusal) return refused(returnTo, refusal)
     const account = await members.signIn(identityIn(claims))
     // The second check is the one that holds if an Admin disables the account at this moment.
-    const session = account.isActive ? await sessions.start(account.id) : null
-    if (!session) return refused(returnTo, SignInError.AccountDisabled)
+    const session = account.isActive ? await sessions.start(account.id, signedIn(account.id)) : null
+    if (!session) return refused(returnTo, SignInError.AccountDisabled, account.id)
     log("sign_in_completed", { memberId: account.id })
     return entered(session, returnTo, earlier)
   }
@@ -129,10 +136,11 @@ export function createSignIn(ports: SignInPorts): IdentityService {
     if (refusal) return refused(returnTo, refusal)
 
     const { purpose, createdBy, sealed } = change
+    const actor = createdBy === null ? ({ kind: "operator" } as const) : ({ kind: "member", memberId: createdBy } as const)
     const { version, secrets } = await settings.current()
     const { clientId, clientSecret, allowedDomain, baseVersion } = candidate
     const { write } = await settings.prepare({
-      actor: createdBy === null ? { kind: "operator" } : { kind: "member", memberId: createdBy },
+      actor,
       // A first setup finds nothing. A recovery replaces whatever stands there.
       expectedVersion: purpose === ChangePurpose.Bootstrap ? 0 : (baseVersion ?? version),
       values: { clientId, allowedDomain, bootstrapAdminEmail: null },
@@ -149,14 +157,14 @@ export function createSignIn(ports: SignInPorts): IdentityService {
         if (!known.isActive) return SignInError.AccountDisabled
       }
       if (!(await steps.writeSettings(write))) return SignInError.SettingsChanged
-      const { id: memberId } = await (createdBy === null ? registerAdmin : register)(accounts, identity, now)
+      const { id: memberId } = await (createdBy === null ? registerAdmin : register)(accounts, identity, now, { actor, audit })
       await steps.finish(changeId, now)
       const ended = await steps.endSessionsOutside(allowedDomain)
       const { token, session } = sessions.issue(memberId)
-      await steps.addSession(session)
+      await steps.addSession(session, signedIn(memberId))
       return { memberId, token, expiresAt: session.expiresAt, ended }
     })
-    if (typeof result === "string") return refused(returnTo, result)
+    if (typeof result === "string") return refused(returnTo, result, result === SignInError.AccountDisabled ? createdBy : null)
     const { memberId, ended } = result
     log("sign_in_activated", { purpose, version: write.next.version, keys: write.record.keys, memberId })
     if (ended > 0) log("sessions_ended", { count: ended, reason: "The allowed domain does not cover these accounts" })
@@ -181,7 +189,7 @@ export function createSignIn(ports: SignInPorts): IdentityService {
     if (status === "absent") return { isSetupRequired: true, problems: [] }
     return { isSetupRequired: false, problems: [...(status === "unusable" ? [UNREADABLE] : []), ...((await members.adminProblem()) ? [NO_ADMIN] : [])] }
   }
-  const setup = createSetup({ provider, settings, changes, clock, log, state, start: startWith, callbackUrl: publicOrigin + CALLBACK_PATH, address: `${publicOrigin}/setup` })
+  const setup = createSetup({ provider, settings, changes, audit, clock, log, state, start: startWith, callbackUrl: publicOrigin + CALLBACK_PATH, address: `${publicOrigin}/setup` })
 
   return {
     authentication: Authentication.Google,

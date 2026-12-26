@@ -12,6 +12,7 @@ export const API_GROUPS = {
   "Session, findings and discussion": http.WORKSPACE_OPERATIONS,
   "Beliefs, sources, judgments, activity and search": http.EVIDENCE_OPERATIONS,
   Settings: http.SETTINGS_OPERATIONS,
+  "Audit log": http.AUDIT_OPERATIONS,
   "Workspace and groups": http.ORGANIZATION_OPERATIONS,
   "Sign-in settings": http.SIGN_IN_OPERATIONS,
   Models: http.MODEL_OPERATIONS,

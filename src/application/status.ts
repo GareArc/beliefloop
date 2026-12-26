@@ -161,7 +161,7 @@ export function modelOf({ problems }: ModelReadiness, roles: Roles): Omit<Model,
 }
 
 // An Admin corrects the models if the server can store what they change, and otherwise only an operator can.
-export function modelAction(action: NextAction | null, { canStoreKeys }: ModelReadiness): NextAction | null {
+export function modelAction(action: NextAction | null, { canStoreKeys }: Pick<ModelReadiness, "canStoreKeys">): NextAction | null {
   if (!canStoreKeys) return action
   return action === ACTIONS.setModelKey ? ACTIONS.storeModelKey : action === ACTIONS.correctModel ? ACTIONS.changeModels : action
 }

@@ -11,6 +11,7 @@ The schemas there are the contract. The server checks every request and every an
 - A list takes `limit` (up to 200) and `offset` and returns `items`, `total`, `limit` and `offset`. Remove duplicates by ID while you poll.
 - Poll every `pollSeconds` of `GET /api/session`, on focus and after a write. Nothing is pushed. Only an operation that answers with `text/event-stream` sends events, for the length of its answer.
 - An error is `{ "error": { "code", "message", "retryable" } }`: `invalid_input` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `unsupported` (422), `not_implemented` (501), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. After `unauthenticated`, offer the sign-in.
+- Every answer of a live server has `X-Request-Id`. The audit log names what the request did with the same ID.
 - `mode` of `GET /api/session` is `live`, `replay` or `fixture`. Show the last two visibly.
 - `bun run dev:fixtures` serves these examples without a database or a sign-in. `bun run start` serves the real ones.
 
@@ -373,6 +374,105 @@ Response:
 </details>
 
 ## Setup and status
+
+### GET /api/setup/readiness
+
+What first use needs: each prerequisite with its state, what holds it up and who can do what about it. For every member. Reads records only and calls no model and no other service. Operation `getReadiness`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "isReady": true,
+  "stages": {
+    "installation": {
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    "activation": {
+      "state": "open",
+      "blocker": null,
+      "action": {
+        "code": "complete_setup",
+        "by": "admin",
+        "operation": "completeSetup",
+        "canAct": true
+      }
+    },
+    "welcome": {
+      "state": "open",
+      "blocker": null,
+      "action": {
+        "code": "acknowledge_welcome",
+        "by": "member",
+        "operation": "acknowledgeOnboarding",
+        "canAct": true
+      }
+    }
+  },
+  "prerequisites": [
+    {
+      "id": "admin_sign_in",
+      "requirement": "required",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "first_input",
+      "requirement": "required",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "model_credential",
+      "requirement": "optional",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "source_connection",
+      "requirement": "optional",
+      "state": "open",
+      "blocker": "nothing_added",
+      "action": {
+        "code": "add_repository",
+        "by": "admin",
+        "operation": "addRepository",
+        "canAct": true
+      }
+    },
+    {
+      "id": "first_ingestion",
+      "requirement": "optional",
+      "state": "in_progress",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "first_belief",
+      "requirement": "optional",
+      "state": "in_progress",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "processing",
+      "requirement": "optional",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    }
+  ]
+}
+```
+
+</details>
 
 ### GET /api/setup
 
@@ -3673,6 +3773,177 @@ Response:
   "total": 5,
   "limit": 50,
   "offset": 0
+}
+```
+
+</details>
+
+## Audit log
+
+### GET /api/settings/audit-events
+
+Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing. Operation `listAuditEvents`. Only for an Admin. Errors: `forbidden`.
+
+Query: `by`, `byKind` (member, operator, server, unknown), `action` (session.signed_in, access.refused, setup.code_issued, setup.code_redeemed, setup.completed, sign_in.prepared, sign_in.discarded, settings.imported, settings.updated, settings.reset, settings.activated, member.registered, member.role_changed, member.disabled, member.enabled, group.created, group.updated, group.deleted, group.member_added, group.member_removed, repository.added, repository.enabled, repository.disabled, repository.archived, repository.restored, repository.checked, repository.sync_requested, repository.backfill_requested, pull_request.retried, document.added, document.version_added, document.guidance_changed, document.retried, paid_calls.paused, paid_calls.resumed, work.triggered), `outcome` (started, applied, unchanged, refused, failed), `targetKind` (member, group, repository, pull_request, document, work, operation, settings, workspace), `target`, `from`, `to`, `after`, `limit` = 50.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "audit:7",
+      "at": "2026-12-20T09:40:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "work",
+        "id": "collection"
+      },
+      "outcome": "started",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-40",
+      "endedAt": null,
+      "action": "work.triggered"
+    },
+    {
+      "id": "audit:6",
+      "at": "2026-12-20T09:30:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "repository",
+        "id": "acme/gateway"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-30",
+      "endedAt": "2026-12-20T09:30:00.000Z",
+      "action": "repository.added"
+    },
+    {
+      "id": "settings:5",
+      "at": "2026-12-20T09:21:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "robin"
+      },
+      "target": {
+        "kind": "settings",
+        "id": "models"
+      },
+      "outcome": "refused",
+      "reason": "conflict",
+      "details": {
+        "version": null,
+        "keys": [
+          "roles"
+        ]
+      },
+      "correlationId": "request-21",
+      "endedAt": "2026-12-20T09:21:00.000Z",
+      "action": "settings.updated"
+    },
+    {
+      "id": "audit:5",
+      "at": "2026-12-20T09:15:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "alex"
+      },
+      "outcome": "refused",
+      "reason": "last_admin",
+      "details": {},
+      "correlationId": "request-15",
+      "endedAt": "2026-12-20T09:15:00.000Z",
+      "action": "member.disabled"
+    },
+    {
+      "id": "audit:4",
+      "at": "2026-12-20T09:12:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "robin"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {
+        "from": "member",
+        "to": "admin"
+      },
+      "correlationId": "request-12",
+      "endedAt": "2026-12-20T09:12:00.000Z",
+      "action": "member.role_changed"
+    },
+    {
+      "id": "audit:3",
+      "at": "2026-12-20T09:10:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "alex"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-10",
+      "endedAt": "2026-12-20T09:10:00.000Z",
+      "action": "session.signed_in"
+    },
+    {
+      "id": "audit:2",
+      "at": "2026-12-20T09:05:00.000Z",
+      "actor": {
+        "kind": "unknown",
+        "memberId": null
+      },
+      "target": null,
+      "outcome": "refused",
+      "reason": "domain_not_allowed",
+      "details": {},
+      "correlationId": "request-5",
+      "endedAt": "2026-12-20T09:05:00.000Z",
+      "action": "session.signed_in"
+    },
+    {
+      "id": "audit:1",
+      "at": "2026-12-20T09:01:00.000Z",
+      "actor": {
+        "kind": "operator",
+        "memberId": null
+      },
+      "target": null,
+      "outcome": "applied",
+      "reason": null,
+      "details": {
+        "purpose": "bootstrap"
+      },
+      "correlationId": null,
+      "endedAt": "2026-12-20T09:01:00.000Z",
+      "action": "setup.code_issued"
+    }
+  ],
+  "limit": 50,
+  "nextAfter": null
 }
 ```
 

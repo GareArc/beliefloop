@@ -94,6 +94,7 @@ CREATE TABLE "saved_filters" (
 --> statement-breakpoint
 ALTER TABLE "ticket_resolutions" ADD COLUMN "settled_at" timestamp(3) with time zone;--> statement-breakpoint
 ALTER TABLE "member_sessions" ADD COLUMN "public_id" text DEFAULT gen_random_uuid()::text NOT NULL;--> statement-breakpoint
+ALTER TABLE "settings_changes" ADD COLUMN "correlation_id" text;--> statement-breakpoint
 ALTER TABLE "assistant_messages" ADD CONSTRAINT "assistant_messages_conversation_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."assistant_conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "intake_syncs" ADD CONSTRAINT "intake_syncs_repository_fk" FOREIGN KEY ("repository") REFERENCES "public"."intake_repositories"("repository") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_event_fk" FOREIGN KEY ("event_key") REFERENCES "public"."notification_events"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

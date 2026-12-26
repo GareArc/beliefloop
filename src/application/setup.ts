@@ -125,7 +125,7 @@ export function createSetupService({ workspaceId, store, records, people, proces
     return { acknowledgedAt, isFirstVisit: acknowledgedAt === null, isProfileComplete: missing.length === 0, missingProfileFields: [...missing] }
   }
 
-  const handlers: Handlers<typeof SETUP_OPERATIONS> = {
+  const handlers: Omit<Handlers<typeof SETUP_OPERATIONS>, "getReadiness"> = {
     async getSetup({ principal }) {
       const [facts, completion] = await Promise.all([factsNow(), store.completion(workspaceId)])
       return viewOf(facts, completion, principal)
@@ -142,5 +142,14 @@ export function createSetupService({ workspaceId, store, records, people, proces
     getOnboarding: async ({ viewerId }) => onboardingOf(viewerId, await store.acknowledgement(viewerId)),
     acknowledgeOnboarding: async ({ viewerId }) => onboardingOf(viewerId, await store.acknowledge(viewerId, now().toISOString())),
   }
-  return { handlers, welcome: (memberId: Id) => store.welcome(workspaceId, memberId) }
+  return {
+    handlers,
+    welcome: (memberId: Id) => store.welcome(workspaceId, memberId),
+    // For the readiness: the same view with the own welcome, and whether there is what a completion needs, which the view tells
+    // only an Admin.
+    async inspect(principal: Principal): Promise<{ setup: WorkspaceSetup; hasInput: boolean; acknowledgedAt: Timestamp | null }> {
+      const [facts, completion, acknowledgedAt] = await Promise.all([factsNow(), store.completion(workspaceId), store.acknowledgement(principal.memberId)])
+      return { setup: viewOf(facts, completion, principal), hasInput: hasInput(facts), acknowledgedAt }
+    },
+  }
 }

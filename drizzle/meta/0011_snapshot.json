@@ -1,5 +1,5 @@
 {
-  "id": "18e71d02-17c0-4e95-8a91-13476bf9db5a",
+  "id": "9f24c9b9-8b1e-41d6-825a-5c6a52ed6afd",
   "prevId": "49b0e629-8a27-4608-95d4-d16a32ff45dd",
   "version": "7",
   "dialect": "postgresql",
@@ -2644,6 +2644,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

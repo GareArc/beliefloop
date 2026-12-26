@@ -85,6 +85,8 @@ export type ImplementationStatus = ValueOf<typeof ImplementationStatus>
 export const PENDING_MESSAGE = "Feature pending"
 // On every answer of the API: `live`, `replay` or `fixture`.
 export const MODE_HEADER = "X-Execution-Mode"
+// On every answer of a live server: the `correlationId` of what this request did, in the audit log and in the log of the server.
+export const REQUEST_HEADER = "X-Request-Id"
 
 export const HttpMethod = { Get: "GET", Post: "POST", Put: "PUT", Patch: "PATCH", Delete: "DELETE" } as const
 export type HttpMethod = ValueOf<typeof HttpMethod>

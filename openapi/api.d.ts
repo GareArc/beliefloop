@@ -246,6 +246,23 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/setup/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What first use needs: each prerequisite with its state, what holds it up and who can do what about it. For every member. Reads records only and calls no model and no other service */
+        get: operations["getReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup": {
         parameters: {
             query?: never;
@@ -672,6 +689,26 @@ export interface paths {
          * @description Only for an Admin.
          */
         get: operations["listSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing
+         * @description Only for an Admin.
+         */
+        get: operations["listAuditEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2444,6 +2481,85 @@ export interface components {
             firstSignedInAt: components["schemas"]["Timestamp"] | null;
             lastSignedInAt: components["schemas"]["Timestamp"] | null;
         };
+        Readiness: {
+            /** @description Whether every required prerequisite is done. It says nothing about the quality of the knowledge, and whether an Admin completed the setup is in `stages.activation` */
+            isReady: boolean;
+            /** @description Three things that do not depend on each other once somebody can sign in */
+            stages: {
+                /** @description People can sign in, and one of them is an Admin. Whoever reads this has signed in, and it can still break for others later */
+                installation: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+                /** @description An Admin completed the shared setup, once for everybody. `no_input` if there is nothing yet that it could be completed with */
+                activation: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+                /** @description The caller acknowledged the personal welcome. It can be left open for ever, and it holds up nothing */
+                welcome: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+            };
+            /** @description Always all of them, in the order in which they build on each other */
+            prerequisites: {
+                /**
+                 * @description `admin_sign_in`: an Admin can sign in; `first_input`: a document, a connected repository or a Belief, without which the setup cannot be completed; `model_credential`: every model has its key. Done does not say that a key works; `source_connection`: GitHub lets the server read an enabled repository; `first_ingestion`: something was read to its end, also if it held no Belief; `first_belief`: there is one. `nothing_found` if everything was read and held none, which is a valid result; `processing`: the server can compare new Beliefs with what is known. Whether the last comparison succeeded is in `GET /api/status`.
+                 * @enum {string}
+                 */
+                id: "admin_sign_in" | "first_input" | "model_credential" | "source_connection" | "first_ingestion" | "first_belief" | "processing";
+                /**
+                 * @description `required`: the setup cannot be completed without it. `optional`: it can, and the product does less until it is there
+                 * @enum {string}
+                 */
+                requirement: "required" | "optional";
+                /**
+                 * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                 * @enum {string}
+                 */
+                state: "open" | "in_progress" | "blocked" | "done";
+                /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                /** @description Null if it is done, or if nothing has to be done */
+                action: components["schemas"]["ReadinessAction"] | null;
+            }[];
+        };
+        /** @description The best next step */
+        ReadinessAction: {
+            /**
+             * @description As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait" | "complete_setup" | "acknowledge_welcome" | "recover_sign_in";
+            /** @enum {string} */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation of this API that does it. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings" | "completeSetup" | "acknowledgeOnboarding") | null;
+            /** @description Whether the role of the caller is enough. If not, tell who can: `by` */
+            canAct: boolean;
+        };
         WorkspaceSetup: {
             /** @description Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it */
             completedAt: components["schemas"]["Timestamp"] | null;
@@ -3296,6 +3412,39 @@ export interface components {
             version: number | null;
             /** @description The names of what changed or should have. Never a value */
             keys: components["schemas"]["Text"][];
+        };
+        AuditEvent: {
+            id: components["schemas"]["Id"];
+            at: components["schemas"]["Timestamp"];
+            /** @description `operator` is somebody at the command line of the server, or with a code from there. `unknown` is somebody whom a sign-in or a setup did not let in */
+            actor: {
+                /** @enum {string} */
+                kind: "member" | "operator" | "server" | "unknown";
+                memberId: components["schemas"]["Id"] | null;
+            };
+            /** @enum {string} */
+            action: "session.signed_in" | "access.refused" | "setup.code_issued" | "setup.code_redeemed" | "setup.completed" | "sign_in.prepared" | "sign_in.discarded" | "settings.imported" | "settings.updated" | "settings.reset" | "settings.activated" | "member.registered" | "member.role_changed" | "member.disabled" | "member.enabled" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "repository.added" | "repository.enabled" | "repository.disabled" | "repository.archived" | "repository.restored" | "repository.checked" | "repository.sync_requested" | "repository.backfill_requested" | "pull_request.retried" | "document.added" | "document.version_added" | "document.guidance_changed" | "document.retried" | "paid_calls.paused" | "paid_calls.resumed" | "work.triggered";
+            /** @description What it was about: an ID, or the name of a repository, a document, an area of the settings or an operation of this API */
+            target: {
+                /** @enum {string} */
+                kind: "member" | "group" | "repository" | "pull_request" | "document" | "work" | "operation" | "settings" | "workspace";
+                id: components["schemas"]["Text"];
+            } | null;
+            /**
+             * @description Only `applied` changed anything for certain. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped
+             * @enum {string}
+             */
+            outcome: "started" | "applied" | "unchanged" | "refused" | "failed";
+            /** @description A code that says why it was refused or failed. For a sign-in one of the values of `signInError` */
+            reason: components["schemas"]["Text"] | null;
+            /** @description Names and safe values that belong to the action, such as `from` and `to` of a role. Never a secret or a text of the request */
+            details: {
+                [key: string]: string | number | boolean | null | components["schemas"]["Text"][];
+            };
+            /** @description The same for everything that one request did, and in its answer as `X-Request-Id`. Null for what no request did */
+            correlationId: components["schemas"]["Id"] | null;
+            /** @description Null while it is `started` */
+            endedAt: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceView: {
             /** @description There is one Workspace, so no operation asks for this */
@@ -4952,6 +5101,8 @@ export type Group = components['schemas']['Group'];
 export type MemberRow = components['schemas']['MemberRow'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type Profile = components['schemas']['Profile'];
+export type Readiness = components['schemas']['Readiness'];
+export type ReadinessAction = components['schemas']['ReadinessAction'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
 export type NextAction = components['schemas']['NextAction'];
 export type WorkCounts = components['schemas']['WorkCounts'];
@@ -5005,6 +5156,7 @@ export type TopicSummary = components['schemas']['TopicSummary'];
 export type SettingsSummary = components['schemas']['SettingsSummary'];
 export type SecretState = components['schemas']['SecretState'];
 export type SettingsChange = components['schemas']['SettingsChange'];
+export type AuditEvent = components['schemas']['AuditEvent'];
 export type WorkspaceView = components['schemas']['WorkspaceView'];
 export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
@@ -5819,6 +5971,118 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "isReady": true,
+                     *       "stages": {
+                     *         "installation": {
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         "activation": {
+                     *           "state": "open",
+                     *           "blocker": null,
+                     *           "action": {
+                     *             "code": "complete_setup",
+                     *             "by": "admin",
+                     *             "operation": "completeSetup",
+                     *             "canAct": true
+                     *           }
+                     *         },
+                     *         "welcome": {
+                     *           "state": "open",
+                     *           "blocker": null,
+                     *           "action": {
+                     *             "code": "acknowledge_welcome",
+                     *             "by": "member",
+                     *             "operation": "acknowledgeOnboarding",
+                     *             "canAct": true
+                     *           }
+                     *         }
+                     *       },
+                     *       "prerequisites": [
+                     *         {
+                     *           "id": "admin_sign_in",
+                     *           "requirement": "required",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "first_input",
+                     *           "requirement": "required",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "model_credential",
+                     *           "requirement": "optional",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "source_connection",
+                     *           "requirement": "optional",
+                     *           "state": "open",
+                     *           "blocker": "nothing_added",
+                     *           "action": {
+                     *             "code": "add_repository",
+                     *             "by": "admin",
+                     *             "operation": "addRepository",
+                     *             "canAct": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "id": "first_ingestion",
+                     *           "requirement": "optional",
+                     *           "state": "in_progress",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "first_belief",
+                     *           "requirement": "optional",
+                     *           "state": "in_progress",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "processing",
+                     *           "requirement": "optional",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -9600,6 +9864,209 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description The ID of the member who acted */
+                by?: components["schemas"]["Id"];
+                /** @description The `kind` of the actor */
+                byKind?: "member" | "operator" | "server" | "unknown";
+                action?: "session.signed_in" | "access.refused" | "setup.code_issued" | "setup.code_redeemed" | "setup.completed" | "sign_in.prepared" | "sign_in.discarded" | "settings.imported" | "settings.updated" | "settings.reset" | "settings.activated" | "member.registered" | "member.role_changed" | "member.disabled" | "member.enabled" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "repository.added" | "repository.enabled" | "repository.disabled" | "repository.archived" | "repository.restored" | "repository.checked" | "repository.sync_requested" | "repository.backfill_requested" | "pull_request.retried" | "document.added" | "document.version_added" | "document.guidance_changed" | "document.retried" | "paid_calls.paused" | "paid_calls.resumed" | "work.triggered";
+                outcome?: "started" | "applied" | "unchanged" | "refused" | "failed";
+                targetKind?: "member" | "group" | "repository" | "pull_request" | "document" | "work" | "operation" | "settings" | "workspace";
+                /** @description The exact `id` of a target */
+                target?: components["schemas"]["Text"];
+                /** @description Inclusive */
+                from?: components["schemas"]["Timestamp"];
+                /** @description Exclusive */
+                to?: components["schemas"]["Timestamp"];
+                /** @description The ID of an event. Only what follows it in the list */
+                after?: components["schemas"]["Id"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "audit:7",
+                     *           "at": "2026-12-20T09:40:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "work",
+                     *             "id": "collection"
+                     *           },
+                     *           "outcome": "started",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-40",
+                     *           "endedAt": null,
+                     *           "action": "work.triggered"
+                     *         },
+                     *         {
+                     *           "id": "audit:6",
+                     *           "at": "2026-12-20T09:30:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "repository",
+                     *             "id": "acme/gateway"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-30",
+                     *           "endedAt": "2026-12-20T09:30:00.000Z",
+                     *           "action": "repository.added"
+                     *         },
+                     *         {
+                     *           "id": "settings:5",
+                     *           "at": "2026-12-20T09:21:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "robin"
+                     *           },
+                     *           "target": {
+                     *             "kind": "settings",
+                     *             "id": "models"
+                     *           },
+                     *           "outcome": "refused",
+                     *           "reason": "conflict",
+                     *           "details": {
+                     *             "version": null,
+                     *             "keys": [
+                     *               "roles"
+                     *             ]
+                     *           },
+                     *           "correlationId": "request-21",
+                     *           "endedAt": "2026-12-20T09:21:00.000Z",
+                     *           "action": "settings.updated"
+                     *         },
+                     *         {
+                     *           "id": "audit:5",
+                     *           "at": "2026-12-20T09:15:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "alex"
+                     *           },
+                     *           "outcome": "refused",
+                     *           "reason": "last_admin",
+                     *           "details": {},
+                     *           "correlationId": "request-15",
+                     *           "endedAt": "2026-12-20T09:15:00.000Z",
+                     *           "action": "member.disabled"
+                     *         },
+                     *         {
+                     *           "id": "audit:4",
+                     *           "at": "2026-12-20T09:12:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "robin"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {
+                     *             "from": "member",
+                     *             "to": "admin"
+                     *           },
+                     *           "correlationId": "request-12",
+                     *           "endedAt": "2026-12-20T09:12:00.000Z",
+                     *           "action": "member.role_changed"
+                     *         },
+                     *         {
+                     *           "id": "audit:3",
+                     *           "at": "2026-12-20T09:10:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "alex"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-10",
+                     *           "endedAt": "2026-12-20T09:10:00.000Z",
+                     *           "action": "session.signed_in"
+                     *         },
+                     *         {
+                     *           "id": "audit:2",
+                     *           "at": "2026-12-20T09:05:00.000Z",
+                     *           "actor": {
+                     *             "kind": "unknown",
+                     *             "memberId": null
+                     *           },
+                     *           "target": null,
+                     *           "outcome": "refused",
+                     *           "reason": "domain_not_allowed",
+                     *           "details": {},
+                     *           "correlationId": "request-5",
+                     *           "endedAt": "2026-12-20T09:05:00.000Z",
+                     *           "action": "session.signed_in"
+                     *         },
+                     *         {
+                     *           "id": "audit:1",
+                     *           "at": "2026-12-20T09:01:00.000Z",
+                     *           "actor": {
+                     *             "kind": "operator",
+                     *             "memberId": null
+                     *           },
+                     *           "target": null,
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {
+                     *             "purpose": "bootstrap"
+                     *           },
+                     *           "correlationId": null,
+                     *           "endedAt": "2026-12-20T09:01:00.000Z",
+                     *           "action": "setup.code_issued"
+                     *         }
+                     *       ],
+                     *       "limit": 50,
+                     *       "nextAfter": null
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["AuditEvent"][];
+                        limit: number;
+                        /** @description Null on the last page */
+                        nextAfter: components["schemas"]["Id"] | null;
                     };
                 };
             };

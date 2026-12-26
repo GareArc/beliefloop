@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { ExecutionMode } from "../contracts/http"
+import { operatorSources } from "./application/audit"
 import { type Application, compose, type CompositionOptions, type IdentityOption } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
@@ -167,7 +168,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     return async ({ app, log, stop }) => {
       const stopped = aborted(stop).then(() => app.collection.stop())
       try {
-        const succeeded = await run(app.sources, log)
+        const succeeded = await run(operatorSources(app.audit, app.sources), log)
         if (stop.aborted) await stopped
         return succeeded ? ExitCode.Done : ExitCode.Failed
       } catch (error) {

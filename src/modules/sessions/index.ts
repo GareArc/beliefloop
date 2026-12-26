@@ -1,5 +1,6 @@
 import type { Id, Timestamp } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import type { AuditRecord } from "../audit"
 
 // Server-side sessions. The browser holds a random token, and the database holds only a keyed hash of it, so neither a
 // dump nor a log can be used to sign in.
@@ -8,8 +9,9 @@ export type ActiveSession = { memberId: Id; expiresAt: Timestamp }
 export type Sessions = {
   // A session that is not stored yet, for an owner who stores it together with other records. The token is for the cookie.
   issue(memberId: Id): { token: string; session: StoredSession }
-  // Returns the token for the cookie. It is shown once and never stored. Null if there is no active account.
-  start(memberId: Id): Promise<{ token: string; expiresAt: Timestamp } | null>
+  // Returns the token for the cookie. It is shown once and never stored. Null if there is no active account, and then
+  // `signedIn` is not recorded either.
+  start(memberId: Id, signedIn: AuditRecord): Promise<{ token: string; expiresAt: Timestamp } | null>
   // Null if the token is unknown, ended or expired. It says nothing about the account, which the caller reads.
   find(token: string): Promise<ActiveSession | null>
   // Does nothing if there is no such session.
@@ -22,8 +24,9 @@ export type StoredSession = ActiveSession & { id: string; createdAt: Timestamp }
 
 export interface SessionStore {
   // Stores it only while the account is active, in one step, so that disabling the account at the same moment leaves no
-  // session behind. Returns whether it did.
-  add(session: StoredSession): Promise<boolean>
+  // session behind. Returns whether it did. The record of the sign-in stands or falls with it, and gets the public ID of the
+  // session as `sessionId`.
+  add(session: StoredSession, signedIn: AuditRecord): Promise<boolean>
   find(id: string): Promise<ActiveSession | null>
   remove(id: string): Promise<void>
   removeExpired(now: Timestamp): Promise<void>
@@ -50,11 +53,11 @@ export function createSessions({ store, tokens, clock }: { store: SessionStore; 
   return {
     issue,
 
-    async start(memberId) {
+    async start(memberId, signedIn) {
       // In passing, because an expired row is harmless: `find` refuses it.
       await store.removeExpired(clock.now().toISOString())
       const { token, session } = issue(memberId)
-      return (await store.add(session)) ? { token, expiresAt: session.expiresAt } : null
+      return (await store.add(session, signedIn)) ? { token, expiresAt: session.expiresAt } : null
     },
 
     async find(token) {

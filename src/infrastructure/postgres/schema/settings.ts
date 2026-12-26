@@ -27,6 +27,8 @@ export const settingsChanges = pgTable(
     outcome: exactText().$type<SettingsOutcome>().notNull(),
     version: integer(),
     keys: jsonb().$type<string[]>().notNull(),
+    // As in `audit_events`.
+    correlationId: exactText("correlation_id").$type<Id>(),
   },
   table => [index("settings_changes_area_index").on(table.area)],
 )

@@ -11,6 +11,7 @@ import { createSeal, createSessionTokens } from "../../src/infrastructure/secret
 import { type Account } from "../../src/modules/members"
 import { createSessions, SESSION_LIFETIME_MS, type SessionStore, type StoredSession } from "../../src/modules/sessions"
 import type { SignInSettings, SignInValues } from "../../src/modules/sign-in"
+import { memoryAudit } from "../audit"
 import { Browser } from "../browser"
 import { ControlledClock } from "../clock"
 import { memoryMembers } from "../members"
@@ -84,6 +85,7 @@ function serve({ secret = SECRET, clientSecret = CLIENT.clientSecret, issuer = g
       // What is in use here never changes. How it does is in tests/integration/sign-in-setup.test.ts.
       settings: fixedSettings({ clientId: CLIENT.clientId, allowedDomain: DOMAIN, bootstrapAdminEmail: null }, { clientSecret }),
       changes: null,
+      audit: memoryAudit(clock).audit,
       activate: () => Promise.reject(new Error("Nothing is prepared here")),
       publicOrigin: ORIGIN,
     })

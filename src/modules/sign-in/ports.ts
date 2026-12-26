@@ -1,4 +1,5 @@
 import type { Id, Timestamp } from "../../../contracts"
+import type { AuditRecord } from "../audit"
 import type { AccountsInTurn } from "../members"
 import type { StoredSession } from "../sessions"
 import type { SettingsWrite } from "../settings"
@@ -30,7 +31,8 @@ export interface ChangeStore {
   // Adds it, and ends every open one of these purposes as superseded.
   begin(change: StoredChange, supersedes: ChangePurpose[]): Promise<void>
   // Binds the change with this code to a claim, at most once. Null if there is no such code, or if it was used or is over.
-  redeem(codeHash: string, claimHash: string, now: Timestamp): Promise<StoredChange | null>
+  // What `redeemed` returns is recorded together with it.
+  redeem(codeHash: string, claimHash: string, now: Timestamp, redeemed: (purpose: ChangePurpose) => AuditRecord): Promise<StoredChange | null>
   find(by: { id: Id } | { claimHash: string } | { purpose: ChangePurpose }, now: Timestamp): Promise<StoredChange | null>
   // False if it is not open any more.
   stage(id: Id, candidate: string, now: Timestamp): Promise<boolean>
@@ -47,7 +49,8 @@ export type ActivationSteps = {
   writeSettings(write: SettingsWrite): Promise<boolean>
   // Ends this one as activated and every other open one as superseded.
   finish(id: Id, now: Timestamp): Promise<void>
-  addSession(session: StoredSession): Promise<boolean>
+  // As in `SessionStore.add`.
+  addSession(session: StoredSession, signedIn: AuditRecord): Promise<boolean>
   endSessionsOutside(domain: string): Promise<number>
 }
 export type Activate = <T>(work: (steps: ActivationSteps) => Promise<T>) => Promise<T>

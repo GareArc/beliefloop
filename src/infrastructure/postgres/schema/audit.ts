@@ -1,5 +1,6 @@
 import { bigint, index, pgTable } from "drizzle-orm/pg-core"
-import type { Id, JsonValue } from "../../../../contracts"
+import type { Id } from "../../../../contracts"
+import type { AuditAction, AuditActor, AuditDetails, AuditOutcome, AuditTarget } from "../../../modules/audit"
 import { exactText, instant, jsonb } from "../columns"
 
 // Who did what to the administration of this workspace, and who signed in, where no other record says it. A change of the
@@ -12,15 +13,15 @@ export const auditEvents = pgTable(
     at: instant().notNull(),
     // Null for an operator at the command line, the server itself or a person whom a sign-in did not let in.
     memberId: exactText("member_id").$type<Id>(),
-    actorKind: exactText("actor_kind").$type<"member" | "operator" | "server" | "unknown">().notNull(),
-    action: exactText().notNull(),
-    targetKind: exactText("target_kind"),
+    actorKind: exactText("actor_kind").$type<AuditActor["kind"]>().notNull(),
+    action: exactText().$type<AuditAction>().notNull(),
+    targetKind: exactText("target_kind").$type<AuditTarget>(),
     targetId: exactText("target_id"),
-    outcome: exactText().$type<"started" | "applied" | "refused" | "failed">().notNull(),
+    outcome: exactText().$type<AuditOutcome>().notNull(),
     // A code of this product, never the words of a failure.
     reason: exactText(),
     // Names and safe values, such as the earlier role. Never a secret.
-    details: jsonb().$type<Record<string, JsonValue>>().notNull(),
+    details: jsonb().$type<AuditDetails>().notNull(),
     // The same for everything that one request did.
     correlationId: exactText("correlation_id").$type<Id>(),
     endedAt: instant("ended_at"),
