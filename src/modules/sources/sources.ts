@@ -86,6 +86,8 @@ export type SourcesPorts = {
   // Without it, findings are unknown.
   findings?: FindingLookup
   paidWork?: PaidWork
+  // How often every enabled repository is read, if somebody can change it. Otherwise the policy says it.
+  syncEveryMs?: () => Promise<number>
 }
 
 export type DeliveryKey = { repository: string; number: number } | VersionKey
@@ -111,6 +113,7 @@ export type Drained = Record<Exclude<DeliveryState, "pending">, number> & {
 }
 
 export type Sources = {
+  // The interval is as it was when the repositories were last read.
   supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS; syncEveryMs: number }
 
   // Starts enabled and collects what is merged from now on. Earlier pull requests need a backfill. One that was added
@@ -206,7 +209,12 @@ export function createSources(ports: SourcesPorts): Sources {
     lifecycle: canonical,
     clock,
     log,
-    policy: { ...policy, accessRetryMs: policy.syncEveryMs },
+    policy: {
+      ...policy,
+      get accessRetryMs() {
+        return policy.syncEveryMs
+      },
+    },
     paidWork: ports.paidWork ?? UNSUPERVISED,
     stop,
   })
@@ -214,7 +222,20 @@ export function createSources(ports: SourcesPorts): Sources {
   let collecting: Promise<void> | null = null
   let failing = false
 
-  const findRepository = async (repository: string) => (await store.repositories()).find(known => known.repository === repository) ?? null
+  // The interval as it is now, for every decision and view that follows.
+  async function refresh(): Promise<void> {
+    if (ports.syncEveryMs) policy.syncEveryMs = await ports.syncEveryMs()
+  }
+  async function collectDue(): Promise<void> {
+    await refresh()
+    await collector.collectDue()
+  }
+  async function readRepositories(): Promise<Repository[]> {
+    const [found] = await Promise.all([store.repositories(), refresh()])
+    return found
+  }
+
+  const findRepository = async (repository: string) => (await readRepositories()).find(known => known.repository === repository) ?? null
 
   async function repositoryOf(repository: string): Promise<Repository> {
     const found = await findRepository(repository)
@@ -313,7 +334,7 @@ export function createSources(ports: SourcesPorts): Sources {
       const from = since ? Timestamp.parse(since.toISOString()) : null
       return changed(repository, await store.requestBackfill(repository, from, clock.now()))
     },
-    repositories: () => store.repositories(),
+    repositories: readRepositories,
     repository: async name => findRepository(toRepository(name)),
     pullRequests: async (repository, query) => store.pullRequests(toRepository(repository), query),
 
@@ -379,14 +400,14 @@ export function createSources(ports: SourcesPorts): Sources {
     isHalted: () => worker.isHalted(),
     async poll() {
       hire()
-      collecting ??= watchStorage(() => collector.collectDue()).finally(() => {
+      collecting ??= watchStorage(collectDue).finally(() => {
         collecting = null
         hire()
       })
     },
     async drain() {
       const settled = { admitted: 0, empty: 0, failed: 0 }
-      await collector.collectDue()
+      await collectDue()
       const count = (state: keyof typeof settled) => void (settled[state] += 1)
       await Promise.all(Array.from({ length: policy.concurrentDeliveries }, () => worker.work(count)))
       return { ...settled, pending: await store.countPending(), halted: worker.isHalted(), ...(worker.isPaused() && { paused: true as const }) }

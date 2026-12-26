@@ -29,6 +29,9 @@ import { createFindingViews } from "./application/findings"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
+import { createRuntimeHandlers, type Health } from "./application/runtime"
+import { createRuntimeSettings } from "./application/runtime-settings"
+import { createTaskReaders } from "./application/runtime-tasks"
 import { createSettingsHandlers } from "./application/settings"
 import { memberPeople, type People, presetPeople } from "./application/people"
 import { createSetupService } from "./application/setup"
@@ -48,7 +51,7 @@ import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemberStore } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
-import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
+import { createInvestigationTasks, createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createPaidCallControl, type PaidCallControl } from "./infrastructure/postgres/paid-call-gate"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createSessionStore } from "./infrastructure/postgres/session-store"
@@ -66,7 +69,7 @@ import { AdminProblem, createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSessions, type Sessions } from "./modules/sessions"
 import { createSettings, type SettingsService } from "./modules/settings"
-import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
+import { createSources, DEFAULT_SOURCES_POLICY, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
 import type { AttemptPorts } from "./runtime/attempt"
@@ -77,6 +80,7 @@ import { TakeStatus, type TakenTask } from "./runtime/dispatch-store"
 import { createFinishJudgment } from "./runtime/finish-judgment"
 import { createInvestigation, type InvestigationLimits } from "./runtime/investigation"
 import { createMaintenance, type MaintenanceLimits, type MaintenancePolicy, type MaintenanceRuntime } from "./runtime/maintenance"
+import { createMaintenanceTasks, type MaintenanceTask } from "./runtime/maintenance-tasks"
 import { createPeriodicTrigger, type PeriodicTrigger } from "./runtime/periodic"
 import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
@@ -164,16 +168,6 @@ export const DEFAULT_SETTINGS: Settings = {
   topicActiveAt: 2,
 }
 
-// The same with less paid work, for development: one role takes the new Seeds, few of them per hour, and nothing looks
-// again at what is known without a reason. Every question still gets its final review.
-export const reduced = (settings: Settings): Settings => ({
-  ...settings,
-  skepticDiscovery: false,
-  allowance: { ...settings.allowance, seeds: 20, internalSeeds: 5 },
-  exploration: { ...settings.exploration, seeds: 0 },
-  maintenance: { ...settings.maintenance, sample: 0 },
-})
-
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
 const SOURCES_POLL_MS = 5_000
 
@@ -220,7 +214,10 @@ export type CompositionOptions = {
   // Unconfigured unless it is set, so that nobody serves the API without a decision about it.
   identity?: IdentityOption
   clock?: Clock
+  // What an Admin stores in the settings of the runtime comes before it.
   settings?: Settings
+  // Whether the deployment allows less paid work than that. See `reduce`.
+  isReduced?: boolean
   // The text of another models.yaml.
   modelConfig?: string
   // The text of another workspace.yaml.
@@ -247,6 +244,8 @@ export type Investigations = {
   investigate(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal): Promise<void>
   // M5: checks what guidance replaced and a random sample. Started by the command that serves.
   maintenance: MaintenanceRuntime
+  // What M5 checked, checks and will check.
+  maintenanceTasks(): Promise<MaintenanceTask[]>
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
@@ -295,6 +294,8 @@ export type Application = Platform & {
   close(): Promise<void>
 }
 
+const investigatingRoles = (isChallenged: boolean): InvestigatingRole[] => (isChallenged ? [ActorKind.Investigator, ActorKind.Skeptic] : [ActorKind.Investigator])
+
 const ADMIN_PROBLEMS: Readonly<Record<AdminProblem, string>> = {
   no_bootstrap_address: "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin",
   bootstrap_disabled: "BOOTSTRAP_ADMIN_EMAIL names a disabled account, and no active account of GOOGLE_ALLOWED_DOMAIN is an Admin. Name another address",
@@ -322,6 +323,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const core = createCognitiveCore({ ...stores, now })
   const settingsStore = createSettingsStore(database)
   const settingsService = createSettings({ store: settingsStore, vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
+  const runtimeSettings = createRuntimeSettings({
+    settings: settingsService,
+    initial: { ...settings, syncEveryMs: options.sourcesPolicy?.syncEveryMs ?? DEFAULT_SOURCES_POLICY.syncEveryMs, investigates: true, checksGuidance: true },
+    isReduced: options.isReduced ?? false,
+    mode: options.backgroundWork ?? null,
+  })
   const paidCalls = createPaidCallControl(database)
   const paidWork: PaidWork = {
     isPaused: async () => (await paidCalls.state()).isPaused,
@@ -371,6 +378,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     policy: options.sourcesPolicy,
     findings: interaction,
     paidWork,
+    syncEveryMs: async () => (await runtimeSettings.policies()).syncEveryMs,
   })
   const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
   let collectionStopped: Promise<void> | null = null
@@ -404,7 +412,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor } = services
     const investigator =
       services.investigator ?? createInvestigator({ read: memory.read, gateway: models.generation(ActorKind.Investigator), topics })
-    const { limits, reviewLimits, batch, allowance, exploration, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+    const { limits: { projectionWaitMs }, batch, concurrentRuns, attempts, retryDelayMs, pollMs, graceMs } = settings
+    const { policies } = runtimeSettings
     const isCharged = (model: string) => !runsLocally(model)
     const store = createDispatchStore(database)
     const candidates = createCandidateStore(database)
@@ -423,7 +432,10 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       finishJudgment: createFinishJudgment({ lifecycle: core, candidates, clock, quietMs: settings.candidates.quietMs }),
       monitor,
       reader,
-      limits: { investigator: limits, skeptic: { ...limits, modelCalls: settings.skepticModelCalls } },
+      async limits() {
+        const { limits, skepticModelCalls } = await policies()
+        return { investigator: limits, skeptic: { ...limits, modelCalls: skepticModelCalls } }
+      },
     })
     const review = createReview({
       ...attempt,
@@ -436,11 +448,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       reader,
       monitor,
       clock,
-      limits: { ...reviewLimits, projectionWaitMs: limits.projectionWaitMs },
+      limits: async () => ({ ...(await policies()).reviewLimits, projectionWaitMs }),
       policy: settings.candidates,
     })
-    const roles: InvestigatingRole[] = [ActorKind.Investigator]
-    if (skeptic && settings.skepticDiscovery) roles.push(ActorKind.Skeptic)
+    // Asked with every poll.
+    async function schedule() {
+      const { investigates, skepticDiscovery, allowance, exploration } = await policies()
+      return { isInvestigating: investigates, roles: investigatingRoles(skeptic !== null && skepticDiscovery), allowance, exploration }
+    }
     const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
 
     async function investigateUnmanaged(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal) {
@@ -479,13 +494,29 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       clock,
       log,
       policy: settings.maintenance,
-      limits: { ...settings.maintenanceLimits, projectionWaitMs: limits.projectionWaitMs },
+      schedule: async () => {
+        const { checksGuidance, maintenance } = await policies()
+        return { ...maintenance, checksGuidance }
+      },
+      limits: async () => ({ ...(await policies()).maintenanceLimits, projectionWaitMs }),
       paidWork,
+    })
+
+    const maintenanceTasks = createMaintenanceTasks({
+      traces,
+      sources,
+      // An attempt first waits for the index, and its end is recorded a moment later.
+      attemptMs: settings.maintenanceLimits.timeoutMs + projectionWaitMs + graceMs,
+      retryDelayMs: settings.maintenance.retryDelayMs,
+      isCharged,
+      everyMs: async () => (await policies()).maintenance.everyMs,
+      now,
     })
 
     return {
       reader,
       maintenance,
+      maintenanceTasks,
       runtime: createRuntime({
         feed: core,
         store,
@@ -493,7 +524,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         review,
         clock,
         log,
-        policy: { roles, batch, allowance, exploration, concurrentRuns, attempts, ...timing },
+        policy: { batch, concurrentRuns, attempts, ...timing },
+        schedule,
         paidWork,
       }),
       async investigate(taskId, seeds, stop) {
@@ -558,13 +590,27 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
   }
-  const roles: InvestigatingRole[] = settings.skepticDiscovery ? [ActorKind.Investigator, ActorKind.Skeptic] : [ActorKind.Investigator]
-  const records = createOperationalRecords(database, { roles, allowance: settings.allowance })
+  const records = createOperationalRecords(database, async () => {
+    const { skepticDiscovery, allowance } = await runtimeSettings.policies()
+    return { roles: investigatingRoles(skepticDiscovery), allowance }
+  })
   const setup = createSetupService({ workspaceId: directory.workspace.id, store: createSetupStore(database), records, people, process: processFacts, now })
   const probe = async () => {
     const [core, memory] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
     return { core, memory }
   }
+
+  const investigations = connect(options.bindServices?.(platform) ?? defaultServices())
+  const { getStatus } = createStatusHandlers({
+    records,
+    probe,
+    process: processFacts,
+    control: async () => {
+      const [{ isPaused }, { investigates }] = await Promise.all([paidCalls.state(), runtimeSettings.policies()])
+      return { arePaidCallsPaused: isPaused, isInvestigating: investigates }
+    },
+    now,
+  })
 
   // One application service per group of operations.
   const api = createApi(
@@ -577,7 +623,24 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       // Setup and personal welcome (#88).
       ...setup.handlers,
       // Status (#88).
-      ...createStatusHandlers({ records, probe, process: processFacts, now }),
+      getStatus,
+      // Background work and its settings (#98).
+      ...runtimeSettings.handlers,
+      ...createRuntimeHandlers({
+        status: getStatus,
+        records,
+        tasks: createTaskReaders({ sources, interaction, investigations: createInvestigationTasks(database), maintenance: investigations.maintenanceTasks, catalog: stores.catalog }),
+        sources,
+        paidCalls,
+        investigations: investigations.runtime,
+        maintenance: investigations.maintenance,
+        projection: projections.health,
+        policies: runtimeSettings.policies,
+        startedAt: processFacts.startedAt,
+        mode: processFacts.backgroundWork,
+        log,
+        now,
+      }),
       ...createWorkspaceHandlers({
         workspace: directory.workspace,
         people,
@@ -638,7 +701,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     },
     projections,
     resolutions,
-    investigations: connect(options.bindServices?.(platform) ?? defaultServices()),
+    investigations,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
       await Promise.all([
@@ -670,7 +733,8 @@ function maintainProjections(
   let stopping = new AbortController()
   let running: Promise<void> | null = null
   let clusteredAt = -Infinity
-  let failing: string | null = null
+  let failing: OperationErrorCode | "defect" | null = null
+  const health: Omit<Health, "isFailing"> = { lastSuccessAt: null, lastFailure: null }
   let clusterFailing: string | null = null
   const tick = async () => {
     try {
@@ -679,11 +743,13 @@ function maintainProjections(
       const report = await memory.sync.catchUp({ signal: stopping.signal })
       if (report.applied > 0 || report.activated) log("projection_synced", report)
       failing = null
+      health.lastSuccessAt = clock.now().toISOString()
     } catch (error) {
       const { code } = toFailure(error)
       // Once per run of failures, so that a lasting outage does not flood the log.
       if (failing !== code && !stopping.signal.aborted) log("projection_sync_failed", { code })
       failing = code
+      health.lastFailure = { at: clock.now().toISOString(), code: code === "defect" ? OperationErrorCode.Unavailable : code }
     }
     if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return
     const started = clock.now().getTime()
@@ -708,6 +774,8 @@ function maintainProjections(
   const trigger = createPeriodicTrigger(clock, projectionSyncMs, sync)
   let callOff = () => {}
   return {
+    // Of this process since its start.
+    health: (): Health => ({ ...health, isFailing: failing !== null }),
     // Syncs at once and again after every interval until `done` aborts, so that one failure does not leave a waiting run
     // without an index. A sync that is already running may have read the Commit Log too early, so another one follows it.
     // One that still runs at the end goes on, and later reads use what it brings. It never rejects: a failure is logged

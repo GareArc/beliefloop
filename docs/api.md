@@ -3272,7 +3272,725 @@ Response:
 
 ## Runtime
 
+### GET /api/runtime
 
+Every component of the server with its state, its counts and its last failure, and whether paid model calls are paused. It reads records only and calls no model and no other service. Operation `getRuntime`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `idle`, `paused`, `unconfigured`, `failed`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "pollSeconds": 15,
+  "startedAt": "2026-12-20T09:00:00.000Z",
+  "backgroundWork": "full",
+  "paidCalls": {
+    "isPaused": false,
+    "changedAt": null,
+    "changedBy": null,
+    "reason": null
+  },
+  "components": [
+    {
+      "kind": "api",
+      "state": "running",
+      "action": null,
+      "counts": null,
+      "lastSuccessAt": null,
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "serving"
+    },
+    {
+      "kind": "database",
+      "state": "idle",
+      "action": null,
+      "counts": null,
+      "lastSuccessAt": null,
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "ready"
+    },
+    {
+      "kind": "memory_projection",
+      "state": "idle",
+      "action": null,
+      "counts": null,
+      "lastSuccessAt": "2026-12-20T09:16:00.000Z",
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "ready"
+    },
+    {
+      "kind": "collection",
+      "state": "idle",
+      "action": null,
+      "counts": null,
+      "lastSuccessAt": "2026-12-20T09:12:00.000Z",
+      "lastFailure": null,
+      "nextRunAt": "2026-12-20T09:17:00.000Z",
+      "reason": "nothing_left"
+    },
+    {
+      "kind": "documents",
+      "state": "degraded",
+      "action": {
+        "code": "retry_documents",
+        "by": "admin",
+        "operation": "retryDocumentVersion"
+      },
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "failed": 1
+      },
+      "lastSuccessAt": "2026-12-20T09:01:00.000Z",
+      "lastFailure": {
+        "at": "2026-12-20T09:13:00.000Z",
+        "code": "malformed_output"
+      },
+      "nextRunAt": null,
+      "reason": "some_failed"
+    },
+    {
+      "kind": "pull_requests",
+      "state": "waiting",
+      "action": {
+        "code": "wait",
+        "by": "nobody",
+        "operation": null
+      },
+      "counts": {
+        "pending": 1,
+        "running": 0,
+        "failed": 1
+      },
+      "lastSuccessAt": "2026-12-20T09:11:00.000Z",
+      "lastFailure": {
+        "at": "2026-12-20T09:11:00.000Z",
+        "code": "unsupported_capability"
+      },
+      "nextRunAt": "2026-12-20T09:18:00.000Z",
+      "reason": "retry_scheduled"
+    },
+    {
+      "kind": "conclusions",
+      "state": "idle",
+      "action": null,
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "failed": 0
+      },
+      "lastSuccessAt": null,
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "nothing_added"
+    },
+    {
+      "kind": "investigation",
+      "state": "running",
+      "action": null,
+      "counts": {
+        "pending": 0,
+        "running": 1,
+        "failed": 0
+      },
+      "lastSuccessAt": "2026-12-20T09:14:00.000Z",
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "working"
+    },
+    {
+      "kind": "review",
+      "state": "unknown",
+      "action": null,
+      "counts": null,
+      "lastSuccessAt": null,
+      "lastFailure": null,
+      "nextRunAt": null,
+      "reason": "withheld"
+    },
+    {
+      "kind": "maintenance",
+      "state": "idle",
+      "action": null,
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "failed": 0
+      },
+      "lastSuccessAt": null,
+      "lastFailure": null,
+      "nextRunAt": "2026-12-20T12:00:00.000Z",
+      "reason": "nothing_left"
+    }
+  ]
+}
+```
+
+</details>
+
+### GET /api/runtime/tasks
+
+What waits, runs, failed or was done, over all kinds of work, the last created first. Private reviews are left out and not counted. Tasks of archived repositories are left out too. Operation `listTasks`. Only for an Admin. Errors: `forbidden`.
+
+Query: `state` (pending, running, succeeded, failed), `kind` (document, pull_request, conclusion, investigation, maintenance), `limit` = 50, `offset` = 0.
+
+More examples in the OpenAPI document: `paused`, `noTasks`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "waitsFor": null,
+      "nextAttemptAt": null,
+      "failure": null,
+      "retry": null,
+      "document": null,
+      "pullRequest": null,
+      "ticketId": null,
+      "beliefs": [
+        {
+          "belief_id": "belief-mobile",
+          "revision": 1
+        }
+      ],
+      "id": "challenge-3-1",
+      "kind": "investigation",
+      "state": "running",
+      "title": "The mobile gateway accepts request bodies of up to 50 MB.",
+      "createdAt": "2026-12-20T09:13:00.000Z",
+      "finishedAt": null,
+      "attempts": 1
+    },
+    {
+      "waitsFor": null,
+      "nextAttemptAt": null,
+      "failure": {
+        "code": "malformed_output",
+        "message": "The model gave no answer that could be used",
+        "retryable": false
+      },
+      "retry": {
+        "operation": "retryDocumentVersion",
+        "params": {
+          "document": "faq.txt",
+          "version": 1
+        }
+      },
+      "document": {
+        "name": "faq.txt",
+        "version": 1
+      },
+      "pullRequest": null,
+      "ticketId": null,
+      "beliefs": [],
+      "id": "document/faq.txt/1",
+      "kind": "document",
+      "state": "failed",
+      "title": "faq.txt, version 1",
+      "createdAt": "2026-12-20T09:12:00.000Z",
+      "finishedAt": "2026-12-20T09:13:00.000Z",
+      "attempts": 1
+    },
+    {
+      "waitsFor": null,
+      "nextAttemptAt": null,
+      "failure": null,
+      "retry": null,
+      "document": null,
+      "pullRequest": null,
+      "ticketId": null,
+      "beliefs": [
+        {
+          "belief_id": "belief-gateway",
+          "revision": 1
+        }
+      ],
+      "id": "challenge-2-1",
+      "kind": "investigation",
+      "state": "succeeded",
+      "title": "The web gateway refuses request bodies above 20 MB.",
+      "createdAt": "2026-12-20T09:12:00.000Z",
+      "finishedAt": "2026-12-20T09:14:00.000Z",
+      "attempts": 1
+    },
+    {
+      "waitsFor": "retry_scheduled",
+      "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+      "failure": {
+        "code": "unavailable",
+        "message": "The model provider is not reachable",
+        "retryable": true
+      },
+      "retry": {
+        "operation": "retryPullRequest",
+        "params": {
+          "owner": "acme",
+          "name": "mobile",
+          "number": 29
+        }
+      },
+      "document": null,
+      "pullRequest": {
+        "repository": "acme/mobile",
+        "number": 29
+      },
+      "ticketId": null,
+      "beliefs": [],
+      "id": "pull-request/acme/mobile/29",
+      "kind": "pull_request",
+      "state": "pending",
+      "title": "Raise the upload limit",
+      "createdAt": "2026-12-20T09:08:00.000Z",
+      "finishedAt": null,
+      "attempts": 1
+    },
+    {
+      "waitsFor": null,
+      "nextAttemptAt": null,
+      "failure": {
+        "code": "unsupported_capability",
+        "message": "The pull request is too large to be read",
+        "retryable": false
+      },
+      "retry": {
+        "operation": "retryPullRequest",
+        "params": {
+          "owner": "acme",
+          "name": "billing",
+          "number": 7
+        }
+      },
+      "document": null,
+      "pullRequest": {
+        "repository": "acme/billing",
+        "number": 7
+      },
+      "ticketId": null,
+      "beliefs": [],
+      "id": "pull-request/acme/billing/7",
+      "kind": "pull_request",
+      "state": "failed",
+      "title": "Import the old invoices",
+      "createdAt": "2026-12-20T09:08:00.000Z",
+      "finishedAt": "2026-12-20T09:11:00.000Z",
+      "attempts": 1
+    },
+    {
+      "waitsFor": null,
+      "nextAttemptAt": null,
+      "failure": null,
+      "retry": null,
+      "document": {
+        "name": "upload-rules.md",
+        "version": 1
+      },
+      "pullRequest": null,
+      "ticketId": null,
+      "beliefs": [],
+      "id": "document/upload-rules.md/1",
+      "kind": "document",
+      "state": "succeeded",
+      "title": "upload-rules.md, version 1",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "finishedAt": "2026-12-20T09:01:00.000Z",
+      "attempts": 1
+    }
+  ],
+  "total": 6,
+  "limit": 50,
+  "offset": 0,
+  "counts": {
+    "pending": 1,
+    "running": 1,
+    "succeeded": 2,
+    "failed": 2
+  }
+}
+```
+
+</details>
+
+### POST /api/runtime/paid-calls/pause
+
+Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason. Operation `pausePaidCalls`. Only for an Admin. Errors: `forbidden`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "reason": "The bill of this month is higher than planned"
+}
+```
+
+Response:
+
+```json
+{
+  "isPaused": true,
+  "changedAt": "2026-12-20T09:15:00.000Z",
+  "changedBy": "alex",
+  "reason": "The bill of this month is higher than planned"
+}
+```
+
+</details>
+
+### POST /api/runtime/paid-calls/resume
+
+Ends the pause. What waited goes on by itself, each task where it stood. Asking again changes nothing. Operation `resumePaidCalls`. Only for an Admin. Errors: `forbidden`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "isPaused": false,
+  "changedAt": "2026-12-20T09:40:00.000Z",
+  "changedBy": "alex",
+  "reason": null
+}
+```
+
+</details>
+
+### POST /api/runtime/work
+
+Starts one kind of work now and does not wait for it. It also starts what is switched off in the settings, and keeps to every limit. `conflict` says what is in the way: a pause of paid calls, a missing or refused model configuration, or BACKGROUND_WORK. Collection costs no model call, so a pause does not stop it. Operation `triggerWork`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `conflict: paused`, `conflict: unconfigured`, `conflict: refused`, `conflict: off`, `conflict: notRunHere`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "kind": "collection"
+}
+```
+
+Response:
+
+```json
+{
+  "kind": "collection",
+  "acceptedAt": "2026-12-20T09:16:00.000Z",
+  "started": 1
+}
+```
+
+</details>
+
+### GET /api/settings/runtime
+
+How often the server works on its own, and within which limits. Operation `getRuntimeSettings`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `reduced`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "version": 0,
+  "origin": "default",
+  "updatedAt": null,
+  "updatedBy": null,
+  "values": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
+  "backgroundWork": "full",
+  "effective": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  }
+}
+```
+
+</details>
+
+### PUT /api/settings/runtime
+
+Replaces these settings. The next decision of every process uses them, without a restart. `conflict` if somebody was faster. Operation `updateRuntimeSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `conflict: stale`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 0,
+  "values": {
+    "collection": {
+      "everyMinutes": 30
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 100,
+      "inferredBeliefsPerHour": 40,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 1,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:20:00.000Z",
+  "updatedBy": "alex",
+  "values": {
+    "collection": {
+      "everyMinutes": 30
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 100,
+      "inferredBeliefsPerHour": 40,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
+  "backgroundWork": "full",
+  "effective": {
+    "collection": {
+      "everyMinutes": 30
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 100,
+      "inferredBeliefsPerHour": 40,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  }
+}
+```
+
+</details>
+
+### POST /api/settings/runtime/reset
+
+Brings back the defaults of the product. `conflict` if somebody was faster. Operation `resetRuntimeSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `conflict: stale`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 1
+}
+```
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:20:00.000Z",
+  "updatedBy": "alex",
+  "values": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
+  "backgroundWork": "full",
+  "effective": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  }
+}
+```
+
+</details>
 
 ## Belief explorer
 

@@ -22,6 +22,14 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/status": "member",
   "GET /api/settings": "admin",
   "GET /api/settings/changes": "admin",
+  "GET /api/runtime": "admin",
+  "GET /api/runtime/tasks": "admin",
+  "POST /api/runtime/paid-calls/pause": "admin",
+  "POST /api/runtime/paid-calls/resume": "admin",
+  "POST /api/runtime/work": "admin",
+  "GET /api/settings/runtime": "admin",
+  "PUT /api/settings/runtime": "admin",
+  "POST /api/settings/runtime/reset": "admin",
   "GET /api/beliefs": "member",
   "GET /api/beliefs/:beliefKey": "member",
   "GET /api/sources/:sourceId": "member",
@@ -75,7 +83,7 @@ describe("permissions", () => {
   })
 
   test("every write to a source, to the shared setup or to another account needs an Admin", () => {
-    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members)\b/.test(path)
+    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members|settings|runtime)\b/.test(path)
     expect(writes.filter(route => administers(route) !== (route.access === "admin"))).toEqual([])
   })
 

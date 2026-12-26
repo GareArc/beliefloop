@@ -1,4 +1,5 @@
 import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { type Adjustable, present } from "../shared/adjustable"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
@@ -12,12 +13,18 @@ import type { Review } from "./review"
 
 const FEED_PAGE = 100
 
-export type RuntimePolicy = {
+// What an Admin can change while the server runs. Each poll asks for it.
+export type RuntimeSchedule = {
+  // Whether new Seeds start by themselves. They wait while it is false, and reviews go on.
+  isInvestigating: boolean
   // Who investigates each Seed.
   roles: InvestigatingRole[]
-  batch: BatchPolicy
   allowance: SeedAllowance
   exploration: ExplorationPolicy
+}
+
+export type RuntimePolicy = {
+  batch: BatchPolicy
   concurrentRuns: number
   // Attempts that may infer. One more can finish a recorded decision.
   attempts: number
@@ -36,6 +43,7 @@ export type RuntimePorts = {
   clock: Clock
   log: Log
   policy: RuntimePolicy
+  schedule: Adjustable<RuntimeSchedule>
   paidWork?: PaidWork
 }
 
@@ -59,13 +67,18 @@ export type Runtime = {
   // it ends although every investigation can give new Seeds. What still waits is stored, and a later start or drain goes
   // on with it. Rejects if the storage fails. No timer of `start` is involved, so nothing is explored.
   drain(): Promise<Drained>
+  // Starts what waits now, within the allowance and also if investigations are switched off, and resolves with the number
+  // of new tasks. It waits for none of them.
+  trigger(): Promise<number>
+  // Whether a wrong model configuration holds up the tasks in this process, until it changes.
+  isHalted(): boolean
   // Cancels the runs and gives their tasks back. Ends in bounded time, whatever a run does.
   stop(): Promise<void>
 }
 
 type Step = "flush" | "work"
 
-export function createRuntime({ feed, store, investigation, review, clock, log, policy, paidWork = UNSUPERVISED }: RuntimePorts): Runtime {
+export function createRuntime({ feed, store, investigation, review, clock, log, policy, schedule, paidWork = UNSUPERVISED }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
@@ -75,57 +88,64 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
   // Takes in what was committed since the last poll. The cursor and what follows from the commits are stored together.
-  async function readNews(): Promise<void> {
+  async function readNews(roles: InvestigatingRole[]): Promise<void> {
     while (!stopping.signal.aborted) {
       const from = await store.cursor()
       const entries = await feed.read({ after: from, limit: FEED_PAGE })
       const last = entries.at(-1)
       if (!last) return
-      await store.advance({ from, to: last.commit.watermark, roles: policy.roles, ...readFeed(entries) })
+      await store.advance({ from, to: last.commit.watermark, roles, ...readFeed(entries) })
     }
   }
 
-  const { roles, batch, allowance, exploration } = policy
-  const startOptions = () => ({ now: clock.now(), roles, batch, allowance })
-  const present = () => periodOf(clock.now(), allowance.periodMs).getTime()
+  const { batch } = policy
+  const startOptions = ({ roles, allowance }: RuntimeSchedule) => ({ now: clock.now(), roles, batch, allowance })
+  const periodNow = ({ allowance }: RuntimeSchedule) => periodOf(clock.now(), allowance.periodMs).getTime()
 
   let heldIn: number | null = null
-  function report(event: string, { tasks, seeds, held }: StartedBatch): void {
+  function report(event: string, { tasks, seeds, held }: StartedBatch, current: RuntimeSchedule): void {
     if (tasks > 0) log(event, { tasks, seeds })
     // Once per period, not once per poll.
-    if (!held || heldIn === present()) return
-    heldIn = present()
-    log("seeds_held", { until: new Date(heldIn + allowance.periodMs).toISOString() })
+    if (!held || heldIn === periodNow(current)) return
+    heldIn = periodNow(current)
+    log("seeds_held", { until: new Date(heldIn + current.allowance.periodMs).toISOString() })
   }
 
-  // `period` limits a drain to the period in which it began.
-  async function flush(flushNow: boolean, period?: number): Promise<void> {
-    await readNews()
+  // `period` limits a drain to the period in which it began. Resolves with the number of tasks that investigate.
+  async function flush(current: RuntimeSchedule, { flushNow, period }: { flushNow: boolean; period?: number }): Promise<number> {
+    let tasks = 0
+    await readNews(current.roles)
     // Tasks that nobody may work on would only pile up beyond the allowance of one period. What was committed is kept.
     await guard.admit()
-    if (guard.isPaused()) return
-    while (!stopping.signal.aborted && (period ?? present()) === present()) {
-      const started = await store.start({ ...startOptions(), flushNow })
-      report("batch_flushed", started)
+    if (guard.isPaused()) return tasks
+    while (current.isInvestigating && !stopping.signal.aborted && (period ?? periodNow(current)) === periodNow(current)) {
+      const started = await store.start({ ...startOptions(current), flushNow })
+      report("batch_flushed", started, current)
       if (started.tasks === 0) break
+      tasks += started.tasks
     }
-    if (stopping.signal.aborted) return
+    if (stopping.signal.aborted) return tasks
     const reviews = await store.startReviews(clock.now())
     if (reviews > 0) log("reviews_started", { reviews })
+    return tasks
   }
 
   // The time of the last exploration is stored, so neither a restart nor a second process explores more often.
-  let exploreAt: number | null = null
-  async function explore(): Promise<void> {
+  let exploredAt: number | null = null
+  let notBefore = 0
+  async function explore(current: RuntimeSchedule): Promise<void> {
+    const { exploration } = current
+    if (exploration.seeds === 0) return
     const now = clock.now().getTime()
-    exploreAt ??= ((await store.lastExploration())?.getTime() ?? now) + exploration.everyMs
-    if (now < exploreAt) return
+    exploredAt ??= (await store.lastExploration())?.getTime() ?? now
+    if (now < Math.max(exploredAt + exploration.everyMs, notBefore)) return
     const { heads } = await feed.snapshot()
     const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
-    const started = await store.explore(shuffled(active), { ...startOptions(), exploration })
-    report("exploration_started", started)
+    const started = await store.explore(shuffled(active), { ...startOptions(current), exploration })
+    report("exploration_started", started, current)
     // A Seed that waits, or a used-up allowance, only puts it off.
-    exploreAt = now + (started.tasks > 0 ? exploration.everyMs : batch.maxAgeMs)
+    if (started.tasks > 0) exploredAt = now
+    else notBefore = now + batch.maxAgeMs
   }
 
   // One line when the storage starts to fail and one when every step works again, instead of one per poll.
@@ -206,8 +226,9 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
 
   async function poll(): Promise<void> {
     await watchStorage("flush", async () => {
-      await flush(false)
-      if (!guard.isPaused()) await explore()
+      const current = await present(schedule)
+      await flush(current, { flushNow: false })
+      if (current.isInvestigating && !guard.isPaused()) await explore(current)
     })
     hire()
   }
@@ -217,9 +238,9 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     start: () => timer.start(),
 
     async drain() {
-      const period = present()
+      const period = periodNow(await present(schedule))
       for (;;) {
-        await flush(true, period)
+        await flush(await present(schedule), { flushNow: true, period })
         const pending = await store.countPending()
         const isBlocked = () => guard.isHalted() || guard.isPaused()
         if (pending === 0 || isBlocked() || stopping.signal.aborted) {
@@ -233,6 +254,13 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
         if (!isDone) await pause(clock, policy.pollMs, stopping.signal)
       }
     },
+
+    async trigger() {
+      const tasks = await flush({ ...(await present(schedule)), isInvestigating: true }, { flushNow: true })
+      hire()
+      return tasks
+    },
+    isHalted: guard.isHalted,
 
     async stop() {
       stopping.abort()

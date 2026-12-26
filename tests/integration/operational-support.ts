@@ -26,7 +26,7 @@ export function startVendor() {
   return Object.assign(vendor, { url: server.url.href.replace(/\/$/, "/v1"), stop: () => server.stop(true) })
 }
 
-type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string } & Pick<CompositionOptions, "backgroundWork" | "workspaceConfig">
+type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string } & Pick<CompositionOptions, "backgroundWork" | "isReduced" | "workspaceConfig">
 
 // One process as `serve` composes it, but with nothing running in the background, so a test decides when something is
 // read. The members of workspace.yaml are SIMULATED sign-ins: alex is an Admin, and robin is not.
@@ -36,8 +36,8 @@ export async function startProcess(databaseUrl: string, vendorUrl: string, optio
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
     { identity: SIMULATED_IDENTITY, log: () => {}, clock, github, encoder: encoderA(), modelConfig: simulatedModels(vendorUrl).replace(SIMULATED_KEY, key), backgroundWork: "full", ...rest },
   )
-  const send = async (method: string, path: string, member = "alex") => {
-    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method === "POST" && { body: "{}" }) }
+  const send = async (method: string, path: string, member = "alex", body?: object) => {
+    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }) }
     const response = await app.api.request(path, init)
     return { status: response.status, body: (await response.json()) as any }
   }

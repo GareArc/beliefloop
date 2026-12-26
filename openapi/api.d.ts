@@ -527,6 +527,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every component of the server with its state, its counts and its last failure, and whether paid model calls are paused. It reads records only and calls no model and no other service
+         * @description Only for an Admin.
+         */
+        get: operations["getRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What waits, runs, failed or was done, over all kinds of work, the last created first. Private reviews are left out and not counted. Tasks of archived repositories are left out too
+         * @description Only for an Admin.
+         */
+        get: operations["listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/paid-calls/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason
+         * @description Only for an Admin.
+         */
+        post: operations["pausePaidCalls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/paid-calls/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends the pause. What waited goes on by itself, each task where it stood. Asking again changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["resumePaidCalls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts one kind of work now and does not wait for it. It also starts what is switched off in the settings, and keeps to every limit. `conflict` says what is in the way: a pause of paid calls, a missing or refused model configuration, or BACKGROUND_WORK. Collection costs no model call, so a pause does not stop it
+         * @description Only for an Admin.
+         */
+        post: operations["triggerWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How often the server works on its own, and within which limits
+         * @description Only for an Admin.
+         */
+        get: operations["getRuntimeSettings"];
+        /**
+         * Replaces these settings. The next decision of every process uses them, without a restart. `conflict` if somebody was faster
+         * @description Only for an Admin.
+         */
+        put: operations["updateRuntimeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/runtime/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back the defaults of the product. `conflict` if somebody was faster
+         * @description Only for an Admin.
+         */
+        post: operations["resetRuntimeSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -925,6 +1069,58 @@ export interface components {
         /** @description An exact revision, `<belief_id>@<revision>` */
         BeliefKeyParam: string;
         SourceLocator: string;
+        /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
+        ExpectedVersion: number;
+        RuntimeSettingsValues: {
+            /** @description Looking for new pull requests */
+            collection: {
+                /** @description How often each enabled repository is read. Reading GitHub costs no model call. Each repository is switched on and off by itself */
+                everyMinutes: number;
+            };
+            /** @description Comparing new Beliefs with what is known */
+            investigation: {
+                /** @description Whether new Beliefs are investigated by themselves. While it is off they wait. What has started goes on, and so do the private reviews */
+                isEnabled: boolean;
+                /** @description The most Beliefs that start in one hour. A Belief that two roles look at counts twice. This is what bounds the cost */
+                beliefsPerHour: number;
+                /** @description How many of them may be conclusions of the system itself or be looked at again. The rest stays free for new evidence. At most `beliefsPerHour` */
+                inferredBeliefsPerHour: number;
+                /** @description The most model calls of one investigation of up to ten Beliefs, over all its attempts. A task that has started keeps its limit */
+                modelCalls: number;
+            };
+            /** @description The second investigation of each new Belief, by the Skeptic. Off costs about half as much */
+            challenge: {
+                /** @description Beliefs that come in while it is off are not challenged later */
+                isEnabled: boolean;
+                /** @description The most model calls of one such investigation, over all its attempts. A task that has started keeps its limit */
+                modelCalls: number;
+            };
+            /** @description Investigating a few Beliefs again that were investigated longest ago. It counts for the limits per hour */
+            exploration: {
+                isEnabled: boolean;
+                everyHours: number;
+                /** @description How many at a time */
+                beliefs: number;
+            };
+            /** @description The last check of a question. It cannot be switched off, because no question is published without it */
+            review: {
+                /** @description The most model calls of one review, over all its attempts. A task that has started keeps its limit */
+                modelCalls: number;
+            };
+            /** @description Checking whether what is known still holds */
+            maintenance: {
+                /** @description Whether a new version of guidance is checked against what is known by itself. While it is off, the versions wait */
+                checksGuidance: boolean;
+                /** @description Whether a few random Beliefs are checked in every period */
+                takesSamples: boolean;
+                /** @description The length of that period */
+                everyHours: number;
+                /** @description How many Beliefs each sample takes */
+                beliefs: number;
+                /** @description The most model calls of the check of one Belief, over all its attempts. A task that has started keeps its limit */
+                modelCalls: number;
+            };
+        };
         ApiFailure: {
             error: {
                 /** @enum {string} */
@@ -1032,17 +1228,17 @@ export interface components {
         /** @description What can be done next */
         NextAction: {
             /**
-             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
              * @enum {string}
              */
-            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
+            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait";
             /**
              * @description Who can do it. `operator` runs the server and needs its settings. `nobody` means that it goes on by itself
              * @enum {string}
              */
             by: "operator" | "admin" | "member" | "nobody";
             /** @description The operation of this API that does it, by its name. Null if none does */
-            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution") | null;
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings") | null;
         };
         /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
         WorkCounts: {
@@ -1082,7 +1278,7 @@ export interface components {
                      * @description The shared vocabulary. Follows from `reason`
                      * @enum {string}
                      */
-                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                    state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                     /**
                      * @description Why, as a code to translate. Each code belongs to exactly one state
                      * @enum {string}
@@ -1097,7 +1293,7 @@ export interface components {
                      * @description The shared vocabulary. Follows from `reason`
                      * @enum {string}
                      */
-                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                    state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                     /**
                      * @description Why, as a code to translate. Each code belongs to exactly one state
                      * @enum {string}
@@ -1107,18 +1303,18 @@ export interface components {
                     action: components["schemas"]["NextAction"] | null;
                 };
             };
-            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
             model: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
                  */
-                reason: "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
+                reason: "paused" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
                 /** @description Whether every key is set. It does not say that a key works */
@@ -1139,7 +1335,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1159,7 +1355,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1196,18 +1392,18 @@ export interface components {
                 /** @description When a Belief was last created or retired. Null if there was none */
                 lastActivityAt: components["schemas"]["Timestamp"] | null;
             };
-            /** @description Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees */
+            /** @description Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `switched_off` by an Admin, so new Beliefs wait; `paused`: an Admin paused paid model calls; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees */
             investigation: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
                  */
-                reason: "working" | "background_off" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "allowance_used" | "not_run_here" | "last_task_failed" | "nothing_left";
+                reason: "working" | "background_off" | "switched_off" | "paused" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "allowance_used" | "not_run_here" | "last_task_failed" | "nothing_left";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
                 /** @description When the server goes on by itself, if it waits for a time that it knows */
@@ -1228,36 +1424,36 @@ export interface components {
                     failed: number;
                 };
             };
-            /** @description The last check of a question before it is published. Apart from the two settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing */
+            /** @description The last check of a question before it is published. Apart from the three settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing */
             review: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
                  */
-                reason: "background_off" | "model_key_missing" | "withheld";
+                reason: "background_off" | "paused" | "model_key_missing" | "withheld";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
                 /** @description When a finding was last published. Null if none ever was */
                 lastPublishedAt: components["schemas"]["Timestamp"] | null;
             };
         };
-        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
+        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
         DocumentsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
              */
-            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            reason: "nothing_added" | "working" | "paused" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
             /** @description What helps now, or null if there is nothing to do */
             action: components["schemas"]["NextAction"] | null;
             /** @description When the server goes on by itself, if it waits for a time that it knows */
@@ -1266,18 +1462,18 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
+        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
         PullRequestsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
              */
-            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here" | "repository_paused" | "repositories_disabled";
+            reason: "nothing_added" | "working" | "paused" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here" | "repository_paused" | "repositories_disabled";
             /** @description What helps now, or null if there is nothing to do */
             action: components["schemas"]["NextAction"] | null;
             /** @description When the server goes on by itself, if it waits for a time that it knows */
@@ -1286,18 +1482,18 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
+        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
         ConclusionsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
              */
-            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            reason: "nothing_added" | "working" | "paused" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
             /** @description What helps now, or null if there is nothing to do */
             action: components["schemas"]["NextAction"] | null;
             /** @description When the server goes on by itself, if it waits for a time that it knows */
@@ -1784,6 +1980,158 @@ export interface components {
             /** @description The names of what changed or should have. Never a value */
             keys: components["schemas"]["Text"][];
         };
+        RuntimeOverview: {
+            /** @description When to ask again */
+            pollSeconds: number;
+            /** @description When the process that answers was started */
+            startedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay
+             * @enum {string}
+             */
+            backgroundWork: "full" | "reduced" | "off" | "unknown";
+            paidCalls: components["schemas"]["PaidCalls"];
+            /** @description Each component once, always in the same order */
+            components: components["schemas"]["RuntimeComponent"][];
+        };
+        /** @description Whether paid model calls are paused. It holds for every process of this deployment */
+        PaidCalls: {
+            isPaused: boolean;
+            /** @description When it was last paused or resumed. Null if it never was */
+            changedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who did it */
+            changedBy: components["schemas"]["Id"] | null;
+            /** @description What the member gave as the reason of the pause */
+            reason: components["schemas"]["Text"] | null;
+        };
+        RuntimeComponent: {
+            /** @enum {string} */
+            kind: "api" | "database" | "memory_projection" | "collection" | "documents" | "pull_requests" | "conclusions" | "investigation" | "review" | "maintenance";
+            /**
+             * @description Follows from `reason`. `paused`: an Admin paused paid model calls. `disabled`: switched off by the deployment or by an Admin
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description The same codes as in `GET /api/status`
+             * @enum {string}
+             */
+            reason: "ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "serving" | "background_off" | "switched_off" | "paused" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld";
+            action: components["schemas"]["NextAction"] | null;
+            /** @description Null if the component works off no tasks, or if telling would show something private */
+            counts: {
+                /** @description Waits for its first attempt, for a retry or for something else */
+                pending: number;
+                running: number;
+                /** @description Ended without a result */
+                failed: number;
+            } | null;
+            /** @description Null if there was none, or if it is not recorded */
+            lastSuccessAt: components["schemas"]["Timestamp"] | null;
+            /** @description The last failure among the tasks that are not done, by its normalized code. Never what a provider answered */
+            lastFailure: {
+                /** @description Null if only the failure was recorded */
+                at: components["schemas"]["Timestamp"] | null;
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+            } | null;
+            /** @description When it goes on by itself, if that is known. Null also means at once, if something is queued */
+            nextRunAt: components["schemas"]["Timestamp"] | null;
+        };
+        RuntimeTask: {
+            /** @description Stable: the same record keeps it through every attempt and retry */
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "document" | "pull_request" | "conclusion" | "investigation" | "maintenance";
+            /**
+             * @description `succeeded` says that it was done, and not that anything was found
+             * @enum {string}
+             */
+            state: "pending" | "running" | "succeeded" | "failed";
+            /** @description Why it does not run yet, in the words of `GET /api/status`. `queued`: it starts within seconds. Null unless it is pending */
+            waitsFor: ("queued" | "retry_scheduled" | "paused" | "model_key_missing" | "model_rejected" | "repository_paused" | "repositories_disabled" | "background_off" | "switched_off" | "not_run_here") | null;
+            /** @description What it is about, in words for a list */
+            title: components["schemas"]["Text"];
+            /** @description When the document was added, the pull request was merged, the Ticket was resolved or the task was started */
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description When it succeeded or failed. Null before, or if it is not recorded */
+            finishedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Since it came up or since a person last retried it. Neither a pause nor a wrong configuration counts */
+            attempts: number;
+            /** @description When it may start. Null unless it is pending */
+            nextAttemptAt: components["schemas"]["Timestamp"] | null;
+            /** @description How the last attempt failed. A pending one is tried again by itself */
+            failure: {
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            } | null;
+            /** @description The operation that tries it again, with its path parameters. Null if there is nothing to retry. Investigations and maintenance have none: their limit of model calls holds for all attempts together */
+            retry: ({
+                /** @constant */
+                operation: "retryDocumentVersion";
+                params: {
+                    document: components["schemas"]["Text"];
+                    version: number;
+                };
+            } | {
+                /** @constant */
+                operation: "retryPullRequest";
+                params: {
+                    owner: components["schemas"]["Text"];
+                    name: components["schemas"]["Text"];
+                    number: number;
+                };
+            } | {
+                /** @constant */
+                operation: "retryResolution";
+                params: {
+                    ticketId: components["schemas"]["Id"];
+                };
+            }) | null;
+            /** @description The document version that it reads, or whose guidance it checks */
+            document: {
+                name: components["schemas"]["Text"];
+                version: number;
+            } | null;
+            pullRequest: {
+                repository: components["schemas"]["Text"];
+                number: number;
+            } | null;
+            /** @description The Ticket whose conclusion it reads */
+            ticketId: components["schemas"]["Id"] | null;
+            /** @description The Beliefs that it investigates or checks */
+            beliefs: components["schemas"]["BeliefRef"][];
+        };
+        TriggeredWork: {
+            /** @enum {string} */
+            kind: "collection" | "investigation" | "maintenance";
+            acceptedAt: components["schemas"]["Timestamp"];
+            /** @description How many repositories are read next, or how many investigations were started. 0 if nothing waits or if the limit of this hour is used up. Null for maintenance, which finds out by itself */
+            started: number | null;
+        };
+        RuntimeSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description What was set, or the defaults of the product */
+            values: components["schemas"]["RuntimeSettingsValues"];
+            /**
+             * @description BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay
+             * @enum {string}
+             */
+            backgroundWork: "full" | "reduced" | "off" | "unknown";
+            /** @description What applies now. It differs from `values` where BACKGROUND_WORK allows less. A pause of paid calls does not show here */
+            effective: components["schemas"]["RuntimeSettingsValues"];
+        };
         IntakeCapabilities: {
             github: {
                 branch: components["schemas"]["Text"];
@@ -1877,7 +2225,7 @@ export interface components {
         /** @description What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`. */
         RepositoryStatus: {
             /** @enum {string} */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /** @enum {string} */
             reason: "archived" | "disabled" | "syncing" | "access_refused" | "rate_limited" | "sync_failed" | "processing" | "model_unconfigured" | "processing_queued" | "sync_due" | "pull_requests_failed" | "nothing_collected" | "up_to_date";
             /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
@@ -1901,7 +2249,7 @@ export interface components {
         /** @description What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`). */
         ProcessingStatus: {
             /** @enum {string} */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /** @enum {string} */
             reason: "admitted" | "empty" | "failed" | "processing" | "archived" | "disabled" | "model_unconfigured" | "access_refused" | "rate_limited" | "retry_scheduled" | "queued";
             /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
@@ -2129,6 +2477,8 @@ export type Timestamp = components['schemas']['Timestamp'];
 export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
+export type ExpectedVersion = components['schemas']['ExpectedVersion'];
+export type RuntimeSettingsValues = components['schemas']['RuntimeSettingsValues'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type Directory = components['schemas']['Directory'];
 export type Member = components['schemas']['Member'];
@@ -2184,6 +2534,12 @@ export type TopicSummary = components['schemas']['TopicSummary'];
 export type SettingsSummary = components['schemas']['SettingsSummary'];
 export type SecretState = components['schemas']['SecretState'];
 export type SettingsChange = components['schemas']['SettingsChange'];
+export type RuntimeOverview = components['schemas']['RuntimeOverview'];
+export type PaidCalls = components['schemas']['PaidCalls'];
+export type RuntimeComponent = components['schemas']['RuntimeComponent'];
+export type RuntimeTask = components['schemas']['RuntimeTask'];
+export type TriggeredWork = components['schemas']['TriggeredWork'];
+export type RuntimeSettings = components['schemas']['RuntimeSettings'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
@@ -6032,6 +6388,503 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOverview"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: {
+                state?: "pending" | "running" | "succeeded" | "failed";
+                kind?: "document" | "pull_request" | "conclusion" | "investigation" | "maintenance";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RuntimeTask"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                        /** @description Of the asked kind, or of all kinds, whatever `state` says */
+                        counts: {
+                            pending: number;
+                            running: number;
+                            succeeded: number;
+                            failed: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    pausePaidCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "The bill of this month is higher than planned"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description Every Admin can read it */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "isPaused": true,
+                     *       "changedAt": "2026-12-20T09:15:00.000Z",
+                     *       "changedBy": "alex",
+                     *       "reason": "The bill of this month is higher than planned"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaidCalls"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resumePaidCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "isPaused": false,
+                     *       "changedAt": "2026-12-20T09:40:00.000Z",
+                     *       "changedBy": "alex",
+                     *       "reason": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaidCalls"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    triggerWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "kind": "collection"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "collection" | "investigation" | "maintenance";
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "collection",
+                     *       "acceptedAt": "2026-12-20T09:16:00.000Z",
+                     *       "started": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TriggeredWork"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRuntimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateRuntimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "values": {
+                 *         "collection": {
+                 *           "everyMinutes": 30
+                 *         },
+                 *         "investigation": {
+                 *           "isEnabled": true,
+                 *           "beliefsPerHour": 100,
+                 *           "inferredBeliefsPerHour": 40,
+                 *           "modelCalls": 10
+                 *         },
+                 *         "challenge": {
+                 *           "isEnabled": true,
+                 *           "modelCalls": 8
+                 *         },
+                 *         "exploration": {
+                 *           "isEnabled": true,
+                 *           "everyHours": 6,
+                 *           "beliefs": 5
+                 *         },
+                 *         "review": {
+                 *           "modelCalls": 6
+                 *         },
+                 *         "maintenance": {
+                 *           "checksGuidance": true,
+                 *           "takesSamples": true,
+                 *           "everyHours": 6,
+                 *           "beliefs": 5,
+                 *           "modelCalls": 4
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    values: components["schemas"]["RuntimeSettingsValues"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 1,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "values": {
+                     *         "collection": {
+                     *           "everyMinutes": 30
+                     *         },
+                     *         "investigation": {
+                     *           "isEnabled": true,
+                     *           "beliefsPerHour": 100,
+                     *           "inferredBeliefsPerHour": 40,
+                     *           "modelCalls": 10
+                     *         },
+                     *         "challenge": {
+                     *           "isEnabled": true,
+                     *           "modelCalls": 8
+                     *         },
+                     *         "exploration": {
+                     *           "isEnabled": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5
+                     *         },
+                     *         "review": {
+                     *           "modelCalls": 6
+                     *         },
+                     *         "maintenance": {
+                     *           "checksGuidance": true,
+                     *           "takesSamples": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5,
+                     *           "modelCalls": 4
+                     *         }
+                     *       },
+                     *       "backgroundWork": "full",
+                     *       "effective": {
+                     *         "collection": {
+                     *           "everyMinutes": 30
+                     *         },
+                     *         "investigation": {
+                     *           "isEnabled": true,
+                     *           "beliefsPerHour": 100,
+                     *           "inferredBeliefsPerHour": 40,
+                     *           "modelCalls": 10
+                     *         },
+                     *         "challenge": {
+                     *           "isEnabled": true,
+                     *           "modelCalls": 8
+                     *         },
+                     *         "exploration": {
+                     *           "isEnabled": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5
+                     *         },
+                     *         "review": {
+                     *           "modelCalls": 6
+                     *         },
+                     *         "maintenance": {
+                     *           "checksGuidance": true,
+                     *           "takesSamples": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5,
+                     *           "modelCalls": 4
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RuntimeSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetRuntimeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 2,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "values": {
+                     *         "collection": {
+                     *           "everyMinutes": 5
+                     *         },
+                     *         "investigation": {
+                     *           "isEnabled": true,
+                     *           "beliefsPerHour": 200,
+                     *           "inferredBeliefsPerHour": 80,
+                     *           "modelCalls": 10
+                     *         },
+                     *         "challenge": {
+                     *           "isEnabled": true,
+                     *           "modelCalls": 8
+                     *         },
+                     *         "exploration": {
+                     *           "isEnabled": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5
+                     *         },
+                     *         "review": {
+                     *           "modelCalls": 6
+                     *         },
+                     *         "maintenance": {
+                     *           "checksGuidance": true,
+                     *           "takesSamples": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5,
+                     *           "modelCalls": 4
+                     *         }
+                     *       },
+                     *       "backgroundWork": "full",
+                     *       "effective": {
+                     *         "collection": {
+                     *           "everyMinutes": 5
+                     *         },
+                     *         "investigation": {
+                     *           "isEnabled": true,
+                     *           "beliefsPerHour": 200,
+                     *           "inferredBeliefsPerHour": 80,
+                     *           "modelCalls": 10
+                     *         },
+                     *         "challenge": {
+                     *           "isEnabled": true,
+                     *           "modelCalls": 8
+                     *         },
+                     *         "exploration": {
+                     *           "isEnabled": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5
+                     *         },
+                     *         "review": {
+                     *           "modelCalls": 6
+                     *         },
+                     *         "maintenance": {
+                     *           "checksGuidance": true,
+                     *           "takesSamples": true,
+                     *           "everyHours": 6,
+                     *           "beliefs": 5,
+                     *           "modelCalls": 4
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RuntimeSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

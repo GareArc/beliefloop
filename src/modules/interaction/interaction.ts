@@ -41,6 +41,8 @@ import {
   type FindingPage,
   type FindingQuery,
   type Handoff,
+  type HandoffRecord,
+  type HandoffState,
   type InteractionStore,
   type StoredFinding,
   type TaggedFinding,
@@ -118,6 +120,8 @@ export type Interaction = TicketPublisher &
     // Whether a wrong or missing model configuration holds up the handover in this process, until it changes. What waits
     // stays pending.
     isHalted(): boolean
+    // How far the handover of the resolutions got, the last resolved first.
+    handoffs(query: { state?: HandoffState; limit: number }): Promise<HandoffRecord[]>
     // Makes a failed or rejected handoff due again, with the identical snapshot. Every other one stays as it is.
     // Not found if the Ticket has no resolution.
     retry(ticketId: Id): Promise<ReadOutcome<ResolutionIntake>>
@@ -350,6 +354,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
     },
 
     isHalted: guard.isHalted,
+    handoffs: query => store.handoffs({ ...query, now: clock.now() }),
     async retry(ticketId) {
       await store.restart(ticketId, clock.now())
       return outcome((await store.find(ticketId))?.intake ?? null)

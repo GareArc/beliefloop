@@ -103,6 +103,8 @@ export type Processing = {
   nextAttemptAt: Timestamp | null
   // Whether an attempt has it now. It stays set until the lease runs out if the process of that attempt died.
   isRunning: boolean
+  // When the lease of that attempt runs out. Only while one has it.
+  leaseEnd?: Timestamp
 }
 
 // Every filter narrows the history of one repository, and one that is left out does nothing.
@@ -267,6 +269,8 @@ export interface IntakeStore {
   repositories(): Promise<Repository[]>
   pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
 
+  // Lets no enabled repository wait longer than until `latest` for its next sync, unless GitHub made it rest.
+  hastenSync(latest: Date): Promise<void>
   // Claims one enabled repository whose collection is due.
   claimCollection(times: { now: Date; leaseEnd: Date }): Promise<ClaimedCollection | null>
   // Stores what one page showed together with how far the collection came, and extends the lease. A known pull request

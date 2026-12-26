@@ -15,6 +15,7 @@ import {
   type TraceRecorder,
 } from "../../contracts"
 import { tracedCall } from "../modules/trace"
+import { type Adjustable, present } from "../shared/adjustable"
 import { type AttemptOptions, type AttemptPorts, exhausted, forRole, resume, stillDecided } from "./attempt"
 import type { InvestigatingRole } from "./batches"
 import type { InvestigationTask } from "./dispatch-store"
@@ -28,6 +29,8 @@ export type InvestigationLimits = {
   projectionWaitMs: number
 }
 
+export type InvestigationLimitsByRole = Readonly<Record<InvestigatingRole, InvestigationLimits>>
+
 export type InvestigationPorts = AttemptPorts & {
   // An Investigator ends when its judgment is recorded. It never commits or publishes: Runtime alone completes the
   // recorded judgment through `finishJudgment`, in this attempt or in a later one, so a missing commit or candidate is
@@ -38,7 +41,7 @@ export type InvestigationPorts = AttemptPorts & {
   finishJudgment: FinishJudgment
   monitor: ProjectionMonitor
   reader: Pick<TraceReader, "findJudgment">
-  limits: Readonly<Record<InvestigatingRole, InvestigationLimits>>
+  limits: Adjustable<InvestigationLimitsByRole>
 }
 
 // `claim` is null for a task that Runtime does not manage.
@@ -52,9 +55,8 @@ export function createInvestigation(ports: InvestigationPorts) {
     return found.status === ReadStatus.Ok ? found.value : null
   }
 
-  async function decide(investigator: Investigator, role: InvestigatingRole, unit: CognitiveWorkUnit, context: ExecutionContext): Promise<RecordedJudgment> {
+  async function decide(investigator: Investigator, waitMs: number, unit: CognitiveWorkUnit, context: ExecutionContext): Promise<RecordedJudgment> {
     const { minWatermark } = unit
-    const waitMs = ports.limits[role].projectionWaitMs
     await tracedCall(context.trace, "projection.wait", { minWatermark, waitMs }, () =>
       ports.monitor.waitFor(minWatermark, waitMs, context.signal),
     )
@@ -67,12 +69,12 @@ export function createInvestigation(ports: InvestigationPorts) {
     throw new OperationError(OperationErrorCode.MalformedOutput, `The ${context.actor.kind} ended without recording a decision`)
   }
 
-  async function perform({ role, unit }: OwnedTask, context: ExecutionContext, { closing }: AttemptOptions) {
+  async function perform({ role, unit }: OwnedTask, { projectionWaitMs }: InvestigationLimits, context: ExecutionContext, { closing }: AttemptOptions) {
     const investigator = role === ActorKind.Skeptic ? ports.skeptic : ports.investigator
     const earlier = await findDecision(context)
     if (!earlier && closing) throw exhausted(closing.lastFailure)
     if (!earlier && !investigator) throw invalid(`No ${role} is bound that could investigate`)
-    const decision = earlier ?? (await decide(investigator!, role, unit, context))
+    const decision = earlier ?? (await decide(investigator!, projectionWaitMs, unit, context))
     checkSeeds(unit, decision.record.results.map(({ seed }) => seed))
     await ports.finishJudgment(decision, context).catch(error => {
       throw closing && error instanceof OperationError ? stillDecided(error) : error
@@ -83,12 +85,12 @@ export function createInvestigation(ports: InvestigationPorts) {
     // Nothing that the caller or the role does to its unit later changes what the decision must answer.
     const assigned = structuredClone(task)
     const { taskId, role, unit, causes, claim } = assigned
-    const limits = ports.limits[role]
+    const limits = (await present(ports.limits))[role]
     const maxTokens = unit.seeds.length === 1 ? limits.tokensForOneSeed : limits.tokensForManySeeds
     const budget = { maxTokens, maxModelCalls: limits.modelCalls, timeoutMs: limits.timeoutMs }
     const invocation = await resume(ports, { taskId, causes, actor: { kind: role, id: role } }, budget)
     const runner = ports.runnerFor({ taskId, claim })
-    await runner.run(invocation, context => perform(assigned, context, options), options.stop)
+    await runner.run(invocation, context => perform(assigned, limits, context, options), options.stop)
   }
 }
 export type Investigation = ReturnType<typeof createInvestigation>

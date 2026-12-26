@@ -59,6 +59,12 @@ export type FindingCounts = {
 // and once the outcome is final. `attempts` counts from the resolution or from the last `retry`.
 export type Processing = { attempts: number; lastFailure: OperationFailure | null; nextAttemptAt: Timestamp | null }
 
+export const HandoffState = { Pending: "pending", Running: "running", Succeeded: "succeeded", Failed: "failed" } as const
+export type HandoffState = ValueOf<typeof HandoffState>
+// The handoff of one resolution, for a list of work. One whose process died is pending once its lease is over.
+export type HandoffRecord = Processing & { ticketId: Id; question: string; resolvedAt: Timestamp; state: HandoffState }
+export type HandoffQuery = { state?: HandoffState; limit: number; now: Date }
+
 export type StoredFinding = Finding & { discussion: DiscussionTurn[]; processing: Processing | null }
 
 // One Ticket while no other turn or resolution of it can be stored.
@@ -87,6 +93,8 @@ export interface InteractionStore {
   findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
   list(query: FindingQuery): Promise<FindingPage>
   count(filters: FindingFilters): Promise<FindingCounts>
+  // The last resolved first.
+  handoffs(query: HandoffQuery): Promise<HandoffRecord[]>
   // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
   // directly, the oldest first.
   citing(beliefs: BeliefRef[], sourceIds: Id[]): Promise<Id[]>

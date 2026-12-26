@@ -6,7 +6,7 @@ import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
 import { SIGN_IN_EXAMPLES } from "./sign-in-settings-examples"
 import { MODEL_EXAMPLES } from "./models-examples"
-import { RUNTIME_EXAMPLES } from "./runtime-examples"
+import { RUNTIME_EXAMPLES, RUNTIME_NAMED } from "./runtime-examples"
 import { EXPLORER_EXAMPLES } from "./explorer-examples"
 import { ANALYTICS_EXAMPLES } from "./analytics-examples"
 import { DISCOVERY_EXAMPLES } from "./discovery-examples"
@@ -346,6 +346,7 @@ export const EXAMPLES: Examples = {
 export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } } = {}
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...RUNTIME_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
+export { countTasks, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"

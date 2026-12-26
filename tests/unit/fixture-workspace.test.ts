@@ -139,3 +139,28 @@ test("the setup is completed once by an Admin, and each member has a welcome of 
   expect(await get("getSession", "/api/session")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: null })
   expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
 })
+
+test("a pause shows in the status, the components and the tasks until somebody resumes, and the settings keep what was stored", async () => {
+  const { send, get } = open()
+  expect((await send("POST", "/api/runtime/paid-calls/pause", {}, "robin")).status).toBe(403)
+  const paused = { isPaused: true, changedAt: "2026-12-21T00:00:00.000Z", changedBy: "alex", reason: "The bill" }
+  expect((await send("POST", "/api/runtime/paid-calls/pause", { reason: "The bill" })).body).toEqual(paused)
+  expect((await send("POST", "/api/runtime/paid-calls/pause", { reason: "Again" })).body).toEqual(paused)
+  const seen = async () => ({ status: await get("getStatus", "/api/status", "robin"), runtime: await get("getRuntime", "/api/runtime"), tasks: await get("listTasks", "/api/runtime/tasks") })
+  const during = await seen()
+  expect(during).toMatchObject({ status: { model: { state: "paused" }, investigation: { state: "paused" } }, runtime: { paidCalls: paused }, tasks: { counts: { pending: 2, running: 0 } } })
+  expect(during.runtime.components.filter(({ state }) => state === "paused")).toHaveLength(6)
+  expect(during.tasks.items.filter(({ state }) => state === "pending").map(({ waitsFor }) => waitsFor)).toEqual(["paused", "paused"])
+  expect((await send("POST", "/api/runtime/work", { kind: "maintenance" })).status).toBe(409)
+  expect((await send("POST", "/api/runtime/work", { kind: "collection" })).status).toBe(200)
+  await send("POST", "/api/runtime/paid-calls/resume", {})
+  expect(await seen()).toMatchObject({ status: { model: { state: "idle" } }, runtime: { paidCalls: { isPaused: false } }, tasks: { counts: { pending: 1, running: 1 } } })
+
+  const { values } = await get("getRuntimeSettings", "/api/settings/runtime")
+  const slower = { ...values, collection: { everyMinutes: 60 } }
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values: slower, validateOnly: true })).body).toMatchObject({ version: 0, values: slower })
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values: slower })).body).toMatchObject({ version: 1, updatedBy: "alex" })
+  expect((await send("PUT", "/api/settings/runtime", { expectedVersion: 0, values })).status).toBe(409)
+  expect((await get("getRuntimeSettings", "/api/settings/runtime")).values).toEqual(slower)
+  expect((await send("POST", "/api/settings/runtime/reset", { expectedVersion: 1 })).body).toMatchObject({ version: 2, values })
+})
