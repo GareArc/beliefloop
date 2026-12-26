@@ -69,7 +69,7 @@ export type ProcessFacts = {
   // Names of the variables without which the model cannot be called.
   missingSettings: string[]
   hasGitHubToken: boolean
-  // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until a restart.
+  // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until it changes.
   areSourcesHalted(): boolean
   areConclusionsHalted(): boolean
 }
@@ -229,7 +229,7 @@ function investigationStatus(facts: InvestigationFacts, model: SystemStatus["mod
     if (!isInvestigating && counts.waiting === 0) return "switched_off"
     if (arePaidCallsPaused) return "paused"
     if (!model.isConfigured) return "model_key_missing"
-    // A task keeps its failure until its next attempt, also after a restart that corrected the configuration.
+    // A task keeps its failure until its next attempt, also after the configuration was corrected.
     if (isRejected && model.reason === "model_rejected") return "model_rejected"
     if (isDue || (hasNews && mode !== null) || (counts.waitingBeliefs > 0 && heldUntil === null)) return "queued"
     if (counts.waiting > 0) return "retry_scheduled"
