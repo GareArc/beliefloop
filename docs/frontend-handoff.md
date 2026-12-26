@@ -2,6 +2,24 @@
 
 For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript types](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
+## Operation readiness
+
+Target for [API readiness](https://github.com/GareArc/beliefloop/issues/92). Until generated contracts expose these fields, use the shipped operations below. The prototype in #37 is a design reference. Record its reviewed version and unmapped interactions before claiming screen coverage.
+
+Use one generated OpenAPI document. Each operation declares `x-implementation-status` as `implemented` or `planned`. Fixture mode is an independent session mode. A planned operation includes the future success schema and examples and the current live error. Generate TypeScript and documentation from the same executable contract. Preserve existing operation IDs and successful behavior.
+
+| Signal | Client behavior |
+|---|---|
+| Planned, valid authorized request in live mode | Show feature pending. HTTP 501 with `{"error":{"code":"not_implemented","message":"Feature pending","retryable":false}}`. No work scheduled or domain writes |
+| Fixture mode | Label examples. Exercise success, empty, error and partial results with stable synthetic references and no live dependencies |
+| Implemented but not configured | Show the missing prerequisite and a permitted setup action. Never treat missing credentials as planned |
+| No session or insufficient permission | Follow sign-in or hide privileged actions. The server still enforces access |
+| Temporary outage or conflict | Use the declared error and retry policy. Refresh stale state before another write |
+
+Expose effective capability information for the current user (supported, configured, permitted, operational state and safe reason). Reuse session and integration reads where sufficient. A frontend visibility check cannot authorize a request. Only explicitly scoped bootstrap and sign-in exchanges may bypass normal session admission for setup.
+
+For each user action record the owning domain, role, method/path, operation ID, success, errors, fixture, implementation status and test in the [handoff matrix](https://github.com/GareArc/beliefloop/issues/92). Include filtering, pagination, sort stability and time boundaries when relevant. Verify schema parity, unauthorized denial, invalid input and authorized planned responses with a generated consumer.
+
 ## What is ready
 
 | Part | State |
