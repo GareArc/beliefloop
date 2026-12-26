@@ -4,6 +4,7 @@ import openApi from "../openapi/openapi.json"
 import { defineWorkspace } from "./application/organization"
 import { createAdministration } from "./composition/administration"
 import { createCognition, defaultServices } from "./composition/cognition"
+import { createDiscovery } from "./composition/discovery"
 import { authReadiness, identify } from "./composition/identity"
 import { connectInvestigations } from "./composition/investigations"
 import { createKnowledge } from "./composition/knowledge"
@@ -57,6 +58,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     {
       ...createKnowledge({ ...foundation, ...cognition, people, authentication: identity.authentication, welcome: operations.welcome, workspace, session: options.session }),
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
+      ...createDiscovery({ ...foundation, ...cognition, people }),
       ...createPersonalPart({ ...foundation, ...identified }),
       ...createMeasurement(foundation),
       ...operations.handlers,

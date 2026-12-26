@@ -370,7 +370,9 @@ async function everyPath(current: Application): Promise<string[]> {
     ids(sql`select id from tickets`),
   ])
   const text = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/search?q=${word}&limit=20`, `/api/beliefs?text=${word}`, `/api/findings?text=${word}`, `/api/findings/counts?text=${word}`])
-  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
+  const typed = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/discovery?q=${word}`, `/api/discovery/suggestions?q=${word}`])
+  const keys = Object.entries({ belief: beliefs, source: sources, judgment: operations, ticket: tickets, member: ["alex"] }).flatMap(([kind, ids]) => ids.map(id => `${kind}:${id}`))
+  const values: Record<string, string[]> = { key: keys, beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
   // A planned one answers nothing yet.
   const tables = Object.values(API_OPERATIONS).filter(({ method, status }) => method === "GET" && status === ImplementationStatus.Implemented)
   const paths = tables.flatMap(({ path }) => {
@@ -378,8 +380,9 @@ async function everyPath(current: Application): Promise<string[]> {
     return parameter ? (values[parameter] ?? []).map(value => path.replace(`:${parameter}`, value)) : [path]
   })
   const more = ["finding", "aligned", "none"].map(outcome => `/api/judgments?outcome=${outcome}`)
-  // A search has to name its words.
-  return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
+  // These have to name their words.
+  const needsWords = ["/api/search", "/api/discovery/suggestions"]
+  return [...paths.filter(path => !path.includes("/:") && !needsWords.includes(path)), ...more, ...text, ...typed]
 }
 
 // The members of these servers are simulated, so there is no sign-in to show.
@@ -389,8 +392,10 @@ describe("private candidates", () => {
   test("their text and their reviews are in no response of any operation", async () => {
     const paths = await everyPath(app)
     for (const path of paths) {
-      const { status, text } = await answered(app, path)
+      const { status, text: whole } = await answered(app, path)
       expect([path, status]).toEqual([path, statusOf(path)])
+      // Suggestions repeat what was typed, and nothing more of it.
+      const text = whole.replace(`{"q":"${PRIVATE}","suggestions":[]}`, "{}")
       if (path.includes(`=${PRIVATE}`)) expect([path, JSON.stringify(JSON.parse(text)).match(/"total":[1-9]/)]).toEqual([path, null])
       expect([path, text.toLowerCase().includes(PRIVATE)]).toEqual([path, false])
       expect([path, privateIds.filter(id => text.includes(id))]).toEqual([path, []])
@@ -406,6 +411,8 @@ describe("private candidates", () => {
       return { seeds, aligned, unresolved, inferences, ticketIds, headline, results, evidence: runs.map(({ evidence, searches, usage }) => ({ evidence, searches, usage })) }
     }
     expect(await shape("investigate-2")).toEqual(await shape("investigate-3"))
+    const related = async (operationId: string) => (await get(app, "listRelated", `/api/discovery/related/judgment:${operationId}`)).groups
+    expect(await related("investigate-2")).toEqual(await related("investigate-3"))
   })
 })
 
