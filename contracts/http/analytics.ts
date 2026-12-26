@@ -8,9 +8,9 @@ import { HttpMethod, operation } from "./operation"
 import { TopicRef } from "./workspace"
 
 // Counts and trends over time, so that no client loads whole lists to add them up. See #101. Owner: a read model over the
-// public ports of the other modules. It stores nothing of its own and calls no model. Single events are in `listActivity`,
-// the present state is in `getStatus`, and the usage of one judgment stands with that judgment. The texts of `describe`
-// are part of the OpenAPI document.
+// records of the other modules, which it adds up in the database. It stores nothing of its own and calls no model. Single
+// events are in `listActivity`, the present state is in `getStatus`, and the usage of one judgment stands with that
+// judgment. The texts of `describe` are part of the OpenAPI document.
 //
 // Time
 // - A period is half open: it holds what happened at or after `from` and before `to`.
