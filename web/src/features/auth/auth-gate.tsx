@@ -1,0 +1,108 @@
+import { ApiErrorCode } from "@contracts/http"
+import { useQueryClient } from "@tanstack/react-query"
+import { AlertTriangle, RefreshCw } from "lucide-react"
+import { type ReactNode, useEffect, useState } from "react"
+import { hasCode } from "@/api/client"
+import { useApiQuery } from "@/api/hooks"
+import { Brand } from "@/components/domain/brand"
+import { Button } from "@/components/ui/button"
+import { SignInPage } from "@/features/auth/sign-in-page"
+
+function ServiceUnavailableView({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex min-h-0 flex-1 items-center justify-center bg-background px-6 py-12">
+      <section
+        role="alert"
+        className="flex w-full max-w-[460px] flex-col gap-5 rounded-[var(--radius-panel)] border border-hairline bg-card p-8 shadow-[var(--shadow-float)]"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 flex-none items-center justify-center rounded-[10px] bg-difference-soft text-warning">
+            <AlertTriangle aria-hidden="true" className="size-5" />
+          </span>
+          <div>
+            <h1 className="text-base font-semibold text-foreground">Service unavailable</h1>
+            <p className="text-xs text-muted-foreground">HTTP 503 · Configuration or server dependency check required</p>
+          </div>
+        </div>
+
+        <p className="text-sm leading-relaxed text-secondary-text">{message}</p>
+
+        <p className="rounded-[8px] bg-inset px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          No account has been signed out. Only a server operator can resolve this by checking <code className="font-mono text-foreground">/readyz</code> and the
+          server logs.
+        </p>
+
+        <div className="flex items-center justify-end">
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+            Check again
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export function AuthGate({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
+  const session = useApiQuery("getSession")
+  const [sessionExpired, setSessionExpired] = useState(false)
+
+  // Drop cached data and show sign-in if any other operation answers 401 unauthenticated.
+  useEffect(() => {
+    const handleUnauthenticated = (error: unknown) => {
+      if (!hasCode(error, ApiErrorCode.Unauthenticated)) return
+      setSessionExpired(true)
+      queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] === "api" && queryKey[2] !== "getSession" })
+      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "api" && queryKey[2] === "getSession" })
+    }
+
+    const unsubQueries = queryClient.getQueryCache().subscribe(event => {
+      if (event.type === "updated" && event.query.state.status === "error") {
+        if (event.query.queryKey[2] !== "getSession") {
+          handleUnauthenticated(event.query.state.error)
+        }
+      }
+    })
+    const unsubMutations = queryClient.getMutationCache().subscribe(event => {
+      if (event.type === "updated" && event.mutation.state.status === "error") {
+        handleUnauthenticated(event.mutation.state.error)
+      }
+    })
+
+    return () => {
+      unsubQueries()
+      unsubMutations()
+    }
+  }, [queryClient])
+
+  useEffect(() => {
+    if (session.data && sessionExpired) {
+      setSessionExpired(false)
+    }
+  }, [session.data, sessionExpired])
+
+  // 503 unavailable must NEVER redirect to sign-in.
+  if (hasCode(session.error, ApiErrorCode.Unavailable)) {
+    return <ServiceUnavailableView message={session.error.message} onRetry={() => void session.refetch()} />
+  }
+
+  if (hasCode(session.error, ApiErrorCode.Unauthenticated) || sessionExpired) {
+    return <SignInPage sessionExpired={sessionExpired} />
+  }
+
+  if (session.error && !session.data) {
+    return <ServiceUnavailableView message={session.error.message} onRetry={() => void session.refetch()} />
+  }
+
+  if (!session.data) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <Brand width={44} height={33} grayscale surface="var(--background)" />
+        <p className="text-xs">Loading workspace…</p>
+      </div>
+    )
+  }
+
+  return <>{children}</>
+}

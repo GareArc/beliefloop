@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BeliefLoop Workbench</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (() => {
+        try {
+          const raw = localStorage.getItem("beliefloop.ui")
+          const parsed = raw ? JSON.parse(raw) : null
+          const theme = parsed?.state?.theme === "dark" ? "dark" : "light"
+          document.documentElement.dataset.theme = theme
+        } catch {
+          document.documentElement.dataset.theme = "light"
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
