@@ -4,7 +4,7 @@ import { EndpointUrl } from "../../shared/config"
 import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
 
 // The roles that call a model. The Distiller is deferred, and a person or an agent calls none.
-export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream] as const
+export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream, ActorKind.Assistant] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
 const isModelRole = (role: ActorKind): role is ModelRole => (MODEL_ROLES as readonly ActorKind[]).includes(role)
 

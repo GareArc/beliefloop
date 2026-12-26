@@ -78,6 +78,13 @@
       "when": 1798265533078,
       "tag": "0010_product_administration",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798283402290,
+      "tag": "0011_product_completeness",
+      "breakpoints": true
     }
   ]
 }

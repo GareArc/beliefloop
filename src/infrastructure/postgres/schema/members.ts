@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
 import type { Id } from "../../../../contracts"
 import type { MemberRole } from "../../../modules/members"
@@ -25,11 +26,13 @@ export const members = pgTable(
   table => [unique("members_identity_unique").on(table.issuer, table.subject)],
 )
 
-// `id` is a keyed hash of the token in the cookie. Ending a session deletes its row.
+// `id` is a keyed hash of the token in the cookie. `public_id` names the session to its member and opens nothing. Ending a
+// session deletes its row.
 export const memberSessions = pgTable(
   "member_sessions",
   {
     id: exactText().primaryKey(),
+    publicId: exactText("public_id").$type<Id>().notNull().default(sql`gen_random_uuid()::text`),
     memberId: exactText("member_id").$type<Id>().notNull(),
     createdAt: instant("created_at").notNull(),
     expiresAt: instant("expires_at").notNull(),
@@ -37,6 +40,7 @@ export const memberSessions = pgTable(
   table => [
     foreignKey({ name: "member_sessions_member_fk", columns: [table.memberId], foreignColumns: [members.id] }),
     index("member_sessions_member_index").on(table.memberId),
+    unique("member_sessions_public_unique").on(table.publicId),
   ],
 )
 

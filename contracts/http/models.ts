@@ -20,7 +20,7 @@ import { changeOf, SecretChange, SecretState, settingsMeta } from "./settings"
 // The model for the embedding is shown and cannot be changed here. The search index holds vectors that only this one model
 // can compare, so another one needs a change of models.yaml, a restart and a rebuild of the index.
 
-export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream } as const
+export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream, Assistant: ActorKind.Assistant } as const
 export type ModelRole = ValueOf<typeof ModelRole>
 const Role = z.enum(ModelRole)
 const Count = z.int().nonnegative()

@@ -2887,7 +2887,7 @@ export interface components {
         };
         ActorRef: {
             /** @enum {string} */
-            kind: "provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent";
+            kind: "provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent" | "assistant";
             id: components["schemas"]["Id"];
         };
         TopicRef: {
@@ -3438,7 +3438,7 @@ export interface components {
         };
         ModelRoleView: {
             /** @enum {string} */
-            role: "provider" | "investigator" | "skeptic" | "dream";
+            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
             /** @description The name of the profile that its next call uses */
             profile: components["schemas"]["Text"];
             /**
@@ -3470,7 +3470,7 @@ export interface components {
                 maxRequestBytes: number;
             } | null;
             /** @description The roles that use it now */
-            usedBy: ("provider" | "investigator" | "skeptic" | "dream")[];
+            usedBy: ("provider" | "investigator" | "skeptic" | "dream" | "assistant")[];
         };
         ModelProviderView: {
             name: components["schemas"]["Text"];
@@ -3527,7 +3527,7 @@ export interface components {
              */
             day: string;
             /** @description Null if the record does not say it */
-            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent") | null;
+            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent" | "assistant") | null;
             /** @description The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it */
             profile: components["schemas"]["Text"] | null;
             /** @description `<provider>/<model>`: the one that answered, or the one that was asked if none did */

@@ -25809,7 +25809,8 @@
                 "provider",
                 "investigator",
                 "skeptic",
-                "dream"
+                "dream",
+                "assistant"
               ]
             },
             "additionalProperties": {
@@ -28775,7 +28776,8 @@
               "dream",
               "distiller",
               "human",
-              "agent"
+              "agent",
+              "assistant"
             ]
           },
           "id": {
@@ -31573,7 +31575,8 @@
               "provider",
               "investigator",
               "skeptic",
-              "dream"
+              "dream",
+              "assistant"
             ]
           },
           "profile": {
@@ -31699,7 +31702,8 @@
                 "provider",
                 "investigator",
                 "skeptic",
-                "dream"
+                "dream",
+                "assistant"
               ]
             },
             "description": "The roles that use it now"
@@ -31895,7 +31899,8 @@
                   "dream",
                   "distiller",
                   "human",
-                  "agent"
+                  "agent",
+                  "assistant"
                 ]
               },
               {

@@ -9,6 +9,8 @@ export const ActorKind = {
   Distiller: "distiller",
   Human: "human",
   Agent: "agent",
+  // Answers questions of members from what is recorded. It writes no Belief and no Ticket.
+  Assistant: "assistant",
 } as const
 export type ActorKind = ValueOf<typeof ActorKind>
 

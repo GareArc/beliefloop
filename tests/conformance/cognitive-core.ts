@@ -26,6 +26,7 @@ const ALLOWED: Record<ActorKind, string[]> = {
   distiller: [],
   human: [],
   agent: [],
+  assistant: [],
 }
 const statusOf = (actor: ActorKind, action: string) =>
   ALLOWED[actor].includes(action) ? MutationStatus.Committed : MutationStatus.Forbidden
