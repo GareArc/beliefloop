@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, getTableColumns, gt, inArray, lte, type SQL, sql } from "drizzle-orm"
+import { and, desc, eq, exists, getTableColumns, gt, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import {
   type Belief,
@@ -18,6 +18,7 @@ import {
   ReadStatus,
   type Source,
   type SourceRef,
+  type Timestamp,
   type Watermark,
 } from "../../../contracts"
 import type {
@@ -30,9 +31,11 @@ import type {
   UnitOfWork,
   WriteTransaction,
 } from "../../modules/cognitive-core"
+import { wordsOf } from "../../shared/ranked"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
 import { beliefHeads, beliefRevisions, beliefSpace, commits, sources } from "./schema/cognition"
+import { linesHolding, rankedSearch } from "./ranked-search"
 import { type Queries, transactionEnded } from "./transaction"
 
 // How a store runs its calls: every failure leaves translated, and a transaction also keeps track of them.
@@ -50,7 +53,7 @@ export function createCanonicalStores(database: Database) {
         return result
       }),
   }
-  return { ...bindReads(database.db, translated), catalog: bindCatalog(database.db), unitOfWork }
+  return { ...bindReads(database.db, translated), catalog: bindCatalog(database), unitOfWork }
 }
 
 // The Beliefs as one transaction of another store sees them.
@@ -139,9 +142,12 @@ const citesAny = (queries: Queries, sourceIds: Id[]) => {
 }
 const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
 const isRetired = eq(beliefRevisions.state, BeliefState.Retired)
+// Empty for a capture that is no text. The Providers admit a text only as valid UTF-8 without NUL.
+const CONTENT = sql`case when ${sources.mediaType} like 'text/%' then convert_from(${sources.bytes}, 'UTF8') else '' end`
+const within = (column: typeof beliefRevisions.recordedAt | typeof sources.capturedAt, from?: Timestamp, to?: Timestamp) => [from ? gte(column, from) : undefined, to ? lt(column, to) : undefined]
 const SEARCHED = sql`lower(concat_ws(' ', ${beliefRevisions.claim}, ${beliefRevisions.subject}, ${beliefRevisions.aspect}, ${beliefRevisions.scope}))`
 
-function bindCatalog(queries: Queries): BeliefCatalog {
+function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transaction">): BeliefCatalog {
   const isHead = and(eq(beliefRevisions.beliefId, beliefHeads.beliefId), eq(beliefRevisions.revision, beliefHeads.revision))
   const newestFirst = [desc(beliefRevisions.watermark), desc(beliefRevisions.position)]
   const headsWhere = (which?: SQL) =>
@@ -153,9 +159,8 @@ function bindCatalog(queries: Queries): BeliefCatalog {
     // The page and the counts are two statements, so a write between them can show in one of them first.
     list: ({ state, kind, text, sourceId, sourceIds, limit, offset }) =>
       translated(async () => {
-        const words = text?.split(/\s+/).filter(word => word !== "") ?? []
         const matches = [
-          ...words.map(word => sql`strpos(${SEARCHED}, lower(${word}::text)) > 0`),
+          ...wordsOf(text).map(word => sql`strpos(${SEARCHED}, lower(${word}::text)) > 0`),
           ...(sourceId === undefined ? [] : [cites(queries, contained({ source_refs: [{ source_id: sourceId }] }))]),
           ...(sourceIds === undefined ? [] : [citesAny(queries, sourceIds)]),
         ]
@@ -182,6 +187,56 @@ function bindCatalog(queries: Queries): BeliefCatalog {
         const total = states.flatMap(each => kinds.map(of => counts[each][of])).reduce((sum, count) => sum + count, 0)
         return { beliefs: beliefsOf(rows), total, counts }
       }),
+
+    search({ state, kind, ids, from, to, near, ...query }) {
+      const { beliefId, revision, recordedAt, claim, subject, aspect, scope } = beliefRevisions
+      const filters = and(
+        state && (state === BeliefState.Retired ? isRetired : sql`not ${isRetired}`),
+        kind && eq(beliefRevisions.kind, kind),
+        ids && sql`${beliefId} in (select jsonb_array_elements_text(${contained(ids)}))`,
+        ...within(recordedAt, from, to),
+      )
+      const heads = sql`${beliefHeads} inner join ${beliefRevisions} on ${isHead}`
+      // The filters apply before the limit, so that the first few are of what they let through.
+      const nearest = near && sql`(
+        select wanted.id, row_number() over (order by wanted.place) as place
+        from jsonb_array_elements_text(${contained(near.ids)}) with ordinality as wanted(id, place)
+        inner join ${beliefHeads} on ${beliefHeads.beliefId} = wanted.id inner join ${beliefRevisions} on ${isHead}
+        where ${filters ?? sql`true`} order by wanted.place limit ${near.limit}
+      ) as nearest`
+      return rankedSearch(
+        { transaction },
+        {
+          from: nearest ? sql`${heads} left join ${nearest} on nearest.id = ${beliefId}` : heads,
+          filters,
+          id: sql`${beliefId}`,
+          key: sql`${beliefId} || '@' || ${revision}`,
+          at: sql`${recordedAt}`,
+          title: sql`${claim}`,
+          texts: [subject, aspect, scope].map(column => sql`${column}`),
+          near: near && sql`nearest.place`,
+        },
+        query,
+      )
+    },
+    searchSources({ from, to, ...query }) {
+      const { id, capturedAt, originLocation, originVersion } = sources
+      return rankedSearch(
+        { transaction },
+        {
+          // Decoded once for each capture, and only if there is a text to look for.
+          from: query.isTyped || query.text === undefined ? sql`${sources}` : sql`${sources} cross join lateral (select ${CONTENT} as text offset 0) as content`,
+          filters: and(...within(capturedAt, from, to)),
+          id: sql`${id}`,
+          at: sql`${capturedAt}`,
+          title: sql`${originLocation}`,
+          texts: [sql`coalesce(${originVersion}, '')`, sql`content.text`],
+        },
+        query,
+      )
+    },
+    linesOf: (sourceIds, words) =>
+      sourceIds.length === 0 ? Promise.resolve(new Map()) : translated(() => linesHolding(queries, sql`select ${sources.id} as id, ${CONTENT} as text from ${sources} where ${inArray(sources.id, sourceIds)}`, words)),
 
     revisionsOf: beliefId =>
       translated(async () => {

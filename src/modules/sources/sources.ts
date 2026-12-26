@@ -13,6 +13,7 @@ import {
 } from "../../../contracts"
 import { type Clock, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
+import type { RankedRows } from "../../shared/ranked"
 import { type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import { type Ingestion, sourceIdOf } from "../ingestion"
 import { createCollector } from "./collector"
@@ -26,6 +27,7 @@ import {
   type CollectedPullRequest,
   DeliveryState,
   type Document,
+  type DocumentSearch,
   type FindingLookup,
   type GitHubReader,
   type IntakeStore,
@@ -159,6 +161,10 @@ export type Sources = {
   setGuidance(document: string, guidance: boolean): Promise<Document>
   // All of them by name, or the one with this name.
   documents(name?: string): Promise<Document[]>
+  searchDocuments(query: DocumentSearch): Promise<RankedRows>
+  // Of the newest version of each, a part of the line that holds the most of these words, as it stands there. One without
+  // any of them is left out.
+  linesOf(documents: string[], words: string[]): Promise<Map<string, string>>
   // The exact text whose lines the evidence of this version names.
   versionText(key: VersionKey): Promise<string>
   // What changed from one version to another, in either direction. Both are exact.
@@ -399,6 +405,8 @@ export function createSources(ports: SourcesPorts): Sources {
       return (await store.documents(name))[0]!
     },
     documents: name => store.documents(name),
+    searchDocuments: query => store.searchDocuments(query),
+    linesOf: (documents, words) => store.linesOf(documents, words),
     versionText: textOf,
     async compare(document, { from, to, context }) {
       const [before, after] = await Promise.all([from, to].map(version => textOf({ document, version }))) as [string, string]

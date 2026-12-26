@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm"
 import type { Timestamp } from "../../../contracts"
 import {
   AccessStatus,
@@ -20,6 +20,7 @@ import {
 } from "../../modules/sources"
 import type { Database } from "./database"
 import { translated } from "./errors"
+import { linesHolding, rankedSearch } from "./ranked-search"
 import {
   intakeDeliveries as deliveries,
   intakeDocuments as documents,
@@ -36,6 +37,7 @@ const isAdmitted = and(eq(deliveries.state, DeliveryState.Admitted), isNotNull(d
 const isPending = eq(deliveries.state, DeliveryState.Pending)
 const newDelivery = (id: string, now: Date) => ({ id, state: DeliveryState.Pending, attempts: 0, claimableAt: now.toISOString() })
 const isVersion = ({ document, version }: VersionKey) => and(eq(versions.document, document), eq(versions.version, version))
+const isNewest = sql`${versions.document} = ${documents.name} and ${versions.version} = (select max(later.version) from ${versions} as later where later.document = ${documents.name})`
 const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(repositories.pausedUntil, now.toISOString()))
 
 export function createIntakeStore(database: Pick<Database, "db" | "transaction">): IntakeStore {
@@ -407,6 +409,21 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       return [...found.values()]
     },
 
+    searchDocuments: ({ from, to, ...query }) =>
+      rankedSearch(
+        { transaction },
+        {
+          from: query.isTyped || query.text === undefined ? sql`${documents}` : sql`${documents} inner join ${versions} on ${isNewest}`,
+          filters: and(from ? gte(documents.addedAt, from) : undefined, to ? lt(documents.addedAt, to) : undefined),
+          id: sql`${documents.name}`,
+          at: sql`${documents.addedAt}`,
+          title: sql`${documents.name}`,
+          texts: [sql`${versions.text}`],
+        },
+        query,
+      ),
+    linesOf: (names, words) =>
+      names.length === 0 ? Promise.resolve(new Map()) : translated(() => linesHolding(db, sql`select ${documents.name} as id, ${versions.text} as text from ${documents} inner join ${versions} on ${isNewest} where ${inArray(documents.name, names)}`, words)),
     async versionText(key) {
       const [row] = await translated(() => db.select({ text: versions.text }).from(versions).where(isVersion(key)))
       return row?.text ?? null
