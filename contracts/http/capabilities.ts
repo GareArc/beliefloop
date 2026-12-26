@@ -76,8 +76,9 @@ export const Capabilities = z.strictObject({ features: z.array(FeatureView).desc
 export type Capabilities = z.infer<typeof Capabilities>
 
 type Part = Pick<FeatureView, "state" | "reason" | "action">
+export type FeaturePart = { part: Part; configured: boolean }
 // What a feature depends on beside the records themselves.
-const DEPENDS: Partial<Record<FeatureId, (status: SystemStatus) => { part: Part; configured: boolean }>> = {
+const DEPENDS: Partial<Record<FeatureId, (status: SystemStatus) => FeaturePart>> = {
   investigation: status => ({ part: status.investigation, configured: status.investigation.isConfigured && status.backgroundWork.reason !== "background_off" }),
   models: ({ model }) => ({ part: model, configured: model.isConfigured }),
   documents: ({ documents }) => ({ part: documents, configured: documents.reason !== "nothing_added" }),
@@ -89,11 +90,12 @@ function extentOf<T>(items: T[], isIn: (item: T) => boolean): Extent {
   return count === 0 ? Extent.None : count === items.length ? Extent.All : Extent.Some
 }
 
-export function capabilitiesOf(status: SystemStatus, principal: Pick<Principal, "role">): Capabilities {
+// `known` is what a feature depends on beside the status, which is about the shared work.
+export function capabilitiesOf(status: SystemStatus, principal: Pick<Principal, "role">, known: Partial<Record<FeatureId, FeaturePart>> = {}): Capabilities {
   const features = (Object.keys(FEATURES) as FeatureId[]).map((id): FeatureView => {
     const operations = Object.entries(FEATURES[id] as Operations)
     const supported = extentOf(operations, ([, { status }]) => status === ImplementationStatus.Implemented)
-    const { part, configured } = DEPENDS[id]?.(status) ?? { part: status.database.core, configured: true }
+    const { part, configured } = known[id] ?? DEPENDS[id]?.(status) ?? { part: status.database.core, configured: true }
     const { state, reason, action } = supported === Extent.None ? { state: null, reason: null, action: null } : part
     return {
       id,

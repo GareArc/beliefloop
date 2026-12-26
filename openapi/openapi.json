@@ -2014,15 +2014,8 @@
                     },
                     {
                       "id": "assistant",
-                      "supported": "some",
-                      "plannedOperations": [
-                        "listConversations",
-                        "createConversation",
-                        "getConversation",
-                        "deleteConversation",
-                        "askAssistant",
-                        "stopAnswer"
-                      ],
+                      "supported": "all",
+                      "plannedOperations": [],
                       "permitted": "all",
                       "configured": true,
                       "state": "idle",
@@ -19124,9 +19117,8 @@
           "Assistant"
         ],
         "summary": "The own conversations with the assistant, the last used first",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "query",
@@ -19228,9 +19220,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19242,9 +19231,8 @@
           "Assistant"
         ],
         "summary": "Starts an empty one. Nothing is asked yet, and no model is called",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -19311,9 +19299,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19327,9 +19312,8 @@
           "Assistant"
         ],
         "summary": "One own conversation with its messages, also while an answer is being written",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19640,9 +19624,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19654,9 +19635,8 @@
           "Assistant"
         ],
         "summary": "Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19719,9 +19699,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -19735,9 +19712,8 @@
           "Assistant"
         ],
         "summary": "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19845,9 +19821,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "description": "Something that is needed is down or not configured. Trying again can help",
             "content": {
@@ -19879,9 +19852,8 @@
           "Assistant"
         ],
         "summary": "Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -19975,9 +19947,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"

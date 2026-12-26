@@ -904,15 +904,8 @@ Response:
     },
     {
       "id": "assistant",
-      "supported": "some",
-      "plannedOperations": [
-        "listConversations",
-        "createConversation",
-        "getConversation",
-        "deleteConversation",
-        "askAssistant",
-        "stopAnswer"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -8151,7 +8144,7 @@ Response:
 
 ### GET /api/me/assistant/conversations
 
-The own conversations with the assistant, the last used first. Operation `listConversations`. Errors: `not_implemented`.
+The own conversations with the assistant, the last used first. Operation `listConversations`.
 
 Query: `limit` = 50, `offset` = 0.
 
@@ -8184,7 +8177,7 @@ Response:
 
 ### POST /api/me/assistant/conversations
 
-Starts an empty one. Nothing is asked yet, and no model is called. Operation `createConversation`. Errors: `forbidden`, `not_implemented`.
+Starts an empty one. Nothing is asked yet, and no model is called. Operation `createConversation`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8217,7 +8210,7 @@ Response:
 
 ### GET /api/me/assistant/conversations/:conversationId
 
-One own conversation with its messages, also while an answer is being written. Operation `getConversation`. Errors: `not_found`, `not_implemented`.
+One own conversation with its messages, also while an answer is being written. Operation `getConversation`. Errors: `not_found`.
 
 More examples in the OpenAPI document: `answering`, `interrupted`, `failed`.
 
@@ -8329,7 +8322,7 @@ Response:
 
 ### DELETE /api/me/assistant/conversations/:conversationId
 
-Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes. Operation `deleteConversation`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes. Operation `deleteConversation`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -8351,7 +8344,7 @@ Response:
 
 ### POST /api/me/assistant/conversations/:conversationId/messages
 
-Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`, `not_implemented`.
+Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `interrupted`, `failed`, `withoutEvidence`, `conflict: answering`, `conflict: full`, `unavailable: noModel`.
 
@@ -8397,7 +8390,7 @@ data: {"type":"completed","answer":{"id":"message-2","role":"assistant","created
 
 ### POST /api/me/assistant/conversations/:conversationId/messages/:messageId/stop
 
-Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is. Operation `stopAnswer`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is. Operation `stopAnswer`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 

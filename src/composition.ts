@@ -3,6 +3,7 @@ import { API_OPERATIONS, AUTH_EXCHANGES } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { defineWorkspace } from "./application/organization"
 import { createAdministration } from "./composition/administration"
+import { createAssistance } from "./composition/assistance"
 import { createCognition, defaultServices } from "./composition/cognition"
 import { authReadiness, identify } from "./composition/identity"
 import { connectInvestigations } from "./composition/investigations"
@@ -51,7 +52,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const investigations = connectInvestigations({ ...foundation, ...cognition }, options.bindServices?.(platform) ?? defaultServices(foundation, cognition))
 
   const workspace = defineWorkspace(settingsService, directory.workspace)
-  const operations = createOperations({ ...foundation, ...cognition, people, investigations, backgroundWork: options.backgroundWork })
+  const assistance = createAssistance({ ...foundation, interaction })
+  const operations = createOperations({ ...foundation, ...cognition, people, investigations, assistant: assistance.assistant, backgroundWork: options.backgroundWork })
   const { notifications, deliveries, handlers: personal } = createNotificationService({ ...foundation, ...cognition, ...identified })
   const api = createApi(
     API_OPERATIONS,
@@ -59,6 +61,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createKnowledge({ ...foundation, ...cognition, people, authentication: identity.authentication, welcome: operations.welcome, workspace, session: options.session }),
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
       ...createMeasurement(foundation),
+      ...assistance.handlers,
       ...operations.handlers,
       ...personal,
     },
@@ -95,11 +98,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     notifications,
     deliveries,
     investigations,
+    assistance,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
       await Promise.all([
         within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped")),
         collection.stop(),
+        assistance.stop(),
         within(clock, settings.graceMs, resolutions.stop(), late).catch(() => log("resolutions_not_stopped")),
         within(clock, settings.graceMs, deliveries.stop(), late).catch(() => log("notifications_not_stopped")),
       ])

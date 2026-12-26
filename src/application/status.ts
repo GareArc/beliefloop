@@ -2,6 +2,7 @@ import type { OperationErrorCode, Timestamp } from "../../contracts"
 import {
   capabilitiesOf,
   type CAPABILITY_OPERATIONS,
+  type FeaturePart,
   type Handlers,
   type NextAction,
   STATUS_REASONS,
@@ -79,6 +80,8 @@ export type ProcessFacts = {
   areConclusionsHalted(): boolean
   // The same for a role that investigates. Other roles have models of their own and do not count.
   isInvestigationHalted(): Promise<boolean>
+  // The same for the assistant, whose model only answers members. Only the capabilities tell it.
+  isAssistantHalted(): Promise<boolean>
 }
 
 // What an Admin set for every process.
@@ -227,7 +230,9 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
   }
 }
 
-function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems, changedAt }: ModelReadiness, isPaused: boolean): SystemStatus["model"] {
+// About the models that the shared work needs. What only the assistant lacks holds up nothing of it.
+function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, isPaused: boolean): SystemStatus["model"] {
+  const problems = all.filter(({ role }) => role !== "assistant")
   const missingSettings = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const reason = (() => {
     if (isPaused) return "paused"
@@ -338,6 +343,20 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
     (reading ??= read().finally(() => {
       reading = null
     }))
-  // The capabilities add the role and what is built, and nothing else.
-  return { getStatus: status, getCapabilities: async ({ principal }) => capabilitiesOf(await status(), principal) }
+  async function assistantPart(): Promise<FeaturePart | undefined> {
+    const [readiness, { arePaidCallsPaused: isPaused }, isRefused] = await Promise.all([process.models(), control(), process.isAssistantHalted()])
+    const { isMissing, isHalted } = modelOf(readiness, ["assistant"])
+    const reason = isPaused ? "paused" : isMissing ? "model_key_missing" : isHalted || isRefused ? "model_rejected" : null
+    if (!reason) return undefined
+    const found = part(reason)
+    return { part: { ...found, action: modelAction(found.action, readiness) }, configured: !isMissing && !isHalted }
+  }
+  // The capabilities add the role, what is built and whether the assistant can answer, and nothing else.
+  return {
+    getStatus: status,
+    async getCapabilities({ principal }) {
+      const [now, assistant] = await Promise.all([status(), assistantPart()])
+      return capabilitiesOf(now, principal, { assistant })
+    },
+  }
 }

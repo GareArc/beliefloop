@@ -1445,16 +1445,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own conversations with the assistant, the last used first
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own conversations with the assistant, the last used first */
         get: operations["listConversations"];
         put?: never;
-        /**
-         * Starts an empty one. Nothing is asked yet, and no model is called
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Starts an empty one. Nothing is asked yet, and no model is called */
         post: operations["createConversation"];
         delete?: never;
         options?: never;
@@ -1469,17 +1463,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One own conversation with its messages, also while an answer is being written
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** One own conversation with its messages, also while an answer is being written */
         get: operations["getConversation"];
         put?: never;
         post?: never;
-        /**
-         * Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes */
         delete: operations["deleteConversation"];
         options?: never;
         head?: never;
@@ -1495,10 +1483,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again */
         post: operations["askAssistant"];
         delete?: never;
         options?: never;
@@ -1515,10 +1500,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is */
         post: operations["stopAnswer"];
         delete?: never;
         options?: never;
@@ -6444,15 +6426,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "assistant",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "listConversations",
-                     *             "createConversation",
-                     *             "getConversation",
-                     *             "deleteConversation",
-                     *             "askAssistant",
-                     *             "stopAnswer"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -12749,7 +12724,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12801,7 +12775,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12830,7 +12803,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12872,7 +12844,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12922,7 +12893,6 @@ export interface operations {
                 };
             };
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             /** @description Something that is needed is down or not configured. Trying again can help */
             503: {
                 headers: {
@@ -13004,7 +12974,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

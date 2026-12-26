@@ -7,16 +7,17 @@ import { createStatusHandlers, type ProcessFacts } from "../application/status"
 import { probeDatabase } from "../infrastructure/postgres/database"
 import { createInvestigationTasks, createOperationalRecords } from "../infrastructure/postgres/operational-records"
 import { createSetupStore } from "../infrastructure/postgres/setup-store"
+import type { Assistant } from "../modules/assistant"
 import type { Cognition } from "./cognition"
 import { investigatingRoles } from "./investigations"
 import type { CompositionOptions, Investigations } from "./options"
 import type { Foundation } from "./platform"
 
 export type OperationsParts = Pick<Foundation, "clock" | "log" | "directory" | "database" | "memoryStorage" | "stores" | "runtimeSettings" | "gitHubCredential" | "paidCalls" | "modelSettings"> &
-  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; investigations: Investigations; backgroundWork: CompositionOptions["backgroundWork"] }
+  Pick<Cognition, "sources" | "interaction" | "projections"> & { people: People; investigations: Investigations; assistant: Assistant; backgroundWork: CompositionOptions["backgroundWork"] }
 
 // How the server is doing and what an operator can do about it (#88, #98): status, setup, guidance and the runtime.
-export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, sources, interaction, projections, people, investigations, backgroundWork }: OperationsParts) {
+export function createOperations({ clock, log, directory, database, memoryStorage, stores, runtimeSettings, gitHubCredential, paidCalls, modelSettings, sources, interaction, projections, people, investigations, assistant, backgroundWork }: OperationsParts) {
   const now = () => clock.now()
   const processFacts: ProcessFacts = {
     startedAt: now(),
@@ -26,6 +27,7 @@ export function createOperations({ clock, log, directory, database, memoryStorag
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
     isInvestigationHalted: () => investigations.runtime.isHalted(),
+    isAssistantHalted: () => assistant.isHalted(),
   }
   const records = createOperationalRecords(database, async () => {
     const { skepticDiscovery, allowance } = await runtimeSettings.policies()

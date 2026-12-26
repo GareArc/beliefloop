@@ -1,4 +1,4 @@
-import type { ActorKind, EmbeddingModel, ModelGateway } from "../../../contracts"
+import type { ActorKind, EmbeddingModel, ModelGateway, TextGateway } from "../../../contracts"
 import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
@@ -11,7 +11,7 @@ export { runsLocally } from "./embedding"
 
 export type Models = {
   // The model of the role. A gateway stays valid: with settings that can change, each call uses the committed ones.
-  generation(role: ActorKind): ModelGateway
+  generation(role: ActorKind): ModelGateway & TextGateway
   embedding: EmbeddingModel
   // Names of the variables without a key at the start, for a command that ends if one is missing. A server asks
   // `ModelSettings.readiness` instead. What needs a key rejects every call with `misconfigured`, and the rest still works.

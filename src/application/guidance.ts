@@ -1,5 +1,5 @@
 import type { Id } from "../../contracts"
-import { type ASSISTANT_OPERATIONS, type DocumentGuide, type LiveHandlers, MemberRole, type NextAction, type NextStep, NextStepCode, type Onboarding, type Principal, type StepOperation, SetupStepId, SetupStepState, type WorkspaceSetup } from "../../contracts/http"
+import { type ASSISTANT_OPERATIONS, type DocumentGuide, type Handlers, MemberRole, type NextAction, type NextStep, NextStepCode, type Onboarding, type Principal, type StepOperation, SetupStepId, SetupStepState, type WorkspaceSetup } from "../../contracts/http"
 import type { createSetupService } from "./setup"
 
 export type GuidancePorts = {
@@ -75,7 +75,7 @@ export function nextStepsOf(principal: Pick<Principal, "role">, setup: Workspace
   return steps
 }
 
-export function createGuidanceHandlers({ setup, countUnread, documents }: GuidancePorts): LiveHandlers<typeof ASSISTANT_OPERATIONS> {
+export function createGuidanceHandlers({ setup, countUnread, documents }: GuidancePorts): Pick<Handlers<typeof ASSISTANT_OPERATIONS>, "listNextSteps" | "getDocumentGuide"> {
   return {
     async listNextSteps({ principal, viewerId }) {
       const input = { params: {}, query: {}, body: undefined, principal, viewerId }

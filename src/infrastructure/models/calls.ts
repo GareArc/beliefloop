@@ -1,4 +1,4 @@
-import { APICallError, InvalidResponseDataError } from "ai"
+import { APICallError, InvalidResponseDataError, JSONParseError, TypeValidationError } from "ai"
 import { z } from "zod"
 import {
   type JsonValue,
@@ -35,6 +35,8 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
   send: () => Promise<Reply<T>>
   // Reads the `usage` field of an answer that the SDK rejected.
   readUsage: (vendorUsage: unknown) => ModelUsage | null
+  // Whether somebody has read a part of the answer already. Then no other attempt may follow.
+  isRead?: () => boolean
 } & Partial<RunScope>
 
 export type Completed<T> = { value: T; charge: ModelCharge; trace?: TraceRef }
@@ -119,7 +121,7 @@ export async function callWithRetries<T>(slots: CallSlots, signal: AbortSignal |
     })
     if (!("failure" in outcome)) return outcome
     const { error, transient, retryAfterMs = 0 } = outcome.failure
-    if (!transient || attempt === MAX_ATTEMPTS) throw withProfile(error, call)
+    if (!transient || attempt === MAX_ATTEMPTS || call.isRead?.()) throw withProfile(error, call)
     await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), signal)
   }
 }
@@ -211,6 +213,10 @@ function rejectedBody(error: unknown): z.infer<typeof RejectedBody> {
   }
 }
 
+// Whether `classify` knows what this error in a stream means. A stream that just ends is one of those that it does not.
+export const isExplained = (error: unknown): boolean =>
+  error instanceof OperationError || [APICallError, JSONParseError, TypeValidationError].some(known => known.isInstance(error))
+
 // Only fixed text leaves this function. A vendor error can hold headers, URLs and bodies, so it is not even a `cause`.
 function classify(error: unknown, signal: AbortSignal | undefined): Failure {
   const permanent = (code: OperationErrorCode, message: string) => ({
@@ -220,6 +226,8 @@ function classify(error: unknown, signal: AbortSignal | undefined): Failure {
   if (signal?.aborted) return { error: stopReason(signal), transient: false }
   if (error instanceof OperationError) return { error, transient: false }
   if (InvalidResponseDataError.isInstance(error)) return permanent(MalformedOutput, "The provider answer is incomplete")
+  // Only a stream reports these by themselves.
+  if (JSONParseError.isInstance(error) || TypeValidationError.isInstance(error)) return permanent(MalformedOutput, "The provider answer is unreadable")
   if (!APICallError.isInstance(error)) return permanent(Unavailable, "The model call failed unexpectedly")
 
   const { statusCode: status, responseBody = "", responseHeaders } = error

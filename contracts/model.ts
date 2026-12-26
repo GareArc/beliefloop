@@ -108,6 +108,16 @@ export interface ModelGateway {
   generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>>
 }
 
+// One answer in plain text that somebody reads while it is written. It has no tools.
+export type TextRequest = Omit<GenerationRequest<never>, "tools" | "output">
+export type TextResult = { text: string; trace: TraceRef; usage: ModelUsage | null }
+
+// Everything that holds for `generate` holds here too. `onText` gets each piece in order, and `text` is all of them. Once it
+// got the first one, no failure is retried, because nobody can take back what was read.
+export interface TextGateway {
+  stream(request: TextRequest, context: ExecutionContext, onText: (piece: string) => void): Promise<TextResult>
+}
+
 // Vectors are comparable only when every field matches. `modelRevision` is null if the backend reports none.
 export const VectorSpace = z.strictObject({
   backend: Text,
