@@ -245,7 +245,7 @@ CREATE TABLE "groups" (
 --> statement-breakpoint
 CREATE TABLE "member_sessions" (
 	"id" text PRIMARY KEY NOT NULL,
-	"public_id" text DEFAULT gen_random_uuid()::text NOT NULL,
+	"public_id" text NOT NULL,
 	"member_id" text NOT NULL,
 	"created_at" timestamp(3) with time zone NOT NULL,
 	"expires_at" timestamp(3) with time zone NOT NULL,

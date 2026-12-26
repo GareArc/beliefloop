@@ -165,7 +165,7 @@ test("each kind reaches whom it concerns with what it is about, and nobody else"
   expect(mention).toEqual({ id: expect.any(String), kind: "mentioned", at: discussion[0]!.createdAt, actor: { kind: "human", id: ben.id }, excerpt: "Eda, did we want that?", target: { type: "ticket", ticketId: "ticket-1", label: one, canOpen: true }, isRead: false })
   const belief = all[2]!.find(({ kind }) => kind === "conclusion_admitted")!
   if (belief.target.type !== "belief") throw new Error("It names no Belief")
-  expect(await eda.ask("GET", `/api/beliefs/${belief.target.belief.belief_id}@1`)).toMatchObject({ belief: { claim: "All clients accept 50 MB." } })
+  expect(await eda.ask("GET", `/api/beliefs/${belief.target.belief.belief_id}`)).toMatchObject({ belief: { claim: "All clients accept 50 MB." } })
   expect(belief).toMatchObject({ actor: null, excerpt: "All clients accept 50 MB." })
   expect(all[1]![0]).toMatchObject({ actor: { kind: "human", id: mira.id }, excerpt: "The role is now Admin", target: { memberId: ben.id } })
   // No answer of the model stands in a failure.

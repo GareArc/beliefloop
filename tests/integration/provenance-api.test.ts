@@ -121,7 +121,7 @@ beforeAll(async () => {
       },
     ],
   }))
-  inferred = commit!.changes[0]!.after
+  inferred = commit!.changes[0]!.belief
   await history.judge("investigate-2", [inferred], reads => ({
     results: [{ seed: inferred, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: { target: { ref: inferred }, question: "Is the higher limit intended?", reason: "They differ", delivery: "board" }, basis: cite(inferred), reads: reads(inferred) }] }],
   }))
@@ -230,8 +230,7 @@ test("archiving and a retirement move no historical reference", async () => {
   const { ref } = before.direct.beliefs[0]!
   await historian(app).commit(ActorKind.Dream, "dream-1", [{ type: "retire", target: ref, reason: "It is no longer so" }])
   const after = await provenanceOf(pull("webLimit"))
-  expect(after.direct.beliefs).toMatchObject([{ ref, belief: { ref: { ...ref, revision: 2 }, state: "retired" }, citations: before.direct.beliefs[0]!.citations, isAdmitted: true }])
-  // The retired revision cites the capture as well. It is the same Belief and no second one.
+  expect(after.direct.beliefs).toMatchObject([{ ref, belief: { ref, state: "retired", createdAt: before.direct.beliefs[0]!.belief!.createdAt, retiredAt: expect.any(String) }, citations: before.direct.beliefs[0]!.citations, isAdmitted: true }])
   const unchanged = ({ record, operationId, attempts, capture, usage, downstream }: typeof before) => ({ record, operationId, attempts, capture, usage, downstream })
   expect(unchanged(after)).toEqual(unchanged(before))
 })

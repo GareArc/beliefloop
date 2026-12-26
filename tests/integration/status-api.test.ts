@@ -60,12 +60,13 @@ const statusOf = async (started: Started) => {
 async function admit({ app }: Started, name = "rule"): Promise<BeliefRef> {
   const basis = { source_refs: [{ source_id: `S-${name}`, locator: "L1" }], premise_refs: [], reason: "The line says so" }
   const { changes } = await historian(app).commit(ActorKind.Provider, `admit-${name}`, [{ type: "create", draft: draft({ basis }) }], [prepared(`S-${name}`, "Exports are CSV\n")])
-  return changes[0]!.after
+  return changes[0]!.belief
 }
 
 const task = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({
   taskId,
   seeds: [],
+  role: "investigator",
   minWatermark: 1,
   causes: [],
   state: "pending",
@@ -217,7 +218,7 @@ describe("investigation", () => {
     expect(await statusOf(off)).toMatchObject({ backgroundWork: { state: "disabled", action: { by: "operator" } }, investigation: { state: "disabled" }, review: { state: "disabled", reason: "background_off" } })
 
     // The allowance of this hour is used up.
-    await db.execute(sql`insert into seeds (belief_id, role, origin, started_at) select 'B-' || n, 1, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
+    await db.execute(sql`insert into seeds (belief_id, role, origin, started_at) select 'B-' || n, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
     expect((await statusOf(started)).investigation).toMatchObject({ state: "waiting", reason: "allowance_used", until: at(60) })
     await db.delete(seeds)
 

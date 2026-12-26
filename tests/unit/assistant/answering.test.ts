@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationError, OperationErrorCode, RunKind, type TicketRecord, TraceEventName } from "../../../contracts"
+import { ActorKind, type Mutation, OperationError, OperationErrorCode, RunKind, type TicketRecord, TraceEventName } from "../../../contracts"
 import { ANSWER_BUDGET, type AnswerPart, ASSISTANT_TASK_PREFIX, createAnswering, type PublishedTickets, READ_TOOLS, withoutContent } from "../../../src/modules/assistant"
 import { as, draft, prepared } from "../../contract/examples"
 import { SimulatedCore } from "../../doubles/cognitive-core"
@@ -30,7 +30,7 @@ async function world(steps: ScriptedStep[], answer: string[] | (() => AsyncItera
   const given = () => JSON.parse(gateway.asked[0]!.messages[0]!.content as string)
   const text = () => parts.flatMap(part => (part.type === "delta" ? [part.text] : [])).join("")
   const cited = () => parts.flatMap(part => (part.type === "citation" ? [part.citation] : []))
-  return { ask, read, belief: result.commit.changes[0]!.after, gateway, given, text, cited, trace, context }
+  return { ask, core, read, belief: result.commit.changes[0]!.belief, gateway, given, text, cited, trace, context }
 }
 
 describe("an answer", () => {
@@ -43,6 +43,27 @@ describe("an answer", () => {
       { number: 2, record: { kind: "source", source: { source_id: "S-rule", locator: "L2" } }, title: expect.any(String), excerpt: "Every client accepts uploads of up to 50 MB." },
       { number: 1, record: { kind: "belief", belief }, title: "Uploads are limited to 50 MB", excerpt: null },
     ])
+  })
+
+  test("cites a retired premise under its one ID, and says that it no longer holds and what replaced it", async () => {
+    const { ask, core, belief, given, text, cited } = await world([{ toolCalls: [call("open", { id: "r1" })] }, READY], ["Mobile follows [1] what was the limit [2]."])
+    const commit = async (operation_id: string, kind: ActorKind, mutations: Mutation[]) => {
+      const result = await core.commit({ operation_id, ...as(kind), causes: [], mutations }, as(kind))
+      if (result.status !== "committed") throw new Error(JSON.stringify(result))
+      return result.commit.changes.map(change => change.belief)
+    }
+    const words = (claim: string) => ({ subject: claim, aspect: claim, claim, scope: claim })
+    const inference = draft({ ...words("Mobile obeys"), kind: "inferred", basis: { source_refs: [], premise_refs: [belief], reason: "It follows" } })
+    const [resting] = await commit("investigate-1", ActorKind.Investigator, [{ type: "create", draft: inference }])
+    const [newer] = await commit("admit-2", ActorKind.Provider, [{ type: "create", draft: draft({ ...words("Something newer"), kind: "asserted", basis: { source_refs: [{ source_id: "S-rule" }], premise_refs: [], reason: "Said later" } }) }])
+    await commit("dream-1", ActorKind.Dream, [{ type: "retire", target: belief, reason: "The team decided anew", replacement: { ref: newer! } }])
+    await ask("mobile?")
+    expect(given().records).toMatchObject([
+      { number: 1, kind: "belief", state: "holds", premises: ["r1"] },
+      { number: 2, kind: "belief", state: "no longer holds", retiredBecause: "The team decided anew", replacedBy: "r3", recordedAt: "2026-01-01T00:00:01.000Z" },
+    ])
+    expect(text()).toBe("Mobile follows [1] what was the limit [2].")
+    expect(cited().map(({ record }) => record)).toEqual([{ kind: "belief", belief: resting! }, { kind: "belief", belief }])
   })
 
   test("without a record cites nothing, whatever the model writes, and is told whether the search answered", async () => {

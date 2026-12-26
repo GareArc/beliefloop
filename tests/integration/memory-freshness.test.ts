@@ -56,7 +56,7 @@ test("required 100 with core at 102 and clusters at 90: no wait, core results se
   expect(cluster!.limitations).toContain("memory.cluster is at commit 90, behind the searched index at 102.")
   // The Belief of commit 101 came after the cluster checkpoint, so it has no label: missing coverage stays visible.
   const labels = (cluster!.native_context as { labels: { ref: string }[] }).labels.map(label => label.ref)
-  expect(labels).not.toContain(`${result.hits[0]!.belief_id}@1`)
+  expect(labels).not.toContain(beliefKey(result.hits[0]!))
 })
 
 test("required 100 with core at 99: one bounded wait, then a read at 99 that says what it lacks", async () => {
@@ -203,7 +203,7 @@ test("search and neighbors report the snapshot read after a concurrent sync", as
 })
 
 test(
-  "while clusters lag a correction, labels and expansion stay with the exact revision, and a failed refresh blocks no search",
+  "while clusters lag a correction, labels and expansion stay with the Beliefs they know, and a failed refresh blocks no search",
   async () => {
     arranged = await arrangeMemory()
     const { core, memory, store } = arranged
@@ -213,11 +213,11 @@ test(
       draft({ subject: "Exports", claim: "Exports run nightly", basis }),
       draft({ subject: "Reports", claim: "Reports run weekly", basis }),
     ])
-    const [exports, reports] = [changes[0]!.after, changes[1]!.after]
+    const [exports, reports] = [changes[0]!.belief, changes[1]!.belief]
     const inferred = (claim: string) =>
       draft({ kind: "inferred", subject: "Exports", claim, basis: { source_refs: [], premise_refs: [exports], reason: "Follows from the export" } })
     const created = await commit(core, "infer", ActorKind.Dream, [{ type: MutationType.Create, draft: inferred("Exports finish before reports") }])
-    const old = created.changes[0]!.after
+    const old = created.changes[0]!.belief
     await memory.sync.catchUp()
     expect(await memory.clusters.refresh()).toMatchObject({ checkpoint: 2, status: ProjectionStatus.Ready })
     const siblings = [exports, reports]
@@ -226,12 +226,13 @@ test(
       { type: MutationType.Create, draft: inferred("Exports run hourly before reports") },
       { type: MutationType.Retire, target: old, reason: "They run hourly", replacement: { mutationIndex: 0 } },
     ])
-    const next = corrected.changes[0]!.after
+    const next = corrected.changes[0]!.belief
     await memory.sync.catchUp()
-    // Only the exact head in the hybrid snapshot may seed a neighbor lookup.
-    const stale = await memory.read.invoke("memory.neighbors", { ref: old }, OUTSIDE)
-    expect(stale).toMatchObject({ checkpoint: 3, hits: [] })
-    expect(stale.limitations).toContain(`${beliefKey(old)} was not an indexed head at commit 3.`)
+    // A retired Belief keeps its references, and one that the index does not hold has none.
+    expect(await memory.read.invoke("memory.neighbors", { ref: old }, OUTSIDE)).toMatchObject({ checkpoint: 3, hits: [exports] })
+    const unknown = await memory.read.invoke("memory.neighbors", { ref: { belief_id: "B-nowhere" } }, OUTSIDE)
+    expect(unknown).toMatchObject({ checkpoint: 3, hits: [] })
+    expect(unknown.limitations).toContain("B-nowhere was not indexed at commit 3.")
     expect(await memory.read.invoke("memory.neighbors", { ref: next }, OUTSIDE)).toMatchObject({ checkpoint: 3, hits: [exports] })
     // The clusters stay at commit 2 and know only the old Belief.
     const lagging = await memory.read.search({ text: "Exports run hourly before reports" }, OUTSIDE)

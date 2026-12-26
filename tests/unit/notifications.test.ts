@@ -52,7 +52,7 @@ describe("who is told", () => {
 
   test("the author of a conclusion of what came of it", () => {
     const ref = { belief_id: "b-1" }
-    const admitted: AdmissionResult = { status: "admitted", commit: { operation_id: "o", watermark: 1, actor: { kind: "provider", id: "human" }, causes: [], changes: [{ before: null, after: ref }] }, sources: [{ source_id: "s" }] }
+    const admitted: AdmissionResult = { status: "admitted", commit: { operation_id: "o", watermark: 1, actor: { kind: "provider", id: "human" }, causes: [], changes: [{ type: "create", belief: ref }] }, sources: [{ source_id: "s" }] }
     expect(tell(settled(admitted), { background: { belief: { ref, subject: "Uploads" } } })).toEqual([["ben", "conclusion_admitted", "belief", "Uploads", "50 MB it is."]])
     expect(tell(settled({ status: "failed", failure }), { background: { failure: "Too slow" } })).toEqual([["ben", "conclusion_failed", "ticket", ticket.question, "Too slow"]])
   })

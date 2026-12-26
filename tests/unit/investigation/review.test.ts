@@ -43,7 +43,7 @@ beforeEach(async () => {
   ;[rule] = (await admitLines(harness.core, "handbook", [{ claim: RULE, kind: "asserted" }])) as [BeliefRef]
   ;[job] = (await admitLines(harness.core, "export-job", [{ claim: JOB }])) as [BeliefRef]
   input = await propose()
-  conclusion = input.commit!.changes[0]!.after
+  conclusion = input.commit!.changes[0]!.belief
 })
 
 // A question of the Investigator about its own inference, which rests on the job, the rule and the line behind the rule.
@@ -69,7 +69,6 @@ const retire = async (target: BeliefRef, reason: string) => {
   const dream = as(ActorKind.Dream)
   const result = await harness.core.commit({ operation_id: `retire-${beliefKey(target)}`, ...dream, causes: [], mutations: [{ type: MutationType.Retire, target, reason }] }, dream)
   if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-  return result.commit.changes[0]!.after
 }
 const outcomeOf = (run: { calls: { operation: string; input: any; output: any }[] }) => run.calls.find(({ operation }) => operation === REVIEW)!
 const named = (run: { events: { name: string }[] }, name: string) => run.events.filter(event => event.name === name)
@@ -87,7 +86,7 @@ describe("an approval", () => {
       expect(runId).toBe(run.context.runId)
       return run.events[sequence]!
     })
-    const opened = reads.flatMap(({ data }: any) => (data.output.value?.belief ? [beliefKey({ belief_id: data.output.value.belief.id })] : []))
+    const opened = reads.flatMap(({ data }: any) => (data.output.value?.claim ? [data.output.value.id] : []))
     expect(opened).toEqual(expect.arrayContaining([job, rule, conclusion].map(beliefKey)))
     expect(reads.filter(isAnsweredSearch).length).toBeGreaterThan(0)
     // The recorder accepted it, and the contract can make a Ticket of it.
@@ -247,9 +246,9 @@ describe("a question that an open Ticket may already ask", () => {
 describe("without a call of the model", () => {
   test.each(["premise", "target"])("a retired %s suppresses the question for good", async which => {
     const target = which === "premise" ? rule : conclusion
-    const retired = await retire(target, "The handbook changed")
+    await retire(target, "The handbook changed")
     const run = await harness.review(input, [])
-    expect(run.result.disposition).toMatchObject({ decision: "suppress", basis: { premise_refs: [target, retired], reason: expect.stringContaining("was retired: The handbook changed") } })
+    expect(run.result.disposition).toMatchObject({ decision: "suppress", basis: { premise_refs: [target], reason: expect.stringContaining("was retired: The handbook changed") } })
     expect(outcomeOf(run)).toMatchObject({ input: { termination: "decided_by_rule" }, output: { verdict: null } })
   })
 
@@ -356,7 +355,7 @@ test("a premise beneath an older conclusion is opened with its retirement", asyn
   const [older] = (await admitLines(harness.core, "older", [{ claim: "Archive space is short", kind: "asserted" }])) as [BeliefRef]
   const inferred = draft({ kind: "inferred", subject: "Archive", claim: "Archive needs shorter periods", basis: { source_refs: [], premise_refs: [older], reason: "Little space" } })
   const made = await harness.core.commit({ operation_id: "earlier", ...investigator, causes: [], mutations: [{ type: "create", draft: inferred }] }, investigator)
-  const { after } = (made as Extract<typeof made, { status: "committed" }>).commit.changes[0]!
+  const { belief: conclusion } = (made as Extract<typeof made, { status: "committed" }>).commit.changes[0]!
   const { record } = await harness.investigate([job], [
     plan({ seed: "S1", queries: ["Archive needs shorter periods"] }),
     answering(messages => [seedAnswer("S1", { comparison: "different", questions: [{ about: "S1", ...ask(), evidence: [keyOf(messages, "Archive needs")] }] })]),
@@ -364,7 +363,7 @@ test("a premise beneath an older conclusion is opened with its retirement", asyn
   await retire(older, "The archive was extended")
   const run = await harness.review(await harness.candidateOf(record), [plan(), says("unsupported", messages => [keyOf(messages, "Archive needs"), keyOf(messages, "Archive space")])])
   expect(recordsIn(run.requests[1]!.messages)).toContainEqual(expect.objectContaining({ state: "retired", retired_because: "The archive was extended" }))
-  expect(run.result.disposition).toMatchObject({ decision: "suppress", basis: { premise_refs: [after, older] } })
+  expect(run.result.disposition).toMatchObject({ decision: "suppress", basis: { premise_refs: [conclusion, older] } })
 })
 
 test("a review records one disposition and nothing that could be reviewed in turn", async () => {

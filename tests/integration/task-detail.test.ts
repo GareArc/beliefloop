@@ -90,6 +90,11 @@ async function admit({ app }: Started, name = "rule"): Promise<BeliefRef> {
   return changes[0]!.belief
 }
 const row = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({ taskId, role: ActorKind.Investigator, seeds: [], minWatermark: 1, causes: [], state: "pending", attempts: 1, claimableAt: at(0), ...fields })
+// A completed investigation as the schedule leaves it: the task and its started Seeds.
+async function completed({ app: { database: { db } } }: Started, taskId: string, refs: BeliefRef[]) {
+  await db.insert(seeds).values(refs.map(ref => ({ beliefId: ref.belief_id, role: ActorKind.Investigator, origin: "evidence" as const, startedAt: at(0), taskId })))
+  await db.insert(dispatches).values(row(taskId, { seeds: refs, state: "completed" }))
+}
 const recoveryIn = ({ recovery }: RuntimeTaskDetail) => recovery.map(({ code }) => code)
 
 test("a task that a pause interrupts keeps its state over a restart and a corrected key, costs nothing meanwhile and is done once after the release", async () => {
@@ -227,7 +232,7 @@ describe("an investigation", () => {
     const question = (text: string, target: BeliefRef) => ({ type: "review" as const, classification: "open_question" as const, intent: { target: { ref: target }, question: text, reason: "Nobody says so", delivery: "board" as const }, basis: { source_refs: [], premise_refs: [target], reason: "The rule leaves it open" } })
     const write = (reads: (...refs: BeliefRef[]) => any[]): Judgment => ({ results: [{ seed, status: "covered", outputs: [{ ...question("Is CSV still wanted?", seed), reads: reads(seed, rule) }, { ...question("The secret question", rule), reads: reads(seed, rule) }] }] })
     await judge("investigate-1-1", [seed, rule], write)
-    await app.database.db.insert(dispatches).values(row("investigate-1-1", { seeds: [seed], state: "completed" }))
+    await completed(started, "investigate-1-1", [seed])
     const unpublished = await detail("investigate-1-1")
     expect(unpublished.links.map(({ ref }) => ref.kind)).toEqual(["belief", "judgment"])
 
@@ -278,7 +283,7 @@ test("every task of the list opens with the same record, and its attempts are th
   await app.sources.backfill(HARBOR)
   await app.sources.addDocument({ ...documentOf("rules.md"), guidance: true })
   await app.sources.drain()
-  await app.database.db.insert(dispatches).values(row("investigate-1-1", { seeds: [finding.beliefs.change], state: "completed" }))
+  await completed(started, "investigate-1-1", [finding.beliefs.change])
   const tasks = await list("?limit=100")
   expect(new Set(tasks.map(({ kind }) => kind))).toEqual(new Set(["document", "pull_request", "conclusion", "investigation", "maintenance"]))
   for (const task of tasks) {

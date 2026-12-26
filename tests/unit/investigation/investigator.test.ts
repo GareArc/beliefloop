@@ -53,7 +53,7 @@ const outcomeOf = (run: { calls: { operation: string; input: any; output: any }[
 const promptOf = ({ messages }: { messages: ModelMessage[] }) => messages[0]!.content as string
 
 describe("outputs", () => {
-  test("a silent inference and its question are bound to the exact revisions and reads that carry them", async () => {
+  test("a silent inference and its question are bound to the exact Beliefs and reads that carry them", async () => {
     const run = await harness.investigate([job], [
       plan({ seed: "S1", queries: ["retention rule for export files"] }),
       answering(messages => [
@@ -63,11 +63,11 @@ describe("outputs", () => {
     const [result] = run.results
     expect(result).toMatchObject({ seed: job, status: "covered" })
     expect(result!.outputs).toMatchObject([
-      { type: "inferred", draft: { kind: "inferred", state: "active", basis: { source_refs: [], premise_refs: [job, rule] } } },
+      { type: "inferred", draft: { kind: "inferred", basis: { source_refs: [], premise_refs: [job, rule] } } },
       { type: "review", intent: { target: { outputIndex: 0 }, delivery: "board" }, reads: [] },
     ])
     const reads = result!.outputs[0]!.reads.map(({ sequence }) => run.events[sequence]!.data as any)
-    expect(refs(reads.map(({ output }) => ({ belief_id: output.value.belief.id })))).toEqual(refs([job, rule]))
+    expect(reads.map(({ output }) => output.value.id)).toEqual(refs([job, rule]))
   })
 
   test("a question about an inference also cites the record that it is set against, and the inference does not", async () => {
@@ -175,9 +175,9 @@ describe("outputs", () => {
       ]),
     ])
     const { outputs } = run.results[0]!
-    expect(outputs.map(output => (output.type === "inferred" ? [output.draft.state, refs(output.draft.basis.premise_refs)] : output.intent.target))).toEqual([
-      ["active", refs([job, rule])],
-      ["active", refs([job, exception])],
+    expect(outputs.map(output => (output.type === "inferred" ? refs(output.draft.basis.premise_refs) : output.intent.target))).toEqual([
+      refs([job, rule]),
+      refs([job, exception]),
       { outputIndex: 1 },
     ])
   })
@@ -280,7 +280,7 @@ describe("outputs", () => {
       expectUnassessed(await agreeing([OBSERVED, RULE], ruleOf), job, rule)
     })
 
-    // An index that lags still names the revision from before the retirement, which reads as Active.
+    // An index that lags still names the rule as active. What counts is the canonical record.
     test("is not aligned with a rule that was retired in the meantime", async () => {
       await admitLines(harness.core, "cleanup-job", [{ claim: COMPLIES }])
       const { watermark } = await harness.core.snapshot()
@@ -386,29 +386,29 @@ describe("evidence", () => {
     expect(step.input).toMatchObject({ seeds: ["S2"], ignoredSeeds: ["S7"], tool: "search" })
   })
 
-  test("the active revision of a retired Belief stays readable, and its retirement can be opened by its key", async () => {
+  test("a retired Belief stays readable, and what replaced it can be opened by its key", async () => {
     const basis = { source_refs: [], premise_refs: [rule], reason: "Follows from the rule" }
-    const create = { operation_id: "op-old", ...as(ActorKind.Investigator), causes: [], mutations: [{ type: MutationType.Create, draft: draft({ kind: "inferred", claim: "Old view of export files", basis }) }] }
-    const created = await harness.core.commit(create, as(ActorKind.Investigator))
+    const conclude = (claim: string) => ({ type: MutationType.Create, draft: draft({ kind: "inferred", claim, basis }) })
+    const created = await harness.core.commit({ operation_id: "op-old", ...as(ActorKind.Investigator), causes: [], mutations: [conclude("Old view of export files")] }, as(ActorKind.Investigator))
     if (created.status !== MutationStatus.Committed) throw new Error(created.status)
-    const old = created.commit.changes[0]!.after
-    await harness.core.commit(
-      { operation_id: "op-new", ...as(ActorKind.Dream), causes: [], mutations: [{ type: MutationType.Retire, target: old, reason: "The rule changed" }] },
+    const old = created.commit.changes[0]!.belief
+    const replaced = await harness.core.commit(
+      { operation_id: "op-new", ...as(ActorKind.Dream), causes: [], mutations: [conclude("Fresh view of exports"), { type: MutationType.Retire, target: old, reason: "The rule changed", replacement: { mutationIndex: 0 } }] },
       as(ActorKind.Dream),
     )
-    const newer = { ...old, revision: 2 }
+    if (replaced.status !== MutationStatus.Committed) throw new Error(replaced.status)
+    const replacement = replaced.commit.changes[0]!.belief
     const run = await harness.investigate([old], [
       plan(),
-      calling(["get", { seeds: ["S1"], input: { keys: ["B4"] } }]),
       answering(messages => {
         const seed = recordsIn(messages).find(({ key }) => key === "S1")!
-        expect(seed).toMatchObject({ claim: "Old view of export files", state: "active", newer_revision: "B4" })
-        const retired = recordsIn(messages).find(({ state }) => state === "retired")!
-        expect(retired).toMatchObject({ claim: "Old view of export files", retired_because: "The rule changed" })
-        return [seedAnswer("S1", { comparison: "explained", evidence: [retired.key] })]
+        expect(seed).toMatchObject({ claim: "Old view of export files", state: "retired", retired_because: "The rule changed" })
+        const next = recordsIn(messages).find(({ key }) => key === seed.replaced_by)!
+        expect(next).toMatchObject({ claim: "Fresh view of exports", state: "active" })
+        return [seedAnswer("S1", { comparison: "explained", evidence: [next.key] })]
       }),
     ])
-    expect(run.results[0]).toMatchObject({ basis: { premise_refs: [newer] } })
+    expect(run.results[0]).toMatchObject({ basis: { premise_refs: [replacement] } })
   })
 })
 
@@ -539,8 +539,8 @@ describe("coverage and repair", () => {
   })
 
   test("a Seed that does not exist is unresolved and costs the others nothing", async () => {
-    const run = await harness.investigate([job, { ...job, revision: 7 }], [plan(), answers(seedAnswer("S1"))])
-    expect(run.results).toMatchObject([{ status: "covered" }, { status: "unresolved", reason: "This exact revision does not exist." }])
+    const run = await harness.investigate([job, { belief_id: "B-nowhere" }], [plan(), answers(seedAnswer("S1"))])
+    expect(run.results).toMatchObject([{ status: "covered" }, { status: "unresolved", reason: "This Belief does not exist." }])
   })
 })
 
@@ -646,7 +646,7 @@ describe("bounds", () => {
 })
 
 describe("capabilities", () => {
-  const REF = { type: "object", properties: { belief_id: { type: "string" }, revision: { type: "integer" } }, required: ["belief_id", "revision"] }
+  const REF = { type: "object", properties: { belief_id: { type: "string" } }, required: ["belief_id"] }
   const answered = (hits: BeliefRef[], extra: object = {}) => ({ projection: "other.index", checkpoint: 4, status: ProjectionStatus.Ready, coverage: "Everything", limitations: [], hits, ...extra })
   const capability = (overrides: Partial<Capability> = {}): Capability => ({
     name: "other.related",
@@ -667,7 +667,7 @@ describe("capabilities", () => {
     const substitute = capability({
       invoke: async (_, input) => {
         inputs.push(input)
-        return answered([exception], { native_context: { path: `${exception.belief_id}@1 is two steps away`, weight: 0.5 } })
+        return answered([exception], { native_context: { path: `${exception.belief_id} is two steps away`, weight: 0.5 } })
       },
     })
     const run = await harness.investigate(

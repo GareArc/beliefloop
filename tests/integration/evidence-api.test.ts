@@ -2,7 +2,7 @@
 // and dispositions, and the one model answer that reads the conclusion.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, type Belief, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "../../contracts"
+import { ActorKind, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "../../contracts"
 import { API_OPERATIONS, type ApiOperations, ImplementationStatus, type OperationResult } from "../../contracts/http"
 import { CONCLUSIONS } from "../../evals/development/scenario"
 import { type Application, compose } from "../../src/composition"
@@ -13,7 +13,6 @@ import { FakeGitHub } from "../github"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { historian } from "./evidence-support"
 import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
-import { createLegacyDatabases } from "./legacy"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 import { SIMULATED_IDENTITY } from "../identity"
@@ -74,7 +73,7 @@ beforeAll(async () => {
     const source_id = `S-${name}`
     const basis = { source_refs: [{ source_id, locator }], premise_refs: [], reason: "The line says so" }
     const { changes } = await history.commit(ActorKind.Provider, operation, [{ type: "create", draft: draft({ ...content, basis }) }], [prepared(source_id, text)])
-    refs[name] = changes[0]!.after
+    refs[name] = changes[0]!.belief
   }
   await admit("admit-rule", "rule", RULE_TEXT, { subject: "Web editor", aspect: "Attachment limit", claim: "Attachments of the web editor are limited to 20 MB", kind: "asserted" }, "L3")
   await admit("admit-change", "change", "-max: 20\n+max: 50\n", { subject: "Web editor", aspect: "Attachment limit", claim: "A change sets the limit of the web editor to 50 MB" }, "L2")
@@ -105,7 +104,7 @@ beforeAll(async () => {
     }),
     { causes: ["admit-change"] },
   )
-  refs.gap = commit!.changes[0]!.after
+  refs.gap = commit!.changes[0]!.belief
   await history.review("investigate-1", { resultIndex: 0, outputIndex: 0 }, [rule, change], "suppress", `${PRIVATE} explains it`)
   ticket = (await history.review("investigate-1", { resultIndex: 0, outputIndex: 2 }, [rule, change, refs.gap], "approve", "Both records are current"))!
 
@@ -121,7 +120,7 @@ beforeAll(async () => {
   const [processed] = await app.interaction.processResolutions()
   const { admission } = processed!
   if (admission?.status !== "admitted") throw new Error(JSON.stringify(admission))
-  ;[refs.web, refs.mobile] = admission.commit.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
+  ;[refs.web, refs.mobile] = admission.commit.changes.map(({ belief }) => belief) as [BeliefRef, BeliefRef]
 
   // The answer is used three times: by an aligned Seed, by a question that is suppressed, and by one that only waits.
   await admit("admit-later", "later", "mobile max: 20\n", { subject: "Mobile app", aspect: "Attachment limit", claim: "The mobile app sends attachments of up to 20 MB" }, "L1")
@@ -163,42 +162,40 @@ describe("Beliefs", () => {
     expect(active).toMatchObject({ total: 6, limit: 2, offset: 0, counts })
     expect(claims(active.items)).toEqual(["The mobile app sends attachments of up to 20 MB", TWO_DEFAULTS[1]!.claim])
     const archive = await get(app, "listBeliefs", "/api/beliefs?state=retired")
-    expect(archive).toMatchObject({ total: 1, counts, items: [{ ref: { ...refs.rule, revision: 2 }, state: "retired", origins: ["example/S-rule"] }] })
+    expect(archive).toMatchObject({ total: 1, counts, items: [{ ref: refs.rule, state: "retired", retiredAt: expect.any(String), origins: ["example/S-rule"] }] })
     expect((await get(app, "listBeliefs", "/api/beliefs?kind=inferred&text=UPLOAD+departs")).items).toMatchObject([{ ref: refs.gap, origins: [] }])
     expect((await get(app, "listBeliefs", "/api/beliefs?sourceId=S-change")).items).toMatchObject([{ ref: refs.change }])
   })
 
-  test("shows an exact revision, its retirement, its evidence and what rests on it", async () => {
-    const old = await get(app, "getBelief", `/api/beliefs/${keyOf("rule")}`)
-    expect(old).toMatchObject({
-      belief: { revision: 1, state: "active" },
-      isCurrent: false,
-      head: { ...refs.rule, revision: 2 },
-      revisions: [
-        { belief: { revision: 1 }, origin: { operationId: "admit-rule", actor: { kind: "provider" }, ticketId: null } },
-        { belief: { revision: 2, retirement_reason: "The team decided anew" }, origin: { operationId: "dream-retire", actor: { kind: "dream" } } },
-      ],
+  test("shows its creation and its retirement apart, its evidence and what rests on it", async () => {
+    const rule = await get(app, "getBelief", `/api/beliefs/${keyOf("rule")}`)
+    const { retirement } = rule.belief
+    expect(rule).toMatchObject({
+      belief: { id: refs.rule.belief_id, state: "retired", claim: "Attachments of the web editor are limited to 20 MB", retirement: { reason: "The team decided anew", replaced_by: refs.web } },
+      created: { operationId: "admit-rule", actor: { kind: "provider" }, at: rule.belief.created_at, ticketId: null },
+      retired: { operationId: "dream-retire", actor: { kind: "dream" }, at: retirement!.at, ticketId: null },
       replacedBy: { ref: refs.web },
       replaces: [],
       sources: [{ ref: { source_id: "S-rule", locator: "L3" }, source: { id: "S-rule" } }],
       findings: [{ id: ticket.id }],
     })
+    expect(retirement!.at > rule.belief.created_at).toBe(true)
     // Only what cites it directly.
-    expect(old.citedBy.map(({ ref }) => ref)).toEqual([refs.gap])
+    expect(rule.citedBy.map(({ ref }) => ref)).toEqual([refs.gap])
     const answer = await get(app, "getBelief", `/api/beliefs/${keyOf("web")}`)
-    expect(answer.revisions[0]!.origin).toMatchObject({ operationId: `human-resolution-${ticket.id}`, ticketId: ticket.id })
-    expect(answer.replaces.map(({ ref }) => ref.belief_id)).toEqual([refs.rule.belief_id])
+    expect(answer).toMatchObject({ created: { operationId: `human-resolution-${ticket.id}`, ticketId: ticket.id }, retired: null, replacedBy: null })
+    expect(answer.replaces.map(({ ref }) => ref)).toEqual([refs.rule])
     const gap = await get(app, "getBelief", `/api/beliefs/${keyOf("gap")}`)
-    // The words of the cited revision, with the present state of the Belief.
+    // A retired premise is still cited, with its present state.
     expect(gap.premises).toMatchObject([
-      { ref: refs.change, belief: { state: "active" } },
-      { ref: refs.rule, belief: { ref: { ...refs.rule, revision: 2 }, state: "retired", claim: "Attachments of the web editor are limited to 20 MB" } },
+      { ref: refs.change, belief: { state: "active", retiredAt: null } },
+      { ref: refs.rule, belief: { ref: refs.rule, state: "retired", retiredAt: retirement!.at, claim: "Attachments of the web editor are limited to 20 MB" } },
     ])
     expect(gap.sources).toEqual([])
   })
 
-  test("answers an unknown revision, source or line with not found", async () => {
-    for (const path of ["/api/beliefs/none@1", `/api/beliefs/${refs.rule.belief_id}@3`, "/api/sources/none", "/api/sources/S-rule/fragment?locator=L9", "/api/judgments/none", "/api/judgments/admit-rule", "/api/tickets/none/trace"]) {
+  test("answers an unknown Belief, source or line with not found", async () => {
+    for (const path of ["/api/beliefs/none", `/api/beliefs/${refs.rule.belief_id}@1`, "/api/sources/none", "/api/sources/S-rule/fragment?locator=L9", "/api/judgments/none", "/api/judgments/admit-rule", "/api/tickets/none/trace"]) {
       expect([path, (await answered(app, path)).status]).toEqual([path, 404])
     }
   })
@@ -207,7 +204,7 @@ describe("Beliefs", () => {
 describe("sources", () => {
   test("name their direct citations and never an inference that rests on them", async () => {
     const source = await get(app, "getSource", "/api/sources/S-rule")
-    expect(source).toMatchObject({ lineCount: 4, citedBy: [{ ref: { source_id: "S-rule", locator: "L3" }, belief: { ref: { ...refs.rule, revision: 2 } } }], findings: [] })
+    expect(source).toMatchObject({ lineCount: 4, citedBy: [{ ref: { source_id: "S-rule", locator: "L3" }, belief: { ref: refs.rule } }], findings: [] })
   })
 
   test("return the captured lines byte for byte", async () => {
@@ -316,19 +313,100 @@ test("the graph of a Ticket holds the records of its trace once each, down to th
   expect(links).toEqual(expect.arrayContaining(["ticket asked_by judgment:investigate-1", "ticket asks_about gap", "ticket adopts change", "ticket adopts rule", "gap rests_on change", "gap rests_on rule", "rule cites source:S-rule", "web answered_in ticket", "mobile answered_in ticket", "judgment:investigate-5 adopts mobile"]))
   expect(graph).toMatchObject({ gaps: [], unlisted: 0, isComplete: true, notShown: ["private_reviews"] })
   expect(review).toEqual(trace.review)
-  // The rule was retired after the question. Its cited words stay, and the mark says that it no longer holds.
-  expect(graph.nodes.find(({ id }) => short(id) === "rule")).toMatchObject({ ref: refs.rule, belief: { ref: { ...refs.rule, revision: 2 }, state: "retired" } })
+  // The rule was retired after the question. It stays evidence, and its state says that it no longer holds.
+  expect(graph.nodes.find(({ id }) => short(id) === "rule")).toMatchObject({ ref: refs.rule, belief: { ref: refs.rule, state: "retired" } })
   expect(graph.edges.find(({ from, type }) => short(from) === "rule" && type === "cites")!.citations).toEqual([{ source_id: "S-rule", locator: "L3" }])
   expect((await answered(app, "/api/tickets/none/graph")).status).toBe(404)
 })
 
+describe("a Belief that was retired after the investigation", () => {
+  // The time at which a run opened a Belief, from the stored events alone.
+  async function readAt(run: { id: string } | { task: string }, ref: BeliefRef): Promise<string> {
+    const { db } = app.database
+    const ofRun = "id" in run ? sql`e.run_id = ${run.id}` : sql`r.task_id = ${run.task}`
+    const found = await db.execute<{ timestamp: string | Date }>(sql`
+      select e.timestamp from trace_events e join trace_runs r on r.run_id = e.run_id
+      where ${ofRun} and e.name = 'call.ended' and e.data #>> '{output,value,id}' = ${ref.belief_id} order by e.timestamp desc limit 1`)
+    return new Date(found[0]!.timestamp).toISOString()
+  }
+
+  test("was active when the judgment read it, and its retirement stands apart with its own later time", async () => {
+    const detail = await get(app, "getJudgment", "/api/judgments/investigate-1")
+    const { retiredAt } = (await get(app, "listBeliefs", "/api/beliefs?state=retired")).items[0]!
+    const at = await readAt({ id: detail.recordedBy! }, refs.rule)
+    expect(at < retiredAt!).toBe(true)
+    const observed = { state: "active", at }
+    const deciding = detail.runs.find(({ runId }) => runId === detail.recordedBy)!
+    const use = deciding.evidence.find(({ record }) => "belief" in record && beliefKey(record.belief) === keyOf("rule"))!
+    expect(use.observed).toEqual(observed as never)
+    expect(detail.beliefs.find(({ ref }) => beliefKey(ref) === keyOf("rule"))).toMatchObject({ observed, belief: { state: "retired", retiredAt } })
+    expect(detail.beliefs.find(({ ref }) => beliefKey(ref) === keyOf("change"))).toMatchObject({ observed: { state: "active", at: await readAt({ id: detail.recordedBy! }, refs.change) }, belief: { state: "active", retiredAt: null } })
+    // The decision itself is what it was.
+    expect(detail.results[0]!.outputs).toMatchObject([{ premises: [refs.change, refs.rule] }, { premises: [refs.change, refs.rule] }])
+  })
+
+  test("was active when the final review read it, and the Ticket still leads to the exact lines", async () => {
+    const trace = await get(app, "getTicketTrace", `/api/tickets/${ticket.id}/trace`)
+    const node = trace.nodes.find(({ ref }) => beliefKey(ref) === keyOf("rule"))!
+    const { retirement } = (await get(app, "getBelief", `/api/beliefs/${keyOf("rule")}`)).belief
+    // The review opened it once more after the investigation, and nothing opened it later on the way to this Ticket.
+    const at = await readAt({ id: ticket.approval.runId }, refs.rule)
+    expect(at > (await readAt({ task: "investigate-1" }, refs.rule))).toBe(true)
+    expect(node).toMatchObject({ observed: { state: "active", at }, belief: { state: "retired", retiredAt: retirement!.at }, sources: [{ source_id: "S-rule", locator: "L3" }] })
+    expect(at < retirement!.at).toBe(true)
+    expect(trace.nodes.map(({ observed }) => observed?.state)).toEqual(["active", "active", "active"])
+    // The proposal, its review and the way down to the captured words are the ones from before.
+    expect(trace).toMatchObject({ proposal: { operationId: "investigate-1" }, review: { runId: ticket.approval.runId }, missing: [] })
+    const [cited] = node.sources
+    const { lines } = await get(app, "getSourceFragment", `/api/sources/${cited!.source_id}/fragment?locator=${cited!.locator}`)
+    expect(lines.filter(({ isCited }) => isCited)).toEqual([{ number: 3, text: "Attachments of the web editor are limited to 20 MB.", isCited: true }])
+  })
+
+  test("is one Belief under one ID wherever it is named, and nothing that cites it lost it", async () => {
+    const key = `belief:${keyOf("rule")}`
+    const only = (refs: BeliefRef[]) => refs.filter(ref => beliefKey(ref) === keyOf("rule")).length
+    const [detail, trace, graph, impact, judgment, source, provenance, found, related, ofTicket, ofJudgment, ofSource] = await Promise.all([
+      get(app, "getBelief", `/api/beliefs/${keyOf("gap")}`),
+      get(app, "getTicketTrace", `/api/tickets/${ticket.id}/trace`),
+      get(app, "getBeliefGraph", `/api/beliefs/${keyOf("rule")}/graph?depth=10`),
+      get(app, "getBeliefImpact", `/api/beliefs/${keyOf("rule")}/impact`),
+      get(app, "getJudgment", "/api/judgments/investigate-1"),
+      get(app, "getSource", "/api/sources/S-rule"),
+      get(app, "getProvenance", "/api/provenance?sourceId=S-rule"),
+      get(app, "discover", `/api/discovery?q=${keyOf("rule")}&kinds=belief`),
+      get(app, "listRelated", `/api/discovery/related/${key}`),
+      get(app, "listRelated", `/api/discovery/related/ticket:${ticket.id}`),
+      get(app, "listRelated", "/api/discovery/related/judgment:investigate-1"),
+      get(app, "listRelated", "/api/discovery/related/source:S-rule"),
+    ])
+    expect({
+      premise: only(detail.premises.map(({ ref }) => ref)),
+      trace: only(trace.nodes.map(({ ref }) => ref)),
+      graph: graph.graph.nodes.filter(({ id }) => id === key).length,
+      judgment: only(judgment.beliefs.map(({ ref }) => ref)),
+      source: only(source.citedBy.map(({ belief }) => belief.ref)),
+      provenance: only(provenance.direct.beliefs.map(({ ref }) => ref)),
+      search: found.items.filter(({ entity }) => entity.key === key).length,
+    }).toEqual({ premise: 1, trace: 1, graph: 1, judgment: 1, source: 1, provenance: 1, search: 1 })
+    const keysIn = ({ groups }: typeof related, relation: string) => groups.find(group => group.relation === relation)?.entities.map(({ key }) => key) ?? []
+    for (const [name, answer] of Object.entries({ ofTicket, ofJudgment })) expect([name, keysIn(answer, "cites").filter(cited => cited === key)]).toEqual([name, [key]])
+    expect(keysIn(ofSource, "cited_by")).toEqual([key])
+
+    // From the retired Belief on, each of them finds the same dependents.
+    const dependents = [`belief:${keyOf("gap")}`, `ticket:${ticket.id}`].toSorted()
+    expect(keysIn(related, "cited_by").toSorted()).toEqual(dependents)
+    expect(graph.graph.edges.filter(({ to }) => to === key).map(({ from }) => from).filter((from, index, all) => all.indexOf(from) === index).toSorted()).toEqual(dependents)
+    expect([...impact.beliefs.map(({ belief }) => `belief:${beliefKey(belief.ref)}`), ...impact.tickets.map(({ finding }) => `ticket:${finding.id}`)].toSorted()).toEqual(dependents)
+  })
+})
+
 test("the replacements of a Belief are found from both ends, and one that was never retired has none", async () => {
   const [rule, web, change] = await Promise.all((["rule", "web", "change"] as const).map(name => get(app, "getBeliefReplacements", `/api/beliefs/${keyOf(name)}/replacements`)))
-  const steps = [{ retired: { ref: { ...refs.rule, revision: 2 }, state: "retired" }, replacedBy: { ref: refs.web }, reason: "The team decided anew", origin: { operationId: "dream-retire", actor: { kind: "dream" } } }]
+  const steps = [{ retired: { ref: refs.rule, state: "retired" }, replacedBy: { ref: refs.web }, reason: "The team decided anew", origin: { operationId: "dream-retire", actor: { kind: "dream" } } }]
   expect(rule).toMatchObject({ ref: refs.rule, current: { ref: refs.web }, steps, missing: [] })
   expect(web!.steps).toEqual(rule!.steps)
   expect(change).toMatchObject({ current: { ref: refs.change }, steps: [], missing: [] })
-  for (const path of ["/api/beliefs/none@1/replacements", `/api/beliefs/${refs.rule.belief_id}@3/replacements`]) expect((await answered(app, path)).status).toBe(404)
+  for (const path of ["/api/beliefs/none/replacements", `/api/beliefs/${refs.rule.belief_id}@1/replacements`]) expect((await answered(app, path)).status).toBe(404)
 })
 
 test("activity shows recorded events only, with stable IDs, counts and pages", async () => {
@@ -337,7 +415,11 @@ test("activity shows recorded events only, with stable IDs, counts and pages", a
   expect(all.total).toBe(11)
   expect(all.items.map(({ at }) => at)).toEqual(all.items.map(({ at }) => at).toSorted().reverse())
   const of = (id: string) => all.items.find(item => item.id === id)
-  expect(of("maintenance:dream-retire")).toMatchObject({ outcome: "retired", beliefs: [{ ...refs.rule, revision: 2 }], actor: { kind: "dream" } })
+  expect(of("maintenance:dream-retire")).toMatchObject({ outcome: "retired", beliefs: [refs.rule], actor: { kind: "dream" } })
+  // The time of the retirement and not of the creation, which stays where it was.
+  const { belief } = await get(app, "getBelief", `/api/beliefs/${keyOf("rule")}`)
+  expect(of("maintenance:dream-retire")!.at).toBe(belief.retirement!.at)
+  expect(belief.created_at < belief.retirement!.at).toBe(true)
   expect(of("maintenance:dream-check")).toMatchObject({ outcome: "checked", headline: TWO_DEFAULTS[0]!.claim, intake: { document: "upload-rules.md", version: 2 } })
   expect(of(`feedback:${ticket.id}`)).toMatchObject({ headline: CONCLUSIONS.scoped.text, outcome: "admitted", beliefs: [refs.web, refs.mobile] })
   expect(of(`publication:${ticket.id}`)).toMatchObject({ judgmentId: "investigate-1", ticketIds: [ticket.id] })
@@ -367,7 +449,7 @@ async function everyPath(current: Application): Promise<string[]> {
   const { db } = current.database
   const ids = async (query: ReturnType<typeof sql>) => (await db.execute<{ id: string }>(query)).map(({ id }) => encodeURIComponent(id))
   const [beliefs, sources, operations, tickets] = await Promise.all([
-    ids(sql`select belief_id || '@' || revision as id from belief_revisions`),
+    ids(sql`select id from beliefs`),
     ids(sql`select id from sources`),
     ids(sql`select decides_operation as id from trace_events where decides_operation is not null`),
     ids(sql`select id from tickets`),
@@ -375,7 +457,7 @@ async function everyPath(current: Application): Promise<string[]> {
   const text = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/search?q=${word}&limit=20`, `/api/beliefs?text=${word}`, `/api/findings?text=${word}`, `/api/findings/counts?text=${word}`])
   const typed = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/discovery?q=${word}`, `/api/discovery/suggestions?q=${word}`])
   const keys = Object.entries({ belief: beliefs, source: sources, judgment: operations, ticket: tickets, member: ["alex"] }).flatMap(([kind, ids]) => ids.map(id => `${kind}:${id}`))
-  const values: Record<string, string[]> = { key: keys, beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
+  const values: Record<string, string[]> = { key: keys, beliefId: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
   // A planned one answers nothing yet.
   const tables = Object.values(API_OPERATIONS).filter(({ method, status }) => method === "GET" && status === ImplementationStatus.Implemented)
   const paths = tables.flatMap(({ path }) => {
@@ -410,10 +492,11 @@ describe("private candidates", () => {
   })
 
   test("an analysis with a withheld question looks like one that found nothing", async () => {
+    // Only the time of a read is its own.
     const shape = async (operationId: string) => {
       const { summary, results, runs } = await get(app, "getJudgment", `/api/judgments/${operationId}`)
       const { seeds, aligned, unresolved, inferences, ticketIds, headline } = summary
-      return { seeds, aligned, unresolved, inferences, ticketIds, headline, results, evidence: runs.map(({ evidence, searches, usage }) => ({ evidence, searches, usage })) }
+      return { seeds, aligned, unresolved, inferences, ticketIds, headline, results, evidence: runs.map(({ evidence, searches, usage }) => ({ evidence: evidence.map(use => ({ ...use, observed: use.observed?.state })), searches, usage })) }
     }
     expect(await shape("investigate-2")).toEqual(await shape("investigate-3"))
     const related = async (operationId: string) => (await get(app, "listRelated", `/api/discovery/related/judgment:${operationId}`)).groups
@@ -443,7 +526,7 @@ test("the trace of a Ticket names every record that is lost and invents none", a
     const history = historian(lossy)
     const basis = { source_refs: [{ source_id: "S-1" }], premise_refs: [], reason: "All of it" }
     const { changes } = await history.commit(ActorKind.Provider, "admit-1", [{ type: "create", draft: draft({ basis }) }], [prepared("S-1", "limit: 20\n")])
-    const seed = changes[0]!.after
+    const seed = changes[0]!.belief
     await history.judge("investigate-1", [seed], reads => ({
       results: [{ seed, status: "covered", outputs: [{ type: "review", classification: "open_question", intent: question("Is it meant?", { ref: seed }), basis: cite(seed), reads: reads(seed) }] }],
     }))
@@ -453,7 +536,7 @@ test("the trace of a Ticket names every record that is lost and invents none", a
       await queries.execute(sql`set local session_replication_role = replica`)
       await queries.execute(sql`delete from trace_events`)
       await queries.execute(sql`delete from sources`)
-      await queries.execute(sql`delete from belief_revisions`)
+      await queries.execute(sql`delete from beliefs`)
     })
     const trace = await get(lossy, "getTicketTrace", `/api/tickets/${id}/trace`)
     expect(trace).toMatchObject({
@@ -490,7 +573,7 @@ test("a few hundred Beliefs and judgments answer in well under a second", async 
         return { type: "create" as const, draft: draft({ subject: `Service ${batch}-${index}`, claim: `Service ${batch}-${index} has a limit of ${index} MB`, basis }) }
       })
       const { changes } = await history.commit(ActorKind.Provider, `admit-${batch}`, drafts, [prepared(`S-${batch}`, "limit\n")])
-      seeds.push(...changes.map(({ after }) => after))
+      seeds.push(...changes.map(({ belief }) => belief))
     }
     const work = seeds.slice(0, 300).map((seed, index) => ({ seed, operationId: `investigate-${index}` }))
     await Promise.all(Array.from({ length: 6 }, async () => {
@@ -548,25 +631,4 @@ test("another process without a model answers everything the same", async () => 
     await replay.close()
   }
   expect(modelCalls).toBe(before)
-})
-
-test("a store from before version 0.6 is shown with its several wordings, and its old questions stay private", async () => {
-  const legacy = await createLegacyDatabases()
-  await legacy.upgrade()
-  const old = await open(legacy.url)
-  try {
-    for (const path of await everyPath(old)) {
-      expect([path, (await answered(old, path)).status]).toEqual([path, statusOf(path)])
-    }
-    const [first] = (await get(old, "listBeliefs", "/api/beliefs?limit=200")).items.filter(({ ref }) => ref.belief_id === "B-conclusion")
-    expect(first!.ref.revision).toBe(3)
-    const wordings = await Promise.all([1, 2, 3].map(revision => get(old, "getBelief", `/api/beliefs/B-conclusion@${revision}`)))
-    expect(new Set(wordings.map(({ belief }: { belief: Belief }) => belief.claim)).size).toBeGreaterThan(1)
-    expect(wordings.map(({ revisions, isCurrent }) => [revisions.length, isCurrent])).toEqual([[3, false], [3, false], [3, true]])
-    expect((await get(old, "getBelief", "/api/beliefs/B-later")).premises.map(({ belief }) => belief!.ref.revision)).toContain(3)
-    expect((await get(old, "listJudgments", "/api/judgments")).items.flatMap(({ ticketIds }) => ticketIds)).toEqual([])
-  } finally {
-    await old.close()
-    await legacy.drop()
-  }
 })

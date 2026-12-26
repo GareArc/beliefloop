@@ -12,7 +12,7 @@ import { compose } from "../../src/composition"
 import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-database"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import { createMemory } from "../../src/modules/memory"
-import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migrations"
+import { CORE_MIGRATIONS, readMigrations } from "../migrations"
 import { contentsOf, createStoredCore } from "./canonical"
 import { arrangeMemory, commitUntil, encoderA, observe } from "./memory-support"
 import { administer, createEmptyDatabase, createMemoryDatabase, createMigratedDatabase, memoryUrlOf, MEMORY_MIGRATIONS_FOLDER } from "./support"
@@ -79,7 +79,7 @@ test("with its Memory database gone, canonical admission and exact reads work, a
   await administer(`drop database ${new URL(memoryDatabase.url).pathname.slice(1)} with (force)`)
 
   const after = await observe(core, "after", { claim: "Reports run weekly" })
-  expect(await memory.read.get(after)).toMatchObject({ status: ReadStatus.Ok, value: { head: after } })
+  expect(await memory.read.get(after)).toMatchObject({ status: ReadStatus.Ok, value: { id: after.belief_id, claim: "Reports run weekly" } })
   expect((await core.snapshot()).watermark).toBe(2)
   expect(Object.values(await contentsOf(database)).some(rows => rows.length > 0)).toBe(true)
 
@@ -133,7 +133,7 @@ test("sync takes every change from the canonical Commit Feed, after its own chec
   expect(await memory.sync.catchUp()).toMatchObject({ index: "from-feed", checkpoint: 4, applied: 4 })
   expect(reads.slice(0, 3)).toEqual([0, 2, 4])
 
-  const fed = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.revisions)
+  const fed = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.beliefs)
   const indexed = (await store.graph())!.beliefs
   expect(indexed.map(belief => belief.ref).sort((a, b) => a.belief_id.localeCompare(b.belief_id))).toEqual(
     fed.map(belief => ({ belief_id: belief.id })).sort((a, b) => a.belief_id.localeCompare(b.belief_id)),
@@ -141,7 +141,7 @@ test("sync takes every change from the canonical Commit Feed, after its own chec
 })
 
 // Isolation 5 and 6
-test("a restarted process resumes from the checkpoint in the Memory database, and replay never duplicates a head", async () => {
+test("a restarted process resumes from the checkpoint in the Memory database, and replay never duplicates a document", async () => {
   const { core, memory, memoryDatabase, store } = await arrange()
   await commitUntil(core, 3)
   await memory.sync.catchUp()
@@ -161,7 +161,7 @@ test("a restarted process resumes from the checkpoint in the Memory database, an
 
   // The same commits again: a moved checkpoint refuses them, and an explicit replay changes no row.
   const [index] = await store.indexes()
-  expect(await store.apply(index!.id, 3, 5, [])).toBe(false)
+  expect(await store.apply(index!.id, 3, 5, { created: [], retired: [] })).toBe(false)
   const rows = async () => query<{ belief_id: string; count: number }>(memoryDatabase.url, "select belief_id, count(*)::int as count from projection_documents group by belief_id")
   const before = await rows()
   expect(before).toHaveLength(5)
@@ -205,35 +205,6 @@ test("a dropped Memory database is recreated and rebuilt from Core alone, and Co
   expect(await tablesOf(empty.url)).toEqual(CORE_TABLES)
 })
 
-// The transition for a local Core database that ran the earlier, unmerged projection migration.
-test("a Core database that still holds the earlier projection tables starts unchanged, and the documented cleanup removes them", async () => {
-  const core = await createMigratedDatabase()
-  cleanups.push(() => core.drop())
-  const projection = await Bun.file(`${MEMORY_MIGRATIONS}/0001_projection.sql`).text()
-  for (const statement of projection.split("--> statement-breakpoint")) await query(core.url, statement)
-  await query(core.url, "insert into drizzle.__drizzle_migrations (hash, created_at) values ('earlier-0004-projection', 1797840336168)")
-  await query(core.url, "insert into projection_indexes values ('old', '{}', 0, true)")
-
-  const app = await compose(
-    { databaseUrl: core.url, memoryDatabaseUrl: memoryUrlOf(core.url), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA() },
-  )
-  cleanups.push(() => app.close())
-  await observe(app.core, "new", { claim: "Exports run nightly" })
-  expect(await app.memory.sync.catchUp()).toMatchObject({ checkpoint: 1, rebuilt: true })
-  // The old tables are inert: nothing reads or writes them.
-  expect(await query(core.url, "select id from projection_indexes")).toEqual([{ id: "old" }])
-
-  await query(core.url, CLEANUP)
-  expect(await tablesOf(core.url)).toEqual(CORE_TABLES)
-  expect(await query(core.url, "select 1 from drizzle.__drizzle_migrations")).toHaveLength((await readMigrations(CORE_MIGRATIONS)).entries.length)
-  expect((await app.core.snapshot()).watermark).toBe(1)
-})
-
-// The same statements as "Moving projection storage out of Core" in docs/architecture.md.
-const CLEANUP = `drop table if exists projection_documents, projection_indexes;
-delete from drizzle.__drizzle_migrations where created_at = 1797840336168;`
-
 // A kept Memory database that meets a reset, restored or different Core with fewer commits than its checkpoint.
 test("an index ahead of Core is not trusted: reads say so, the wait does not pass, and sync rebuilds it from this Core", async () => {
   const { core: oldCore, memory: oldMemory, store } = await arrange()
@@ -263,8 +234,8 @@ test("an index ahead of Core is not trusted: reads say so, the wait does not pas
   expect(report).toMatchObject({ checkpoint: 3, rebuilt: true, activated: true })
   expect(report.index).not.toBe(stale!.id)
   expect(await store.indexes()).toEqual([expect.objectContaining({ id: report.index, checkpoint: 3, active: true })])
-  const heads = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.revisions).map(belief => belief.id).sort()
-  expect((await store.graph())!.beliefs.map(belief => belief.ref.belief_id).sort()).toEqual(heads)
+  const held = (await core.read({ after: 0, limit: 10 })).flatMap(entry => entry.beliefs).map(belief => belief.id).sort()
+  expect((await store.graph())!.beliefs.map(belief => belief.ref.belief_id).sort()).toEqual(held)
   expect(await memory.read.waitFor(3, 0)).toContainEqual({ projection: "memory.hybrid", checkpoint: 3, status: ProjectionStatus.Ready })
   // Synced again, it stays on the new generation.
   expect(await memory.sync.catchUp()).toMatchObject({ index: report.index, rebuilt: false, applied: 0 })

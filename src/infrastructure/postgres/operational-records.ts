@@ -221,10 +221,9 @@ export function createInvestigationTasks({ db }: Pick<Database, "db">) {
       when ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then 'running'
       else 'pending' end`
     // Written out, because a column in the list of a query with one table comes without the name of its table.
-    const eventTime = (edge: "min" | "max") => sql.raw(`(select ${edge}(e."timestamp") from trace_events e join trace_runs r on r.run_id = e.run_id where r.task_id = dispatches.task_id)`)
-    // A task from before the schedule has no Seed there.
-    const startedAt = sql<Instant>`coalesce((select min(s.started_at) from seeds s where s.task_id = dispatches.task_id), ${eventTime("min")}, ${claimableAt})`
-    const lastEventAt = sql<Instant>`${eventTime("max")}`
+    const lastEventAt = sql<Instant>`(select max(e."timestamp") from trace_events e join trace_runs r on r.run_id = e.run_id where r.task_id = dispatches.task_id)`
+    // The Seeds of a task start with it, in one transaction.
+    const startedAt = sql<Instant>`(select min(s.started_at) from seeds s where s.task_id = dispatches.task_id)`
     const rows = await translated(() =>
       db
         .select({ taskId, role, beliefs, attempts, failure, claimableAt, state: present, startedAt, lastEventAt })

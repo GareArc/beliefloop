@@ -121,7 +121,7 @@ describe("an answer", () => {
 })
 
 test("an instruction inside a source can call nothing that writes", async () => {
-  const tables = ["belief_revisions", "sources", "trace_events where name in ('judgment.recorded', 'maintenance.recorded', 'disposition.recorded')", "tickets", "ticket_turns", "ticket_resolutions", "intake_deliveries", "intake_documents", "dispatches", "tags"]
+  const tables = ["beliefs", "sources", "trace_events where name in ('judgment.recorded', 'maintenance.recorded', 'disposition.recorded')", "tickets", "ticket_turns", "ticket_resolutions", "intake_deliveries", "intake_documents", "dispatches", "tags"]
   const counts = async () => (await Promise.all(tables.map(table => rows(`select count(*)::int as count from ${table}`)))).map(([row]) => row!.count)
   const before = await counts()
   const id = await process1.create()

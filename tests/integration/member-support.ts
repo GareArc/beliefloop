@@ -61,7 +61,7 @@ function sessionsOf(database: Database, members: Members, clock: ControlledClock
   }
   async function start(memberId: string): Promise<string> {
     const [id, now] = [crypto.randomUUID(), clock.now()]
-    await database.db.insert(memberSessions).values({ id, memberId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 60 * 60_000).toISOString() })
+    await database.db.insert(memberSessions).values({ id, publicId: crypto.randomUUID(), memberId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 60 * 60_000).toISOString() })
     return id
   }
   return { authenticate, start }

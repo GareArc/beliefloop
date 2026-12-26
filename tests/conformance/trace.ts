@@ -45,7 +45,6 @@ import {
   type TraceRef,
   type TraceResolution,
 } from "../../contracts"
-import { observationsIn, type TraceStore } from "../../src/modules/trace"
 import { as, draft, prepared } from "../contract/examples"
 import { DamagedFacts, type Facts, simulatedFacts } from "../doubles/canonical-facts"
 import { SimulatedCore } from "../doubles/cognitive-core"
@@ -73,6 +72,14 @@ export type ReaderHarness = RecorderHarness & {
   // Deletes one stored event, as damage to the storage would.
   lose(event: TraceRef): Promise<void>
   reader(facts: Facts, tickets: TicketReader): TraceReader
+  // What the events saw of each Belief that they opened, by its key.
+  observationsIn(events: TraceEvent[]): Map<string, { state: BeliefState; at: string }>
+}
+// The stored judgments, without a recorder in front of them.
+export type JudgmentSearchHarness = {
+  store(operationId: Id, judgment: Judgment): Promise<void>
+  // The operations whose judgment names one of these Beliefs.
+  naming(beliefIds: Id[]): Promise<Id[]>
 }
 
 const INVESTIGATOR = as(ActorKind.Investigator)
@@ -647,30 +654,24 @@ export async function recordPlannedRun({ start, end }: ReturnType<typeof modelCa
 }
 
 // The search for the judgments that name a Belief, by itself: the store decides what it matches.
-export function describeJudgmentSearch(name: string, create: () => Promise<TraceStore>): void {
-  // SIMULATED. Goes to the store directly, so the Belief needs no commit.
-  const naming = (taskId: Id, seed: Id, reason = "Out of budget"): Parameters<TraceStore["appendJudgment"]> => {
-    const data = { operationId: taskId, ...unresolved({ belief_id: seed }, reason) }
-    return [{ runId: `run-${taskId}`, taskId }, { name: TraceEventName.JudgmentRecorded, data, links: [], timestamp: "2026-01-01T00:00:00.000Z" }]
-  }
-
+export function describeJudgmentSearch(name: string, create: () => Promise<JudgmentSearchHarness>): void {
   describe(`judgment search: ${name}`, () => {
     test("finds a Belief by its whole ID, whatever characters the ID has", async () => {
-      const store = await create()
+      const { store, naming } = await create()
       const ids = ["B-1", "B-10", "B-1-a", "xB-1", "b-1", 'B-1"', 'say-"B-1"', "back\\slash", "back\\\\slash", "percent%", "under_score", "underXscore", "漢字\u{1f600}", "\\u6f22"]
-      for (const [index, id] of ids.entries()) await store.appendJudgment(...naming(`op-${index}`, id))
-      const found = async (...wanted: Id[]) => (await store.findJudgmentsNaming(wanted)).map(({ runId }) => runId).sort()
-      for (const [index, id] of ids.entries()) expect([id, await found(id)]).toEqual([id, [`run-op-${index}`]])
-      expect(await found("B-1", "B-10", "B-404")).toEqual(["run-op-0", "run-op-1"])
+      for (const [index, id] of ids.entries()) await store(`op-${index}`, unresolved({ belief_id: id }))
+      const found = async (...wanted: Id[]) => (await naming(wanted)).sort()
+      for (const [index, id] of ids.entries()) expect([id, await found(id)]).toEqual([id, [`op-${index}`]])
+      expect(await found("B-1", "B-10", "B-404")).toEqual(["op-0", "op-1"])
       expect(await found("B-")).toEqual([])
       expect(await found()).toEqual([])
     })
 
     test("a text that only looks like a reference names no Belief", async () => {
-      const store = await create()
-      await store.appendJudgment(...naming("quoting", "B-2", 'It said "belief_id":"B-1" and {"belief_id":"B-1"}, also B-1'))
-      expect(await store.findJudgmentsNaming(["B-1"])).toEqual([])
-      expect(await store.findJudgmentsNaming(["B-2"])).toHaveLength(1)
+      const { store, naming } = await create()
+      await store("quoting", unresolved({ belief_id: "B-2" }, 'It said "belief_id":"B-1" and {"belief_id":"B-1"}, also B-1'))
+      expect(await naming(["B-1"])).toEqual([])
+      expect(await naming(["B-2"])).toEqual(["quoting"])
     })
   })
 }
@@ -765,7 +766,7 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
         // What the run saw of the premise stays what it was, with the time of that read.
         const read = then.events.find(({ runId, sequence }) => runId === asked.trace.runId && sequence === asked.reads.one.sequence)!
         const ofRun = now.events.filter(({ runId }) => runId === asked.trace.runId)
-        expect(observationsIn(ofRun).get(beliefKey(first))).toEqual({ state: BeliefState.Active, at: read.timestamp })
+        expect(harness.observationsIn(ofRun).get(beliefKey(first))).toEqual({ state: BeliefState.Active, at: read.timestamp })
       }
     })
 
@@ -783,11 +784,11 @@ export function describeTraceReader(name: string, create: () => Promise<ReaderHa
       const events = await harness.eventsOf("simulated-run-looks-twice-1")
       const ends = events.filter(event => (referencesIn(event)?.beliefs ?? []).length > 0)
       expect(ends).toHaveLength(2)
-      expect(observationsIn(events.toReversed())).toEqual(observationsIn(events))
-      expect(observationsIn(events).get(beliefKey(first))).toEqual({ state: BeliefState.Retired, at: ends[1]!.timestamp })
+      expect(harness.observationsIn(events.toReversed())).toEqual(harness.observationsIn(events))
+      expect(harness.observationsIn(events).get(beliefKey(first))).toEqual({ state: BeliefState.Retired, at: ends[1]!.timestamp })
       // A search that only returned a Belief opened nothing.
       expect(referencesIn(events.at(-2)!)?.candidates).toContainEqual(second)
-      expect(observationsIn(events).has(beliefKey(second))).toBe(false)
+      expect(harness.observationsIn(events).has(beliefKey(second))).toBe(false)
     })
 
     test("a correction by Dream leads to its own reads, and the retired inference to its reason and replacement", async () => {

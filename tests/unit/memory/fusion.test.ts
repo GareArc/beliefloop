@@ -2,17 +2,16 @@ import { expect, test } from "bun:test"
 import { contiguous, fuseRanks, inOrder, RRF_K } from "../../../src/modules/memory"
 import { commit } from "../../contract/examples"
 
-const ref = (id: string, revision = 1) => ({ belief_id: id })
+const ref = (id: string) => ({ belief_id: id })
 
-test("fusion merges duplicate exact references, keeps every list's rank and orders by reciprocal rank", () => {
+test("fusion merges the hits of one Belief, keeps every list's rank and orders by reciprocal rank", () => {
   const fused = fuseRanks([
     inOrder([ref("A"), ref("B"), ref("C")]),
     inOrder([ref("C"), ref("A")]),
-    inOrder([ref("D"), ref("A", 2)]),
+    inOrder([ref("D"), ref("E")]),
   ])
-  expect(fused.map(({ ref }) => `${ref.belief_id}@${ref.revision}`)).toEqual(["A@1", "C@1", "D@1", "B@1", "A@2"])
+  expect(fused.map(({ ref }) => ref.belief_id)).toEqual(["A", "C", "D", "B", "E"])
   expect(fused[0]).toEqual({ ref: ref("A"), score: 1 / (RRF_K + 1) + 1 / (RRF_K + 2), ranks: [1, 2, null] })
-  // Two revisions of one Belief are different exact references and stay apart.
   expect(fused.at(-1)!.ranks).toEqual([null, null, 2])
 })
 
@@ -28,7 +27,7 @@ test("a list that repeats a reference keeps its first rank, and ties never depen
 })
 
 test("replay takes only the contiguous entries after the checkpoint", () => {
-  const at = (watermark: number) => ({ commit: { ...commit, watermark }, revisions: [] as never[] })
+  const at = (watermark: number) => ({ commit: { ...commit, watermark }, beliefs: [] as never[] })
   const watermarks = (from: number, list: number[]) => contiguous(list.map(at), from).map(({ commit }) => commit.watermark)
   expect(watermarks(3, [2, 3, 4, 4, 5, 7, 8])).toEqual([4, 5])
   expect(watermarks(3, [5, 6])).toEqual([])

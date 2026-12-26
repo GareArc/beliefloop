@@ -42,7 +42,7 @@ let refs: Record<keyof typeof CLAIM, BeliefRef>
 async function commit(kind: ActorKind, id: string, drafts: Partial<BeliefDraft>[], sources: ReturnType<typeof prepared>[] = []): Promise<BeliefRef[]> {
   const result = await harness.core.commit({ operation_id: id, ...as(kind), causes: [], sources, mutations: drafts.map(fields => ({ type: MutationType.Create, draft: draft(fields) })) }, as(kind))
   if (result.status !== MutationStatus.Committed) throw new Error(JSON.stringify(result))
-  return result.commit.changes.map(({ after }) => after)
+  return result.commit.changes.map(({ belief }) => belief)
 }
 const on = (source_id: string, ...lines: string[]): Basis => ({ source_refs: lines.map(locator => ({ source_id, locator })), premise_refs: [], reason: "The lines say so" })
 const conclude = async (id: string, claim: string, premise_refs: BeliefRef[], source_refs: SourceRef[] = []) =>
@@ -91,7 +91,7 @@ async function leadsTo({ source_refs, premise_refs }: Basis, source_id: string, 
   if (source_refs.some(isLine)) return true
   for (const ref of premise_refs) {
     const read = await harness.core.get(ref)
-    if (read.status === ReadStatus.Ok && (await leadsTo(read.value.belief.basis, source_id, line))) return true
+    if (read.status === ReadStatus.Ok && (await leadsTo(read.value.basis, source_id, line))) return true
   }
   return false
 }

@@ -57,10 +57,10 @@ function admittedOf(result: AdmissionResult) {
 async function beliefsOf(core: SimulatedCore, result: AdmissionResult) {
   const { commit } = admittedOf(result)
   return Promise.all(
-    commit.changes.map(async ({ after }) => {
-      const read = await core.get(after)
+    commit.changes.map(async ({ belief }) => {
+      const read = await core.get(belief)
       if (read.status !== ReadStatus.Ok) throw new Error("missing")
-      return read.value.belief
+      return read.value
     }),
   )
 }
@@ -116,7 +116,7 @@ describe("admission", () => {
   test("no claim is an empty success that leaves no capture behind", async () => {
     const { core, ingestion } = setUp([answer()])
     expect(await ingestion.text.deliver(DOC)).toEqual({ status: AdmissionStatus.Empty })
-    expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await core.snapshot()).toEqual({ watermark: 0, beliefs: [] })
     const sourceId = `source-${await ingestion.text.taskIdOf(DOC)}`
     expect(await core.readSource({ source_id: sourceId })).toEqual({ status: ReadStatus.NotFound })
   })
@@ -256,7 +256,7 @@ describe("admission", () => {
     })
     const result = await ingestion.human.submit(signal, context)
     expect(result).toMatchObject({ status: AdmissionStatus.Rejected, rejection: { status: MutationStatus.Forbidden } })
-    expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await core.snapshot()).toEqual({ watermark: 0, beliefs: [] })
   })
 })
 
@@ -285,7 +285,7 @@ describe("interpretation failures", () => {
     const { core, ingestion, eventsOf } = setUp([answer(extracted(), skipped), corrected([2, skipped])])
     const result = await ingestion.text.deliver(DOC)
     expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.MalformedOutput } })
-    expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await core.snapshot()).toEqual({ watermark: 0, beliefs: [] })
     const events = await eventsOf(await ingestion.text.taskIdOf(DOC))
     expect(JSON.stringify(events)).toContain("Belief 2, evidence L2: the quote is not one contiguous excerpt of those lines")
     expect(operationsIn(events)).toEqual(["lifecycle.find_commit", "model.generate", "model.generate"])
@@ -454,7 +454,7 @@ describe("partly grounded pull requests", () => {
     const claims = result.status === AdmissionStatus.Admitted ? (await beliefsOf(core, result)).map(({ claim }) => claim) : []
     return { core, ingestion, result, claims, events, grounding: (ended?.data as any)?.output ?? null }
   }
-  const nothingWritten = async (core: SimulatedCore) => expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+  const nothingWritten = async (core: SimulatedCore) => expect(await core.snapshot()).toEqual({ watermark: 0, beliefs: [] })
 
   test("when every candidate is grounded, all are admitted without a repair", async () => {
     const { claims, grounding, events } = await deliver(answer(calls, policy, audited))
@@ -474,7 +474,7 @@ describe("partly grounded pull requests", () => {
       { candidate: 2, outcome: "rejected", reasons: ["Belief 2, evidence L7: the quote is not one contiguous excerpt of those lines"] },
     ])
     expect(grounding.note).toContain("1 of 3 candidates were omitted, so the 2 accepted Beliefs are not a complete description")
-    expect(JSON.stringify((await core.snapshot()).heads)).not.toContain("policy creator")
+    expect(JSON.stringify((await core.snapshot()).beliefs)).not.toContain("policy creator")
     const source = await core.readSource(admittedOf(result).sources[0]!)
     expect(source.status === ReadStatus.Ok && new TextDecoder().decode(source.value.bytes)).toBe(DIFF)
     // One repair, one commit, and the run itself succeeded.
@@ -555,7 +555,7 @@ describe("partly grounded pull requests", () => {
   test("a redelivery recovers the partial commit without a call and does not add what was omitted", async () => {
     const { core, ingestion, result } = await deliver(answer(calls, swapped), corrected([2, swapped]), answer(calls, policy))
     expect(await ingestion.pullRequest.deliver(PR)).toEqual(result)
-    expect((await core.snapshot()).heads).toHaveLength(1)
+    expect((await core.snapshot()).beliefs).toHaveLength(1)
     expect((await core.snapshot()).watermark).toBe(1)
   })
 
@@ -617,7 +617,7 @@ describe("human signals", () => {
   test("a short confirmation is grounded in the question and the final turn", async () => {
     const steps: ScriptedStep[] = [answer(extracted({ kind: "asserted", evidence: [{ lines: "L1", quote: "Exports are written as CSV." }] }))]
     const { core, ingestion } = setUp(steps)
-    const target = admittedOf(await ingestion.text.deliver(DOC)).commit.changes[0]!.after
+    const target = admittedOf(await ingestion.text.deliver(DOC)).commit.changes[0]!.belief
     const yes = extracted({
       subject: "Exports for administrators",
       aspect: "Compression",
@@ -634,16 +634,16 @@ describe("human signals", () => {
     const signal: HumanSignal = {
       ...TEACH,
       submissionId: "answer-1",
-      reviewId: "R-1",
+      ticketId: "T-1",
       target,
       turns: [say(INVESTIGATOR, "Are exports for administrators compressed?"), say(DANA, "Yes.")],
     }
     const result = await answering.ingestion.human.deliver(signal)
     expect(admittedOf(result).commit.actor).toEqual(PROVIDER_ACTORS.human)
     expect(seen[0]).toContain('claim "Exports are written as CSV"')
-    expect(seen[0]).toContain(`L4| Target: ${target.belief_id}@1`)
+    expect(seen[0]).toContain(`L4| Target: ${target.belief_id}`)
     expect(seen[0]).toContain("L6| Turn 1 of 2, by investigator/investigator:")
-    expect(seen[0]).toContain("L8| Turn 2 of 2, by human/dana, the Final Resolution of the Review:")
+    expect(seen[0]).toContain("L8| Turn 2 of 2, by human/dana, the Final Resolution of the Ticket:")
     expect(seen[0]).toContain("A final turn alone never supports a claim whose words only an earlier turn contains.")
     expect(operationsIn(await answering.eventsOf(humanTaskIdOf("answer-1")))).toEqual([
       "lifecycle.find_commit",
@@ -667,7 +667,7 @@ describe("human signals", () => {
     const signal: HumanSignal = {
       submissionId: "resolution-1",
       author: GARETH,
-      reviewId: "R-3",
+      ticketId: "T-3",
       target: { belief_id: "b-1" },
       turns: [
         say(INVESTIGATOR, "What should the default visibility be for Enterprise publishing?"),
@@ -706,12 +706,12 @@ describe("human signals", () => {
     const signal: HumanSignal = {
       ...TEACH,
       submissionId: "uncertain-1",
-      reviewId: "R-2",
+      ticketId: "T-2",
       target: { belief_id: "b-1" },
       turns: [say(INVESTIGATOR, "Is the restricted default intentional?"), say(DANA, "Maybe. I would need to check.")],
     }
     expect(await ingestion.human.submit(signal, providerRun("uncertain-1"))).toEqual({ status: AdmissionStatus.Empty })
-    expect(await core.snapshot()).toEqual({ watermark: 0, heads: [] })
+    expect(await core.snapshot()).toEqual({ watermark: 0, beliefs: [] })
   })
 
   test("an exact retry replays without a call, and changed content under the same submission is rejected", async () => {
@@ -758,7 +758,7 @@ describe("human signals", () => {
   test("an Answer without the question it answers is refused before any call", async () => {
     const { ingestion } = setUp([])
     const target = { belief_id: "b-1" }
-    const result = await ingestion.human.deliver({ ...TEACH, submissionId: "answer-2", reviewId: "R-1", target, turns: [say(DANA, "Yes.")] })
+    const result = await ingestion.human.deliver({ ...TEACH, submissionId: "answer-2", ticketId: "T-1", target, turns: [say(DANA, "Yes.")] })
     expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.InvalidInput } })
   })
 
@@ -773,10 +773,10 @@ describe("human signals", () => {
     expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.InvalidInput } })
   })
 
-  test("a signal with the removed content field is refused", async () => {
+  test("a signal with a field that the contract does not have is refused", async () => {
     const { ingestion } = setUp([])
-    const legacy = { submissionId: "teach-1", author: DANA, content: "Exports are compressed." }
-    const result = await ingestion.human.deliver(legacy as unknown as HumanSignal)
+    const signal = { submissionId: "teach-1", author: DANA, content: "Exports are compressed." }
+    const result = await ingestion.human.deliver(signal as unknown as HumanSignal)
     expect(result).toMatchObject({ status: AdmissionStatus.Failed, failure: { code: OperationErrorCode.InvalidInput } })
   })
 
@@ -791,7 +791,7 @@ describe("human signals", () => {
     const turns = [{ ...say(INVESTIGATOR, "Which one holds?"), references: cited }, { ...say(DANA, "The first."), references: [] }]
     const { text, lines } = humanCapture({ ...TEACH, turns })
     expect(linesOf(text).slice(3)).toEqual([
-      "Turn 1 of 2, by investigator/investigator, citing b-1@2 and b-2@1:",
+      "Turn 1 of 2, by investigator/investigator, citing b-1 and b-2:",
       "> Which one holds?",
       "Turn 2 of 2, by human/dana, the statement of this submission:",
       "> The first.",
@@ -885,7 +885,7 @@ describe("extraction limits of one whole capture", () => {
     const { core, ingestion, eventsOf } = setUp([answer(...facts(MAX_BELIEFS))])
     const result = admittedOf(await ingestion.text.deliver(BIG))
     expect(result.commit.changes).toHaveLength(MAX_BELIEFS)
-    expect((await core.snapshot()).heads).toHaveLength(MAX_BELIEFS)
+    expect((await core.snapshot()).beliefs).toHaveLength(MAX_BELIEFS)
     const events = await eventsOf(await ingestion.text.taskIdOf(BIG))
     expect(operationsIn(events)).toEqual(["lifecycle.find_commit", "model.generate", "ingestion.extraction_limit", "lifecycle.commit"])
     expect(JSON.stringify(events)).toContain("are not a complete description of it")

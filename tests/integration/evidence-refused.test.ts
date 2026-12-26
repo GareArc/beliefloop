@@ -41,7 +41,7 @@ test("a question that was refused leaves no sign in the reason of its Seed", asy
       ],
     })
     vendor.reply(answer({ seeds: [{ seed: "S1", questions: ["Which limit holds"], queries: ["upload limit"] }] }), refused, refused, refused, refused)
-    await app.investigations.investigate("refused", [changes[0]!.after])
+    await app.investigations.investigate("refused", [changes[0]!.belief])
 
     const read = async (path: string) => JSON.parse(await (await app.api.request(path)).text())
     const { results } = await read("/api/judgments/refused")

@@ -61,7 +61,7 @@ test("every link in an answer opens a record, also after a resolution", async ()
     visited.add(path)
     waiting.push(...linksOf(await get("getSession", path)))
   }
-  for (const path of ["/api/tickets/ticket-3/trace", "/api/beliefs/belief-answer-ticket-1%401", "/api/beliefs/belief-guess%402", "/api/judgments/investigate-7-1", "/api/documents/upload-rules.md/versions/1"]) {
+  for (const path of ["/api/tickets/ticket-3/trace", "/api/beliefs/belief-answer-ticket-1", "/api/beliefs/belief-guess", "/api/judgments/investigate-7-1", "/api/documents/upload-rules.md/versions/1"]) {
     expect([...visited]).toContain(path)
   }
 })

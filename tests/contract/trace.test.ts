@@ -29,7 +29,7 @@ import {
   type RecorderHarness,
 } from "../conformance/trace"
 import * as double from "../doubles/execution"
-import { traceHarness } from "../trace-harness"
+import { judgmentSearchHarness, traceHarness } from "../trace-harness"
 import { as, draft } from "./examples"
 import { createMemoryTraceStore } from "./memory-trace-store"
 
@@ -56,7 +56,7 @@ describeTraceRecorder("in memory", inMemory)
 describeInstrumentation("double", simulated)
 describeInstrumentation("module", inMemory)
 describeTraceReader("in memory", inMemory)
-describeJudgmentSearch("in memory", async () => createMemoryTraceStore())
+describeJudgmentSearch("in memory", async () => judgmentSearchHarness(createMemoryTraceStore()))
 
 async function history() {
   const harness = await inMemory()

@@ -1,5 +1,5 @@
 {
-  "id": "4acc0fb9-e156-4ce9-99ec-08a7caa958a6",
+  "id": "f31743ab-28f6-4f9a-8a18-c36f6cac2bc3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1737,8 +1737,7 @@
           "name": "public_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()::text"
+          "notNull": true
         },
         "member_id": {
           "name": "member_id",

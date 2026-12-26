@@ -77,7 +77,7 @@ test("a parameter says what the server accepts", () => {
   expect(parameter("listFindings", "unread")).toMatchObject({ schema: { type: "string", enum: ["true", "false"] } })
   expect(parameter("search", "q")).toMatchObject({ required: true })
   expect(parameter("listFindings", "limit")?.required ?? false).toBe(false)
-  expect(parameter("getBelief", "beliefKey")).toMatchObject({ in: "path", required: true, description: "An exact revision, `<belief_id>@<revision>`" })
+  expect(parameter("getBelief", "beliefId")).toMatchObject({ in: "path", required: true, description: "The ID of a Belief" })
 })
 
 test("a server hands it out unchanged, and only if it has one", async () => {

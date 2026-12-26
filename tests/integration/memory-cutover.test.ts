@@ -100,7 +100,7 @@ test("a vector of another dimension is rejected and leaves the generation unchan
   await commitUntil(core, 2)
   const [index] = await store.indexes()
   const wrong = { ref: { belief_id: "B-x" }, state: "active" as const, text: "x", premises: [], sources: [], vector: [1, 0, 0] }
-  const failure = await store.apply(index!.id, 0, 1, [wrong]).catch(error => error)
+  const failure = await store.apply(index!.id, 0, 1, { created: [wrong], retired: [] }).catch(error => error)
   expect(failure.code).toBe(OperationErrorCode.InvalidInput)
   expect((await store.indexes())[0]!.checkpoint).toBe(0)
   // A search vector of another dimension is never compared either.

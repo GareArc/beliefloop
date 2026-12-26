@@ -1,14 +1,19 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { sql } from "drizzle-orm"
 import {
   ActorKind,
   beliefKey,
+  type BeliefRef,
   type CommitFeed,
+  type EmbeddingModel,
   MutationType,
   OperationErrorCode,
   ProjectionStatus,
   ReadStatus,
 } from "../../contracts"
+import type { Database } from "../../src/infrastructure/postgres/database"
 import { createMemory } from "../../src/modules/memory"
+import { draft } from "../contract/examples"
 import { contentsOf } from "./canonical"
 import { arrangeMemory, commit, commitUntil, ControlledEncoder, encoderA, observe } from "./memory-support"
 
@@ -21,9 +26,9 @@ afterEach(async () => {
   arranged = undefined
 })
 
-const keys = (refs: { belief_id: string; revision: number }[]) => refs.map(beliefKey)
+const keys = (refs: BeliefRef[]) => refs.map(beliefKey)
 
-test("an empty Space syncs to a ready index at 0, and later commits become searchable heads", async () => {
+test("an empty Space syncs to a ready index at 0, and later commits become searchable", async () => {
   arranged = await arrangeMemory()
   const { core, memory } = arranged
   expect(await memory.read.waitFor(0, 0)).toEqual([
@@ -120,61 +125,114 @@ test("two processes syncing one generation at the same time both end at the same
   expect((await store.graph())!.beliefs).toHaveLength(20)
 })
 
-test("retired heads leave default search, explicit history stays readable, and a stale hit is not passed off as current", async () => {
+// Every column of every document of the active generation but the name of the generation.
+const documentsOf = async ({ db }: Database) =>
+  [...(await db.execute<{ row: Record<string, unknown> }>(sql`
+    select to_jsonb(d) - 'index_id' as row from projection_documents d join projection_indexes i on i.id = d.index_id
+    where i.active order by d.belief_id collate "C"`))].map(({ row }) => row)
+
+test("a retired Belief leaves default search, stays readable, and is dropped before the index knows of it", async () => {
   arranged = await arrangeMemory()
   const { core, memory } = arranged
   const old = await observe(core, "legacy", { subject: "Legacy export", claim: "Exports run nightly at two" })
   await memory.sync.catchUp()
-  const retired = await commit(core, "retire-legacy", ActorKind.Dream, [
-    { type: MutationType.Retire, target: old, reason: "Superseded by the hourly export" },
-  ])
-  const head = retired.changes[0]!.after
+  await commit(core, "retire-legacy", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "Superseded by the hourly export" }])
 
-  // Before the index sees the retirement, the old revision is still a hit there, but the interface drops it.
+  // The index still finds it as active. What counts is the canonical record.
   const stale = await memory.read.search({ text: "Exports run nightly" }, OUTSIDE)
   expect(stale.hits).toEqual([])
   expect(stale.contributions[0]!.hits).toEqual([old])
-  expect(stale.contributions[0]!.limitations).toContain(`Dropped ${beliefKey(old)}: its current head ${beliefKey(head)} is retired.`)
+  expect(stale.contributions[0]!.limitations).toContain(`Dropped ${beliefKey(old)}: it is retired.`)
 
   await memory.sync.catchUp()
-  expect((await memory.read.search({ text: "Exports run nightly" }, OUTSIDE)).hits).toEqual([])
-  const historical = await memory.read.search({ text: "Exports run nightly", include_retired: true }, OUTSIDE)
-  expect(historical.hits).toEqual([head])
-  const original = await memory.read.get(old)
-  expect(original).toMatchObject({ status: ReadStatus.Ok, value: { belief: { state: "active" }, head } })
+  const synced = await memory.read.search({ text: "Exports run nightly" }, OUTSIDE)
+  expect([synced.hits, synced.contributions[0]!.hits]).toEqual([[], []])
+  expect((await memory.read.search({ text: "Exports run nightly", include_retired: true }, OUTSIDE)).hits).toEqual([old])
+  expect(await memory.read.get(old)).toMatchObject({ status: ReadStatus.Ok, value: { claim: "Exports run nightly at two", state: "retired" } })
 })
 
-test("a rebuild from snapshot plus replay holds the same heads, revisions and basis references as incremental sync", async () => {
+test("a retirement changes the state of its document and nothing else, and asks for no embedding", async () => {
+  let calls = 0
+  const encoder = encoderA()
+  const counting: EmbeddingModel = { space: encoder.space, embed: texts => ((calls += 1), encoder.embed(texts)) }
+  arranged = await arrangeMemory({ encoder: counting })
+  const { core, memory, memoryDatabase } = arranged
+  const kept = await observe(core, "kept", { subject: "Hourly export", claim: "Exports run every hour" })
+  const old = await observe(core, "legacy", { subject: "Legacy export", claim: "Exports run nightly at two" })
+  await memory.sync.catchUp()
+  const before = await documentsOf(memoryDatabase.database)
+  expect(before.map(({ state }) => state)).toEqual(["active", "active"])
+
+  calls = 0
+  await commit(core, "retire-legacy", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "It runs hourly", replacement: { ref: kept } }])
+  expect(await memory.sync.catchUp()).toMatchObject({ checkpoint: 3, applied: 1 })
+  expect(calls).toBe(0)
+  expect(await documentsOf(memoryDatabase.database)).toEqual(before.map(row => (row.belief_id === old.belief_id ? { ...row, state: "retired" } : row)))
+})
+
+test("a page that creates a Belief and retires it leaves one retired document", async () => {
   arranged = await arrangeMemory()
-  const { core, memory, store, database } = arranged
+  const { core, memory, memoryDatabase } = arranged
+  await memory.sync.catchUp()
+  const short = await observe(core, "short", { claim: "Exports run nightly at two" })
+  await commit(core, "retire-short", ActorKind.Dream, [{ type: MutationType.Retire, target: short, reason: "Superseded" }])
+  expect(await memory.sync.catchUp()).toMatchObject({ checkpoint: 2, applied: 2, rebuilt: false })
+  expect(await documentsOf(memoryDatabase.database)).toMatchObject([{ belief_id: short.belief_id, state: "retired", text: expect.stringContaining("Exports run nightly at two") }])
+})
+
+test("a rebuild holds exactly the documents of an incremental sync, also after retirements", async () => {
+  arranged = await arrangeMemory({ pageSize: 2 })
+  const { core, memory, store, database, memoryDatabase } = arranged
   await memory.sync.catchUp()
   const premise = await observe(core, "premise", { subject: "Archive retention", claim: "Archives are kept for 30 days" })
-  await commit(core, "inferred", ActorKind.Investigator, [
-    {
-      type: MutationType.Create,
-      draft: {
-        subject: "Nightly export",
-        aspect: "Dependency",
-        claim: "The nightly export relies on archive retention",
-        scope: "Fixture only",
-        kind: "inferred",
-        state: "active",
-        confidence: "low",
-        basis: { source_refs: [], premise_refs: [premise], reason: "Fixture inference" },
-      },
-    },
+  const conclude = (claim: string) => ({
+    type: MutationType.Create,
+    draft: draft({ subject: "Nightly export", claim, kind: "inferred", confidence: "low", basis: { source_refs: [], premise_refs: [premise], reason: "Fixture inference" } }),
+  })
+  const { changes } = await commit(core, "inferred", ActorKind.Investigator, [conclude("The nightly export relies on archive retention")])
+  await commitUntil(core, 4)
+  const short = await observe(core, "short", { subject: "Short", claim: "Retired in the page that created it" })
+  await commit(core, "retire-short", ActorKind.Dream, [{ type: MutationType.Retire, target: short, reason: "Superseded" }])
+  await memory.sync.catchUp()
+  // Together with what replaces it, and in a later sync than its creation.
+  await commit(core, "replace", ActorKind.Dream, [
+    conclude("The nightly export outlives archive retention"),
+    { type: MutationType.Retire, target: changes[0]!.belief, reason: "The archive was shortened", replacement: { mutationIndex: 0 } },
   ])
-  await commitUntil(core, 6)
+  await commit(core, "retire-premise", ActorKind.Dream, [{ type: MutationType.Retire, target: premise, reason: "The rule was dropped" }])
   for (let step = 0; step < 3; step++) await memory.sync.catchUp()
-  const incremental = (await store.graph())!
+  const [incremental] = await store.indexes()
+  const documents = await documentsOf(memoryDatabase.database)
+  expect(documents).toHaveLength(6)
+  expect(documents.filter(({ state }) => state === "retired")).toHaveLength(3)
   const canonicalBefore = await contentsOf(database)
 
   const report = await memory.sync.rebuild()
-  expect(report).toMatchObject({ checkpoint: 6, rebuilt: true, activated: true })
-  const rebuilt = (await store.graph())!
-  expect(rebuilt.index.id).not.toBe(incremental.index.id)
-  const sorted = (beliefs: typeof rebuilt.beliefs) => [...beliefs].sort((a, b) => a.ref.belief_id.localeCompare(b.ref.belief_id))
-  expect(sorted(rebuilt.beliefs)).toEqual(sorted(incremental.beliefs))
+  expect(report).toMatchObject({ checkpoint: 8, rebuilt: true, activated: true })
+  expect(report.index).not.toBe(incremental!.id)
+  expect(await documentsOf(memoryDatabase.database)).toEqual(documents)
   expect(await store.indexes()).toHaveLength(1)
   expect(await contentsOf(database)).toEqual(canonicalBefore)
+})
+
+test("a creation that is delivered again does not revive a retired document", async () => {
+  arranged = await arrangeMemory()
+  const { core, memory, memoryDatabase } = arranged
+  const old = await observe(core, "legacy", { claim: "Exports run nightly at two" })
+  await observe(core, "kept", { claim: "Exports run every hour" })
+  await commit(core, "retire-legacy", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "Superseded" }])
+  await memory.sync.catchUp()
+  const documents = await documentsOf(memoryDatabase.database)
+  expect(documents.map(({ state }) => state).sort()).toEqual(["active", "retired"])
+
+  // First only the commit that created the Belief, then every commit from the start.
+  const rewind = () => memoryDatabase.database.db.execute(sql`update projection_indexes set checkpoint = 0`)
+  await rewind()
+  const first: CommitFeed = { snapshot: () => core.snapshot(), read: async options => (await core.read(options)).filter(({ commit }) => commit.watermark === 1) }
+  const partial = createMemory({ canonical: { ...core, ...first }, store: arranged.store, encoder: encoderA() })
+  expect(await partial.sync.catchUp()).toMatchObject({ checkpoint: 1, applied: 1, rebuilt: false })
+  expect(await documentsOf(memoryDatabase.database)).toEqual(documents)
+  await rewind()
+  expect(await memory.sync.catchUp()).toMatchObject({ checkpoint: 3, applied: 3, rebuilt: false })
+  expect(await documentsOf(memoryDatabase.database)).toEqual(documents)
 })

@@ -117,7 +117,7 @@ beforeAll(async () => {
   const admit = async (name: keyof typeof refs, text: string, locator: string, content: Parameters<typeof draft>[0]) => {
     const basis = { source_refs: [{ source_id: `S-${name}`, locator }], premise_refs: [], reason: "The line says so" }
     const { changes } = await history.commit(ActorKind.Provider, `admit-${name}`, [{ type: "create", draft: draft({ aspect: "Attachment limit", ...content, basis }) }], [prepared(`S-${name}`, text)])
-    refs[name] = changes[0]!.after
+    refs[name] = changes[0]!.belief
   }
   await admit("rule", "Upload rules\nThe web editor sends up to 20 MB.\n", "L2", { subject: "Web editor", claim: WEB_RULE, kind: "asserted" })
   await admit("change", "client: web-editor\nmax_attachment_mb: 50\n", "L2", { subject: "Web editor", claim: WEB_CHANGE })
@@ -126,7 +126,7 @@ beforeAll(async () => {
   await conclude(app.interaction, first.id)
   const [processed] = await app.interaction.processResolutions()
   if (processed?.admission?.status !== "admitted") throw new Error(JSON.stringify(processed))
-  refs.answer = processed.admission.commit.changes[1]!.after
+  refs.answer = processed.admission.commit.changes[1]!.belief
   await app.investigations.runtime.drain()
   await admit("mobile", MOBILE_TEXT, "L2", { subject: "Mobile app", claim: MOBILE_CHANGE })
   later = await publishNext()
@@ -165,8 +165,8 @@ test("the later question adopts the exact assertion of the conclusion and the ch
   expect(basis.premise_refs).toEqual([refs.mobile, refs.answer])
   expect(later).toMatchObject({ target: refs.mobile, classification: "difference", basis, reads })
   const { events } = await app.investigations.reader.resolve({ ticketId: later.id })
-  const opened = reads.map(read => events.find(({ runId, sequence }) => runId === read.runId && sequence === read.sequence)!.data as any).map(({ output }) => output.value.belief)
-  expect(opened.map(({ id, revision }) => ({ belief_id: id }))).toEqual([refs.mobile, refs.answer])
+  const opened = reads.map(read => events.find(({ runId, sequence }) => runId === read.runId && sequence === read.sequence)!.data as any).map(({ output }) => output.value)
+  expect(opened.map(({ id }) => ({ belief_id: id }))).toEqual([refs.mobile, refs.answer])
   const outcome = events.find(({ runId, data }) => runId === reads[0]!.runId && (data as any).operation === "investigation.outcome")!.data as any
   expect(Object.values(outcome.input.repaired).flat().join()).toContain('"against" is missing')
 })

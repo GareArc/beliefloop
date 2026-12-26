@@ -343,7 +343,7 @@ describe("discussion", () => {
       { personId: "two words" },
       { mentions: ["@ ben"] },
       { references: [limit.belief_id] },
-      { references: [{ ...limit, revision: 1 }] },
+      { references: [{ ...limit, note: "of the old rules" }] },
       { references: [limit, { belief_id: "B-unknown" }] },
     ]
     for (const input of refused) {
@@ -491,6 +491,7 @@ describe("feedback", () => {
     expect(valueOf(await interaction.retry(ticket.id))).toEqual({ ticketId: ticket.id, admission: admission! })
     expect(await interaction.processResolutions()).toEqual([])
     expect([delivered.length, stepsLeft()]).toEqual([1, 0])
+    expect(delivered[0]![0]).toMatchObject({ ticketId: ticket.id, submissionId: `resolution-${ticket.id}`, target: ticket.target })
   })
 
   test("may be empty, and the Ticket stays resolved", async () => {

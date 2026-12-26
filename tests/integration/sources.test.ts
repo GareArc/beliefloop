@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { DOCUMENTS } from "../../evals/development/scenario"
-import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
+import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus, refOf } from "../../contracts"
 import { compose } from "../../src/composition"
 import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -90,7 +90,7 @@ test("a backfill ingests only what was merged into main, each pull request once 
 
   const [first, second] = await Promise.all([41, 42].map(number => sources.cognitionOf({ repository: REPOSITORY, number })))
   expect(first!.operationId).not.toBe(second!.operationId)
-  const { belief } = first!.beliefs[0]!
+  const belief = first!.beliefs[0]!
   const source = await core.readSource({ source_id: belief.basis.source_refs[0]!.source_id })
   expect(source.status === ReadStatus.Ok && source.value.source.origin).toEqual({ location: "example/harbor/pull/41", version: "a41f" })
   expect(source.status === ReadStatus.Ok && new TextDecoder().decode(source.value.bytes)).toBe(github.pullRequests.find(({ number }) => number === 41)!.diff)
@@ -449,8 +449,8 @@ test("a new version is a Source of its own, and each version keeps its text, Bel
   ])
   expect([await sources.versionText(first), await sources.versionText(second)]).toEqual([rule.text, text])
   const [old, recent] = [(await sources.cognitionOf(first))!, (await sources.cognitionOf(second))!]
-  const [oldBelief, recentBelief] = [old.beliefs[0]!.belief, recent.beliefs[0]!.belief]
-  expect(cited).toEqual([oldBelief, recentBelief].map(({ id, revision }) => [{ belief_id: id }]))
+  const [oldBelief, recentBelief] = [old.beliefs[0]!, recent.beliefs[0]!]
+  expect(cited).toEqual([oldBelief, recentBelief].map(belief => [refOf(belief)]))
   expect(old.findings).toEqual(["T-1"])
   // The evidence of each version names a line of that version's own text.
   const read = async ({ basis }: typeof oldBelief) => {
@@ -493,7 +493,7 @@ test("only admitted versions of guidance documents are handed to maintenance, un
   const key = { document: rule.name, version: 1 }
   const [pending, ...others] = await sources.pendingMaintenance()
   const cognition = (await sources.cognitionOf(key))!
-  const beliefs = cognition.beliefs.map(({ belief: { id, revision } }) => ({ belief_id: id }))
+  const beliefs = cognition.beliefs.map(refOf)
   expect([pending, others]).toEqual([{ ...key, operationId: cognition.operationId, beliefs }, []])
 
   // The flag counts when the handoff is read. Off withdraws it, on offers what nobody acknowledged.

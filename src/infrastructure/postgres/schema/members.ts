@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm"
 import { foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
 import type { Id } from "../../../../contracts"
 import type { MemberRole } from "../../../modules/members"
@@ -32,7 +31,7 @@ export const memberSessions = pgTable(
   "member_sessions",
   {
     id: exactText().primaryKey(),
-    publicId: exactText("public_id").$type<Id>().notNull().default(sql`gen_random_uuid()::text`),
+    publicId: exactText("public_id").$type<Id>().notNull(),
     memberId: exactText("member_id").$type<Id>().notNull(),
     createdAt: instant("created_at").notNull(),
     expiresAt: instant("expires_at").notNull(),

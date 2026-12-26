@@ -1,9 +1,10 @@
 // SIMULATED history for the analytics: rows as the owners of each table write them, at chosen moments, with the same facts
 // kept as plain lists. A test counts those lists on its own way and never with the code or the SQL that it checks.
+import { eq } from "drizzle-orm"
 import { ActorKind, type Basis, type BeliefKind, type Classification, type Id, type ReviewDelivery } from "../../contracts"
 import type { AnalyzedRole } from "../../contracts/http"
 import type { Database } from "../../src/infrastructure/postgres/database"
-import { beliefHeads, beliefRevisions, commits } from "../../src/infrastructure/postgres/schema/cognition"
+import { beliefs, commits } from "../../src/infrastructure/postgres/schema/cognition"
 import { intakeDeliveries, intakeDocuments, intakeDocumentVersions, intakePullRequests, intakeRepositories } from "../../src/infrastructure/postgres/schema/intake"
 import { ticketResolutions, tickets } from "../../src/infrastructure/postgres/schema/interaction"
 import { tags } from "../../src/infrastructure/postgres/schema/topics"
@@ -23,6 +24,8 @@ const HUMAN = { kind: ActorKind.Provider, id: "human-provider" }
 const LOCAL = "transformers.js/Xenova/multilingual-e5-small"
 const BASIS: Basis = { source_refs: [], premise_refs: [], reason: "Simulated." }
 const MINUTE = 60_000
+// Replaces every other Belief that is replaced.
+const STAND_IN = "belief-0"
 
 // The same numbers in every run of the tests.
 function chance(seed: number) {
@@ -119,10 +122,9 @@ export async function seedHistory(database: Pick<Database, "db">, [first, last]:
     else await db.insert(intakeDocumentVersions).values({ document: name, version: index + 1, deliveryId: id, format: "text", mediaType: "text/plain", text: "a", contentHash: "a", lines: 1, bytes: 1, coverage: "complete", addedAt: iso(found) })
   }
 
-  // Beliefs. Each commit creates some, and a later one confirms or retires single ones.
+  // Beliefs. Each commit creates some, and a later one retires single ones.
   const beliefFacts: BeliefFact[] = []
   const admitted = deliveries.filter(({ state }) => state === "admitted")
-  const row = (beliefId: Id, revision: number, mark: number, position: number, kind: BeliefKind, at: number) => ({ beliefId, revision, watermark: mark, position, subject: "s", aspect: "a", claim: "c", scope: "s", kind, state: "active", confidence: "high" as const, basis: BASIS, recordedAt: iso(at) })
   for (const { operation, settled } of admitted) {
     const mark = await commit(operation, { kind: "provider", id: "document-provider" })
     const [count, recorded] = [1 + upTo(3), settled!]
@@ -130,16 +132,13 @@ export async function seedHistory(database: Pick<Database, "db">, [first, last]:
       const beliefId = `belief-${beliefFacts.length}`
       const kind = of(["observed", "asserted", "inferred"] as const)
       const fact: BeliefFact = { recorded, retired: null, isReplaced: false, kind, operation }
-      await db.insert(beliefRevisions).values(row(beliefId, 1, mark, position, kind, recorded))
-      let revision = 1
-      // A second active revision is neither a new Belief nor a retired one.
-      if (is(0.3)) await db.insert(beliefRevisions).values(row(beliefId, ++revision, await commit(`confirm-${beliefId}`, { kind: "dream", id: "dream" }), 0, kind, after(recorded, MINUTE)))
+      await db.insert(beliefs).values({ id: beliefId, createdWatermark: mark, createdPosition: position, createdAt: iso(recorded), subject: "s", aspect: "a", claim: "c", scope: "s", kind, confidence: "high", basis: BASIS })
       if (is(0.4)) {
-        ;[fact.retired, fact.isReplaced] = [after(recorded + MINUTE, 5 * 24 * 60 * MINUTE), is(0.5)]
-        const mark = await commit(`retire-${beliefId}`, { kind: "dream", id: "dream" })
-        await db.insert(beliefRevisions).values({ ...row(beliefId, ++revision, mark, 0, kind, fact.retired), state: "retired", retirementReason: "Simulated", replacedBy: fact.isReplaced ? { belief_id: "belief-0" } : null })
+        ;[fact.retired, fact.isReplaced] = [after(recorded + MINUTE, 5 * 24 * 60 * MINUTE), is(0.5) && beliefId !== STAND_IN]
+        const retiredWatermark = await commit(`retire-${beliefId}`, { kind: "dream", id: "dream" })
+        const retirement = { retiredWatermark, retiredPosition: 0, retiredAt: iso(fact.retired), retirementReason: "Simulated", replacedBy: fact.isReplaced ? STAND_IN : null }
+        await db.update(beliefs).set(retirement).where(eq(beliefs.id, beliefId))
       }
-      await db.insert(beliefHeads).values({ beliefId, revision })
       beliefFacts.push(fact)
     }
   }

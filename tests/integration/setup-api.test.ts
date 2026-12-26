@@ -2,12 +2,14 @@
 // GitHub and the sign-in.
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
+import { ActorKind, MutationStatus, MutationType } from "../../contracts"
 import { AccessRefused, AccessStatus, RateLimited } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"
 import { FakeGitHub, fromScenario } from "../github"
+import { as } from "../contract/examples"
 import { extracted } from "../ingestion-harness"
+import { admitLines } from "../investigation-harness"
 import { SIMULATED_KEY } from "../simulated-services"
-import { createLegacyDatabases } from "./legacy"
 import { documentOf, startProcess, startVendor } from "./operational-support"
 import { createEmptyDatabase } from "./support"
 
@@ -185,18 +187,21 @@ test("the guide for documents has the limits of this server and submits nothing"
   expect(vendor.calls).toBe(0)
 })
 
-test("an installation from before shows what it has and can be completed without new input", async () => {
-  const legacy = await createLegacyDatabases()
-  try {
-    const { setup, complete, status } = await start({}, legacy.url)
-    const before = await setup()
-    expect(before).toMatchObject({ completedAt: null, outstanding: ["guidance", "repository"], canComplete: true, steps: { ingestion: { state: "done" }, knowledge: { state: "done" } } })
-    expect(before.steps.knowledge.activeBeliefs).toBeGreaterThan(0)
-    expect((await complete()).completedBy).toBe("alex")
-    expect((await status()).beliefs).toEqual({ active: before.steps.knowledge.activeBeliefs, retired: before.steps.knowledge.retiredBeliefs, lastActivityAt: expect.any(String) })
-    expect(vendor.calls).toBe(0)
-  } finally {
-    await closeAll()
-    await legacy.drop()
-  }
+// `bun run ingest` admits through the same Core and leaves neither a document nor a pull request.
+test("Beliefs that came in at the command line count as input, and one that was retired still does", async () => {
+  const { app, setup, complete, status } = await start()
+  const [kept, dropped] = await admitLines(app.core, "handbook", [{ claim: "Exports are deleted after 30 days" }, { claim: "Exports run nightly" }])
+  const dream = as(ActorKind.Dream)
+  const retired = await app.core.commit({ operation_id: "retire", ...dream, causes: [], mutations: [{ type: MutationType.Retire, target: dropped!, reason: "Superseded", replacement: { ref: kept! } }] }, dream)
+  expect(retired.status).toBe(MutationStatus.Committed)
+
+  expect(await setup()).toMatchObject({
+    completedAt: null,
+    outstanding: ["guidance", "repository"],
+    canComplete: true,
+    steps: { ingestion: { state: "done" }, knowledge: { state: "done", activeBeliefs: 1, retiredBeliefs: 1 } },
+  })
+  expect((await complete()).completedBy).toBe("alex")
+  expect((await status()).beliefs).toEqual({ active: 1, retired: 1, lastActivityAt: expect.any(String) })
+  expect(vendor.calls).toBe(0)
 })

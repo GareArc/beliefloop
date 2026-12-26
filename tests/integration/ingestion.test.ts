@@ -20,7 +20,7 @@ import { createCanonicalStores } from "../../src/infrastructure/postgres/canonic
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceReader } from "../../src/modules/trace"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets } from "../doubles/tickets"
 import { answer, corrected, extracted, ingestionHarness, type Lifecycle, operationsIn } from "../ingestion-harness"
 import { contentsOf, createStoredCore, emptyBeliefSpace } from "./canonical"
 import { createMigratedDatabase } from "./support"
@@ -60,7 +60,7 @@ function admittedOf(result: AdmissionResult) {
   return result
 }
 
-test("zero drafts and a failed extraction leave no capture, revision or commit", async () => {
+test("zero drafts and a failed extraction leave no capture, Belief or commit", async () => {
   const before = await contents()
   const { ingestion } = setUp([answer(), { error: OperationErrorCode.Refused }])
   expect(await ingestion.text.deliver(DOC)).toEqual({ status: AdmissionStatus.Empty })
@@ -77,11 +77,11 @@ test("one and several drafts are admitted atomically with their capture, and Tra
 
   const read = await core.readSource({ source_id: many.sources[0]!.source_id, locator: "L2" })
   expect(read.status === ReadStatus.Ok && new TextDecoder().decode(read.value.bytes)).toBe("Large exports are not compressed.")
-  const { sources, belief_revisions } = await contents()
-  expect([sources!.length, belief_revisions!.length]).toEqual([2, 3])
+  const { sources, beliefs } = await contents()
+  expect([sources!.length, beliefs!.length]).toEqual([2, 3])
 
-  const reader = createTraceReader({ store, facts: createCanonicalStores(migrated.database), reviews: new RecordingReviewDesk() })
-  const resolution = await reader.resolve({ belief: many.commit.changes[1]!.after })
+  const reader = createTraceReader({ store, facts: createCanonicalStores(migrated.database), tickets: new RecordingTickets() })
+  const resolution = await reader.resolve({ belief: many.commit.changes[1]!.belief })
   expect(resolution.commits.map(({ operation_id }) => operation_id)).toEqual([many.commit.operation_id])
   expect(resolution.sources.map(({ id }) => id)).toEqual([many.sources[0]!.source_id])
   expect(operationsIn(await eventsOf(many.commit.operation_id))).toEqual([
@@ -119,8 +119,8 @@ test("a pull request with a Belief that stays misquoted commits the rest and its
   down = false
   const admitted = admittedOf(await ingestion.pullRequest.deliver(signal))
   const after = await contents()
-  expect([after.commits!.length, after.sources!.length, after.belief_revisions!.length]).toEqual([1, 1, 1])
-  expect(JSON.stringify(after.belief_revisions)).not.toContain("policy-creator")
+  expect([after.commits!.length, after.sources!.length, after.beliefs!.length]).toEqual([1, 1, 1])
+  expect(JSON.stringify(after.beliefs)).not.toContain("policy-creator")
   const events = await eventsOf(admitted.commit.operation_id)
   expect(JSON.stringify(events)).toContain("1 of 2 candidates were omitted")
 
@@ -190,7 +190,7 @@ test("an Answer stores its whole conversation once, replays it, and rejects chan
     ],
   })
   const { core, ingestion } = setUp([answer(extracted()), answer(yes)])
-  const target = admittedOf(await ingestion.text.deliver(DOC)).commit.changes[0]!.after
+  const target = admittedOf(await ingestion.text.deliver(DOC)).commit.changes[0]!.belief
   const turns = [
     { speaker: INVESTIGATOR, text: "Are large exports compressed?" },
     { speaker: { kind: ActorKind.Human, id: "dana" }, text: "No, they are not." },
@@ -198,14 +198,14 @@ test("an Answer stores its whole conversation once, replays it, and rejects chan
   const signal = {
     submissionId: "answer-1",
     author: { kind: ActorKind.Human, id: "dana" },
-    reviewId: "R-1",
+    ticketId: "T-1",
     target,
     turns,
   }
   const answered = admittedOf(await ingestion.human.deliver(signal))
   const read = await core.readSource({ source_id: answered.sources[0]!.source_id, locator: "L6-L9" })
   expect(read.status === ReadStatus.Ok && new TextDecoder().decode(read.value.bytes)).toBe(
-    "Turn 1 of 2, by investigator/investigator:\n> Are large exports compressed?\nTurn 2 of 2, by human/dana, the Final Resolution of the Review:\n> No, they are not.",
+    "Turn 1 of 2, by investigator/investigator:\n> Are large exports compressed?\nTurn 2 of 2, by human/dana, the Final Resolution of the Ticket:\n> No, they are not.",
   )
   // The scripted model has no step left: a replay is recovered from the commit.
   expect(await ingestion.human.deliver(signal)).toEqual(answered)
@@ -223,7 +223,7 @@ test("a resolution survives a failed and an empty admission, and its citations l
   const conclusion = extracted({ claim: "Only large exports stay uncompressed", evidence: [{ lines: "L13", quote: "Only large exports stay uncompressed." }] })
   const steps: ScriptedStep[] = [answer(extracted(), NEGATION), { error: OperationErrorCode.Refused }, answer(), answer(conclusion)]
   const { core, ingestion } = setUp(steps)
-  const [csv, plain] = admittedOf(await ingestion.text.deliver(DOC)).commit.changes.map(({ after }) => after) as [BeliefRef, BeliefRef]
+  const [csv, plain] = admittedOf(await ingestion.text.deliver(DOC)).commit.changes.map(({ belief }) => belief) as [BeliefRef, BeliefRef]
   const [ana, ben] = ["ana", "ben"].map(id => ({ kind: ActorKind.Human, id })) as [ActorRef, ActorRef]
   const ticket: Ticket = {
     id: "T-1",
@@ -267,9 +267,9 @@ test("a resolution survives a failed and an empty admission, and its citations l
   const text = read.status === ReadStatus.Ok ? new TextDecoder().decode(read.value.bytes) : ""
   expect(text).toContain(`Turn 2 of 4, by human/ben, citing ${beliefKey(csv)} and ${beliefKey(plain)}:\n> @ana, both of these hold?\n`)
   expect(text).not.toContain("2026-02-02")
-  for (const [, id, revision] of text.matchAll(/(\S+)@(\d+)(?= and |:)/g)) {
-    expect(await core.get({ belief_id: id! })).toMatchObject({ status: ReadStatus.Ok })
-  }
+  const [, ...cited] = text.match(/citing (\S+) and (\S+):/)!
+  for (const belief_id of cited) expect(await core.get({ belief_id })).toMatchObject({ status: ReadStatus.Ok })
+  expect(cited).toEqual([csv, plain].map(beliefKey))
 })
 
 test("an uncertain Final Resolution through the intake leaves every table unchanged", async () => {
@@ -279,7 +279,7 @@ test("an uncertain Final Resolution through the intake leaves every table unchan
   const signal = {
     submissionId: "uncertain-1",
     author: dana,
-    reviewId: "R-2",
+    ticketId: "T-2",
     target: { belief_id: "b-1" },
     turns: [
       { speaker: INVESTIGATOR, text: "Is the restricted default intentional?" },

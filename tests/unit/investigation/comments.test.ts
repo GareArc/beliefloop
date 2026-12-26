@@ -20,7 +20,7 @@ const signal: HumanSignal = {
     ...DISCUSSION.map(({ speaker, text }) => ({ speaker: person(speaker), text })),
     { speaker: person(CONCLUSIONS.scoped.resolver), text: CONCLUSIONS.scoped.text },
   ],
-  reviewId: "T-1",
+  ticketId: "T-1",
   target: { belief_id: "B-1" },
 }
 const { text, contribution } = humanCapture(signal)
@@ -39,7 +39,7 @@ beforeEach(async () => {
     as(ActorKind.Provider),
   )
   if (admitted.status !== MutationStatus.Committed) throw new Error(admitted.status)
-  answer = admitted.commit.changes[0]!.after
+  answer = admitted.commit.changes[0]!.belief
 })
 
 // There are two sources, and which of them gets which key depends on the search. Only the discussion has so many lines.
@@ -62,7 +62,7 @@ describe("the lines of a discussion that its author confirmed", () => {
   })
 
   test("need no distinction in a statement without other turns", () => {
-    const { reviewId: _, target: __, ...teach } = signal
+    const { ticketId: _, target: __, ...teach } = signal
     expect(confirmedLines(humanCapture({ ...teach, turns: [signal.turns.at(-1)!] }).text)).toBeNull()
   })
 })

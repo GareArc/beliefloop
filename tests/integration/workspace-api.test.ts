@@ -353,8 +353,9 @@ describe("a Ticket", () => {
     expect(citationOf(later, limit)).toMatchObject({
       ref: limit,
       isActive: false,
-      belief: { state: "active", revision: 1 },
-      current: { state: "retired", retirement_reason: "The rule was replaced", replaced_by: importing },
+      roles: ["premise", "discussion"],
+      belief: { id: limit.belief_id, state: "retired", retirement: { reason: "The rule was replaced", replaced_by: importing } },
+      sources: citationOf(detail, limit)!.sources,
     })
   })
 
@@ -366,7 +367,7 @@ describe("a Ticket", () => {
     expect(errorOf(await comment({ mentions: ["nobody"] }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({}, "nobody"))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ references: [{ belief_id: "belief-unknown" }] }))).toEqual([400, "invalid_input"])
-    expect(errorOf(await comment({ references: [{ ...finding.beliefs.limit, revision: 2 }] }))).toEqual([400, "invalid_input"])
+    expect(errorOf(await comment({ references: [{ ...finding.beliefs.limit, version: 2 }] }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ speaker: "alex" }))).toEqual([400, "invalid_input"])
     expect(errorOf(await comment({ text: " " }))).toEqual([400, "invalid_input"])
     expect((await server.ticket(id)).discussion).toEqual([])

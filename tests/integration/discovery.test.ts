@@ -134,7 +134,7 @@ async function opens({ destination: { operation, params, query } }: EntityLink) 
   const at = params as Record<string, string>
   const paths = {
     getTicket: `/api/tickets/${at.ticketId}`,
-    getBelief: `/api/beliefs/${at.beliefKey}`,
+    getBelief: `/api/beliefs/${at.beliefId}`,
     getSource: `/api/sources/${at.sourceId}`,
     getSourceFragment: `/api/sources/${at.sourceId}/fragment?${new URLSearchParams(query as Record<string, string>)}`,
     getDocument: `/api/documents/${encodeURIComponent(at.document!)}`,
@@ -153,13 +153,13 @@ async function everything(): Promise<Record<"ticket" | "belief" | "source" | "do
   const time = (at: string | Date) => new Date(at).getTime()
   const [tickets, beliefs, sources, documents] = await Promise.all([
     rows(sql`select t.*, r.ticket_id is not null as resolved from tickets t left join ticket_resolutions r on r.ticket_id = t.id`),
-    rows(sql`select r.* from belief_revisions r where revision = (select max(revision) from belief_revisions o where o.belief_id = r.belief_id)`),
+    rows(sql`select *, case when retired_at is null then 'active' else 'retired' end as state from beliefs`),
     rows(sql`select id, captured_at, origin_location, origin_version, bytes from sources`),
     rows(sql`select d.name, d.added_at, v.text from intake_documents d join intake_document_versions v on v.document = d.name`),
   ])
   return {
     ticket: tickets.map(({ id, published_at, question, reason, resolved, classification, tags }) => ({ key: `ticket:${id}`, at: time(published_at), title: question, text: reason, status: resolved ? "resolved" : "open", classification, tags })),
-    belief: beliefs.map(({ belief_id, recorded_at, claim, subject, aspect, scope, state, kind }) => ({ key: `belief:${belief_id}@${revision}`, at: time(recorded_at), title: claim, text: [subject, aspect, scope].join("\n"), state, kind })),
+    belief: beliefs.map(({ id, created_at, claim, subject, aspect, scope, state, kind }) => ({ key: `belief:${id}`, at: time(created_at), title: claim, text: [subject, aspect, scope].join("\n"), state, kind })),
     source: sources.map(({ id, captured_at, origin_location, origin_version, bytes }) => ({ key: `source:${id}`, at: time(captured_at), title: origin_location, text: `${origin_version ?? ""}\n${new TextDecoder().decode(bytes)}` })),
     document: documents.map(({ name, added_at, text }) => ({ key: `document:${name}`, at: time(added_at), title: name, text })),
   }
@@ -218,9 +218,9 @@ describe("the search", () => {
       [first.id, `ticket:${first.id}`],
       [`ticket:${first.id}`, `ticket:${first.id}`],
       [change.belief_id, `belief:${beliefKey(change)}`],
-      // The Belief was retired since, and it is found as it is now.
-      [beliefKey(limit), `belief:${limit.belief_id}@2`],
-      [`belief:${beliefKey(limit)}`, `belief:${limit.belief_id}@2`],
+      // The Belief was retired since, and its ID still leads to it.
+      [beliefKey(limit), `belief:${limit.belief_id}`],
+      [`belief:${beliefKey(limit)}`, `belief:${limit.belief_id}`],
       ["S-investigate-1-rule", "source:S-investigate-1-rule"],
       ["investigate-1", "judgment:investigate-1"],
       [uploads, `topic:${uploads}`],
@@ -286,7 +286,7 @@ describe("the search", () => {
     const found = await discover({ topic: uploads, limit: 200 })
     const adopted = (await app.interaction.tagged([uploads])).flatMap(ticket => ticket.adopted.map(({ belief_id }) => belief_id))
     expect(keysOf(found.items).filter(key => key.startsWith("ticket")).sort()).toEqual([`ticket:${first.id}`, `ticket:${second.id}`].sort())
-    expect(new Set(keysOf(found.items).filter(key => key.startsWith("belief")).map(key => key.slice(7, key.lastIndexOf("@"))))).toEqual(new Set(adopted))
+    expect(new Set(keysOf(found.items).filter(key => key.startsWith("belief")).map(key => key.slice("belief:".length)))).toEqual(new Set(adopted))
     expect(await app.topics.activeOf([scanning])).toEqual([])
     expect(await discover({ topic: scanning })).toEqual(await discover({ topic: "topic-unknown" }))
     expect((await discover({ topic: scanning })).counts).toMatchObject({ ticket: 0, belief: 0, source: null })
@@ -363,7 +363,7 @@ describe("related records", () => {
     expect(new Set(groups.cites!.keys)).toEqual(new Set([...evidence, ...ticket.basis.source_refs.map(({ source_id }) => `source:${source_id}`)]))
     expect(groups.asked_by).toEqual({ keys: ["judgment:investigate-1"], total: 1 })
     const admission = intake!.admission
-    expect(new Set(groups.answered_with!.keys)).toEqual(new Set(admission?.status === "admitted" ? admission.commit.changes.map(({ after }) => `belief:${beliefKey(after)}`) : []))
+    expect(new Set(groups.answered_with!.keys)).toEqual(new Set(admission?.status === "admitted" ? admission.commit.changes.map(({ belief }) => `belief:${beliefKey(belief)}`) : []))
     expect(groups.has_topic!.keys).toEqual([`topic:${uploads}`])
     expect(groups.same_topic).toEqual({ keys: [`ticket:${second.id}`], total: 1 })
     expect([discussion.length, resolution!.resolver.id]).toEqual([DISCUSSION.length, RESOLVER])
@@ -373,13 +373,13 @@ describe("related records", () => {
     expect(Object.keys(groupsOf((await related(`ticket:${third.id}`)).body))).toEqual(["cites", "asked_by"])
   })
 
-  test("of a Belief are what it cites, what cites it and its replacements, from the exact revision", async () => {
+  test("of a Belief are what it cites, what cites it and its replacements, also after its retirement", async () => {
     const { limit, change, inferred } = finding.beliefs
     const old = groupsOf((await related(`belief:${beliefKey(limit)}`)).body)
     expect(old.cites!.keys).toEqual(["source:S-investigate-1-rule"])
     expect(new Set(old.cited_by!.keys)).toEqual(new Set([`belief:${beliefKey(inferred)}`, ...[first, third].map(({ id }) => `ticket:${id}`)]))
     expect(old.replaced_by).toEqual({ keys: [`belief:${beliefKey(change)}`], total: 1 })
-    expect(groupsOf((await related(`belief:${beliefKey(change)}`)).body).replaces).toEqual({ keys: [`belief:${limit.belief_id}@2`], total: 1 })
+    expect(groupsOf((await related(`belief:${beliefKey(change)}`)).body).replaces).toEqual({ keys: [`belief:${beliefKey(limit)}`], total: 1 })
   })
 
   test("of a capture, its document, a judgment, a Topic and a member", async () => {
@@ -410,7 +410,7 @@ describe("related records", () => {
     }
     const unknown = await related("topic:unknown")
     expect(unknown.status).toBe(404)
-    for (const key of [`topic:${scanning}`, "ticket:none", "belief:none@1", "belief:none", `belief:${finding.beliefs.limit.belief_id}@9`, "source:none", "document:none.md", "judgment:none", "judgment:admit-investigate-1-rule", "member:none"]) {
+    for (const key of [`topic:${scanning}`, "ticket:none", "belief:none", `belief:${finding.beliefs.limit.belief_id}@1`, "source:none", "document:none.md", "judgment:none", "judgment:admit-investigate-1-rule", "member:none"]) {
       expect([key, await related(key)]).toEqual([key, unknown])
     }
     expect((await related("review:1")).status).toBe(400)

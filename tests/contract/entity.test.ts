@@ -32,7 +32,7 @@ describe("a reference to a record", () => {
     expect(parsed(link.destination)).toEqual(VALID)
   })
 
-  test("the key names the exact revision, and never the lines of a capture", () => {
+  test("the key of a Belief is its ID alone, and that of a capture leaves out the lines", () => {
     expect(entityKey(REFS.belief)).toBe("belief:belief-rule")
     const lines: EntityRef = { kind: "source", source: { source_id: "source-pull-412", locator: "L8-L9" } }
     expect(entityKey(lines)).toBe(entityKey(REFS.source))

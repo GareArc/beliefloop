@@ -22,7 +22,7 @@ import { as, draft, prepared } from "../contract/examples"
 import { simulatedFacts } from "../doubles/canonical-facts"
 import { contentHash, SimulatedCore } from "../doubles/cognitive-core"
 import { RecordingTickets } from "../doubles/tickets"
-import { traceHarness } from "../trace-harness"
+import { judgmentSearchHarness, traceHarness } from "../trace-harness"
 import { emptyBeliefSpace } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase } from "./support"
@@ -65,7 +65,7 @@ describeInstrumentation("module with PostgreSQL", emptied)
 describeTraceReader("PostgreSQL", emptied)
 describeJudgmentSearch("PostgreSQL", async () => {
   await emptied()
-  return createPostgresTraceStore(migrated.database)
+  return judgmentSearchHarness(createPostgresTraceStore(migrated.database))
 })
 
 describe("trace storage", () => {

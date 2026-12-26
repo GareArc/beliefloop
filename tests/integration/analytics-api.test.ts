@@ -479,7 +479,7 @@ test("a new workspace: without a record everything is 0 and known, and a real qu
     const history = historian(fresh.app)
     const basis = { source_refs: [{ source_id: "S-rule", locator: "L1" }], premise_refs: [], reason: "The line says so" }
     const { changes } = await history.commit(ActorKind.Provider, "admit-rule", [{ type: "create", draft: draft({ basis }) }], [prepared("S-rule", "Exports are CSV\n")])
-    const ref = changes[0]!.after
+    const ref = changes[0]!.belief
     // The first attempt fails. The second one asks two questions.
     await history.run(ActorKind.Investigator, "investigate-1", async () => Promise.reject(new Error("simulated"))).catch(() => {})
     const ask = (question: string, trace: TraceRef[]): Output => ({ type: "review", classification: "open_question", intent: { target: { ref }, question, reason: "It is not said", delivery: "board" }, basis: { source_refs: [], premise_refs: [ref], reason: "The rule names no owner" }, reads: trace })

@@ -32,7 +32,7 @@ afterEach(() => migrated.drop())
 async function sessionIn({ db }: Database): Promise<Record<string, string>> {
   const [token, now, later] = ["simulated-token", new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()]
   await db.insert(members).values({ id: "member-1", issuer: "https://accounts.example.com", subject: "1", email: "ada@example.com", googleName: "Ada Osei", role: "member", firstSignedInAt: now, lastSignedInAt: now })
-  await db.insert(memberSessions).values({ id: createSessionTokens(SIGN_IN_ENVIRONMENT.SESSION_SECRET).idOf(token), memberId: "member-1", createdAt: now, expiresAt: later })
+  await db.insert(memberSessions).values({ id: createSessionTokens(SIGN_IN_ENVIRONMENT.SESSION_SECRET).idOf(token), publicId: crypto.randomUUID(), memberId: "member-1", createdAt: now, expiresAt: later })
   return { Cookie: `${SESSION_COOKIE}=${token}` }
 }
 
@@ -87,8 +87,7 @@ test.each([
   ["an unknown command", ["constructor"]],
   ["no task", ["investigate", "--seed", "B-1"]],
   ["no seed", ["investigate", "--task", "manual-1"]],
-  ["a seed without a revision", ["investigate", "--task", "manual-1", "--seed", "B-1"]],
-  ["a revision that is no number", ["investigate", "--task", "manual-1", "--seed", "B-1@1x"]],
+  ["an empty seed", ["investigate", "--task", "manual-1", "--seed", ""]],
   ["a repeated seed", ["investigate", "--task", "manual-1", "--seed", "B-1", "--seed", "B-1"]],
   ["an unknown option", ["investigate", "--task", "manual-1", "--sed", "B-1"]],
 ])("%s is refused before anything starts", async (_, command) => {
@@ -131,11 +130,11 @@ test("the server dispatches on its own, and a manual task uses the same services
   expect(await simulated("drain").exit()).toMatchObject({ code: 0 })
   expect(await dispatched()).toEqual({ cursor: 11, tasks: Array(10).fill("completed") })
 
-  const { belief_id } = changes[0]!.after
-  const manual = ["investigate", "--task", "manual-1", "--seed", `${belief_id}@${revision}`]
+  const { belief_id } = changes[0]!.belief
+  const manual = ["investigate", "--task", "manual-1", "--seed", belief_id]
   expect(await simulated(...manual).exit()).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"investigated"`) })
   vendor.reply(status(400))
-  const failed = await simulated("investigate", "--task", "manual-2", "--seed", `${belief_id}@${revision}`).exit()
+  const failed = await simulated("investigate", "--task", "manual-2", "--seed", belief_id).exit()
   expect(failed).toMatchObject({ code: 1, output: expect.stringContaining(`"event":"investigation_failed"`) })
 }, 30_000)
 

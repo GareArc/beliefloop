@@ -222,9 +222,9 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
     limit(seeds, notes)
     const keys = hits.map(hit => evidence.retrieve(hit, seeds))
     const presented = await present(keys, hits, seeds, OPENED_PER_CALL, notes, [answer.trace])
-    // What else the projection returned is passed on as text. Only the exact references in it are replaced by keys.
+    // What else the projection returned is passed on as text. Only the IDs of the hits in it are replaced by keys.
     let text = Object.keys(details).length > 0 ? JSON.stringify(details) : ""
-    for (const [index, { belief_id }] of hits.entries()) text = text.replaceAll(JSON.stringify(belief_id), JSON.stringify(keys[index]!))
+    for (const [index, { belief_id }] of hits.entries()) text = text.replaceAll(belief_id, keys[index]!)
     return {
       outcome: presented.outcome,
       content: { status, coverage: clip(coverage, NOTE_CHARS), ...presented.content, ...(text && { details: clip(text, DETAILS_CHARS) }) },
