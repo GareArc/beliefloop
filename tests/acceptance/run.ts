@@ -390,6 +390,10 @@ async function configuration(): Promise<void> {
     const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
     equal("diffs that were read", reads(read) - reads(before), 1)
     equal("attempts of each input", await query("select distinct attempts from intake_deliveries"), "1")
+    // The simulated model finds nothing to record in the document and in the pull request. That is no failure.
+    const { version } = await ana.call("getDocumentVersion", { params: { document: name, version: 1 } })
+    const { pullRequests } = await ana.call("getRepository", { params: REPOSITORY })
+    equal("the results", [version.processing.state, version.processing.failure, pullRequests.failed], ["empty", null, 0])
     const added = (await captures()) - earlier
     await restartWith({}, "--wait", "--force-recreate")
     await Bun.sleep(8_000)

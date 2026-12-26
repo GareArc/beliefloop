@@ -99,7 +99,7 @@ Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/be
 
 | Level | State |
 |---|---|
-| Automated, on real PostgreSQL | 1763 unit and contract tests, 779 integration tests, `bun run check` and `smoke:compose`: `passed`. One [older timing race](https://github.com/GareArc/beliefloop/issues/69) of a recovery test showed up in the run of the whole suite. Repeated alone, the test passes, and fails once in 160 times on this build and on the one before |
+| Automated, on real PostgreSQL | 1763 unit and contract tests, 779 integration tests, `bun run check` and `smoke:compose`: `passed`. One [older timing race](https://github.com/GareArc/beliefloop/issues/69) of a recovery test showed up in the run of the whole suite. Repeated alone, it fails about once in 80 times, also on `f1b8d58`, the build before this milestone |
 | Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 29 of 29 checks on an empty volume and 8 of 8 on one that the earlier version filled |
 | Harness | `bun run test:web`: `passed` on fixtures, on the replay and on a live server with two signed-in people |
 | Sign-in at the real Google | `pending`: needs the client of the operator |
