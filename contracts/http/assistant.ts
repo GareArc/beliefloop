@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { EvidenceLink } from "./entity"
-import { AnswerKind, ApiErrorCode, ApiFailure, HttpMethod, ImplementationStatus, operation, pageOf, pageQuery, StreamFailed } from "./operation"
+import { AnswerKind, ApiErrorCode, ApiFailure, HttpMethod, operation, pageOf, pageQuery, StreamFailed } from "./operation"
 
 // Guidance for one member, and an assistant that answers questions about what the workspace knows. See #103. The texts of
 // `describe` are part of the OpenAPI document.
@@ -144,7 +144,6 @@ export type AssistantEvent = z.infer<typeof AssistantEvent>
 
 const CONVERSATIONS = "/api/me/assistant/conversations"
 const conversationPath = { conversationId: Id }
-const { Planned } = ImplementationStatus
 
 export const ASSISTANT_OPERATIONS = {
   listNextSteps: operation({
@@ -159,21 +158,21 @@ export const ASSISTANT_OPERATIONS = {
     summary: "How to prepare a document so that it can be compared with what else is known. It submits nothing",
     response: DocumentGuide,
   }),
-  listConversations: operation({ method: HttpMethod.Get, path: CONVERSATIONS, summary: "The own conversations with the assistant, the last used first", status: Planned, query: pageQuery, response: pageOf(ConversationSummary) }),
+  listConversations: operation({ method: HttpMethod.Get, path: CONVERSATIONS, summary: "The own conversations with the assistant, the last used first", query: pageQuery, response: pageOf(ConversationSummary) }),
   createConversation: operation({
     method: HttpMethod.Post,
     path: CONVERSATIONS,
     summary: "Starts an empty one. Nothing is asked yet, and no model is called",
-    status: Planned,
+   
     body: z.strictObject({ title: Text.trim().max(120).nullable().default(null) }),
     response: Conversation,
   }),
-  getConversation: operation({ method: HttpMethod.Get, path: `${CONVERSATIONS}/:conversationId`, summary: "One own conversation with its messages, also while an answer is being written", status: Planned, params: conversationPath, response: Conversation }),
+  getConversation: operation({ method: HttpMethod.Get, path: `${CONVERSATIONS}/:conversationId`, summary: "One own conversation with its messages, also while an answer is being written", params: conversationPath, response: Conversation }),
   deleteConversation: operation({
     method: HttpMethod.Delete,
     path: `${CONVERSATIONS}/:conversationId`,
     summary: "Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes",
-    status: Planned,
+   
     params: conversationPath,
     body: z.strictObject({}),
     response: z.strictObject({ deleted: Id }),
@@ -183,7 +182,7 @@ export const ASSISTANT_OPERATIONS = {
     path: `${CONVERSATIONS}/:conversationId/messages`,
     summary:
       "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
-    status: Planned,
+   
     answers: AnswerKind.Events,
     errors: [ApiErrorCode.Conflict],
     params: conversationPath,
@@ -194,7 +193,7 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${CONVERSATIONS}/:conversationId/messages/:messageId/stop`,
     summary: "Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is",
-    status: Planned,
+   
     params: { ...conversationPath, messageId: Id },
     body: z.strictObject({}),
     response: AssistantAnswer,

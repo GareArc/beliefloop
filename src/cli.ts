@@ -68,6 +68,7 @@ async function startWork(app: Application, { backgroundWork }: ServerConfig, log
     }
     if (told !== null) log("sign_in_configured")
     app.projections.start()
+    app.assistance.start()
     app.collection.start()
     app.resolutions.start()
     // What they would take up stays stored, and a later start with them takes it up.
@@ -96,7 +97,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await Promise.all([app.investigations.runtime.stop(), app.investigations.maintenance.stop(), app.collection.stop(), app.resolutions.stop()])
+    await Promise.all([app.investigations.runtime.stop(), app.investigations.maintenance.stop(), app.collection.stop(), app.resolutions.stop(), app.assistance.stop()])
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})

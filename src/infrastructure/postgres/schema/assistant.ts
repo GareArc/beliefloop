@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import { foreignKey, index, integer, pgTable, unique, uniqueIndex } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import type { ApiFailure, Citation, MessageState } from "../../../../contracts/http"
+import type { Id, OperationFailure } from "../../../../contracts"
+import type { AnswerState, Citation } from "../../../modules/assistant"
 import { exactText, instant, jsonb } from "../columns"
 
 // The conversations of a member with the assistant. They are private and no Source. Deleting one deletes its messages.
@@ -28,8 +28,8 @@ export const assistantMessages = pgTable(
     text: exactText().notNull(),
     // The rest is null for a question.
     citations: jsonb().$type<Citation[]>(),
-    state: exactText().$type<MessageState>(),
-    failure: jsonb().$type<ApiFailure["error"]>(),
+    state: exactText().$type<AnswerState>(),
+    failure: jsonb().$type<OperationFailure>(),
     createdAt: instant("created_at").notNull(),
     endedAt: instant("ended_at"),
     // While it is running: when the process that writes it is taken for dead, unless it says otherwise before.

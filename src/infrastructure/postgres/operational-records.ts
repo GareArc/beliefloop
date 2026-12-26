@@ -2,6 +2,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull, notLike, type SQ
 import { AdmissionStatus, BeliefState, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
 import type { InvestigationTask } from "../../application/runtime"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
+import { ASSISTANT_TASK_PREFIX } from "../../modules/assistant"
 import { DeliveryState } from "../../modules/sources"
 import { type InvestigatingRole, periodOf, type SeedAllowance, SeedOrigin, seedsLeft } from "../../runtime/batches"
 import { REVIEW_TASK_PREFIX } from "../../runtime/candidates"
@@ -191,7 +192,8 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
     },
 
     // The condition on the name stands here as in the index `trace_events_calls`, or PostgreSQL would not use it. A call that
-    // a stop cut off says nothing about the model. The payload is decoded here, because PostgreSQL cannot take every one
+    // a stop cut off says nothing about the model. One of the assistant is left out, because everybody reads this, and it
+    // would tell when a member asked something. The payload is decoded here, because PostgreSQL cannot take every one
     // apart. Its text only tells most calls of tools from those of a model.
     async lastModelCall() {
       const isCall = sql`${traceEvents.name} = ${sql.raw(`'${TraceEventName.CallEnded}'`)}`
@@ -202,7 +204,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
             .select({ at: traceEvents.timestamp, data: traceEvents.data })
             .from(traceEvents)
             .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
-            .where(and(isCall, mayNameModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`)))
+            .where(and(isCall, mayNameModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`), notLike(traceRuns.taskId, `${ASSISTANT_TASK_PREFIX}%`)))
             .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
             .limit(CALLS_PER_READ)
             .offset(offset),

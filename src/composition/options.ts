@@ -228,6 +228,9 @@ export type Application = Platform & {
   // Hands resolutions to the Human Provider in the background. Started by the command that serves.
   resolutions: PeriodicTrigger
   investigations: Investigations
+  // Ends the answers of the assistant that a dead process left behind. Started by the command that serves. A stop also ends
+  // the answers that this process writes, and it answers no question after it.
+  assistance: PeriodicTrigger
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
 }
