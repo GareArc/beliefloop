@@ -595,6 +595,12 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     getTicketTrace: async ({ params }) => traceOf(params.ticketId),
     getTicketGraph: async ({ params, viewerId }) => graphOf(params.ticketId, viewerId),
     getBeliefReplacements: async ({ params }) => replacementsOf(params.beliefKey),
+    // The fixture has the attempts of this one pull request only.
+    getProvenance: async ({ query: { sourceId, repository, number } }) => {
+      const { response } = EXAMPLES.getProvenance
+      const isIts = sourceId === undefined ? repository === "acme/gateway" && number === 412 : sourceId === pullSource.id
+      return found(isIts ? response : undefined)
+    },
     listActivity: async ({ query, viewerId }) => {
       const events = activity(viewerId)
       const count = (type: ActivityType) => events.filter(event => event.type === type).length

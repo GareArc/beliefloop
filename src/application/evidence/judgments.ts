@@ -18,6 +18,7 @@ import {
 import {
   ApiError,
   ApiErrorCode,
+  type AttemptView,
   displayId,
   DisplayKind,
   type EVIDENCE_OPERATIONS,
@@ -100,6 +101,17 @@ export const inferencesIn = ({ record }: PublicJudgment) =>
 function failureOf({ end }: RunRecord): RunView["failure"] {
   return end?.failure ? { ...end.failure, message: `This attempt ended with the failure ${end.failure.code}` } : null
 }
+
+// One attempt of any operation. Its usage is that of its own calls alone.
+export const attemptOf = (run: RunRecord, events: TraceEvent[]): AttemptView => ({
+  runId: run.runId,
+  actor: run.actor,
+  startedAt: run.startedAt,
+  endedAt: run.end?.at ?? null,
+  status: run.end?.status ?? null,
+  failure: failureOf(run),
+  usage: usageOf(events),
+})
 
 export function createJudgmentViews({ traces, catalog, interaction, views }: JudgmentPorts): JudgmentViews {
   // A recorded judgment never changes, so its content is read once in the life of this process.
@@ -193,12 +205,7 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
     if (!run) return null
     const shown = events.map(event => (event.name === TraceEventName.JudgmentRecorded ? { ...event, data: record as TraceEvent["data"] } : event))
     return {
-      runId: run.runId,
-      actor: run.actor,
-      startedAt: run.startedAt,
-      endedAt: run.end?.at ?? null,
-      status: run.end?.status ?? null,
-      failure: failureOf(run),
+      ...attemptOf(run, events),
       projections: run.projections,
       searches: run.searches.map(({ contributions, ...search }) => ({
         ...search,
@@ -208,7 +215,6 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
         const seeds = attribution === "unknown" ? attribution : attribution.flatMap(subject => ("seed" in subject ? [subject.seed] : []))
         return { record, stage, seeds }
       }),
-      usage: usageOf(events),
     }
   }
 

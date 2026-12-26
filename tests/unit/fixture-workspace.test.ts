@@ -184,6 +184,13 @@ test("every Ticket has a graph and every Belief its replacements, also after a r
   expect((await get("getBeliefReplacements", "/api/beliefs/belief-rule@1/replacements")).steps).toEqual([])
 })
 
+test("the provenance of the pull request is found by number and by capture, and no other subject gets it", async () => {
+  const { send, get } = open()
+  const byNumber = await get("getProvenance", "/api/provenance?repository=acme/gateway&number=412")
+  expect(await get("getProvenance", `/api/provenance?sourceId=${byNumber.capture!.ref.source_id}`)).toEqual(byNumber)
+  expect((await send("GET", "/api/provenance?repository=acme/web&number=87")).status).toBe(404)
+})
+
 test("the next steps follow what the member did", async () => {
   const { send, get } = open()
   const codes = async (member?: string) => (await get("listNextSteps", "/api/me/next-steps", member)).steps.map(({ code }) => code)

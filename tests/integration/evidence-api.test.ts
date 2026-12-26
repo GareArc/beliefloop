@@ -378,8 +378,9 @@ async function everyPath(current: Application): Promise<string[]> {
     return parameter ? (values[parameter] ?? []).map(value => path.replace(`:${parameter}`, value)) : [path]
   })
   const more = ["finding", "aligned", "none"].map(outcome => `/api/judgments?outcome=${outcome}`)
-  // A search has to name its words.
-  return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
+  const provenance = [...sources.map(id => `/api/provenance?sourceId=${id}`), ...tickets.map(id => `/api/provenance?ticketId=${id}`)]
+  // A search has to name its words, and a provenance its subject.
+  return [...paths.filter(path => !path.includes(":") && !["/api/search", "/api/provenance"].includes(path)), ...more, ...text, ...provenance]
 }
 
 // The members of these servers are simulated, so there is no sign-in to show.
