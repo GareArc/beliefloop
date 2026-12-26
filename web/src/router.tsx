@@ -1,7 +1,8 @@
 import { Permission, SIGN_IN_ERROR_PARAM } from "@contracts/http"
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useSearch } from "@tanstack/react-router"
-import { Activity, Database, Users } from "lucide-react"
+import { Database, Users } from "lucide-react"
 import { z } from "zod"
+import { ActivityWorkspace } from "@/features/activity/activity-workspace"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
@@ -24,6 +25,10 @@ const KnowledgeSearch = z.object({
   belief: z.string().optional().catch(undefined),
 })
 
+const ActivitySearch = z.object({
+  tab: z.enum(["all", "judgments", "publication", "intake", "feedback", "maintenance"]).optional().catch(undefined),
+})
+
 function InboxPage() {
   const { ticket } = useSearch({ from: "/_workbench/inbox" })
   return <FindingsWorkspace mode="inbox" selectedTicketId={ticket} />
@@ -37,6 +42,11 @@ function AllFindingsPage() {
 function KnowledgePage() {
   const { belief } = useSearch({ from: "/_workbench/knowledge" })
   return <KnowledgeWorkspace selectedBeliefKey={belief} />
+}
+
+function ActivityPage() {
+  const { tab } = useSearch({ from: "/_workbench/activity" })
+  return <ActivityWorkspace activeTab={tab ?? "all"} />
 }
 
 function SetupPage() {
@@ -91,14 +101,8 @@ const knowledgeRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/activity",
-  component: () => (
-    <PhasePlaceholder
-      title="Activity"
-      icon={Activity}
-      phaseLabel="Phase 4"
-      description="Categorized workspace activity feed and Judgment records showing aligned, no-finding, and unresolved outcomes."
-    />
-  ),
+  validateSearch: ActivitySearch,
+  component: ActivityPage,
 })
 
 const sourcesRoute = createRoute({
