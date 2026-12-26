@@ -8,6 +8,9 @@ import {
   type ModelUsage,
   OperationError,
   OperationErrorCode,
+  type TextGateway,
+  type TextRequest,
+  type TextResult,
   type ToolCall,
   TraceEventName,
   type VectorSpace,
@@ -69,6 +72,32 @@ export class ScriptedModel implements ModelGateway {
     const parsed = request.output.safeParse(output)
     if (!parsed.success) return fail(OperationErrorCode.MalformedOutput)
     return { type: "output", output: parsed.data, usage, trace: await succeed(output) }
+  }
+}
+
+// SIMULATED. Also writes one answer, piece by piece. What `answer` does between its pieces decides when the next one comes, and
+// whatever it throws is the failure of the call.
+export class ScriptedWriter extends ScriptedModel implements TextGateway {
+  readonly asked: TextRequest[] = []
+
+  constructor(steps: ScriptedStep[], private readonly answer: (request: TextRequest) => AsyncIterable<string>) {
+    super(steps)
+  }
+
+  async stream(request: TextRequest, context: ExecutionContext, onText: (piece: string) => void): Promise<TextResult> {
+    this.asked.push(request)
+    if (!context.allowance.startCall()) throw new OperationError(OperationErrorCode.BudgetExhausted, "The allowance is used up")
+    const callId = crypto.randomUUID()
+    const model = { model: MODEL, profile: PROFILE, attempt: 1, purpose: null }
+    await context.trace.record({ name: TraceEventName.CallStarted, data: { callId, operation: "model.stream", input: toJson(request), model } })
+    let text = ""
+    for await (const piece of this.answer(request)) {
+      context.signal.throwIfAborted()
+      text += piece
+      onText(piece)
+    }
+    const trace = await context.trace.record({ name: TraceEventName.CallEnded, data: { callId, output: text, failure: null, model: { model: MODEL, usage: null } } })
+    return { text, usage: null, trace }
   }
 }
 

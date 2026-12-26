@@ -118,16 +118,14 @@ export function createAssistant({ store, write, run, paidWork, modelProblem, clo
 
     async function endOf(): Promise<AnswerEnd> {
       const invocation = { taskId: `${ASSISTANT_TASK_PREFIX}${answerId}`, causes: [], actor: { kind: ActorKind.Assistant, id: ActorKind.Assistant }, budget: ANSWER_BUDGET }
-      try {
-        await run(invocation, context => write({ question: question.text, said }, context, take), stop.signal)
-        return { state: AnswerState.Completed }
-      } catch (error) {
-        if (reason === "shutdown") return { state: AnswerState.Failed, failure: STOPPED_SERVER }
-        if (reason !== null) return { state: AnswerState.Interrupted }
-        const failure = error instanceof OperationError ? error.toFailure() : unavailable("The answer failed unexpectedly").toFailure()
-        if (failure.code === OperationErrorCode.Misconfigured && guard.halt(admission)) log("assistant_halted", { code: failure.code, action: "Correct the model configuration of the assistant" })
-        return { state: AnswerState.Failed, failure }
-      }
+      const error = await run(invocation, context => write({ question: question.text, said }, context, take), stop.signal).then(() => null, (thrown: unknown) => thrown)
+      // Before what the run says. Nothing was taken after the stop, so an answer that came to its end meanwhile is not whole.
+      if (reason === "shutdown") return { state: AnswerState.Failed, failure: STOPPED_SERVER }
+      if (reason !== null) return { state: AnswerState.Interrupted }
+      if (error === null) return { state: AnswerState.Completed }
+      const failure = error instanceof OperationError ? error.toFailure() : unavailable("The answer failed unexpectedly").toFailure()
+      if (failure.code === OperationErrorCode.Misconfigured && guard.halt(admission)) log("assistant_halted", { code: failure.code, action: "Correct the model configuration of the assistant" })
+      return { state: AnswerState.Failed, failure }
     }
 
     async function settle(): Promise<EndedAnswer | null> {
@@ -238,8 +236,9 @@ export function createAssistant({ store, write, run, paidWork, modelProblem, clo
     async close() {
       isClosing = true
       const all = async () => {
-        await Promise.allSettled(asking)
         for (const { end } of live.values()) end("shutdown")
+        // One that is just being stored ends as soon as it starts.
+        await Promise.allSettled(asking)
         await Promise.allSettled([...live.values()].map(({ settled }) => settled))
       }
       await within(clock, stopMs, all(), late()).catch(() => log("assistant_not_stopped", { answers: live.size }))
