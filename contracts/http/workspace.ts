@@ -176,7 +176,7 @@ export const WORKSPACE_OPERATIONS = {
   listMembers: operation({
     method: HttpMethod.Get,
     path: "/api/members",
-    summary: "The preset directory",
+    summary: "The preset members of the workspace",
     response: z.strictObject({ members: z.array(Member), groups: z.array(Group) }),
   }),
   listFindings: operation({
