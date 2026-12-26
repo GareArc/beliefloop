@@ -1,5 +1,4 @@
 import {
-  type AdmissionResult,
   AdmissionStatus,
   beliefKey,
   type BeliefRef,
@@ -40,7 +39,7 @@ import {
   ResolveStatus,
 } from "../modules/interaction"
 import type { Clock } from "../shared/clock"
-import { shownFailure } from "./failures"
+import { lastFailureOf } from "./failures"
 import { admissionsOf, processingStateOf, summariesOf, type TopicNames } from "./findings"
 import type { People } from "./people"
 
@@ -65,14 +64,6 @@ type Role = CitedBeliefView["roles"][number]
 const POLL_SECONDS = 10
 
 const noTicket = () => new ApiError(ApiErrorCode.NotFound, "There is no such Ticket")
-
-function lastFailureOf(admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null {
-  if (admission?.status === AdmissionStatus.Rejected) {
-    const message = `Lifecycle rejected the admission: ${admission.rejection.status}`
-    return { code: OperationErrorCode.InvalidInput, message, retryable: false }
-  }
-  return shownFailure(admission?.status === AdmissionStatus.Failed ? admission.failure : earlier)
-}
 
 const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] => {
   const isCited = (refs: BeliefRef[]) => refs.some(cited => beliefKey(cited) === beliefKey(ref))
