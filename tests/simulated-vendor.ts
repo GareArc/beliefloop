@@ -16,7 +16,7 @@ export const [, MOBILE_DEFAULT] = TWO_DEFAULTS.map(({ claim }) => claim) as [str
 
 // The conclusion stands at the end of the frozen text, so its line depends on the discussion before it.
 function atConclusion(belief: ReturnType<typeof extracted>, prompt: string) {
-  const line = prompt.match(new RegExp(`^(L\\d+)\\| ${CONCLUSIONS.scoped.text.slice(0, 30)}`, "m"))?.[1]
+  const line = prompt.match(new RegExp(`^(L\\d+)\\| (?:> )?${CONCLUSIONS.scoped.text.slice(0, 30)}`, "m"))?.[1]
   return line ? { ...belief, evidence: belief.evidence.map(({ quote }) => ({ lines: line, quote })) } : belief
 }
 

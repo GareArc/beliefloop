@@ -38,6 +38,8 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/integrations/github/repositories/:owner/:name": "member",
   "PATCH /api/integrations/github/repositories/:owner/:name": "admin",
   "POST /api/integrations/github/repositories/:owner/:name/access": "admin",
+  "POST /api/integrations/github/repositories/:owner/:name/archive": "admin",
+  "POST /api/integrations/github/repositories/:owner/:name/restore": "admin",
   "POST /api/integrations/github/repositories/:owner/:name/sync": "admin",
   "POST /api/integrations/github/repositories/:owner/:name/backfill": "admin",
   "GET /api/integrations/github/repositories/:owner/:name/pull-requests": "member",

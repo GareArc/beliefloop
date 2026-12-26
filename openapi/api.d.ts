@@ -562,11 +562,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Configured repositories with their progress */
+        /** Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those */
         get: operations["listRepositories"];
         put?: never;
         /**
-         * Adds one, checks access and collects what is merged from now on
+         * Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so
          * @description Only for an Admin.
          */
         post: operations["addRepository"];
@@ -591,10 +591,50 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Enables or disables collection. What was admitted stays
+         * Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled
          * @description Only for an Admin.
          */
         patch: operations["setRepository"];
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["archiveRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shows an archived one again. It stays disabled until somebody enables it
+         * @description Only for an Admin.
+         */
+        post: operations["restoreRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/integrations/github/repositories/{owner}/{name}/access": {
@@ -607,7 +647,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Asks GitHub now whether the repository can be read
+         * Asks GitHub now whether the repository can be read, also for a disabled one. A refusal is an answer, in `access`. `unavailable` if GitHub does not answer or limits the rate, with the time. `conflict` if it is archived
          * @description Only for an Admin.
          */
         post: operations["checkRepository"];
@@ -627,7 +667,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Collects as soon as possible
+         * Collects at once. `conflict` if it is disabled, archived or paused until a time
          * @description Only for an Admin.
          */
         post: operations["syncRepository"];
@@ -647,7 +687,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Collects what was merged since a date
+         * Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived
          * @description Only for an Admin.
          */
         post: operations["backfillRepository"];
@@ -701,7 +741,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Tries a failed or waiting one again now. `conflict` if there is nothing to retry
+         * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry
          * @description Only for an Admin.
          */
         post: operations["retryPullRequest"];
@@ -742,7 +782,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Exactly what would be captured. Writes nothing
+         * Exactly what would be captured. Writes nothing. `invalid_input` if it is too large or holds no text, `unsupported` for another format or encoding
          * @description Only for an Admin.
          */
         post: operations["previewDocument"];
@@ -783,7 +823,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Adds a version. The same content again adds none
+         * Adds a version. The content of the newest one again adds none
          * @description Only for an Admin.
          */
         post: operations["addDocumentVersion"];
@@ -820,7 +860,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Tries a failed or waiting one again now
+         * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry
          * @description Only for an Admin.
          */
         post: operations["retryDocumentVersion"];
@@ -1356,31 +1396,57 @@ export interface components {
             };
         };
         RepositoryView: {
+            /** @description Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription */
             repository: string;
+            /** Format: uri */
+            url: string;
+            status: components["schemas"]["RepositoryStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: ("enable" | "disable" | "check_access" | "sync" | "backfill" | "archive" | "restore")[];
+            /** @description The only branch that is collected. Merged into it does not mean deployed */
             branch: components["schemas"]["Text"];
+            /** @description What a person chose. Whether the server may read the repository says `access` */
             enabled: boolean;
+            /** @description Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read */
+            archivedAt: components["schemas"]["Timestamp"] | null;
+            /** @description What GitHub said last. `not_found` also covers a private repository that the token of the server may not see, because GitHub does not tell them apart */
             access: {
                 /** @enum {string} */
                 status: "unknown" | "authorized" | "denied" | "not_found";
                 checkedAt: components["schemas"]["Timestamp"] | null;
             };
+            /** @description Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill */
             collectFrom: components["schemas"]["Timestamp"];
+            /** @description When GitHub was last read completely */
             lastSyncedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Whether GitHub is being read for it now */
             isSyncing: boolean;
+            syncEverySeconds: number;
+            /** @description Null while it is disabled or being synced */
             nextSyncAt: components["schemas"]["Timestamp"] | null;
+            /** @description Nothing of it is read before, because GitHub limits the rate or refused access */
             pausedUntil: components["schemas"]["Timestamp"] | null;
+            /** @description Why the last sync or access check failed. A failed pull request has its own */
             failure: components["schemas"]["OperationFailure"] | null;
+            /** @description Every pull request that was found, by its state */
             pullRequests: {
                 pending: number;
                 admitted: number;
                 empty: number;
                 failed: number;
             };
+            /** @description How many of the pending ones are being read now */
+            runningPullRequests: number;
+            /** @description The last one that a person asked for */
             backfill: {
+                /** @description Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start */
                 since: components["schemas"]["Timestamp"] | null;
                 startedAt: components["schemas"]["Timestamp"];
+                /** @description How far the listing was read, by the last update of a pull request */
                 reachedBackTo: components["schemas"]["Timestamp"] | null;
+                /** @description When the listing was read. The pull requests can still wait to be processed */
                 finishedAt: components["schemas"]["Timestamp"] | null;
+                /** @description Those merged in its period, from `since` to `startedAt` */
                 pullRequests: {
                     pending: number;
                     admitted: number;
@@ -1388,6 +1454,15 @@ export interface components {
                     failed: number;
                 };
             } | null;
+        };
+        /** @description What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`: nothing is left to do, and some pull requests failed; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`. */
+        RepositoryStatus: {
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            /** @enum {string} */
+            reason: "archived" | "disabled" | "syncing" | "access_refused" | "rate_limited" | "sync_failed" | "processing" | "model_unconfigured" | "processing_queued" | "sync_due" | "pull_requests_failed" | "nothing_collected" | "up_to_date";
+            /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
+            until: components["schemas"]["Timestamp"] | null;
         };
         PullRequestView: {
             repository: string;
@@ -1398,15 +1473,29 @@ export interface components {
             headRevision: components["schemas"]["Text"];
             mergedAt: components["schemas"]["Timestamp"];
             foundAt: components["schemas"]["Timestamp"];
+            status: components["schemas"]["ProcessingStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: "retry"[];
             processing: components["schemas"]["IntakeProcessing"];
             beliefCount: number;
+        };
+        /** @description What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`). */
+        ProcessingStatus: {
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            /** @enum {string} */
+            reason: "admitted" | "empty" | "failed" | "processing" | "archived" | "disabled" | "model_unconfigured" | "access_refused" | "rate_limited" | "retry_scheduled" | "queued";
+            /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
+            until: components["schemas"]["Timestamp"] | null;
         };
         IntakeProcessing: {
             /** @enum {string} */
             state: "pending" | "admitted" | "empty" | "failed";
             attempts: number;
+            /** @description How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere */
             failure: components["schemas"]["OperationFailure"] | null;
             settledAt: components["schemas"]["Timestamp"] | null;
+            /** @description The same as `retry` in `allowedActions` */
             canRetry: boolean;
         };
         AdmittedView: {
@@ -1430,6 +1519,9 @@ export interface components {
             name: components["schemas"]["Text"];
             guidance: boolean;
             addedAt: components["schemas"]["Timestamp"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: ("add_version" | "set_guidance")[];
+            /** @description The newest first. No version ever changes, and its evidence cites its own text. The state of the document is that of the first one */
             versions: components["schemas"]["DocumentVersionView"][];
         };
         DocumentVersionView: {
@@ -1442,6 +1534,9 @@ export interface components {
             bytes: number;
             coverage: components["schemas"]["Text"];
             addedAt: components["schemas"]["Timestamp"];
+            status: components["schemas"]["ProcessingStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: "retry"[];
             processing: components["schemas"]["IntakeProcessing"];
             beliefCount: number;
             maintenance: ("pending" | "done") | null;
@@ -1664,7 +1759,9 @@ export type ActivityEvent = components['schemas']['ActivityEvent'];
 export type TopicSummary = components['schemas']['TopicSummary'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
+export type RepositoryStatus = components['schemas']['RepositoryStatus'];
 export type PullRequestView = components['schemas']['PullRequestView'];
+export type ProcessingStatus = components['schemas']['ProcessingStatus'];
 export type IntakeProcessing = components['schemas']['IntakeProcessing'];
 export type AdmittedView = components['schemas']['AdmittedView'];
 export type DocumentView = components['schemas']['DocumentView'];
@@ -5279,7 +5376,9 @@ export interface operations {
     };
     listRepositories: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: "true" | "false";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5292,34 +5391,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repositories": [
-                     *         {
-                     *           "repository": "acme/gateway",
-                     *           "branch": "main",
-                     *           "enabled": true,
-                     *           "access": {
-                     *             "status": "authorized",
-                     *             "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *           },
-                     *           "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *           "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *           "isSyncing": false,
-                     *           "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *           "pausedUntil": null,
-                     *           "failure": null,
-                     *           "pullRequests": {
-                     *             "pending": 0,
-                     *             "admitted": 1,
-                     *             "empty": 0,
-                     *             "failed": 0
-                     *           },
-                     *           "backfill": null
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/json": {
                         repositories: components["schemas"]["RepositoryView"][];
                     };
@@ -5342,7 +5413,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "repository": "acme/gateway"
+                 *       "repository": "Acme/Gateway"
                  *     }
                  */
                 "application/json": {
@@ -5357,36 +5428,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -5409,30 +5465,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
@@ -5475,16 +5507,29 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": false,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+                     *       "archivedAt": null,
                      *       "isSyncing": false,
                      *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "disabled",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "enable",
+                     *         "check_access",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -5493,6 +5538,158 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
+                     *       "backfill": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    archiveRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "acme/gateway",
+                     *       "url": "https://github.com/acme/gateway",
+                     *       "enabled": false,
+                     *       "archivedAt": "2026-12-20T09:20:00.000Z",
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "archived",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "restore"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
+                     *       "pausedUntil": null,
+                     *       "failure": null,
+                     *       "pullRequests": {
+                     *         "pending": 0,
+                     *         "admitted": 1,
+                     *         "empty": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "runningPullRequests": 0,
+                     *       "backfill": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    restoreRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "acme/gateway",
+                     *       "url": "https://github.com/acme/gateway",
+                     *       "enabled": false,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "disabled",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "enable",
+                     *         "check_access",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
+                     *       "pausedUntil": null,
+                     *       "failure": null,
+                     *       "pullRequests": {
+                     *         "pending": 0,
+                     *         "admitted": 1,
+                     *         "empty": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": null
                      *     }
                      */
@@ -5530,30 +5727,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
@@ -5561,8 +5734,25 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
-            503: components["responses"]["Error_unavailable"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
         };
     };
     syncRepository: {
@@ -5591,16 +5781,31 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": true,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "sync_due",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "disable",
+                     *         "check_access",
+                     *         "sync",
+                     *         "backfill",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
                      *       "access": {
                      *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
                      *       },
                      *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -5609,6 +5814,7 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": null
                      *     }
                      */
@@ -5619,7 +5825,15 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -5638,7 +5852,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "since": "2026-12-20T09:00:00.000Z"
+                 *       "since": "2026-12-01T00:00:00.000Z"
                  *     }
                  */
                 "application/json": {
@@ -5656,16 +5870,31 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": true,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "sync_due",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "disable",
+                     *         "check_access",
+                     *         "sync",
+                     *         "backfill",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
                      *       "access": {
                      *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
                      *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                     *       "collectFrom": "2026-12-01T00:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -5674,9 +5903,10 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": {
-                     *         "since": "2026-12-20T09:00:00.000Z",
-                     *         "startedAt": "2026-12-20T09:12:00.000Z",
+                     *         "since": "2026-12-01T00:00:00.000Z",
+                     *         "startedAt": "2026-12-20T09:29:00.000Z",
                      *         "reachedBackTo": null,
                      *         "finishedAt": null,
                      *         "pullRequests": {
@@ -5691,11 +5921,27 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            400: components["responses"]["Error_invalid_input"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -5722,32 +5968,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "repository": "acme/gateway",
-                     *           "number": 412,
-                     *           "title": "Set a request limit in the gateway",
-                     *           "url": "https://github.com/acme/gateway/pull/412",
-                     *           "headRevision": "9f1c2d3",
-                     *           "mergedAt": "2026-12-20T09:08:00.000Z",
-                     *           "foundAt": "2026-12-20T09:10:00.000Z",
-                     *           "processing": {
-                     *             "state": "admitted",
-                     *             "attempts": 1,
-                     *             "failure": null,
-                     *             "settledAt": "2026-12-20T09:11:00.000Z",
-                     *             "canRetry": false
-                     *           },
-                     *           "beliefCount": 1
-                     *         }
-                     *       ],
-                     *       "total": 1,
-                     *       "limit": 50,
-                     *       "offset": 0
-                     *     }
-                     */
                     "application/json": {
                         items: components["schemas"]["PullRequestView"][];
                         total: number;
@@ -5782,57 +6002,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "pullRequest": {
-                     *         "repository": "acme/gateway",
-                     *         "number": 412,
-                     *         "title": "Set a request limit in the gateway",
-                     *         "url": "https://github.com/acme/gateway/pull/412",
-                     *         "headRevision": "9f1c2d3",
-                     *         "mergedAt": "2026-12-20T09:08:00.000Z",
-                     *         "foundAt": "2026-12-20T09:10:00.000Z",
-                     *         "processing": {
-                     *           "state": "admitted",
-                     *           "attempts": 1,
-                     *           "failure": null,
-                     *           "settledAt": "2026-12-20T09:11:00.000Z",
-                     *           "canRetry": false
-                     *         },
-                     *         "beliefCount": 1
-                     *       },
-                     *       "admitted": {
-                     *         "operationId": "pull-acme-gateway-412",
-                     *         "sources": [
-                     *           {
-                     *             "source_id": "source-pull-412"
-                     *           }
-                     *         ],
-                     *         "beliefs": [
-                     *           {
-                     *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
-                     *             },
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "kind": "observed",
-                     *             "locators": [
-                     *               "L8-L9"
-                     *             ],
-                     *             "isActive": true
-                     *           }
-                     *         ],
-                     *         "linkedFindings": [
-                     *           {
-                     *             "ticketId": "ticket-1",
-                     *             "displayId": "F-6YR4B",
-                     *             "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                     *             "isResolved": false
-                     *           }
-                     *         ]
-                     *       }
-                     *     }
-                     */
                     "application/json": {
                         pullRequest: components["schemas"]["PullRequestView"];
                         admitted: components["schemas"]["AdmittedView"];
@@ -5879,6 +6048,12 @@ export interface operations {
                      *       "headRevision": "9f1c2d3",
                      *       "mergedAt": "2026-12-20T09:08:00.000Z",
                      *       "foundAt": "2026-12-20T09:10:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "queued",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [],
                      *       "processing": {
                      *         "state": "pending",
                      *         "attempts": 0,
@@ -5896,7 +6071,15 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -5916,38 +6099,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "documents": [
-                     *         {
-                     *           "name": "upload-rules.md",
-                     *           "guidance": false,
-                     *           "addedAt": "2026-12-20T09:00:00.000Z",
-                     *           "versions": [
-                     *             {
-                     *               "format": "markdown",
-                     *               "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                     *               "lines": 3,
-                     *               "bytes": 61,
-                     *               "coverage": "The whole text of the document.",
-                     *               "document": "upload-rules.md",
-                     *               "version": 1,
-                     *               "addedAt": "2026-12-20T09:00:00.000Z",
-                     *               "processing": {
-                     *                 "state": "admitted",
-                     *                 "attempts": 1,
-                     *                 "failure": null,
-                     *                 "settledAt": "2026-12-20T09:01:00.000Z",
-                     *                 "canRetry": false
-                     *               },
-                     *               "beliefCount": 1,
-                     *               "maintenance": null
-                     *             }
-                     *           ]
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/json": {
                         documents: components["schemas"]["DocumentView"][];
                     };
@@ -6003,6 +6154,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -6013,14 +6168,20 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "waiting",
+                     *             "reason": "queued",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
-                     *             "state": "admitted",
-                     *             "attempts": 1,
+                     *             "state": "pending",
+                     *             "attempts": 0,
                      *             "failure": null,
-                     *             "settledAt": "2026-12-20T09:01:00.000Z",
+                     *             "settledAt": null,
                      *             "canRetry": false
                      *           },
-                     *           "beliefCount": 1,
+                     *           "beliefCount": 0,
                      *           "maintenance": null
                      *         }
                      *       ]
@@ -6029,11 +6190,35 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            400: components["responses"]["Error_invalid_input"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
-            409: components["responses"]["Error_conflict"];
-            422: components["responses"]["Error_unsupported"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -6090,10 +6275,26 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentPreviewView"];
                 };
             };
-            400: components["responses"]["Error_invalid_input"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
-            422: components["responses"]["Error_unsupported"];
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -6120,6 +6321,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -6130,6 +6335,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -6186,6 +6397,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": true,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -6196,6 +6411,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -6262,16 +6483,26 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
                      *           "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
                      *           "lines": 3,
-                     *           "bytes": 61,
+                     *           "bytes": 62,
                      *           "coverage": "The whole text of the document.",
                      *           "document": "upload-rules.md",
                      *           "version": 2,
                      *           "addedAt": "2026-12-20T09:40:00.000Z",
+                     *           "status": {
+                     *             "state": "waiting",
+                     *             "reason": "queued",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "pending",
                      *             "attempts": 0,
@@ -6291,6 +6522,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -6307,11 +6544,27 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            400: components["responses"]["Error_invalid_input"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
-            422: components["responses"]["Error_unsupported"];
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -6334,60 +6587,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "version": {
-                     *         "format": "markdown",
-                     *         "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                     *         "lines": 3,
-                     *         "bytes": 61,
-                     *         "coverage": "The whole text of the document.",
-                     *         "document": "upload-rules.md",
-                     *         "version": 1,
-                     *         "addedAt": "2026-12-20T09:00:00.000Z",
-                     *         "processing": {
-                     *           "state": "admitted",
-                     *           "attempts": 1,
-                     *           "failure": null,
-                     *           "settledAt": "2026-12-20T09:01:00.000Z",
-                     *           "canRetry": false
-                     *         },
-                     *         "beliefCount": 1,
-                     *         "maintenance": null
-                     *       },
-                     *       "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
-                     *       "admitted": {
-                     *         "operationId": "document-upload-rules-1",
-                     *         "sources": [
-                     *           {
-                     *             "source_id": "source-upload-rules-1"
-                     *           }
-                     *         ],
-                     *         "beliefs": [
-                     *           {
-                     *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
-                     *             },
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "kind": "asserted",
-                     *             "locators": [
-                     *               "L3"
-                     *             ],
-                     *             "isActive": true
-                     *           }
-                     *         ],
-                     *         "linkedFindings": [
-                     *           {
-                     *             "ticketId": "ticket-1",
-                     *             "displayId": "F-6YR4B",
-                     *             "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                     *             "isResolved": false
-                     *           }
-                     *         ]
-                     *       }
-                     *     }
-                     */
                     "application/json": {
                         version: components["schemas"]["DocumentVersionView"];
                         text: components["schemas"]["Text"];
@@ -6435,14 +6634,20 @@ export interface operations {
                      *       "document": "upload-rules.md",
                      *       "version": 1,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "queued",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [],
                      *       "processing": {
-                     *         "state": "admitted",
-                     *         "attempts": 1,
+                     *         "state": "pending",
+                     *         "attempts": 0,
                      *         "failure": null,
-                     *         "settledAt": "2026-12-20T09:01:00.000Z",
+                     *         "settledAt": null,
                      *         "canRetry": false
                      *       },
-                     *       "beliefCount": 1,
+                     *       "beliefCount": 0,
                      *       "maintenance": null
                      *     }
                      */
@@ -6453,7 +6658,15 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

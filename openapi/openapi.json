@@ -4889,40 +4889,26 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Configured repositories with their progress",
+        "summary": "Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those",
         "x-access": "member",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archived",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "repositories": [
-                    {
-                      "repository": "acme/gateway",
-                      "branch": "main",
-                      "enabled": true,
-                      "access": {
-                        "status": "authorized",
-                        "checkedAt": "2026-12-20T09:09:00.000Z"
-                      },
-                      "collectFrom": "2026-12-20T09:00:00.000Z",
-                      "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                      "isSyncing": false,
-                      "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                      "pausedUntil": null,
-                      "failure": null,
-                      "pullRequests": {
-                        "pending": 0,
-                        "admitted": 1,
-                        "empty": 0,
-                        "failed": 0
-                      },
-                      "backfill": null
-                    }
-                  ]
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -4937,6 +4923,387 @@
                     "repositories"
                   ],
                   "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "repositories": [
+                        {
+                          "repository": "acme/gateway",
+                          "url": "https://github.com/acme/gateway",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                          "status": {
+                            "state": "idle",
+                            "reason": "up_to_date",
+                            "until": "2026-12-20T09:33:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "sync",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 1,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        }
+                      ]
+                    }
+                  },
+                  "noSources": {
+                    "summary": "Nothing is configured, or everything is archived",
+                    "value": {
+                      "repositories": []
+                    }
+                  },
+                  "everyState": {
+                    "summary": "Failed pull requests, disabled, up to date, syncing with a backfill, access refused, rate limited and nothing collected",
+                    "value": {
+                      "repositories": [
+                        {
+                          "repository": "acme/billing",
+                          "url": "https://github.com/acme/billing",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                          "status": {
+                            "state": "failed",
+                            "reason": "pull_requests_failed",
+                            "until": "2026-12-20T09:33:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "sync",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 1,
+                            "failed": 1
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        },
+                        {
+                          "repository": "acme/docs",
+                          "url": "https://github.com/acme/docs",
+                          "enabled": false,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": null,
+                          "status": {
+                            "state": "disabled",
+                            "reason": "disabled",
+                            "until": null
+                          },
+                          "allowedActions": [
+                            "enable",
+                            "check_access",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        },
+                        {
+                          "repository": "acme/gateway",
+                          "url": "https://github.com/acme/gateway",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                          "status": {
+                            "state": "idle",
+                            "reason": "up_to_date",
+                            "until": "2026-12-20T09:33:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "sync",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 1,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        },
+                        {
+                          "repository": "acme/mobile",
+                          "url": "https://github.com/acme/mobile",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": true,
+                          "nextSyncAt": null,
+                          "status": {
+                            "state": "running",
+                            "reason": "syncing",
+                            "until": null
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "sync",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-11-01T00:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 3,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 1,
+                          "backfill": {
+                            "since": "2026-11-01T00:00:00.000Z",
+                            "startedAt": "2026-12-20T09:27:00.000Z",
+                            "reachedBackTo": "2026-12-03T10:00:00.000Z",
+                            "finishedAt": null,
+                            "pullRequests": {
+                              "pending": 3,
+                              "admitted": 0,
+                              "empty": 0,
+                              "failed": 0
+                            }
+                          }
+                        },
+                        {
+                          "repository": "acme/payments",
+                          "url": "https://github.com/acme/payments",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                          "status": {
+                            "state": "unconfigured",
+                            "reason": "access_refused",
+                            "until": "2026-12-20T09:33:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "not_found",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": null,
+                          "syncEverySeconds": 300,
+                          "pausedUntil": "2026-12-20T09:33:00.000Z",
+                          "failure": {
+                            "code": "misconfigured",
+                            "message": "GitHub does not know this repository, or the token may not see it.",
+                            "retryable": false
+                          },
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        },
+                        {
+                          "repository": "acme/scanner",
+                          "url": "https://github.com/acme/scanner",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:50:00.000Z",
+                          "status": {
+                            "state": "waiting",
+                            "reason": "rate_limited",
+                            "until": "2026-12-20T09:50:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": "2026-12-20T09:50:00.000Z",
+                          "failure": {
+                            "code": "unavailable",
+                            "message": "The rate limit of GitHub is used up until 2026-12-20T09:50:00.000Z",
+                            "retryable": true
+                          },
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        },
+                        {
+                          "repository": "acme/website",
+                          "url": "https://github.com/acme/website",
+                          "enabled": true,
+                          "archivedAt": null,
+                          "isSyncing": false,
+                          "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                          "status": {
+                            "state": "idle",
+                            "reason": "nothing_collected",
+                            "until": "2026-12-20T09:33:00.000Z"
+                          },
+                          "allowedActions": [
+                            "disable",
+                            "check_access",
+                            "sync",
+                            "backfill",
+                            "archive"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        }
+                      ]
+                    }
+                  },
+                  "archived": {
+                    "summary": "With `archived=true`",
+                    "value": {
+                      "repositories": [
+                        {
+                          "repository": "acme/legacy",
+                          "url": "https://github.com/acme/legacy",
+                          "enabled": false,
+                          "archivedAt": "2026-12-20T09:20:00.000Z",
+                          "isSyncing": false,
+                          "nextSyncAt": null,
+                          "status": {
+                            "state": "disabled",
+                            "reason": "archived",
+                            "until": null
+                          },
+                          "allowedActions": [
+                            "restore"
+                          ],
+                          "branch": "main",
+                          "access": {
+                            "status": "authorized",
+                            "checkedAt": "2026-12-20T09:28:00.000Z"
+                          },
+                          "collectFrom": "2026-12-20T09:00:00.000Z",
+                          "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                          "syncEverySeconds": 300,
+                          "pausedUntil": null,
+                          "failure": null,
+                          "pullRequests": {
+                            "pending": 0,
+                            "admitted": 0,
+                            "empty": 0,
+                            "failed": 0
+                          },
+                          "runningPullRequests": 0,
+                          "backfill": null
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -4960,7 +5327,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Adds one, checks access and collects what is merged from now on",
+        "summary": "Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [],
@@ -4969,7 +5336,7 @@
           "content": {
             "application/json": {
               "example": {
-                "repository": "acme/gateway"
+                "repository": "Acme/Gateway"
               },
               "schema": {
                 "type": "object",
@@ -4992,30 +5359,180 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "repository": "acme/gateway",
-                  "branch": "main",
-                  "enabled": true,
-                  "access": {
-                    "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
-                  },
-                  "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                  "isSyncing": false,
-                  "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                  "pausedUntil": null,
-                  "failure": null,
-                  "pullRequests": {
-                    "pending": 0,
-                    "admitted": 1,
-                    "empty": 0,
-                    "failed": 0
-                  },
-                  "backfill": null
-                },
                 "schema": {
                   "$ref": "#/components/schemas/RepositoryView"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:28:00.000Z",
+                      "status": {
+                        "state": "waiting",
+                        "reason": "sync_due",
+                        "until": null
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:28:00.000Z",
+                      "lastSyncedAt": null,
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "alreadyThere": {
+                    "summary": "It was added before. Its progress stays",
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "up_to_date",
+                        "until": "2026-12-20T09:33:00.000Z"
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:00:00.000Z",
+                      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 1,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "accessRefused": {
+                    "summary": "GitHub does not know it, or the token may not see it",
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:28:00.000Z",
+                      "status": {
+                        "state": "unconfigured",
+                        "reason": "access_refused",
+                        "until": null
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "not_found",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:28:00.000Z",
+                      "lastSyncedAt": null,
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": {
+                        "code": "misconfigured",
+                        "message": "GitHub does not know this repository, or the token may not see it.",
+                        "retryable": false
+                      },
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "rateLimited": {
+                    "summary": "GitHub limits the rate until a time",
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:50:00.000Z",
+                      "status": {
+                        "state": "waiting",
+                        "reason": "rate_limited",
+                        "until": "2026-12-20T09:50:00.000Z"
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "unknown",
+                        "checkedAt": null
+                      },
+                      "collectFrom": "2026-12-20T09:28:00.000Z",
+                      "lastSyncedAt": null,
+                      "syncEverySeconds": 300,
+                      "pausedUntil": "2026-12-20T09:50:00.000Z",
+                      "failure": {
+                        "code": "unavailable",
+                        "message": "The rate limit of GitHub is used up until 2026-12-20T09:50:00.000Z",
+                        "retryable": true
+                      },
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  }
                 }
               }
             }
@@ -5028,6 +5545,27 @@
           },
           "403": {
             "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "The repository acme/legacy is archived. Restore it instead of adding it again. What it brought in is still there.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -5071,30 +5609,139 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "repository": "acme/gateway",
-                  "branch": "main",
-                  "enabled": true,
-                  "access": {
-                    "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
-                  },
-                  "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                  "isSyncing": false,
-                  "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                  "pausedUntil": null,
-                  "failure": null,
-                  "pullRequests": {
-                    "pending": 0,
-                    "admitted": 1,
-                    "empty": 0,
-                    "failed": 0
-                  },
-                  "backfill": null
-                },
                 "schema": {
                   "$ref": "#/components/schemas/RepositoryView"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "up_to_date",
+                        "until": "2026-12-20T09:33:00.000Z"
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:00:00.000Z",
+                      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 1,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "archived": {
+                    "summary": "An archived one still opens",
+                    "value": {
+                      "repository": "acme/legacy",
+                      "url": "https://github.com/acme/legacy",
+                      "enabled": false,
+                      "archivedAt": "2026-12-20T09:20:00.000Z",
+                      "isSyncing": false,
+                      "nextSyncAt": null,
+                      "status": {
+                        "state": "disabled",
+                        "reason": "archived",
+                        "until": null
+                      },
+                      "allowedActions": [
+                        "restore"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:00:00.000Z",
+                      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "backfilling": {
+                    "summary": "A backfill reads GitHub, and found pull requests wait",
+                    "value": {
+                      "repository": "acme/mobile",
+                      "url": "https://github.com/acme/mobile",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": true,
+                      "nextSyncAt": null,
+                      "status": {
+                        "state": "running",
+                        "reason": "syncing",
+                        "until": null
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-11-01T00:00:00.000Z",
+                      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 3,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 1,
+                      "backfill": {
+                        "since": "2026-11-01T00:00:00.000Z",
+                        "startedAt": "2026-12-20T09:27:00.000Z",
+                        "reachedBackTo": "2026-12-03T10:00:00.000Z",
+                        "finishedAt": null,
+                        "pullRequests": {
+                          "pending": 3,
+                          "admitted": 0,
+                          "empty": 0,
+                          "failed": 0
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5121,7 +5768,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Enables or disables collection. What was admitted stays",
+        "summary": "Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -5173,16 +5820,29 @@
               "application/json": {
                 "example": {
                   "repository": "acme/gateway",
-                  "branch": "main",
+                  "url": "https://github.com/acme/gateway",
                   "enabled": false,
-                  "access": {
-                    "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
-                  },
-                  "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+                  "archivedAt": null,
                   "isSyncing": false,
                   "nextSyncAt": null,
+                  "status": {
+                    "state": "disabled",
+                    "reason": "disabled",
+                    "until": null
+                  },
+                  "allowedActions": [
+                    "enable",
+                    "check_access",
+                    "archive"
+                  ],
+                  "branch": "main",
+                  "access": {
+                    "status": "authorized",
+                    "checkedAt": "2026-12-20T09:28:00.000Z"
+                  },
+                  "collectFrom": "2026-12-20T09:00:00.000Z",
+                  "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                  "syncEverySeconds": 300,
                   "pausedUntil": null,
                   "failure": null,
                   "pullRequests": {
@@ -5191,6 +5851,246 @@
                     "empty": 0,
                     "failed": 0
                   },
+                  "runningPullRequests": 0,
+                  "backfill": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This repository is archived. Restore it first.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/integrations/github/repositories/{owner}/{name}/archive": {
+      "post": {
+        "operationId": "archiveRepository",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "repository": "acme/gateway",
+                  "url": "https://github.com/acme/gateway",
+                  "enabled": false,
+                  "archivedAt": "2026-12-20T09:20:00.000Z",
+                  "isSyncing": false,
+                  "nextSyncAt": null,
+                  "status": {
+                    "state": "disabled",
+                    "reason": "archived",
+                    "until": null
+                  },
+                  "allowedActions": [
+                    "restore"
+                  ],
+                  "branch": "main",
+                  "access": {
+                    "status": "authorized",
+                    "checkedAt": "2026-12-20T09:28:00.000Z"
+                  },
+                  "collectFrom": "2026-12-20T09:00:00.000Z",
+                  "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                  "syncEverySeconds": 300,
+                  "pausedUntil": null,
+                  "failure": null,
+                  "pullRequests": {
+                    "pending": 0,
+                    "admitted": 1,
+                    "empty": 0,
+                    "failed": 0
+                  },
+                  "runningPullRequests": 0,
+                  "backfill": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/integrations/github/repositories/{owner}/{name}/restore": {
+      "post": {
+        "operationId": "restoreRepository",
+        "tags": [
+          "Data sources"
+        ],
+        "summary": "Shows an archived one again. It stays disabled until somebody enables it",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "repository": "acme/gateway",
+                  "url": "https://github.com/acme/gateway",
+                  "enabled": false,
+                  "archivedAt": null,
+                  "isSyncing": false,
+                  "nextSyncAt": null,
+                  "status": {
+                    "state": "disabled",
+                    "reason": "disabled",
+                    "until": null
+                  },
+                  "allowedActions": [
+                    "enable",
+                    "check_access",
+                    "archive"
+                  ],
+                  "branch": "main",
+                  "access": {
+                    "status": "authorized",
+                    "checkedAt": "2026-12-20T09:28:00.000Z"
+                  },
+                  "collectFrom": "2026-12-20T09:00:00.000Z",
+                  "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                  "syncEverySeconds": 300,
+                  "pausedUntil": null,
+                  "failure": null,
+                  "pullRequests": {
+                    "pending": 0,
+                    "admitted": 1,
+                    "empty": 0,
+                    "failed": 0
+                  },
+                  "runningPullRequests": 0,
                   "backfill": null
                 },
                 "schema": {
@@ -5226,7 +6126,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Asks GitHub now whether the repository can be read",
+        "summary": "Asks GitHub now whether the repository can be read, also for a disabled one. A refusal is an answer, in `access`. `unavailable` if GitHub does not answer or limits the rate, with the time. `conflict` if it is archived",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -5267,30 +6167,94 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "repository": "acme/gateway",
-                  "branch": "main",
-                  "enabled": true,
-                  "access": {
-                    "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
-                  },
-                  "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                  "isSyncing": false,
-                  "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                  "pausedUntil": null,
-                  "failure": null,
-                  "pullRequests": {
-                    "pending": 0,
-                    "admitted": 1,
-                    "empty": 0,
-                    "failed": 0
-                  },
-                  "backfill": null
-                },
                 "schema": {
                   "$ref": "#/components/schemas/RepositoryView"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "repository": "acme/gateway",
+                      "url": "https://github.com/acme/gateway",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "up_to_date",
+                        "until": "2026-12-20T09:33:00.000Z"
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "sync",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "authorized",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:00:00.000Z",
+                      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                      "syncEverySeconds": 300,
+                      "pausedUntil": null,
+                      "failure": null,
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 1,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  },
+                  "accessRefused": {
+                    "summary": "A refusal is an answer",
+                    "value": {
+                      "repository": "acme/payments",
+                      "url": "https://github.com/acme/payments",
+                      "enabled": true,
+                      "archivedAt": null,
+                      "isSyncing": false,
+                      "nextSyncAt": "2026-12-20T09:33:00.000Z",
+                      "status": {
+                        "state": "unconfigured",
+                        "reason": "access_refused",
+                        "until": "2026-12-20T09:33:00.000Z"
+                      },
+                      "allowedActions": [
+                        "disable",
+                        "check_access",
+                        "backfill",
+                        "archive"
+                      ],
+                      "branch": "main",
+                      "access": {
+                        "status": "not_found",
+                        "checkedAt": "2026-12-20T09:28:00.000Z"
+                      },
+                      "collectFrom": "2026-12-20T09:00:00.000Z",
+                      "lastSyncedAt": null,
+                      "syncEverySeconds": 300,
+                      "pausedUntil": "2026-12-20T09:33:00.000Z",
+                      "failure": {
+                        "code": "misconfigured",
+                        "message": "GitHub does not know this repository, or the token may not see it.",
+                        "retryable": false
+                      },
+                      "pullRequests": {
+                        "pending": 0,
+                        "admitted": 0,
+                        "empty": 0,
+                        "failed": 0
+                      },
+                      "runningPullRequests": 0,
+                      "backfill": null
+                    }
+                  }
                 }
               }
             }
@@ -5307,11 +6271,59 @@
           "404": {
             "$ref": "#/components/responses/Error_not_found"
           },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This repository is archived. Restore it first.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
           "503": {
-            "$ref": "#/components/responses/Error_unavailable"
+            "description": "Something that is needed is down or not configured. Trying again can help",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "rateLimited": {
+                    "value": {
+                      "error": {
+                        "code": "unavailable",
+                        "message": "The rate limit of GitHub is used up until 2026-12-20T09:50:00.000Z",
+                        "retryable": true
+                      }
+                    }
+                  },
+                  "noAnswer": {
+                    "value": {
+                      "error": {
+                        "code": "unavailable",
+                        "message": "GitHub did not answer in time",
+                        "retryable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -5322,7 +6334,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Collects as soon as possible",
+        "summary": "Collects at once. `conflict` if it is disabled, archived or paused until a time",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -5365,16 +6377,31 @@
               "application/json": {
                 "example": {
                   "repository": "acme/gateway",
-                  "branch": "main",
+                  "url": "https://github.com/acme/gateway",
                   "enabled": true,
+                  "archivedAt": null,
+                  "isSyncing": false,
+                  "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                  "status": {
+                    "state": "waiting",
+                    "reason": "sync_due",
+                    "until": null
+                  },
+                  "allowedActions": [
+                    "disable",
+                    "check_access",
+                    "sync",
+                    "backfill",
+                    "archive"
+                  ],
+                  "branch": "main",
                   "access": {
                     "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
+                    "checkedAt": "2026-12-20T09:28:00.000Z"
                   },
                   "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                  "isSyncing": false,
-                  "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                  "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                  "syncEverySeconds": 300,
                   "pausedUntil": null,
                   "failure": null,
                   "pullRequests": {
@@ -5383,6 +6410,7 @@
                     "empty": 0,
                     "failed": 0
                   },
+                  "runningPullRequests": 0,
                   "backfill": null
                 },
                 "schema": {
@@ -5404,7 +6432,43 @@
             "$ref": "#/components/responses/Error_not_found"
           },
           "409": {
-            "$ref": "#/components/responses/Error_conflict"
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "disabled": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "The collection of this repository is disabled",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This repository is archived. Restore it first.",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "rateLimited": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Nothing of this repository is read before 2026-12-20T09:50:00.000Z. The rate limit of GitHub is used up until 2026-12-20T09:50:00.000Z",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -5421,7 +6485,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Collects what was merged since a date",
+        "summary": "Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -5449,7 +6513,7 @@
           "content": {
             "application/json": {
               "example": {
-                "since": "2026-12-20T09:00:00.000Z"
+                "since": "2026-12-01T00:00:00.000Z"
               },
               "schema": {
                 "type": "object",
@@ -5473,16 +6537,31 @@
               "application/json": {
                 "example": {
                   "repository": "acme/gateway",
-                  "branch": "main",
+                  "url": "https://github.com/acme/gateway",
                   "enabled": true,
+                  "archivedAt": null,
+                  "isSyncing": false,
+                  "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                  "status": {
+                    "state": "waiting",
+                    "reason": "sync_due",
+                    "until": null
+                  },
+                  "allowedActions": [
+                    "disable",
+                    "check_access",
+                    "sync",
+                    "backfill",
+                    "archive"
+                  ],
+                  "branch": "main",
                   "access": {
                     "status": "authorized",
-                    "checkedAt": "2026-12-20T09:09:00.000Z"
+                    "checkedAt": "2026-12-20T09:28:00.000Z"
                   },
-                  "collectFrom": "2026-12-20T09:00:00.000Z",
-                  "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                  "isSyncing": false,
-                  "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                  "collectFrom": "2026-12-01T00:00:00.000Z",
+                  "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                  "syncEverySeconds": 300,
                   "pausedUntil": null,
                   "failure": null,
                   "pullRequests": {
@@ -5491,9 +6570,10 @@
                     "empty": 0,
                     "failed": 0
                   },
+                  "runningPullRequests": 0,
                   "backfill": {
-                    "since": "2026-12-20T09:00:00.000Z",
-                    "startedAt": "2026-12-20T09:12:00.000Z",
+                    "since": "2026-12-01T00:00:00.000Z",
+                    "startedAt": "2026-12-20T09:29:00.000Z",
                     "reachedBackTo": null,
                     "finishedAt": null,
                     "pullRequests": {
@@ -5511,7 +6591,25 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error_invalid_input"
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "future": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "Nothing was merged since a date in the future",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error_unauthenticated"
@@ -5523,7 +6621,34 @@
             "$ref": "#/components/responses/Error_not_found"
           },
           "409": {
-            "$ref": "#/components/responses/Error_conflict"
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "disabled": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "The collection of this repository is disabled",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "archived": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "This repository is archived. Restore it first.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -5600,30 +6725,6 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "items": [
-                    {
-                      "repository": "acme/gateway",
-                      "number": 412,
-                      "title": "Set a request limit in the gateway",
-                      "url": "https://github.com/acme/gateway/pull/412",
-                      "headRevision": "9f1c2d3",
-                      "mergedAt": "2026-12-20T09:08:00.000Z",
-                      "foundAt": "2026-12-20T09:10:00.000Z",
-                      "processing": {
-                        "state": "admitted",
-                        "attempts": 1,
-                        "failure": null,
-                        "settledAt": "2026-12-20T09:11:00.000Z",
-                        "canRetry": false
-                      },
-                      "beliefCount": 1
-                    }
-                  ],
-                  "total": 1,
-                  "limit": 50,
-                  "offset": 0
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -5656,6 +6757,134 @@
                     "offset"
                   ],
                   "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "items": [
+                        {
+                          "repository": "acme/gateway",
+                          "number": 412,
+                          "title": "Set a request limit in the gateway",
+                          "url": "https://github.com/acme/gateway/pull/412",
+                          "headRevision": "9f1c2d3",
+                          "mergedAt": "2026-12-20T09:08:00.000Z",
+                          "foundAt": "2026-12-20T09:10:00.000Z",
+                          "status": {
+                            "state": "idle",
+                            "reason": "admitted",
+                            "until": null
+                          },
+                          "allowedActions": [],
+                          "processing": {
+                            "state": "admitted",
+                            "attempts": 1,
+                            "failure": null,
+                            "settledAt": "2026-12-20T09:11:00.000Z",
+                            "canRetry": false
+                          },
+                          "beliefCount": 1
+                        }
+                      ],
+                      "total": 1,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  },
+                  "noPullRequests": {
+                    "summary": "Nothing was found",
+                    "value": {
+                      "items": [],
+                      "total": 0,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  },
+                  "waiting": {
+                    "summary": "One is being read, one waits for its turn and one for its retry",
+                    "value": {
+                      "items": [
+                        {
+                          "repository": "acme/mobile",
+                          "number": 31,
+                          "title": "Show the limit before an upload",
+                          "url": "https://github.com/acme/mobile/pull/31",
+                          "headRevision": "9f1c2d3",
+                          "mergedAt": "2026-12-20T09:08:00.000Z",
+                          "foundAt": "2026-12-20T09:10:00.000Z",
+                          "status": {
+                            "state": "running",
+                            "reason": "processing",
+                            "until": null
+                          },
+                          "allowedActions": [],
+                          "processing": {
+                            "state": "pending",
+                            "attempts": 1,
+                            "failure": null,
+                            "settledAt": null,
+                            "canRetry": false
+                          },
+                          "beliefCount": 0
+                        },
+                        {
+                          "repository": "acme/mobile",
+                          "number": 30,
+                          "title": "Remove the old upload form",
+                          "url": "https://github.com/acme/mobile/pull/30",
+                          "headRevision": "9f1c2d3",
+                          "mergedAt": "2026-12-20T09:08:00.000Z",
+                          "foundAt": "2026-12-20T09:10:00.000Z",
+                          "status": {
+                            "state": "waiting",
+                            "reason": "queued",
+                            "until": null
+                          },
+                          "allowedActions": [],
+                          "processing": {
+                            "state": "pending",
+                            "attempts": 0,
+                            "failure": null,
+                            "settledAt": null,
+                            "canRetry": false
+                          },
+                          "beliefCount": 0
+                        },
+                        {
+                          "repository": "acme/mobile",
+                          "number": 29,
+                          "title": "Raise the upload limit",
+                          "url": "https://github.com/acme/mobile/pull/29",
+                          "headRevision": "9f1c2d3",
+                          "mergedAt": "2026-12-20T09:08:00.000Z",
+                          "foundAt": "2026-12-20T09:10:00.000Z",
+                          "status": {
+                            "state": "waiting",
+                            "reason": "retry_scheduled",
+                            "until": "2026-12-20T09:31:00.000Z"
+                          },
+                          "allowedActions": [
+                            "retry"
+                          ],
+                          "processing": {
+                            "state": "pending",
+                            "attempts": 1,
+                            "failure": {
+                              "code": "unavailable",
+                              "message": "GitHub could not be reached or did not answer in time",
+                              "retryable": true
+                            },
+                            "settledAt": null,
+                            "canRetry": true
+                          },
+                          "beliefCount": 0
+                        }
+                      ],
+                      "total": 3,
+                      "limit": 50,
+                      "offset": 0
+                    }
+                  }
                 }
               }
             }
@@ -5721,55 +6950,6 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "pullRequest": {
-                    "repository": "acme/gateway",
-                    "number": 412,
-                    "title": "Set a request limit in the gateway",
-                    "url": "https://github.com/acme/gateway/pull/412",
-                    "headRevision": "9f1c2d3",
-                    "mergedAt": "2026-12-20T09:08:00.000Z",
-                    "foundAt": "2026-12-20T09:10:00.000Z",
-                    "processing": {
-                      "state": "admitted",
-                      "attempts": 1,
-                      "failure": null,
-                      "settledAt": "2026-12-20T09:11:00.000Z",
-                      "canRetry": false
-                    },
-                    "beliefCount": 1
-                  },
-                  "admitted": {
-                    "operationId": "pull-acme-gateway-412",
-                    "sources": [
-                      {
-                        "source_id": "source-pull-412"
-                      }
-                    ],
-                    "beliefs": [
-                      {
-                        "ref": {
-                          "belief_id": "belief-gateway",
-                          "revision": 1
-                        },
-                        "claim": "The web gateway refuses request bodies above 20 MB.",
-                        "kind": "observed",
-                        "locators": [
-                          "L8-L9"
-                        ],
-                        "isActive": true
-                      }
-                    ],
-                    "linkedFindings": [
-                      {
-                        "ticketId": "ticket-1",
-                        "displayId": "F-6YR4B",
-                        "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                        "isResolved": false
-                      }
-                    ]
-                  }
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -5785,6 +6965,145 @@
                     "admitted"
                   ],
                   "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "pullRequest": {
+                        "repository": "acme/gateway",
+                        "number": 412,
+                        "title": "Set a request limit in the gateway",
+                        "url": "https://github.com/acme/gateway/pull/412",
+                        "headRevision": "9f1c2d3",
+                        "mergedAt": "2026-12-20T09:08:00.000Z",
+                        "foundAt": "2026-12-20T09:10:00.000Z",
+                        "status": {
+                          "state": "idle",
+                          "reason": "admitted",
+                          "until": null
+                        },
+                        "allowedActions": [],
+                        "processing": {
+                          "state": "admitted",
+                          "attempts": 1,
+                          "failure": null,
+                          "settledAt": "2026-12-20T09:11:00.000Z",
+                          "canRetry": false
+                        },
+                        "beliefCount": 1
+                      },
+                      "admitted": {
+                        "operationId": "pull-acme-gateway-412",
+                        "sources": [
+                          {
+                            "source_id": "source-pull-412"
+                          }
+                        ],
+                        "beliefs": [
+                          {
+                            "ref": {
+                              "belief_id": "belief-gateway",
+                              "revision": 1
+                            },
+                            "claim": "The web gateway refuses request bodies above 20 MB.",
+                            "kind": "observed",
+                            "locators": [
+                              "L8-L9"
+                            ],
+                            "isActive": true
+                          }
+                        ],
+                        "linkedFindings": [
+                          {
+                            "ticketId": "ticket-1",
+                            "displayId": "F-6YR4B",
+                            "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                            "isResolved": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "failed": {
+                    "summary": "It failed for good. A retry is offered to an Admin",
+                    "value": {
+                      "pullRequest": {
+                        "repository": "acme/billing",
+                        "number": 7,
+                        "title": "Import the old invoices",
+                        "url": "https://github.com/acme/billing/pull/7",
+                        "headRevision": "9f1c2d3",
+                        "mergedAt": "2026-12-20T09:08:00.000Z",
+                        "foundAt": "2026-12-20T09:10:00.000Z",
+                        "status": {
+                          "state": "failed",
+                          "reason": "failed",
+                          "until": null
+                        },
+                        "allowedActions": [
+                          "retry"
+                        ],
+                        "processing": {
+                          "state": "failed",
+                          "attempts": 1,
+                          "failure": {
+                            "code": "unsupported_capability",
+                            "message": "The diff is larger than GitHub returns",
+                            "retryable": false
+                          },
+                          "settledAt": "2026-12-20T09:11:00.000Z",
+                          "canRetry": true
+                        },
+                        "beliefCount": 0
+                      },
+                      "admitted": {
+                        "operationId": null,
+                        "sources": [],
+                        "beliefs": [],
+                        "linkedFindings": []
+                      }
+                    }
+                  },
+                  "retryScheduled": {
+                    "summary": "An attempt failed, and the server repeats it by itself",
+                    "value": {
+                      "pullRequest": {
+                        "repository": "acme/mobile",
+                        "number": 29,
+                        "title": "Raise the upload limit",
+                        "url": "https://github.com/acme/mobile/pull/29",
+                        "headRevision": "9f1c2d3",
+                        "mergedAt": "2026-12-20T09:08:00.000Z",
+                        "foundAt": "2026-12-20T09:10:00.000Z",
+                        "status": {
+                          "state": "waiting",
+                          "reason": "retry_scheduled",
+                          "until": "2026-12-20T09:31:00.000Z"
+                        },
+                        "allowedActions": [
+                          "retry"
+                        ],
+                        "processing": {
+                          "state": "pending",
+                          "attempts": 1,
+                          "failure": {
+                            "code": "unavailable",
+                            "message": "GitHub could not be reached or did not answer in time",
+                            "retryable": true
+                          },
+                          "settledAt": null,
+                          "canRetry": true
+                        },
+                        "beliefCount": 0
+                      },
+                      "admitted": {
+                        "operationId": null,
+                        "sources": [],
+                        "beliefs": [],
+                        "linkedFindings": []
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5813,7 +7132,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Tries a failed or waiting one again now. `conflict` if there is nothing to retry",
+        "summary": "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -5872,6 +7191,12 @@
                   "headRevision": "9f1c2d3",
                   "mergedAt": "2026-12-20T09:08:00.000Z",
                   "foundAt": "2026-12-20T09:10:00.000Z",
+                  "status": {
+                    "state": "waiting",
+                    "reason": "queued",
+                    "until": null
+                  },
+                  "allowedActions": [],
                   "processing": {
                     "state": "pending",
                     "attempts": 0,
@@ -5900,7 +7225,34 @@
             "$ref": "#/components/responses/Error_not_found"
           },
           "409": {
-            "$ref": "#/components/responses/Error_conflict"
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "nothingToRetry": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "There is nothing to retry",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "noModel": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Nothing is processed until the model configuration is corrected and the server restarts",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -5925,36 +7277,6 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "documents": [
-                    {
-                      "name": "upload-rules.md",
-                      "guidance": false,
-                      "addedAt": "2026-12-20T09:00:00.000Z",
-                      "versions": [
-                        {
-                          "format": "markdown",
-                          "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                          "lines": 3,
-                          "bytes": 61,
-                          "coverage": "The whole text of the document.",
-                          "document": "upload-rules.md",
-                          "version": 1,
-                          "addedAt": "2026-12-20T09:00:00.000Z",
-                          "processing": {
-                            "state": "admitted",
-                            "attempts": 1,
-                            "failure": null,
-                            "settledAt": "2026-12-20T09:01:00.000Z",
-                            "canRetry": false
-                          },
-                          "beliefCount": 1,
-                          "maintenance": null
-                        }
-                      ]
-                    }
-                  ]
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -5969,6 +7291,177 @@
                     "documents"
                   ],
                   "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "documents": [
+                        {
+                          "name": "upload-rules.md",
+                          "guidance": false,
+                          "addedAt": "2026-12-20T09:00:00.000Z",
+                          "allowedActions": [
+                            "add_version",
+                            "set_guidance"
+                          ],
+                          "versions": [
+                            {
+                              "format": "markdown",
+                              "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                              "lines": 3,
+                              "bytes": 61,
+                              "coverage": "The whole text of the document.",
+                              "document": "upload-rules.md",
+                              "version": 1,
+                              "addedAt": "2026-12-20T09:00:00.000Z",
+                              "status": {
+                                "state": "idle",
+                                "reason": "admitted",
+                                "until": null
+                              },
+                              "allowedActions": [],
+                              "processing": {
+                                "state": "admitted",
+                                "attempts": 1,
+                                "failure": null,
+                                "settledAt": "2026-12-20T09:01:00.000Z",
+                                "canRetry": false
+                              },
+                              "beliefCount": 1,
+                              "maintenance": null
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "noDocuments": {
+                    "summary": "Nothing was added",
+                    "value": {
+                      "documents": []
+                    }
+                  },
+                  "everyState": {
+                    "summary": "Failed, read and empty, and admitted",
+                    "value": {
+                      "documents": [
+                        {
+                          "name": "faq.txt",
+                          "guidance": false,
+                          "addedAt": "2026-12-20T09:12:00.000Z",
+                          "allowedActions": [
+                            "add_version",
+                            "set_guidance"
+                          ],
+                          "versions": [
+                            {
+                              "document": "faq.txt",
+                              "version": 1,
+                              "format": "text",
+                              "contentHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                              "lines": 1,
+                              "bytes": 26,
+                              "coverage": "The whole text of the document.",
+                              "addedAt": "2026-12-20T09:12:00.000Z",
+                              "status": {
+                                "state": "failed",
+                                "reason": "failed",
+                                "until": null
+                              },
+                              "allowedActions": [
+                                "retry"
+                              ],
+                              "processing": {
+                                "state": "failed",
+                                "attempts": 1,
+                                "failure": {
+                                  "code": "malformed_output",
+                                  "message": "The model gave no usable answer, also after a repair",
+                                  "retryable": true
+                                },
+                                "settledAt": "2026-12-20T09:11:00.000Z",
+                                "canRetry": true
+                              },
+                              "beliefCount": 0,
+                              "maintenance": null
+                            }
+                          ]
+                        },
+                        {
+                          "name": "greeting.txt",
+                          "guidance": false,
+                          "addedAt": "2026-12-20T09:12:00.000Z",
+                          "allowedActions": [
+                            "add_version",
+                            "set_guidance"
+                          ],
+                          "versions": [
+                            {
+                              "document": "greeting.txt",
+                              "version": 1,
+                              "format": "text",
+                              "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                              "lines": 1,
+                              "bytes": 21,
+                              "coverage": "The whole text of the document.",
+                              "addedAt": "2026-12-20T09:12:00.000Z",
+                              "status": {
+                                "state": "idle",
+                                "reason": "empty",
+                                "until": null
+                              },
+                              "allowedActions": [],
+                              "processing": {
+                                "state": "empty",
+                                "attempts": 1,
+                                "failure": null,
+                                "settledAt": "2026-12-20T09:11:00.000Z",
+                                "canRetry": false
+                              },
+                              "beliefCount": 0,
+                              "maintenance": null
+                            }
+                          ]
+                        },
+                        {
+                          "name": "upload-rules.md",
+                          "guidance": false,
+                          "addedAt": "2026-12-20T09:00:00.000Z",
+                          "allowedActions": [
+                            "add_version",
+                            "set_guidance"
+                          ],
+                          "versions": [
+                            {
+                              "format": "markdown",
+                              "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                              "lines": 3,
+                              "bytes": 61,
+                              "coverage": "The whole text of the document.",
+                              "document": "upload-rules.md",
+                              "version": 1,
+                              "addedAt": "2026-12-20T09:00:00.000Z",
+                              "status": {
+                                "state": "idle",
+                                "reason": "admitted",
+                                "until": null
+                              },
+                              "allowedActions": [],
+                              "processing": {
+                                "state": "admitted",
+                                "attempts": 1,
+                                "failure": null,
+                                "settledAt": "2026-12-20T09:01:00.000Z",
+                                "canRetry": false
+                              },
+                              "beliefCount": 1,
+                              "maintenance": null
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -6074,6 +7567,10 @@
                   "name": "upload-rules.md",
                   "guidance": false,
                   "addedAt": "2026-12-20T09:00:00.000Z",
+                  "allowedActions": [
+                    "add_version",
+                    "set_guidance"
+                  ],
                   "versions": [
                     {
                       "format": "markdown",
@@ -6084,14 +7581,20 @@
                       "document": "upload-rules.md",
                       "version": 1,
                       "addedAt": "2026-12-20T09:00:00.000Z",
+                      "status": {
+                        "state": "waiting",
+                        "reason": "queued",
+                        "until": null
+                      },
+                      "allowedActions": [],
                       "processing": {
-                        "state": "admitted",
-                        "attempts": 1,
+                        "state": "pending",
+                        "attempts": 0,
                         "failure": null,
-                        "settledAt": "2026-12-20T09:01:00.000Z",
+                        "settledAt": null,
                         "canRetry": false
                       },
-                      "beliefCount": 1,
+                      "beliefCount": 0,
                       "maintenance": null
                     }
                   ]
@@ -6103,7 +7606,34 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error_invalid_input"
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "tooLarge": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document has 300000 bytes. The limit is 262144.",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "noText": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document holds no text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error_unauthenticated"
@@ -6112,10 +7642,55 @@
             "$ref": "#/components/responses/Error_forbidden"
           },
           "409": {
-            "$ref": "#/components/responses/Error_conflict"
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "nameTaken": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "A document with this name and other content exists. Add a version to it instead.",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "422": {
-            "$ref": "#/components/responses/Error_unsupported"
+            "description": "This build does not support what was asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "otherFormat": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "Only these files can be read: .md, .markdown, .txt",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "notUtf8": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "The file is not UTF-8 text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -6132,7 +7707,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Exactly what would be captured. Writes nothing",
+        "summary": "Exactly what would be captured. Writes nothing. `invalid_input` if it is too large or holds no text, `unsupported` for another format or encoding",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [],
@@ -6223,7 +7798,34 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error_invalid_input"
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "tooLarge": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document has 300000 bytes. The limit is 262144.",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "noText": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document holds no text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error_unauthenticated"
@@ -6232,7 +7834,34 @@
             "$ref": "#/components/responses/Error_forbidden"
           },
           "422": {
-            "$ref": "#/components/responses/Error_unsupported"
+            "description": "This build does not support what was asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "otherFormat": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "Only these files can be read: .md, .markdown, .txt",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "notUtf8": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "The file is not UTF-8 text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -6271,6 +7900,10 @@
                   "name": "upload-rules.md",
                   "guidance": false,
                   "addedAt": "2026-12-20T09:00:00.000Z",
+                  "allowedActions": [
+                    "add_version",
+                    "set_guidance"
+                  ],
                   "versions": [
                     {
                       "format": "markdown",
@@ -6281,6 +7914,12 @@
                       "document": "upload-rules.md",
                       "version": 1,
                       "addedAt": "2026-12-20T09:00:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "admitted",
+                        "until": null
+                      },
+                      "allowedActions": [],
                       "processing": {
                         "state": "admitted",
                         "attempts": 1,
@@ -6366,6 +8005,10 @@
                   "name": "upload-rules.md",
                   "guidance": true,
                   "addedAt": "2026-12-20T09:00:00.000Z",
+                  "allowedActions": [
+                    "add_version",
+                    "set_guidance"
+                  ],
                   "versions": [
                     {
                       "format": "markdown",
@@ -6376,6 +8019,12 @@
                       "document": "upload-rules.md",
                       "version": 1,
                       "addedAt": "2026-12-20T09:00:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "admitted",
+                        "until": null
+                      },
+                      "allowedActions": [],
                       "processing": {
                         "state": "admitted",
                         "attempts": 1,
@@ -6421,7 +8070,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Adds a version. The same content again adds none",
+        "summary": "Adds a version. The content of the newest one again adds none",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -6503,16 +8152,26 @@
                   "name": "upload-rules.md",
                   "guidance": false,
                   "addedAt": "2026-12-20T09:00:00.000Z",
+                  "allowedActions": [
+                    "add_version",
+                    "set_guidance"
+                  ],
                   "versions": [
                     {
                       "format": "markdown",
                       "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
                       "lines": 3,
-                      "bytes": 61,
+                      "bytes": 62,
                       "coverage": "The whole text of the document.",
                       "document": "upload-rules.md",
                       "version": 2,
                       "addedAt": "2026-12-20T09:40:00.000Z",
+                      "status": {
+                        "state": "waiting",
+                        "reason": "queued",
+                        "until": null
+                      },
+                      "allowedActions": [],
                       "processing": {
                         "state": "pending",
                         "attempts": 0,
@@ -6532,6 +8191,12 @@
                       "document": "upload-rules.md",
                       "version": 1,
                       "addedAt": "2026-12-20T09:00:00.000Z",
+                      "status": {
+                        "state": "idle",
+                        "reason": "admitted",
+                        "until": null
+                      },
+                      "allowedActions": [],
                       "processing": {
                         "state": "admitted",
                         "attempts": 1,
@@ -6551,7 +8216,34 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error_invalid_input"
+            "description": "The request breaks the contract, or it names something that cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "tooLarge": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document has 300000 bytes. The limit is 262144.",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "noText": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The document holds no text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error_unauthenticated"
@@ -6563,7 +8255,34 @@
             "$ref": "#/components/responses/Error_not_found"
           },
           "422": {
-            "$ref": "#/components/responses/Error_unsupported"
+            "description": "This build does not support what was asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "otherFormat": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "Only these files can be read: .md, .markdown, .txt",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "notUtf8": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported",
+                        "message": "The file is not UTF-8 text",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -6608,58 +8327,6 @@
             "description": "The answer",
             "content": {
               "application/json": {
-                "example": {
-                  "version": {
-                    "format": "markdown",
-                    "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    "lines": 3,
-                    "bytes": 61,
-                    "coverage": "The whole text of the document.",
-                    "document": "upload-rules.md",
-                    "version": 1,
-                    "addedAt": "2026-12-20T09:00:00.000Z",
-                    "processing": {
-                      "state": "admitted",
-                      "attempts": 1,
-                      "failure": null,
-                      "settledAt": "2026-12-20T09:01:00.000Z",
-                      "canRetry": false
-                    },
-                    "beliefCount": 1,
-                    "maintenance": null
-                  },
-                  "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
-                  "admitted": {
-                    "operationId": "document-upload-rules-1",
-                    "sources": [
-                      {
-                        "source_id": "source-upload-rules-1"
-                      }
-                    ],
-                    "beliefs": [
-                      {
-                        "ref": {
-                          "belief_id": "belief-rule",
-                          "revision": 1
-                        },
-                        "claim": "Every client accepts uploads of up to 50 MB.",
-                        "kind": "asserted",
-                        "locators": [
-                          "L3"
-                        ],
-                        "isActive": true
-                      }
-                    ],
-                    "linkedFindings": [
-                      {
-                        "ticketId": "ticket-1",
-                        "displayId": "F-6YR4B",
-                        "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                        "isResolved": false
-                      }
-                    ]
-                  }
-                },
                 "schema": {
                   "type": "object",
                   "properties": {
@@ -6679,6 +8346,148 @@
                     "admitted"
                   ],
                   "additionalProperties": false
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": {
+                        "format": "markdown",
+                        "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "lines": 3,
+                        "bytes": 61,
+                        "coverage": "The whole text of the document.",
+                        "document": "upload-rules.md",
+                        "version": 1,
+                        "addedAt": "2026-12-20T09:00:00.000Z",
+                        "status": {
+                          "state": "idle",
+                          "reason": "admitted",
+                          "until": null
+                        },
+                        "allowedActions": [],
+                        "processing": {
+                          "state": "admitted",
+                          "attempts": 1,
+                          "failure": null,
+                          "settledAt": "2026-12-20T09:01:00.000Z",
+                          "canRetry": false
+                        },
+                        "beliefCount": 1,
+                        "maintenance": null
+                      },
+                      "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
+                      "admitted": {
+                        "operationId": "document-upload-rules-1",
+                        "sources": [
+                          {
+                            "source_id": "source-upload-rules-1"
+                          }
+                        ],
+                        "beliefs": [
+                          {
+                            "ref": {
+                              "belief_id": "belief-rule",
+                              "revision": 1
+                            },
+                            "claim": "Every client accepts uploads of up to 50 MB.",
+                            "kind": "asserted",
+                            "locators": [
+                              "L3"
+                            ],
+                            "isActive": true
+                          }
+                        ],
+                        "linkedFindings": [
+                          {
+                            "ticketId": "ticket-1",
+                            "displayId": "F-6YR4B",
+                            "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                            "isResolved": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "empty": {
+                    "summary": "It was read and holds no Belief",
+                    "value": {
+                      "version": {
+                        "document": "greeting.txt",
+                        "version": 1,
+                        "format": "text",
+                        "contentHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                        "lines": 1,
+                        "bytes": 21,
+                        "coverage": "The whole text of the document.",
+                        "addedAt": "2026-12-20T09:12:00.000Z",
+                        "status": {
+                          "state": "idle",
+                          "reason": "empty",
+                          "until": null
+                        },
+                        "allowedActions": [],
+                        "processing": {
+                          "state": "empty",
+                          "attempts": 1,
+                          "failure": null,
+                          "settledAt": "2026-12-20T09:11:00.000Z",
+                          "canRetry": false
+                        },
+                        "beliefCount": 0,
+                        "maintenance": null
+                      },
+                      "text": "Welcome to the team!\n",
+                      "admitted": {
+                        "operationId": null,
+                        "sources": [],
+                        "beliefs": [],
+                        "linkedFindings": []
+                      }
+                    }
+                  },
+                  "failed": {
+                    "summary": "It failed. A retry is offered to an Admin",
+                    "value": {
+                      "version": {
+                        "document": "faq.txt",
+                        "version": 1,
+                        "format": "text",
+                        "contentHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                        "lines": 1,
+                        "bytes": 26,
+                        "coverage": "The whole text of the document.",
+                        "addedAt": "2026-12-20T09:12:00.000Z",
+                        "status": {
+                          "state": "failed",
+                          "reason": "failed",
+                          "until": null
+                        },
+                        "allowedActions": [
+                          "retry"
+                        ],
+                        "processing": {
+                          "state": "failed",
+                          "attempts": 1,
+                          "failure": {
+                            "code": "malformed_output",
+                            "message": "The model gave no usable answer, also after a repair",
+                            "retryable": true
+                          },
+                          "settledAt": "2026-12-20T09:11:00.000Z",
+                          "canRetry": true
+                        },
+                        "beliefCount": 0,
+                        "maintenance": null
+                      },
+                      "text": "Uploads may take a while.\n",
+                      "admitted": {
+                        "operationId": null,
+                        "sources": [],
+                        "beliefs": [],
+                        "linkedFindings": []
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -6707,7 +8516,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "Tries a failed or waiting one again now",
+        "summary": "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [
@@ -6758,14 +8567,20 @@
                   "document": "upload-rules.md",
                   "version": 1,
                   "addedAt": "2026-12-20T09:00:00.000Z",
+                  "status": {
+                    "state": "waiting",
+                    "reason": "queued",
+                    "until": null
+                  },
+                  "allowedActions": [],
                   "processing": {
-                    "state": "admitted",
-                    "attempts": 1,
+                    "state": "pending",
+                    "attempts": 0,
                     "failure": null,
-                    "settledAt": "2026-12-20T09:01:00.000Z",
+                    "settledAt": null,
                     "canRetry": false
                   },
-                  "beliefCount": 1,
+                  "beliefCount": 0,
                   "maintenance": null
                 },
                 "schema": {
@@ -6787,7 +8602,34 @@
             "$ref": "#/components/responses/Error_not_found"
           },
           "409": {
-            "$ref": "#/components/responses/Error_conflict"
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "nothingToRetry": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "There is nothing to retry",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "noModel": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Nothing is processed until the model configuration is corrected and the server restarts",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -9618,13 +11460,50 @@
         "properties": {
           "repository": {
             "type": "string",
-            "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+            "pattern": "^[\\w.-]+\\/[\\w.-]+$",
+            "description": "Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RepositoryStatus"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "enable",
+                "disable",
+                "check_access",
+                "sync",
+                "backfill",
+                "archive",
+                "restore"
+              ]
+            },
+            "description": "What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`"
           },
           "branch": {
+            "description": "The only branch that is collected. Merged into it does not mean deployed",
             "$ref": "#/components/schemas/Text"
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "What a person chose. Whether the server may read the repository says `access`"
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read"
           },
           "access": {
             "type": "object",
@@ -9653,9 +11532,11 @@
               "status",
               "checkedAt"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "What GitHub said last. `not_found` also covers a private repository that the token of the server may not see, because GitHub does not tell them apart"
           },
           "collectFrom": {
+            "description": "Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill",
             "$ref": "#/components/schemas/Timestamp"
           },
           "lastSyncedAt": {
@@ -9666,10 +11547,17 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "When GitHub was last read completely"
           },
           "isSyncing": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether GitHub is being read for it now"
+          },
+          "syncEverySeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "nextSyncAt": {
             "anyOf": [
@@ -9679,7 +11567,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Null while it is disabled or being synced"
           },
           "pausedUntil": {
             "anyOf": [
@@ -9689,7 +11578,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Nothing of it is read before, because GitHub limits the rate or refused access"
           },
           "failure": {
             "anyOf": [
@@ -9699,7 +11589,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Why the last sync or access check failed. A failed pull request has its own"
           },
           "pullRequests": {
             "type": "object",
@@ -9731,7 +11622,14 @@
               "empty",
               "failed"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Every pull request that was found, by its state"
+          },
+          "runningPullRequests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of the pending ones are being read now"
           },
           "backfill": {
             "anyOf": [
@@ -9746,7 +11644,8 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start"
                   },
                   "startedAt": {
                     "$ref": "#/components/schemas/Timestamp"
@@ -9759,7 +11658,8 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "How far the listing was read, by the last update of a pull request"
                   },
                   "finishedAt": {
                     "anyOf": [
@@ -9769,7 +11669,8 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "When the listing was read. The pull requests can still wait to be processed"
                   },
                   "pullRequests": {
                     "type": "object",
@@ -9801,7 +11702,8 @@
                       "empty",
                       "failed"
                     ],
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "description": "Those merged in its period, from `since` to `startedAt`"
                   }
                 },
                 "required": [
@@ -9816,24 +11718,84 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The last one that a person asked for"
           }
         },
         "required": [
           "repository",
+          "url",
+          "status",
+          "allowedActions",
           "branch",
           "enabled",
+          "archivedAt",
           "access",
           "collectFrom",
           "lastSyncedAt",
           "isSyncing",
+          "syncEverySeconds",
           "nextSyncAt",
           "pausedUntil",
           "failure",
           "pullRequests",
+          "runningPullRequests",
           "backfill"
         ],
         "additionalProperties": false
+      },
+      "RepositoryStatus": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "running",
+              "idle",
+              "failed",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "archived",
+              "disabled",
+              "syncing",
+              "access_refused",
+              "rate_limited",
+              "sync_failed",
+              "processing",
+              "model_unconfigured",
+              "processing_queued",
+              "sync_due",
+              "pull_requests_failed",
+              "nothing_collected",
+              "up_to_date"
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "until"
+        ],
+        "additionalProperties": false,
+        "description": "What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`: nothing is left to do, and some pull requests failed; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`."
       },
       "PullRequestView": {
         "type": "object",
@@ -9863,6 +11825,19 @@
           "foundAt": {
             "$ref": "#/components/schemas/Timestamp"
           },
+          "status": {
+            "$ref": "#/components/schemas/ProcessingStatus"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "retry"
+              ]
+            },
+            "description": "What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`"
+          },
           "processing": {
             "$ref": "#/components/schemas/IntakeProcessing"
           },
@@ -9880,10 +11855,63 @@
           "headRevision",
           "mergedAt",
           "foundAt",
+          "status",
+          "allowedActions",
           "processing",
           "beliefCount"
         ],
         "additionalProperties": false
+      },
+      "ProcessingStatus": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "running",
+              "idle",
+              "failed",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "empty",
+              "failed",
+              "processing",
+              "archived",
+              "disabled",
+              "model_unconfigured",
+              "access_refused",
+              "rate_limited",
+              "retry_scheduled",
+              "queued"
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "until"
+        ],
+        "additionalProperties": false,
+        "description": "What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`)."
       },
       "IntakeProcessing": {
         "type": "object",
@@ -9910,7 +11938,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere"
           },
           "settledAt": {
             "anyOf": [
@@ -9923,7 +11952,8 @@
             ]
           },
           "canRetry": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The same as `retry` in `allowedActions`"
           }
         },
         "required": [
@@ -10036,18 +12066,31 @@
           "addedAt": {
             "$ref": "#/components/schemas/Timestamp"
           },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "add_version",
+                "set_guidance"
+              ]
+            },
+            "description": "What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`"
+          },
           "versions": {
             "minItems": 1,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DocumentVersionView"
-            }
+            },
+            "description": "The newest first. No version ever changes, and its evidence cites its own text. The state of the document is that of the first one"
           }
         },
         "required": [
           "name",
           "guidance",
           "addedAt",
+          "allowedActions",
           "versions"
         ],
         "additionalProperties": false
@@ -10089,6 +12132,19 @@
           "addedAt": {
             "$ref": "#/components/schemas/Timestamp"
           },
+          "status": {
+            "$ref": "#/components/schemas/ProcessingStatus"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "retry"
+              ]
+            },
+            "description": "What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`"
+          },
           "processing": {
             "$ref": "#/components/schemas/IntakeProcessing"
           },
@@ -10121,6 +12177,8 @@
           "bytes",
           "coverage",
           "addedAt",
+          "status",
+          "allowedActions",
           "processing",
           "beliefCount",
           "maintenance"
