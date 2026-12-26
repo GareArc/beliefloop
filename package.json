@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.11",
+  "workspaces": ["openapi"],
   "scripts": {
     "prepare": "git config core.hooksPath > /dev/null || git config core.hooksPath .githooks || true",
     "start": "bun src/main.ts",
@@ -71,6 +72,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.5",
+    "zod-openapi": "6.0.3",
     "zustand": "5.1.1"
   }
 }

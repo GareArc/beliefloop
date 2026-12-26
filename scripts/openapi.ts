@@ -1,11 +1,9 @@
 import { z } from "zod"
+import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiPathsObject } from "zod-openapi"
 import * as core from "../contracts"
 import * as http from "../contracts/http"
-import { type ApiOperations, MEMBER_HEADER } from "../contracts/http"
+import type { ApiOperations, Operation } from "../contracts/http"
 import { EXAMPLES } from "../contracts/http/examples"
-
-type Json = Record<string, unknown>
-type Example = { params?: Json; query?: Json; body?: unknown; response: unknown }
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {
@@ -15,96 +13,75 @@ export const API_GROUPS = {
   "Data sources": http.INTAKE_OPERATIONS,
 }
 
-// A schema that the contracts export keeps its name in the document.
-const names = z.registry<{ id: string }>()
+// The library names a component after the ID in the global registry of Zod. A schema that the contracts export gets the
+// name of its export. This stays out of the contracts, because an ID also changes the schemas that models receive.
 for (const [id, value] of Object.entries({ ...core, ...http })) {
-  if (value instanceof z.ZodType && !names.has(value)) names.add(value, { id })
+  if (value instanceof z.ZodType && /^[A-Z]/.test(id) && !z.globalRegistry.has(value)) z.globalRegistry.add(value, { id })
+}
+z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "An exact revision, `<belief_id>@<revision>`" })
+
+const json = (schema: z.ZodType, example?: unknown) => ({ "application/json": { schema, ...(example !== undefined && { example }) } })
+
+const Member = z.string().optional().meta({
+  description: "The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication.",
+  param: { id: "Member", in: "header", name: http.MEMBER_HEADER },
+})
+const Failure = {
+  id: "Failure",
+  description: `An error: ${Object.entries(http.API_ERROR_STATUS).map(([code, status]) => `\`${code}\` (${status})`).join(", ")}. After a \`conflict\`, fetch the record again.`,
+  content: json(http.ApiFailure),
 }
 
-const plain = (schema: z.ZodType, io: "input" | "output"): Json => {
-  const { $schema: _, ...rest } = z.toJSONSchema(schema, { io })
-  return rest
-}
-
-// A number arrives as text, and only its checked side says which numbers are allowed. A value that becomes something
-// else, such as a flag or `<belief_id>@<revision>`, has no such side in JSON Schema, so the text that is sent stands there.
-function parameter(schema: z.ZodType): Json {
-  try {
-    return plain(schema, "output")
-  } catch {
-    return plain(schema, "input")
+function operationOf(name: string, tag: string, { summary, params, query, body, response }: Operation<any, any, any, any>): ZodOpenApiOperationObject {
+  const example = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
+  return {
+    operationId: name,
+    tags: [tag],
+    summary,
+    parameters: [Member],
+    requestParams: { path: params, query },
+    ...(!(body instanceof z.ZodUndefined) && { requestBody: { required: true, content: json(body, example.body) } }),
+    responses: { 200: { description: "The answer", content: json(response, example.response) }, default: Failure },
   }
 }
-
-function parametersOf({ params, query }: ApiOperations[keyof ApiOperations], example: Example): Json[] {
-  return ([["path", params, example.params], ["query", query, example.query]] as const).flatMap(([place, group, values]) =>
-    Object.entries<z.ZodType>(group.shape).map(([name, schema]) => ({
-      name,
-      in: place,
-      required: place === "path" || !schema.safeParse(undefined).success,
-      ...(schema === http.BeliefKeyParam && { description: "An exact revision, `<belief_id>@<revision>`" }),
-      schema: parameter(schema),
-      ...(values?.[name] !== undefined && { example: values[name] }),
-    })),
-  )
-}
-
-const content = (schema: unknown, example?: unknown) => ({ "application/json": { schema, ...(example !== undefined && { example }) } })
 
 // The HTTP contract as one OpenAPI document that refers to nothing outside of itself.
-export function openApiDocument(): Json {
-  // Converted together, so that a schema which many answers share appears once.
-  const answers = Object.fromEntries(Object.entries(http.API_OPERATIONS).map(([name, { response }]) => [name, response]))
-  const converted = z.toJSONSchema(z.strictObject({ ...answers, failure: http.ApiFailure }), { metadata: names })
-  const { $defs, properties } = JSON.parse(JSON.stringify(converted).replaceAll('"#/$defs/', '"#/components/schemas/')) as { $defs: Json; properties: Json }
-
-  const paths: Record<string, Json> = {}
+export function openApiDocument() {
+  const paths: Record<string, ZodOpenApiPathsObject[string]> = {}
   for (const [tag, operations] of Object.entries(API_GROUPS)) {
-    for (const [name, definition] of Object.entries(operations)) {
-      const operation = definition as ApiOperations[keyof ApiOperations]
-      const example = EXAMPLES[name as keyof ApiOperations] as Example
+    for (const [name, operation] of Object.entries<Operation<any, any, any, any>>(operations)) {
       const path = operation.path.replace(/:(\w+)/g, "{$1}")
-      paths[path] = {
-        ...paths[path],
-        [operation.method.toLowerCase()]: {
-          operationId: name,
-          tags: [tag],
-          summary: operation.summary,
-          parameters: [{ $ref: "#/components/parameters/Member" }, ...parametersOf(operation, example)],
-          ...(!(operation.body instanceof z.ZodUndefined) && { requestBody: { required: true, content: content(plain(operation.body, "input"), example.body) } }),
-          responses: {
-            200: { description: "The answer", content: content(properties[name], example.response) },
-            default: { $ref: "#/components/responses/Failure" },
-          },
-        },
-      }
+      paths[path] = { ...paths[path], [operation.method.toLowerCase()]: operationOf(name, tag, operation) }
     }
   }
-  const statuses = Object.entries(http.API_ERROR_STATUS).map(([code, status]) => `\`${code}\` (${status})`)
-  return {
-    openapi: "3.1.0",
-    info: {
-      title: "BeliefLoop",
-      version: "0.6.0",
-      description:
-        "Generated by `bun run docs:api` from the schemas that the server checks every request and every answer against. The examples are invented. Unknown fields are refused. A write needs `Content-Type: application/json`, also with an empty body. There is no authentication, so keep the server off the public internet.",
-    },
-    servers: [{ url: "http://127.0.0.1:3000", description: "The default address of a local server" }],
-    security: [],
-    tags: Object.keys(API_GROUPS).map(name => ({ name })),
-    paths,
-    components: {
-      parameters: {
-        Member: {
-          name: MEMBER_HEADER,
-          in: "header",
-          required: false,
-          description: "The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication.",
-          schema: { type: "string" },
-        },
+  return createDocument(
+    {
+      openapi: "3.1.0",
+      info: {
+        title: "BeliefLoop",
+        version: "0.6.0",
+        description:
+          "Generated by `bun run docs:api` from the schemas that the server checks every request and every answer against. The examples are invented. Unknown fields are refused. A write needs `Content-Type: application/json`, also with an empty body. There is no authentication, so keep the server off the public internet.",
       },
-      responses: { Failure: { description: `An error: ${statuses.join(", ")}. After a \`conflict\`, fetch the record again.`, content: content(properties.failure) } },
-      schemas: Object.fromEntries(Object.entries($defs).sort(([a], [b]) => (a < b ? -1 : 1))),
+      servers: [{ url: "http://127.0.0.1:3000", description: "The default address of a local server" }],
+      security: [],
+      tags: Object.keys(API_GROUPS).map(name => ({ name })),
+      paths,
     },
-  }
+    {
+      override: ({ zodSchema, jsonSchema }) => {
+        // A record with one value for each member of an enum. As plain properties, the generated types know its keys.
+        if (zodSchema instanceof z.ZodRecord && jsonSchema.required) {
+          const { required, additionalProperties: value } = jsonSchema
+          delete jsonSchema.propertyNames
+          Object.assign(jsonSchema, { properties: Object.fromEntries(required.map(key => [key, value])), additionalProperties: false })
+        }
+        // A number in a URL arrives as text. Its limits stand on the checked side, which an input does not show by itself.
+        if (zodSchema instanceof z.ZodPipe && zodSchema.in instanceof z.ZodNumber) {
+          const { $schema: _, ...checked } = z.toJSONSchema(zodSchema.out as z.ZodType)
+          Object.assign(jsonSchema, checked)
+        }
+      },
+    },
+  )
 }

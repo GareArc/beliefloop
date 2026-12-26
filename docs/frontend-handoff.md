@@ -1,6 +1,6 @@
 # Binding the screens to the API
 
-For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. The client, the hooks and a harness exist, so a screen needs no route, no schema and no `fetch`. [api.md](api.md) lists every operation with an example. A client outside of this repository uses the [OpenAPI document](../openapi/README.md) instead. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
+For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. The client, the hooks and a harness exist, so a screen needs no route, no schema and no `fetch`. [api.md](api.md) lists every operation with an example. A client outside of this repository uses the [generated TypeScript types](../openapi/README.md) instead. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
 ## What is ready
 

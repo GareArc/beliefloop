@@ -1,20 +1,32 @@
-# OpenAPI document
+# API contract for clients
 
-[openapi.json](openapi.json) describes the whole HTTP API in OpenAPI 3.1, with named schemas and an invented example for every operation. It refers to no other file, so another program needs this one file and nothing of the backend.
+Everything a client needs, without the backend. Copy this folder or a single file of it.
 
-- **From the repository:** copy `openapi/openapi.json`, or name its path.
-- **From a running server:** `GET /api/openapi.json`, also with `bun run dev:fixtures`, which needs no database and no key.
+| File | Holds |
+|---|---|
+| [api.d.ts](api.d.ts) | The TypeScript contract: each operation, and each schema by its name. Types only, it adds nothing to a bundle |
+| [openapi.json](openapi.json) | The same contract in OpenAPI 3.1 with invented examples, for other languages and tools. A running server hands it out at `GET /api/openapi.json`, also with `bun run dev:fixtures`, which needs no database and no key |
 
-For example, types for a TypeScript client:
+```ts
+import createClient from "openapi-fetch"
+import type { paths, TicketDetail } from "./api"
 
-```sh
-bunx openapi-typescript openapi/openapi.json --output api.d.ts
+const client = createClient<paths>({ baseUrl: "http://127.0.0.1:3000" })
+const { data, error } = await client.GET("/api/tickets/{ticketId}", { params: { path: { ticketId } } })
+const ticket: TicketDetail | undefined = data
+console.log(ticket?.finding.question, error?.error.code)
 ```
 
-**Do not edit the file.** The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. Everything else follows from them:
+`openapi-fetch` is a small client from the authors of the type generator. Any other client works too.
 
-1. A [commit hook](../.githooks/pre-commit) regenerates the file whenever a commit changes the contract, and adds it to that commit. `bun install` turns the hook on, unless you have a `core.hooksPath` of your own.
+## How it stays up to date
+
+The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. [zod-openapi](https://github.com/samchungy/zod-openapi) turns them into the document, and [openapi-typescript](https://openapi-ts.dev) turns the document into the types. **Do not edit the two files.**
+
+1. A [commit hook](../.githooks/pre-commit) regenerates both whenever a commit changes the contract, and adds them to that commit. `bun install` turns the hook on, unless you have a `core.hooksPath` of your own.
 2. `bun run docs:api` does the same by hand.
-3. `bun run check` fails while the file is out of date, also in CI. This catches a commit that was made without the hook.
+3. `bun run check` fails while a file is out of date, also in CI. This catches a commit that was made without the hook.
 
-**What it cannot say.** Rules that compare fields, such as "a retired Belief names its reason", are checked by the server only. Client code inside this repository uses the [typed client](../docs/frontend-handoff.md) and does not need this file.
+This folder is a package of its own because the type generator needs TypeScript 5, and the repository uses 7.
+
+**What the files cannot say.** Rules that compare fields, such as "a retired Belief names its reason", are checked by the server only. Code in `web/` uses the [typed client](../docs/frontend-handoff.md), which also checks each answer.
