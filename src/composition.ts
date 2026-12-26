@@ -22,15 +22,22 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
+import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
+import { createMemberHandlers } from "./application/members"
+import { memberPeople, type People, presetPeople } from "./application/people"
+import { createSetupService } from "./application/setup"
+import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
+import { createStatusHandlers, type ProcessFacts } from "./application/status"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
+import { createGoogleIdentityProvider, type GoogleOptions } from "./infrastructure/google/identity-provider"
 import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
@@ -38,16 +45,23 @@ import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatab
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
+import { createMemberStore } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
+import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
+import { createSessionStore } from "./infrastructure/postgres/session-store"
+import { createSetupStore } from "./infrastructure/postgres/setup-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
+import { createSeal, createSessionTokens } from "./infrastructure/secrets"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
+import { AdminProblem, createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
+import { createSessions, type Sessions } from "./modules/sessions"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -64,7 +78,7 @@ import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
-import type { Config } from "./shared/config"
+import type { AuthConfig, BackgroundWork, Config } from "./shared/config"
 import type { Log } from "./shared/log"
 import { type Directory, toDirectory } from "./shared/workspace"
 
@@ -188,8 +202,18 @@ export type CognitiveServices = {
   investigator?: Investigator
 }
 
+// How members identify themselves.
+// - google: a deployment. People sign in, and accounts are stored.
+// - simulated: preset members without a sign-in. Only a script for a fixture, a replay, a demonstration or a test asks
+//   for it. No environment variable can.
+// - unconfigured: every business operation is refused.
+// `issuer` replaces Google in a test and is never read from the environment.
+export type IdentityOption = { kind: "google"; config: AuthConfig; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
+
 export type CompositionOptions = {
   log: Log
+  // Unconfigured unless it is set, so that nobody serves the API without a decision about it.
+  identity?: IdentityOption
   clock?: Clock
   settings?: Settings
   // The text of another models.yaml.
@@ -203,6 +227,9 @@ export type CompositionOptions = {
   // Replaces the REST API of GitHub.
   github?: GitHubReader
   sourcesPolicy?: Partial<SourcesPolicy>
+  // What this process will start, for the status. Without it the status says that nothing runs here, which is true for
+  // everything but the command that serves.
+  backgroundWork?: BackgroundWork
   // What the workspace says about this process, for a replay or a demonstration. An ordinary live run unless it is set.
   session?: WorkspacePorts["session"]
 }
@@ -218,12 +245,15 @@ export type Investigations = {
 }
 
 // Core is ready when its database answers. Memory is ready when its database answers, holds its extensions and has been
-// migrated. The application is ready only with both. Core cognition does not depend on Memory: commits, exact reads and
+// migrated. The application is ready only with both and with a usable sign-in. Core cognition does not depend on Memory: commits, exact reads and
 // dispatch keep working while Memory is down, and search then reports the projection as not ready.
 export type Readiness = {
   ready: boolean
   core: { ready: boolean; database: "reachable" | "unreachable" }
   memory: MemoryReadiness
+  // Whether people can sign in and one of them is or can become an Admin. Otherwise what an operator has to correct. It
+  // names settings and no value.
+  auth: { ready: boolean; problems: string[] }
 }
 
 export type Application = Platform & {
@@ -237,8 +267,9 @@ export type Application = Platform & {
   interaction: Interaction
   // M6: the topic catalog.
   topics: Topics
-  // The preset workspace with its members.
+  // The workspace, its groups and the preset members.
   directory: Directory
+  identity: IdentityService
   // The HTTP operations of `contracts/http`.
   api: Hono
   // The Core database.
@@ -253,6 +284,11 @@ export type Application = Platform & {
   investigations: Investigations
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
+}
+
+const ADMIN_PROBLEMS: Readonly<Record<AdminProblem, string>> = {
+  no_bootstrap_address: "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin",
+  bootstrap_disabled: "BOOTSTRAP_ADMIN_EMAIL names a disabled account, and no active account of GOOGLE_ALLOWED_DOMAIN is an Admin. Name another address",
 }
 
 // The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
@@ -458,12 +494,73 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
+  const { identity, people, members } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+
+  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null }> {
+    const preset = presetPeople(directory)
+    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
+    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
+    // Accounts (#86).
+    const { allowedDomain, sessionSecret } = option.config
+    const members = createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
+    const people = memberPeople({ members, participants: interaction.participants, preset: directory })
+    // Another domain than before cuts off everybody of the earlier one. Their sessions go for good, so that the earlier
+    // domain brings none back.
+    const sessions = createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock })
+    const count = await sessions.endOutside(allowedDomain)
+    if (count > 0) log("sessions_ended", { count, reason: "GOOGLE_ALLOWED_DOMAIN does not allow these accounts" })
+    // Settled here once, because the setting needs a restart and the last eligible Admin cannot be removed.
+    const problem = await members.adminProblem()
+    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members }
+  }
+
+  // Sign-in with Google (#85).
+  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members, sessions: Sessions): IdentityService {
+    const { clientId, clientSecret, allowedDomain, publicOrigin, sessionSecret } = config
+    return createSignIn({
+      provider: createGoogleIdentityProvider({ clientId, clientSecret, allowedDomain, issuer, redirectUri: publicOrigin + CALLBACK_PATH }),
+      members,
+      sessions,
+      seal: createSeal(sessionSecret, "sign-in attempt v1"),
+      clock,
+      log,
+      allowedDomain,
+      publicOrigin,
+    })
+  }
+
+  // Setup, personal welcome and status (#88).
+  const processFacts: ProcessFacts = {
+    startedAt: clock.now(),
+    backgroundWork: options.backgroundWork ?? null,
+    missingSettings: models.missingSecrets,
+    hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
+    areSourcesHalted: () => sources.isHalted(),
+    areConclusionsHalted: () => interaction.isHalted(),
+  }
+  const roles: InvestigatingRole[] = settings.skepticDiscovery ? [ActorKind.Investigator, ActorKind.Skeptic] : [ActorKind.Investigator]
+  const records = createOperationalRecords(database, { roles, allowance: settings.allowance })
+  const setup = createSetupService({ workspaceId: directory.workspace.id, store: createSetupStore(database), records, people, process: processFacts, now })
+  const probe = async () => {
+    const [core, memory] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+    return { core, memory }
+  }
+
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
     {
+      // Members (#86).
+      ...createMemberHandlers({ people, members }),
+      // Setup and personal welcome (#88).
+      ...setup.handlers,
+      // Status (#88).
+      ...createStatusHandlers({ records, probe, process: processFacts, now }),
       ...createWorkspaceHandlers({
-        directory,
+        workspace: directory.workspace,
+        people,
+        authentication: identity.authentication,
+        welcome: setup.welcome,
         interaction,
         topics,
         canonical: core,
@@ -481,14 +578,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         intake: createIntakeActivity(sources),
       }),
       ...createTopicHandlers(topics),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
+      // Repositories and documents (#87).
+      ...createIntakeService({
+        sources,
+        tickets: interaction,
+        hasToken: Boolean(process.env.GITHUB_TOKEN),
+        hasModelKey: !models.missingSecrets.includes((modelConfig.roles.provider ?? modelConfig.generation).keyEnv),
+        now,
+      }),
     },
-    { log, memberOf: directory.memberOf, document: openApi },
+    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, document: openApi },
   )
 
   return {
     ...platform,
     directory,
+    identity,
     api,
     ingestion,
     sources,
@@ -499,10 +604,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     memoryStorage,
     async readiness() {
       const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
+      const { problems } = identity
       return {
-        ready: core.ready && memoryReadiness.ready,
+        ready: core.ready && memoryReadiness.ready && problems.length === 0,
         core: { ready: core.ready, database: core.database },
         memory: memoryReadiness,
+        auth: { ready: problems.length === 0, problems },
       }
     },
     projections,

@@ -19,7 +19,7 @@ const ZONES: Zone[] = [
   },
   { files: /^src\/shared\//, paths: [/^contracts$/, /^src\/shared\//], packages: /^zod$/ },
   // The delivery layer knows HTTP and no module. The services behind it know the ports of modules and no HTTP library.
-  { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono)$/ },
+  { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono(\/[\w/]+)?)$/ },
   { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|application)\//, MODULE_ENTRY], packages: /^zod$/ },
   { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, MODULE_ENTRY], packages: /^zod$/ },
   { files: /^tests\/(doubles|conformance)\//, paths: [/^contracts$/, /^tests\//], packages: /^(bun:test|node:crypto)$/ },

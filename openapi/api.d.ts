@@ -4,17 +4,51 @@
  */
 
 export interface paths {
-    "/api/session": {
+    "/api/auth/google/login": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Mode, workspace and present member */
-        get: operations["getSession"];
+        /** Starts the sign-in. Navigate the browser here */
+        get: operations["signIn"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google sends the browser here. Register this exact address in the Google Cloud console, and never call it */
+        get: operations["completeSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends the session on the server and removes its cookie. Does nothing without one */
+        post: operations["signOut"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28,8 +62,151 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The preset directory */
+        /** Everybody who has signed in, and who else stands in earlier records */
         get: operations["listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The own profile */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/api/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
+         * @description Only for an Admin.
+         */
+        patch: operations["updateMember"];
+        trace?: never;
+    };
+    "/api/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the shared setup of the workspace got, and what helps next. For every member */
+        get: operations["getSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. No step has to be done, so it can be completed without guidance, before anything was read and without any Belief. It says nothing about the quality of the knowledge. Again, or by two Admins at once, the first completion stands and is the answer
+         * @description Only for an Admin.
+         */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The personal welcome of the member. Independent of the shared setup and of every other member */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/onboarding/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records that the member has seen the welcome. It needs neither a complete profile nor a completed setup. Again, it changes nothing */
+        post: operations["acknowledgeOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the system is doing. The same for every member. Reads records only and calls no model and no other service */
+        get: operations["getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in member with mode, workspace and permissions. `unauthenticated` if nobody is signed in */
+        get: operations["getSession"];
         put?: never;
         post?: never;
         delete?: never;
@@ -215,7 +392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The exact lines of a capture. Without a locator it starts at the first line */
+        /** The exact lines of a capture. Without a locator it starts at the first line. `unsupported` for a capture without lines, such as an image */
         get: operations["getSourceFragment"];
         put?: never;
         post?: never;
@@ -385,10 +562,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Configured repositories with their progress */
+        /** Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those */
         get: operations["listRepositories"];
         put?: never;
-        /** Adds one, checks access and collects what is merged from now on */
+        /**
+         * Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so
+         * @description Only for an Admin.
+         */
         post: operations["addRepository"];
         delete?: never;
         options?: never;
@@ -410,8 +590,51 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Enables or disables collection. What was admitted stays */
+        /**
+         * Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled
+         * @description Only for an Admin.
+         */
         patch: operations["setRepository"];
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["archiveRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shows an archived one again. It stays disabled until somebody enables it
+         * @description Only for an Admin.
+         */
+        post: operations["restoreRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/integrations/github/repositories/{owner}/{name}/access": {
@@ -423,7 +646,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asks GitHub now whether the repository can be read */
+        /**
+         * Asks GitHub now whether the repository can be read, also for a disabled one. A refusal is an answer, in `access`. `unavailable` if GitHub does not answer or limits the rate, with the time. `conflict` if it is archived
+         * @description Only for an Admin.
+         */
         post: operations["checkRepository"];
         delete?: never;
         options?: never;
@@ -440,7 +666,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Collects as soon as possible */
+        /**
+         * Collects at once. `conflict` if it is disabled, archived or paused until a time
+         * @description Only for an Admin.
+         */
         post: operations["syncRepository"];
         delete?: never;
         options?: never;
@@ -457,7 +686,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Collects what was merged since a date */
+        /**
+         * Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived
+         * @description Only for an Admin.
+         */
         post: operations["backfillRepository"];
         delete?: never;
         options?: never;
@@ -508,7 +740,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tries a failed or waiting one again now. `conflict` if there is nothing to retry */
+        /**
+         * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry
+         * @description Only for an Admin.
+         */
         post: operations["retryPullRequest"];
         delete?: never;
         options?: never;
@@ -526,7 +761,10 @@ export interface paths {
         /** Documents by name, each with all its versions */
         get: operations["listDocuments"];
         put?: never;
-        /** Adds a document. `conflict` if the name is taken with other content */
+        /**
+         * Adds a document. `conflict` if the name is taken with other content
+         * @description Only for an Admin.
+         */
         post: operations["addDocument"];
         delete?: never;
         options?: never;
@@ -543,7 +781,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exactly what would be captured. Writes nothing */
+        /**
+         * Exactly what would be captured. Writes nothing. `invalid_input` if it is too large or holds no text, `unsupported` for another format or encoding
+         * @description Only for an Admin.
+         */
         post: operations["previewDocument"];
         delete?: never;
         options?: never;
@@ -565,7 +806,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Marks it as team guidance or not */
+        /**
+         * Marks it as team guidance or not
+         * @description Only for an Admin.
+         */
         patch: operations["setDocument"];
         trace?: never;
     };
@@ -578,7 +822,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adds a version. The same content again adds none */
+        /**
+         * Adds a version. The content of the newest one again adds none
+         * @description Only for an Admin.
+         */
         post: operations["addDocumentVersion"];
         delete?: never;
         options?: never;
@@ -612,7 +859,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tries a failed or waiting one again now */
+        /**
+         * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry
+         * @description Only for an Admin.
+         */
         post: operations["retryDocumentVersion"];
         delete?: never;
         options?: never;
@@ -635,43 +885,411 @@ export interface components {
         /** @description An exact revision, `<belief_id>@<revision>` */
         BeliefKeyParam: string;
         SourceLocator: string;
-        Session: {
-            /** @enum {string} */
-            mode: "live" | "replay" | "fixture";
-            modeNote: components["schemas"]["Text"] | null;
-            workspace: {
+        ApiFailure: {
+            error: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
+        Directory: {
+            members: components["schemas"]["Member"][];
+            historical: {
                 id: components["schemas"]["Id"];
                 name: components["schemas"]["Text"];
-            };
-            member: components["schemas"]["Member"];
-            features: {
-                /** @constant */
-                switchWorkspace: false;
-                /** @constant */
-                signOut: false;
-                /** @constant */
-                push: false;
-            };
-            pollSeconds: number;
-            serverTime: components["schemas"]["Timestamp"];
+            }[];
+            groups: components["schemas"]["Group"][];
         };
         Member: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
             title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
             groupIds: components["schemas"]["Id"][];
-        };
-        ApiFailure: {
-            error: {
-                /** @enum {string} */
-                code: "invalid_input" | "not_found" | "conflict" | "unsupported" | "unavailable" | "internal";
-                message: components["schemas"]["Text"];
-                retryable: boolean;
-            };
         };
         Group: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
+        };
+        Profile: {
+            member: components["schemas"]["Member"];
+            googleName: components["schemas"]["Text"] | null;
+            displayName: components["schemas"]["Text"] | null;
+            firstSignedInAt: components["schemas"]["Timestamp"] | null;
+            lastSignedInAt: components["schemas"]["Timestamp"] | null;
+        };
+        WorkspaceSetup: {
+            /** @description Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it */
+            completedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who completed it. `GET /api/members` has the name */
+            completedBy: components["schemas"]["Id"] | null;
+            /** @description In the order in which a screen shows them. They are computed for every request, so a finished one can open again, for example if every repository is disabled. That does not undo a completed setup */
+            steps: {
+                /** @description A document that says what the team agreed on. Recommended and optional: later findings are only as good as the rules that they can be compared with, and it can be added at any time after the setup. Done once one was submitted and is marked as team guidance, also while it still waits to be read */
+                guidance: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    /** @description All documents, whether they are guidance or not */
+                    documents: number;
+                    guidanceDocuments: number;
+                };
+                /** @description A GitHub repository. Done while one is enabled and GitHub let the server read it */
+                repository: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    /** @description All that were added and are not archived */
+                    repositories: number;
+                    /** @description Enabled and readable */
+                    connected: number;
+                };
+                /** @description Reading what was handed in. Done once something was read to its end, also if it held no Belief. The counts go on after that */
+                ingestion: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    documents: components["schemas"]["WorkCounts"];
+                    pullRequests: components["schemas"]["WorkCounts"];
+                };
+                /** @description The first Beliefs. Done once there are any */
+                knowledge: {
+                    /**
+                     * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description What helps, the best first. Each one is an alternative. Empty if the step is done or goes on by itself */
+                    needs: components["schemas"]["NextAction"][];
+                    activeBeliefs: number;
+                    retiredBeliefs: number;
+                };
+            };
+            /** @description The steps that are not done, in the same order. It can still name some after the setup was completed, because no step has to be done for that */
+            outstanding: ("guidance" | "repository" | "ingestion" | "knowledge")[];
+            /** @description Whether `POST /api/setup/completion` would complete it now for the caller */
+            canComplete: boolean;
+            /** @description Why not, or null if the caller can. `completed`: it is done already. `not_admin`: only an Admin can. `no_input`: there is no document, no connected repository and no Belief yet */
+            completionBlock: ("completed" | "not_admin" | "no_input") | null;
+        };
+        /** @description What can be done next */
+        NextAction: {
+            /**
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
+            /**
+             * @description Who can do it. `operator` runs the server and needs its settings. `nobody` means that it goes on by itself
+             * @enum {string}
+             */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation of this API that does it, by its name. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution") | null;
+        };
+        /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
+        WorkCounts: {
+            /** @description Not started yet, or waiting for a retry */
+            waiting: number;
+            /** @description How many of the waiting ones failed before and are tried again by themselves */
+            retrying: number;
+            /** @description Pull requests that wait because their repository is disabled or paused. They do not count as waiting. Always 0 for documents and conclusions */
+            held: number;
+            /** @description Being read by the model now */
+            running: number;
+            /** @description Read to the end, with at least one Belief */
+            admitted: number;
+            /** @description Read to the end, and nothing in it was a Belief. That is a valid result */
+            empty: number;
+            /** @description Ended without a result. Only a person tries them again */
+            failed: number;
+        };
+        Onboarding: {
+            /** @description When this member acknowledged the personal welcome. Null until then */
+            acknowledgedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Whether to show the welcome: true until it is acknowledged, whatever the member did before */
+            isFirstVisit: boolean;
+            /** @description Whether nothing in `missingProfileFields` is left. It is a hint, and nothing depends on it */
+            isProfileComplete: boolean;
+            /** @description What the member can still add with `PATCH /api/me`. The name is never missing, because Google gives one */
+            missingProfileFields: "title"[];
+        };
+        SystemStatus: {
+            /** @description When to ask again. Shorter while something runs or is about to start */
+            pollSeconds: number;
+            /** @description Whether the storage answers now. `GET /readyz` is for the operator and stays separate */
+            database: {
+                /** @description The records themselves. Without them nearly every operation answers `unavailable`, this one included, so `unreachable` is hardly ever seen here */
+                core: {
+                    /**
+                     * @description The shared vocabulary. Follows from `reason`
+                     * @enum {string}
+                     */
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                    /**
+                     * @description Why, as a code to translate. Each code belongs to exactly one state
+                     * @enum {string}
+                     */
+                    reason: "ready" | "unreachable";
+                    /** @description What helps now, or null if there is nothing to do */
+                    action: components["schemas"]["NextAction"] | null;
+                };
+                /** @description The search index. Without it every operation still answers, and no investigation succeeds until it is back */
+                memory: {
+                    /**
+                     * @description The shared vocabulary. Follows from `reason`
+                     * @enum {string}
+                     */
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                    /**
+                     * @description Why, as a code to translate. Each code belongs to exactly one state
+                     * @enum {string}
+                     */
+                    reason: "ready" | "unreachable" | "not_prepared";
+                    /** @description What helps now, or null if there is nothing to do */
+                    action: components["schemas"]["NextAction"] | null;
+                };
+            };
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            model: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description Whether every key is set. It does not say that a key works */
+                isConfigured: boolean;
+                /** @description The names of the variables that an operator has to set. Never a value */
+                missingSettings: components["schemas"]["Text"][];
+                /** @description The last recorded call that ended, whoever made it. Null if there never was one */
+                lastCall: {
+                    at: components["schemas"]["Timestamp"];
+                    succeeded: boolean;
+                    /** @description The normalized code of the failure, or null if it succeeded. What the provider answered is not told */
+                    failureCode: ("already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "invalid_input" | "forbidden") | null;
+                } | null;
+            };
+            /** @description Whether this server looks for findings on its own. `switched_on` says that it looks for work all the time, and `investigation` whether there is any. `not_run_here`: the server answers and computes nothing, as in a replay */
+            backgroundWork: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "switched_on" | "background_off" | "not_run_here";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /**
+                 * @description The setting BACKGROUND_WORK. `reduced` looks at less and costs less. `off` still reads documents, pull requests and conclusions
+                 * @enum {string}
+                 */
+                mode: "full" | "reduced" | "off" | "unknown";
+            };
+            /** @description Reading GitHub for new pull requests, over all enabled repositories. The first of these reasons that applies: `nothing_added`: no repository was added; `repositories_disabled`: none is enabled; `working`: one is being read now; `access_refused`: GitHub does not know a repository or denies access; `rate_limited` `until`; `sync_failed`: the last read of a repository failed otherwise and is repeated; `sync_due`: one was never read, and that starts within seconds; `nothing_left`: all are read, and the next look is a matter of minutes. `GET /api/integrations/github/repositories` tells it for each of them */
+            github: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "nothing_added" | "repositories_disabled" | "working" | "access_refused" | "rate_limited" | "sync_failed" | "sync_due" | "nothing_left";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When the server goes on by itself, if it waits for a time that it knows */
+                until: components["schemas"]["Timestamp"] | null;
+                /** @description When a repository was last read completely. Null if there was none */
+                lastActivityAt: components["schemas"]["Timestamp"] | null;
+                /** @description Whether the server has a token. It is optional: public repositories work without one, with a small rate limit */
+                hasToken: boolean;
+                /** @description Archived repositories are left out */
+                repositories: {
+                    total: number;
+                    enabled: number;
+                    /** @description Enabled, and GitHub let the server read it when it last asked */
+                    connected: number;
+                    /** @description Enabled, and GitHub denies access or does not know it */
+                    refused: number;
+                    /** @description Enabled, and nothing is read before a time, because the rate limit is used up or access was refused */
+                    paused: number;
+                    /** @description Being read now */
+                    syncing: number;
+                };
+            };
+            documents: components["schemas"]["DocumentsStatus"];
+            pullRequests: components["schemas"]["PullRequestsStatus"];
+            conclusions: components["schemas"]["ConclusionsStatus"];
+            beliefs: {
+                active: number;
+                retired: number;
+                /** @description When a Belief was last created or retired. Null if there was none */
+                lastActivityAt: components["schemas"]["Timestamp"] | null;
+            };
+            /** @description Comparing new Beliefs with what is known. The first of these reasons that applies: `working` now; `background_off` by an operator; `model_key_missing` or `model_rejected`: nothing starts until an operator corrects the model; `queued`: new Beliefs start within about half a minute; `retry_scheduled`: a task failed and is tried again; `allowance_used`: the limit per hour is reached, and the rest starts `until`; `not_run_here`: some wait, and this server does not investigate; `last_task_failed`: the last one ended without a result and is not tried again; `nothing_left`: everything was looked at. An idle investigation without a finding has not proven that everything agrees */
+            investigation: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "working" | "background_off" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "allowance_used" | "not_run_here" | "last_task_failed" | "nothing_left";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When the server goes on by itself, if it waits for a time that it knows */
+                until: components["schemas"]["Timestamp"] | null;
+                /** @description When the last investigation recorded its result, whatever it was. Null if none ever did */
+                lastFinishedAt: components["schemas"]["Timestamp"] | null;
+                counts: {
+                    /** @description Beliefs that no investigation was started for yet */
+                    waitingBeliefs: number;
+                    /** @description Tasks that have not started or wait for a retry. One task looks at up to ten Beliefs */
+                    waiting: number;
+                    /** @description How many of the waiting tasks failed before */
+                    retrying: number;
+                    running: number;
+                    /** @description Ended with a recorded result. Whether something was found is in `GET /api/judgments` */
+                    completed: number;
+                    /** @description Ended without a result. Nobody retries them */
+                    failed: number;
+                };
+            };
+            /** @description The last check of a question before it is published. Apart from the two settings that stop every review, the reason is always `withheld`: whether a question waits, is reviewed, was dropped or failed is private on purpose. An empty Inbox therefore proves nothing */
+            review: {
+                /**
+                 * @description The shared vocabulary. Follows from `reason`
+                 * @enum {string}
+                 */
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+                /**
+                 * @description Why, as a code to translate. Each code belongs to exactly one state
+                 * @enum {string}
+                 */
+                reason: "background_off" | "model_key_missing" | "withheld";
+                /** @description What helps now, or null if there is nothing to do */
+                action: components["schemas"]["NextAction"] | null;
+                /** @description When a finding was last published. Null if none ever was */
+                lastPublishedAt: components["schemas"]["Timestamp"] | null;
+            };
+        };
+        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
+        DocumentsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a version was last read to its end or failed. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
+        };
+        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
+        PullRequestsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here" | "repository_paused" | "repositories_disabled";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a pull request was last read to its end or failed. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
+        };
+        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
+        ConclusionsStatus: {
+            /**
+             * @description The shared vocabulary. Follows from `reason`
+             * @enum {string}
+             */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description Why, as a code to translate. Each code belongs to exactly one state
+             * @enum {string}
+             */
+            reason: "nothing_added" | "working" | "model_key_missing" | "model_rejected" | "queued" | "retry_scheduled" | "some_failed" | "nothing_left" | "not_run_here";
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+            /** @description When the server goes on by itself, if it waits for a time that it knows */
+            until: components["schemas"]["Timestamp"] | null;
+            /** @description When a Ticket was last resolved. Null if there was none */
+            lastActivityAt: components["schemas"]["Timestamp"] | null;
+            counts: components["schemas"]["WorkCounts"];
+        };
+        Session: {
+            /** @enum {string} */
+            mode: "live" | "replay" | "fixture";
+            modeNote: components["schemas"]["Text"] | null;
+            /** @enum {string} */
+            authentication: "google" | "simulated";
+            workspace: {
+                id: components["schemas"]["Id"];
+                name: components["schemas"]["Text"];
+            };
+            member: components["schemas"]["Member"];
+            permissions: ("participate" | "manage_workspace" | "manage_sources" | "manage_members")[];
+            expiresAt: components["schemas"]["Timestamp"] | null;
+            setupCompletedAt: components["schemas"]["Timestamp"] | null;
+            onboardedAt: components["schemas"]["Timestamp"] | null;
+            features: {
+                /** @constant */
+                switchWorkspace: false;
+                signOut: boolean;
+                /** @constant */
+                push: false;
+            };
+            pollSeconds: number;
+            serverTime: components["schemas"]["Timestamp"];
         };
         FindingSummary: {
             id: components["schemas"]["Id"];
@@ -1111,31 +1729,57 @@ export interface components {
             };
         };
         RepositoryView: {
+            /** @description Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription */
             repository: string;
+            /** Format: uri */
+            url: string;
+            status: components["schemas"]["RepositoryStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: ("enable" | "disable" | "check_access" | "sync" | "backfill" | "archive" | "restore")[];
+            /** @description The only branch that is collected. Merged into it does not mean deployed */
             branch: components["schemas"]["Text"];
+            /** @description What a person chose. Whether the server may read the repository says `access` */
             enabled: boolean;
+            /** @description Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read */
+            archivedAt: components["schemas"]["Timestamp"] | null;
+            /** @description What GitHub said last. `not_found` also covers a private repository that the token of the server may not see, because GitHub does not tell them apart */
             access: {
                 /** @enum {string} */
                 status: "unknown" | "authorized" | "denied" | "not_found";
                 checkedAt: components["schemas"]["Timestamp"] | null;
             };
+            /** @description Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill */
             collectFrom: components["schemas"]["Timestamp"];
+            /** @description When GitHub was last read completely */
             lastSyncedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Whether GitHub is being read for it now */
             isSyncing: boolean;
+            syncEverySeconds: number;
+            /** @description Null while it is disabled or being synced */
             nextSyncAt: components["schemas"]["Timestamp"] | null;
+            /** @description Nothing of it is read before, because GitHub limits the rate or refused access */
             pausedUntil: components["schemas"]["Timestamp"] | null;
+            /** @description Why the last sync or access check failed. A failed pull request has its own */
             failure: components["schemas"]["OperationFailure"] | null;
+            /** @description Every pull request that was found, by its state */
             pullRequests: {
                 pending: number;
                 admitted: number;
                 empty: number;
                 failed: number;
             };
+            /** @description How many of the pending ones are being read now */
+            runningPullRequests: number;
+            /** @description The last one that a person asked for */
             backfill: {
+                /** @description Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start */
                 since: components["schemas"]["Timestamp"] | null;
                 startedAt: components["schemas"]["Timestamp"];
+                /** @description How far the listing was read, by the last update of a pull request */
                 reachedBackTo: components["schemas"]["Timestamp"] | null;
+                /** @description When the listing was read. The pull requests can still wait to be processed */
                 finishedAt: components["schemas"]["Timestamp"] | null;
+                /** @description Those merged in its period, from `since` to `startedAt` */
                 pullRequests: {
                     pending: number;
                     admitted: number;
@@ -1143,6 +1787,15 @@ export interface components {
                     failed: number;
                 };
             } | null;
+        };
+        /** @description What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`. */
+        RepositoryStatus: {
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /** @enum {string} */
+            reason: "archived" | "disabled" | "syncing" | "access_refused" | "rate_limited" | "sync_failed" | "processing" | "model_unconfigured" | "processing_queued" | "sync_due" | "pull_requests_failed" | "nothing_collected" | "up_to_date";
+            /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
+            until: components["schemas"]["Timestamp"] | null;
         };
         PullRequestView: {
             repository: string;
@@ -1153,15 +1806,29 @@ export interface components {
             headRevision: components["schemas"]["Text"];
             mergedAt: components["schemas"]["Timestamp"];
             foundAt: components["schemas"]["Timestamp"];
+            status: components["schemas"]["ProcessingStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: "retry"[];
             processing: components["schemas"]["IntakeProcessing"];
             beliefCount: number;
+        };
+        /** @description What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`). */
+        ProcessingStatus: {
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /** @enum {string} */
+            reason: "admitted" | "empty" | "failed" | "processing" | "archived" | "disabled" | "model_unconfigured" | "access_refused" | "rate_limited" | "retry_scheduled" | "queued";
+            /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
+            until: components["schemas"]["Timestamp"] | null;
         };
         IntakeProcessing: {
             /** @enum {string} */
             state: "pending" | "admitted" | "empty" | "failed";
             attempts: number;
+            /** @description How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere */
             failure: components["schemas"]["OperationFailure"] | null;
             settledAt: components["schemas"]["Timestamp"] | null;
+            /** @description The same as `retry` in `allowedActions` */
             canRetry: boolean;
         };
         AdmittedView: {
@@ -1185,6 +1852,9 @@ export interface components {
             name: components["schemas"]["Text"];
             guidance: boolean;
             addedAt: components["schemas"]["Timestamp"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: ("add_version" | "set_guidance")[];
+            /** @description The newest first. No version ever changes, and its evidence cites its own text. The state of the document is that of the first one */
             versions: components["schemas"]["DocumentVersionView"][];
         };
         DocumentVersionView: {
@@ -1197,6 +1867,9 @@ export interface components {
             bytes: number;
             coverage: components["schemas"]["Text"];
             addedAt: components["schemas"]["Timestamp"];
+            status: components["schemas"]["ProcessingStatus"];
+            /** @description What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources` */
+            allowedActions: "retry"[];
             processing: components["schemas"]["IntakeProcessing"];
             beliefCount: number;
             maintenance: ("pending" | "done") | null;
@@ -1214,20 +1887,152 @@ export interface components {
         };
     };
     responses: {
-        /** @description An error: `invalid_input` (400), `not_found` (404), `conflict` (409), `unsupported` (422), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. */
-        Failure: {
+        /** @description The request breaks the contract, or it names something that cannot be used */
+        Error_invalid_input: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "invalid_input",
+                 *         "message": "The request breaks the contract, or it names something that cannot be used",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description A defect of the server */
+        Error_internal: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "internal",
+                 *         "message": "A defect of the server",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description Something that is needed is down or not configured. Trying again can help */
+        Error_unavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unavailable",
+                 *         "message": "Something that is needed is down or not configured. Trying again can help",
+                 *         "retryable": true
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description The member may not do this, or the write came from another origin */
+        Error_forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "forbidden",
+                 *         "message": "The member may not do this, or the write came from another origin",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login` */
+        Error_unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unauthenticated",
+                 *         "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description This build does not support what was asked */
+        Error_unsupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unsupported",
+                 *         "message": "This build does not support what was asked",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description There is no such record */
+        Error_not_found: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_found",
+                 *         "message": "There is no such record",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+        Error_conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "conflict",
+                 *         "message": "The state changed meanwhile or does not allow it. Fetch the record again",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
     };
-    parameters: {
-        /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-        Member: string;
-    };
+    parameters: never;
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1238,10 +2043,20 @@ export type Timestamp = components['schemas']['Timestamp'];
 export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
-export type Session = components['schemas']['Session'];
-export type Member = components['schemas']['Member'];
 export type ApiFailure = components['schemas']['ApiFailure'];
+export type Directory = components['schemas']['Directory'];
+export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
+export type Profile = components['schemas']['Profile'];
+export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
+export type NextAction = components['schemas']['NextAction'];
+export type WorkCounts = components['schemas']['WorkCounts'];
+export type Onboarding = components['schemas']['Onboarding'];
+export type SystemStatus = components['schemas']['SystemStatus'];
+export type DocumentsStatus = components['schemas']['DocumentsStatus'];
+export type PullRequestsStatus = components['schemas']['PullRequestsStatus'];
+export type ConclusionsStatus = components['schemas']['ConclusionsStatus'];
+export type Session = components['schemas']['Session'];
 export type FindingSummary = components['schemas']['FindingSummary'];
 export type ActorRef = components['schemas']['ActorRef'];
 export type TopicRef = components['schemas']['TopicRef'];
@@ -1282,23 +2097,744 @@ export type ActivityEvent = components['schemas']['ActivityEvent'];
 export type TopicSummary = components['schemas']['TopicSummary'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
+export type RepositoryStatus = components['schemas']['RepositoryStatus'];
 export type PullRequestView = components['schemas']['PullRequestView'];
+export type ProcessingStatus = components['schemas']['ProcessingStatus'];
 export type IntakeProcessing = components['schemas']['IntakeProcessing'];
 export type AdmittedView = components['schemas']['AdmittedView'];
 export type DocumentView = components['schemas']['DocumentView'];
 export type DocumentVersionView = components['schemas']['DocumentVersionView'];
 export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
-export type ResponseFailure = components['responses']['Failure'];
-export type ParameterMember = components['parameters']['Member'];
+export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
+export type ResponseErrorInternal = components['responses']['Error_internal'];
+export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
+export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
+export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
+export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
+export type ResponseErrorNotFound = components['responses']['Error_not_found'];
+export type ResponseErrorConflict = components['responses']['Error_conflict'];
 export type $defs = Record<string, never>;
 export interface operations {
+    signIn: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google. The answer sets a cookie for this attempt that lasts a few minutes */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    completeSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+                iss?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, failed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Nobody is signed in */
+            204: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "members": [
+                     *         {
+                     *           "id": "alex",
+                     *           "name": "Alex Chen",
+                     *           "title": "Product lead",
+                     *           "email": "alex@example.com",
+                     *           "avatarUrl": "https://example.com/alex.png",
+                     *           "role": "admin",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "product"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "historical": [
+                     *         {
+                     *           "id": "sam",
+                     *           "name": "Sam Rivera"
+                     *         }
+                     *       ],
+                     *       "groups": [
+                     *         {
+                     *           "id": "product",
+                     *           "name": "Product"
+                     *         },
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Directory"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "member": {
+                     *         "id": "alex",
+                     *         "name": "Alex Chen",
+                     *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
+                     *         "groupIds": [
+                     *           "product"
+                     *         ]
+                     *       },
+                     *       "googleName": "Alexandra Chen",
+                     *       "displayName": "Alex Chen",
+                     *       "firstSignedInAt": "2026-12-18T08:00:00.000Z",
+                     *       "lastSignedInAt": "2026-12-20T08:30:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "displayName": "Alex Chen",
+                 *       "title": "Product lead"
+                 *     }
+                 */
+                "application/json": {
+                    displayName?: components["schemas"]["Text"] | null;
+                    title?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "member": {
+                     *         "id": "alex",
+                     *         "name": "Alex Chen",
+                     *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
+                     *         "groupIds": [
+                     *           "product"
+                     *         ]
+                     *       },
+                     *       "googleName": "Alexandra Chen",
+                     *       "displayName": "Alex Chen",
+                     *       "firstSignedInAt": "2026-12-18T08:00:00.000Z",
+                     *       "lastSignedInAt": "2026-12-20T08:30:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "role": "admin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "admin" | "member";
+                    isActive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "admin",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "completedAt": null,
+                     *       "completedBy": null,
+                     *       "steps": {
+                     *         "guidance": {
+                     *           "state": "done",
+                     *           "needs": [],
+                     *           "documents": 1,
+                     *           "guidanceDocuments": 1
+                     *         },
+                     *         "repository": {
+                     *           "state": "open",
+                     *           "needs": [
+                     *             {
+                     *               "code": "add_repository",
+                     *               "by": "admin",
+                     *               "operation": "addRepository"
+                     *             }
+                     *           ],
+                     *           "repositories": 0,
+                     *           "connected": 0
+                     *         },
+                     *         "ingestion": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "documents": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 1,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           },
+                     *           "pullRequests": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 0,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           }
+                     *         },
+                     *         "knowledge": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "activeBeliefs": 0,
+                     *           "retiredBeliefs": 0
+                     *         }
+                     *       },
+                     *       "outstanding": [
+                     *         "repository",
+                     *         "ingestion",
+                     *         "knowledge"
+                     *       ],
+                     *       "canComplete": true,
+                     *       "completionBlock": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceSetup"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "completedAt": "2026-12-20T09:00:00.000Z",
+                     *       "completedBy": "alex",
+                     *       "steps": {
+                     *         "guidance": {
+                     *           "state": "done",
+                     *           "needs": [],
+                     *           "documents": 1,
+                     *           "guidanceDocuments": 1
+                     *         },
+                     *         "repository": {
+                     *           "state": "open",
+                     *           "needs": [
+                     *             {
+                     *               "code": "add_repository",
+                     *               "by": "admin",
+                     *               "operation": "addRepository"
+                     *             }
+                     *           ],
+                     *           "repositories": 0,
+                     *           "connected": 0
+                     *         },
+                     *         "ingestion": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "documents": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 1,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           },
+                     *           "pullRequests": {
+                     *             "waiting": 0,
+                     *             "retrying": 0,
+                     *             "held": 0,
+                     *             "running": 0,
+                     *             "admitted": 0,
+                     *             "empty": 0,
+                     *             "failed": 0
+                     *           }
+                     *         },
+                     *         "knowledge": {
+                     *           "state": "in_progress",
+                     *           "needs": [],
+                     *           "activeBeliefs": 0,
+                     *           "retiredBeliefs": 0
+                     *         }
+                     *       },
+                     *       "outstanding": [
+                     *         "repository",
+                     *         "ingestion",
+                     *         "knowledge"
+                     *       ],
+                     *       "canComplete": false,
+                     *       "completionBlock": "completed"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceSetup"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgedAt": null,
+                     *       "isFirstVisit": true,
+                     *       "isProfileComplete": true,
+                     *       "missingProfileFields": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    acknowledgeOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgedAt": "2026-12-20T09:01:00.000Z",
+                     *       "isFirstVisit": false,
+                     *       "isProfileComplete": true,
+                     *       "missingProfileFields": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "pollSeconds": 3,
+                     *       "database": {
+                     *         "core": {
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         "memory": {
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         }
+                     *       },
+                     *       "model": {
+                     *         "state": "idle",
+                     *         "reason": "last_call_succeeded",
+                     *         "action": null,
+                     *         "isConfigured": true,
+                     *         "missingSettings": [],
+                     *         "lastCall": {
+                     *           "at": "2026-12-20T09:13:10.000Z",
+                     *           "succeeded": true,
+                     *           "failureCode": null
+                     *         }
+                     *       },
+                     *       "backgroundWork": {
+                     *         "state": "running",
+                     *         "reason": "switched_on",
+                     *         "action": null,
+                     *         "mode": "full"
+                     *       },
+                     *       "github": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_left",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:12:00.000Z",
+                     *         "hasToken": false,
+                     *         "repositories": {
+                     *           "total": 1,
+                     *           "enabled": 1,
+                     *           "connected": 1,
+                     *           "refused": 0,
+                     *           "paused": 0,
+                     *           "syncing": 0
+                     *         }
+                     *       },
+                     *       "documents": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_left",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:01:00.000Z",
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 1,
+                     *           "empty": 0,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "pullRequests": {
+                     *         "state": "degraded",
+                     *         "reason": "some_failed",
+                     *         "action": {
+                     *           "code": "retry_pull_requests",
+                     *           "by": "admin",
+                     *           "operation": "retryPullRequest"
+                     *         },
+                     *         "until": null,
+                     *         "lastActivityAt": "2026-12-20T09:12:30.000Z",
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 1,
+                     *           "empty": 0,
+                     *           "failed": 1
+                     *         }
+                     *       },
+                     *       "conclusions": {
+                     *         "state": "idle",
+                     *         "reason": "nothing_added",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastActivityAt": null,
+                     *         "counts": {
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "held": 0,
+                     *           "running": 0,
+                     *           "admitted": 0,
+                     *           "empty": 0,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "beliefs": {
+                     *         "active": 3,
+                     *         "retired": 1,
+                     *         "lastActivityAt": "2026-12-20T09:12:30.000Z"
+                     *       },
+                     *       "investigation": {
+                     *         "state": "running",
+                     *         "reason": "working",
+                     *         "action": null,
+                     *         "until": null,
+                     *         "lastFinishedAt": "2026-12-20T09:05:00.000Z",
+                     *         "counts": {
+                     *           "waitingBeliefs": 0,
+                     *           "waiting": 0,
+                     *           "retrying": 0,
+                     *           "running": 1,
+                     *           "completed": 1,
+                     *           "failed": 0
+                     *         }
+                     *       },
+                     *       "review": {
+                     *         "state": "unknown",
+                     *         "reason": "withheld",
+                     *         "action": null,
+                     *         "lastPublishedAt": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     getSession: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1318,17 +2854,31 @@ export interface operations {
                      *         "id": "default",
                      *         "name": "BeliefLoop"
                      *       },
+                     *       "authentication": "simulated",
                      *       "member": {
                      *         "id": "alex",
                      *         "name": "Alex Chen",
                      *         "title": "Product lead",
+                     *         "email": "alex@example.com",
+                     *         "avatarUrl": "https://example.com/alex.png",
+                     *         "role": "admin",
+                     *         "isActive": true,
                      *         "groupIds": [
                      *           "product"
                      *         ]
                      *       },
+                     *       "permissions": [
+                     *         "participate",
+                     *         "manage_workspace",
+                     *         "manage_sources",
+                     *         "manage_members"
+                     *       ],
+                     *       "expiresAt": null,
+                     *       "setupCompletedAt": "2026-12-20T09:00:00.000Z",
+                     *       "onboardedAt": null,
                      *       "features": {
                      *         "switchWorkspace": false,
-                     *         "signOut": false,
+                     *         "signOut": true,
                      *         "push": false
                      *       },
                      *       "pollSeconds": 10,
@@ -1338,66 +2888,10 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
-            default: components["responses"]["Failure"];
-        };
-    };
-    listMembers: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The answer */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "members": [
-                     *         {
-                     *           "id": "alex",
-                     *           "name": "Alex Chen",
-                     *           "title": "Product lead",
-                     *           "groupIds": [
-                     *             "product"
-                     *           ]
-                     *         },
-                     *         {
-                     *           "id": "robin",
-                     *           "name": "Robin Park",
-                     *           "title": "Backend engineer",
-                     *           "groupIds": [
-                     *             "engineering"
-                     *           ]
-                     *         }
-                     *       ],
-                     *       "groups": [
-                     *         {
-                     *           "id": "product",
-                     *           "name": "Product"
-                     *         },
-                     *         {
-                     *           "id": "engineering",
-                     *           "name": "Engineering"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": {
-                        members: components["schemas"]["Member"][];
-                        groups: components["schemas"]["Group"][];
-                    };
-                };
-            };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listFindings: {
@@ -1417,10 +2911,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1490,7 +2981,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     countFindings: {
@@ -1507,10 +3001,7 @@ export interface operations {
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1537,16 +3028,16 @@ export interface operations {
                     "application/json": components["schemas"]["FindingCounts"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     markFindings: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1585,16 +3076,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTicket: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -1879,16 +3371,17 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addComment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2197,16 +3690,19 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     resolveTicket: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2518,16 +4014,19 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryResolution: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -2867,7 +4366,13 @@ export interface operations {
                     "application/json": components["schemas"]["TicketDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listBeliefs: {
@@ -2880,10 +4385,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2977,16 +4479,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getBelief: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 /** @description An exact revision, `<belief_id>@<revision>` */
                 beliefKey: components["schemas"]["BeliefKeyParam"];
@@ -3137,16 +4639,17 @@ export interface operations {
                     "application/json": components["schemas"]["BeliefDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getSource: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 sourceId: components["schemas"]["Id"];
             };
@@ -3231,7 +4734,11 @@ export interface operations {
                     "application/json": components["schemas"]["SourceDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getSourceFragment: {
@@ -3240,10 +4747,7 @@ export interface operations {
                 locator?: components["schemas"]["SourceLocator"];
                 context?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 sourceId: components["schemas"]["Id"];
             };
@@ -3298,7 +4802,12 @@ export interface operations {
                     "application/json": components["schemas"]["SourceFragment"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listJudgments: {
@@ -3308,10 +4817,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3372,16 +4878,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getJudgment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 operationId: components["schemas"]["Id"];
             };
@@ -3694,16 +5200,17 @@ export interface operations {
                     "application/json": components["schemas"]["JudgmentDetail"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTicketTrace: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 ticketId: components["schemas"]["Id"];
             };
@@ -3935,7 +5442,11 @@ export interface operations {
                     "application/json": components["schemas"]["TicketTrace"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listActivity: {
@@ -3945,10 +5456,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4068,7 +5576,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     search: {
@@ -4078,10 +5589,7 @@ export interface operations {
                 kind?: "finding" | "belief" | "judgment" | "topic";
                 limit?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4225,7 +5733,10 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listTopics: {
@@ -4236,10 +5747,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4280,16 +5788,16 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getTopic: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 topicId: components["schemas"]["Id"];
             };
@@ -4320,16 +5828,17 @@ export interface operations {
                     "application/json": components["schemas"]["TopicSummary"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     pinTopic: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 topicId: components["schemas"]["Id"];
             };
@@ -4371,16 +5880,18 @@ export interface operations {
                     "application/json": components["schemas"]["TopicSummary"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getIntakeCapabilities: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4437,16 +5948,18 @@ export interface operations {
                     "application/json": components["schemas"]["IntakeCapabilities"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listRepositories: {
         parameters: {
-            query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
+            query?: {
+                archived?: "true" | "false";
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4458,49 +5971,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repositories": [
-                     *         {
-                     *           "repository": "acme/gateway",
-                     *           "branch": "main",
-                     *           "enabled": true,
-                     *           "access": {
-                     *             "status": "authorized",
-                     *             "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *           },
-                     *           "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *           "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *           "isSyncing": false,
-                     *           "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *           "pausedUntil": null,
-                     *           "failure": null,
-                     *           "pullRequests": {
-                     *             "pending": 0,
-                     *             "admitted": 1,
-                     *             "empty": 0,
-                     *             "failed": 0
-                     *           },
-                     *           "backfill": null
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/json": {
                         repositories: components["schemas"]["RepositoryView"][];
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -4508,7 +5993,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "repository": "acme/gateway"
+                 *       "repository": "Acme/Gateway"
                  *     }
                  */
                 "application/json": {
@@ -4523,43 +6008,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4574,43 +6045,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     setRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4639,16 +6087,29 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": false,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
+                     *       "archivedAt": null,
                      *       "isSyncing": false,
                      *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "disabled",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "enable",
+                     *         "check_access",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -4657,22 +6118,176 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": null
                      *     }
                      */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    archiveRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "acme/gateway",
+                     *       "url": "https://github.com/acme/gateway",
+                     *       "enabled": false,
+                     *       "archivedAt": "2026-12-20T09:20:00.000Z",
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "archived",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "restore"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
+                     *       "pausedUntil": null,
+                     *       "failure": null,
+                     *       "pullRequests": {
+                     *         "pending": 0,
+                     *         "admitted": 1,
+                     *         "empty": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "runningPullRequests": 0,
+                     *       "backfill": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    restoreRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "acme/gateway",
+                     *       "url": "https://github.com/acme/gateway",
+                     *       "enabled": false,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": null,
+                     *       "status": {
+                     *         "state": "disabled",
+                     *         "reason": "disabled",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "enable",
+                     *         "check_access",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
+                     *       "access": {
+                     *         "status": "authorized",
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
+                     *       },
+                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
+                     *       "pausedUntil": null,
+                     *       "failure": null,
+                     *       "pullRequests": {
+                     *         "pending": 0,
+                     *         "admitted": 1,
+                     *         "empty": 0,
+                     *         "failed": 0
+                     *       },
+                     *       "runningPullRequests": 0,
+                     *       "backfill": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     checkRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4692,43 +6307,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "repository": "acme/gateway",
-                     *       "branch": "main",
-                     *       "enabled": true,
-                     *       "access": {
-                     *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
-                     *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
-                     *       "pausedUntil": null,
-                     *       "failure": null,
-                     *       "pullRequests": {
-                     *         "pending": 0,
-                     *         "admitted": 1,
-                     *         "empty": 0,
-                     *         "failed": 0
-                     *       },
-                     *       "backfill": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
         };
     };
     syncRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4751,16 +6361,31 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": true,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "sync_due",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "disable",
+                     *         "check_access",
+                     *         "sync",
+                     *         "backfill",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
                      *       "access": {
                      *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
                      *       },
                      *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -4769,22 +6394,34 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": null
                      *     }
                      */
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     backfillRepository: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4795,7 +6432,7 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "since": "2026-12-20T09:00:00.000Z"
+                 *       "since": "2026-12-01T00:00:00.000Z"
                  *     }
                  */
                 "application/json": {
@@ -4813,16 +6450,31 @@ export interface operations {
                     /**
                      * @example {
                      *       "repository": "acme/gateway",
-                     *       "branch": "main",
+                     *       "url": "https://github.com/acme/gateway",
                      *       "enabled": true,
+                     *       "archivedAt": null,
+                     *       "isSyncing": false,
+                     *       "nextSyncAt": "2026-12-20T09:29:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "sync_due",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [
+                     *         "disable",
+                     *         "check_access",
+                     *         "sync",
+                     *         "backfill",
+                     *         "archive"
+                     *       ],
+                     *       "branch": "main",
                      *       "access": {
                      *         "status": "authorized",
-                     *         "checkedAt": "2026-12-20T09:09:00.000Z"
+                     *         "checkedAt": "2026-12-20T09:28:00.000Z"
                      *       },
-                     *       "collectFrom": "2026-12-20T09:00:00.000Z",
-                     *       "lastSyncedAt": "2026-12-20T09:10:00.000Z",
-                     *       "isSyncing": false,
-                     *       "nextSyncAt": "2026-12-20T09:15:00.000Z",
+                     *       "collectFrom": "2026-12-01T00:00:00.000Z",
+                     *       "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+                     *       "syncEverySeconds": 300,
                      *       "pausedUntil": null,
                      *       "failure": null,
                      *       "pullRequests": {
@@ -4831,9 +6483,10 @@ export interface operations {
                      *         "empty": 0,
                      *         "failed": 0
                      *       },
+                     *       "runningPullRequests": 0,
                      *       "backfill": {
-                     *         "since": "2026-12-20T09:00:00.000Z",
-                     *         "startedAt": "2026-12-20T09:12:00.000Z",
+                     *         "since": "2026-12-01T00:00:00.000Z",
+                     *         "startedAt": "2026-12-20T09:29:00.000Z",
                      *         "reachedBackTo": null,
                      *         "finishedAt": null,
                      *         "pullRequests": {
@@ -4848,7 +6501,29 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listPullRequests: {
@@ -4858,10 +6533,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4876,32 +6548,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "repository": "acme/gateway",
-                     *           "number": 412,
-                     *           "title": "Set a request limit in the gateway",
-                     *           "url": "https://github.com/acme/gateway/pull/412",
-                     *           "headRevision": "9f1c2d3",
-                     *           "mergedAt": "2026-12-20T09:08:00.000Z",
-                     *           "foundAt": "2026-12-20T09:10:00.000Z",
-                     *           "processing": {
-                     *             "state": "admitted",
-                     *             "attempts": 1,
-                     *             "failure": null,
-                     *             "settledAt": "2026-12-20T09:11:00.000Z",
-                     *             "canRetry": false
-                     *           },
-                     *           "beliefCount": 1
-                     *         }
-                     *       ],
-                     *       "total": 1,
-                     *       "limit": 50,
-                     *       "offset": 0
-                     *     }
-                     */
                     "application/json": {
                         items: components["schemas"]["PullRequestView"][];
                         total: number;
@@ -4910,16 +6556,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getPullRequest: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -4935,73 +6582,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "pullRequest": {
-                     *         "repository": "acme/gateway",
-                     *         "number": 412,
-                     *         "title": "Set a request limit in the gateway",
-                     *         "url": "https://github.com/acme/gateway/pull/412",
-                     *         "headRevision": "9f1c2d3",
-                     *         "mergedAt": "2026-12-20T09:08:00.000Z",
-                     *         "foundAt": "2026-12-20T09:10:00.000Z",
-                     *         "processing": {
-                     *           "state": "admitted",
-                     *           "attempts": 1,
-                     *           "failure": null,
-                     *           "settledAt": "2026-12-20T09:11:00.000Z",
-                     *           "canRetry": false
-                     *         },
-                     *         "beliefCount": 1
-                     *       },
-                     *       "admitted": {
-                     *         "operationId": "pull-acme-gateway-412",
-                     *         "sources": [
-                     *           {
-                     *             "source_id": "source-pull-412"
-                     *           }
-                     *         ],
-                     *         "beliefs": [
-                     *           {
-                     *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
-                     *             },
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "kind": "observed",
-                     *             "locators": [
-                     *               "L8-L9"
-                     *             ],
-                     *             "isActive": true
-                     *           }
-                     *         ],
-                     *         "linkedFindings": [
-                     *           {
-                     *             "ticketId": "ticket-1",
-                     *             "displayId": "F-6YR4B",
-                     *             "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                     *             "isResolved": false
-                     *           }
-                     *         ]
-                     *       }
-                     *     }
-                     */
                     "application/json": {
                         pullRequest: components["schemas"]["PullRequestView"];
                         admitted: components["schemas"]["AdmittedView"];
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryPullRequest: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 owner: string;
                 name: string;
@@ -5031,6 +6628,12 @@ export interface operations {
                      *       "headRevision": "9f1c2d3",
                      *       "mergedAt": "2026-12-20T09:08:00.000Z",
                      *       "foundAt": "2026-12-20T09:10:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "queued",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [],
                      *       "processing": {
                      *         "state": "pending",
                      *         "attempts": 0,
@@ -5044,16 +6647,27 @@ export interface operations {
                     "application/json": components["schemas"]["PullRequestView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     listDocuments: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5065,53 +6679,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "documents": [
-                     *         {
-                     *           "name": "upload-rules.md",
-                     *           "guidance": false,
-                     *           "addedAt": "2026-12-20T09:00:00.000Z",
-                     *           "versions": [
-                     *             {
-                     *               "format": "markdown",
-                     *               "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                     *               "lines": 3,
-                     *               "bytes": 61,
-                     *               "coverage": "The whole text of the document.",
-                     *               "document": "upload-rules.md",
-                     *               "version": 1,
-                     *               "addedAt": "2026-12-20T09:00:00.000Z",
-                     *               "processing": {
-                     *                 "state": "admitted",
-                     *                 "attempts": 1,
-                     *                 "failure": null,
-                     *                 "settledAt": "2026-12-20T09:01:00.000Z",
-                     *                 "canRetry": false
-                     *               },
-                     *               "beliefCount": 1,
-                     *               "maintenance": null
-                     *             }
-                     *           ]
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/json": {
                         documents: components["schemas"]["DocumentView"][];
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5152,6 +6734,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -5162,14 +6748,20 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "waiting",
+                     *             "reason": "queued",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
-                     *             "state": "admitted",
-                     *             "attempts": 1,
+                     *             "state": "pending",
+                     *             "attempts": 0,
                      *             "failure": null,
-                     *             "settledAt": "2026-12-20T09:01:00.000Z",
+                     *             "settledAt": null,
                      *             "canRetry": false
                      *           },
-                     *           "beliefCount": 1,
+                     *           "beliefCount": 0,
                      *           "maintenance": null
                      *         }
                      *       ]
@@ -5178,16 +6770,43 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     previewDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5236,16 +6855,34 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentPreviewView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5264,6 +6901,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -5274,6 +6915,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -5290,16 +6937,17 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     setDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5329,6 +6977,10 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": true,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
@@ -5339,6 +6991,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -5355,16 +7013,18 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     addDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
             };
@@ -5403,16 +7063,26 @@ export interface operations {
                      *       "name": "upload-rules.md",
                      *       "guidance": false,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "allowedActions": [
+                     *         "add_version",
+                     *         "set_guidance"
+                     *       ],
                      *       "versions": [
                      *         {
                      *           "format": "markdown",
                      *           "contentHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
                      *           "lines": 3,
-                     *           "bytes": 61,
+                     *           "bytes": 62,
                      *           "coverage": "The whole text of the document.",
                      *           "document": "upload-rules.md",
                      *           "version": 2,
                      *           "addedAt": "2026-12-20T09:40:00.000Z",
+                     *           "status": {
+                     *             "state": "waiting",
+                     *             "reason": "queued",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "pending",
                      *             "attempts": 0,
@@ -5432,6 +7102,12 @@ export interface operations {
                      *           "document": "upload-rules.md",
                      *           "version": 1,
                      *           "addedAt": "2026-12-20T09:00:00.000Z",
+                     *           "status": {
+                     *             "state": "idle",
+                     *             "reason": "admitted",
+                     *             "until": null
+                     *           },
+                     *           "allowedActions": [],
                      *           "processing": {
                      *             "state": "admitted",
                      *             "attempts": 1,
@@ -5448,16 +7124,35 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description This build does not support what was asked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     getDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
                 version: number;
@@ -5472,60 +7167,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "version": {
-                     *         "format": "markdown",
-                     *         "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                     *         "lines": 3,
-                     *         "bytes": 61,
-                     *         "coverage": "The whole text of the document.",
-                     *         "document": "upload-rules.md",
-                     *         "version": 1,
-                     *         "addedAt": "2026-12-20T09:00:00.000Z",
-                     *         "processing": {
-                     *           "state": "admitted",
-                     *           "attempts": 1,
-                     *           "failure": null,
-                     *           "settledAt": "2026-12-20T09:01:00.000Z",
-                     *           "canRetry": false
-                     *         },
-                     *         "beliefCount": 1,
-                     *         "maintenance": null
-                     *       },
-                     *       "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
-                     *       "admitted": {
-                     *         "operationId": "document-upload-rules-1",
-                     *         "sources": [
-                     *           {
-                     *             "source_id": "source-upload-rules-1"
-                     *           }
-                     *         ],
-                     *         "beliefs": [
-                     *           {
-                     *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
-                     *             },
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "kind": "asserted",
-                     *             "locators": [
-                     *               "L3"
-                     *             ],
-                     *             "isActive": true
-                     *           }
-                     *         ],
-                     *         "linkedFindings": [
-                     *           {
-                     *             "ticketId": "ticket-1",
-                     *             "displayId": "F-6YR4B",
-                     *             "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
-                     *             "isResolved": false
-                     *           }
-                     *         ]
-                     *       }
-                     *     }
-                     */
                     "application/json": {
                         version: components["schemas"]["DocumentVersionView"];
                         text: components["schemas"]["Text"];
@@ -5533,16 +7174,17 @@ export interface operations {
                     };
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
     retryDocumentVersion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description The member who looks and acts, an `id` of `listMembers`. Without it the first member of the workspace is used. It is a preset identity and no authentication. */
-                "X-Member-Id"?: components["parameters"]["Member"];
-            };
+            header?: never;
             path: {
                 document: components["schemas"]["Text"];
                 version: number;
@@ -5572,21 +7214,41 @@ export interface operations {
                      *       "document": "upload-rules.md",
                      *       "version": 1,
                      *       "addedAt": "2026-12-20T09:00:00.000Z",
+                     *       "status": {
+                     *         "state": "waiting",
+                     *         "reason": "queued",
+                     *         "until": null
+                     *       },
+                     *       "allowedActions": [],
                      *       "processing": {
-                     *         "state": "admitted",
-                     *         "attempts": 1,
+                     *         "state": "pending",
+                     *         "attempts": 0,
                      *         "failure": null,
-                     *         "settledAt": "2026-12-20T09:01:00.000Z",
+                     *         "settledAt": null,
                      *         "canRetry": false
                      *       },
-                     *       "beliefCount": 1,
+                     *       "beliefCount": 0,
                      *       "maintenance": null
                      *     }
                      */
                     "application/json": components["schemas"]["DocumentVersionView"];
                 };
             };
-            default: components["responses"]["Failure"];
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
         };
     };
 }

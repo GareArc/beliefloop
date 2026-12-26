@@ -9,7 +9,7 @@
 // no success: it names something that this run of the models did not bring up.
 import { parseArgs } from "node:util"
 import { beliefKey, type BeliefRef, BeliefState, type SourceRef } from "../contracts"
-import { API_OPERATIONS, type ApiOperations, ApiFailure, MEMBER_HEADER, type OperationInput } from "../contracts/http"
+import { API_OPERATIONS, type ApiOperations, ApiFailure, SIMULATED_MEMBER_HEADER, type OperationInput } from "../contracts/http"
 import type { z } from "zod"
 import { DOCUMENTS, PULL_REQUESTS, RULE_UPDATE } from "../evals/development/scenario"
 
@@ -82,7 +82,7 @@ async function call<K extends keyof ApiOperations>(name: K, input: Input<K> = {}
   const { params, query, body } = input as { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown }
   const url = new URL(path.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(params?.[key]))), BASE)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
-  const headers = { ...(member && { [MEMBER_HEADER]: member }), ...(body !== undefined && { "Content-Type": "application/json" }) }
+  const headers = { ...(member && { [SIMULATED_MEMBER_HEADER]: member }), ...(body !== undefined && { "Content-Type": "application/json" }) }
   const answer = await fetch(url, { method, headers, ...(body !== undefined && { body: JSON.stringify(body) }) })
   const content: unknown = await answer.json()
   if (!answer.ok) {

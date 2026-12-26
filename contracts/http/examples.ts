@@ -1,6 +1,10 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
-import { type ApiOperations, displayId, type OperationInput, type OperationResult } from "./index"
+import { type ApiErrorCode, type ApiOperations, displayId, type OperationInput, type OperationResult } from "./index"
+import { intakeExamples } from "./intake-examples"
+import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
+import { SETUP_EXAMPLES } from "./setup-examples"
+import { STATUS_EXAMPLES } from "./status-examples"
 
 // One invented scenario, told once through every operation: a rule allows uploads of 50 MB, a merged pull request sets
 // the web gateway to 20 MB, two members discuss it and one of them resolves it. The tests validate every example.
@@ -8,14 +12,17 @@ import { type ApiOperations, displayId, type OperationInput, type OperationResul
 
 type Example<K extends keyof ApiOperations> = Partial<OperationInput<ApiOperations[K]>> & { response: OperationResult<ApiOperations[K]> }
 export type Examples = { [K in keyof ApiOperations]: Example<K> }
+// More of what an operation can answer with, each under a name that says what it shows. A failure is only its message.
+export type NamedExamples = {
+  [K in keyof ApiOperations]?: {
+    responses?: Record<string, { summary: string; value: OperationResult<ApiOperations[K]> }>
+    failures?: Partial<Record<ApiErrorCode, Record<string, string>>>
+  }
+}
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString()
 const hash = (digit: string) => `sha256:${digit.repeat(64)}`
 
-const members = [
-  { id: "alex", name: "Alex Chen", title: "Product lead", groupIds: ["product"] },
-  { id: "robin", name: "Robin Park", title: "Backend engineer", groupIds: ["engineering"] },
-]
 const person = (id: string) => ({ kind: "human" as const, id })
 const provider = { kind: "provider" as const, id: "provider" }
 const skeptic = { kind: "skeptic" as const, id: "skeptic" }
@@ -163,45 +170,31 @@ const alignedJudgment = { ...judgmentSummary, operationId: alignedId, displayId:
 const tokens = (known: number, unknownCalls = 0) => ({ known, unknownCalls })
 const usage = [{ model: "deepseek/deepseek-flash", purpose: "judgment" as const, calls: 2, failed: 0, inputTokens: tokens(9120), cachedInputTokens: tokens(4096), outputTokens: tokens(830, 1), totalTokens: tokens(9950, 1) }]
 
-const processed = { state: "admitted" as const, attempts: 1, failure: null, settledAt: at(11), canRetry: false }
-const counts = { pending: 0, admitted: 1, empty: 0, failed: 0 }
-const repository = {
-  repository: "acme/gateway",
-  branch: "main",
-  enabled: true,
-  access: { status: "authorized" as const, checkedAt: at(9) },
-  collectFrom: at(0),
-  lastSyncedAt: at(10),
-  isSyncing: false,
-  nextSyncAt: at(15),
-  pausedUntil: null,
-  failure: null,
-  pullRequests: counts,
-  backfill: null,
-}
-const repositoryPath = { owner: "acme", name: "gateway" }
-const pullRequest = { repository: "acme/gateway", number: 412, title: "Set a request limit in the gateway", url: "https://github.com/acme/gateway/pull/412", headRevision: "9f1c2d3", mergedAt: at(8), foundAt: at(10), processing: processed, beliefCount: 1 }
-const linkedFindings = [{ ticketId: "ticket-1", displayId: openFinding.displayId, question, isResolved: false }]
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
-const content = { format: "markdown" as const, contentHash: ruleSource.content_hash, lines: 3, bytes: 61, coverage: ruleSource.coverage }
-const version = { ...content, document: "upload-rules.md", version: 1, addedAt: at(0), processing: { ...processed, settledAt: at(1) }, beliefCount: 1, maintenance: null }
-const document = { name: "upload-rules.md", guidance: false, addedAt: at(0), versions: [version] }
+const intake = intakeExamples({ at, hash, rule, observed, ruleSource, pullSource, finding: openFinding, text })
 
 const filters = { delivery: "notify" as const }
 
 export const EXAMPLES: Examples = {
+  ...MEMBER_EXAMPLES,
+  ...SETUP_EXAMPLES,
+  ...STATUS_EXAMPLES,
   getSession: {
     response: {
       mode: "fixture",
       modeNote: "Invented examples. No model or service produced them.",
       workspace: { id: "default", name: "BeliefLoop" },
-      member: members[0]!,
-      features: { switchWorkspace: false, signOut: false, push: false },
+      authentication: "simulated",
+      member: MEMBERS[0]!,
+      permissions: ["participate", "manage_workspace", "manage_sources", "manage_members"],
+      expiresAt: null,
+      setupCompletedAt: at(0),
+      onboardedAt: null,
+      features: { switchWorkspace: false, signOut: true, push: false },
       pollSeconds: 10,
       serverTime: at(29),
     },
   },
-  listMembers: { response: { members, groups: [{ id: "product", name: "Product" }, { id: "engineering", name: "Engineering" }] } },
   listFindings: { query: {}, response: page([openFinding, ordinary]) },
   countFindings: { query: filters, response: { total: 1, unread: 1, priority: 1, priorityUnread: 1, open: 1, resolved: 0, difference: 1, openQuestion: 0 } },
   markFindings: { body: { ticketIds: ["ticket-1"], read: true }, response: { marked: ["ticket-1"] } },
@@ -313,7 +306,7 @@ export const EXAMPLES: Examples = {
         { id: `investigation:${alignedId}`, type: "investigation" as const, at: at(50), actor: alignedJudgment.actor, headline: alignedJudgment.headline, outcome: "aligned", judgmentId: alignedId, ticketIds: [], beliefs: [], intake: null },
         { id: "feedback:ticket-1", type: "feedback" as const, at: at(30), actor: person("alex"), headline: conclusion, outcome: "admitted", judgmentId: null, ticketIds: ["ticket-1"], beliefs: [refOf(answer)], intake: null },
         { id: "publication:ticket-1", type: "publication" as const, at: at(26), actor: skeptic, headline: question, outcome: "published", judgmentId, ticketIds: ["ticket-1"], beliefs: [], intake: null },
-        { id: "intake:pull-request/acme/gateway/412", type: "intake" as const, at: at(11), actor: provider, headline: pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
+        { id: "intake:pull-request/acme/gateway/412", type: "intake" as const, at: at(11), actor: provider, headline: intake.examples.getPullRequest.response.pullRequest.title, outcome: "admitted", judgmentId: null, ticketIds: [], beliefs: [refOf(observed)], intake: { repository: "acme/gateway", number: 412 } },
       ]),
       counts: { investigation: 1, publication: 1, intake: 1, feedback: 1, maintenance: 0 },
     },
@@ -326,49 +319,10 @@ export const EXAMPLES: Examples = {
   listTopics: { query: {}, response: page([topicSummary]) },
   getTopic: { params: { topicId: topic.id }, response: topicSummary },
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
-
-  getIntakeCapabilities: {
-    response: {
-      github: { branch: "main", mergedPullRequests: true, scheduledSync: true, manualSync: true, backfill: true, retry: true, openPullRequests: false, draftPullRequests: false, otherBranches: false, relevanceFilter: false, webhooks: false, syncEverySeconds: 300, hasToken: false },
-      documents: {
-        formats: [
-          { format: "markdown", mediaType: "text/markdown", extensions: [".md", ".markdown"] },
-          { format: "text", mediaType: "text/plain", extensions: [".txt"] },
-        ],
-        encoding: "UTF-8",
-        maxBytes: 262144,
-        maxBeliefsPerVersion: 40,
-        locators: "lines",
-      },
-    },
-  },
-  listRepositories: { response: { repositories: [repository] } },
-  addRepository: { body: { repository: "acme/gateway" }, response: repository },
-  getRepository: { params: repositoryPath, response: repository },
-  setRepository: { params: repositoryPath, body: { enabled: false }, response: { ...repository, enabled: false, nextSyncAt: null } },
-  checkRepository: { params: repositoryPath, body: {}, response: repository },
-  syncRepository: { params: repositoryPath, body: {}, response: repository },
-  backfillRepository: { params: repositoryPath, body: { since: at(0) }, response: { ...repository, backfill: { since: at(0), startedAt: at(12), reachedBackTo: null, finishedAt: null, pullRequests: counts } } },
-  listPullRequests: { params: repositoryPath, query: {}, response: page([pullRequest]) },
-  getPullRequest: {
-    params: { ...repositoryPath, number: 412 },
-    response: { pullRequest, admitted: { operationId: "pull-acme-gateway-412", sources: [{ source_id: pullSource.id }], beliefs: [{ ref: refOf(observed), claim: observed.claim, kind: "observed", locators: ["L8-L9"], isActive: true }], linkedFindings } },
-  },
-  retryPullRequest: { params: { ...repositoryPath, number: 412 }, body: {}, response: { ...pullRequest, processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 } },
-
-  listDocuments: { response: { documents: [document] } },
-  previewDocument: { body: { name: "upload-rules.md", content: { text } }, response: { name: "upload-rules.md", ...content, text, omissions: [] } },
-  addDocument: { body: { name: "upload-rules.md", content: { text } }, response: document },
-  getDocument: { params: { document: "upload-rules.md" }, response: document },
-  setDocument: { params: { document: "upload-rules.md" }, body: { guidance: true }, response: { ...document, guidance: true, versions: [{ ...version, maintenance: "pending" }] } },
-  addDocumentVersion: {
-    params: { document: "upload-rules.md" },
-    body: { content: { text: text.replace("50", "100") } },
-    response: { ...document, versions: [{ ...version, version: 2, contentHash: hash("d"), addedAt: at(40), processing: { state: "pending", attempts: 0, failure: null, settledAt: null, canRetry: false }, beliefCount: 0 }, version] },
-  },
-  getDocumentVersion: {
-    params: { document: "upload-rules.md", version: 1 },
-    response: { version, text, admitted: { operationId: "document-upload-rules-1", sources: [{ source_id: ruleSource.id }], beliefs: [{ ref: refOf(rule), claim: rule.claim, kind: "asserted", locators: ["L3"], isActive: true }], linkedFindings } },
-  },
-  retryDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, body: {}, response: version },
+  ...intake.examples,
 }
+
+// Further answers and failures of some operations, for the OpenAPI document.
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
+// What a fixture server needs beside single answers.
+export const INTAKE_FIXTURE = intake.fixture

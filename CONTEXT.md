@@ -25,7 +25,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot rather than a Source revision; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
 
-**Belief Space.** The single shared logical store of all Beliefs, their revisions and their source references in the POC. All admitted sources and beliefs are readable by participants and cognitive roles. No tenancy or user access-control model. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
+**Belief Space.** The single shared logical store of all Beliefs, their revisions and their source references in the POC. All admitted sources and beliefs are readable by participants and cognitive roles. No tenancy, and no role of a member hides any of it. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 
 ## Two worlds
 
@@ -106,6 +106,10 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 **Resolution.** One explicit conclusion freezes the original question and all attributed turns as one input. No reopening. See [interaction](docs/interaction.md).
 
 **Turn.** Ordered original text with speaker. Only a confirmed conclusion can supply new assertions. Standalone queries are read-only.
+
+**Member.** A person with an account, registered at the first sign-in with a stable ID of its own. An **Admin** also administers sources, members and the setup of the Workspace. Nobody writes a Ticket or edits a Belief by hand. A **historical member** is a preset participant that only earlier records name.
+
+**Workspace setup / Onboarding.** Setup is shared and happens once: guidance, repositories, the first inputs. Onboarding is the welcome of one person. Neither is a cognitive state.
 
 **Counterfactual Evaluation.** The core POC proof. Run the same unseen event from the same initial inputs, model and Harness in Control (no feedback), World A and World B (different feedback). Demonstrate formation, retrieval, adoption and resulting decision with actual trace, retaining scope and uncertainty. (§9.5, C6, C7)
 

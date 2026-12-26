@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
-import { API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, BeliefKeyParam, MEMBER_HEADER } from "../../contracts/http"
+import { API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, BeliefKeyParam, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
+import { exampleApi } from "../identity"
 
 // The web project has its own compiler settings, so its modules are loaded by name here and their types are not checked.
 type Call = (input?: object, options?: { signal?: AbortSignal; memberId?: string | null }) => Promise<unknown>
@@ -13,7 +14,7 @@ const conflict = async () => {
   throw new ApiError(ApiErrorCode.Conflict, "It is resolved")
 }
 const seen: Request[] = []
-const server = createApi(API_OPERATIONS, { ...fixtureHandlers, resolveTicket: conflict }, { log: () => undefined, memberOf: id => (id === "nobody" ? null : { id: "alex" }) })
+const server = createApi(API_OPERATIONS, { ...fixtureHandlers, resolveTicket: conflict }, { log: () => undefined, ...exampleApi() })
 let answer: (request: Request) => Response | Promise<Response> = request => server.fetch(request)
 const fetching = spyOn(globalThis, "fetch")
 
@@ -36,7 +37,7 @@ test.each(names)("%s: the client sends its example and reads the answer", async 
 
 test("sends the member, a flag as text and a document name as one segment", async () => {
   await api.listFindings({ query: { unread: true, text: undefined, limit: 20 } }, { memberId: "alex" })
-  expect(seen.at(-1)!.headers.get(MEMBER_HEADER)).toBe("alex")
+  expect(seen.at(-1)!.headers.get(SIMULATED_MEMBER_HEADER)).toBe("alex")
   expect(new URL(seen.at(-1)!.url).search).toBe("?unread=true&limit=20")
   await api.getDocument({ params: { document: "docs/规则 100%.md" } }).catch(() => undefined)
   expect(new URL(seen.at(-1)!.url).pathname).toBe("/api/documents/docs%2F%E8%A7%84%E5%88%99%20100%25.md")

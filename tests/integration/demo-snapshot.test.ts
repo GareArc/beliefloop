@@ -12,6 +12,7 @@ import { admitEvidence } from "../simulated-services"
 import { createStoredCore } from "./canonical"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, createMigratedDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 const drops: (() => Promise<void>)[] = []
@@ -48,7 +49,7 @@ test("the committed run answers every list of the workspace", async () => {
   const snapshot = JSON.parse(gunzipSync(await Bun.file(new URL("../../evals/demo/replay.json.gz", import.meta.url)).bytes()).toString()) as Snapshot
   await restoreTables(url, snapshot.tables)
   const config = { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 }
-  const app = await compose(config, { log: () => {}, encoder: encoderA(), github: new FakeGitHub([]) })
+  const app = await compose(config, { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA(), github: new FakeGitHub([]) })
   drops.unshift(app.close)
   for (const list of ["findings", "beliefs?state=active", "judgments", "activity", "topics", "documents"]) {
     const answer = await app.api.request(`/api/${list}`)

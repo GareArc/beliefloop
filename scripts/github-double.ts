@@ -1,16 +1,16 @@
 import { PULL_REQUESTS } from "../evals/development/scenario"
 
 export type DemoPullRequest = keyof typeof PULL_REQUESTS
-const NAMES = Object.keys(PULL_REQUESTS) as DemoPullRequest[]
+type PullRequest = { [K in keyof (typeof PULL_REQUESTS)["webLimit"]]: (typeof PULL_REQUESTS)["webLimit"][K] extends number ? number : string }
 const headers = { "X-Simulated": "This is no GitHub. The development demo invented every answer." }
 
-// SIMULATED. Answers the three requests of GitHub's REST API that collection makes, for the invented repository of the
-// development scenario, so that the real reader and the real collection run. A pull request exists once it was merged with
-// `POST /merge/<name>`, where a name is a key of `PULL_REQUESTS`.
-export function serveGitHubDouble(port: number, merged: Iterable<DemoPullRequest> = []) {
-  const known = new Set(merged)
-  const list = () => NAMES.filter(name => known.has(name)).map(name => PULL_REQUESTS[name])
-  const describe = ({ number, title, headRevision, mergedAt }: (typeof PULL_REQUESTS)[DemoPullRequest]) => ({
+// SIMULATED. Answers the three requests of GitHub's REST API that collection makes, for the invented repositories of the
+// development scenario, so that the real reader and the real collection run. A pull request exists once it was merged.
+export function githubDouble<Name extends string = DemoPullRequest>(merged: Iterable<Name> = [], catalog = PULL_REQUESTS as unknown as Record<Name, PullRequest>) {
+  const names = Object.keys(catalog) as Name[]
+  const known = new Map<Name, string>([...merged].map(name => [name, catalog[name].mergedAt]))
+  const list = () => names.filter(name => known.has(name)).map(name => ({ ...catalog[name], mergedAt: known.get(name)! }))
+  const describe = ({ number, title, headRevision, mergedAt }: ReturnType<typeof list>[number]) => ({
     number,
     title,
     base: { ref: "main" },
@@ -20,33 +20,48 @@ export function serveGitHubDouble(port: number, merged: Iterable<DemoPullRequest
     changed_files: 1,
   })
   const missing = () => Response.json({ message: "Not Found" }, { status: 404, headers })
+  // How often a diff was asked for.
+  const reads: Record<string, number> = {}
 
+  return {
+    reads,
+    // Without a time it was merged when the scenario says.
+    merge(name: Name, at?: string): number | null {
+      if (!names.includes(name)) return null
+      known.set(name, at ?? catalog[name].mergedAt)
+      return catalog[name].number
+    },
+    fetch(request: Request): Response {
+      const { pathname, searchParams } = new URL(request.url)
+      const [, repository, number] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/pulls(?:\/(\d+))?$/) ?? []
+      const found = list().filter(each => each.repository === repository)
+      if (!repository || found.length === 0) return missing()
+      if (number === undefined) {
+        const isFirst = Number(searchParams.get("page") ?? 1) === 1
+        return Response.json(isFirst ? found.toSorted((a, b) => b.mergedAt.localeCompare(a.mergedAt)).map(describe) : [], { headers })
+      }
+      const one = found.find(each => each.number === Number(number))
+      if (!one) return missing()
+      if (!request.headers.get("Accept")?.includes("diff")) return Response.json(describe(one), { headers })
+      const key = `${repository}#${number}`
+      reads[key] = (reads[key] ?? 0) + 1
+      return new Response(one.diff, { headers })
+    },
+  }
+}
+
+// Serves it. `POST /merge/<name>` merges a pull request, where the name is a key of `PULL_REQUESTS`.
+export function serveGitHubDouble(port: number, merged: Iterable<DemoPullRequest> = []) {
+  const github = githubDouble(merged)
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
-    routes: {
-      "/repos/:owner/:name/pulls": ({ params, url }) => {
-        const found = list().filter(({ repository }) => repository === `${params.owner}/${params.name}`)
-        if (found.length === 0) return missing()
-        const page = Number(new URL(url).searchParams.get("page") ?? 1)
-        return Response.json(page > 1 ? [] : found.toSorted((a, b) => b.mergedAt.localeCompare(a.mergedAt)).map(describe), { headers })
-      },
-      "/repos/:owner/:name/pulls/:number": request => {
-        const { owner, name, number } = request.params
-        const found = list().find(each => each.repository === `${owner}/${name}` && each.number === Number(number))
-        if (!found) return missing()
-        if (request.headers.get("Accept")?.includes("diff")) return new Response(found.diff, { headers })
-        return Response.json(describe(found), { headers })
-      },
-      "/merge/:name": {
-        POST: ({ params }) => {
-          const name = params.name as DemoPullRequest
-          if (!NAMES.includes(name)) return missing()
-          known.add(name)
-          return Response.json({ merged: PULL_REQUESTS[name].number, repository: PULL_REQUESTS[name].repository }, { headers })
-        },
-      },
+    fetch(request) {
+      const name = new URL(request.url).pathname.match(/^\/merge\/(.+)$/)?.[1] as DemoPullRequest | undefined
+      if (request.method !== "POST" || !name) return github.fetch(request)
+      const number = github.merge(name)
+      if (number === null) return Response.json({ message: "Not Found" }, { status: 404, headers })
+      return Response.json({ merged: number, repository: PULL_REQUESTS[name].repository }, { headers })
     },
-    fetch: missing,
   })
 }

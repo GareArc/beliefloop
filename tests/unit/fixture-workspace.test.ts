@@ -1,21 +1,20 @@
 import { expect, test } from "bun:test"
 import { beliefKey } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, MEMBER_HEADER, type OperationResult } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER, type OperationResult } from "../../contracts/http"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
+import { exampleApi } from "../identity"
 
 type Result<K extends keyof ApiOperations> = OperationResult<ApiOperations[K]>
-const members = EXAMPLES.listMembers.response.members
 
 function open() {
   const clock = { now: Date.UTC(2026, 11, 21) }
   const api = createApi(API_OPERATIONS, createFixtureWorkspace({ now: () => clock.now, processingMs: 1000 }), {
     log: () => undefined,
-    memberOf: id => members.find(member => member.id === (id ?? "alex")) ?? null,
+    ...exampleApi(),
   })
   const send = async (method: string, path: string, body?: object, member = "alex") => {
-    const init = { method, headers: { [MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) }
+    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) }
     const response = await api.fetch(new Request(`http://local${path}`, init))
     return { status: response.status, body: (await response.json()) as any }
   }
@@ -53,7 +52,7 @@ test("every link in an answer opens a record, also after a resolution", async ()
   await send("POST", "/api/tickets/ticket-1/resolution", { conclusion: "The web gateway takes 50 MB." })
   clock.now += 1000
   const visited = new Set<string>()
-  const waiting = ["/api/findings", "/api/beliefs", "/api/judgments", "/api/activity", "/api/topics", "/api/integrations/github/repositories/acme/gateway/pull-requests", "/api/documents", "/api/search?q=a"]
+  const waiting = ["/api/findings", "/api/beliefs", "/api/judgments", "/api/activity", "/api/topics", ...["gateway", "billing", "mobile", "legacy"].map(name => `/api/integrations/github/repositories/acme/${name}/pull-requests`), "/api/documents", "/api/search?q=a"]
   while (waiting.length > 0) {
     const path = waiting.pop()!
     if (visited.has(path)) continue
@@ -101,4 +100,42 @@ test("a conclusion can fail until somebody retries, or hold no assertion", async
   expect(await processing("ticket-1")).toMatchObject({ state: "pending", attempts: 1 })
   clock.now += 1000
   expect(await processing("ticket-1")).toMatchObject({ state: "admitted", attempts: 2, canRetry: false })
+})
+
+test("the data sources show every state, and a repository can be switched, archived and restored", async () => {
+  const { send, get } = open()
+  const path = "/api/integrations/github/repositories"
+  const reasons = async (query = "") => Object.fromEntries((await get("listRepositories", `${path}${query}`)).repositories.map(({ repository, status }) => [repository.slice("acme/".length), status.reason]))
+  expect(await reasons()).toEqual({ billing: "pull_requests_failed", docs: "disabled", gateway: "up_to_date", mobile: "syncing", payments: "access_refused", scanner: "rate_limited", website: "nothing_collected" })
+  expect(await reasons("?archived=true")).toEqual({ legacy: "archived" })
+  expect(await send("POST", `${path}/acme/scanner/sync`, {})).toMatchObject({ status: 409, body: { error: { code: "conflict" } } })
+
+  expect((await send("POST", `${path}/acme/scanner/archive`, {})).body).toMatchObject({ enabled: false, allowedActions: ["restore"] })
+  expect((await send("PATCH", `${path}/acme/scanner`, { enabled: true })).status).toBe(409)
+  expect((await send("POST", path, { repository: "Acme/Scanner" })).status).toBe(409)
+  expect((await send("POST", `${path}/acme/scanner/restore`, {})).body).toMatchObject({ enabled: false, status: { reason: "disabled" } })
+  expect((await send("PATCH", `${path}/acme/scanner`, { enabled: true })).body).toMatchObject({ enabled: true, status: { reason: "rate_limited" } })
+  expect((await send("POST", path, { repository: "acme/new" })).body).toMatchObject({ repository: "acme/new", status: { reason: "nothing_collected" } })
+  expect((await send("PATCH", `${path}/acme/new`, { enabled: false })).body).toMatchObject({ repository: "acme/new", status: { reason: "disabled" } })
+
+  const documents = (await get("listDocuments", "/api/documents")).documents.map(({ name, versions }) => [name, versions[0]!.status.reason])
+  expect(documents).toEqual([["faq.txt", "failed"], ["greeting.txt", "empty"], ["upload-rules.md", "admitted"]])
+  expect((await send("POST", "/api/documents/faq.txt/versions/1/retry", {})).body).toMatchObject({ status: { reason: "queued" } })
+  // An ordinary member sees the same and is offered nothing.
+  expect(JSON.stringify([await get("listRepositories", path, "robin"), await get("listDocuments", "/api/documents", "robin")])).not.toMatch(/"allowedActions":\["|"canRetry":true/)
+})
+
+test("the setup is completed once by an Admin, and each member has a welcome of their own", async () => {
+  const { clock, send, get } = open()
+  expect(await get("getSetup", "/api/setup")).toMatchObject({ completedAt: null, canComplete: true })
+  expect(await get("getSetup", "/api/setup", "robin")).toMatchObject({ canComplete: false, completionBlock: "not_admin" })
+  expect((await send("POST", "/api/setup/completion", {}, "robin")).status).toBe(403)
+  const { completedAt } = (await send("POST", "/api/setup/completion", {})).body
+  await send("POST", "/api/me/onboarding/acknowledgement", {}, "robin")
+  clock.now += 1000
+  expect((await send("POST", "/api/setup/completion", {})).body).toMatchObject({ completedAt, completedBy: "alex", completionBlock: "completed" })
+  expect((await send("POST", "/api/me/onboarding/acknowledgement", {}, "robin")).body.acknowledgedAt).toBe(completedAt)
+  expect(await get("getSession", "/api/session", "robin")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: completedAt })
+  expect(await get("getSession", "/api/session")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: null })
+  expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
 })

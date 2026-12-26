@@ -8,7 +8,7 @@ import { ModelPurpose } from "../model"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { ProjectionProgress, ProjectionReadResult } from "../read"
 import { TraceReuse } from "../trace"
-import { BeliefKeyParam, HttpMethod, operation, pageOf, pageQuery, queryNumber } from "./operation"
+import { ApiErrorCode, BeliefKeyParam, HttpMethod, operation, pageOf, pageQuery, queryNumber } from "./operation"
 import { TopicSummary } from "./topics"
 import { FindingSummary } from "./workspace"
 
@@ -322,7 +322,8 @@ export const EVIDENCE_OPERATIONS = {
   getSourceFragment: operation({
     method: HttpMethod.Get,
     path: "/api/sources/:sourceId/fragment",
-    summary: "The exact lines of a capture. Without a locator it starts at the first line",
+    summary: "The exact lines of a capture. Without a locator it starts at the first line. `unsupported` for a capture without lines, such as an image",
+    errors: [ApiErrorCode.Unsupported],
     params: { sourceId: Id },
     query: { locator: SourceLocator.optional(), context: queryNumber(z.int().min(0).max(50)).default(3) },
     response: SourceFragment,

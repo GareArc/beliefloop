@@ -18,6 +18,8 @@ export const intakeRepositories = pgTable("intake_repositories", {
   claim: exactText().$type<Id>(),
   failure: jsonb().$type<OperationFailure>(),
   backfill: jsonb().$type<Backfill>(),
+  // Null while it is shown. An archived repository is disabled, and everything that it brought in stays.
+  archivedAt: instant("archived_at"),
 })
 
 // The processing of one pull request or one document version. `claimable_at` is when a pending one may be claimed: at

@@ -9,6 +9,7 @@ import { completion, fakeVendor } from "../unit/models/support"
 import { historian } from "./evidence-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -20,7 +21,7 @@ test("a question that was refused leaves no sign in the reason of its Seed", asy
   const vendor = fakeVendor()
   const app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, modelConfig: simulatedModels(vendor.url), encoder: encoderA() },
+    { identity: SIMULATED_IDENTITY, log: () => {}, modelConfig: simulatedModels(vendor.url), encoder: encoderA() },
   )
   try {
     const basis = { source_refs: [{ source_id: "S-limit", locator: "L1" }], premise_refs: [], reason: "The line says so" }

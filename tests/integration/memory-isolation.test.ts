@@ -16,6 +16,7 @@ import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migration
 import { contentsOf, createStoredCore } from "./canonical"
 import { arrangeMemory, commitUntil, encoderA, observe } from "./memory-support"
 import { administer, createEmptyDatabase, createMemoryDatabase, createMigratedDatabase, memoryUrlOf, MEMORY_MIGRATIONS_FOLDER } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(30_000)
 
@@ -100,7 +101,7 @@ test("with its Memory tables lost, the application keeps Core ready, reports Mem
   cleanups.push(() => empty.drop())
   const app = await compose(
     { databaseUrl: empty.url, memoryDatabaseUrl: memoryUrlOf(empty.url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, encoder: encoderA() },
+    { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA() },
   )
   cleanups.push(() => app.close())
   expect(await app.readiness()).toMatchObject({ ready: true, core: { ready: true }, memory: { ready: true, migrated: true } })
@@ -174,7 +175,7 @@ test("a dropped Memory database is recreated and rebuilt from Core alone, and Co
   const empty = await createEmptyDatabase()
   cleanups.push(() => empty.drop())
   const config = { databaseUrl: empty.url, memoryDatabaseUrl: memoryUrlOf(empty.url), host: "127.0.0.1", port: 0 }
-  const first = await compose(config, { log: () => {}, encoder: encoderA() })
+  const first = await compose(config, { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA() })
   const premise = await observe(first.core, "premise", { claim: "Archives are kept for 30 days" })
   await commitUntil(first.core, 4)
   await first.memory.sync.catchUp()
@@ -186,7 +187,7 @@ test("a dropped Memory database is recreated and rebuilt from Core alone, and Co
   // Removing the projection's storage: drop the whole Memory database. No Core migration is involved.
   await query(empty.url, `drop database ${new URL(config.memoryDatabaseUrl).pathname.slice(1)} with (force)`)
   const logged: string[] = []
-  const second = await compose(config, { log: event => void logged.push(event), encoder: encoderA() })
+  const second = await compose(config, { identity: SIMULATED_IDENTITY, log: event => void logged.push(event), encoder: encoderA() })
   cleanups.push(() => second.close())
   expect(logged).toContain("memory_database_created")
   expect(await second.memory.read.waitFor(0, 0)).toContainEqual({ projection: "memory.hybrid", checkpoint: 0, status: ProjectionStatus.NotReady })
@@ -215,7 +216,7 @@ test("a Core database that still holds the earlier projection tables starts unch
 
   const app = await compose(
     { databaseUrl: core.url, memoryDatabaseUrl: memoryUrlOf(core.url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, encoder: encoderA() },
+    { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA() },
   )
   cleanups.push(() => app.close())
   await observe(app.core, "new", { claim: "Exports run nightly" })
@@ -318,7 +319,7 @@ test("a role without CREATEDB cannot create the Memory database, says so without
   const config = { databaseUrl: core.url, memoryDatabaseUrl: memoryUrl.href, host: "127.0.0.1", port: 0 }
   const start = async () => {
     const logged: string[] = []
-    const app = await compose(config, { log: (event, data) => void logged.push(JSON.stringify([event, data])), encoder: encoderA() })
+    const app = await compose(config, { identity: SIMULATED_IDENTITY, log: (event, data) => void logged.push(JSON.stringify([event, data])), encoder: encoderA() })
     return { app, logged: logged.join("\n") }
   }
 

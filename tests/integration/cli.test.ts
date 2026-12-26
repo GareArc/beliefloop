@@ -2,14 +2,18 @@ import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { SESSION_COOKIE } from "../../contracts/http"
 import { compose } from "../../src/composition"
+import type { Database } from "../../src/infrastructure/postgres/database"
 import { dispatchCursor, dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
+import { members, memberSessions } from "../../src/infrastructure/postgres/schema/members"
+import { createSessionTokens } from "../../src/infrastructure/secrets"
 import { ConfigurationError } from "../../src/shared/config"
 import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor, status } from "../unit/models/support"
 import { createStoredCore } from "./canonical"
 import type { ProcessOptions } from "./dispatch-process"
-import { createMigratedDatabase, spawnApp } from "./support"
+import { createMigratedDatabase, SIGN_IN_ENVIRONMENT, spawnApp } from "./support"
 
 setDefaultTimeout(15_000)
 
@@ -23,6 +27,14 @@ beforeEach(async () => {
   migrated = await createMigratedDatabase()
 })
 afterEach(() => migrated.drop())
+
+// The headers of a member who signed in earlier, written as the sign-in stores it.
+async function sessionIn({ db }: Database): Promise<Record<string, string>> {
+  const [token, now, later] = ["simulated-token", new Date().toISOString(), new Date(Date.now() + 60_000).toISOString()]
+  await db.insert(members).values({ id: "member-1", issuer: "https://accounts.example.com", subject: "1", email: "ada@example.com", googleName: "Ada Osei", role: "member", firstSignedInAt: now, lastSignedInAt: now })
+  await db.insert(memberSessions).values({ id: createSessionTokens(SIGN_IN_ENVIRONMENT.SESSION_SECRET).idOf(token), memberId: "member-1", createdAt: now, expiresAt: later })
+  return { Cookie: `${SESSION_COOKIE}=${token}` }
+}
 
 const real = (...command: string[]) => spawnApp({ DATABASE_URL: migrated.url }, ["src/main.ts", ...command])
 const simulated = (...command: string[]) => {
@@ -58,7 +70,9 @@ test("with background work off or reduced, the server and a drain start less of 
 
   const app = start("off")
   const url = await app.waitUntilListening()
-  expect(await (await fetch(`${url}/api/session`)).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
+  const session = await sessionIn(migrated.database)
+  expect(await (await fetch(`${url}/api/session`, { headers: session })).json()).toMatchObject({ mode: "live", modeNote: expect.stringContaining("background work is off") })
+  expect(await app.waitFor("background_work_limited")).toMatchObject({ mode: "off", note: expect.stringContaining("background work is off") })
   // Dispatch reads the Commit Log with its first poll, so this is long enough to see that it does not run.
   await Bun.sleep(1_500)
   expect((await app.exit("SIGTERM")).code).toBe(0)
@@ -113,7 +127,8 @@ test("the server dispatches on its own, and a manual task uses the same services
   await app.waitFor("attempt_settled")
   expect((await app.exit("SIGTERM")).code).toBe(0)
   expect((await dispatched()).tasks).toHaveLength(10)
-  expect((await simulated("drain").exit()).code).toBe(0)
+  // The whole output, so that a failure says what went wrong.
+  expect(await simulated("drain").exit()).toMatchObject({ code: 0 })
   expect(await dispatched()).toEqual({ cursor: 11, tasks: Array(10).fill("completed") })
 
   const { belief_id, revision } = changes[0]!.after
@@ -133,6 +148,9 @@ test("the sources command configures repositories and documents, and says what i
     expect(await run("add", "Example/Harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"repository":"example/harbor"`) })
     expect(await run("disable", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false`) })
     expect(await run("sync", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("is disabled") })
+    expect(await run("archive", "example/harbor")).toMatchObject({ code: 0, output: expect.stringMatching(/"archivedAt":"\d/) })
+    expect(await run("enable", "example/harbor")).toMatchObject({ code: 1, output: expect.stringContaining("Restore it first") })
+    expect(await run("restore", "example/harbor")).toMatchObject({ code: 0, output: expect.stringContaining(`"enabled":false,"archivedAt":null`) })
     expect(await run("preview", rules)).toMatchObject({ code: 0, output: expect.stringContaining(`"event":"document_preview"`) })
     expect(await run("preview", await file("rules.pdf", "%PDF"))).toMatchObject({ code: 1, output: expect.stringContaining(`"code":"unsupported_capability"`) })
     // Without a model key the document waits.

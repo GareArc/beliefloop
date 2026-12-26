@@ -24,7 +24,7 @@ const callOf = <K extends OperationName>(name: K) => api[name] as (input: ApiInp
 const ROOT = "api"
 const DEFAULT_POLL_SECONDS = 10
 // These never change while the server runs, so nobody asks for them again.
-const FIXED: ReadonlySet<OperationName> = new Set<ReadName>(["listMembers", "getSourceFragment", "getIntakeCapabilities"])
+const FIXED: ReadonlySet<OperationName> = new Set<ReadName>(["getSourceFragment", "getIntakeCapabilities"])
 
 // The present member is part of every key, because read state, pins and counts are personal.
 const keyOf = (memberId: string | null, name: OperationName, input: object = {}) => [ROOT, memberId, name, input] as const
@@ -113,12 +113,13 @@ export function useApiMutation<K extends WriteName>(name: K) {
   })
 }
 
-// The present member with the directory. Selecting another one leaves every cached answer of this one behind.
+// The present member with the directory. `select` changes a simulated member and leaves every cached answer of this one
+// behind. Nobody can be selected after a real sign-in.
 export function useViewer() {
   const { memberId, select } = useViewerStore()
   const { data: session, error } = useApiQuery("getSession")
   const { data: directory } = useApiQuery("listMembers")
-  // This request has no other input that could be wrong, so the directory no longer holds the member kept here.
+  // This request has no other input that could be wrong, so the server does not know the simulated member kept here.
   const isUnknown = memberId !== null && hasCode(error, ApiErrorCode.InvalidInput)
   useEffect(() => {
     if (isUnknown) select(null)
@@ -128,10 +129,12 @@ export function useViewer() {
     session,
     // Whom the server recognised.
     member: session?.member,
+    // Offer the sign-in, see `signInUrl`.
+    isSignedOut: hasCode(error, ApiErrorCode.Unauthenticated),
     members,
     groups: directory?.groups ?? [],
     select: (id: string) => select(id),
     // An ID that the directory does not hold stays an ID.
-    nameOf: (id: string) => members.find(member => member.id === id)?.name ?? id,
+    nameOf: (id: string) => [...members, ...(directory?.historical ?? [])].find(member => member.id === id)?.name ?? id,
   }
 }

@@ -90,3 +90,40 @@ Recorded per run, by model. A call that reported no tokens is counted as unknown
 | Corpus, investigation, partial | `41eb898` | 20 min | 82 | 1,268,249 | 3 |
 
 The balance of the account shows what some of them cost, in USD: demo runs 3, 4 and 5 took 0.73, 0.21 and 0.50, repetition 3 of Gate 3 0.86, its regression 0.71, the two new groups 0.81 and 0.56, and the comparisons pr80-1, 2 and 3 0.31, 0.21 and 0.23. All generation is `deepseek-flash`. Embeddings are computed locally and report no tokens.
+
+## Product Foundation
+
+Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/beliefloop/issues/84) to [#89](https://github.com/GareArc/beliefloop/issues/89)), with C1–C16 and both gates left as they are. **Build:** `8473659` on `feature/product-foundation`.
+
+**What is real in this evidence.** The images, Compose, PostgreSQL, the migrations, the HTTP API, the OpenAPI document and the embedding model. **What is simulated:** Google as an OpenID provider that signs its own tokens, GitHub, and the generation model, which answers from a script. Every person and repository is invented.
+
+| Level | State |
+|---|---|
+| Automated, on real PostgreSQL | 1763 unit and contract tests, 779 integration tests, `bun run check` and `smoke:compose`: `passed`. One [older timing race](https://github.com/GareArc/beliefloop/issues/69) of a recovery test showed up in the run of the whole suite. Repeated alone, it fails about once in 80 times, also on `f1b8d58`, the build before this milestone |
+| Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 29 of 29 checks on an empty volume and 8 of 8 on one that the earlier version filled |
+| Harness | `bun run test:web`: `passed` on fixtures, on the replay and on a live server with two signed-in people |
+| Sign-in at the real Google | `pending`: needs the client of the operator |
+| Real GitHub and a real model through this build | `pending`: no such call was made. Earlier runs above used them before the sign-in existed |
+| HTTPS behind the proxy of the operator | `pending`: tests cover the cookies and addresses that an `https` address leads to |
+
+| Point | Shown by | Status |
+|---|---|---|
+| 1 Clean start with Compose | Acceptance 1, `smoke:compose` | `passed` |
+| 2 Refusal without a session, reads and `X-Member-Id` included | Acceptance 2, `tests/contract/permissions.test.ts` for every operation | `passed` |
+| 3 Refusal of another domain | Acceptance 3, `tests/unit/sign-in.test.ts` | `passed`, simulated Google |
+| 4–6 A valid person, registration, the same account again | Acceptance 4 to 6, `tests/integration/sign-in.test.ts` | `passed`, simulated Google |
+| 7 The configured first Admin | Acceptance 7, `tests/integration/members.test.ts` | `passed` |
+| 8–10 Directory, own profile, a Member refused | Acceptance 8 to 10 | `passed` |
+| 11 Setup of the workspace and the welcome of a person | Acceptance 11a and 11b, `tests/integration/setup-api.test.ts` | `passed` |
+| 12–15 Document, repositories, backfill without repetition, visible state | Acceptance 12 to 15, `tests/integration/intake-api.test.ts`, `status-api.test.ts` | `passed`, simulated GitHub and model |
+| 16–19 Finding, comments, resolution by a Member, one snapshot and its reuse | Acceptance 16 to 19, `tests/integration/finding-loop.test.ts` | `passed`, simulated model. It shows the path and nothing about judgment |
+| 20 Restart | Acceptance 20 | `passed` |
+| 21 Signing out and disabling | Acceptance 21 | `passed` |
+| 22 Upgrade with data of preset members | Acceptance with `--from`, `tests/integration/members-upgrade.test.ts` | `passed`: each earlier row is unchanged, nothing is read again |
+| 24–25 Wrong sign-in settings with a valid model key: no request to GitHub or a model, and the queue is worked off once after the correction | Acceptance 24 and 25, `tests/integration/paused-work.test.ts` | `passed`, simulated GitHub and model |
+| 26 Another domain with the same database and secret, the first Admin of it, and going back | Acceptance 26a and 26b, `tests/integration/sign-in.test.ts`, `members.test.ts` | `passed`, simulated Google |
+| 27 The documented recovery of a lost Admin | Acceptance 27 runs the statement of the guide | `passed` |
+| 28 One failed pull request of a hundred: `degraded`, retry and recovery | `tests/integration/status-api.test.ts`, `tests/unit/intake-state.test.ts` | `passed`, simulated GitHub and model |
+| 23 Requests and responses against the OpenAPI document | Acceptance 23, `tests/contract` | `passed` |
+
+The upgrade starts from the image of `f1b8d58`, the version before: `bun run accept:foundation --from <image>`.

@@ -4,8 +4,8 @@
 // structure, order and recovery. They say nothing about judgment.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type Belief, type BeliefRef, type ModelMessage, ReadStatus, TraceEventName } from "../../contracts"
-import { MEMBER_HEADER } from "../../contracts/http"
+import { type Belief, type BeliefRef, ReadStatus, TraceEventName } from "../../contracts"
+import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
@@ -14,111 +14,22 @@ import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trac
 import { candidates, seeds } from "../../src/infrastructure/postgres/schema/scheduling"
 import { type Clock, systemClock } from "../../src/shared/clock"
 import { FakeGitHub, fromScenario } from "../github"
-import { extracted } from "../ingestion-harness"
-import { ask, keyOf, recordsIn, seedAnswer } from "../investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
+import { answerAsVendor, MOBILE_CHANGE, MOBILE_DEFAULT, type VendorOptions, WEB_CHANGE, WEB_RULE } from "../simulated-vendor"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
 
 const REPOSITORY = PULL_REQUESTS.webLimit.repository
-const WEB_RULE = "Attachments sent from the web editor are limited to 20 MB."
-const MOBILE_RULE = "Attachments sent from the mobile app are limited to 20 MB."
-const WEB_CHANGE = "The upload configuration of the web editor allows attachments of 50 MB"
-const WEB_FIX = "The upload configuration of the web editor allows attachments of 20 MB again"
-const MOBILE_CHANGE = "The upload configuration of the mobile app allows attachments of 50 MB"
-const [, MOBILE_DEFAULT] = TWO_DEFAULTS.map(({ claim }) => claim) as [string, string]
-
-// SIMULATED extraction: what each known text states, with its line.
-function extract(prompt: string): object[] {
-  const stating = (text: string, quote: string, overrides: object) =>
-    extracted({ aspect: "Attachment limit", ...overrides, evidence: [{ lines: `L${text.split("\n").indexOf(quote) + 1}`, quote }] })
-  const inDiff = (name: keyof typeof PULL_REQUESTS, quote: string, subject: string, claim: string) =>
-    prompt.includes(quote) && prompt.includes(PULL_REQUESTS[name].diff.split("\n")[0]!) ? [stating(PULL_REQUESTS[name].diff, quote, { subject, claim, kind: "observed", scope: `${subject}, as merged` })] : []
-  if (prompt.includes(CONCLUSIONS.scoped.text)) return TWO_DEFAULTS
-  if (prompt.includes(CONCLUSIONS.empty.text)) return []
-  if (prompt.includes(WEB_RULE)) {
-    return [
-      stating(DOCUMENTS.rule.text, WEB_RULE, { subject: "Web editor", claim: WEB_RULE, scope: "The web editor" }),
-      stating(DOCUMENTS.rule.text, MOBILE_RULE, { subject: "Mobile app", claim: MOBILE_RULE, scope: "The mobile app" }),
-    ]
-  }
-  return [
-    ...inDiff("webFix", "+max_attachment_mb: 20", "Web editor", WEB_FIX),
-    ...inDiff("webLimit", "+max_attachment_mb: 50", "Web editor", WEB_CHANGE),
-    ...inDiff("mobileLimit", "+max_attachment_mb: 50", "Mobile app", MOBILE_CHANGE),
-  ]
-}
-
-// Whether the answers call it a priority.
-let isUrgent = false
-const questionAbout = (claim: string) => `Is this no longer meant to hold: ${claim}`
-
-// SIMULATED judgment: it asks about a change that departs from a statement it was shown, and otherwise nothing.
-function investigate(messages: ModelMessage[]): object {
-  const shown = recordsIn(messages)
-  const against = (seed: string, claim: string) => {
-    const evidence = [seed, keyOf(messages, claim)]
-    const asked = ask({ question: questionAbout(claim), delivery: isUrgent ? "notify" : "board" })
-    return seedAnswer(seed, { comparison: "different", rationale: "The change departs from it", evidence, questions: [{ about: seed, evidence, ...asked }] })
-  }
-  const seedsShown = new Map(shown.filter(({ key }) => /^S\d+$/.test(key)).map(({ key, claim }) => [key as string, claim as string]))
-  const isShown = (claim: string) => shown.some(record => record.claim === claim)
-  const results = [...seedsShown].map(([seed, claim]) => {
-    if (claim === WEB_CHANGE) return against(seed, WEB_RULE)
-    if (claim === MOBILE_CHANGE && isShown(MOBILE_DEFAULT)) return against(seed, MOBILE_DEFAULT)
-    return seedAnswer(seed)
-  })
-  return { results }
-}
-
-// SIMULATED review: a fix explains the matter away, and anything else stands.
-function review(messages: ModelMessage[]): object {
-  const claims = recordsIn(messages).map(({ claim }) => claim)
-  if (claims.includes(WEB_FIX)) return { verdict: "outdated", rationale: "The limit is back to the rule", evidence: [keyOf(messages, WEB_FIX)] }
-  const isAboutMobile = messages.some(({ content }) => typeof content === "string" && content.includes(questionAbout(MOBILE_DEFAULT)))
-  const [change, rule] = isAboutMobile ? [MOBILE_CHANGE, MOBILE_DEFAULT] : [WEB_CHANGE, WEB_RULE]
-  const records = [keyOf(messages, change), keyOf(messages, rule)]
-  return { verdict: "stands", rationale: "The change departs from the rule", evidence: records, link: { kind: "departs_from_rule", records } }
-}
-
-// SIMULATED comparison: a question about the same statement repeats the first one.
-function compare(messages: ModelMessage[]): object {
-  const [open, own] = String(messages[0]!.content).split("New question:")
-  const isSame = [WEB_RULE, MOBILE_DEFAULT].some(claim => [open, own].every(text => text!.includes(questionAbout(claim))))
-  return { asks: "Whether the statement still holds", closest: "T1", full_answer: "Whether the statement still holds, and why", left_open: null, verdict: isSame ? "repeated" : "distinct", why: "Both ask whether the same statement still holds." }
-}
-
-// Whether the Skeptic finds what the Investigator finds.
-let skepticAsks = false
-const asked: string[] = []
+const answers: VendorOptions = { isUrgent: false, skepticAsks: false, asked: [] }
+const { asked } = answers
 const vendor = Bun.serve({
   port: 0,
-  async fetch(request) {
-    const { messages } = (await request.json()) as { messages: { role: string; content: string }[] }
-    // One system message holds the schema and another one the instructions.
-    const isSystem = ({ role }: { role: string }) => role === "system"
-    const system = messages.filter(isSystem).map(({ content }) => content).join("\n")
-    const rest = messages.filter(message => !isSystem(message)) as ModelMessage[]
-    const roles: [RegExp, string, () => object][] = [
-      [/You plan/, "plan", () => ({ seeds: [] })],
-      [/You investigate changes/, "investigator", () => investigate(rest)],
-      [/You look for conflicts/, "skeptic", () => skepticAsks ? investigate(rest) : ({ results: [...new Set(recordsIn(rest).flatMap(({ key }) => (/^S\d+$/.test(key) ? [key] : [])))].map(seed => seedAnswer(seed)) })],
-      [/Decide whether the new question only repeats/, "compare", () => compare(rest)],
-      [/You make the last check/, "review", () => review(rest)],
-      [/(?:)/, "extraction", () => ({ beliefs: extract(rest.map(({ content }) => content).join("\n")) })],
-    ]
-    const [, role, reply] = roles.find(([pattern]) => pattern.test(system))!
-    asked.push(role)
-    return Response.json({
-      model: "served",
-      choices: [{ message: { role: "assistant", content: JSON.stringify(reply()) }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
-    })
-  },
+  fetch: async request => Response.json(answerAsVendor(((await request.json()) as { messages: { role: string; content: string }[] }).messages, answers)),
 })
 const callsOf = (role: string) => asked.filter(entry => entry === role).length
 
@@ -127,8 +38,8 @@ afterEach(async () => {
   for (const end of ends.reverse()) await end()
   ends = []
   asked.length = 0
-  skepticAsks = false
-  isUrgent = false
+  answers.skepticAsks = false
+  answers.isUrgent = false
 })
 
 // Real time, moved ahead by hand. So real timers and polls work, and no test waits for a window.
@@ -148,7 +59,7 @@ async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) 
   const open = async () => {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-      { log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
+      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
     )
     ends.push(async () => {
       await app.investigations.runtime.stop()
@@ -263,7 +174,7 @@ test("scenario 1: a finding goes from its sources to people and back, and its an
 })
 
 test("two roles that find the same conflict lead to one Ticket, and the record of the other question names it", async () => {
-  skepticAsks = true
+  answers.skepticAsks = true
   const { app, windowEnds } = await findOne()
   expect(await drained(app)).toMatchObject({ waitingCandidates: 2 })
   windowEnds()
@@ -283,8 +194,8 @@ test("two roles that find the same conflict lead to one Ticket, and the record o
 })
 
 test("a priority question reaches the inbox although the board already asks the same, and is itself asked once", async () => {
-  isUrgent = true
-  skepticAsks = true
+  answers.isUrgent = true
+  answers.skepticAsks = true
   const { app, windowEnds } = await findOne()
   expect(await drained(app)).toMatchObject({ waitingCandidates: 2 })
   // The question of the Skeptic, which only ever goes to the board, is due first.
@@ -298,8 +209,8 @@ test("a priority question reaches the inbox although the board already asks the 
 })
 
 test("a board question that repeats an open priority Ticket is still suppressed", async () => {
-  isUrgent = true
-  skepticAsks = true
+  answers.isUrgent = true
+  answers.skepticAsks = true
   const { app, windowEnds } = await findOne()
   await drained(app)
   await app.database.db.update(candidates).set({ quietUntil: new Date(0).toISOString() }).where(sql`${candidates.operationId} like 'investigate-%'`)
@@ -313,14 +224,14 @@ test("a board question that repeats an open priority Ticket is still suppressed"
 
 // The answer of the workspace to one member, over HTTP.
 async function read<T>({ api }: Application, path: string, member: string): Promise<T> {
-  const response = await api.request(path, { headers: { [MEMBER_HEADER]: member } })
+  const response = await api.request(path, { headers: { [SIMULATED_MEMBER_HEADER]: member } })
   expect([path, response.status]).toEqual([path, 200])
   return (await response.json()) as T
 }
 type Listed = { items: { id: string; delivery: string; isRead: boolean }[]; total: number }
 
 test("a question that the Investigator calls a priority reaches the inbox of each member with its evidence", async () => {
-  isUrgent = true
+  answers.isUrgent = true
   const { app, windowEnds } = await findOne()
   await drained(app)
   // Nobody is told about it before its review.

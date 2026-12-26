@@ -1,14 +1,16 @@
 import { parseArgs } from "node:util"
-import { API_OPERATIONS, type ApiOperations, type OperationResult } from "../contracts/http"
+import { API_OPERATIONS, type ApiOperations, type OperationResult, SESSION_COOKIE, SIMULATED_MEMBER_HEADER } from "../contracts/http"
 
 // Drives the integration harness in a real browser, so that the typed client, its hooks and a server are checked together.
 //   bun run test:web                                  on the invented fixtures, which it starts itself
 //   bun run test:web --url http://127.0.0.1:3000      on a running server. It restores the read state and pins it changes
+//                                                     A server with a real sign-in also needs two sessions, the first
+//                                                     one of an Admin: --session <cookie value> --session <cookie value>
 //   bun run test:web --url ... --close <ticket-id>    also comments on that open Ticket and resolves it for good.
 //                                                     The last check then needs a server with a model
 // It needs Playwright with Chromium on the machine, which is no dependency of this repository.
 
-const { values } = parseArgs({ options: { url: { type: "string" }, close: { type: "string" }, headed: { type: "boolean", default: false } } })
+const { values } = parseArgs({ options: { url: { type: "string" }, close: { type: "string" }, session: { type: "string", multiple: true, default: [] }, headed: { type: "boolean", default: false } } })
 const FIXTURE_PORT = Number(process.env.PORT ?? 3190)
 const WEB_PORT = FIXTURE_PORT + 1
 const isFixture = values.url === undefined
@@ -54,9 +56,13 @@ function expect(what: string, isTrue: unknown): void {
   if (!isTrue) throw new Error(`Expected: ${what}`)
 }
 
+// The cookie of each member, if the server has a real sign-in.
+const cookies = new Map<string, string>()
+const identityOf = (memberId: string): Record<string, string> => (values.session.length > 0 ? { Cookie: `${SESSION_COOKIE}=${cookies.get(memberId)}`, Origin: base } : { [SIMULATED_MEMBER_HEADER]: memberId })
+
 // The server as it is without the client, to compare with what the browser shows.
 async function send<K extends keyof ApiOperations>(name: K, path: string, memberId: string, body?: object): Promise<{ status: number; body: any }> {
-  const headers = { "X-Member-Id": memberId, "Content-Type": "application/json" }
+  const headers = { ...identityOf(memberId), "Content-Type": "application/json" }
   const response = await fetch(base + path, { method: API_OPERATIONS[name].method, headers, ...(body && { body: JSON.stringify(body) }) })
   return { status: response.status, body: await response.json() }
 }
@@ -74,25 +80,36 @@ async function run(): Promise<void> {
     start([process.execPath, "scripts/serve-fixtures.ts"], { PORT: String(FIXTURE_PORT) })
     start([process.execPath, "x", "vite", "--config", "web/vite.config.ts", "--port", String(WEB_PORT), "--strictPort", "--logLevel", "error"], { VITE_API_TARGET: `http://127.0.0.1:${FIXTURE_PORT}` })
   }
-  await until(`${base} answers`, async () => (await fetch(`${base}/api/session`)).ok, 30_000)
+  await until(`${base} answers`, async () => [200, 401].includes((await fetch(`${base}/api/session`)).status), 30_000)
 
   const browser = await chromium().launch({ headless: !values.headed })
   children.push({ kill: () => void browser.close() })
   const problems: string[] = []
   // A browser of its own for each viewer.
   const open = async (memberId: string, url: string) => {
-    const page = await (await browser.newContext()).newPage()
+    const context = await browser.newContext()
+    const session = cookies.get(memberId)
+    if (session) await context.addCookies([{ name: SESSION_COOKIE, value: session, url: base }])
+    const page = await context.newPage()
     page.setDefaultTimeout(8000)
     page.on("pageerror", (error: Error) => problems.push(error.message))
     await page.goto(url)
-    await page.getByLabel("Member").selectOption(memberId)
+    if (session) {
+      await page.getByLabel("Signed in").waitFor()
+      return page
+    }
+    await page.getByLabel("Simulated member").selectOption(memberId)
     await page.waitForFunction((id: string) => localStorage.getItem("beliefloop.member")?.includes(`"${id}"`), memberId)
     return page
   }
 
-  const { members } = await read("listMembers", "/api/members", "")
-    .catch(() => fetch(`${base}/api/members`).then(response => response.json() as Promise<any>))
-  const [first, second] = members as { id: string; name: string }[]
+  for (const cookie of values.session) {
+    const response = await fetch(`${base}/api/session`, { headers: { Cookie: `${SESSION_COOKIE}=${cookie}` } })
+    expect("a valid session", response.ok)
+    cookies.set(((await response.json()) as OperationResult<ApiOperations["getSession"]>).member.id, cookie)
+  }
+  const { members } = values.session.length > 0 ? { members: await Promise.all([...cookies.keys()].map(async id => (await read("getSession", "/api/session", id)).member)) } : ((await (await fetch(`${base}/api/members`)).json()) as OperationResult<ApiOperations["listMembers"]>)
+  const [first, second] = members
   expect("at least two members", first && second)
   const session = await read("getSession", "/api/session", first!.id)
   console.log(`Mode ${session.mode} at ${base}, polled every ${session.pollSeconds} s`)
@@ -112,13 +129,26 @@ async function run(): Promise<void> {
   })
 
   await check("the member stays chosen after a reload, and an unknown one is dropped", async () => {
+    if (cookies.size > 0) return "skipped: a real sign-in chooses the member"
     await robin.reload()
-    await until("the second member is selected", async () => (await robin.getByLabel("Member").inputValue()) === second!.id)
+    await until("the second member is selected", async () => (await robin.getByLabel("Simulated member").inputValue()) === second!.id)
     const page = await open(first!.id, harness("inbox"))
     await page.evaluate(() => localStorage.setItem("beliefloop.member", JSON.stringify({ state: { memberId: "nobody" }, version: 0 })))
     await page.reload()
-    await until("the default member is selected", async () => (await page.getByLabel("Member").inputValue()) === first!.id)
+    await until("the default member is selected", async () => (await page.getByLabel("Simulated member").inputValue()) === first!.id)
     await page.close()
+  })
+
+  await check("without a session there is only the way to sign in, and signing out ends one", async () => {
+    // With real sessions this would end one that the later checks need.
+    if (cookies.size > 0) return "skipped: it would end a session that is still needed"
+    const page = await open(first!.id, harness("inbox"))
+    await page.getByRole("button", { name: "Sign out" }).click()
+    await page.getByRole("link", { name: "Sign in with Google" }).waitFor()
+    expect("no member", (await page.getByLabel("Signed in").count()) === 0)
+    await page.getByRole("link", { name: "Sign in with Google" }).click()
+    await page.getByLabel("Signed in").waitFor()
+    await page.context().close()
   })
 
   await check("read state belongs to one viewer", async () => {

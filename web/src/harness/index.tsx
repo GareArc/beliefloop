@@ -1,6 +1,7 @@
 import { useSearch } from "@tanstack/react-router"
 import type { ReactNode } from "react"
-import { BeliefKeyParam } from "@contracts/http"
+import { Authentication, BeliefKeyParam } from "@contracts/http"
+import { signInUrl, signOut } from "@/api/client"
 import { useApiQuery, useViewer } from "@/api/hooks"
 import { ModeBanner } from "@/components/mode-banner"
 import { Activity, Analyses, Analysis, Search, Topics } from "@/harness/analysis"
@@ -44,11 +45,12 @@ function viewOf({ view, id, locator, number }: HarnessSearch): ReactNode {
   return <p role="alert">This link names no record.</p>
 }
 
-// Shows every operation of the API against whatever server runs. It is a tool to check the integration and to copy hooks
-// from, and it is not the product. The screens live in `web/src/features`.
+// Shows the operations of the API against whatever server runs, apart from the administration of members, the setup and
+// the status. It is a tool to check the integration and to copy hooks from, and it is not the product. The screens live
+// in `web/src/features`.
 export function Harness() {
   const search = useSearch({ from: "/harness" })
-  const { member, members, groups, select } = useViewer()
+  const { member, members, groups, isSignedOut, select } = useViewer()
   const session = useApiQuery("getSession")
   const inbox = useApiQuery("countFindings", { query: { delivery: "notify" } })
   const pinned = useApiQuery("listTopics", { query: { pinned: true } })
@@ -57,16 +59,33 @@ export function Harness() {
       <ModeBanner />
       <header>
         <h1>Integration harness, not the product</h1>
-        <label>
-          Member{" "}
-          <select value={member?.id ?? ""} onChange={event => select(event.target.value)}>
-            {members.map(({ id, name, title, groupIds }) => (
-              <option key={id} value={id}>
-                {[name, title, ...groups.filter(group => groupIds.includes(group.id)).map(group => group.name)].filter(Boolean).join(" · ")}
-              </option>
-            ))}
-          </select>
-        </label>
+        {isSignedOut && (
+          <p>
+            <a href={signInUrl("/harness")}>Sign in with Google</a> {search.signInError}
+          </p>
+        )}
+        {session.data && !isSignedOut && (
+          <p>
+            <span aria-label="Signed in">
+              {member?.name}, {member?.role}
+            </span>{" "}
+            <button type="button" onClick={() => signOut().then(() => location.reload())}>
+              Sign out
+            </button>
+          </p>
+        )}
+        {session.data?.authentication === Authentication.Simulated && (
+          <label>
+            Simulated member{" "}
+            <select value={member?.id ?? ""} onChange={event => select(event.target.value)}>
+              {members.map(({ id, name, title, groupIds }) => (
+                <option key={id} value={id}>
+                  {[name, title, ...groups.filter(group => groupIds.includes(group.id)).map(group => group.name)].filter(Boolean).join(" · ")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Failure error={session.error} />
         <nav aria-label="Surfaces">
           {MENU.map(([view, name]) => (

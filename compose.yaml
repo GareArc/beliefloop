@@ -26,6 +26,14 @@ services:
       MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
       HOST: 0.0.0.0
       PORT: "3000"
+      # The sign-in. Set these in .env, see .env.example. Without them the app starts, says in its log and at /readyz what
+      # is missing, stays unhealthy and refuses every request.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_ALLOWED_DOMAIN: ${GOOGLE_ALLOWED_DOMAIN:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       # From the shell or .env. Without the first nothing is extracted or investigated. The second is optional.
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}

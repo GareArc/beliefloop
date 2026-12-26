@@ -2,6 +2,8 @@
 
 [Roadmap #20](https://github.com/GareArc/beliefloop/issues/20) · [Workspace #37](https://github.com/GareArc/beliefloop/issues/37) · [Follow-ups #69](https://github.com/GareArc/beliefloop/issues/69)
 
+**After the sprint:** [Product Foundation #84](https://github.com/GareArc/beliefloop/issues/84) replaced the preset people of a live server by accounts with a Google sign-in, and added the setup, the status and archiving ([evidence](acceptance.md#product-foundation), [deployment](deployment.md)). The simulated people remain for fixtures, tests and the replay.
+
 Start the clock when the Coordinator starts. Deliver one runnable workspace where a teammate can inspect a finding, resolve it and verify that a later decision used that exact conclusion. Keep the event-driven runtime. The sprint changes delivery order and MVP scope. It makes no claim about which PRs have landed.
 
 ## One parallel build, one integration pass

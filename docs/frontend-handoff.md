@@ -1,6 +1,6 @@
 # Binding the screens to the API
 
-For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. The client, the hooks and a harness exist, so a screen needs no route, no schema and no `fetch`. [api.md](api.md) lists every operation with an example. A client outside of this repository uses the [generated TypeScript types](../openapi/README.md) instead. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
+For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript types](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
 ## What is ready
 
@@ -21,11 +21,39 @@ For the owner of `web/src/features`, `web/src/components` and `web/src/styles`. 
 
 A live server with a key calls a paid model on its own. `BACKGROUND_WORK=reduced` or `off` limits that, see [what costs money](paid-work.md). The two other modes cost nothing.
 
+With the fixture server and a replay the members are simulated and nobody signs in at Google. A live server needs the [sign-in settings](deployment.md#2-settings), with `PUBLIC_BASE_URL` as the address of the page: `http://localhost:5173` for the dev server, which passes `/api` on. See [for the frontend](deployment.md#10-for-the-frontend).
+
 Every server listens on port 3000, so switching the mode means switching the server. For one that runs elsewhere, name it: `VITE_API_TARGET=http://127.0.0.1:3190 bun run dev:web`.
 
 The server says which mode it is in, and nothing in the client chooses one. Put `<ModeBanner />` from `@/components/mode-banner` above everything else. It shows a fixture, a replay and any note of the server, and nothing in an ordinary live run.
 
-**Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Writes to data sources answer with their example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds.
+**Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Repositories show every state, and enabling, archiving, restoring and adding one work. Sync, backfill, access check and a new document answer with an example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds.
+
+## Sign-in, roles and errors
+
+| Situation | What to do |
+|---|---|
+| `getSession` answers 401 `unauthenticated` | Show the sign-in. It is a navigation and no `fetch`: `location.href = "/api/auth/google/login?returnTo=" + encodeURIComponent(path)`. The browser comes back to `returnTo` with a session cookie |
+| `?signInError=<code>` in the address | The sign-in did not work: `cancelled`, `expired`, `domain_not_allowed`, `email_not_verified`, `account_disabled` or `failed`. Nobody has a session then |
+| 401 from any other operation | The session ended or the account was disabled. Drop what is cached and show the sign-in |
+| Signing out | `POST /api/auth/logout` with `Content-Type: application/json` and `{}`. It answers 204. Load the page again afterwards |
+| A control for an Admin | Show it if its permission stands in `getSession.permissions`: `manage_workspace`, `manage_sources`, `manage_members`. Everybody has `participate`. Operations for an Admin are marked in the contract and answer 403 `forbidden` to others |
+| `getSession.setupCompletedAt` is null | The shared setup is open. An Admin sees the steps of `getSetup`. Others can use everything meanwhile |
+| `getSession.onboardedAt` is null | The first visit of this person. Show the welcome, then send `acknowledgeOnboarding`. It is independent of the setup |
+
+- The browser sends the cookie on its own on the same origin. No script can read it, and there is no token, no CSRF header and no `Authorization` header to send. Requests from another origin do not work: there is no CORS.
+- Every error has the body `{ "error": { "code", "message", "retryable" } }`. The contract lists the exact statuses of each operation. Only the sign-in steps answer with a redirect or without a body.
+- `X-Member-Id` selects a simulated member on the fixture server and in a replay. It is no part of the contract, and a live server ignores it.
+
+- Every operation can answer 503 `unavailable`. If all of them do, `getSession` included, the server has no complete sign-in configuration. Show the message: only an operator can correct it, at `/readyz` and in the log. Nobody is signed out by it, so do not send people to the sign-in.
+
+**Changed since the first contract.** 401 and 403 exist, and all operations need a session. `getSession` has `authentication`, `permissions`, `expiresAt`, `setupCompletedAt`, `onboardedAt` and `features.signOut`. A repository, pull request and version have `status` and `allowedActions`, and a repository can be archived. A member has `email`, `avatarUrl`, `role` and `isActive`, and `title` can be null. `listMembers` has `historical`: people whom earlier records name and who have no account. They can be shown and filtered by, and not mentioned.
+
+**New state `degraded`.** A `status.state` has one more value. It means that everything goes on and single inputs failed. `failed` is left for something that does not work as a whole.
+
+- *Repository:* the reason `pull_requests_failed` is now `degraded` and was `failed`. `pullRequests.failed` says how many, `listPullRequests` with `state: "failed"` which ones. Each of them has the state `failed` of its own, its `processing.failure`, and `retry` in `allowedActions` for an Admin. The state goes away with the last failure.
+- *`getStatus`:* the reason `some_failed` of `documents`, `pullRequests` and `conclusions` is `degraded` as well.
+- *Repository as a whole:* `sync_failed` stays `failed`, and `access_refused`, `rate_limited`, `disabled` and `archived` keep their states. They come before `pull_requests_failed`, so read `pullRequests.failed` if you want to show both.
 
 ## Hooks
 
@@ -43,18 +71,32 @@ const { member, members, groups, nameOf, select } = useViewer()
 - A write is never repeated by itself, and nothing is shown before the server confirmed it. It stays `isPending` until the screen is fresh again.
 - An error is an `ApiRequestError` with `code`, `retryable` and a message that can be shown. Beside the codes of the API there are `network` (nobody answered) and `contract` (the answer has another shape). Check with `hasCode(error, "conflict")`.
 - After a `conflict` the hooks fetch everything again. The screen only shows the message. A composer disappears because `canComment` is then false.
-- `select(id)` changes the viewer. It is stored in the browser and sent as `X-Member-Id`. Read state, pins and counts of the previous viewer do not leak, because the member is part of every query key. Two tabs can show two viewers until they reload.
+- `isSignedOut` of `useViewer` and `signInUrl`, `signOut` from `@/api/client` are the sign-in.
+- `select(id)` changes a simulated member and has no effect on a live server. Read state, pins and counts of the previous viewer do not leak, because the member is part of every query key. Two tabs can show two viewers until they reload.
 - Outside React, `api.getTicket({ params: { ticketId } })` from `@/api/client` does the same request.
 
 `/harness` shows every operation on plain HTML. It is a tool and not the product. Copy from [web/src/harness](../web/src/harness/index.tsx): the Ticket with its composer is in `ticket.tsx`, filters in `findings.tsx`, the analysis in `analysis.tsx`, upload and preview in `intake.tsx`.
 
-`bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
+`bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
+
+## Setup of the workspace
+
+`completeSetup` records that an Admin finished the setup. It is no judgment about the knowledge, so do not call the workspace ready, complete or verified because of it.
+
+- **Recommend guidance first, and let people skip it.** A document with the team's rules is what later findings are compared with. `steps.guidance.state` is `open` while none is marked as guidance. `needs` then offers `addDocument`, and also `setDocument` if a document is there that could be marked. `documents` and `guidanceDocuments` count both.
+- **Skipping needs no request.** The step stays in `outstanding`, also after the completion, so you can offer it later in the same way. Documents can be added at any time.
+- **What the button needs** is one of these: a document, a repository that GitHub lets the server read, or a Belief from before. `completionBlock` is `no_input` without any of them. It never waits for the model, an investigation or a finding.
+- **The personal welcome is separate.** A new member finds the setup done and gets only the own welcome. Nothing that a member does resets the setup.
 
 ## Screens of the prototype
 
 | Screen | Operations | Fields and notes |
 |---|---|---|
-| Sidebar, account | `getSession`, `listMembers`, `countFindings`, `listTopics` | Badge: `unread` of `countFindings` with `delivery: "notify"`. Pins: `listTopics` with `pinned: true`. The account menu becomes the member switch. |
+| Sidebar, account | `getSession`, `listMembers`, `countFindings`, `listTopics` | Badge: `unread` of `countFindings` with `delivery: "notify"`. Pins: `listTopics` with `pinned: true`. The account menu shows `member` and signs out. |
+| Setup of the workspace | `getSetup`, `completeSetup` | `steps` with `state` and `needs`: what helps, who can do it and which operation does it. `canComplete` and `completionBlock` for the button. One input is enough, no step has to be done. See [below](#setup-of-the-workspace). |
+| Personal welcome | `getOnboarding`, `acknowledgeOnboarding`, `updateProfile` | `isFirstVisit`, `missingProfileFields`. |
+| Members | `listMembers`, `updateMember` | `role`, `isActive`. For Admins. |
+| Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |
 | Inbox (提醒) | `listFindings` with `delivery: "notify"` | `question` is the title. `isRead`, `topics[]` (can be empty), `commentCount`, `publishedAt`. |
 | All findings (全部发现) | `listFindings`, `countFindings` | Same filters for both: `delivery`, `classification`, `status`, `unread`, `topic`, `untagged`, `participant`, `from`, `to`, `text`. `sort` is `newest` or `oldest`. |
 | Finding, evidence (参考依据) | `getTicket` | `cited[]`: `belief.kind`, `belief.claim`, `sources[].location` with `sources[].ref.locator`, `isActive`. `reason` is the paragraph below the question. |
@@ -69,8 +111,8 @@ const { member, members, groups, nameOf, select } = useViewer()
 | All Topics (全部主题) | `listTopics`, `pinTopic` | `findings`, `beliefs.active`, `beliefs.retired`, `unreadPriority`, `isPinned`. |
 | Activity (核查动态) | `listActivity`, `listJudgments` | 核查记录 `investigation`, 数据同步 `intake`, 约定沉淀 `feedback`, 自动整理 `maintenance`, and `publication`. `counts` ignore the filter. `judgmentId`, `ticketIds`, `beliefs` and `intake` are the links. |
 | Search (⌘K) | `search` | Four lists with totals. The jumps to pages belong to the client. |
-| Data sources, GitHub PR | `listRepositories`, `getRepository`, `addRepository`, `setRepository`, `checkRepository`, `syncRepository`, `backfillRepository`, `listPullRequests`, `getPullRequest`, `retryPullRequest` | `access.status` is what GitHub allows and `enabled` what a person chose. Show progress from `isSyncing`, `backfill` and `pullRequests`. |
-| Data sources, documents | `getIntakeCapabilities`, `listDocuments`, `previewDocument`, `addDocument`, `addDocumentVersion`, `getDocumentVersion`, `setDocument`, `retryDocumentVersion` | Compare the file size with `documents.maxBytes` before an upload. `base64Of(file)` from `@/api/document-file` gives the body. |
+| Data sources, GitHub PR | `listRepositories`, `getRepository`, `addRepository`, `setRepository`, `checkRepository`, `syncRepository`, `backfillRepository`, `archiveRepository`, `restoreRepository`, `listPullRequests`, `getPullRequest`, `retryPullRequest` | Show `status`: one `state`, its `reason` and `until`. Do not derive it from the other fields. `allowedActions` names the buttons for this person now, and is empty for a Member. Archived ones only come with `archived: true`. There is no rename: another repository is another subscription. |
+| Data sources, documents | `getIntakeCapabilities`, `listDocuments`, `previewDocument`, `addDocument`, `addDocumentVersion`, `getDocumentVersion`, `setDocument`, `retryDocumentVersion` | `status` and `allowedActions` as above, and the state of a document is that of `versions[0]`. Compare the file size with `documents.maxBytes` before an upload. `base64Of(file)` from `@/api/document-file` gives the body. |
 
 ### Analysis drawer
 
@@ -97,8 +139,8 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 | Reason for each hit in an analysis | The stage alone | None is recorded. Do not write one. |
 | Fixed stages such as 检索规划 | `usage[].purpose` | A run has no fixed stages. |
 | "14/14" of an index | `checkpoint`, `status` | The goal of the wait is not part of the answer. |
-| Workspace switch, sign-out | Leave them out | `features` says false. The members are presets without accounts. |
-| E-mail address of a member | `title` and groups | None is configured. |
+| Workspace switch | Leave it out | `features` says false. There is one Workspace. |
+| Groups of a member | `title` | Nothing assigns an account to a group yet, so `groupIds` is empty. |
 | Topic of a Belief, 查看同主题认知 | The Topics of its `findings[]` | Topics belong to findings. |
 | Topics with zero findings | An empty state | Only active Topics exist. One becomes active with the second published finding. |
 | 待核实 on an inference | `kind` and `confidence` | No Belief waits for a confirmation. |
@@ -107,7 +149,7 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 | Other branches, open, draft or bot PRs, path filters | Leave them out | Merged pull requests into the main branch only. |
 | 最近 20 个 PR | `backfillRepository` with `since` | A backfill starts at a date. |
 | Word upload, images, headings as locators | `documents.formats`, `omissions[]`, `L12-L18` | UTF-8 Markdown and plain text. A locator names lines. |
-| Remove a document | Leave it out | Admitted evidence stays. |
+| Remove a document or a repository | Archive the repository. A document has no such action | Admitted evidence stays. |
 | 存在冲突 on a document | `admitted.linkedFindings[]` with `isResolved` | A link does not say that there is a conflict now. |
 | Number of words and sections, 版本说明, who uploaded | `lines`, `bytes`, `beliefCount`, `addedAt` | Not recorded. |
 
@@ -115,7 +157,7 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 
 | | Where it shows |
 |---|---|
-| R1 | `getSession.features` is false for the switch and sign-out. `listMembers.groups` only label people. |
+| R1 | `getSession.features` is false for the switch. `listMembers.groups` only label people. |
 | R2 | `classification` and `delivery` are two independent fields and filters. |
 | R3 | `canComment` false replaces the composer by `resolution`: `resolver`, `resolvedAt`, `conclusion`, `processing`. No operation reopens a Ticket. |
 | R4 | `cited[]` holds one entry for each side, with `sources[]` down to the lines. |
@@ -134,7 +176,7 @@ The issue describes them in four groups and gives no text for a single number. A
 
 | Group | Operations |
 |---|---|
-| A01–04, A21: directory, preferences, people filter, feed, batch read state, comment counts, closed Tickets | `getSession`, `listMembers`, `listFindings` (`participant`, `sort`, paging, `commentCount`), `countFindings`, `markFindings`, `getTicket` (`resolution`, `processing`). The only stored preferences are pins and the member in the browser. |
+| A01–04, A21: directory, preferences, people filter, feed, batch read state, comment counts, closed Tickets | `getSession`, `listMembers`, `listFindings` (`participant`, `sort`, paging, `commentCount`), `countFindings`, `markFindings`, `getTicket` (`resolution`, `processing`). The only stored preferences are pins and the own profile. |
 | A05–10, A15–16: Belief history, source identity, evidence of both sides, alignment, reuse | `listBeliefs`, `getBelief`, `getSource`, `getSourceFragment`, `getJudgment` (`assessment`), `getTicketTrace` (`nodes`, `reuse`) |
 | A11–12, A17–20: repositories, sync, backfill, documents, guidance | All operations under `/api/integrations` and `/api/documents`. The check of older Beliefs is only visible as `maintenance` and in `listActivity`. |
 | A13, A22–25: Topics, pins, counts | `listTopics`, `getTopic`, `pinTopic`, `listFindings` with `topic` or `untagged` |

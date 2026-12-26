@@ -67,12 +67,22 @@ export async function createMigratedDatabase(): Promise<{ url: string; database:
   }
 }
 
+// A complete sign-in configuration with invented values, so that the application is ready. Nobody can sign in with it.
+export const SIGN_IN_ENVIRONMENT = {
+  GOOGLE_CLIENT_ID: "simulated-client",
+  GOOGLE_CLIENT_SECRET: "simulated-client-secret",
+  GOOGLE_ALLOWED_DOMAIN: "example.com",
+  PUBLIC_BASE_URL: "http://127.0.0.1:3000",
+  SESSION_SECRET: "simulated-session-secret-of-32-characters",
+  BOOTSTRAP_ADMIN_EMAIL: "admin@example.com",
+}
+
 // Unless `environment` names MEMORY_DATABASE_URL, the app gets the Memory database that `memoryUrlOf` names for its
 // DATABASE_URL. Set it to undefined to start the app without one.
 export function spawnApp(environment: Record<string, string | undefined>, command = ["src/main.ts"]) {
   const memory = "MEMORY_DATABASE_URL" in environment ? {} : { MEMORY_DATABASE_URL: defaultMemoryUrl(environment.DATABASE_URL) }
   const env = Object.fromEntries(
-    Object.entries({ PATH: process.env.PATH ?? "", PORT: "0", ...memory, ...environment }).filter(([, value]) => value !== undefined),
+    Object.entries({ PATH: process.env.PATH ?? "", PORT: "0", ...SIGN_IN_ENVIRONMENT, ...memory, ...environment }).filter(([, value]) => value !== undefined),
   ) as Record<string, string>
   const child = Bun.spawn([process.execPath, ...command], {
     cwd: REPOSITORY_ROOT,

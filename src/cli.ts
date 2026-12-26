@@ -2,10 +2,10 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { ExecutionMode } from "../contracts/http"
-import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, reduced } from "./composition"
+import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, type IdentityOption, reduced } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { BackgroundWork, loadConfig, type ServerConfig } from "./shared/config"
+import { BackgroundWork, loadAuthConfig, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
@@ -50,14 +50,23 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
     const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
-    app.projections.start()
-    app.collection.start()
-    app.resolutions.start()
-    // What they would take up stays stored, and a later start with them takes it up.
-    if (config.backgroundWork !== BackgroundWork.Off) {
-      app.investigations.runtime.start()
-      app.investigations.maintenance.start()
+    const { problems } = app.identity
+    // Nobody could see or stop what a server without a sign-in does. So it does nothing on its own: it asks neither GitHub
+    // nor a model. What waits stays stored, and the start after the correction takes it up. The server stays up, so that its
+    // health probe can say why.
+    if (problems.length > 0) {
+      log("sign_in_not_configured", { problems, action: "Correct these settings and restart. Until then every business operation is refused, and nothing is collected, read or investigated" })
+    } else {
+      app.projections.start()
+      app.collection.start()
+      app.resolutions.start()
+      // What they would take up stays stored, and a later start with them takes it up.
+      if (config.backgroundWork !== BackgroundWork.Off) {
+        app.investigations.runtime.start()
+        app.investigations.maintenance.start()
+      }
     }
+    if (config.backgroundWork !== BackgroundWork.Full) log("background_work_limited", { mode: config.backgroundWork, note: BACKGROUND_NOTES[config.backgroundWork] })
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
@@ -214,13 +223,21 @@ function withBackgroundWork(options: CliOptions & { log: Log }, work: Background
   return { ...options, settings: work === BackgroundWork.Reduced ? reduced(settings) : settings, session: { ...session, note } }
 }
 
+// Only from the environment. A script that wants a simulated identity passes it itself.
+function identityOf(environment: Record<string, string | undefined>): IdentityOption {
+  const loaded = loadAuthConfig(environment)
+  return "config" in loaded ? { kind: "google", config: loaded.config } : { kind: "unconfigured", problems: loaded.problems }
+}
+
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
   if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
-  const app = await compose(config, withBackgroundWork(options, config.backgroundWork))
+  // Only `serve` starts work in the background.
+  const backgroundWork = name === DEFAULT_COMMAND ? config.backgroundWork : undefined
+  const app = await compose(config, withBackgroundWork({ identity: identityOf(process.env), backgroundWork, ...options }, config.backgroundWork))
   const stop = new AbortController()
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {

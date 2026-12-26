@@ -16,6 +16,7 @@ import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { createLegacyDatabases } from "./legacy"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -41,7 +42,7 @@ const vendor = Bun.serve({
 const open = (url: string, vendorUrl = vendor.url.href.replace(/\/$/, "/v1")) =>
   compose(
     { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github: new FakeGitHub([]) },
+    { identity: SIMULATED_IDENTITY, log: () => {}, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github: new FakeGitHub([]) },
   )
 
 async function answered(app: Pick<Application, "api">, path: string) {
@@ -385,8 +386,8 @@ test("a source of activity that fails makes the answer fail and drops nothing si
     // Also if only another type was asked for, because its count is part of every answer.
     for (const query of ["", "?type=publication"]) {
       const { status, text } = await answered(app, `/api/activity${query}`)
-      expect(status).toBe(422)
-      expect(Object.keys(JSON.parse(text))).toEqual(["error"])
+      expect(status).toBe(503)
+      expect(JSON.parse(text)).toEqual({ error: { code: "unavailable", message: expect.any(String), retryable: true } })
     }
   } finally {
     await db.execute(sql`alter table intake_deliveries_away rename to intake_deliveries`)

@@ -54,6 +54,65 @@ export function loadConfig(environment: Record<string, string | undefined>): Ser
   return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
 }
 
+// How members sign in. Read apart from the rest, because only the server needs it: a wrong value stops the sign-in and
+// with it every business operation, and leaves the health probe and the commands alone.
+export type AuthConfig = {
+  clientId: string
+  clientSecret: string
+  // The Google Workspace domain whose accounts may sign in, in lower case.
+  allowedDomain: string
+  // The origin that browsers use, without a slash at the end.
+  publicOrigin: string
+  sessionSecret: string
+  // The address that becomes the first Admin, in lower case.
+  bootstrapAdminEmail: string | null
+}
+
+const MIN_SECRET_LENGTH = 32
+const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1"
+const Required = z.string().trim().min(1, "is required")
+const AuthEnvironment = z.object({
+  GOOGLE_CLIENT_ID: Required,
+  GOOGLE_CLIENT_SECRET: Required,
+  GOOGLE_ALLOWED_DOMAIN: Required.toLowerCase().regex(/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, "must be one domain, such as example.com"),
+  PUBLIC_BASE_URL: Required.refine(text => {
+    const url = URL.canParse(text) ? new URL(text) : null
+    if (!url || url.pathname !== "/" || url.search || url.hash || url.username || url.password) return false
+    return url.protocol === "https:" || (url.protocol === "http:" && isLocal(url.hostname))
+  }, "must be an origin such as https://beliefloop.example.com. Only localhost may use http").transform(text => new URL(text).origin),
+  SESSION_SECRET: Required.min(MIN_SECRET_LENGTH, `must have at least ${MIN_SECRET_LENGTH} characters`),
+  BOOTSTRAP_ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email()], "must be one e-mail address")).optional(),
+})
+
+// Every problem names a variable and never its value.
+export function loadAuthConfig(environment: Record<string, string | undefined>): { config: AuthConfig } | { problems: string[] } {
+  const parsed = AuthEnvironment.safeParse(environment)
+  if (!parsed.success) {
+    // The first problem of each variable is enough to correct it.
+    const problems = new Map<string, string>()
+    for (const { path, message } of parsed.error.issues) {
+      const variable = path.join(".")
+      if (!problems.has(variable)) problems.set(variable, `${variable} ${environment[variable]?.trim() ? message : "is required"}`)
+    }
+    return { problems: [...problems.values()] }
+  }
+  const { data } = parsed
+  // Nobody could ever sign in with such an address.
+  if (data.BOOTSTRAP_ADMIN_EMAIL && !data.BOOTSTRAP_ADMIN_EMAIL.endsWith(`@${data.GOOGLE_ALLOWED_DOMAIN}`)) {
+    return { problems: ["BOOTSTRAP_ADMIN_EMAIL must be an address of GOOGLE_ALLOWED_DOMAIN"] }
+  }
+  return {
+    config: {
+      clientId: data.GOOGLE_CLIENT_ID,
+      clientSecret: data.GOOGLE_CLIENT_SECRET,
+      allowedDomain: data.GOOGLE_ALLOWED_DOMAIN,
+      publicOrigin: data.PUBLIC_BASE_URL,
+      sessionSecret: data.SESSION_SECRET,
+      bootstrapAdminEmail: data.BOOTSTRAP_ADMIN_EMAIL || null,
+    },
+  }
+}
+
 // The same server and database name. Credentials and options do not make it another database.
 function sameDatabase(a: string, b: string) {
   const where = (url: string) => {

@@ -16,6 +16,7 @@ import { historian } from "./evidence-support"
 import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -84,7 +85,7 @@ let later: Ticket
 const refs = {} as Record<"rule" | "change" | "mobile" | "answer", BeliefRef>
 
 const open = (modelConfig: string, encoder: Pick<EmbeddingModel, "space" | "embed"> = encoderA()) =>
-  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { log: () => {}, clock, modelConfig, encoder, github: new FakeGitHub([]) })
+  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelConfig, encoder, github: new FakeGitHub([]) })
 
 async function get<T>(from: Application, path: string): Promise<T> {
   const response = await from.api.request(path)

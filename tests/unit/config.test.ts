@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ConfigurationError, loadConfig } from "../../src/shared/config"
+import { ConfigurationError, loadAuthConfig, loadConfig } from "../../src/shared/config"
 
 const DATABASE_URL = "postgres://user:hunter2@db.internal:5432/app"
 const MEMORY_DATABASE_URL = "postgres://user:hunter2@db.internal:5432/app_memory"
@@ -64,5 +64,57 @@ describe("loadConfig", () => {
     expect(diagnosticFor({ PORT: "nope" })).toBe(
       "Invalid configuration: DATABASE_URL is required; MEMORY_DATABASE_URL is required; PORT must be a port number",
     )
+  })
+})
+
+describe("the sign-in settings", () => {
+  const complete = {
+    GOOGLE_CLIENT_ID: "client",
+    GOOGLE_CLIENT_SECRET: "client-secret",
+    GOOGLE_ALLOWED_DOMAIN: "Example.COM",
+    PUBLIC_BASE_URL: "https://beliefloop.example.com/",
+    SESSION_SECRET: "s".repeat(32),
+    BOOTSTRAP_ADMIN_EMAIL: "Admin@Example.com",
+  }
+  const problemsOf = (change: Record<string, string | undefined>) => {
+    const loaded = loadAuthConfig({ ...complete, ...change })
+    return "problems" in loaded ? loaded.problems : []
+  }
+
+  test("are normalized", () => {
+    expect(loadAuthConfig(complete)).toEqual({
+      config: { clientId: "client", clientSecret: "client-secret", allowedDomain: "example.com", publicOrigin: "https://beliefloop.example.com", sessionSecret: "s".repeat(32), bootstrapAdminEmail: "admin@example.com" },
+    })
+    expect(loadAuthConfig({ ...complete, BOOTSTRAP_ADMIN_EMAIL: "" })).toMatchObject({ config: { bootstrapAdminEmail: null } })
+  })
+
+  test("have no default: every missing one is named", () => {
+    expect(problemsOf(Object.fromEntries(Object.keys(complete).map(name => [name, undefined])))).toEqual([
+      "GOOGLE_CLIENT_ID is required",
+      "GOOGLE_CLIENT_SECRET is required",
+      "GOOGLE_ALLOWED_DOMAIN is required",
+      "PUBLIC_BASE_URL is required",
+      "SESSION_SECRET is required",
+    ])
+    expect(problemsOf({ GOOGLE_ALLOWED_DOMAIN: " " })).toEqual(["GOOGLE_ALLOWED_DOMAIN is required"])
+  })
+
+  test.each([
+    [{ GOOGLE_ALLOWED_DOMAIN: "*" }],
+    [{ GOOGLE_ALLOWED_DOMAIN: "example.com,other.com" }],
+    [{ PUBLIC_BASE_URL: "http://beliefloop.example.com" }],
+    [{ PUBLIC_BASE_URL: "https://beliefloop.example.com/app" }],
+    [{ SESSION_SECRET: "short" }],
+    [{ BOOTSTRAP_ADMIN_EMAIL: "admin@other.com" }],
+  ])("refuse %p without repeating the value", change => {
+    const [[name, value]] = Object.entries(change) as [[string, string]]
+    const problems = problemsOf(change)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toStartWith(name)
+    if (value.length > 1) expect(problems[0]).not.toContain(value)
+  })
+
+  test("allow http on this machine only", () => {
+    for (const url of ["http://localhost:5173", "http://127.0.0.1:3000"]) expect(problemsOf({ PUBLIC_BASE_URL: url })).toEqual([])
   })
 })

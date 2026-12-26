@@ -9,6 +9,7 @@ import { ControlledClock } from "../clock"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { conclude, createFinding, emptyEverything, NOTIFIED, ON_THE_BOARD, publishedBy, type SimulatedFinding } from "./interaction-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { SIMULATED_IDENTITY } from "../identity"
 
 setDefaultTimeout(30_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -20,7 +21,7 @@ let other: Application
 const start = (topicActiveAt = DEFAULT_SETTINGS.topicActiveAt) =>
   compose(
     { databaseUrl: empty.url, memoryDatabaseUrl: memoryUrlOf(empty.url), host: "127.0.0.1", port: 0 },
-    { log() {}, clock: new ControlledClock(), settings: { ...DEFAULT_SETTINGS, topicActiveAt }, modelConfig: simulatedModels("http://127.0.0.1:9") },
+    { identity: SIMULATED_IDENTITY, log() {}, clock: new ControlledClock(), settings: { ...DEFAULT_SETTINGS, topicActiveAt }, modelConfig: simulatedModels("http://127.0.0.1:9") },
   )
 beforeAll(async () => {
   empty = await createEmptyDatabase()

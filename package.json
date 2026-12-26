@@ -33,6 +33,7 @@
     "eval:gate3": "bun scripts/eval-gate3.ts",
     "docs:check": "python3 scripts/check_docs.py",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:api --check && bun run docs:check",
+    "accept:foundation": "bun tests/acceptance/run.ts",
     "smoke:compose": "scripts/smoke-compose.sh",
     "simulate:dispatch": "bun scripts/simulate-dispatch.ts",
     "investigate:demo": "bun scripts/investigate-demo.ts",
@@ -51,6 +52,7 @@
     "ai": "7.1.15",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",
+    "openid-client": "6.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
