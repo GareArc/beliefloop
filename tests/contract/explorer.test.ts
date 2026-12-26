@@ -33,7 +33,7 @@ describe("a graph of evidence", () => {
     const graph = graphOf("sharedAncestor")
     const retired = beliefNode(graph, "belief:belief-desktop")
     expect(retired.belief.state).toBe("retired")
-    expect(retired.ref.revision).toBe(1)
+    expect(retired.belief.retiredAt).not.toBeNull()
     expect(graph.edges).toContainEqual(expect.objectContaining({ type: "cites", from: retired.id, to: "source:source-upload-rules-1" }))
   })
 
@@ -51,7 +51,7 @@ describe("a graph of evidence", () => {
 
 describe("closing a graph", () => {
   const { belief } = EXAMPLES.getBelief.response
-  const node = beliefNode(graphOf("getBeliefGraph"), `belief:${belief.id}@${belief.revision}`)
+  const node = beliefNode(graphOf("getBeliefGraph"), `belief:${belief.id}`)
   const twice = { ...belief, basis: { ...belief.basis, source_refs: [{ source_id: "s", locator: "L1" }, { source_id: "s", locator: "L4" }, { source_id: "s", locator: "L1" }] } }
 
   test("links between the same records become one edge that keeps every citation once", () => {

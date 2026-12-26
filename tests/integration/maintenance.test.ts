@@ -1,7 +1,7 @@
 // The whole path of a guidance update over PostgreSQL: Sources, Providers, Lifecycle, M3, Dream, Trace and the CLI are
 // real. The model vendor is a local server that plays back SIMULATED answers and the encoder hashes words.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type BeliefRef, type ModelMessage, MutationStatus, MutationType, ReadStatus } from "../../contracts"
+import { ActorKind, type BeliefRef, type ModelMessage, MutationStatus, MutationType, ReadStatus, refOf } from "../../contracts"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { maintenanceIn } from "../../src/modules/dream"
@@ -63,16 +63,16 @@ async function updateGuidance(app: Application): Promise<{ older: BeliefRef; new
   vendor.reply(stating(OLD))
   await sources.addDocument({ name: "uploads.md", content: OLD })
   expect(await sources.drain()).toMatchObject({ admitted: 1 })
-  const older = (await sources.cognitionOf({ document: "uploads.md", version: 1 }))!.beliefs[0]!.head
+  const older = refOf((await sources.cognitionOf({ document: "uploads.md", version: 1 }))!.beliefs[0]!)
   const mutation = { type: MutationType.Create, draft: draft({ claim: "Imports pass by the upload limit", kind: "inferred", basis: { source_refs: [], premise_refs: [older], reason: "Simulated" } }) }
   const inferred = await core.commit({ operation_id: "infer", ...as(ActorKind.Investigator), causes: [], mutations: [mutation] }, as(ActorKind.Investigator))
   if (inferred.status !== MutationStatus.Committed) throw new Error(inferred.status)
   vendor.reply(stating(NEW))
   await sources.addVersion({ name: "uploads.md", content: NEW })
   expect(await sources.drain()).toMatchObject({ admitted: 1 })
-  const newer = (await sources.cognitionOf({ document: "uploads.md", version: 2 }))!.beliefs[0]!.head
+  const newer = refOf((await sources.cognitionOf({ document: "uploads.md", version: 2 }))!.beliefs[0]!)
   await app.memory.sync.catchUp()
-  return { older, newer, inference: inferred.commit.changes[0]!.after }
+  return { older, newer, inference: inferred.commit.changes[0]!.belief }
 }
 const hitsOf = async ({ memory }: Application, include_retired = false) =>
   (await memory.read.search({ text: "Uploads may be MB at most", include_retired }, { outsideRun: true })).hits.map(({ belief_id }) => belief_id)
@@ -103,7 +103,7 @@ test("a guidance update retires the replaced rule and what rested on it, and the
   const store = createPostgresTraceStore(app.database)
   const [run] = await store.runsOf(made[1]!.taskId)
   expect(maintenanceIn((await store.findRun(run!))!.events)).toMatchObject({ target: newer, guidance: { document: "uploads.md", version: 2 }, outcome: made[1]!.outcome! })
-  const trace = await app.investigations.reader.resolve({ belief: { ...older, revision: 2 } })
+  const trace = await app.investigations.reader.resolve({ belief: older })
   expect(findMissingLinks(trace)).toEqual([])
   expect(trace.unavailable).toEqual([])
 
@@ -115,8 +115,7 @@ test("a guidance update retires the replaced rule and what rested on it, and the
   expect(await hitsOf(restarted)).toEqual([newer.belief_id])
   expect(await hitsOf(restarted, true)).toContain(older.belief_id)
   const old = await restarted.core.get(older)
-  expect(old).toMatchObject({ status: ReadStatus.Ok, value: { belief: { claim: OLD, scope: "All uploads", state: "active" }, head: { revision: 2 } } })
-  expect(await restarted.core.get({ ...older, revision: 2 })).toMatchObject({ value: { belief: { state: "retired", replaced_by: newer, retirement_reason: "The limit was raised" } } })
+  expect(old).toMatchObject({ status: ReadStatus.Ok, value: { claim: OLD, scope: "All uploads", state: "retired", retirement: { reason: "The limit was raised", replaced_by: newer } } })
 })
 
 test("a competing retirement wins, and Dream writes nothing over it", async () => {
@@ -127,7 +126,12 @@ test("a competing retirement wins, and Dream writes nothing over it", async () =
   vendor.reply(nothing, raising("Late", () => app.core.commit({ operation_id: "first", ...DREAM, causes: [], mutations: [mutation] }, DREAM)))
   const made = await app.investigations.maintenance.pass()
   expect(made.map(({ outcome }) => outcome?.result)).toEqual(["unchanged", "skipped"])
-  expect(await app.core.get({ ...older, revision: 2 })).toMatchObject({ value: { belief: { retirement_reason: "Somebody else was faster" }, head: { revision: 2 } } })
+  const read = await app.core.get(older)
+  const retirement = read.status === ReadStatus.Ok ? read.value.retirement : undefined
+  expect(retirement).toMatchObject({ reason: "Somebody else was faster" })
+  expect(retirement).not.toHaveProperty("replaced_by")
+  // Dream asked for one check and wrote no commit of its own.
+  expect((await app.core.read({ after: 0, limit: 100 })).filter(({ commit }) => commit.actor.kind === ActorKind.Dream).map(({ commit }) => commit.operation_id)).toEqual(["first"])
   expect(await maintainedVersions(app)).toEqual([[2, true], [1, true]])
 })
 
@@ -149,7 +153,7 @@ test("two processes that check the same guidance write one change", async () => 
   await maintenance.pass()
   expect(await maintainedVersions(one)).toEqual([[2, true], [1, true]])
   const commits = (await one.core.read({ after: 0, limit: 100 })).filter(({ commit }) => commit.actor.kind === ActorKind.Dream)
-  expect(commits.map(({ commit }) => commit.changes.map(({ before }) => before))).toEqual([[older]])
+  expect(commits.map(({ commit }) => commit.changes)).toEqual([[{ type: MutationType.Retire, belief: older }]])
 })
 
 test("the command makes one pass and says what it did", async () => {

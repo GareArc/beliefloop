@@ -40,7 +40,6 @@ const judge = (seeds: { seed: BeliefRef; read: TraceRef }[]): Judgment => ({
         draft: draft({
           claim: `Simulated inference about ${seed.belief_id}`,
           kind: "inferred",
-          state: "active",
           basis: { source_refs: [], premise_refs: [seed], reason: "Simulated" },
         }),
         reads: [read],

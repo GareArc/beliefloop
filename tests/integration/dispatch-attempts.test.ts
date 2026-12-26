@@ -137,8 +137,8 @@ test("a person who does not complete a waiting task leaves its row as it was", a
   expect(waiting).toMatchObject([{ state: "pending", attempts: 1, claim: null, failure: { code: "timeout" } }])
   expect(Date.parse(claimableAt) - clock.now().getTime()).toBe(settings.retryDelayMs)
 
-  const other = { ...seeds[0]!, revision: seeds[0]!.revision + 1 }
-  await expect(investigate(taskId, [other])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  const other = { belief_id: "B-other" }
+  await expect(investigate(taskId, [other])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput, message: "Runtime assigned other seeds to this task" })
   expect(await tasks()).toEqual(waiting)
   await expect(investigate(taskId, seeds)).rejects.toMatchObject({ code: OperationErrorCode.Refused })
   expect(await tasks()).toEqual(waiting)
@@ -183,7 +183,7 @@ test("a decision that even the closing attempt cannot finish fails visibly, and 
 test("a manual task continues under its ID, and refuses other seeds and tasks of other roles", async () => {
   const { core, investigate, tasks, commits, runsOf } = await start()
   const { changes } = await admitEvidence(core, "evidence", 2)
-  const [first, second] = changes.map(({ after }) => after) as [any, any]
+  const [first, second] = changes.map(({ belief }) => belief) as [any, any]
   replies(3)
   const before = requests()
   await investigate("manual-1", [first])
@@ -224,7 +224,7 @@ test("a task keeps what its calls cost when the profiles change across a restart
   first.clock.advance(1)
   const second = await start({ databaseUrl: first.databaseUrl, clock: first.clock })
   replies(1)
-  await second.investigate("manual-1", [changes[0]!.after!])
+  await second.investigate("manual-1", [changes[0]!.belief])
   expect(budgets(await second.runsOf("manual-1"))).toEqual([
     budget,
     { maxTokens: 80, maxModelCalls: 1, timeoutMs: second.settings.limits.timeoutMs },

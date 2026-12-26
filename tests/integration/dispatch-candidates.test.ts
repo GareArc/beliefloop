@@ -47,8 +47,8 @@ async function findOne(options: Partial<Parameters<typeof arrange>[0]> = {}) {
   replies(1)
   expect(await arranged.runtime.drain()).toMatchObject({ completed: 1, waitingCandidates: 1 })
   const [candidate] = await arranged.candidates()
-  const premise = changes[0]!.after
-  const target = (await arranged.commits()).at(-1)!.commit.changes[0]!.after
+  const premise = changes[0]!.belief
+  const target = (await arranged.commits()).at(-1)!.commit.changes[0]!.belief
   replies(5)
   const before = requests()
   return {
@@ -105,15 +105,15 @@ test.each([["the premise"], ["the target"]])("a retirement of %s in the quiet wi
   const { core, runtime, candidate, premise, target, windowEnds, tickets, reviewCalls, seeds } = await findOne()
   const gone = what === "the premise" ? premise : target
   const { changes } = await admitEvidence(core, "newer")
-  await retire(core, "retire", gone, changes[0]!.after)
+  await retire(core, "retire", gone, changes[0]!.belief)
   await runtime.drain()
   expect(await candidate()).toMatchObject({ state: "outdated", round: 0, reason: expect.stringContaining(beliefKey(gone)) })
   // What replaced it is a Seed of its own, which was investigated at once and gave a candidate of its own.
-  expect((await seeds()).find(({ beliefId }) => beliefId === changes[0]!.after.belief_id)).toMatchObject({ startedAt: expect.any(String) })
+  expect((await seeds()).find(({ beliefId }) => beliefId === changes[0]!.belief.belief_id)).toMatchObject({ startedAt: expect.any(String) })
   const before = reviewCalls()
   windowEnds()
   await runtime.drain()
-  expect(tickets.all().map(({ ticket }) => ticket.basis.premise_refs)).toEqual([[changes[0]!.after]])
+  expect(tickets.all().map(({ ticket }) => ticket.basis.premise_refs)).toEqual([[changes[0]!.belief]])
   expect(reviewCalls() - before).toBe(1)
 })
 
@@ -121,7 +121,7 @@ test("a premise that is already gone when its review begins costs no review, alt
   const { core, database, runtime, candidate, premise, windowEnds, tickets, reviewCalls } = await findOne()
   await retire(core, "retire", premise)
   // As if the cursor had passed the retirement before the candidate was stored.
-  await createDispatchStore(database).advance({ from: 2, to: 3, seeds: [], roles: [], outdated: [] })
+  await createDispatchStore(database).advance({ from: 2, to: 3, seeds: [], roles: [], retired: [] })
   windowEnds()
   await runtime.drain()
   expect(await candidate()).toMatchObject({ state: "outdated", round: 1 })
@@ -171,7 +171,7 @@ describe("an approval that rests on a retired Belief of its own", () => {
     // Inferences do not start here, so they lead to no other candidate.
     for (let index = 0; index <= times; index++) {
       const { changes } = await commitInternally(found.core, ActorKind.Dream, `beside-${index}`, found.premise)
-      extra.push(changes[0]!.after)
+      extra.push(changes[0]!.belief)
     }
     return found
   }

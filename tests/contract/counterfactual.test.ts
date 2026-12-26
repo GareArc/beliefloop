@@ -7,12 +7,12 @@ import {
   type Basis,
   type Belief,
   BeliefKind,
-  type BeliefRef,
   type Judgment,
   type JudgmentOutput,
   type ModelMessage,
   OperationErrorCode,
   ReadStatus,
+  refOf,
   type SeedResult,
   SeedStatus,
   type TraceRecorder,
@@ -21,7 +21,7 @@ import {
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
 import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
-import { RecordingReviewDesk, ScriptedIntake } from "../doubles/interaction"
+import { ScriptedIntake } from "../doubles/interaction"
 import { ScriptedModel } from "../doubles/model"
 import { admit, dispatch, simulatedAssertions } from "./consumers"
 import { as, draft } from "./examples"
@@ -35,7 +35,6 @@ const { known, incoming, worlds } = counterfactual
 
 type Answer = { outputs: JudgmentOutput[]; basis?: Basis }
 type Rule = (seed: Belief, evidence: Belief[]) => Answer
-const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id })
 const visibility = ({ claim }: Belief) => /\b(public|restricted)\b/.exec(claim)?.[1]
 const basisOn = (...beliefs: Belief[]) => ({ source_refs: [], premise_refs: beliefs.map(refOf), reason: "Compared the two defaults" })
 
@@ -93,14 +92,14 @@ async function runWorld(reply: string | null, setup: Setup = {}) {
     const signal = { submissionId: "reply-1", author, turns: [{ speaker: author, text: reply }] }
     const admission = await new ScriptedIntake(core, simulatedAssertions).submit(signal, admitting("reply-1"))
     if (admission.status === AdmissionStatus.Admitted) {
-      const found = await Promise.all(admission.commit.changes.map(({ after }) => core.get(after)))
-      formed = found.flatMap(read => (read.status === ReadStatus.Ok ? [read.value.belief] : []))
+      const found = await Promise.all(admission.commit.changes.map(({ belief }) => core.get(belief)))
+      formed = found.flatMap(read => (read.status === ReadStatus.Ok ? [read.value] : []))
     }
   }
   if (indexMissesReply) reads.holdAt(start.watermark)
 
   const event = (await admit(core, capture(incoming), admitting(`admit-${incoming}`)))!
-  const seed = event.changes[0]!.after
+  const seed = event.changes[0]!.belief
   const context = simulatedExecution({
     taskId: "investigate-1",
     causes: [event.operation_id],
@@ -114,7 +113,7 @@ async function runWorld(reply: string | null, setup: Setup = {}) {
     return { results: [{ seed, status: SeedStatus.Covered, outputs, ...(basis && { basis, reads: [] }) }] }
   }
   const model = new ScriptedModel([{ output: answer }])
-  const ports = { reads, monitor: reads, model, lifecycle: core, trace, desk: new RecordingReviewDesk() }
+  const ports = { reads, monitor: reads, model, lifecycle: core, trace }
   const unit = { seeds: [seed], minWatermark: event.watermark }
   const running = dispatch(ports, unit, rebind ? { ...context, trace: rebinding(context.trace, rebind) } : context)
   if (rebind) await expect(running).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
@@ -122,8 +121,8 @@ async function runWorld(reply: string | null, setup: Setup = {}) {
   const found = await core.get(seed)
   return {
     start,
-    heads: (await core.snapshot()).heads,
-    seeded: found.status === ReadStatus.Ok && found.value.belief,
+    beliefs: (await core.snapshot()).beliefs,
+    seeded: found.status === ReadStatus.Ok && found.value,
     run: { formed, events: trace.eventsOf(context.runId) },
   }
 }
@@ -150,7 +149,7 @@ describe("the counterfactual group, simulated", () => {
     ])
     expect(reports.map(({ reasons }) => reasons)).toEqual(Array(3).fill(["Compared the two defaults"]))
 
-    const created = runs.map(({ heads }) => heads.filter(({ kind }) => kind === BeliefKind.Inferred))
+    const created = runs.map(({ beliefs }) => beliefs.filter(({ kind }) => kind === BeliefKind.Inferred))
     expect(created).toEqual([[], [], []])
   })
 

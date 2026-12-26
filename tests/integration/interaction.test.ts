@@ -6,7 +6,7 @@ import {
   AdmissionStatus,
   type AdmissionResult,
   beliefKey,
-  isCurrent,
+  BeliefState,
   MutationStatus,
   OperationErrorCode,
   PublicationStatus,
@@ -109,17 +109,17 @@ describe("publication", () => {
     expect(valueOf(await interaction.get(ticket.id))).toEqual({ ticket, resolution: null, intake: null })
     expect(await interaction.get("ticket-unknown")).toEqual({ status: ReadStatus.NotFound })
 
-    // By a premise, by what the question is about, and never by another revision or by what only the reviewer read.
+    // By a premise, by what the question is about, and never by another Belief or by what only the reviewer read.
     const { change, limit, inferred, importing } = finding.beliefs
     expect(await interaction.citing([inferred])).toEqual([ticket.id])
     expect(await interaction.citing([change, importing])).toEqual([ticket.id])
     expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
-    for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.citing(refs)).toEqual([])
+    for (const refs of [[], [importing], [{ belief_id: "B-unknown" }]]) expect(await interaction.citing(refs)).toEqual([])
 
     // The open ones for the final review: what shares the most comes first, up to the limit, and a resolution ends it.
     expect(await interaction.findOpen([limit, change], 5)).toEqual([ticket, onTheBoard])
     expect(await interaction.findOpen([limit, change], 1)).toEqual([ticket])
-    for (const refs of [[], [importing], [{ ...limit, revision: 2 }]]) expect(await interaction.findOpen(refs, 5)).toEqual([])
+    for (const refs of [[], [importing], [{ belief_id: "B-unknown" }]]) expect(await interaction.findOpen(refs, 5)).toEqual([])
     await interaction.resolve(ticket.id, { personId: "ana", conclusion: "The higher limit is intended." })
     expect(await interaction.findOpen([limit, change], 5)).toEqual([onTheBoard])
     expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
@@ -225,8 +225,11 @@ describe("a premise that is retired", () => {
     const { limit, change, inferred, importing } = finding.beliefs
     expect(states).toEqual({ [beliefKey(limit)]: false, [beliefKey(change)]: true, [beliefKey(inferred)]: true })
     const rule = cited.find(({ ref }) => beliefKey(ref) === beliefKey(limit))!
-    expect(rule.belief).toMatchObject({ claim: "Attachments from the web editor are limited to 20 MB", state: "active", revision: 1 })
-    expect(rule.current).toMatchObject({ state: "retired", retirement_reason: "The rule was replaced", replaced_by: importing })
+    expect(rule.belief).toMatchObject({
+      claim: "Attachments from the web editor are limited to 20 MB",
+      state: "retired",
+      retirement: { reason: "The rule was replaced", replaced_by: importing },
+    })
   })
 
   test("in a race with publications is never the premise of a new Ticket", async () => {
@@ -235,14 +238,14 @@ describe("a premise that is retired", () => {
       const { limit } = finding.beliefs
       const [approved, later] = [await finding.approve(), await finding.approve(ON_THE_BOARD)]
       // Looks at the rule once more at the very end of the transaction that publishes.
-      let wasCurrent = false
+      let wasActive = false
       const watched: Database = {
         ...other,
         transaction: work =>
           other.transaction(async queries => {
             const result = await work(queries)
             const read = await beliefsIn(queries).get(limit)
-            wasCurrent = read.status === ReadStatus.Ok && isCurrent(read.value)
+            wasActive = read.status === ReadStatus.Ok && read.value.state === BeliefState.Active
             return result
           }),
       }
@@ -250,7 +253,7 @@ describe("a premise that is retired", () => {
       const race = [() => finding.retire(limit), () => interaction.publish(approved)]
       await Promise.all((round % 2 ? race : race.reverse()).map(start => start()))
       const stored = await interaction.findByOperation(`race-${round}`)
-      expect(stored).toHaveLength(wasCurrent ? 1 : 0)
+      expect(stored).toHaveLength(wasActive ? 1 : 0)
       expect(await interaction.publish(later)).toEqual({ status: PublicationStatus.Outdated, outdated: [limit] })
     }
   })
@@ -339,8 +342,8 @@ describe("discussion", () => {
       { text: "nul \u0000" },
       { personId: "two words" },
       { mentions: ["@ ben"] },
-      { references: [{ belief_id: limit.belief_id }] },
-      { references: [{ ...limit, revision: 2 }] },
+      { references: [limit.belief_id] },
+      { references: [{ ...limit, revision: 1 }] },
       { references: [limit, { belief_id: "B-unknown" }] },
     ]
     for (const input of refused) {
@@ -473,13 +476,13 @@ describe("feedback", () => {
     const { commit, sources } = admittedOf(admission)
     expect(commit).toMatchObject({ operation_id: `human-resolution-${ticket.id}`, causes: ["investigate-1"], actor: { kind: ActorKind.Provider } })
     expect(commit.changes).toHaveLength(2)
-    for (const { after } of commit.changes) {
-      const { belief } = valueOf(await core.get(after))
+    for (const change of commit.changes) {
+      const belief = valueOf(await core.get(change.belief))
       expect(belief.kind).toBe("asserted")
       expect(belief.basis.source_refs).toEqual([{ ...sources[0]!, locator: "L15" }])
     }
     const { bytes } = valueOf(await core.readSource({ ...sources[0]!, locator: "L14-L15" }))
-    expect(new TextDecoder().decode(bytes)).toBe(`Turn 5 of 5, by human/ben, the Final Resolution of the Review:\n> ${CONCLUSIONS.scoped.text}`)
+    expect(new TextDecoder().decode(bytes)).toBe(`Turn 5 of 5, by human/ben, the Final Resolution of the Ticket:\n> ${CONCLUSIONS.scoped.text}`)
 
     expect(valueOf(await interaction.get(ticket.id))).toMatchObject({ ticket, intake: { ticketId: ticket.id, admission } })
     expect(valueOf(await interaction.inspect(ticket.id)).processing).toEqual({ attempts: 1, lastFailure: null, nextAttemptAt: null, settledAt: expect.any(String) })
@@ -508,8 +511,8 @@ describe("feedback", () => {
     await interaction.processResolutions()
     const { commit } = admittedOf(valueOf(await interaction.get(ticket.id)).intake?.admission)
     expect(commit.changes).toHaveLength(2)
-    const { belief_revisions } = await contentsOf(migrated.database)
-    expect(JSON.stringify(belief_revisions)).not.toContain("All limits will be dropped")
+    const { beliefs } = await contentsOf(migrated.database)
+    expect(JSON.stringify(beliefs)).not.toContain("All limits will be dropped")
     expect(stepsLeft()).toBe(0)
   })
 

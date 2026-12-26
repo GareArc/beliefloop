@@ -32,7 +32,7 @@ describe("the HTTP contract", () => {
   const get = (path: string, headers = {}) => new Request(`http://local${path}`, { headers })
 
   test("refuses what breaks the contract before a handler sees it", async () => {
-    for (const path of ["/api/findings?limit=0", "/api/findings?typo=1", "/api/findings?limit=1&limit=2", "/api/beliefs/B-1"]) {
+    for (const path of ["/api/findings?limit=0", "/api/findings?typo=1", "/api/findings?limit=1&limit=2", "/api/beliefs/B%201"]) {
       expect(await failure(get(path))).toMatchObject({ status: 400, code: "invalid_input", retryable: false })
     }
     expect(await failure(get("/api/session", { [SIMULATED_MEMBER_HEADER]: "nobody" }))).toMatchObject({ status: 400 })

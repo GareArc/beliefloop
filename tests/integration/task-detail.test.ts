@@ -87,9 +87,9 @@ const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString()
 async function admit({ app }: Started, name = "rule"): Promise<BeliefRef> {
   const basis = { source_refs: [{ source_id: `S-${name}`, locator: "L1" }], premise_refs: [], reason: "The line says so" }
   const { changes } = await historian(app).commit(ActorKind.Provider, `admit-${name}`, [{ type: "create", draft: draft({ basis }) }], [prepared(`S-${name}`, "Exports are CSV\n")])
-  return changes[0]!.after
+  return changes[0]!.belief
 }
-const row = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({ taskId, seeds: [], minWatermark: 1, causes: [], state: "pending", attempts: 1, claimableAt: at(0), ...fields })
+const row = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({ taskId, role: ActorKind.Investigator, seeds: [], minWatermark: 1, causes: [], state: "pending", attempts: 1, claimableAt: at(0), ...fields })
 const recoveryIn = ({ recovery }: RuntimeTaskDetail) => recovery.map(({ code }) => code)
 
 test("a task that a pause interrupts keeps its state over a restart and a corrected key, costs nothing meanwhile and is done once after the release", async () => {

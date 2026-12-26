@@ -16,10 +16,12 @@ import {
   findUnfinishedCalls,
   toJson,
 } from "../../src/modules/trace"
+import { productionOf } from "../../src/modules/trace/links"
 import {
   createHistory,
   createWorld,
   describeInstrumentation,
+  describeJudgmentSearch,
   describeTraceReader,
   describeTraceRecorder,
   maintainTwice,
@@ -54,11 +56,12 @@ describeTraceRecorder("in memory", inMemory)
 describeInstrumentation("double", simulated)
 describeInstrumentation("module", inMemory)
 describeTraceReader("in memory", inMemory)
+describeJudgmentSearch("in memory", async () => createMemoryTraceStore())
 
 async function history() {
   const harness = await inMemory()
   const world = await createHistory(harness)
-  return { harness, ...world, reader: harness.reader(world.facts, world.reviews) }
+  return { harness, ...world, reader: harness.reader(world.facts, world.tickets) }
 }
 
 test("explains a Belief from its resolution alone", async () => {
@@ -80,7 +83,7 @@ test("explains a Belief from its resolution alone", async () => {
       projection: "simulated-term-overlap",
       checkpoint: 3,
       status: "ready",
-      coverage: "Every head as of commit 3",
+      coverage: "Every Belief as of commit 3",
       limitations: ["Simulated: matches exact words only"],
     },
   ])
@@ -94,7 +97,7 @@ test("an explanation shows gaps instead of filling them", async () => {
     const [opened, cut] = [await reads.get(third), await reads.readSource({ source_id: "S-1" }, { maxBytes: 3 })]
     return decide(context, judging(third, inferring([third], [opened.trace, cut.trace])))
   })
-  const ref = committed.commit!.changes[0]!.after
+  const ref = committed.commit!.changes[0]!.belief
   expect(explain(ref, await reader.resolve({ belief: ref }))!.unknowns).toEqual({
     searched: [],
     cut: [{ source_id: "S-1" }],
@@ -109,7 +112,7 @@ test("an explanation shows gaps instead of filling them", async () => {
 })
 
 test("names the part of an operation that is expected and missing, and not one that created nothing", async () => {
-  const { reader, facts, reviews, review, inferences, asked, third, run, decide, admit } = await history()
+  const { reader, facts, tickets, ticket, inferences, asked, third, run, decide, admit } = await history()
   const missingIn = async (target: Parameters<typeof reader.resolve>[0]) => findMissingLinks(await reader.resolve(target))
   expect(await missingIn({ runId: asked.trace.runId })).toEqual([])
 
@@ -121,20 +124,35 @@ test("names the part of an operation that is expected and missing, and not one t
   const orphan = await admit({ taskId: "admit-late", causes: ["gone"] }, "S-late")
   expect(await missingIn({ belief: orphan })).toEqual([])
 
-  reviews.lost.add(review.id)
-  expect(await missingIn({ runId: asked.trace.runId })).toEqual([{ operationId: "investigate-1", missing: "reviews" }])
+  tickets.lost.add(ticket.id)
+  expect(await missingIn({ runId: asked.trace.runId })).toEqual([{ operationId: "investigate-1", missing: "tickets" }])
   facts.lost.add("investigate-1")
   expect(await missingIn({ belief: inferences[0] })).toEqual([{ belief: inferences[0], missing: "commit" }])
   expect(await missingIn({ runId: asked.trace.runId })).toEqual([
     { operationId: "investigate-1", missing: "commit" },
-    { operationId: "investigate-1", missing: "reviews" },
+    { operationId: "investigate-1", missing: "tickets" },
   ])
+})
+
+test("a retired Belief whose retirement no commit shows is reported, although its creation is there", async () => {
+  const { reader, facts, run, commit, first } = await history()
+  await run({ taskId: "maintain-1", ...DREAM }, async ({ context, reads }) => {
+    const mutation = { type: "retire" as const, target: first, reason: "Superseded" }
+    const changes = [{ mutation, reads: [(await reads.get(first)).trace] }]
+    await context.trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: "maintain-1", changes } })
+    return commit(context, { mutations: [mutation] })
+  })
+  expect(findMissingLinks(await reader.resolve({ belief: first }))).toEqual([])
+  facts.lost.add("maintain-1")
+  const resolved = await reader.resolve({ belief: first })
+  expect(resolved.commits.map(({ operation_id }) => operation_id)).toEqual(["admit-S-1"])
+  expect(findMissingLinks(resolved)).toEqual([{ belief: first, missing: "commit" }])
 })
 
 test("a commit without a recorded decision that fits it is reported, and nothing is guessed", async () => {
   const harness = await inMemory()
   const world = await createWorld(harness)
-  const reader = harness.reader(world.facts, world.reviews)
+  const reader = harness.reader(world.facts, world.tickets)
   const { run, commit, premises, inferring, judging } = world
   const [first, second, third] = premises as [BeliefRef, BeliefRef, BeliefRef]
   const retiring = (target: BeliefRef) => ({ type: "retire" as const, target, reason: "Superseded" })
@@ -142,15 +160,15 @@ test("a commit without a recorded decision that fits it is reported, and nothing
   const unrecorded = await run({ taskId: "maintain-1", causes: ["admit-S-2"], ...DREAM }, ({ context }) =>
     commit(context, { mutations: [retiring(first)] }),
   )
-  const lost = createTraceReader({ store: createMemoryTraceStore(), facts: world.facts, reviews: world.reviews })
-  const resolved = await lost.resolve({ belief: unrecorded.changes[0]!.after })
+  const lost = createTraceReader({ store: createMemoryTraceStore(), facts: world.facts, tickets: world.tickets })
+  const resolved = await lost.resolve({ belief: unrecorded.changes[0]!.belief })
   expect(resolved.events).toEqual([])
   expect(resolved.commits.map(({ operation_id }) => operation_id)).toContain("admit-S-2")
   expect(findMissingLinks(resolved)).toContainEqual({ operationId: "maintain-1", missing: "decision" })
   expect(findMissingLinks(resolved).filter(({ missing }) => missing === "run")).toEqual([
+    { operationId: "admit-S-1", missing: "run" },
     { operationId: "maintain-1", missing: "run" },
     { operationId: "admit-S-2", missing: "run" },
-    { operationId: "admit-S-1", missing: "run" },
   ])
 
   const other = await run({ taskId: "maintain-2", ...DREAM }, async ({ context, reads }) => {
@@ -166,7 +184,7 @@ test("a commit without a recorded decision that fits it is reported, and nothing
     return commit(context, { mutations: createsOf(record).slice(0, 1) })
   })
   for (const { operation_id, changes } of [other, fewer]) {
-    const found = await reader.resolve({ belief: changes[0]!.after })
+    const found = await reader.resolve({ belief: changes[0]!.belief })
     expect(findMissingLinks(found)).toEqual([{ operationId: operation_id, missing: "decision" }])
   }
 })
@@ -174,11 +192,16 @@ test("a commit without a recorded decision that fits it is reported, and nothing
 test.each([1, 2] as const)("of two attempts that recorded other changes, the written one explains the result: attempt %i", async written => {
   const world = await history()
   const { changed, cut } = await maintainTwice(world, written, attempt => `Attempt ${attempt}`)
-  expect(changed).toHaveLength(2)
-  for (const belief of changed) {
-    const { unknowns } = explain(belief, await world.reader.resolve({ belief }))!
-    expect(unknowns).toMatchObject({ cut, missing: [] })
-  }
+  const [created, retired] = changed as [BeliefRef, BeliefRef]
+  expect(explain(created, await world.reader.resolve({ belief: created }))!.unknowns).toMatchObject({ cut, missing: [] })
+  // The explanation of a retired Belief is about its creation, which cut nothing. Its retirement is found too.
+  const resolved = await world.reader.resolve({ belief: retired })
+  const explained = explain(retired, resolved)!
+  expect(explained.belief.retirement).toMatchObject({ reason: `Attempt ${written}`, replaced_by: created })
+  expect(explained.unknowns).toMatchObject({ cut: [], missing: [] })
+  const commit = resolved.commits.find(({ operation_id }) => operation_id === "maintain-1")!
+  const { reads } = productionOf(commit, 1, explained.belief, resolved.events)!
+  expect(reads.map(({ runId }) => runId)).toEqual([`simulated-run-maintain-1-${written}`])
 })
 
 test("two attempts that recorded the same changes leave open which one was written", async () => {
@@ -216,7 +239,7 @@ test("follows every read that a record names, even into a run that the store nev
   const changes = [{ mutation: { type: "retire", target: first, reason: "Superseded" }, reads: [gone(3)] }]
   await store.append({ runId: "run-2", taskId: "op-2" }, event("maintenance.recorded", { operationId: "op-2", changes }))
 
-  const reader = createTraceReader({ store, facts: world.facts, reviews: world.reviews })
+  const reader = createTraceReader({ store, facts: world.facts, tickets: world.tickets })
   expect((await reader.resolve({ runId: "run-1" })).unavailable).toEqual([gone(0), gone(1), gone(2)])
   expect((await reader.resolve({ runId: "run-2" })).unavailable).toEqual([gone(3)])
 
@@ -226,11 +249,11 @@ test("follows every read that a record names, even into a run that the store nev
     investigator,
   )
   if (written.status !== MutationStatus.Committed) throw new Error(written.status)
-  expect((await reader.resolve({ belief: written.commit.changes[0]!.after })).unavailable).toEqual([gone(1)])
+  expect((await reader.resolve({ belief: written.commit.changes[0]!.belief })).unavailable).toEqual([gone(1)])
 })
 
 test("an operation that starts while it is looked up is not missing", async () => {
-  const { harness, facts, reviews, run } = await history()
+  const { harness, facts, tickets, run } = await history()
   await run({ taskId: "idle", causes: ["starting"], ...INVESTIGATOR }, async () => {})
   const findCommit: typeof facts.log.findCommit = async operationId => {
     const found = await facts.log.findCommit(operationId)
@@ -238,7 +261,7 @@ test("an operation that starts while it is looked up is not missing", async () =
     return found
   }
   const racing = { beliefs: facts.beliefs, sources: facts.sources, log: { ...facts.log, findCommit } }
-  const { unavailable } = await harness.reader(racing, reviews).resolve({ runId: "simulated-run-idle-1" })
+  const { unavailable } = await harness.reader(racing, tickets).resolve({ runId: "simulated-run-idle-1" })
   expect(unavailable).toEqual([])
 })
 
@@ -269,7 +292,7 @@ test("an event of a later version is returned as it is", async () => {
   const world = await createWorld(await inMemory())
   const later = { timestamp: "2026-01-01T00:00:00.000Z", name: "call.paused", links: [], data: { anything: [1] } }
   await store.append({ runId: "run-1", taskId: "task-1" }, later)
-  const resolved = await createTraceReader({ store, facts: world.facts, reviews: world.reviews }).resolve({ runId: "run-1" })
+  const resolved = await createTraceReader({ store, facts: world.facts, tickets: world.tickets }).resolve({ runId: "run-1" })
   expect(resolved).toMatchObject({ events: [later], unavailable: [] })
   expect(TraceResolution.parse(resolved)).toEqual(resolved)
 })

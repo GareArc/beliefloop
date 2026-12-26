@@ -3,12 +3,12 @@ import {
   AdmissionStatus,
   type BeliefDraft,
   type BeliefRef,
+  BeliefState,
   type Commit,
   createsOf,
   type Disposition,
   type ExecutionContext,
   type HumanSignal,
-  isCurrent,
   type Judgment,
   type Mutation,
   MutationStatus,
@@ -69,7 +69,7 @@ export async function createFindings() {
     committed(await core.commit({ operation_id, ...as(kind), causes, sources, mutations }, as(kind)))
   // One Provider admission. A retry under the same ID returns the original commit.
   const admit = async (operationId: string, source: PreparedSource, drafts: BeliefDraft[]) =>
-    (await commit(ActorKind.Provider, operationId, drafts.map(draft => ({ type: "create", draft })), [source])).changes.map(({ after }) => after)
+    (await commit(ActorKind.Provider, operationId, drafts.map(draft => ({ type: "create", draft })), [source])).changes.map(({ belief }) => belief)
 
   const [limit, retention] = (await admit("admit-handbook-v1", prepared("S-handbook-v1", HANDBOOK, { origin: { location: "handbook.md", version: "v1" } }), [
     stated("S-handbook-v1", 1, { subject: "API clients", aspect: "Request limit", claim: "Clients may send 100 requests per minute", kind: "asserted" }),
@@ -161,12 +161,12 @@ export async function createFindings() {
       return { id: "T-1", ...content, tags: ["tag-request-limits"], publishedAt: TIME }
     },
 
-    // The adopted premises that are no longer the Active head of their Belief.
+    // The adopted premises that are retired.
     async outdatedPremises({ basis }: Pick<Ticket, "basis">): Promise<BeliefRef[]> {
       const reads = await Promise.all(basis.premise_refs.map(ref => core.get(ref)))
       return basis.premise_refs.filter((_, index) => {
         const read = reads[index]!
-        return read.status !== ReadStatus.Ok || !isCurrent(read.value)
+        return read.status !== ReadStatus.Ok || read.value.state === BeliefState.Retired
       })
     },
 
@@ -187,7 +187,7 @@ export async function createFindings() {
       ])) as [BeliefRef]
       const reason = "The new version states another limit for the same clients"
       const { changes } = await commit(ActorKind.Dream, "maintain-1", [{ type: "retire", target: limit, reason, replacement: { ref: raised } }], undefined, ["admit-handbook-v2"])
-      return { raised, retired: changes[0]!.after }
+      return { raised, retired: changes[0]!.belief }
     },
   }
 }

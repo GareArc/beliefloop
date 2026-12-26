@@ -71,10 +71,11 @@ const DEFAULTS = EXAMPLES.getRuntimeSettings.response.values
 async function admit({ app }: Started, name = "rule"): Promise<BeliefRef> {
   const basis = { source_refs: [{ source_id: `S-${name}`, locator: "L1" }], premise_refs: [], reason: "The line says so" }
   const { changes } = await historian(app).commit(ActorKind.Provider, `admit-${name}`, [{ type: "create", draft: draft({ basis }) }], [prepared(`S-${name}`, "Exports are CSV\n")])
-  return changes[0]!.after
+  return changes[0]!.belief
 }
 const task = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({
   taskId,
+  role: ActorKind.Investigator,
   seeds: [],
   minWatermark: 1,
   causes: [],

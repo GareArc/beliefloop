@@ -183,7 +183,7 @@ test("each kind of work stops between two calls, waits over a restart and is don
   await interrupt(started, "dream", ({ investigations: { maintenance } }) => maintenance.pass(), guidance)
 
   // Nothing of it was written twice.
-  const admitted = (await app.core.read({ after: 0, limit: 100 })).flatMap(({ revisions }) => revisions.map(({ claim }) => claim))
+  const admitted = (await app.core.read({ after: 0, limit: 100 })).flatMap(({ beliefs }) => beliefs.map(({ claim }) => claim))
   expect(new Set(admitted).size).toBe(admitted.length)
   expect(await rows(app, "select operation_id from commits group by operation_id having count(*) > 1")).toEqual([])
   expect((await interaction.list()).total).toBe(1)

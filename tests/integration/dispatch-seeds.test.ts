@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, beliefKey, type BeliefRef, type Investigator, OperationError, OperationErrorCode, ReadStatus, SeedStatus } from "../../contracts"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
-import { SeedOrigin } from "../../src/runtime/batches"
+import { readFeed, SeedOrigin } from "../../src/runtime/batches"
 import { admitEvidence, commitInternally, retire } from "../simulated-services"
 import { accepted, fakeVendor } from "../unit/models/support"
 import { arrange, type Arranged, whileTimePasses } from "./dispatch-support"
@@ -100,10 +100,10 @@ test("an inference leads to the next one, hop after hop, until the allowance end
   const depthOf = async (ref: BeliefRef): Promise<number> => {
     const read = await first.core.get(ref)
     if (read.status !== ReadStatus.Ok) throw new Error(read.status)
-    const [premise] = read.value.belief.basis.premise_refs
+    const [premise] = read.value.basis.premise_refs
     return premise ? 1 + (await depthOf(premise)) : 0
   }
-  const deepest = async () => depthOf((await first.commits()).at(-1)!.commit.changes[0]!.after)
+  const deepest = async () => depthOf((await first.commits()).at(-1)!.commit.changes[0]!.belief)
   // Each hop is a Belief of its own that cites only the one before it, and nothing counts or limits the depth.
   expect(await deepest()).toBe(6)
 
@@ -138,7 +138,7 @@ test("inferences cannot use up what is left for new evidence, and evidence goes 
   const { core, runtime } = arranged
   const { changes } = await admitEvidence(core, "old")
   await runtime.drain()
-  for (let index = 0; index < 4; index++) await commitInternally(core, ActorKind.Dream, `own-${index}`, changes[0]!.after)
+  for (let index = 0; index < 4; index++) await commitInternally(core, ActorKind.Dream, `own-${index}`, changes[0]!.belief)
   await runtime.drain()
   await admitEvidence(core, "new", 3)
   await runtime.drain()
@@ -177,7 +177,7 @@ test("a page of the feed can hold more Seeds than one statement can store", asyn
   const { database, seeds } = await start()
   const recordedAt = "2026-01-01T00:00:00.000Z"
   const created = Array.from({ length: 5_000 }, (_, position) => ({
-    ref: { belief_id: `B-${position}`, revision: 1 },
+    ref: { belief_id: `B-${position}` },
     origin: SeedOrigin.Evidence,
     cause: "large",
     watermark: 1,
@@ -185,18 +185,36 @@ test("a page of the feed can hold more Seeds than one statement can store", asyn
     recordedAt,
   }))
   const roles = [ActorKind.Investigator, ActorKind.Skeptic] as const
-  expect(await createDispatchStore(database).advance({ from: 0, to: 1, seeds: created, roles: [...roles], outdated: [] })).toBe(true)
+  expect(await createDispatchStore(database).advance({ from: 0, to: 1, seeds: created, roles: [...roles], retired: [] })).toBe(true)
   expect(await seeds()).toHaveLength(10_000)
+})
+
+test("a page of the feed that is read again changes nothing", async () => {
+  const arranged = await start({ around: silent, settings: { allowance: allow(1) } })
+  const { core, runtime, database } = arranged
+  const { changes } = await admitEvidence(core, "many", 3)
+  await runtime.drain()
+  const before = [await arranged.seeds(), await arranged.tasks()]
+  expect(before.map(({ length }) => length)).toEqual([3, 1])
+
+  // Another process still holds the page, with its new Beliefs and a retirement of one that waits.
+  const page = await core.read({ after: 0, limit: 100 })
+  const store = createDispatchStore(database)
+  const roles = [ActorKind.Investigator]
+  expect(await store.advance({ from: 0, to: 1, ...readFeed(page), roles })).toBe(false)
+  expect(await store.advance({ from: 0, to: 1, seeds: [], retired: [changes[1]!.belief], roles })).toBe(false)
+  expect([await arranged.seeds(), await arranged.tasks()]).toEqual(before)
+  expect(await arranged.cursor()).toBe(1)
 })
 
 test("a Belief that is retired while it waits is not investigated any more", async () => {
   const arranged = await start({ around: silent, settings: { allowance: allow(1) } })
   const { changes } = await admitEvidence(arranged.core, "many", 3)
   await arranged.runtime.drain()
-  await retire(arranged.core, "retire", changes[1]!.after)
+  await retire(arranged.core, "retire", changes[1]!.belief)
   arranged.clock.advance(HOUR)
   expect(await arranged.runtime.drain()).toMatchObject({ waitingSeeds: 0 })
-  expect(await seedsIn(arranged)).toEqual([0, 2].map(index => beliefKey(changes[index]!.after)))
+  expect(await seedsIn(arranged)).toEqual([0, 2].map(index => beliefKey(changes[index]!.belief)))
 })
 
 describe("periodic exploration", () => {
@@ -213,8 +231,8 @@ describe("periodic exploration", () => {
     const arranged = await start({ around: silent, settings })
     const { core, runtime } = arranged
     const { changes } = await admitEvidence(core, "evidence", 4)
-    await retire(core, "retire", changes[3]!.after)
-    const active = changes.slice(0, 3).map(({ after }) => beliefKey(after))
+    await retire(core, "retire", changes[3]!.belief)
+    const active = changes.slice(0, 3).map(({ belief }) => beliefKey(belief))
     await runtime.drain()
     const feed = (await arranged.commits()).length
 
@@ -224,7 +242,7 @@ describe("periodic exploration", () => {
     await explore(arranged, 1)
     const explored = (await arranged.seeds()).filter(({ origin }) => origin === SeedOrigin.Exploration)
     // Two, and then the one that is left of the three that the period allows. Together they are all that is Active.
-    expect(explored.map(({ beliefId, revision }) => `${beliefId}@${revision}`).sort()).toEqual(active.sort())
+    expect(explored.map(({ beliefId }) => beliefId).sort()).toEqual(active.sort())
     expect((await arranged.tasks()).filter(({ taskId }) => taskId.startsWith("explore-"))).toMatchObject([
       { state: "completed", causes: [], seeds: { length: 2 } },
       { state: "completed", causes: [], seeds: { length: 1 } },

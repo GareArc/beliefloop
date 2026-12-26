@@ -1,6 +1,7 @@
 import {
   beliefKey,
   type BeliefRef,
+  BeliefState,
   type Approved,
   type Candidate,
   type CandidateReview,
@@ -12,7 +13,6 @@ import {
   evidenceOf,
   type ExecutionContext,
   type Id,
-  isCurrent,
   type OpenTicketReader,
   type PublicationResult,
   PublicationStatus,
@@ -88,7 +88,7 @@ export class RecordingTickets implements TicketPublisher, TicketReader, OpenTick
     const reads = await Promise.all(distinct.map(ref => this.beliefs!.get(ref)))
     return distinct.filter((_, index) => {
       const read = reads[index]!
-      return read.status !== ReadStatus.Ok || !isCurrent(read.value)
+      return read.status !== ReadStatus.Ok || read.value.state === BeliefState.Retired
     })
   }
 }

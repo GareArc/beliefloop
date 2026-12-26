@@ -45,7 +45,7 @@ const serve = (databaseUrl: string, environment: Record<string, string | undefin
   return spawnApp({ DATABASE_URL: databaseUrl, BACKGROUND_WORK: "full", [SIMULATED_KEY]: "sk-simulated", SIMULATION: JSON.stringify(simulation), ...environment }, ["tests/integration/dispatch-process.ts", "serve"])
 }
 
-const TABLES = ["intake_deliveries", "intake_pull_requests", "intake_repositories", "tickets", "ticket_resolutions", "commits", "belief_revisions", "sources", "seeds", "dispatches", "candidates", "trace_runs", "trace_events"]
+const TABLES = ["intake_deliveries", "intake_pull_requests", "intake_repositories", "tickets", "ticket_resolutions", "commits", "beliefs", "sources", "seeds", "dispatches", "candidates", "trace_runs", "trace_events"]
 const contentsOf = async ({ db }: Database) =>
   Object.fromEntries(await Promise.all(TABLES.map(async table => [table, (await db.execute(sql.raw(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`))).map(({ row }) => row)] as const)))
 

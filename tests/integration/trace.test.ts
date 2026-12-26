@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "../../contracts"
+import { ActorKind, type BeliefRef, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -9,6 +9,7 @@ import { breakDownUsage, createTraceReader, explain } from "../../src/modules/tr
 import {
   createHistory,
   describeInstrumentation,
+  describeJudgmentSearch,
   describeTraceReader,
   describeTraceRecorder,
   createWorld,
@@ -20,14 +21,14 @@ import {
 import { as, draft, prepared } from "../contract/examples"
 import { simulatedFacts } from "../doubles/canonical-facts"
 import { contentHash, SimulatedCore } from "../doubles/cognitive-core"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets } from "../doubles/tickets"
 import { traceHarness } from "../trace-harness"
 import { emptyBeliefSpace } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase } from "./support"
 
-// Lifecycle, the trace and the canonical records are real and stored in PostgreSQL. Reviews, replies and the index are
-// simulated.
+// Lifecycle, the trace and the canonical records are real and stored in PostgreSQL. Tickets, their reviews and the
+// index are simulated.
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
 
 beforeAll(async () => {
@@ -62,6 +63,10 @@ async function emptied(): Promise<ReaderHarness> {
 describeTraceRecorder("PostgreSQL", emptied)
 describeInstrumentation("module with PostgreSQL", emptied)
 describeTraceReader("PostgreSQL", emptied)
+describeJudgmentSearch("PostgreSQL", async () => {
+  await emptied()
+  return createPostgresTraceStore(migrated.database)
+})
 
 describe("trace storage", () => {
   test("holds real JSON and not a string that contains it", async () => {
@@ -136,14 +141,17 @@ describe("trace storage", () => {
     const { url, database, drop } = await createMigratedDatabase()
     try {
       const before = harnessOf(database)
-      const { facts, reviews, conclusion, first, run, commit } = await createHistory(before)
-      const expected = await before.reader(facts, reviews).resolve({ belief: conclusion })
-      expect(expected).toMatchObject({ unavailable: [], reviews: [{ replies: [{ submissionId: "submission-1" }] }] })
+      const { facts, tickets, ticket, conclusion, first, run, commit } = await createHistory(before)
+      await run({ taskId: "maintain-1", ...as(ActorKind.Dream) }, ({ context }) =>
+        commit(context, { mutations: [{ type: "retire", target: first, reason: "Superseded" }] }),
+      )
+      const expected = await before.reader(facts, tickets).resolve({ belief: conclusion })
+      expect(expected).toMatchObject({ unavailable: [], tickets: [{ ticket: { id: ticket.id }, resolution: { conclusion: "It is intended" } }] })
       // "quiet" made no commit, and nothing recorded "gone".
       await run({ taskId: "quiet", ...INVESTIGATOR }, async () => {})
       const causes = ["quiet", "gone", "investigate-1"]
       await run({ taskId: "idle", causes, ...INVESTIGATOR }, ({ context }) => recordPlannedRun(modelCalls(context.trace)))
-      const idle = await before.reader(facts, reviews).resolve({ runId: "simulated-run-idle-1" })
+      const idle = await before.reader(facts, tickets).resolve({ runId: "simulated-run-idle-1" })
       expect(idle.unavailable).toEqual([{ operationId: "gone" }])
       const breakdown = breakDownUsage(idle.events)
       expect(breakdown.map(({ operation, purpose, calls }) => [operation, purpose, calls])).toEqual([
@@ -154,18 +162,15 @@ describe("trace storage", () => {
         ["model.generate", null, 1],
         ["model.generate", "judgment", 1],
       ])
-      await run({ taskId: "maintain-1", ...as(ActorKind.Dream) }, ({ context }) =>
-        commit(context, { mutations: [{ type: "retire", target: first, reason: "Superseded" }] }),
-      )
       await database.close()
 
       const reopened = openDatabase(url)
       try {
         const stores = createCanonicalStores(reopened)
-        expect(await stores.beliefs.get(first)).toMatchObject({ value: { belief: { state: "active" }, head: { revision: 2 } } })
+        expect(await stores.beliefs.get(first)).toMatchObject({ value: { id: first.belief_id, state: "retired", retirement: { reason: "Superseded" } } })
         const store = createPostgresTraceStore(reopened)
-        // The stores of M1 serve as the canonical facts without an adapter. Only the Reviews outlive the restart in memory.
-        const reader = createTraceReader({ store, facts: stores, reviews })
+        // The stores of M1 serve as the canonical facts without an adapter. Only the Tickets outlive the restart in memory.
+        const reader = createTraceReader({ store, facts: stores, tickets })
         expect(await reader.resolve({ belief: conclusion })).toEqual(expected)
         const resumed = await reader.resolve({ runId: "simulated-run-idle-1" })
         expect(resumed).toEqual(idle)
@@ -182,11 +187,13 @@ describe("trace storage", () => {
     const harness = await emptied()
     const history = await createHistory(harness)
     const { changed, cut } = await maintainTwice(history, written, attempt => `Attempt ${attempt}`)
-    const reader = harness.reader(history.facts, history.reviews)
-    for (const belief of changed) {
-      const { unknowns } = explain(belief, await reader.resolve({ belief }))!
-      expect(unknowns).toMatchObject({ cut, missing: [] })
-    }
+    const reader = harness.reader(history.facts, history.tickets)
+    const [created, retired] = changed as [BeliefRef, BeliefRef]
+    expect(explain(created, await reader.resolve({ belief: created }))!.unknowns).toMatchObject({ cut, missing: [] })
+    expect(explain(retired, await reader.resolve({ belief: retired }))).toMatchObject({
+      belief: { retirement: { reason: `Attempt ${written}`, replaced_by: created } },
+      unknowns: { cut: [], missing: [] },
+    })
   })
 })
 
@@ -240,7 +247,7 @@ describe("trace storage that loses its connection", () => {
       await recorder.record({ name: TraceEventName.RunStarted, data: { invocation } })
       // With simulated facts, only the trace looks the cause up in the database.
       const facts = part === "commit" ? remote.canonical!.facts : simulatedFacts(new SimulatedCore())
-      const reader = remote.reader(facts, new RecordingReviewDesk())
+      const reader = remote.reader(facts, new RecordingTickets())
       proxy.break(Cut.Request, /some-cause/)
       await expect(reader.resolve({ runId: "run-1" })).rejects.toMatchObject(unavailable)
       proxy.repair()
@@ -252,7 +259,7 @@ describe("trace storage that loses its connection", () => {
     await through(async (remote, proxy) => {
       await remote.recorder("run-1", { taskId: "task-1", ...INVESTIGATOR }).record(started("a"))
       proxy.break(Cut.Request, /run-1|task-1/)
-      const reader = remote.reader(simulatedFacts(new SimulatedCore()), new RecordingReviewDesk())
+      const reader = remote.reader(simulatedFacts(new SimulatedCore()), new RecordingTickets())
       await expect(reader.resolve({ runId: "run-1" })).rejects.toMatchObject(unavailable)
       await expect(reader.usage("run-1")).rejects.toMatchObject(unavailable)
       await expect(reader.findJudgment("task-1")).rejects.toMatchObject(unavailable)

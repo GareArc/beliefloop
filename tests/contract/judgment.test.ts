@@ -6,7 +6,9 @@ import {
   beliefKey,
   BeliefKind,
   type BeliefRef,
+  BeliefState,
   createsOf,
+  type Disposition,
   evidenceOf,
   type ExecutionContext,
   findJudgmentProblem,
@@ -24,6 +26,7 @@ import {
   type SeedResult,
   SeedStatus,
   type SourceRef,
+  ticketContent,
   topicsOf,
   TraceEventName,
   type TraceRef,
@@ -31,11 +34,10 @@ import {
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
 import { SimulatedTrace, simulatedExecution, traceReads } from "../doubles/execution"
-import { RecordingReviewDesk } from "../doubles/interaction"
 import { ScriptedModel } from "../doubles/model"
 import { as, batch, draft, prepared } from "./examples"
 
-const belief = (id: number, revision = 1): BeliefRef => ({ belief_id: `B-${id}`, revision })
+const belief = (id: number): BeliefRef => ({ belief_id: `B-${id}` })
 const basisOn = (...premise_refs: BeliefRef[]) => ({ source_refs: [], premise_refs, reason: "They differ" })
 const infer = (premises: BeliefRef[], claim = "They differ", overrides = {}): JudgmentOutput => ({
   type: "inferred",
@@ -63,29 +65,23 @@ const MIXED = Judgment.parse({
   ],
 })
 
-test("inferences become creates in result and output order, and each question finds its own target", async () => {
+test("inferences become creates in result and output order, and each question finds its own target", () => {
   expect(createsOf(MIXED).map(create => "draft" in create && create.draft.claim)).toEqual(["first", "second", "third"])
   expect(outputsOf(MIXED, "inferred").map(({ position }) => Object.values(position))).toEqual([[0, 1], [2, 0], [2, 1]])
 
-  const after = [belief(11), belief(12), belief(13)]
+  const created = [belief(11), belief(12), belief(13)]
   const commit = {
     operation_id: "op-1",
     watermark: 5,
     ...as(ActorKind.Investigator),
     causes: [],
-    changes: after.map(ref => ({ before: null, after: ref })),
+    changes: created.map(belief => ({ type: MutationType.Create, belief })),
   }
-  const publication = { judgment: { runId: "run-1", sequence: 9 }, record: { operationId: "op-1", ...MIXED }, commit }
-  const desk = new RecordingReviewDesk()
-  const reviews = await desk.publish(publication)
-  expect(reviews.map(({ output, target }) => [...Object.values(output), target])).toEqual([
-    [0, 0, after[0]!],
-    [2, 2, after[2]!],
+  expect(outputsOf(MIXED, "review").map(({ position }) => [...Object.values(position), reviewTarget(MIXED, position, commit)])).toEqual([
+    [0, 0, created[0]!],
+    [2, 2, created[2]!],
     [2, 3, belief(9)],
   ])
-  // A retry gets the Reviews that exist, whatever it sends under the same operation.
-  expect(await desk.publish({ ...publication, judgment: { runId: "run-2", sequence: 3 } })).toEqual(reviews)
-  expect(await desk.get(reviews[1]!.id)).toMatchObject({ value: reviews[1]! })
   expect(() => reviewTarget(MIXED, { resultIndex: 0, outputIndex: 0 }, null)).toThrow("not committed")
 })
 
@@ -108,13 +104,13 @@ test("each output resolves to its own evidence", () => {
 test("names the seeds that a model left out or made up", () => {
   const requested = [belief(1), belief(2), belief(3)]
   expect(findSeedGaps(requested, [belief(3), belief(1), belief(2)])).toEqual({ missing: [], unexpected: [] })
-  expect(findSeedGaps(requested, [belief(1), belief(1), belief(2, 2), belief(4)])).toEqual({
+  expect(findSeedGaps(requested, [belief(1), belief(1), belief(4)])).toEqual({
     missing: [belief(2), belief(3)],
-    unexpected: [belief(2, 2), belief(4)],
+    unexpected: [belief(4)],
   })
 })
 
-const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind, isCurrent: true })
+const opened = (ref: BeliefRef, kind: BeliefKind = BeliefKind.Observed) => ({ ref, kind, state: BeliefState.Active })
 const shown = (locator?: string, complete = true) => ({ ref: { source_id: "S-1", locator }, complete })
 const NOTHING: ReturnedReferences = { candidates: [], beliefs: [], sources: [] }
 const READS: ReturnedReferences[] = [
@@ -136,10 +132,10 @@ test.each<[string, unknown[], string | null]>([
   ["answers the seeds in another order", [covered(belief(2)), covered(belief(1))], null],
   ["leaves a seed out", [covered(belief(1))], "missing seeds: B-2"],
   ["adds a seed", [covered(belief(1)), covered(belief(2)), covered(belief(3))], "unexpected seeds: B-3"],
-  ["answers another revision", [covered(belief(1)), covered(belief(2, 2))], "missing seeds: B-2"],
+  ["answers another Belief instead", [covered(belief(1)), covered(belief(3))], "missing seeds: B-2"],
   ["cites what its read returned", [covered(belief(1), reading(infer([belief(2)]), 0)), covered(belief(2))], null],
   ["cites a Belief it knows only as a search hit", [covered(belief(1), reading(infer([belief(5)]), 0)), covered(belief(2))], "B-5"],
-  ["cites another revision than it read", [covered(belief(1), reading(infer([belief(2, 2)]), 0)), covered(belief(2))], "B-2"],
+  ["cites a Belief that its read did not return", [covered(belief(1), reading(infer([belief(9)]), 0)), covered(belief(2))], "B-9"],
   ["cites evidence without naming the read", [covered(belief(1), infer([belief(2)])), covered(belief(2))], "B-2"],
   ["names a read of another run", [covered(belief(1), reading(infer([belief(2)]), 7)), covered(belief(2))], "did not make"],
   ["cites a Source it read", [covered(belief(1), reading(onSource, 1)), covered(belief(2))], null],
@@ -157,7 +153,7 @@ test.each<[string, unknown[], string | null]>([
   ],
   ["finds nothing and says on what it rests", [decided(belief(1), [belief(1), belief(2)], 0), covered(belief(2))], null],
   ["finds nothing on a search hit", [decided(belief(1), [belief(1), belief(5)], 0), covered(belief(2))], "B-5"],
-  ["finds nothing on another revision than it read", [decided(belief(1), [belief(2, 2)], 0), covered(belief(2))], "B-2"],
+  ["finds nothing on a Belief that its read did not return", [decided(belief(1), [belief(9)], 0), covered(belief(2))], "B-9"],
   ["finds nothing without naming the read", [decided(belief(1), [belief(1)]), covered(belief(2))], "B-1"],
   ["finds nothing on a read of something else", [decided(belief(1), [belief(1)], 1), covered(belief(2))], "B-1"],
   ["finds nothing on a read of another run", [decided(belief(1), [belief(1)], 7), covered(belief(2))], "did not make"],
@@ -180,7 +176,7 @@ async function admitting(...drafts: BeliefDraft[]) {
     const context = simulatedExecution({ taskId, ...as(actor), trace })
     return { context, reads: traceReads(new SimulatedRead(core), context) }
   }
-  const [seed, ...others] = admitted.commit.changes.map(({ after }) => after)
+  const [seed, ...others] = admitted.commit.changes.map(({ belief }) => belief)
   const judge = ({ trace: recorder }: ExecutionContext, outputs: JudgmentOutput[], ...by: { trace: TraceRef }[]) => {
     const reads = by.map(({ trace }) => trace)
     const results = [covered(seed!, ...outputs.map(output => ({ ...output, reads })))]
@@ -280,7 +276,7 @@ const INFERENCE = belief(3)
 const KINDS = new Map<string, BeliefKind>([
   [beliefKey(belief(1)), BeliefKind.Observed],
   [beliefKey(belief(2)), BeliefKind.Asserted],
-  [beliefKey(belief(1, 2)), BeliefKind.Observed],
+  [beliefKey(belief(1)), BeliefKind.Observed],
   [beliefKey(INFERENCE), BeliefKind.Inferred],
 ])
 const TENSION = infer(PREMISES)
@@ -292,7 +288,7 @@ test.each<[string, JudgmentOutput[], string | null]>([
   ["creates without asking", [TENSION, ask({ ref: INFERENCE }, PREMISES)], "must ask a question"],
   ["notifies a person", [TENSION, ask({ outputIndex: 0 }, undefined, "notify")], "only on the board"],
   ["cites one premise", [infer(PREMISES.slice(0, 1)), ask({ outputIndex: 0 })], "two distinct"],
-  ["cites two revisions of one Belief", [infer([belief(1), belief(1, 2)]), ask({ outputIndex: 0 })], "two distinct"],
+  ["cites one premise twice", [infer([belief(1), belief(1)]), ask({ outputIndex: 0 })], "two distinct"],
   ["cites an inference as a premise", [infer([belief(1), INFERENCE]), ask({ outputIndex: 0 })], "two distinct"],
   ["cites a premise it never read", [infer([belief(1), belief(9)]), ask({ outputIndex: 0 })], "two distinct"],
   ["creates on one premise and asks on two", [infer([belief(1)]), ask({ outputIndex: 0 }, PREMISES)], "two distinct"],
@@ -315,8 +311,10 @@ test("a Skeptic's question about a tension it found is recorded, committed and p
   const { taskId: operation_id, actor, causes } = context
   const written = await core.commit({ operation_id, actor, causes, mutations: createsOf(record) }, context)
   if (written.status !== MutationStatus.Committed) throw new Error(written.status)
-  const reviews = await new RecordingReviewDesk().publish({ judgment, record, commit: written.commit })
-  expect(reviews).toMatchObject([{ target: written.commit.changes[0]!.after, delivery: "board", state: "open" }])
+  const candidate = { operationId: record.operationId, output: { resultIndex: 0, outputIndex: 1 } }
+  const disposition: Disposition = { decision: "approve", candidate, basis: basisOn(seed), reads: [] }
+  const ticket = ticketContent({ record, proposer: actor, commit: written.commit, approval: { trace: judgment, disposition } })
+  expect(ticket).toMatchObject({ proposer: { kind: ActorKind.Skeptic }, target: written.commit.changes[0]!.belief, delivery: "board" })
 })
 
 test("a Skeptic's invalid judgment is never recorded, and the same judgment of an Investigator is", async () => {
@@ -327,7 +325,7 @@ test("a Skeptic's invalid judgment is never recorded, and the same judgment of a
   const creating = { operation_id: "op-2", causes: [], mutations: createsOf({ results: [covered(seed, infer(both))] }) }
   const created = await core.commit({ ...creating, ...investigator }, investigator)
   if (created.status !== MutationStatus.Committed) throw new Error(created.status)
-  const inference = created.commit.changes[0]!.after
+  const inference = created.commit.changes[0]!.belief
   const invalid: [string, JudgmentOutput[]][] = [
     ["must ask a question", [infer(both)]],
     ["only on the board", [infer(both), ask({ outputIndex: 0 }, undefined, "notify")]],

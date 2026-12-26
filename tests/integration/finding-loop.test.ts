@@ -4,7 +4,7 @@
 // structure, order and recovery. They say nothing about judgment.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type Belief, type BeliefRef, ReadStatus, TraceEventName } from "../../contracts"
+import { ReadStatus, refOf, TraceEventName } from "../../contracts"
 import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
@@ -78,7 +78,7 @@ const drained = async (app: Application) => {
   return result
 }
 const stored = ({ database: { db } }: Application) => db.select().from(candidates)
-const claimsOf = async (app: Application) => (await app.core.read({ after: 0, limit: 100 })).flatMap(({ revisions }) => revisions.map(({ claim }) => claim))
+const claimsOf = async (app: Application) => (await app.core.read({ after: 0, limit: 100 })).flatMap(({ beliefs }) => beliefs.map(({ claim }) => claim))
 
 async function addRepository(app: Application) {
   await app.sources.addRepository(REPOSITORY)
@@ -109,7 +109,6 @@ async function publishOne(options: Parameters<typeof start>[0] = {}) {
   expect(findings).toHaveLength(1)
   return { ...found, ticket: findings[0]!.ticket }
 }
-const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id })
 
 test("scenario 1: a finding goes from its sources to people and back, and its answer is used and traceable", async () => {
   const found = await findOne()
@@ -264,7 +263,7 @@ test("scenario 2: a fix that arrives in the quiet window suppresses the question
   const [candidate, ...others] = await stored(app)
   expect(others).toEqual([])
   expect(candidate).toMatchObject({ state: "suppressed", round: 1, ticketId: null, reason: expect.stringContaining("back to the rule") })
-  for (const ref of candidate!.dependencies) expect(await app.core.get(ref)).toMatchObject({ status: ReadStatus.Ok, value: { belief: { state: "active" } } })
+  for (const ref of candidate!.dependencies) expect(await app.core.get(ref)).toMatchObject({ status: ReadStatus.Ok, value: { state: "active" } })
   expect((await app.interaction.list()).total).toBe(0)
 })
 
