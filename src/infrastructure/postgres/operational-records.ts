@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
 import { AdmissionStatus, BeliefState, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
-import type { InvestigationTask } from "../../application/runtime-tasks"
+import type { InvestigationTask } from "../../application/runtime"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
 import { DeliveryState } from "../../modules/sources"
 import { type InvestigatingRole, periodOf, type SeedAllowance, SeedOrigin, seedsLeft } from "../../runtime/batches"

@@ -1,7 +1,7 @@
-import { ApiError, ApiErrorCode, type Handlers, type RUNTIME_OPERATIONS, type RuntimeSettings, RuntimeSettingsValues, SettingsArea } from "../../contracts/http"
-import type { CurrentSettings, Settings, SettingsService } from "../modules/settings"
-import type { BackgroundWork } from "../shared/config"
-import { metaOf } from "./settings"
+import { ApiError, ApiErrorCode, type Handlers, type RUNTIME_OPERATIONS, type RuntimeSettings, RuntimeSettingsValues, SettingsArea } from "../../../contracts/http"
+import type { CurrentSettings, Settings, SettingsService } from "../../modules/settings"
+import type { BackgroundWork } from "../../shared/config"
+import { metaOf } from "../settings"
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS

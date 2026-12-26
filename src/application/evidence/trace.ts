@@ -10,13 +10,13 @@ import {
   SeedStatus,
   type SourceRef,
   TraceEventName,
-} from "../../contracts"
-import { ApiError, ApiErrorCode, displayId, DisplayKind, type EvidenceNode, type ReuseView, type TicketTrace } from "../../contracts/http"
-import type { BeliefCatalog } from "../modules/cognitive-core"
-import type { Interaction } from "../modules/interaction"
-import { admittedBy, dataOf, reusesIn, runRecord, type TraceCatalog, type TraceStore } from "../modules/trace"
-import { type BeliefViews, refOf } from "./evidence-beliefs"
-import { usageOf } from "./evidence-judgments"
+} from "../../../contracts"
+import { ApiError, ApiErrorCode, displayId, DisplayKind, type EvidenceNode, type ReuseView, type TicketTrace } from "../../../contracts/http"
+import type { BeliefCatalog } from "../../modules/cognitive-core"
+import type { Interaction } from "../../modules/interaction"
+import { admittedBy, dataOf, reusesIn, runRecord, type TraceCatalog, type TraceStore } from "../../modules/trace"
+import { type BeliefViews, refOf } from "./beliefs"
+import { usageOf } from "./judgments"
 
 export type TicketTracePorts = {
   traces: Pick<TraceCatalog, "eventsOf"> & Pick<TraceStore, "runsOf" | "findJudgment" | "findJudgmentsNaming">

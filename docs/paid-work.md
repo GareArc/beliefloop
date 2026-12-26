@@ -1,6 +1,6 @@
 # What costs money, and how to limit it
 
-A running server with a model key calls a paid model on its own. This page lists every place, its default limits and the switches for development. An Admin changes most of the limits with `updateRuntimeSettings`. The defaults stand in [composition.ts](../src/composition.ts). Embeddings and clusters are computed locally and cost nothing.
+A running server with a model key calls a paid model on its own. This page lists every place, its default limits and the switches for development. An Admin changes most of the limits with `updateRuntimeSettings`. The defaults stand in [options.ts](../src/composition/options.ts). Embeddings and clusters are computed locally and cost nothing.
 
 ## Switches
 

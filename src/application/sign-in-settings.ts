@@ -1,7 +1,7 @@
 import { ApiError, ApiErrorCode, type Handlers, type SIGN_IN_OPERATIONS, type SignInSettings as SignInView } from "../../contracts/http"
-import { type OpenChange, readSignIn, REPLACEMENT_LIFETIME_MS, type SignInChanges, type SignInSettings } from "../modules/sign-in"
+import { type IdentityProvider, type OpenChange, readSignIn, REPLACEMENT_LIFETIME_MS, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
-import { type IdentityProvider, testConnection } from "./identity-provider"
+import { testConnection } from "./connection-test"
 import { metaOf, secretOf } from "./settings"
 import { keyRequired, secretFor } from "./sign-in-setup"
 

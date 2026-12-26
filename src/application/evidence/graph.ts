@@ -1,4 +1,4 @@
-import { type BeliefRef, ReadStatus, type SourceRef } from "../../contracts"
+import { type BeliefRef, ReadStatus, type SourceRef } from "../../../contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -12,14 +12,14 @@ import {
   type Handlers,
   linksOf,
   toGraph,
-} from "../../contracts/http"
-import type { BeliefCatalog } from "../modules/cognitive-core"
-import type { Interaction } from "../modules/interaction"
-import { admittedBy } from "../modules/trace"
-import type { BeliefViews } from "./evidence-beliefs"
-import type { JudgmentViews } from "./evidence-judgments"
-import { type createTicketTrace, evidenceFrom } from "./evidence-trace"
-import type { FindingViews } from "./findings"
+} from "../../../contracts/http"
+import type { BeliefCatalog } from "../../modules/cognitive-core"
+import type { Interaction } from "../../modules/interaction"
+import { admittedBy } from "../../modules/trace"
+import type { BeliefViews } from "./beliefs"
+import type { JudgmentViews } from "./judgments"
+import { type createTicketTrace, evidenceFrom } from "./trace"
+import type { FindingViews } from "../findings"
 
 export type TicketGraphPorts = {
   catalog: Pick<BeliefCatalog, "exactly">

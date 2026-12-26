@@ -6,6 +6,7 @@ import type { SecretVault, Settings, SettingsService, SettingsStore } from "../s
 import { ChangePurpose, type ChangeStore, type SetupTokens, type StoredChange } from "./ports"
 
 export * from "./ports"
+export * from "./provider"
 
 // Which Google client and domain people sign in with, and how another one takes their place. What is in use stands in the
 // settings. What is prepared stands apart from them, sealed and for a limited time, until somebody signed in with it.

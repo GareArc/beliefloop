@@ -1,10 +1,10 @@
 import { OperationError, OperationErrorCode } from "../../contracts"
 import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type ExchangeResult, SETUP_COOKIE, type SetupProgress, SetupPurpose } from "../../contracts/http"
 import { domainOf } from "../modules/members"
-import { type Candidate, type GoogleClient, type OpenChange, readSignIn, type SignInChanges, type SignInSettings } from "../modules/sign-in"
+import { type Candidate, type GoogleClient, type IdentityProvider, type OpenChange, readSignIn, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
-import { type IdentityProvider, testConnection } from "./identity-provider"
+import { testConnection } from "./connection-test"
 import type { IdentityService } from "./identity"
 import { KEY_REQUIRED } from "./sign-in-start"
 

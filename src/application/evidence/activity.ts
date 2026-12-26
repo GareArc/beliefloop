@@ -7,15 +7,15 @@ import {
   type Id,
   type TicketRecord,
   type Timestamp,
-} from "../../contracts"
-import { type ActivityEvent, ActivityType, type EVIDENCE_OPERATIONS, type Handlers } from "../../contracts/http"
-import type { BeliefCatalog } from "../modules/cognitive-core"
-import { MaintenanceResult, MaintenanceTrigger, maintenanceIn, type RecordedMaintenanceRun } from "../modules/dream"
-import { FindingOrder, type FindingQuery, type Interaction } from "../modules/interaction"
-import { runRecord, type TraceCatalog } from "../modules/trace"
-import { refOf } from "./evidence-beliefs"
-import { alignedIn, inferencesIn, type JudgmentViews, type PublicJudgment, unresolvedIn } from "./evidence-judgments"
-import { processingStateOf } from "./findings"
+} from "../../../contracts"
+import { type ActivityEvent, ActivityType, type EVIDENCE_OPERATIONS, type Handlers } from "../../../contracts/http"
+import type { BeliefCatalog } from "../../modules/cognitive-core"
+import { MaintenanceResult, MaintenanceTrigger, maintenanceIn, type RecordedMaintenanceRun } from "../../modules/dream"
+import { FindingOrder, type FindingQuery, type Interaction } from "../../modules/interaction"
+import { runRecord, type TraceCatalog } from "../../modules/trace"
+import { refOf } from "./beliefs"
+import { alignedIn, inferencesIn, type JudgmentViews, type PublicJudgment, unresolvedIn } from "./judgments"
+import { processingStateOf } from "../findings"
 
 // The recorded events of one type. An event is stable: asking again gives the same ID and time. A source that cannot
 // answer rejects, so that the activity says so and never leaves its events out silently.

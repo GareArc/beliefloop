@@ -3,11 +3,10 @@ import { OperationError, OperationErrorCode } from "../../contracts"
 import { Access, ApiError, ApiErrorCode, AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, isAllowed, SESSION_COOKIE, SETUP_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
 import { type Members, register, registerAdmin } from "../modules/members"
 import type { Sessions } from "../modules/sessions"
-import { type Activate, type Candidate, ChangePurpose, type GoogleClient, type OpenChange, type ProvenClaims, readSignIn, refusalOf, type SignInChanges, type SignInSettings } from "../modules/sign-in"
+import { type Activate, AttemptSecrets, type Candidate, ChangePurpose, type GoogleClient, type IdentityProvider, IdentityProviderError, type OpenChange, type ProvenClaims, ProviderProblem, readSignIn, refusalOf, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { type IdentityService, unauthenticated } from "./identity"
-import { AttemptSecrets, type IdentityProvider, IdentityProviderError, ProviderProblem } from "./identity-provider"
 import { createSetup, SETUP_PATH } from "./sign-in-setup"
 
 // What a sign-in began with: a version of the settings, or a change that is not in use yet. Its answer counts only if that

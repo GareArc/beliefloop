@@ -1,7 +1,7 @@
-import type { Id } from "../../contracts"
-import { type EVIDENCE_OPERATIONS, type EXPLORER_OPERATIONS, type Handlers, type LiveHandlers, SearchKind, type TopicSummary } from "../../contracts/http"
-import type { Interaction } from "../modules/interaction"
-import type { TraceStore } from "../modules/trace"
+import type { Id } from "../../../contracts"
+import { type EVIDENCE_OPERATIONS, type EXPLORER_OPERATIONS, type Handlers, type LiveHandlers, SearchKind, type TopicSummary } from "../../../contracts/http"
+import type { Interaction } from "../../modules/interaction"
+import type { TraceStore } from "../../modules/trace"
 import {
   type ActivitySource,
   createActivityHandler,
@@ -10,11 +10,15 @@ import {
   maintenanceActivity,
   publicationActivity,
 } from "./activity"
-import { createBeliefViews, createKnowledgeHandlers, type KnowledgePorts } from "./evidence-beliefs"
-import { createJudgmentViews, type JudgmentPorts } from "./evidence-judgments"
-import { createTicketGraph } from "./evidence-graph"
-import { createTicketTrace } from "./evidence-trace"
-import type { FindingViews } from "./findings"
+import { createBeliefViews, createKnowledgeHandlers, type KnowledgePorts } from "./beliefs"
+import { createJudgmentViews, type JudgmentPorts } from "./judgments"
+import { createTicketGraph } from "./graph"
+import { createTicketTrace } from "./trace"
+import type { FindingViews } from "../findings"
+
+// What the other services take from here. Nobody imports the other files of this folder.
+export { type BeliefViews, createBeliefViews, refOf } from "./beliefs"
+export { createJudgmentViews, type JudgmentViews } from "./judgments"
 
 type Found<T> = { items: T[]; total: number }
 // Active Topics whose name or description holds every word.

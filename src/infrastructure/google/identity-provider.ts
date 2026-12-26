@@ -1,7 +1,6 @@
 import * as oidc from "openid-client"
 import { z } from "zod"
-import { type IdentityProvider, IdentityProviderError, ProviderProblem } from "../../application/identity-provider"
-import type { GoogleClient } from "../../modules/sign-in"
+import { type GoogleClient, type IdentityProvider, IdentityProviderError, ProviderProblem } from "../../modules/sign-in"
 import { isExactText } from "../../../contracts"
 
 const GOOGLE_ISSUER = "https://accounts.google.com"

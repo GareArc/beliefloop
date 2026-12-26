@@ -5,23 +5,33 @@ import { dirname, join, normalize } from "node:path"
 const ROOT = new URL("../..", import.meta.url).pathname
 const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g
 const MODULE_ENTRY = /^src\/modules\/[\w-]+(\/index)?$/
+// A file of the folder itself, or the entry of a capability that has a folder of its own.
+const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/
 
-type Zone = { files: RegExp; paths: (RegExp | "own module")[]; packages: RegExp }
+// `types` can only be imported as types: the shape that an adapter has to answer in, and no code.
+type Zone = { files: RegExp; paths: (RegExp | "own folder")[]; types?: RegExp; packages: RegExp }
 
-// The first zone that matches a file applies. Files outside every zone are unrestricted: the composition
-// root, infrastructure adapters and tests.
+// The first zone that matches a file applies. Files outside every zone are unrestricted: the command line and tests.
 const ZONES: Zone[] = [
   { files: /^contracts\//, paths: [/^contracts\//], packages: /^zod$/ },
   {
     files: /^src\/modules\//,
-    paths: [/^contracts$/, /^src\/shared\//, MODULE_ENTRY, "own module"],
+    paths: [/^contracts$/, /^src\/shared\//, MODULE_ENTRY, "own folder"],
     packages: /^zod$/,
   },
   { files: /^src\/shared\//, paths: [/^contracts$/, /^src\/shared\//], packages: /^zod$/ },
   // The delivery layer knows HTTP and no module. The services behind it know the ports of modules and no HTTP library.
   { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono(\/[\w/]+)?)$/ },
-  { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|application)\//, MODULE_ENTRY], packages: /^zod$/ },
+  { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/shared\//, SERVICE_ENTRY, MODULE_ENTRY, "own folder"], packages: /^zod$/ },
   { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, MODULE_ENTRY], packages: /^zod$/ },
+  // An adapter answers the ports that modules, Runtime and services declare. It decides nothing that they decide.
+  { files: /^src\/infrastructure\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|infrastructure|runtime)\//, MODULE_ENTRY], types: SERVICE_ENTRY, packages: /./ },
+  // The only place that knows everything, and it knows it by its entries.
+  {
+    files: /^src\/composition(\.ts|\/)/,
+    paths: [/^contracts(\/http)?$/, /^openapi\/openapi\.json$/, /^src\/(shared|infrastructure|runtime|http|composition)\//, SERVICE_ENTRY, MODULE_ENTRY],
+    packages: /^(node:url|hono)$/,
+  },
   { files: /^tests\/(doubles|conformance)\//, paths: [/^contracts$/, /^tests\//], packages: /^(bun:test|node:crypto)$/ },
   { files: /^evals\//, paths: [/^contracts$/], packages: /^(zod|node:(crypto|fs\/promises))$/ },
   {
@@ -34,15 +44,25 @@ const ZONES: Zone[] = [
 
 function violations(file: string, text: string): string[] {
   const zone = ZONES.find(candidate => candidate.files.test(file))
-  const ownModule = file.split("/").slice(0, 3).join("/") + "/"
-  const specifiers = [...text.matchAll(IMPORT)].map(match => match[1]!)
-  return specifiers.filter(specifier => {
+  // A file that stands directly in src/application has no folder of its own.
+  const [root, area, ...rest] = file.split("/")
+  const ownFolder = rest.length > 1 ? `${root}/${area}/${rest[0]}/` : null
+  return [...text.matchAll(IMPORT)].flatMap(({ index, 1: specifier = "" }) => {
     const target = specifier.startsWith(".") ? normalize(join(dirname(file), specifier)) : null
-    if (target === "evals/expectations") return !file.endsWith(".test.ts")
-    if (!zone) return false
-    if (!target) return !zone.packages.test(specifier)
-    return !zone.paths.some(path => (path === "own module" ? target.startsWith(ownModule) : path.test(target)))
+    if (target === "evals/expectations") return file.endsWith(".test.ts") ? [] : [specifier]
+    if (!zone) return []
+    if (!target) return zone.packages.test(specifier) ? [] : [specifier]
+    if (zone.paths.some(path => (path === "own folder" ? ownFolder !== null && target.startsWith(ownFolder) : path.test(target)))) return []
+    return zone.types?.test(target) && isOnlyTypes(text.slice(0, index)) ? [] : [specifier]
   })
+}
+
+// Whether the import statement that ends here names types alone.
+function isOnlyTypes(before: string): boolean {
+  const statement = before.slice(Math.max(before.lastIndexOf("\nimport "), before.lastIndexOf("\nexport "), 0)).trim()
+  if (/^(import|export) type\b/.test(statement)) return true
+  const names = /^(?:import|export) \{([^}]*)\}$/.exec(statement)?.[1]?.split(",").map(name => name.trim()).filter(Boolean)
+  return names !== undefined && names.length > 0 && names.every(name => name.startsWith("type "))
 }
 
 test.each([
@@ -60,6 +80,16 @@ test.each([
   ["src/http/api.ts", `import { createMemory } from "../modules/memory"`],
   ["src/application/evidence.ts", `import { Hono } from "hono"`],
   ["src/modules/memory/index.ts", `import { Session } from "../../../contracts/http"`],
+  ["src/application/runtime/index.ts", `import { createBeliefViews } from "../evidence/beliefs"`],
+  ["src/application/setup.ts", `import { createBeliefViews } from "./evidence/beliefs"`],
+  ["src/application/evidence/index.ts", `import { sql } from "drizzle-orm"`],
+  ["src/modules/memory/index.ts", `import { createSetupService } from "../../application/setup"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import { createSetupService } from "../../application/setup"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import { type SetupStore, createSetupService } from "../../application/setup"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import type { BeliefViews } from "../../application/evidence/beliefs"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import type { Foundation } from "../../composition/platform"`],
+  ["src/composition/knowledge.ts", `import { createTicketGraph } from "../application/evidence/graph"`],
+  ["src/runtime/runner.ts", `import { createSetupService } from "../application/setup"`],
   ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
 ])("flags %s: %s", (file, statement) => {
   expect(violations(file, statement)).toHaveLength(1)
@@ -70,6 +100,12 @@ test.each([
   ["src/modules/memory/search.ts", `import { rank } from "./ranking/fuse"`],
   ["src/modules/memory/search.ts", `import { createBeliefs } from "../belief"`],
   ["src/infrastructure/postgres/beliefs.ts", `import { sql } from "drizzle-orm"`],
+  ["src/application/evidence/graph.ts", `import { refOf } from "./beliefs"`],
+  ["src/application/evidence/graph.ts", `import type { FindingViews } from "../findings"`],
+  ["src/application/setup.ts", `import { createBeliefViews } from "./evidence"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import type { SetupStore } from "../../application/setup"`],
+  ["src/infrastructure/postgres/setup-store.ts", `import { type SetupStore } from "../../application/setup"`],
+  ["src/composition/knowledge.ts", `import { createEvidenceHandlers } from "../application/evidence"`],
   ["web/src/router.tsx", `import { Belief } from "@contracts"`],
   ["web/src/router.tsx", `import { cn } from "@/lib/utils"`],
 ])("allows %s: %s", (file, statement) => {
@@ -86,4 +122,39 @@ test("the repository respects its import boundaries", async () => {
     }
   }
   expect(found).toEqual([])
+})
+
+// Follows what runs. An import of types alone leaves nothing behind, so it cannot close a cycle.
+function cyclesIn(graph: ReadonlyMap<string, string[]>): string[][] {
+  const found: string[][] = []
+  const done = new Set<string>()
+  const visit = (file: string, path: string[]): void => {
+    if (path.includes(file)) return void found.push([...path.slice(path.indexOf(file)), file])
+    if (done.has(file)) return
+    for (const next of graph.get(file) ?? []) visit(next, [...path, file])
+    done.add(file)
+  }
+  for (const file of graph.keys()) visit(file, [])
+  return found
+}
+
+function runtimeImports(file: string, text: string, files: ReadonlySet<string>): string[] {
+  return [...text.matchAll(IMPORT)].flatMap(({ index, 1: specifier = "" }) => {
+    if (!specifier.startsWith(".") || isOnlyTypes(text.slice(0, index))) return []
+    const target = normalize(join(dirname(file), specifier))
+    return [`${target}.ts`, `${target}/index.ts`].filter(path => files.has(path))
+  })
+}
+
+test("finds a cycle, and not one of types alone", () => {
+  const files = { "src/a.ts": `import { b } from "./b"`, "src/b.ts": `import { a } from "./a"`, "src/c.ts": `import type { a } from "./d"`, "src/d.ts": `import { c } from "./c"` }
+  const known = new Set(Object.keys(files))
+  expect(cyclesIn(new Map(Object.entries(files).map(([file, text]) => [file, runtimeImports(file, text, known)])))).toEqual([["src/a.ts", "src/b.ts", "src/a.ts"]])
+})
+
+test("no part of the server imports itself in a circle", async () => {
+  const files = new Set(new Glob("{src,contracts}/**/*.ts").scanSync(ROOT))
+  const graph = new Map<string, string[]>()
+  for (const file of files) graph.set(file, runtimeImports(file, await Bun.file(join(ROOT, file)).text(), files))
+  expect(cyclesIn(graph)).toEqual([])
 })

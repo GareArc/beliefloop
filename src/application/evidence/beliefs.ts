@@ -1,4 +1,4 @@
-import { type Belief, type BeliefRef, beliefKey, BeliefState, type CanonicalReader, type Id, parseLocator, ReadStatus, type SourceRef } from "../../contracts"
+import { type Belief, type BeliefRef, beliefKey, BeliefState, type CanonicalReader, type Id, parseLocator, ReadStatus, type SourceRef } from "../../../contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -13,12 +13,12 @@ import {
   type Handlers,
   type Origin,
   type SourceFragment,
-} from "../../contracts/http"
-import type { BeliefCatalog, CommitLog } from "../modules/cognitive-core"
-import type { Interaction } from "../modules/interaction"
-import type { CaptureSubject, Sources } from "../modules/sources"
-import { admittedBy } from "../modules/trace"
-import type { FindingViews } from "./findings"
+} from "../../../contracts/http"
+import type { BeliefCatalog, CommitLog } from "../../modules/cognitive-core"
+import type { Interaction } from "../../modules/interaction"
+import type { CaptureSubject, Sources } from "../../modules/sources"
+import { admittedBy } from "../../modules/trace"
+import type { FindingViews } from "../findings"
 
 // How every service shows Beliefs and captures.
 export type BeliefViews = {

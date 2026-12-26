@@ -441,7 +441,7 @@ The Harness names no optional tool, parameter schema, call order, channel weight
 4. **Check coverage.** Runtime validates the candidate Judgment before durable recording: exactly one Result per requested exact Seed revision, no missing, extra or duplicate input, no invalid targets or evidence bindings, and for a Skeptic its own rules below. A bounded Harness repair may fill missing/invalid entries; when exhausted, explicitly account for each unresolved Seed with reason and no outputs. Covered-with-no-finding is valid, with or without adopted evidence.
 5. **Publish.** Each SeedResult owns its own outputs, with individual adopted evidence/read bindings. Assemble one [Judgment](#judgment-and-review-handoff) per unit and record it only after validation. Investigator can create Inferred and propose Reviews; it cannot retire any existing Belief. Independent Seeds can discover the same inference. Preserve actual discovery history, allow temporarily duplicate beliefs and let Dream consolidate Inferred later.
 
-**Limits of one unit.** They are the same for a unit with one Seed and for a group, and `DEFAULT_SETTINGS` in [composition.ts](../src/composition.ts) sets them. Each can be overridden.
+**Limits of one unit.** They are the same for a unit with one Seed and for a group, and `DEFAULT_SETTINGS` in [options.ts](../src/composition/options.ts) sets them. Each can be overridden.
 
 | Limit | Default | Meaning |
 |---|---|---|
@@ -643,7 +643,7 @@ Acceptance requires recorded replay, not identical LLM re-execution. Persist run
 - *Forged requests.* The cookie is `SameSite=Lax`, a write needs a JSON body, and one with an `Origin` other than `PUBLIC_BASE_URL` is refused. There is no CORS.
 - *Attribution.* A body never names an actor. Records keep the member ID, so a new name or a disabled account changes no history. The preset members of [workspace.yaml](../workspace.yaml) are shown for the records that name them, cannot sign in or be mentioned, and are never matched with an account.
 
-**Evidence operations.** [evidence.ts](../src/application/evidence.ts) serves Beliefs, captures, judgments, the trace of a Ticket, activity and search from recorded facts only. It calls no model.
+**Evidence operations.** [evidence](../src/application/evidence/index.ts) serves Beliefs, captures, judgments, the trace of a Ticket, activity and search from recorded facts only. It calls no model.
 
 - *Withheld questions.* One function removes them from a recorded judgment, and every view, count, outcome and search uses what it returns. Such a judgment looks like one that found nothing. Its inferences stay, because they are Beliefs. The reuse of an answer by a withheld question is not shown, and neither is a review run without a Ticket. The recorded message of a failed attempt can name such an output, so only its code is shown.
 - *Exact and current.* A citation shows the words of the cited revision with the present state of its Belief. Direct citations and the transitive evidence of a Ticket are separate answers. A record that is lost is named in `missing`.

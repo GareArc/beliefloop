@@ -1,10 +1,10 @@
-import { beliefKey, type BeliefRef, type Id, type OperationFailure, type Timestamp } from "../../contracts"
-import { type RuntimeTask, RuntimeTaskKind, RuntimeTaskState, type WaitingReason } from "../../contracts/http"
-import type { BeliefCatalog } from "../modules/cognitive-core"
-import type { Interaction } from "../modules/interaction"
-import { DeliveryState, type Processing, type Repository, type Sources, type VersionKey } from "../modules/sources"
-import { shownFailure } from "./failures"
-import { pauseOf, retryRefusal } from "./intake-state"
+import { beliefKey, type BeliefRef, type Id, type OperationFailure, type Timestamp } from "../../../contracts"
+import { type RuntimeTask, RuntimeTaskKind, RuntimeTaskState, type WaitingReason } from "../../../contracts/http"
+import type { BeliefCatalog } from "../../modules/cognitive-core"
+import type { Interaction } from "../../modules/interaction"
+import { DeliveryState, type Processing, type Repository, type Sources, type VersionKey } from "../../modules/sources"
+import { shownFailure } from "../failures"
+import { pauseOf, retryRefusal } from "../intake-state"
 
 // One investigation, over all its attempts.
 export type InvestigationTask = {

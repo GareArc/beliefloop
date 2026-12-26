@@ -14,7 +14,7 @@ import {
   type TicketRecord,
   type TraceEvent,
   TraceEventName,
-} from "../../contracts"
+} from "../../../contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -27,11 +27,11 @@ import {
   type JudgmentSummary,
   type ModelUsageView,
   type RunView,
-} from "../../contracts/http"
-import type { BeliefCatalog } from "../modules/cognitive-core"
-import type { Interaction } from "../modules/interaction"
-import { breakDownUsage, evidenceUses, type JudgmentEntry, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../modules/trace"
-import { type BeliefViews, refOf } from "./evidence-beliefs"
+} from "../../../contracts/http"
+import type { BeliefCatalog } from "../../modules/cognitive-core"
+import type { Interaction } from "../../modules/interaction"
+import { breakDownUsage, evidenceUses, type JudgmentEntry, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../../modules/trace"
+import { type BeliefViews, refOf } from "./beliefs"
 
 // What everybody may know of one recorded judgment: the record without its withheld questions, and the Ticket of each
 // question that it still holds. Nothing in it tells that something was left out. An inference is a Belief and therefore
