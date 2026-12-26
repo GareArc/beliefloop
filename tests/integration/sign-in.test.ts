@@ -164,11 +164,11 @@ test("every business operation needs a session, also a read, and no header repla
 test("no session for an account that does not exist or is disabled, and an expired row goes with the next sign-in", async () => {
   const store = createSessionStore(app.database)
   const session = { createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-01-02T00:00:00.000Z" }
-  expect(await store.add({ id: "s-1", memberId: "nobody", ...session })).toBe(false)
-  expect(await store.add({ id: "s-2", memberId: miraId, ...session })).toBe(true)
-  expect(await store.find("s-2")).toEqual({ memberId: miraId, expiresAt: session.expiresAt })
+  expect(await store.add({ id: "s-1", publicId: "p-1", memberId: "nobody", ...session })).toBe(false)
+  expect(await store.add({ id: "s-2", publicId: "p-2", memberId: miraId, ...session })).toBe(true)
+  expect(await store.find("s-2")).toEqual({ memberId: miraId, publicId: "p-2", expiresAt: session.expiresAt })
   await setActive(false)
-  expect(await store.add({ id: "s-3", memberId: miraId, ...session })).toBe(false)
+  expect(await store.add({ id: "s-3", publicId: "p-3", memberId: miraId, ...session })).toBe(false)
   await setActive(true)
   await browser().signIn({ as: "mira" })
   expect((await storedSessions()).filter(({ id }) => id.startsWith("s-"))).toEqual([])
@@ -207,7 +207,7 @@ test("a session that starts while its account is being disabled waits and is ref
   const disabling = disable(held.promise, started.resolve)
   await started.promise
   let isDone = false
-  const adding = store.add({ id: "late", memberId: miraId, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2099-01-01T00:00:00.000Z" }).finally(() => (isDone = true))
+  const adding = store.add({ id: "late", publicId: "p-late", memberId: miraId, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2099-01-01T00:00:00.000Z" }).finally(() => (isDone = true))
   await Bun.sleep(100)
   expect(isDone).toBe(false)
   held.resolve()

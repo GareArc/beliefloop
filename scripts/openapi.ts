@@ -7,7 +7,7 @@ import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/e
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {
-  Members: http.MEMBER_OPERATIONS,
+  Members: { ...http.MEMBER_OPERATIONS, ...http.SESSION_OPERATIONS },
   "Setup and status": { ...http.SETUP_OPERATIONS, ...http.STATUS_OPERATIONS, ...http.CAPABILITY_OPERATIONS },
   "Session, findings and discussion": http.WORKSPACE_OPERATIONS,
   "Beliefs, sources, judgments, activity and search": http.EVIDENCE_OPERATIONS,

@@ -1,4 +1,4 @@
-import { eq, inArray, lte, sql } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, lte, ne, sql } from "drizzle-orm"
 import type { SessionStore, StoredSession } from "../../modules/sessions"
 import type { Database } from "./database"
 import { translated } from "./errors"
@@ -7,11 +7,11 @@ import type { Queries } from "./transaction"
 
 // The lock waits for a transaction that disables the account, and then the condition is checked again. One that starts
 // later waits for this statement and finds the session to end it.
-export async function addSession(queries: Queries, { id, memberId, createdAt, expiresAt }: StoredSession): Promise<boolean> {
+export async function addSession(queries: Queries, { id, publicId, memberId, createdAt, expiresAt }: StoredSession): Promise<boolean> {
   const added = await translated(() =>
     queries.execute(sql`
-      insert into ${memberSessions} (id, member_id, created_at, expires_at)
-      select ${id}::text, ${members.id}, ${createdAt}::timestamptz, ${expiresAt}::timestamptz
+      insert into ${memberSessions} (id, public_id, member_id, created_at, expires_at)
+      select ${id}::text, ${publicId}::text, ${members.id}, ${createdAt}::timestamptz, ${expiresAt}::timestamptz
       from ${members} where ${members.id} = ${memberId} and ${members.disabledAt} is null
       for share
       returning id`),
@@ -33,13 +33,33 @@ export function createSessionStore({ db }: Pick<Database, "db">): SessionStore {
     removeOutside: domain => removeSessionsOutside(db, domain),
 
     async find(id) {
-      const { memberId, expiresAt } = memberSessions
-      const [session] = await translated(() => db.select({ memberId, expiresAt }).from(memberSessions).where(eq(memberSessions.id, id)))
+      const { memberId, publicId, expiresAt } = memberSessions
+      const [session] = await translated(() => db.select({ memberId, publicId, expiresAt }).from(memberSessions).where(eq(memberSessions.id, id)))
       return session ?? null
     },
 
     async remove(id) {
       await translated(() => db.delete(memberSessions).where(eq(memberSessions.id, id)))
+    },
+
+    async listOf(memberId, now, { current, limit, offset }) {
+      const { publicId, createdAt, expiresAt } = memberSessions
+      const open = and(eq(memberSessions.memberId, memberId), gt(expiresAt, now))
+      const [items, total] = await translated(() =>
+        Promise.all([
+          db.select({ publicId, createdAt, expiresAt }).from(memberSessions).where(open).orderBy(ne(publicId, current), desc(createdAt), publicId).limit(limit).offset(offset),
+          db.$count(memberSessions, open),
+        ]),
+      )
+      return { items, total }
+    },
+    async removeOf(memberId, publicId) {
+      const removed = await translated(() => db.delete(memberSessions).where(and(eq(memberSessions.memberId, memberId), eq(memberSessions.publicId, publicId))).returning({ publicId: memberSessions.publicId }))
+      return removed.length === 1
+    },
+    async removeOthers(memberId, publicId) {
+      const removed = await translated(() => db.delete(memberSessions).where(and(eq(memberSessions.memberId, memberId), ne(memberSessions.publicId, publicId))).returning({ expiresAt: memberSessions.expiresAt }))
+      return removed.map(({ expiresAt }) => expiresAt)
     },
 
     async removeExpired(now) {

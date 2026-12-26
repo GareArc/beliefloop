@@ -12,6 +12,7 @@ import { NOTIFICATION_OPERATIONS } from "./notifications"
 import { ORGANIZATION_OPERATIONS } from "./organization"
 import { RUNTIME_OPERATIONS } from "./runtime"
 import { SETTINGS_OPERATIONS } from "./settings"
+import { SESSION_OPERATIONS } from "./sessions"
 import { SETUP_OPERATIONS } from "./setup"
 import { SIGN_IN_OPERATIONS } from "./sign-in-settings"
 import { STATUS_OPERATIONS } from "./status"
@@ -22,6 +23,7 @@ export * from "./access"
 export * from "./operation"
 export * from "./auth"
 export * from "./members"
+export * from "./sessions"
 export * from "./settings"
 export * from "./setup"
 export * from "./status"
@@ -45,6 +47,7 @@ export * from "./capabilities"
 export const API_OPERATIONS = {
   ...WORKSPACE_OPERATIONS,
   ...MEMBER_OPERATIONS,
+  ...SESSION_OPERATIONS,
   ...SETUP_OPERATIONS,
   ...SETTINGS_OPERATIONS,
   ...STATUS_OPERATIONS,
