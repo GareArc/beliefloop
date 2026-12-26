@@ -613,7 +613,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         countUnread: async personId => (await interaction.count({ personId, unread: true, delivery: "notify" })).total,
         documents: () => sources.supported().documents,
       }),
-      // Status (#88).
+      // Status (#88), and what each feature offers to the caller (#92).
       ...createStatusHandlers({ records, probe, process: processFacts, now }),
       ...createWorkspaceHandlers({
         workspace: async () => ({ id: directory.workspace.id, name: (await workspace.current()).values.name }),

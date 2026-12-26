@@ -1,8 +1,9 @@
 import type { OperationErrorCode, Timestamp } from "../../contracts"
 import {
+  capabilitiesOf,
+  type CAPABILITY_OPERATIONS,
   type Handlers,
   type NextAction,
-  type OperationResult,
   type STATUS_OPERATIONS,
   STATUS_REASONS,
   type StatusReason,
@@ -256,7 +257,7 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 
 // What the system does, from what is recorded and from what this process knows about itself. It reads only, starts nothing
 // and asks neither a model nor GitHub. Every member gets the same answer.
-export function createStatusHandlers({ records, probe, process, now }: StatusPorts): Handlers<typeof STATUS_OPERATIONS> {
+export function createStatusHandlers({ records, probe, process, now }: StatusPorts): Handlers<typeof STATUS_OPERATIONS & typeof CAPABILITY_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
     const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, hasGitHubToken] = await Promise.all([
@@ -305,11 +306,11 @@ export function createStatusHandlers({ records, probe, process, now }: StatusPor
   }
 
   // Requests of the same moment share one read, because every open screen polls this.
-  let reading: Promise<OperationResult<(typeof STATUS_OPERATIONS)["getStatus"]>> | null = null
-  return {
-    getStatus: () =>
-      (reading ??= read().finally(() => {
-        reading = null
-      })),
-  }
+  let reading: Promise<SystemStatus> | null = null
+  const status = () =>
+    (reading ??= read().finally(() => {
+      reading = null
+    }))
+  // The capabilities add the role and what is built, and nothing else.
+  return { getStatus: status, getCapabilities: async ({ principal }) => capabilitiesOf(await status(), principal) }
 }

@@ -15,6 +15,7 @@ import { assistantExamples } from "./assistant-examples"
 import { INBOXES, NOTIFICATION_EXAMPLES } from "./notifications-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
+import { CAPABILITY_EXAMPLES } from "./capabilities-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
 
 // One invented scenario, told once through every operation: a rule allows uploads of 50 MB, a merged pull request sets
@@ -224,6 +225,7 @@ export const EXAMPLES: Examples = {
   ...assistant.examples,
   ...NOTIFICATION_EXAMPLES,
   ...STATUS_EXAMPLES,
+  ...CAPABILITY_EXAMPLES,
   getSession: {
     response: {
       mode: "fixture",

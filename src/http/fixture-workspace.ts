@@ -4,6 +4,7 @@ import {
   ApiError,
   ApiErrorCode,
   type ApiOperations,
+  capabilitiesOf,
   displayId,
   EntityKind,
   entityKey,
@@ -633,6 +634,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   ])
   return {
     ...fixtureHandlers,
+    // Which operations are planned is told as a live server would, although a fixture answers them too.
+    getCapabilities: async ({ principal }) => capabilitiesOf(EXAMPLES.getStatus.response, principal),
     ...createFixtureIntake({ now }),
     ...createFixtureModels(now),
     ...organization.handlers,

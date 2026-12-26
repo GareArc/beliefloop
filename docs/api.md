@@ -708,6 +708,248 @@ Response:
 
 </details>
 
+### GET /api/capabilities
+
+What each feature offers to the caller now: whether it is built, set up, permitted and at work. Operation `getCapabilities`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "features": [
+    {
+      "id": "findings",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "evidence",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "investigation",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "running",
+      "reason": "working",
+      "action": null
+    },
+    {
+      "id": "topics",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "explorer",
+      "supported": "some",
+      "plannedOperations": [
+        "getBeliefGraph",
+        "getBeliefImpact"
+      ],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "search",
+      "supported": "some",
+      "plannedOperations": [
+        "discover",
+        "suggest",
+        "listRelated"
+      ],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "analytics",
+      "supported": "none",
+      "plannedOperations": [
+        "getAnalyticsOverview",
+        "getTicketTrends",
+        "getBeliefTrends",
+        "getSourceStatistics",
+        "getTopicDistribution",
+        "getRunStatistics",
+        "getUsageStatistics"
+      ],
+      "permitted": "all",
+      "configured": true,
+      "state": null,
+      "reason": null,
+      "action": null
+    },
+    {
+      "id": "documents",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "nothing_left",
+      "action": null
+    },
+    {
+      "id": "github",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "nothing_left",
+      "action": null
+    },
+    {
+      "id": "members",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "organization",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "setup",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "sign_in",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "models",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "last_call_succeeded",
+      "action": null
+    },
+    {
+      "id": "runtime",
+      "supported": "none",
+      "plannedOperations": [],
+      "permitted": "none",
+      "configured": true,
+      "state": null,
+      "reason": null,
+      "action": null
+    },
+    {
+      "id": "settings",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "status",
+      "supported": "all",
+      "plannedOperations": [],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "assistant",
+      "supported": "some",
+      "plannedOperations": [
+        "listConversations",
+        "createConversation",
+        "getConversation",
+        "deleteConversation",
+        "askAssistant",
+        "stopAnswer"
+      ],
+      "permitted": "all",
+      "configured": true,
+      "state": "idle",
+      "reason": "ready",
+      "action": null
+    },
+    {
+      "id": "notifications",
+      "supported": "none",
+      "plannedOperations": [
+        "listNotifications",
+        "countUnreadNotifications",
+        "markNotificationRead",
+        "markAllNotificationsRead",
+        "getNotificationPreferences",
+        "updateNotificationPreferences",
+        "getPreferences",
+        "updatePreferences",
+        "listSavedFilters",
+        "createSavedFilter",
+        "updateSavedFilter",
+        "deleteSavedFilter"
+      ],
+      "permitted": "all",
+      "configured": true,
+      "state": null,
+      "reason": null,
+      "action": null
+    }
+  ]
+}
+```
+
+</details>
+
 ## Session, findings and discussion
 
 ### GET /api/session

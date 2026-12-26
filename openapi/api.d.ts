@@ -334,6 +334,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each feature offers to the caller now: whether it is built, set up, permitted and at work */
+        get: operations["getCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -2601,6 +2618,34 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
+        Capabilities: {
+            /** @description Every feature of the product, also those that the caller may not use */
+            features: components["schemas"]["FeatureView"][];
+        };
+        FeatureView: {
+            /** @enum {string} */
+            id: "findings" | "evidence" | "investigation" | "topics" | "explorer" | "search" | "analytics" | "documents" | "github" | "members" | "organization" | "setup" | "sign_in" | "models" | "runtime" | "settings" | "status" | "assistant" | "notifications";
+            /**
+             * @description How many of its operations this build implements. A live server answers the others with 501, and `plannedOperations` names them
+             * @enum {string}
+             */
+            supported: "all" | "some" | "none";
+            /** @description The names of the operations that are agreed on and not built yet */
+            plannedOperations: components["schemas"]["Text"][];
+            /**
+             * @description How many of its operations the role of the caller may call. `some` usually means read and not administer. Whether an operation needs an Admin stands in the OpenAPI document
+             * @enum {string}
+             */
+            permitted: "all" | "some" | "none";
+            /** @description Whether nothing has to be set up before it is of use. False without a document, a repository or a key of a model. It does not say that a key works */
+            configured: boolean;
+            /** @description The shared vocabulary, from the same moment as `reason`. Null if nothing of it is built */
+            state: ("unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown") | null;
+            /** @description The same code as in `GET /api/status`. It names no account, no key and no address. Null if nothing of it is built */
+            reason: ("ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "background_off" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld") | null;
+            /** @description What helps now, or null if there is nothing to do */
+            action: components["schemas"]["NextAction"] | null;
+        };
         Session: {
             /** @enum {string} */
             mode: "live" | "replay" | "fixture";
@@ -4503,6 +4548,8 @@ export type SystemStatus = components['schemas']['SystemStatus'];
 export type DocumentsStatus = components['schemas']['DocumentsStatus'];
 export type PullRequestsStatus = components['schemas']['PullRequestsStatus'];
 export type ConclusionsStatus = components['schemas']['ConclusionsStatus'];
+export type Capabilities = components['schemas']['Capabilities'];
+export type FeatureView = components['schemas']['FeatureView'];
 export type Session = components['schemas']['Session'];
 export type FindingSummary = components['schemas']['FindingSummary'];
 export type ActorRef = components['schemas']['ActorRef'];
@@ -5741,6 +5788,261 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "features": [
+                     *         {
+                     *           "id": "findings",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "evidence",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "investigation",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "running",
+                     *           "reason": "working",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "topics",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "explorer",
+                     *           "supported": "some",
+                     *           "plannedOperations": [
+                     *             "getBeliefGraph",
+                     *             "getBeliefImpact"
+                     *           ],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "search",
+                     *           "supported": "some",
+                     *           "plannedOperations": [
+                     *             "discover",
+                     *             "suggest",
+                     *             "listRelated"
+                     *           ],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "analytics",
+                     *           "supported": "none",
+                     *           "plannedOperations": [
+                     *             "getAnalyticsOverview",
+                     *             "getTicketTrends",
+                     *             "getBeliefTrends",
+                     *             "getSourceStatistics",
+                     *             "getTopicDistribution",
+                     *             "getRunStatistics",
+                     *             "getUsageStatistics"
+                     *           ],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": null,
+                     *           "reason": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "documents",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "nothing_left",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "github",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "nothing_left",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "members",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "organization",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "setup",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "sign_in",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "models",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "last_call_succeeded",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "runtime",
+                     *           "supported": "none",
+                     *           "plannedOperations": [],
+                     *           "permitted": "none",
+                     *           "configured": true,
+                     *           "state": null,
+                     *           "reason": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "settings",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "status",
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "assistant",
+                     *           "supported": "some",
+                     *           "plannedOperations": [
+                     *             "listConversations",
+                     *             "createConversation",
+                     *             "getConversation",
+                     *             "deleteConversation",
+                     *             "askAssistant",
+                     *             "stopAnswer"
+                     *           ],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": "idle",
+                     *           "reason": "ready",
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "notifications",
+                     *           "supported": "none",
+                     *           "plannedOperations": [
+                     *             "listNotifications",
+                     *             "countUnreadNotifications",
+                     *             "markNotificationRead",
+                     *             "markAllNotificationsRead",
+                     *             "getNotificationPreferences",
+                     *             "updateNotificationPreferences",
+                     *             "getPreferences",
+                     *             "updatePreferences",
+                     *             "listSavedFilters",
+                     *             "createSavedFilter",
+                     *             "updateSavedFilter",
+                     *             "deleteSavedFilter"
+                     *           ],
+                     *           "permitted": "all",
+                     *           "configured": true,
+                     *           "state": null,
+                     *           "reason": null,
+                     *           "action": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Capabilities"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];

@@ -58,6 +58,7 @@ export async function startProcess(databaseUrl: string, vendorUrl: string, optio
     setup: ok("getSetup", "GET", "/api/setup"),
     complete: ok("completeSetup", "POST", "/api/setup/completion"),
     onboarding: ok("getOnboarding", "GET", "/api/me/onboarding"),
+    capabilities: ok("getCapabilities", "GET", "/api/capabilities"),
     nextSteps: ok("listNextSteps", "GET", "/api/me/next-steps"),
     documentGuide: ok("getDocumentGuide", "GET", "/api/guides/documents"),
     acknowledge: ok("acknowledgeOnboarding", "POST", "/api/me/onboarding/acknowledgement"),

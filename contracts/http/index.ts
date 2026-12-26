@@ -1,5 +1,6 @@
 import { ANALYTICS_OPERATIONS } from "./analytics"
 import { ASSISTANT_OPERATIONS } from "./assistant"
+import { CAPABILITY_OPERATIONS } from "./capabilities"
 import { DISCOVERY_OPERATIONS } from "./discovery"
 import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
@@ -39,6 +40,7 @@ export * from "./analytics"
 export * from "./discovery"
 export * from "./assistant"
 export * from "./notifications"
+export * from "./capabilities"
 
 export const API_OPERATIONS = {
   ...WORKSPACE_OPERATIONS,
@@ -46,6 +48,7 @@ export const API_OPERATIONS = {
   ...SETUP_OPERATIONS,
   ...SETTINGS_OPERATIONS,
   ...STATUS_OPERATIONS,
+  ...CAPABILITY_OPERATIONS,
   ...EVIDENCE_OPERATIONS,
   ...TOPIC_OPERATIONS,
   ...INTAKE_OPERATIONS,

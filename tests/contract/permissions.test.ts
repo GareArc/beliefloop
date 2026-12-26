@@ -4,6 +4,7 @@ import { API_OPERATIONS, HttpMethod, isAllowed, PERMISSIONS } from "../../contra
 // Who may call what, written out. A new operation fails here until somebody has decided about it.
 const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/session": "member",
+  "GET /api/capabilities": "member",
   "GET /api/findings": "member",
   "GET /api/findings/counts": "member",
   "PUT /api/findings/read": "member",
