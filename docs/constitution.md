@@ -37,6 +37,9 @@ These are the design baseline. Challenge one when you have evidence it is wrong.
 
 12. **Explicit lifetimes, independent execution.** Construct reusable services and shared technical dependencies in the composition root, inject factories for ephemeral resources, isolate Run state, and use short transaction scopes. No Service Locator or DI reflection. Runtime schedules; Runner executes; modules own behavior and external Provider triggers. Each module exposes one real service entry usable by automatic dispatch, CLI and tests, supplies a runnable fixture, and respects shared contracts. See [Architecture](architecture.md#runtime-and-runner-approved-executable-contracts-pending) for engineering details.
 
+13. **Own behavior at the domain boundary.** The domain that acts on a setting defines its meaning and validity. Shared configuration supplies storage and change controls. Query views compose public reads and never become a second write authority. Keep simple record management simple.
+14. **Make readiness observable.** A published operation has an executable contract, a permission decision, a real route and an explicit implementation state. A fixture can demonstrate intended behavior. Only evidence from a working path establishes functionality. Keep user permissions, deployment readiness and implementation status separate.
+
 ## How intent and implementation evolve
 
 The product design baseline is a living record of intent and rationale, separate from concrete implementation specs and executable contracts. Engineering findings may change it through this process:

@@ -17,6 +17,14 @@ Start implementation from the [Minimal ARD](docs/architecture.md#minimal-ard). R
 - Zero outputs are valid. Absence of a search hit proves neither absence nor alignment. Tag and read state never drive cognition.
 - Enforce identity, evidence, recovery and execution limits in code. Evaluate semantic quality with traces. The Coordinator decides routine defaults, adapters and Harness changes inside the approved scope. Escalate protected changes below. Skeptic reviews single candidates. Keep built-in Providers, one Workspace and one Space. Defer Distiller.
 
+## Product API work
+
+For [API readiness](https://github.com/GareArc/beliefloop/issues/92), use [product administration](docs/product.md#103-product-administration), the [domain map](docs/architecture.md#product-boundaries) and [client rules](docs/frontend-handoff.md#operation-readiness). The earlier sprint remains the cognitive baseline. The Coordinator chooses implementation sequencing.
+
+- Map each user action to its owning use case, permission, operation ID and acceptance evidence. Extend working operations in place. No screen-specific copies of domain rules.
+- Keep HTTP thin. Bind a real handler or an explicit planned result at the composition root. Even pending operations must enforce admission, validate inputs and have tested fixture successes and live errors. Do not scaffold unused repositories or entities.
+- Change executable contracts first with owner review. Run `bun run docs:api`, check generated artifacts and test the consumer. Report separately what ran live, with simulated dependencies, in fixtures or remained blocked.
+
 ## Governing documents
 
 Read only what the task needs, in this order.

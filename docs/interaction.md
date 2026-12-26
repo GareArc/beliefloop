@@ -43,3 +43,9 @@ A Topic is a reusable Tag with a stable ID and description. It is independent of
 | Setup and status | The workspace is set up once, by an Admin, and the completion records only that this was done. Recommend a document with the team's rules first, because later findings are compared with it. It can be skipped and added at any time. Each person is welcomed once, independently of that. Say whether a source is missing, disabled, refused, waiting, failed, or read without a result, and tell a repository with single failed pull requests from one that cannot be read. An empty Inbox is never shown as proof that all is well. That a question waits for its review stays private. |
 
 The POC excludes manual Ticket creation, direct human Belief edits, automatic engineering fix tracking, external Provider installation, multi-workspace permissions and retroactive classification. Rich file adapters, an assistant that guides through the setup and standalone read-only chat can follow the basic loop.
+
+## Product views and personal state
+
+The [administration target](product.md#103-product-administration) adds independent personal and shared views. Reading a notification changes only that user's inbox. Reading a Ticket, pinning a Topic or saving a filter has no cognitive effect. Groups organize people. They confer no access and never reroute a Ticket. Assistant answers may cite accessible Tickets, Beliefs and Sources. A conversation cannot submit feedback or change knowledge.
+
+A finding can show its proposer, time, evidence, Topic and feedback processing state. Keep a frozen resolution visible while its ingestion is pending or failed. A trace includes each relevant branch down to exact source evidence, even for retired bases. Share node IDs without dropping edges. Never imply complete coverage when a reference is unavailable or a result is truncated. Keep private candidate review out of public queries.

@@ -2,6 +2,8 @@
 
 ## Target and implementation
 
+The [product boundaries](#product-boundaries) define the administration and API target beyond #91. Existing startup settings and generated routes describe the shipped baseline until each change lands.
+
 **v0.6 target.** [Product](product.md), [Interaction](interaction.md) and [module acceptance](modules.md) specify intended behavior. The shared contracts, M1, M3 and M8 implement the Belief lifecycle of v0.6, and M4 classifies its results. The path of a finding is complete: M7 bounds investigation by period and Seed, holds each question back as a private candidate and has the [Skeptic](#skeptic-policy) review it, M6 stores the approved Ticket with its discussion and resolution and hands the conclusion to the Human Provider, and M8 traces a Ticket in both directions. M2 collects merged pull requests and document versions, M5 maintains one Active Belief at a time, and the Topic Lifecycle groups published Tickets. All of it is [served over HTTP](#instrumentation-and-trace). The product screens are pending. The table says what is done and what a later issue has to change.
 
 | Boundary | Keep | Change and migration test |
@@ -663,3 +665,32 @@ Create directories only with meaningful files. `contracts/` owns executable sche
 ## Open implementation decisions
 
 Bun with Drizzle transactions, both PostgreSQL extensions, the one-command build and CPU embedding loading work at the versions pinned in `package.json` and `compose.yaml`. The embedding process used 0.5–1.0 GB of memory, so size its host accordingly. Still run `bun run smoke:generation` against DeepSeek to confirm tools, structured responses and usage reporting. Verify checkpoint behavior with fault injection. Measure retrieval on mixed-language fixtures before tuning fusion, clustering cadence, batch windows, concurrency and budgets. Pin working versions and record results with the implementing change. Exact DDL, deployment credentials, rate sources, fixture owners and dates remain implementation work.
+
+## Product boundaries
+
+Target for [product administration](product.md#103-product-administration). These are ownership boundaries in the existing modular monolith. They do not require new services, databases or a directory per concept.
+
+| Owner | Decisions and public capabilities |
+|---|---|
+| Identity and access | Trust bootstrap, Google domain and identity, session validity, authorization against current membership |
+| Workspace | One Workspace, active Admin invariant, membership, groups, profile, personal preferences and inbox |
+| Configuration infrastructure | Encrypted secret storage, version checks, change metadata and refresh. No interpretation of business policy |
+| Integrations (M2) | Built-in credentials, enabled sources, collection cadence, immutable snapshots and processing progress |
+| Cognition | Existing M1–M8 role boundaries govern lifecycle, evidence and inference. Model gateway resolves profiles and role assignments. Dream owns maintenance policy |
+| Collaboration (M6) | Publication rules, Ticket, Topic, discussion and frozen resolution. Only the resolution handoff feeds the Human Provider |
+| Operations | Scheduling, admission, pause, retries, status and metering. A trigger requests work through the owning use case |
+| Query and analytics | Read-only composition of authorized public views for search, assistant, dashboard and trace. No direct access to another module's tables |
+
+An HTTP adapter authenticates, checks origin and permission, validates, calls one application use case and serializes its result. The use case coordinates owner ports. Domain rules are independent of HTTP, ORM and vendors. Bind concrete adapters at composition. Keep existing shared types in executable contracts. Use a query DTO when a view combines domains. No shared mutable cross-domain aggregate.
+
+### Configuration lifecycle
+
+- Deployment owns database locations, bind address, public origin, session signing material and encryption key outside the database. Keep initial and recovery authority out of ordinary API credentials. Provision the OAuth client and exact redirect at Google.
+- A fresh install accepts only a narrowly scoped, expiring, single-use operator credential to stage sign-in and bind an explicit first Admin. Verify that identity with Google before atomic activation. Concurrent attempts cannot claim the installation. An initialized system cannot reopen setup via HTTP. Provide operator recovery out of band.
+- An authorized Admin stages and tests replacement login settings before activation. Verify continued Admin access. Failure keeps the last working policy. Recheck changed access and invalidate affected sessions. Separate Workspace setup and personal welcome remain available under their existing rules.
+- Domain owners validate typed changes and defaults. Commit against an expected version or return conflict. Audit actor, time, changed keys and outcome without values. Encrypt secrets with a maintained library. Return configured state only. Separate keep, replace, clear and reset. Import legacy ENV/profile values once on upgrade, preserve current accounts and sources, and never resurrect cleared values.
+- Consumers check the committed version at the next relevant boundary (login, model call, collection or scheduling decision). No restart required. Keep in-flight request attribution and record the actual role/model used. A failed refresh must not bypass a pause or revoked access.
+
+### Operating safely
+
+A background scheduling preference is distinct from an all-paid-calls pause. Serialize pause acknowledgement with admission at the shared call boundary, including manual work, extraction, retries and subsequent calls in active runs. Already issued calls may finish. Retain pending work across restart. Resume eligible work idempotently after explicit release. Revalidate corrected configuration without lifting an independent manual pause. Keep administrative tests from bypassing the paid-call guard. Preserve per-role model attribution, hard call limits and soft token budgets.
