@@ -85,7 +85,7 @@
         "tags": [
           "Session, findings and discussion"
         ],
-        "summary": "The preset members of the workspace",
+        "summary": "The preset directory",
         "parameters": [
           {
             "$ref": "#/components/parameters/Member"

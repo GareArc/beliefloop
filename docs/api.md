@@ -53,7 +53,7 @@ Response:
 
 ### GET /api/members
 
-The preset members of the workspace. Operation `listMembers`.
+The preset directory. Operation `listMembers`.
 
 <details><summary>Example</summary>
 
