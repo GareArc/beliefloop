@@ -80,9 +80,11 @@ export interface CandidateStore {
   conclude(review: ReviewRound, outcome: CandidateOutcome): Promise<boolean>
 }
 
+// Tells the runs of a review from all others in Trace. What members see leaves them out.
+export const REVIEW_TASK_PREFIX = "review-"
 // Each task of a later round has an ID of its own, so that it gets a budget and a decision of its own.
 export const reviewTaskId = ({ candidate: { operationId, output }, round }: ReviewRound): Id =>
-  `review-${operationId}-${output.resultIndex}-${output.outputIndex}-${round}`
+  `${REVIEW_TASK_PREFIX}${operationId}-${output.resultIndex}-${output.outputIndex}-${round}`
 
 const UNCLASSIFIED = "The question has no classification, because an earlier version recorded it"
 
