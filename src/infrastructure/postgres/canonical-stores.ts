@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, getTableColumns, gt, inArray, lte, type SQL, sql } from "drizzle-orm"
+import { and, desc, eq, exists, getTableColumns, gt, inArray, lte, not, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import {
   type Belief,
@@ -137,6 +137,9 @@ const citesAny = (queries: Queries, sourceIds: Id[]) => {
     .where(sql`exists (select 1 from jsonb_array_elements(${someRevision.basis} -> 'source_refs') as cited(ref) where cited.ref ->> 'source_id' in (select jsonb_array_elements_text(${contained(sourceIds)})))`)
   return inArray(beliefRevisions.beliefId, cited)
 }
+// Whether a JSON reference is one of these exact revisions.
+const isOneOf = (ref: SQL, refs: BeliefRef[]) => sql`${ref} in (select jsonb_array_elements(${contained(refs.map(({ belief_id, revision }) => ({ belief_id, revision })))}))`
+const REF_OF_ROW = sql`jsonb_build_object('belief_id', ${beliefRevisions.beliefId}, 'revision', ${beliefRevisions.revision})`
 const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
 const isRetired = eq(beliefRevisions.state, BeliefState.Retired)
 const SEARCHED = sql`lower(concat_ws(' ', ${beliefRevisions.claim}, ${beliefRevisions.subject}, ${beliefRevisions.aspect}, ${beliefRevisions.scope}))`
@@ -194,6 +197,46 @@ function bindCatalog(queries: Queries): BeliefCatalog {
         beliefsOf(await headsWhere(cites(queries, contained({ premise_refs: [{ belief_id: beliefId }] }))).orderBy(...newestFirst)),
       ),
 
+    restingOn: async (refs, { except = [], exceptBeliefs = [], limit }) => {
+      if (refs.length === 0) return { revisions: [], total: { beliefs: 0, revisions: 0 } }
+      const matching = queries.$with("matching").as(
+        queries
+          .select({ beliefId: beliefRevisions.beliefId, revision: beliefRevisions.revision, place: sql<unknown>`array[${beliefRevisions.watermark}, ${beliefRevisions.position}]`.as("place") })
+          .from(beliefRevisions)
+          .where(
+            and(
+              sql`exists (select from jsonb_array_elements(${beliefRevisions.basis} -> 'premise_refs') as premise(ref) where ${isOneOf(sql`premise.ref`, refs)})`,
+              except.length > 0 ? not(isOneOf(REF_OF_ROW, except)) : undefined,
+              exceptBeliefs.length > 0 ? sql`${beliefRevisions.beliefId} not in (select jsonb_array_elements_text(${contained(exceptBeliefs)}))` : undefined,
+            ),
+          ),
+      )
+      const page = queries.$with("page").as(
+        queries
+          .select({
+            id: sql<Id>`${matching.beliefId}`.as("id"),
+            first: sql<unknown>`min(${matching.place})`.as("first"),
+            beliefs: sql<number>`(count(*) over ())::int`.as("beliefs"),
+            revisions: sql<number>`(sum(count(*)) over ())::int`.as("revisions"),
+          })
+          .from(matching)
+          .groupBy(matching.beliefId)
+          .orderBy(sql`min(${matching.place})`)
+          .limit(limit),
+      )
+      const rows = await translated(() =>
+        queries
+          .with(matching, page)
+          .select({ revision: beliefRevisions, beliefs: page.beliefs, revisions: page.revisions })
+          .from(page)
+          .innerJoin(matching, eq(matching.beliefId, page.id))
+          .innerJoin(beliefRevisions, and(eq(beliefRevisions.beliefId, matching.beliefId), eq(beliefRevisions.revision, matching.revision)))
+          .orderBy(page.first, beliefRevisions.revision),
+      )
+      const [{ beliefs, revisions } = { beliefs: 0, revisions: 0 }] = rows
+      return { revisions: beliefsOf(rows), total: { beliefs, revisions } }
+    },
+
     replacedBy: beliefId =>
       translated(async () =>
         beliefsOf(await headsWhere(sql`${beliefRevisions.replacedBy} ->> 'belief_id' = ${beliefId}`).orderBy(...newestFirst)),
@@ -221,16 +264,19 @@ function bindCatalog(queries: Queries): BeliefCatalog {
     citationsOf: sourceId =>
       translated(async () => {
         const rows = await queries
-          .select({ revision: beliefRevisions, cited: someRevision.basis })
+          .select({ revision: beliefRevisions, cited: someRevision.basis, number: someRevision.revision })
           .from(someRevision)
           .innerJoin(beliefHeads, eq(beliefHeads.beliefId, someRevision.beliefId))
           .innerJoin(beliefRevisions, isHead)
           .where(sql`${someRevision.basis} @> ${contained({ source_refs: [{ source_id: sourceId }] })}`)
           .orderBy(...newestFirst, someRevision.revision)
-        const citations = new Map<string, { ref: SourceRef; belief: Belief }>()
-        for (const { revision, cited } of rows) {
+        const citations = new Map<string, { ref: SourceRef; belief: Belief; revisions: number[] }>()
+        for (const { revision, cited, number } of rows) {
           for (const ref of cited.source_refs.filter(({ source_id }) => source_id === sourceId)) {
-            citations.set(`${revision.beliefId} ${ref.locator ?? ""}`, { ref, belief: toBelief(revision) })
+            const key = `${revision.beliefId} ${ref.locator ?? ""}`
+            const known = citations.get(key)
+            if (known) known.revisions.push(number)
+            else citations.set(key, { ref, belief: toBelief(revision), revisions: [number] })
           }
         }
         return [...citations.values()]
@@ -238,6 +284,12 @@ function bindCatalog(queries: Queries): BeliefCatalog {
 
     commitsOf: async operationIds =>
       operationIds.length === 0 ? [] : translated(async () => (await readEntries(queries, inArray(commits.operationId, operationIds))).map(toFeedEntry)),
+
+    commitsWriting: async refs => {
+      if (refs.length === 0) return []
+      const watermarks = queries.select({ watermark: beliefRevisions.watermark }).from(beliefRevisions).where(isOneOf(REF_OF_ROW, refs))
+      return translated(async () => (await readEntries(queries, inArray(commits.watermark, watermarks))).map(toFeedEntry))
+    },
 
     commitsBy: (kind, limit) =>
       translated(async () => {

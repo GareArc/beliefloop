@@ -12,3 +12,8 @@ export function admissionFailure(admission: AdmissionResult): OperationFailure |
   if (admission.status !== AdmissionStatus.Rejected) return null
   return { code: OperationErrorCode.InvalidInput, message: `Lifecycle rejected the admission: ${admission.rejection.status}`, retryable: false }
 }
+
+// The same for the conclusion of a Ticket: how its admission failed, or its last attempt before one.
+export function lastFailureOf(admission: AdmissionResult | null, earlier: OperationFailure | null): OperationFailure | null {
+  return shownFailure(admission === null ? earlier : (admissionFailure(admission) ?? earlier))
+}

@@ -1126,10 +1126,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges */
         get: operations["getBeliefGraph"];
         put?: never;
         post?: never;
@@ -1163,10 +1160,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs */
         get: operations["getBeliefImpact"];
         put?: never;
         post?: never;
@@ -1185,6 +1179,23 @@ export interface paths {
         };
         /** The whole trace of a published finding as one graph: the judgment that asked, every adopted Belief down to the exact lines of the captures, what its answer became and which later judgments adopted that. It has no limit, so only a missing record is a gap. The same records as `GET /api/tickets/:ticketId/trace`, which also has the usage */
         get: operations["getTicketGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream` */
+        get: operations["getProvenance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3709,7 +3720,10 @@ export interface components {
         BeliefGraph: {
             /** @description The node of the Belief that was asked for */
             root: components["schemas"]["EntityKey"];
-            /** @enum {string} */
+            /**
+             * @description `upstream`: what it rests on, with the captures of these Beliefs and the Tickets whose answers they are. `downstream`: what rests on it, with the published Tickets that name these Beliefs. `both`: the Beliefs of both, with the captures and the Tickets of all of them. Of a record that was reached, only the links to other records of the answer are shown. So a dependent can have further premises, and a Ticket further evidence: ask for its own graph.
+             * @enum {string}
+             */
             direction: "upstream" | "downstream" | "both";
             depth: number;
             nodeLimit: number;
@@ -3843,9 +3857,10 @@ export interface components {
                     open: number;
                     resolved: number;
                 };
+                /** @description Each capture once, however many of its lines are cited */
                 sources: number;
             };
-            /** @description What rests on it, directly or through other Beliefs. The nearest first */
+            /** @description What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one */
             beliefs: {
                 belief: components["schemas"]["BeliefSummary"];
                 /** @description 1 if it has this Belief as a premise. The shortest way counts */
@@ -3859,10 +3874,11 @@ export interface components {
                 /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
                 via: components["schemas"]["BeliefRef"][];
             }[];
-            /** @description The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief */
+            /** @description The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief */
             sources: components["schemas"]["CitedSource"][];
             /** @description How many more Beliefs stand just behind the limit */
             unlisted: number;
+            /** @description False if there is something unlisted, or if a record that is named here cannot be found */
             isComplete: boolean;
             notShown: components["schemas"]["NotShown"];
         };
@@ -3877,6 +3893,89 @@ export interface components {
                 at: components["schemas"]["Timestamp"] | null;
                 reason: components["schemas"]["Text"] | null;
             };
+        };
+        Provenance: {
+            /** @description What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way */
+            record: components["schemas"]["ProvenanceRecord"] | null;
+            /** @description How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved */
+            processing: {
+                /** @enum {string} */
+                state: "pending" | "admitted" | "empty" | "failed";
+                attempts: number;
+                /** @description How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere */
+                failure: components["schemas"]["OperationFailure"] | null;
+                settledAt: components["schemas"]["Timestamp"] | null;
+            } | null;
+            /** @description The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content */
+            operationId: components["schemas"]["Id"] | null;
+            /** @description Every recorded run of this operation, the first one first. `processing.attempts` can differ: a retry by a person starts it anew, and an attempt that could not fetch the content has no run */
+            attempts: components["schemas"]["AttemptView"][];
+            /** @description The immutable capture that the evidence cites. Null while nothing was admitted, because only an admission stores one */
+            capture: components["schemas"]["CitedSource"] | null;
+            /** @description What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture */
+            direct: {
+                beliefs: {
+                    /** @description The first exact revision that cites the capture */
+                    ref: components["schemas"]["BeliefRef"];
+                    belief: components["schemas"]["BeliefSummary"];
+                    /** @description Exactly what it cites. `getSourceFragment` shows the lines */
+                    citations: components["schemas"]["SourceRef"][];
+                    /** @description Whether this reading created it. False for a Belief of another operation that cites the capture too */
+                    isAdmitted: boolean;
+                }[];
+                tickets: {
+                    finding: components["schemas"]["FindingSummary"];
+                    /** @description Which of `beliefs` it names. Empty if it cites only the capture */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+            };
+            /** @description What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again */
+            downstream: {
+                /** @description What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one */
+                beliefs: {
+                    belief: components["schemas"]["BeliefSummary"];
+                    /** @description 1 if it has this Belief as a premise. The shortest way counts */
+                    distance: number;
+                    /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+                /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+                tickets: {
+                    finding: components["schemas"]["FindingSummary"];
+                    /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+                /** @description How many more Beliefs stand just behind the limit */
+                unlisted: number;
+                /** @description False if there is something unlisted, or if a record that is named here cannot be found */
+                isComplete: boolean;
+            };
+            /** @description Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment */
+            usage: components["schemas"]["ModelUsageView"][];
+            /** @description What is recorded only in part or was not found: a `run`, of which nothing or not everything is left, or the `trace` of an operation that has no run. The usage is then a lower bound */
+            missing: {
+                what: components["schemas"]["Text"];
+                id: components["schemas"]["Text"];
+            }[];
+            notShown: components["schemas"]["NotShown"];
+        };
+        ProvenanceRecord: {
+            repository: components["schemas"]["Text"];
+            number: number;
+        } | {
+            document: components["schemas"]["Text"];
+            version: number;
+        } | {
+            ticketId: components["schemas"]["Id"];
+        };
+        AttemptView: {
+            runId: components["schemas"]["Id"];
+            actor: components["schemas"]["ActorRef"];
+            startedAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"] | null;
+            status: ("completed" | "failed" | "cancelled") | null;
+            failure: components["schemas"]["OperationFailure"] | null;
+            usage: components["schemas"]["ModelUsageView"][];
         };
         AnalyticsCoverage: {
             /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted */
@@ -4952,6 +5051,9 @@ export type BeliefReplacements = components['schemas']['BeliefReplacements'];
 export type Replacement = components['schemas']['Replacement'];
 export type BeliefImpact = components['schemas']['BeliefImpact'];
 export type TicketGraph = components['schemas']['TicketGraph'];
+export type Provenance = components['schemas']['Provenance'];
+export type ProvenanceRecord = components['schemas']['ProvenanceRecord'];
+export type AttemptView = components['schemas']['AttemptView'];
 export type AnalyticsCoverage = components['schemas']['AnalyticsCoverage'];
 export type RunTotals = components['schemas']['RunTotals'];
 export type UsageTotals = components['schemas']['UsageTotals'];
@@ -6200,11 +6302,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "explorer",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "getBeliefGraph",
-                     *             "getBeliefImpact"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -11459,7 +11558,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11524,7 +11622,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11547,6 +11644,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getProvenance: {
+        parameters: {
+            query?: {
+                sourceId?: components["schemas"]["Id"];
+                /** @example acme/gateway */
+                repository?: components["schemas"]["Text"];
+                /** @example 412 */
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
+                ticketId?: components["schemas"]["Id"];
+                nodes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Provenance"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];

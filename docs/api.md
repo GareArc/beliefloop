@@ -762,11 +762,8 @@ Response:
     },
     {
       "id": "explorer",
-      "supported": "some",
-      "plannedOperations": [
-        "getBeliefGraph",
-        "getBeliefImpact"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -5676,7 +5673,7 @@ Response:
 
 ### GET /api/beliefs/:beliefKey/graph
 
-The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges. Operation `getBeliefGraph`. Errors: `not_found`, `not_implemented`.
+The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges. Operation `getBeliefGraph`. Errors: `not_found`.
 
 Query: `direction` (upstream, downstream, both) = both, `depth` = 3, `nodes` = 100.
 
@@ -6047,7 +6044,7 @@ Response:
 
 ### GET /api/beliefs/:beliefKey/impact
 
-What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs. Operation `getBeliefImpact`. Errors: `not_found`, `not_implemented`.
+What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs. Operation `getBeliefImpact`. Errors: `not_found`.
 
 Query: `nodes` = 100.
 
@@ -6547,6 +6544,218 @@ Response:
     "at": "2026-12-20T09:26:00.000Z",
     "reason": "Both records are current, and nothing explains the lower limit."
   }
+}
+```
+
+</details>
+
+### GET /api/provenance
+
+What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`. Operation `getProvenance`. Errors: `not_found`.
+
+Query: `sourceId`, `repository`, `number`, `document`, `version`, `ticketId`, `nodes` = 100.
+
+More examples in the OpenAPI document: `empty`, `unreachable`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "record": {
+    "repository": "acme/gateway",
+    "number": 412
+  },
+  "processing": {
+    "state": "admitted",
+    "attempts": 1,
+    "failure": null,
+    "settledAt": "2026-12-20T09:11:00.000Z"
+  },
+  "operationId": "pull-acme-gateway-412",
+  "attempts": [
+    {
+      "runId": "run-3",
+      "actor": {
+        "kind": "provider",
+        "id": "provider"
+      },
+      "startedAt": "2026-12-20T09:10:00.000Z",
+      "endedAt": "2026-12-20T09:11:00.000Z",
+      "status": "completed",
+      "failure": null,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "inputTokens": {
+            "known": 2140,
+            "unknownCalls": 0
+          },
+          "cachedInputTokens": {
+            "known": 1024,
+            "unknownCalls": 0
+          },
+          "outputTokens": {
+            "known": 310,
+            "unknownCalls": 0
+          },
+          "totalTokens": {
+            "known": 2450,
+            "unknownCalls": 0
+          }
+        }
+      ]
+    }
+  ],
+  "capture": {
+    "ref": {
+      "source_id": "source-pull-412"
+    },
+    "displayId": "S-9GCKE",
+    "source": {
+      "id": "source-pull-412",
+      "media_type": "text/x-diff",
+      "content_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "captured_at": "2026-12-20T09:10:00.000Z",
+      "origin": {
+        "location": "https://github.com/acme/gateway/pull/412",
+        "version": "9f1c2d3"
+      },
+      "coverage": "The whole diff of the pull request."
+    }
+  },
+  "direct": {
+    "beliefs": [
+      {
+        "ref": {
+          "belief_id": "belief-gateway",
+          "revision": 1
+        },
+        "belief": {
+          "ref": {
+            "belief_id": "belief-gateway",
+            "revision": 1
+          },
+          "displayId": "B-KX4GV",
+          "kind": "observed",
+          "state": "active",
+          "subject": "Web gateway",
+          "aspect": "Upload limit",
+          "claim": "The web gateway refuses request bodies above 20 MB.",
+          "scope": "acme/gateway main at 9f1c2d3",
+          "confidence": "high",
+          "recordedAt": "2026-12-20T09:11:00.000Z",
+          "origins": [
+            "https://github.com/acme/gateway/pull/412"
+          ]
+        },
+        "citations": [
+          {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          }
+        ],
+        "isAdmitted": true
+      }
+    ],
+    "tickets": [
+      {
+        "finding": {
+          "id": "ticket-1",
+          "displayId": "F-6YR4B",
+          "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+          "classification": "difference",
+          "delivery": "notify",
+          "proposer": {
+            "kind": "skeptic",
+            "id": "skeptic"
+          },
+          "publishedAt": "2026-12-20T09:26:00.000Z",
+          "topics": [
+            {
+              "id": "topic-upload-limits",
+              "name": "Upload limits"
+            }
+          ],
+          "isRead": false,
+          "status": "open",
+          "resolvedAt": null,
+          "processing": null,
+          "commentCount": 1
+        },
+        "via": [
+          {
+            "belief_id": "belief-gateway",
+            "revision": 1
+          }
+        ]
+      }
+    ]
+  },
+  "downstream": {
+    "beliefs": [
+      {
+        "belief": {
+          "ref": {
+            "belief_id": "belief-gap",
+            "revision": 1
+          },
+          "displayId": "B-JDXYX",
+          "kind": "inferred",
+          "state": "active",
+          "subject": "Upload size",
+          "aspect": "Limit in the web client",
+          "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
+          "scope": "Web client",
+          "confidence": "high",
+          "recordedAt": "2026-12-20T09:14:00.000Z",
+          "origins": []
+        },
+        "distance": 1,
+        "via": [
+          {
+            "belief_id": "belief-gateway",
+            "revision": 1
+          }
+        ]
+      }
+    ],
+    "tickets": [],
+    "unlisted": 0,
+    "isComplete": true
+  },
+  "usage": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "purpose": "judgment",
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 2140,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 1024,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 310,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 2450,
+        "unknownCalls": 0
+      }
+    }
+  ],
+  "missing": [],
+  "notShown": [
+    "private_reviews"
+  ]
 }
 ```
 

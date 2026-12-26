@@ -26,14 +26,16 @@ export type TicketTracePorts = {
 }
 
 // Every premise down to the last one, each once and level by level, so that a shared one costs nothing more. `belief` is
-// null for one that cannot be found.
-export async function evidenceFrom(catalog: Pick<BeliefCatalog, "exactly">, roots: BeliefRef[]): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
+// null for one that cannot be found. The way ends before those in `except`.
+export async function evidenceFrom(catalog: Pick<BeliefCatalog, "exactly">, roots: BeliefRef[], except: BeliefRef[] = []): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
   const nodes = new Map<string, { ref: BeliefRef; belief: Belief | null }>()
-  let level = roots
+  const isLeftOut = new Set(except.map(beliefKey))
+  const next = (refs: BeliefRef[]) => distinctRefs(refs).filter(ref => !nodes.has(beliefKey(ref)) && !isLeftOut.has(beliefKey(ref)))
+  let level = next(roots)
   while (level.length > 0) {
     const found = new Map((await catalog.exactly(level)).map(belief => [beliefKey(refOf(belief)), belief]))
     for (const ref of level) nodes.set(beliefKey(ref), { ref, belief: found.get(beliefKey(ref)) ?? null })
-    level = distinctRefs([...found.values()].flatMap(({ basis }) => basis.premise_refs).filter(ref => !nodes.has(beliefKey(ref))))
+    level = next([...found.values()].flatMap(({ basis }) => basis.premise_refs))
   }
   return [...nodes.values()]
 }
@@ -113,4 +115,4 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
   }
 }
 
-const distinctRefs = (refs: BeliefRef[]): BeliefRef[] => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]
+export const distinctRefs = (refs: BeliefRef[]): BeliefRef[] => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]

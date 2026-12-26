@@ -17,6 +17,7 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "PATCH /api/me": "member",
   "PATCH /api/members/:memberId": "admin",
   "GET /api/members/search": "member",
+  "GET /api/provenance": "member",
   "GET /api/members/:memberId": "member",
   "GET /api/workspace": "member",
   "PATCH /api/workspace": "admin",

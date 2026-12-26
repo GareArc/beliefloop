@@ -3,8 +3,9 @@ import { type Belief, BeliefRef } from "../cognition/belief"
 import { Source, SourceRef } from "../cognition/source"
 import { hasDuplicates, Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { EntityKey, EntityKind, entityKey, EntityRef, NOT_SHOWN, NotShown } from "./entity"
-import { BeliefSummary, CitedBelief, CitedSource, JudgmentSummary, Origin, TicketTrace } from "./evidence"
-import { BeliefKeyParam, HttpMethod, ImplementationStatus, operation, queryNumber } from "./operation"
+import { BeliefSummary, CitedBelief, CitedSource, IntakeRecord, JudgmentSummary, ModelUsageView, Origin, RunView, TicketTrace } from "./evidence"
+import { IntakeProcessing } from "./intake"
+import { ApiErrorCode, BeliefKeyParam, HttpMethod, operation, queryNumber } from "./operation"
 import { FindingSummary } from "./workspace"
 
 // What a Belief rests on, what rests on it and what replaced it, and the evidence of a Ticket as one graph. See #100.
@@ -135,7 +136,14 @@ export type GraphDirection = ValueOf<typeof GraphDirection>
 
 export const BeliefGraph = z.strictObject({
   root: EntityKey.describe("The node of the Belief that was asked for"),
-  direction: z.enum(GraphDirection),
+  direction: z.enum(GraphDirection).describe(
+    [
+      "`upstream`: what it rests on, with the captures of these Beliefs and the Tickets whose answers they are.",
+      "`downstream`: what rests on it, with the published Tickets that name these Beliefs.",
+      "`both`: the Beliefs of both, with the captures and the Tickets of all of them.",
+      "Of a record that was reached, only the links to other records of the answer are shown. So a dependent can have further premises, and a Ticket further evidence: ask for its own graph.",
+    ].join(" "),
+  ),
   depth: z.int().positive(),
   nodeLimit: z.int().positive(),
   graph: EvidenceGraph,
@@ -166,14 +174,14 @@ export const BeliefImpact = z.strictObject({
     .strictObject({
       beliefs: z.strictObject({ active: Count, retired: Count }),
       tickets: z.strictObject({ open: Count, resolved: Count }),
-      sources: Count,
+      sources: Count.describe("Each capture once, however many of its lines are cited"),
     })
     .describe("Over what the lists hold. If `isComplete` is false, there are at least that many"),
-  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via })).describe("What rests on it, directly or through other Beliefs. The nearest first"),
+  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via })).describe("What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one"),
   tickets: z.array(z.strictObject({ finding: FindingSummary, via })).describe("Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"),
-  sources: z.array(CitedSource).describe("The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief"),
+  sources: z.array(CitedSource).describe("The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief"),
   unlisted: Count.describe("How many more Beliefs stand just behind the limit"),
-  isComplete: z.boolean(),
+  isComplete: z.boolean().describe("False if there is something unlisted, or if a record that is named here cannot be found"),
   notShown: NotShown,
 })
 export type BeliefImpact = z.infer<typeof BeliefImpact>
@@ -185,7 +193,45 @@ export const TicketGraph = z.strictObject({
 })
 export type TicketGraph = z.infer<typeof TicketGraph>
 
+export const AttemptView = RunView.pick({ runId: true, actor: true, startedAt: true, endedAt: true, status: true, failure: true, usage: true })
+export type AttemptView = z.infer<typeof AttemptView>
+
+export const ProvenanceRecord = z.union([...IntakeRecord.options, z.strictObject({ ticketId: Id })])
+export type ProvenanceRecord = z.infer<typeof ProvenanceRecord>
+
+export const Provenance = z.strictObject({
+  record: ProvenanceRecord.nullable().describe("What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way"),
+  processing: IntakeProcessing.pick({ state: true, attempts: true, failure: true, settledAt: true })
+    .nullable()
+    .describe("How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved"),
+  operationId: Id.nullable().describe("The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content"),
+  attempts: z
+    .array(AttemptView)
+    .describe("Every recorded run of this operation, the first one first. `processing.attempts` can differ: a retry by a person starts it anew, and an attempt that could not fetch the content has no run"),
+  capture: CitedSource.nullable().describe("The immutable capture that the evidence cites. Null while nothing was admitted, because only an admission stores one"),
+  direct: z
+    .strictObject({
+      beliefs: z.array(
+        z.strictObject({
+          ref: BeliefRef.describe("The first exact revision that cites the capture"),
+          belief: BeliefSummary,
+          citations: z.array(SourceRef).min(1).describe("Exactly what it cites. `getSourceFragment` shows the lines"),
+          isAdmitted: z.boolean().describe("Whether this reading created it. False for a Belief of another operation that cites the capture too"),
+        }),
+      ),
+      tickets: z.array(z.strictObject({ finding: FindingSummary, via: z.array(BeliefRef).describe("Which of `beliefs` it names. Empty if it cites only the capture") })),
+    })
+    .describe("What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture"),
+  downstream: BeliefImpact.pick({ beliefs: true, tickets: true, unlisted: true, isComplete: true }).describe("What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again"),
+  usage: z.array(ModelUsageView).describe("Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment"),
+  missing: TicketTrace.shape.missing.describe("What is recorded only in part or was not found: a `run`, of which nothing or not everything is left, or the `trace` of an operation that has no run. The usage is then a lower bound"),
+  notShown: NotShown,
+})
+export type Provenance = z.infer<typeof Provenance>
+
 export const GRAPH_LIMIT = { depth: { default: 3, max: 10 }, nodes: { default: 100, max: 200 } } as const
+// Of a pull request or a version, as it is stored.
+const LARGEST_NUMBER = 2 ** 31 - 1
 const beliefPath = { beliefKey: BeliefKeyParam }
 const nodes = queryNumber(z.int().min(1).max(GRAPH_LIMIT.nodes.max)).default(GRAPH_LIMIT.nodes.default)
 
@@ -195,7 +241,6 @@ export const EXPLORER_OPERATIONS = {
     path: "/api/beliefs/:beliefKey/graph",
     summary:
       "The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges",
-    status: ImplementationStatus.Planned,
     params: beliefPath,
     query: { direction: z.enum(GraphDirection).default(GraphDirection.Both), depth: queryNumber(z.int().min(1).max(GRAPH_LIMIT.depth.max)).default(GRAPH_LIMIT.depth.default), nodes },
     response: BeliefGraph,
@@ -211,7 +256,6 @@ export const EXPLORER_OPERATIONS = {
     method: HttpMethod.Get,
     path: "/api/beliefs/:beliefKey/impact",
     summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs",
-    status: ImplementationStatus.Planned,
     params: beliefPath,
     query: { nodes },
     response: BeliefImpact,
@@ -223,5 +267,22 @@ export const EXPLORER_OPERATIONS = {
       "The whole trace of a published finding as one graph: the judgment that asked, every adopted Belief down to the exact lines of the captures, what its answer became and which later judgments adopted that. It has no limit, so only a missing record is a gap. The same records as `GET /api/tickets/:ticketId/trace`, which also has the usage",
     params: { ticketId: Id },
     response: TicketGraph,
+  }),
+  getProvenance: operation({
+    method: HttpMethod.Get,
+    path: "/api/provenance",
+    summary:
+      "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`",
+    errors: [ApiErrorCode.NotFound],
+    query: {
+      sourceId: Id.optional(),
+      repository: Text.optional(),
+      number: queryNumber(z.int().positive().max(LARGEST_NUMBER)).optional(),
+      document: Text.optional(),
+      version: queryNumber(z.int().positive()).optional(),
+      ticketId: Id.optional(),
+      nodes,
+    },
+    response: Provenance,
   }),
 }

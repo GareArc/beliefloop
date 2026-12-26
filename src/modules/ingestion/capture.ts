@@ -14,7 +14,10 @@ export async function identityOf(...parts: string[]): Promise<string> {
 
 // One delivery captures one snapshot, so the capture is named after the operation. A retry or a redelivery of the same
 // signal names the same capture, and a changed upstream gives another operation and therefore another capture.
-export const sourceIdOf = (operationId: Id): Id => `source-${operationId}`
+const CAPTURE_PREFIX = "source-"
+export const sourceIdOf = (operationId: Id): Id => `${CAPTURE_PREFIX}${operationId}`
+// The operation that would have made this capture. Only its commit proves that it did.
+export const operationNamedBy = (sourceId: Id): Id | null => (sourceId.startsWith(CAPTURE_PREFIX) && sourceId.slice(CAPTURE_PREFIX.length)) || null
 
 export type CaptureInput = Omit<Source, "id" | "content_hash">
 

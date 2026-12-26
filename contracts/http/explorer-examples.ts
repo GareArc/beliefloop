@@ -1,9 +1,9 @@
 import type { Belief, BeliefRef } from "../cognition/belief"
 import type { Source, SourceRef } from "../cognition/source"
 import { EntityKind, entityKey, NOT_SHOWN } from "./entity"
-import type { BeliefSummary, CitedSource, JudgmentSummary, TicketTrace } from "./evidence"
+import type { BeliefSummary, CitedSource, JudgmentSummary, ModelUsageView, TicketTrace } from "./evidence"
 import type { Examples, NamedExamples } from "./examples"
-import { type EXPLORER_OPERATIONS, GapReason, GraphEdgeType, type GraphLink, type GraphNode, linksOf, toGraph } from "./explorer"
+import { type EXPLORER_OPERATIONS, GapReason, GraphEdgeType, type GraphLink, type GraphNode, linksOf, type Provenance, toGraph } from "./explorer"
 import type { FindingSummary } from "./workspace"
 
 type Names = keyof typeof EXPLORER_OPERATIONS
@@ -91,6 +91,25 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
   const retiredGuess = { ...summaryOf(guess), ref: { belief_id: guess.id, revision: 2 }, state: "retired" as const, confidence: "low" as const, recordedAt: at(20), origins: [sources.pull.origin.location] }
   const retirement = { retired: retiredGuess, reason: "The same pull request sets a limit further down.", retiredAt: at(20), origin: { operationId: "dream-1", actor: { kind: "dream" as const, id: "dream" }, at: at(20), ticketId: null } }
 
+  // One attempt that Provider made with the diff of pull request 412.
+  const counted = (known: number) => ({ known, unknownCalls: 0 })
+  const interpretation: ModelUsageView = { model: "deepseek/deepseek-flash", purpose: "judgment", calls: 1, failed: 0, inputTokens: counted(2140), cachedInputTokens: counted(1024), outputTokens: counted(310), totalTokens: counted(2450) }
+  const attempt = { runId: "run-3", actor: { kind: "provider" as const, id: "provider" }, startedAt: at(10), endedAt: at(11), status: "completed" as const, failure: null, usage: [interpretation] }
+  const nothingYet = { direct: { beliefs: [], tickets: [] }, downstream: { beliefs: [], tickets: [], unlisted: 0, isComplete: true }, missing: [], notShown: NOT_SHOWN }
+  const { ref: _, ...pullCapture } = citedSource(sources.pull, "L1")
+  const provenance: Provenance = {
+    record: { repository: "acme/gateway", number: 412 },
+    processing: { state: "admitted", attempts: 1, failure: null, settledAt: at(11) },
+    operationId: "pull-acme-gateway-412",
+    attempts: [attempt],
+    capture: { ref: { source_id: sources.pull.id }, ...pullCapture },
+    direct: { beliefs: [{ ref: refOf(observed), belief: summaryOf(observed), citations: observed.basis.source_refs, isAdmitted: true }], tickets: [{ finding: open, via: [refOf(observed)] }] },
+    downstream: { beliefs: [{ belief: summaryOf(inferred), distance: 1, via: [refOf(observed)] }], tickets: [], unlisted: 0, isComplete: true },
+    usage: [interpretation],
+    missing: [],
+    notShown: NOT_SHOWN,
+  }
+
   const examples: Pick<Examples, Names> = {
     getBeliefGraph: {
       params: { beliefKey: "belief-gap@1" },
@@ -122,6 +141,7 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
         notShown: NOT_SHOWN,
       },
     },
+    getProvenance: { query: { repository: "acme/gateway", number: "412" }, response: provenance },
     // The same Ticket after its resolution: the answer became a Belief, and a later judgment adopted it.
     getTicketGraph: {
       params: { ticketId: resolved.id },
@@ -143,6 +163,34 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
   }
 
   const named: NamedExamples = {
+    getProvenance: {
+      responses: {
+        empty: {
+          summary: "It was read and holds nothing to remember. No capture is stored then, and the reading was still paid for",
+          value: {
+            ...nothingYet,
+            record: { repository: "acme/web", number: 87 },
+            processing: { state: "empty", attempts: 1, failure: null, settledAt: at(11) },
+            operationId: "pull-acme-web-87",
+            attempts: [{ ...attempt, runId: "run-4" }],
+            capture: null,
+            usage: [interpretation],
+          },
+        },
+        unreachable: {
+          summary: "The content could never be fetched, so there is no operation, no run and no capture",
+          value: {
+            ...nothingYet,
+            record: { repository: "acme/web", number: 88 },
+            processing: { state: "failed", attempts: 3, failure: { code: "unavailable", message: "GitHub could not be reached or did not answer in time", retryable: true }, settledAt: at(12) },
+            operationId: null,
+            attempts: [],
+            capture: null,
+            usage: [],
+          },
+        },
+      },
+    },
     getBeliefGraph: {
       responses: {
         sharedAncestor: {

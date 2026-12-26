@@ -1872,11 +1872,8 @@
                     },
                     {
                       "id": "explorer",
-                      "supported": "some",
-                      "plannedOperations": [
-                        "getBeliefGraph",
-                        "getBeliefImpact"
-                      ],
+                      "supported": "all",
+                      "plannedOperations": [],
                       "permitted": "all",
                       "configured": true,
                       "state": "idle",
@@ -11160,9 +11157,8 @@
           "Belief explorer"
         ],
         "summary": "The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -12121,9 +12117,6 @@
           "500": {
             "$ref": "#/components/responses/Error_internal"
           },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
-          },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
           }
@@ -12347,9 +12340,8 @@
           "Belief explorer"
         ],
         "summary": "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs",
-        "description": "Planned: a live server answers 501, and a fixture server with the examples.",
         "x-access": "member",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "parameters": [
           {
             "in": "path",
@@ -12558,9 +12550,6 @@
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error_not_implemented"
           },
           "503": {
             "$ref": "#/components/responses/Error_unavailable"
@@ -13179,6 +13168,432 @@
                         "at": null,
                         "reason": null
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/provenance": {
+      "get": {
+        "operationId": "getProvenance",
+        "tags": [
+          "Belief explorer"
+        ],
+        "summary": "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sourceId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repository",
+            "schema": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "example": "acme/gateway"
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            },
+            "example": "412"
+          },
+          {
+            "in": "query",
+            "name": "document",
+            "schema": {
+              "$ref": "#/components/schemas/Text"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "in": "query",
+            "name": "ticketId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nodes",
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provenance"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "record": {
+                        "repository": "acme/gateway",
+                        "number": 412
+                      },
+                      "processing": {
+                        "state": "admitted",
+                        "attempts": 1,
+                        "failure": null,
+                        "settledAt": "2026-12-20T09:11:00.000Z"
+                      },
+                      "operationId": "pull-acme-gateway-412",
+                      "attempts": [
+                        {
+                          "runId": "run-3",
+                          "actor": {
+                            "kind": "provider",
+                            "id": "provider"
+                          },
+                          "startedAt": "2026-12-20T09:10:00.000Z",
+                          "endedAt": "2026-12-20T09:11:00.000Z",
+                          "status": "completed",
+                          "failure": null,
+                          "usage": [
+                            {
+                              "model": "deepseek/deepseek-flash",
+                              "purpose": "judgment",
+                              "calls": 1,
+                              "failed": 0,
+                              "inputTokens": {
+                                "known": 2140,
+                                "unknownCalls": 0
+                              },
+                              "cachedInputTokens": {
+                                "known": 1024,
+                                "unknownCalls": 0
+                              },
+                              "outputTokens": {
+                                "known": 310,
+                                "unknownCalls": 0
+                              },
+                              "totalTokens": {
+                                "known": 2450,
+                                "unknownCalls": 0
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "capture": {
+                        "ref": {
+                          "source_id": "source-pull-412"
+                        },
+                        "displayId": "S-9GCKE",
+                        "source": {
+                          "id": "source-pull-412",
+                          "media_type": "text/x-diff",
+                          "content_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                          "captured_at": "2026-12-20T09:10:00.000Z",
+                          "origin": {
+                            "location": "https://github.com/acme/gateway/pull/412",
+                            "version": "9f1c2d3"
+                          },
+                          "coverage": "The whole diff of the pull request."
+                        }
+                      },
+                      "direct": {
+                        "beliefs": [
+                          {
+                            "ref": {
+                              "belief_id": "belief-gateway",
+                              "revision": 1
+                            },
+                            "belief": {
+                              "ref": {
+                                "belief_id": "belief-gateway",
+                                "revision": 1
+                              },
+                              "displayId": "B-KX4GV",
+                              "kind": "observed",
+                              "state": "active",
+                              "subject": "Web gateway",
+                              "aspect": "Upload limit",
+                              "claim": "The web gateway refuses request bodies above 20 MB.",
+                              "scope": "acme/gateway main at 9f1c2d3",
+                              "confidence": "high",
+                              "recordedAt": "2026-12-20T09:11:00.000Z",
+                              "origins": [
+                                "https://github.com/acme/gateway/pull/412"
+                              ]
+                            },
+                            "citations": [
+                              {
+                                "source_id": "source-pull-412",
+                                "locator": "L8-L9"
+                              }
+                            ],
+                            "isAdmitted": true
+                          }
+                        ],
+                        "tickets": [
+                          {
+                            "finding": {
+                              "id": "ticket-1",
+                              "displayId": "F-6YR4B",
+                              "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                              "classification": "difference",
+                              "delivery": "notify",
+                              "proposer": {
+                                "kind": "skeptic",
+                                "id": "skeptic"
+                              },
+                              "publishedAt": "2026-12-20T09:26:00.000Z",
+                              "topics": [
+                                {
+                                  "id": "topic-upload-limits",
+                                  "name": "Upload limits"
+                                }
+                              ],
+                              "isRead": false,
+                              "status": "open",
+                              "resolvedAt": null,
+                              "processing": null,
+                              "commentCount": 1
+                            },
+                            "via": [
+                              {
+                                "belief_id": "belief-gateway",
+                                "revision": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "downstream": {
+                        "beliefs": [
+                          {
+                            "belief": {
+                              "ref": {
+                                "belief_id": "belief-gap",
+                                "revision": 1
+                              },
+                              "displayId": "B-JDXYX",
+                              "kind": "inferred",
+                              "state": "active",
+                              "subject": "Upload size",
+                              "aspect": "Limit in the web client",
+                              "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
+                              "scope": "Web client",
+                              "confidence": "high",
+                              "recordedAt": "2026-12-20T09:14:00.000Z",
+                              "origins": []
+                            },
+                            "distance": 1,
+                            "via": [
+                              {
+                                "belief_id": "belief-gateway",
+                                "revision": 1
+                              }
+                            ]
+                          }
+                        ],
+                        "tickets": [],
+                        "unlisted": 0,
+                        "isComplete": true
+                      },
+                      "usage": [
+                        {
+                          "model": "deepseek/deepseek-flash",
+                          "purpose": "judgment",
+                          "calls": 1,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 2140,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 1024,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 310,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 2450,
+                            "unknownCalls": 0
+                          }
+                        }
+                      ],
+                      "missing": [],
+                      "notShown": [
+                        "private_reviews"
+                      ]
+                    }
+                  },
+                  "empty": {
+                    "summary": "It was read and holds nothing to remember. No capture is stored then, and the reading was still paid for",
+                    "value": {
+                      "direct": {
+                        "beliefs": [],
+                        "tickets": []
+                      },
+                      "downstream": {
+                        "beliefs": [],
+                        "tickets": [],
+                        "unlisted": 0,
+                        "isComplete": true
+                      },
+                      "missing": [],
+                      "notShown": [
+                        "private_reviews"
+                      ],
+                      "record": {
+                        "repository": "acme/web",
+                        "number": 87
+                      },
+                      "processing": {
+                        "state": "empty",
+                        "attempts": 1,
+                        "failure": null,
+                        "settledAt": "2026-12-20T09:11:00.000Z"
+                      },
+                      "operationId": "pull-acme-web-87",
+                      "attempts": [
+                        {
+                          "runId": "run-4",
+                          "actor": {
+                            "kind": "provider",
+                            "id": "provider"
+                          },
+                          "startedAt": "2026-12-20T09:10:00.000Z",
+                          "endedAt": "2026-12-20T09:11:00.000Z",
+                          "status": "completed",
+                          "failure": null,
+                          "usage": [
+                            {
+                              "model": "deepseek/deepseek-flash",
+                              "purpose": "judgment",
+                              "calls": 1,
+                              "failed": 0,
+                              "inputTokens": {
+                                "known": 2140,
+                                "unknownCalls": 0
+                              },
+                              "cachedInputTokens": {
+                                "known": 1024,
+                                "unknownCalls": 0
+                              },
+                              "outputTokens": {
+                                "known": 310,
+                                "unknownCalls": 0
+                              },
+                              "totalTokens": {
+                                "known": 2450,
+                                "unknownCalls": 0
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "capture": null,
+                      "usage": [
+                        {
+                          "model": "deepseek/deepseek-flash",
+                          "purpose": "judgment",
+                          "calls": 1,
+                          "failed": 0,
+                          "inputTokens": {
+                            "known": 2140,
+                            "unknownCalls": 0
+                          },
+                          "cachedInputTokens": {
+                            "known": 1024,
+                            "unknownCalls": 0
+                          },
+                          "outputTokens": {
+                            "known": 310,
+                            "unknownCalls": 0
+                          },
+                          "totalTokens": {
+                            "known": 2450,
+                            "unknownCalls": 0
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "unreachable": {
+                    "summary": "The content could never be fetched, so there is no operation, no run and no capture",
+                    "value": {
+                      "direct": {
+                        "beliefs": [],
+                        "tickets": []
+                      },
+                      "downstream": {
+                        "beliefs": [],
+                        "tickets": [],
+                        "unlisted": 0,
+                        "isComplete": true
+                      },
+                      "missing": [],
+                      "notShown": [
+                        "private_reviews"
+                      ],
+                      "record": {
+                        "repository": "acme/web",
+                        "number": 88
+                      },
+                      "processing": {
+                        "state": "failed",
+                        "attempts": 3,
+                        "failure": {
+                          "code": "unavailable",
+                          "message": "GitHub could not be reached or did not answer in time",
+                          "retryable": true
+                        },
+                        "settledAt": "2026-12-20T09:12:00.000Z"
+                      },
+                      "operationId": null,
+                      "attempts": [],
+                      "capture": null,
+                      "usage": []
                     }
                   }
                 }
@@ -32823,7 +33238,8 @@
               "upstream",
               "downstream",
               "both"
-            ]
+            ],
+            "description": "`upstream`: what it rests on, with the captures of these Beliefs and the Tickets whose answers they are. `downstream`: what rests on it, with the published Tickets that name these Beliefs. `both`: the Beliefs of both, with the captures and the Tickets of all of them. Of a record that was reached, only the links to other records of the answer are shown. So a dependent can have further premises, and a Ticket further evidence: ask for its own graph."
           },
           "depth": {
             "type": "integer",
@@ -33367,7 +33783,8 @@
               "sources": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "Each capture once, however many of its lines are cited"
               }
             },
             "required": [
@@ -33408,7 +33825,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "What rests on it, directly or through other Beliefs. The nearest first"
+            "description": "What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one"
           },
           "tickets": {
             "type": "array",
@@ -33440,7 +33857,7 @@
             "items": {
               "$ref": "#/components/schemas/CitedSource"
             },
-            "description": "The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief"
+            "description": "The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief"
           },
           "unlisted": {
             "type": "integer",
@@ -33449,7 +33866,8 @@
             "description": "How many more Beliefs stand just behind the limit"
           },
           "isComplete": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "False if there is something unlisted, or if a record that is named here cannot be found"
           },
           "notShown": {
             "$ref": "#/components/schemas/NotShown"
@@ -33536,6 +33954,414 @@
           "root",
           "graph",
           "review"
+        ],
+        "additionalProperties": false
+      },
+      "Provenance": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way"
+          },
+          "processing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "admitted",
+                      "empty",
+                      "failed"
+                    ]
+                  },
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "failure": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OperationFailure"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere"
+                  },
+                  "settledAt": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Timestamp"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "attempts",
+                  "failure",
+                  "settledAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved"
+          },
+          "operationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content"
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttemptView"
+            },
+            "description": "Every recorded run of this operation, the first one first. `processing.attempts` can differ: a retry by a person starts it anew, and an attempt that could not fetch the content has no run"
+          },
+          "capture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CitedSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The immutable capture that the evidence cites. Null while nothing was admitted, because only an admission stores one"
+          },
+          "direct": {
+            "type": "object",
+            "properties": {
+              "beliefs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "description": "The first exact revision that cites the capture",
+                      "$ref": "#/components/schemas/BeliefRef"
+                    },
+                    "belief": {
+                      "$ref": "#/components/schemas/BeliefSummary"
+                    },
+                    "citations": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SourceRef"
+                      },
+                      "description": "Exactly what it cites. `getSourceFragment` shows the lines"
+                    },
+                    "isAdmitted": {
+                      "type": "boolean",
+                      "description": "Whether this reading created it. False for a Belief of another operation that cites the capture too"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "belief",
+                    "citations",
+                    "isAdmitted"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "tickets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "finding": {
+                      "$ref": "#/components/schemas/FindingSummary"
+                    },
+                    "via": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BeliefRef"
+                      },
+                      "description": "Which of `beliefs` it names. Empty if it cites only the capture"
+                    }
+                  },
+                  "required": [
+                    "finding",
+                    "via"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "beliefs",
+              "tickets"
+            ],
+            "additionalProperties": false,
+            "description": "What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture"
+          },
+          "downstream": {
+            "type": "object",
+            "properties": {
+              "beliefs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "belief": {
+                      "$ref": "#/components/schemas/BeliefSummary"
+                    },
+                    "distance": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "1 if it has this Belief as a premise. The shortest way counts"
+                    },
+                    "via": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BeliefRef"
+                      },
+                      "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                    }
+                  },
+                  "required": [
+                    "belief",
+                    "distance",
+                    "via"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What rests on it, directly or through other Beliefs. The nearest first. Only this exact revision counts. What cited a Belief before its retirement stays at the revision that it cited, so ask for that one"
+              },
+              "tickets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "finding": {
+                      "$ref": "#/components/schemas/FindingSummary"
+                    },
+                    "via": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BeliefRef"
+                      },
+                      "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                    }
+                  },
+                  "required": [
+                    "finding",
+                    "via"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"
+              },
+              "unlisted": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many more Beliefs stand just behind the limit"
+              },
+              "isComplete": {
+                "type": "boolean",
+                "description": "False if there is something unlisted, or if a record that is named here cannot be found"
+              }
+            },
+            "required": [
+              "beliefs",
+              "tickets",
+              "unlisted",
+              "isComplete"
+            ],
+            "additionalProperties": false,
+            "description": "What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again"
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageView"
+            },
+            "description": "Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "$ref": "#/components/schemas/Text"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/Text"
+                }
+              },
+              "required": [
+                "what",
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What is recorded only in part or was not found: a `run`, of which nothing or not everything is left, or the `trace` of an operation that has no run. The usage is then a lower bound"
+          },
+          "notShown": {
+            "$ref": "#/components/schemas/NotShown"
+          }
+        },
+        "required": [
+          "record",
+          "processing",
+          "operationId",
+          "attempts",
+          "capture",
+          "direct",
+          "downstream",
+          "usage",
+          "missing",
+          "notShown"
+        ],
+        "additionalProperties": false
+      },
+      "ProvenanceRecord": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "number": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "repository",
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "document": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "document",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ticketId": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "ticketId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "AttemptView": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/ActorRef"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageView"
+            }
+          }
+        },
+        "required": [
+          "runId",
+          "actor",
+          "startedAt",
+          "endedAt",
+          "status",
+          "failure",
+          "usage"
         ],
         "additionalProperties": false
       },
