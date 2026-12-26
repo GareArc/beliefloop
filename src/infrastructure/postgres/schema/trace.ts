@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { foreignKey, index, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
 import type { Id, JsonValue, TraceRef } from "../../../../contracts"
 import { exactText, instant, json } from "../columns"
@@ -32,5 +33,9 @@ export const traceEvents = pgTable(
     primaryKey({ name: "trace_events_pk", columns: [table.runId, table.sequence] }),
     unique(ONE_DECISION_PER_OPERATION).on(table.decidesOperation),
     foreignKey({ name: "trace_events_run_fk", columns: [table.runId], foreignColumns: [traceRuns.runId] }),
+    // For the status of the system, which many screens ask for every few seconds: the last calls of a model, and the
+    // last recorded judgments. A query has to repeat the condition word for word.
+    index("trace_events_model_calls").on(table.timestamp).where(sql`${table.name} = 'call.ended' and (${table.data} -> 'model') is not null`),
+    index("trace_events_judgments").on(table.timestamp).where(sql`${table.decidesOperation} is not null`),
   ],
 )

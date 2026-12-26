@@ -1,5 +1,5 @@
 {
-  "id": "c9290896-a707-4545-b7fb-094b37686263",
+  "id": "d1bbc459-bc98-4a33-a35a-ad804ba0d9be",
   "prevId": "99ccd620-83a7-480c-b35a-3df0d85aff7d",
   "version": "7",
   "dialect": "postgresql",
@@ -1644,7 +1644,40 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "trace_events_model_calls": {
+          "name": "trace_events_model_calls",
+          "columns": [
+            {
+              "expression": "timestamp",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"trace_events\".\"name\" = 'call.ended' and (\"trace_events\".\"data\" -> 'model') is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trace_events_judgments": {
+          "name": "trace_events_judgments",
+          "columns": [
+            {
+              "expression": "timestamp",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"trace_events\".\"decides_operation\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "trace_events_run_fk": {
           "name": "trace_events_run_fk",

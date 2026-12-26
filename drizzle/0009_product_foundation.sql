@@ -34,4 +34,6 @@ CREATE TABLE "workspace_setups" (
 --> statement-breakpoint
 ALTER TABLE "intake_repositories" ADD COLUMN "archived_at" timestamp(3) with time zone;--> statement-breakpoint
 ALTER TABLE "member_sessions" ADD CONSTRAINT "member_sessions_member_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "member_sessions_member_index" ON "member_sessions" USING btree ("member_id");
+CREATE INDEX "member_sessions_member_index" ON "member_sessions" USING btree ("member_id");--> statement-breakpoint
+CREATE INDEX "trace_events_model_calls" ON "trace_events" USING btree ("timestamp") WHERE "trace_events"."name" = 'call.ended' and ("trace_events"."data" -> 'model') is not null;--> statement-breakpoint
+CREATE INDEX "trace_events_judgments" ON "trace_events" USING btree ("timestamp") WHERE "trace_events"."decides_operation" is not null;
