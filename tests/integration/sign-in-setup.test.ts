@@ -1,5 +1,6 @@
 // The first setup, the recovery and the upgrade of an installation that held its sign-in in the environment.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { eq } from "drizzle-orm"
 import { SETUP_COOKIE } from "../../contracts/http"
 import { memberSessions, members as memberRows, signInChanges } from "../../src/infrastructure/postgres/schema/members"
 import { settings as settingsRows, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
@@ -27,6 +28,8 @@ afterEach(async () => {
 
 // A copy, because a matcher of Bun writes itself into the object that it looks at.
 const authOf = async (app: Application): Promise<Readiness["auth"]> => structuredClone((await app.readiness()).auth)
+// Other areas can take over what the environment of the test run holds.
+const signInRows = (db: Application["database"]["db"]) => db.select().from(settingsRows).where(eq(settingsRows.area, "sign_in"))
 const eventsOf = (event: string) => installation.logged.filter(entry => entry.event === event)
 const SETUP_REQUIRED: Readiness["auth"] = { ready: true, problems: [], state: "setup_required" }
 const CONFIGURED: Readiness["auth"] = { ready: true, problems: [], state: "configured" }
@@ -66,7 +69,7 @@ describe("the first setup", () => {
     expect(await mira.who()).toMatchObject({ name: "Mira Novak", email: "mira@example.com", role: "admin" })
     expect(mira.cookies.has(SETUP_COOKIE)).toBe(false)
     expect([await authOf(app), await mira.status()]).toEqual([CONFIGURED, { ...waiting, initialized: true }] as never)
-    expect(await mira.call("GET", "/api/settings/changes")).toMatchObject({ body: { items: [{ area: "sign_in", action: "activated", outcome: "applied", version: 1, actor: { kind: "operator" }, keys: ["allowedDomain", "clientId", "clientSecret"] }] } })
+    expect(await mira.call("GET", "/api/settings/changes?area=sign_in")).toMatchObject({ body: { items: [{ area: "sign_in", action: "activated", outcome: "applied", version: 1, actor: { kind: "operator" }, keys: ["allowedDomain", "clientId", "clientSecret"] }] } })
 
     // Everybody else of the domain signs in as a member.
     const ben = new Visitor(app)
@@ -107,7 +110,7 @@ describe("the first setup", () => {
     await slow.redeem(later)
     clock.advance(SETUP_LIFETIME_MS)
     expect(errorOf(await slow.call("PUT", "/api/auth/setup/sign-in", STAGED))).toEqual([401, "unauthenticated"])
-    expect([await app.database.db.select().from(memberRows), await app.database.db.select().from(settingsRows)]).toEqual([[], []])
+    expect([await app.database.db.select().from(memberRows), await signInRows(app.database.db)]).toEqual([[], []])
   })
 
   test("many wrong codes are slowed down, and a right one works a minute later", async () => {
@@ -139,7 +142,7 @@ describe("the first setup", () => {
     await visitor.step("saveSetupSignIn", { ...STAGED, clientSecret: undefined })
     expect(await visitor.finish(callback)).toBe(`${ORIGIN}/?signInError=expired`)
     const { db } = app.database
-    expect([await db.select().from(memberRows), await db.select().from(settingsRows), await db.select().from(memberSessions)]).toEqual([[], [], []])
+    expect([await db.select().from(memberRows), await signInRows(db), await db.select().from(memberSessions)]).toEqual([[], [], []])
     expect(await visitor.status()).toMatchObject({ initialized: false, codeRedeemed: true })
     expect(await visitor.go("startSetupSignIn", "mira")).toBe(`${ORIGIN}/`)
     expect(await visitor.who()).toMatchObject({ role: "admin" })
@@ -162,7 +165,7 @@ describe("the first setup", () => {
     expect(ends.toSorted()).toEqual([`${ORIGIN}/`, ...Array.from({ length: 3 }, () => `${ORIGIN}/?signInError=expired`)])
     const { db } = other.database
     expect(await db.select().from(memberRows)).toMatchObject([{ role: "admin" }])
-    expect(await db.select().from(settingsRows)).toMatchObject([{ version: 1 }])
+    expect(await signInRows(db)).toMatchObject([{ version: 1 }])
     expect(await db.select().from(memberSessions)).toHaveLength(1)
   })
 
@@ -242,7 +245,7 @@ describe("an installation whose sign-in stood in the environment", () => {
     expect(await authOf(app)).toEqual({ ready: false, problems: ["GOOGLE_ALLOWED_DOMAIN is required"], state: "misconfigured" })
     app = await installation.restart(app, { environment: { ...LEGACY, BOOTSTRAP_ADMIN_EMAIL: "" } })
     expect((await authOf(app)).problems).toEqual(["BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin"])
-    expect(await app.database.db.select().from(settingsRows)).toEqual([])
+    expect(await signInRows(app.database.db)).toEqual([])
     app = await installation.restart(app, { environment: LEGACY })
     expect(await authOf(app)).toEqual(CONFIGURED)
   })

@@ -25,6 +25,7 @@ import {
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
+import { createFixtureModels } from "./fixture-models"
 import { createFixtureNotifications } from "./fixture-notifications"
 import { createFixtureOrganization } from "./fixture-organization"
 import { fixtureHandlers } from "./fixtures"
@@ -633,6 +634,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   return {
     ...fixtureHandlers,
     ...createFixtureIntake({ now }),
+    ...createFixtureModels(now),
     ...organization.handlers,
     ...createFixtureNotifications(now),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),

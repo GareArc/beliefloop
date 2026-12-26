@@ -31,6 +31,7 @@ import { createGuidanceHandlers } from "./application/guidance"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
+import { createModelHandlers } from "./application/models"
 import { createSettingsHandlers } from "./application/settings"
 import { createOrganizationHandlers, defineWorkspace } from "./application/organization"
 import { memberPeople, type People, presetPeople } from "./application/people"
@@ -38,13 +39,13 @@ import { createSetupService } from "./application/setup"
 import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
 import { createSignInSettingsHandlers, type SignInSettingsPorts } from "./application/sign-in-settings"
 import { takeOverEnvironment } from "./application/sign-in-start"
-import { createStatusHandlers, type ProcessFacts } from "./application/status"
+import { createStatusHandlers, modelOf, type ProcessFacts } from "./application/status"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createGoogleIdentityProvider, type GoogleOptions } from "./infrastructure/google/identity-provider"
-import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
+import { createEndpointChecker, createModelsFrom, type Models, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
@@ -54,6 +55,7 @@ import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemberStore, type PolicyOf } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
+import { createModelCallRecords } from "./infrastructure/postgres/model-call-records"
 import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createPaidCallControl, type PaidCallControl } from "./infrastructure/postgres/paid-call-gate"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
@@ -71,6 +73,7 @@ import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
 import { createGroups, createMembers, type Groups, type MemberPolicy, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
+import { createModelSettings, type ModelSettings, parseModelCatalog } from "./modules/models"
 import { createSessions } from "./modules/sessions"
 import { createSettings, type SettingsService } from "./modules/settings"
 import { createSignInChanges, defineSignInSettings, policyOf } from "./modules/sign-in"
@@ -286,6 +289,8 @@ export type Application = Platform & {
   topics: Topics
   // What workspace.yaml says: the ID and the first name of the workspace, and the preset members with their groups.
   directory: Directory
+  // Which model each role uses and with which key. `readiness` tells what they lack at this moment.
+  modelSettings: ModelSettings
   // Versioned settings and their secrets. Each owner defines its own area.
   settings: SettingsService
   // Stands before every paid model call of every process that uses this database.
@@ -312,7 +317,7 @@ export type Application = Platform & {
 // cannot be prepared, the application still starts without it, says so, and the projection sync tries again.
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
-  const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
+  const modelCatalog = parseModelCatalog(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
   const directory = toDirectory(Bun.YAML.parse(options.workspaceConfig ?? (await Bun.file(WORKSPACE_FILE).text())))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
@@ -333,8 +338,13 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const gitHubCredential = defineGitHubCredential(settingsService)
   if ((await importGitHubToken(gitHubCredential, process.env.GITHUB_TOKEN)) === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   const paidCalls = createPaidCallControl(database)
-  const models = createModels(modelConfig, process.env, paidCalls)
-  if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
+  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, canStoreKeys: Boolean(config.settingsKey), log })
+  await modelSettings.importEnvironment()
+  const { problems } = await modelSettings.readiness()
+  const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
+  const { embedding, concurrentCalls } = modelCatalog.config
+  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls)
+  if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
   const memory = createMemory({
     canonical: core,
     store: createProjectionStore(memoryStorage.database),
@@ -566,7 +576,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const processFacts: ProcessFacts = {
     startedAt: clock.now(),
     backgroundWork: options.backgroundWork ?? null,
-    missingSettings: models.missingSecrets,
+    models: () => modelSettings.readiness(),
     hasGitHubToken: async () => (await gitHubTokenState(gitHubCredential)).isSet,
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
@@ -589,6 +599,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createSettingsHandlers(settingsService),
       // The client at Google and the domain (#94).
       ...createSignInSettingsHandlers(signIn),
+      // The models of the roles, their keys and what they used (#96).
+      ...createModelHandlers({ models: modelSettings, checker: createEndpointChecker(), records: createModelCallRecords(database), isCharged: model => !runsLocally(model), now }),
       // Members (#86).
       ...createMemberHandlers({ people, members }),
       // Workspace and groups (#95).
@@ -631,7 +643,10 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         sources,
         tickets: interaction,
         tokenState: () => gitHubTokenState(gitHubCredential),
-        hasModelKey: !models.missingSecrets.includes((modelConfig.roles.provider ?? modelConfig.generation).keyEnv),
+        hasModelKey: async () => {
+          const { isMissing, isHalted } = modelOf(await modelSettings.readiness(), [ActorKind.Provider])
+          return !isMissing && !isHalted
+        },
         now,
       }),
       // The credential of GitHub (#97).
@@ -644,6 +659,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     ...platform,
     directory,
     settings: settingsService,
+    modelSettings,
     paidCalls,
     identity,
     api,

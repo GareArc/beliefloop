@@ -12,8 +12,9 @@ import {
   SetupStepId,
   type WorkspaceSetup,
 } from "../../contracts/http"
+import type { ModelReadiness } from "../modules/models"
 import type { People } from "./people"
-import { ACTIONS, type BeliefFacts, countsOf, type IntakeFacts, type OperationalRecords, type ProcessFacts, repositoryFacts, type RepositoryFacts, type WorkFacts } from "./status"
+import { ACTIONS, type BeliefFacts, countsOf, type IntakeFacts, modelAction, modelOf, type OperationalRecords, type ProcessFacts, repositoryFacts, type RepositoryFacts, type WorkFacts } from "./status"
 
 export type Completion = { at: Timestamp; by: Id }
 
@@ -34,12 +35,12 @@ export type SetupPorts = {
   store: SetupStore
   records: Pick<OperationalRecords, "intake" | "repositories" | "beliefs">
   people: Pick<People, "find">
-  process: Pick<ProcessFacts, "missingSettings" | "hasGitHubToken" | "areSourcesHalted">
+  process: Pick<ProcessFacts, "models" | "hasGitHubToken" | "areSourcesHalted">
   now(): Date
 }
 
 type Steps = WorkspaceSetup["steps"]
-type Facts = { intake: IntakeFacts; beliefs: BeliefFacts; repositories: RepositoryFacts; hasGitHubToken: boolean }
+type Facts = { models: ModelReadiness; intake: IntakeFacts; beliefs: BeliefFacts; repositories: RepositoryFacts; hasGitHubToken: boolean }
 
 const has = ({ active, retired }: BeliefFacts) => active + retired > 0
 const isRead = ({ admitted, empty }: WorkFacts) => admitted + empty > 0
@@ -52,8 +53,8 @@ const blocked = (...needs: NextAction[]) => ({ state: "blocked" as const, needs 
 export function createSetupService({ workspaceId, store, records, people, process, now }: SetupPorts) {
   async function factsNow(): Promise<Facts> {
     const at = now()
-    const [intake, beliefs, repositories, hasGitHubToken] = await Promise.all([records.intake(at), records.beliefs(), records.repositories(at), process.hasGitHubToken()])
-    return { intake, beliefs, repositories: repositoryFacts(repositories, at), hasGitHubToken }
+    const [models, intake, beliefs, repositories, hasGitHubToken] = await Promise.all([process.models(), records.intake(at), records.beliefs(), records.repositories(at), process.hasGitHubToken()])
+    return { models, intake, beliefs, repositories: repositoryFacts(repositories, at), hasGitHubToken }
   }
 
   function guidanceStep({ guidanceCount, documentCount }: IntakeFacts) {
@@ -69,12 +70,13 @@ export function createSetupService({ workspaceId, store, records, people, proces
     return blocked(ACTIONS.checkRepository, ...(hasGitHubToken ? [] : [ACTIONS.setGitHubToken]), ACTIONS.addRepository)
   }
 
-  function ingestionStep({ intake: { documents, pullRequests }, beliefs, repositories }: Facts) {
+  function ingestionStep({ models, intake: { documents, pullRequests }, beliefs, repositories }: Facts) {
     // A Belief can also come from a command that leaves no document and no pull request.
     if (isRead(documents) || isRead(pullRequests) || has(beliefs)) return done
     const waits = documents.waiting + pullRequests.waiting > 0
-    if (waits && process.missingSettings.length > 0) return blocked(ACTIONS.setModelKey)
-    if (waits && process.areSourcesHalted()) return blocked(ACTIONS.correctModel)
+    const { isMissing, isHalted } = modelOf(models, ["provider"])
+    if (waits && isMissing) return blocked(modelAction(ACTIONS.setModelKey, models)!)
+    if (waits && (isHalted || process.areSourcesHalted())) return blocked(modelAction(ACTIONS.correctModel, models)!)
     if (waits || documents.running + pullRequests.running + pullRequests.paused > 0) return { state: "in_progress" as const, needs: [] }
     const retries = [...(documents.retryable > 0 ? [ACTIONS.retryDocuments] : []), ...(pullRequests.retryable > 0 ? [ACTIONS.retryPullRequests] : [])]
     if (retries.length > 0) return blocked(...retries, ACTIONS.addDocument)

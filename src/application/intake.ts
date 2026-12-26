@@ -59,8 +59,8 @@ export type IntakePorts = {
   tickets: Pick<TicketReader, "get">
   // What can be told about the token for GitHub now. Never the token.
   tokenState(): Promise<SecretState>
-  // Whether the key of the model that reads pull requests and documents is set. True unless it is known to be missing.
-  hasModelKey?: boolean
+  // Whether the model that reads pull requests and documents has its key at this moment. True unless it is known to be missing.
+  hasModelKey?: boolean | (() => Promise<boolean>)
   now(): Date
 }
 
@@ -95,7 +95,19 @@ function guarded(handlers: Handlers<typeof INTAKE_OPERATIONS>): Handlers<typeof 
 // Data sources over HTTP. No operation waits for a collection or a model. Only an access check waits for GitHub, and
 // `sources` bounds it.
 export function createIntakeService({ sources, tickets, tokenState, hasModelKey = true, now }: IntakePorts): Handlers<typeof INTAKE_OPERATIONS> {
-  const present = (): Moment => ({ now: now().toISOString(), isModelReady: hasModelKey && !sources.isHalted() })
+  // The rows of one list share a read.
+  let asking: Promise<boolean> | null = null
+  const isKeyed = async () => {
+    if (typeof hasModelKey === "boolean") return hasModelKey
+    asking ??= hasModelKey().finally(() => {
+      asking = null
+    })
+    return asking
+  }
+  const present = async (): Promise<Moment> => {
+    const isReady = await isKeyed()
+    return { now: now().toISOString(), isModelReady: isReady && !sources.isHalted() }
+  }
 
   async function repositoryAt({ owner, name }: Path): Promise<Repository> {
     const found = await sources.repository(`${owner}/${name}`)
@@ -105,7 +117,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
 
   async function repositoryFor(action: RepositoryAction, path: Path): Promise<Repository> {
     const found = await repositoryAt(path)
-    const refusal = repositoryRefusal(action, found, present())
+    const refusal = repositoryRefusal(action, found, await present())
     if (refusal) throw conflict(refusal)
     return found
   }
@@ -130,15 +142,15 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
   }
 
   async function retry(key: DeliveryKey, processing: Processing, repository: Repository | null): Promise<void> {
-    const refusal = retryRefusal(processing, repository, present())
+    const refusal = retryRefusal(processing, repository, await present())
     if (refusal) throw conflict(refusal)
     if (!(await sources.retry(key))) throw conflict("There is nothing to retry")
   }
 
   // What a pull request and a version have in common.
-  function toProcessing(principal: Principal, processing: Processing, repository: Repository | null) {
+  async function toProcessing(principal: Principal, processing: Processing, repository: Repository | null) {
     const { state, attempts, failure, settledAt } = processing
-    const moment = present()
+    const moment = await present()
     const allowedActions = retryActions(principal, processing, repository, moment)
     const view: IntakeProcessing = { state, attempts, failure: shownFailure(failure), settledAt, canRetry: allowedActions.length > 0 }
     return { status: processingStatus(processing, repository, moment), allowedActions, processing: view }
@@ -146,9 +158,9 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
   const countOf = async ({ state, operationId }: Processing) =>
     state === DeliveryState.Admitted ? (await sources.admittedBy(operationId!)).length : 0
 
-  function toRepository(principal: Principal, repository: Repository): RepositoryView {
+  async function toRepository(principal: Principal, repository: Repository): Promise<RepositoryView> {
     const { isCollecting, ...rest } = repository
-    const moment = present()
+    const moment = await present()
     return {
       ...rest,
       url: `https://github.com/${repository.repository}`,
@@ -171,7 +183,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
       repository,
       number,
       url: `https://github.com/${repository}/pull/${number}`,
-      ...toProcessing(principal, processing, from),
+      ...(await toProcessing(principal, processing, from)),
       beliefCount: await countOf(processing),
     }
   }
@@ -181,7 +193,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     const isAsked = guidance && processing.state === DeliveryState.Admitted
     return {
       ...rest,
-      ...toProcessing(principal, processing, null),
+      ...(await toProcessing(principal, processing, null)),
       beliefCount: await countOf(processing),
       maintenance: maintainedAt !== null ? "done" : isAsked ? "pending" : null,
     }
@@ -261,12 +273,12 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
 
     async listRepositories({ query: { archived = false }, principal }) {
       const listed = (await sources.repositories()).filter(({ archivedAt }) => (archivedAt !== null) === archived)
-      return { repositories: listed.map(repository => toRepository(principal, repository)) }
+      return { repositories: await Promise.all(listed.map(repository => toRepository(principal, repository))) }
     },
     async addRepository({ body: { repository }, principal }) {
       const added = await sources.addRepository(repository)
       try {
-        return toRepository(principal, await sources.checkAccess(added.repository))
+        return await toRepository(principal, await sources.checkAccess(added.repository))
       } catch (error) {
         if (!(error instanceof OperationError)) throw error
         // GitHub gave no answer about it. It was added all the same, and the answer shows what is known.

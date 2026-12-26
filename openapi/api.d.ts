@@ -854,6 +854,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Providers, profiles, the default and the model of each role, with what is missing. Never a key
+         * @description Only for an Admin.
+         */
+        get: operations["getModelSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it
+         * @description Only for an Admin.
+         */
+        patch: operations["updateModelSettings"];
+        trace?: never;
+    };
+    "/api/settings/models/providers/{provider}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replaces or clears the key of one provider. The next call uses it
+         * @description Only for an Admin.
+         */
+        put: operations["setModelCredential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/providers/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks a provider for its list of models, which costs nothing and runs no model. Stores nothing and also works during a pause
+         * @description Only for an Admin.
+         */
+        post: operations["testModelProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back what models.yaml says, for everything but the keys. Added profiles are removed
+         * @description Only for an Admin.
+         */
+        post: operations["resetModelSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calls and tokens by day, role, profile and model, from the recorded calls. At most 31 days
+         * @description Only for an Admin.
+         */
+        get: operations["getModelUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/beliefs/{beliefKey}/graph": {
         parameters: {
             query?: never;
@@ -1915,6 +2019,51 @@ export interface components {
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
+        /** @description What is left out stays. All of it applies together, or nothing does */
+        UpdateModelSettings: {
+            expectedVersion: components["schemas"]["ExpectedVersion"];
+            /**
+             * @description Checks the change and stores nothing
+             * @default false
+             */
+            validateOnly?: boolean;
+            /** @description The default profile. Null brings the value of models.yaml back */
+            generation?: string | null;
+            /** @description The profile of each named role. Null ends the assignment. A role that is left out stays as it is */
+            roles?: {
+                [key: string]: string | null;
+            };
+            /** @description By name. A new name adds a profile and needs `provider` and `model`. Null removes an added profile, or brings a built-in one back as it was */
+            profiles?: {
+                [key: string]: {
+                    /** @description Only for a profile that is added. One of `providers` */
+                    provider?: string;
+                    /** @description As the provider names it. Null brings the value of models.yaml back */
+                    model?: string | null;
+                    /** @description Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones */
+                    maxRequestBytes?: number | null;
+                } | null;
+            };
+            providers?: {
+                [key: string]: {
+                    /** @description An https address. Null brings the value of models.yaml back */
+                    baseUrl: string | null;
+                    /** @description Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input` */
+                    keepKey?: boolean;
+                };
+            };
+            /** @description By the name of the provider. `setModelCredential` does the same for one */
+            credentials?: {
+                [key: string]: components["schemas"]["SecretChange"];
+            };
+            /** @description Null brings the value of models.yaml back */
+            concurrentCalls?: number | null;
+        };
+        /** @description Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one */
+        SecretChange: components["schemas"]["SecretReplacement"] | {
+            /** @constant */
+            action: "clear";
+        };
         /** @description The IANA name of the time zone in which days, weeks and months begin */
         TimeZone: components["schemas"]["Text"];
         /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
@@ -1996,11 +2145,6 @@ export interface components {
                 /** @enum {string} */
                 sort?: "name" | "role" | "last_sign_in";
             };
-        };
-        /** @description Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one */
-        SecretChange: components["schemas"]["SecretReplacement"] | {
-            /** @constant */
-            action: "clear";
         };
         ApiFailure: {
             error: {
@@ -2183,17 +2327,17 @@ export interface components {
         /** @description What can be done next */
         NextAction: {
             /**
-             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `wait`: nothing has to be done.
              * @enum {string}
              */
-            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "wait";
             /**
              * @description Who can do it. `operator` runs the server and needs its settings. `nobody` means that it goes on by itself
              * @enum {string}
              */
             by: "operator" | "admin" | "member" | "nobody";
             /** @description The operation of this API that does it, by its name. Null if none does */
-            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "updateGitHubSettings") | null;
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings") | null;
         };
         /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
         WorkCounts: {
@@ -2258,7 +2402,7 @@ export interface components {
                     action: components["schemas"]["NextAction"] | null;
                 };
             };
-            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
             model: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
@@ -2269,12 +2413,12 @@ export interface components {
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
                  */
-                reason: "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
+                reason: "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
                 /** @description Whether every key is set. It does not say that a key works */
                 isConfigured: boolean;
-                /** @description The names of the variables that an operator has to set. Never a value */
+                /** @description The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect */
                 missingSettings: components["schemas"]["Text"][];
                 /** @description The last recorded call that ended, whoever made it. Null if there never was one */
                 lastCall: {
@@ -2397,7 +2541,7 @@ export interface components {
                 lastPublishedAt: components["schemas"]["Timestamp"] | null;
             };
         };
-        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
+        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
         DocumentsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -2417,7 +2561,7 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
+        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
         PullRequestsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -2437,7 +2581,7 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
+        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
         ConclusionsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -3008,6 +3152,184 @@ export interface components {
             /** @description Only this Admin can activate it */
             preparedBy: components["schemas"]["Id"];
             expiresAt: components["schemas"]["Timestamp"];
+        };
+        ModelSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the keys, and every change answers `unavailable` */
+            canChange: boolean;
+            /** @description The default profile, for every role that has no other one */
+            generation: {
+                profile: components["schemas"]["Text"];
+                /** @description The default in models.yaml */
+                builtIn: components["schemas"]["Text"];
+            };
+            roles: components["schemas"]["ModelRoleView"][];
+            profiles: components["schemas"]["ModelProfileView"][];
+            /** @description Profiles that cannot be assigned, with the rule that they break */
+            unusableProfiles: {
+                name: components["schemas"]["Text"];
+                problem: components["schemas"]["Text"];
+            }[];
+            providers: components["schemas"]["ModelProviderView"][];
+            /** @description The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare */
+            embedding: {
+                profile: components["schemas"]["Text"];
+                /** @description Null if the model runs on the server itself. Then it needs no key and costs nothing */
+                provider: components["schemas"]["Text"] | null;
+                model: components["schemas"]["Text"];
+                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
+                problem: ("key_missing" | "profile_missing") | null;
+            };
+            /** @description How many calls one process sends at the same time, of all roles together */
+            concurrentCalls: {
+                value: number;
+                builtIn: number;
+            };
+        };
+        ModelRoleView: {
+            /** @enum {string} */
+            role: "provider" | "investigator" | "skeptic" | "dream";
+            /** @description The name of the profile that its next call uses */
+            profile: components["schemas"]["Text"];
+            /**
+             * @description Why this one. `assigned`: an Admin assigned it. `built_in`: models.yaml assigns it. `default`: nobody did, so it follows the default profile
+             * @enum {string}
+             */
+            source: "assigned" | "built_in" | "default";
+            /** @description Null if the profile does not exist */
+            provider: components["schemas"]["Text"] | null;
+            /** @description Null if the profile does not exist */
+            model: components["schemas"]["Text"] | null;
+            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
+            problem: ("key_missing" | "profile_missing") | null;
+        };
+        ModelProfileView: {
+            name: components["schemas"]["Text"];
+            /**
+             * @description `built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it
+             * @enum {string}
+             */
+            origin: "built_in" | "changed" | "added";
+            provider: components["schemas"]["Text"];
+            model: components["schemas"]["Text"];
+            /** @description A larger request is refused before it is sent */
+            maxRequestBytes: number;
+            /** @description The values in models.yaml. Null for an added profile */
+            builtIn: {
+                model: components["schemas"]["Text"];
+                maxRequestBytes: number;
+            } | null;
+            /** @description The roles that use it now */
+            usedBy: ("provider" | "investigator" | "skeptic" | "dream")[];
+        };
+        ModelProviderView: {
+            name: components["schemas"]["Text"];
+            /** @description How the server talks to it */
+            adapter: components["schemas"]["Text"];
+            baseUrl: components["schemas"]["Text"];
+            /** @description The address in models.yaml */
+            builtInBaseUrl: components["schemas"]["Text"];
+            /** @description False for the provider of the embedding */
+            canChangeBaseUrl: boolean;
+            credential: components["schemas"]["SecretState"];
+        };
+        ModelProviderCheck: {
+            provider: components["schemas"]["Text"];
+            /** @description The address that was asked */
+            baseUrl: components["schemas"]["Text"];
+            /**
+             * @description Which key was sent
+             * @enum {string}
+             */
+            key: "stored" | "proposed" | "none";
+            /**
+             * @description `listed`: the endpoint answered with its list of models and did not refuse the key. It does not prove that the account can pay or that a model answers, and a provider that shows the list to everybody has not looked at the key. `refused`: it refused the key. `no_list`: something answered without a readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is busy or broken. `key_missing`: there is no key, and nothing was sent.
+             * @enum {string}
+             */
+            outcome: "key_missing" | "listed" | "refused" | "no_list" | "moved" | "unavailable";
+            /** @description Null if nothing answered. The words of the provider are never passed on */
+            httpStatus: number | null;
+            /** @description The generation profiles of this provider */
+            profiles: {
+                name: components["schemas"]["Text"];
+                model: components["schemas"]["Text"];
+                /** @description Whether the list names this model. Null without a list */
+                isListed: boolean | null;
+            }[];
+        };
+        ModelUsageReport: {
+            /** Format: date */
+            from: string;
+            /**
+             * Format: date
+             * @description Included
+             */
+            to: string;
+            /** @description By day, role, profile, model and purpose. The last day first. A day without a call has no line */
+            lines: components["schemas"]["ModelUsageLine"][];
+            /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
+            excludes: ("private_reviews" | "index_maintenance")[];
+        };
+        ModelUsageLine: {
+            /**
+             * Format: date
+             * @description In UTC, by the start of the call
+             */
+            day: string;
+            /** @description Null if the record does not say it */
+            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent") | null;
+            /** @description The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it */
+            profile: components["schemas"]["Text"] | null;
+            /** @description `<provider>/<model>`: the one that answered, or the one that was asked if none did */
+            model: components["schemas"]["Text"];
+            /** @description Null if the role did not state one */
+            purpose: ("planning" | "judgment" | "repair") | null;
+            /** @description Requests, with every repetition and every failure */
+            calls: number;
+            failed: number;
+            /** @description Started, and the end was not recorded. They may have cost something */
+            unfinished: number;
+            /** @description False for a model that runs on the server itself */
+            isPaid: boolean;
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            inputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            cachedInputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            outputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            reasoningTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            totalTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing */
+            estimatedCostUsd: {
+                known: number;
+                unknownCalls: number;
+            } | null;
         };
         BeliefGraph: {
             /** @description The node of the Belief that was asked for */
@@ -4158,10 +4480,11 @@ export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
+export type UpdateModelSettings = components['schemas']['UpdateModelSettings'];
+export type SecretChange = components['schemas']['SecretChange'];
 export type TimeZone = components['schemas']['TimeZone'];
 export type EntityKey = components['schemas']['EntityKey'];
 export type SavedQuery = components['schemas']['SavedQuery'];
-export type SecretChange = components['schemas']['SecretChange'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type SetupStatus = components['schemas']['SetupStatus'];
 export type SetupProgress = components['schemas']['SetupProgress'];
@@ -4228,6 +4551,13 @@ export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
 export type SignInSettings = components['schemas']['SignInSettings'];
 export type PreparedSignIn = components['schemas']['PreparedSignIn'];
+export type ModelSettings = components['schemas']['ModelSettings'];
+export type ModelRoleView = components['schemas']['ModelRoleView'];
+export type ModelProfileView = components['schemas']['ModelProfileView'];
+export type ModelProviderView = components['schemas']['ModelProviderView'];
+export type ModelProviderCheck = components['schemas']['ModelProviderCheck'];
+export type ModelUsageReport = components['schemas']['ModelUsageReport'];
+export type ModelUsageLine = components['schemas']['ModelUsageLine'];
 export type BeliefGraph = components['schemas']['BeliefGraph'];
 export type EvidenceGraph = components['schemas']['EvidenceGraph'];
 export type GraphNode = components['schemas']['GraphNode'];
@@ -8377,6 +8707,10 @@ export interface operations {
                      *           "updatedAt": "2026-12-20T09:20:00.000Z",
                      *           "updatedBy": "alex",
                      *           "secrets": {
+                     *             "acme": {
+                     *               "isSet": true,
+                     *               "isReadable": true
+                     *             },
                      *             "deepseek": {
                      *               "isSet": true,
                      *               "isReadable": true
@@ -9272,6 +9606,658 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "roles": {
+                 *         "investigator": "expert"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateModelSettings"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "expert",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "second-opinion",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "second-opinion",
+                     *           "origin": "added",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": null,
+                     *           "usedBy": [
+                     *             "skeptic"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    setModelCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of a provider in `getModelSettings` */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "credential": {
+                 *         "action": "clear"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    credential: components["schemas"]["SecretChange"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "second-opinion",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "problem": "key_missing"
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator",
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": []
+                     *         },
+                     *         {
+                     *           "name": "second-opinion",
+                     *           "origin": "added",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": null,
+                     *           "usedBy": [
+                     *             "skeptic"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": false,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testModelProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of a provider in `getModelSettings` */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": {
+                    /** @description A key to try. The stored one if it is left out */
+                    key?: string;
+                    /** @description An address to try, only together with `key`, so that the stored key goes nowhere new */
+                    baseUrl?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelProviderCheck"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    /**
+                     * @description Confirms that a stored key may be sent to the address in models.yaml. Only needed if the address of a provider changes with it
+                     * @default false
+                     */
+                    keepKeys?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator",
+                     *             "skeptic",
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": []
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getModelUsage: {
+        parameters: {
+            query?: {
+                /** @description The first day in UTC. Six days before `to` if it is left out */
+                from?: string;
+                /** @description The last day in UTC, included. Today if it is left out */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelUsageReport"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

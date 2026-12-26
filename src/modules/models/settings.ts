@@ -1,0 +1,251 @@
+import { ActorKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import type { Log } from "../../shared/log"
+import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
+import { Adapter, addressOf, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
+import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
+
+// Which model each role uses, and with which key. models.yaml gives the defaults, and the settings hold what an Admin
+// changed. Nothing is cached, so the next call of every process uses the version that is committed.
+//
+// While no version is stored, the environment gives the keys, as it always did. The first start with an encryption key takes
+// them over, and from then on the environment counts for nothing.
+
+type Keyed = Pick<GenerationProfile | RemoteEmbeddingProfile, "name" | "provider" | "model" | "keyEnv">
+
+export type ModelState = {
+  current: CurrentSettings<ModelOverrides>
+  selection: ModelSelection
+  // The key of this profile, or null.
+  keyOf(profile: Keyed): string | null
+  // The key of a provider, or null. It leaves the server only on its way to that provider.
+  credentialOf(provider: string): string | null
+  problemOf(role: ModelRole): ModelProblem | null
+  embeddingProblem(): ModelProblem | null
+}
+
+// Why the calls of a role, or of the embedding if `role` is null, are refused before they are sent.
+// - key_missing: `variable` names the environment variable, which counts only while nothing was stored.
+// - profile_missing: the role names a profile that this version does not have.
+export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" }
+
+// What a process needs to decide whether work can go on. `version` rises with every change, so whoever stopped after a
+// refusal can go on once it differs from the version that was refused.
+export type ModelReadiness = { version: number; changedAt: Timestamp | null; canStoreKeys: boolean; problems: ModelProblem[] }
+
+type Credentials = Record<string, SecretChange | undefined>
+// Merged into what applies: a part that is left out stays, and null brings the built-in value back.
+export type ModelPatch = {
+  generation?: string | null
+  roles?: Partial<Record<ModelRole, string | null>>
+  profiles?: Record<string, { provider?: string; model?: string | null; maxRequestBytes?: number | null } | null>
+  // `keepKey` confirms that the stored key may be sent to the new address.
+  providers?: Record<string, { baseUrl: string | null; keepKey?: boolean }>
+  concurrentCalls?: number | null
+  credentials?: Credentials
+}
+type Change = { actor: SettingsActor; expectedVersion: number; validateOnly: boolean }
+
+export type ModelSettingsPorts = {
+  catalog: ModelCatalog
+  settings: Pick<SettingsService, "define">
+  environment: Record<string, string | undefined>
+  // Whether the server has a key to seal secrets with. Without one nothing can be changed: a stored version would cut off
+  // the keys of the environment, and nobody could store others.
+  canStoreKeys: boolean
+  log: Log
+}
+
+const AREA = "models"
+const MAX_ADDED_PROFILES = 50
+const ADDED_NAME = /^[a-z][a-z0-9-]{0,39}$/
+
+const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
+export const keyMissing = ({ name, provider, model, keyEnv }: Keyed, isStored = false) =>
+  new ModelConfigurationError(isStored ? `No key is stored for the provider "${provider}"` : `${keyEnv} is not set`, { profile: name, provider, model })
+const without = <T>(record: Record<string, T>, name: string) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== name))
+
+export function createModelSettings({ catalog, settings, environment, canStoreKeys, log }: ModelSettingsPorts) {
+  const store = settings.define({ area: AREA, values: ModelOverrides, defaults: NO_OVERRIDES })
+  const { config, profiles: builtIn, providers } = catalog
+  const inEnvironment = new Map([...providers.values()].flatMap(({ variables }) => variables).flatMap(name => {
+    const value = environment[name]?.trim()
+    return value ? [[name, value] as const] : []
+  }))
+  const embedding = config.embedding.adapter === Adapter.OpenAICompatible ? config.embedding : null
+
+  function stateOf(current: CurrentSettings<ModelOverrides>): ModelState {
+    const selection = selectModels(catalog, current.values)
+    const keyOf = ({ provider, keyEnv }: Keyed) => (current.version === 0 ? inEnvironment.get(keyEnv) : current.secrets[provider]) ?? null
+    const missing = <R extends ModelRole | null>(role: R, { provider, keyEnv }: Keyed) => ({ role, code: "key_missing" as const, provider, variable: keyEnv })
+    return {
+      current,
+      selection,
+      keyOf,
+      credentialOf(name) {
+        if (current.version > 0) return current.secrets[name] ?? null
+        return providers.get(name)?.variables.map(variable => inEnvironment.get(variable)).find(value => value !== undefined) ?? null
+      },
+      problemOf(role) {
+        const { profile } = selection.roleOf(role)
+        if (!profile) return { role, code: "profile_missing" }
+        return keyOf(profile) === null ? missing(role, profile) : null
+      },
+      embeddingProblem: () => (embedding && keyOf(embedding) === null ? missing(null, embedding) : null),
+    }
+  }
+  const read = async () => stateOf(await store.current())
+
+  function merged(values: ModelOverrides, patch: ModelPatch): ModelOverrides {
+    const next = { ...values }
+    if (patch.generation !== undefined) next.generation = patch.generation
+    if (patch.concurrentCalls !== undefined) next.concurrentCalls = patch.concurrentCalls
+    for (const [role, name] of Object.entries(patch.roles ?? {}) as [ModelRole, string | null | undefined][]) {
+      if (name === undefined) continue
+      next.roles = name === null ? without(next.roles as Record<string, string>, role) : { ...next.roles, [role]: name }
+    }
+    for (const [name, change] of Object.entries(patch.profiles ?? {})) {
+      if (change === null) {
+        next.profiles = without(next.profiles, name)
+        continue
+      }
+      const before = Object.hasOwn(next.profiles, name) ? next.profiles[name]! : { provider: null, model: null, maxRequestBytes: null }
+      const { provider = before.provider, model = before.model, maxRequestBytes = before.maxRequestBytes } = change
+      const isAdded = provider !== null
+      if (isAdded && builtIn.has(name)) throw invalid(`models.yaml has the profile "${name}", so its provider cannot be changed. Add a profile with another name`)
+      if (!isAdded && !builtIn.has(name)) throw invalid(`There is no profile "${name}". Name a provider and a model to add it`)
+      if (isAdded && !ADDED_NAME.test(name)) throw invalid(`"${name}" cannot name a profile. Use lowercase letters, digits and hyphens, at most 40`)
+      if (isAdded && model === null) throw invalid(`The profile "${name}" needs a model`)
+      if (isAdded && !providers.has(provider)) throw invalid(`There is no provider "${provider}"`)
+      next.profiles = without(next.profiles, name)
+      if (isAdded || model !== null || maxRequestBytes !== null) next.profiles = { ...next.profiles, [name]: { provider, model, maxRequestBytes } }
+    }
+    for (const [name, { baseUrl }] of Object.entries(patch.providers ?? {})) {
+      checkProvider(name)
+      next.providers = baseUrl === null ? without(next.providers, name) : { ...next.providers, [name]: { baseUrl } }
+    }
+    return next
+  }
+
+  function checkProvider(name: string): void {
+    if (!providers.has(name)) throw invalid(`There is no provider "${name}"`)
+  }
+
+  // A key was given for one address. Nobody can make this server send it to another one by changing the address alone.
+  function checkAddresses(before: ModelState, after: ModelState, credentials: Credentials, isConfirmed: (provider: string) => boolean): void {
+    for (const [name, { baseUrl }] of after.selection.providers) {
+      if (addressOf(baseUrl) === addressOf(before.selection.providers.get(name)!.baseUrl)) continue
+      // The index holds vectors of this endpoint. Another one could answer with vectors that only look comparable.
+      if (embedding?.provider === name) throw invalid(`The embedding uses the provider "${name}", so its address can only change in models.yaml, with a rebuild of the index`)
+      if (before.current.stored[name] && !credentials[name] && !isConfirmed(name)) {
+        throw invalid(`The address of "${name}" changes. Send its key with the same change, or confirm that the stored key goes there`)
+      }
+    }
+  }
+
+  function checkSelection({ current: { values }, selection }: ModelState): void {
+    if (!selection.profiles.has(selection.generation)) throw invalid(`There is no profile "${selection.generation}" for the default`)
+    for (const role of MODEL_ROLES) {
+      const { name, profile } = selection.roleOf(role)
+      if (!profile) throw invalid(`There is no profile "${name}" for the role ${role}`)
+    }
+    const added = Object.values(values.profiles).filter(({ provider }) => provider !== null).length
+    if (added > MAX_ADDED_PROFILES) throw invalid(`At most ${MAX_ADDED_PROFILES} profiles can be added`)
+  }
+
+  // Null if another version stands there meanwhile. A change that breaks a rule changes nothing.
+  async function change(
+    { actor, expectedVersion, validateOnly }: Change,
+    next: { values?: ModelOverrides; secrets?: Credentials; action?: "reset" },
+    before: ModelState,
+    check: (after: ModelState) => void,
+  ): Promise<ModelState | null> {
+    const input = { actor, expectedVersion, ...next }
+    if (!validateOnly) {
+      const stored = await store.change(input, after => check(stateOf(after)))
+      return stored && stateOf(stored)
+    }
+    if (before.current.version !== expectedVersion) return null
+    const prepared = stateOf((await store.prepare(input)).next)
+    check(prepared)
+    return prepared
+  }
+
+  async function open(): Promise<ModelState> {
+    if (canStoreKeys) return read()
+    throw new OperationError(OperationErrorCode.Misconfigured, "SETTINGS_ENCRYPTION_KEY is required to change the models")
+  }
+
+  return {
+    catalog,
+    canStoreKeys,
+    current: read,
+
+    async update(request: Change, patch: ModelPatch): Promise<ModelState | null> {
+      const before = await open()
+      const { credentials = {} } = patch
+      Object.keys(credentials).forEach(checkProvider)
+      const isStale = before.current.version !== request.expectedVersion
+      let values = before.current.values
+      try {
+        values = merged(values, patch)
+      } catch (error) {
+        // It may name what is gone meanwhile. Then the conflict is what the person has to know.
+        if (!isStale) throw error
+      }
+      return change(request, { values, secrets: credentials }, before, after => {
+        checkSelection(after)
+        checkAddresses(before, after, credentials, name => patch.providers?.[name]?.keepKey === true)
+      })
+    },
+
+    // Also while the rest of the settings is broken, so that a leaked key can be replaced at any time.
+    async setCredential(request: Change, provider: string, credential: SecretChange): Promise<ModelState | null> {
+      const before = await open()
+      return change(request, { secrets: { [provider]: credential } }, before, () => {})
+    },
+
+    // `keepKeys` confirms that a stored key may be sent to the built-in address again.
+    async reset(request: Change, { keepKeys }: { keepKeys: boolean }): Promise<ModelState | null> {
+      const before = await open()
+      return change(request, { values: NO_OVERRIDES, action: "reset" }, before, after => checkAddresses(before, after, {}, () => keepKeys))
+    },
+
+    async readiness(): Promise<ModelReadiness> {
+      const state = await read()
+      const problems = [...MODEL_ROLES.map(state.problemOf), state.embeddingProblem()].filter(problem => problem !== null)
+      return { version: state.current.version, changedAt: state.current.updatedAt, canStoreKeys, problems }
+    },
+
+    // What the next call of the role uses. Rejects with what is missing.
+    async generation(role: ActorKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number }> {
+      const { current, selection, keyOf } = await read()
+      const { name, profile } = selection.roleOf(role)
+      if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })
+      const apiKey = keyOf(profile)
+      if (apiKey === null) throw keyMissing(profile, current.version > 0)
+      return { profile, apiKey, concurrentCalls: selection.concurrentCalls }
+    },
+    // The model and the address of the embedding are fixed while the process runs. Only its key can change.
+    async embedding(profile: RemoteEmbeddingProfile): Promise<{ apiKey: string; concurrentCalls: number }> {
+      const { current, selection, keyOf } = await read()
+      const apiKey = keyOf(profile)
+      if (apiKey === null) throw keyMissing(profile, current.version > 0)
+      return { apiKey, concurrentCalls: selection.concurrentCalls }
+    },
+
+    // Once for each start. Logs the names of variables that have a value and no effect.
+    async importEnvironment(): Promise<void> {
+      const secrets: Record<string, string> = {}
+      for (const { name, variables } of providers.values()) {
+        const variable = variables.find(variable => inEnvironment.has(variable))
+        if (variable) secrets[name] = inEnvironment.get(variable)!
+      }
+      const outcome = await store.importOnce(() => (Object.keys(secrets).length > 0 ? { values: NO_OVERRIDES, secrets } : null))
+      const taken = outcome === "imported" ? Object.values(secrets) : outcome === "present" ? [] : null
+      const ignored = taken && [...inEnvironment].filter(([, value]) => !taken.includes(value)).map(([variable]) => variable)
+      if (ignored?.length) log("environment_ignored", { area: AREA, variables: ignored, note: "The settings hold these keys. Change them there" })
+    },
+  }
+}
+export type ModelSettings = ReturnType<typeof createModelSettings>

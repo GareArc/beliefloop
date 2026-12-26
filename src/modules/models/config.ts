@@ -3,7 +3,7 @@ import { ActorKind, Text } from "../../../contracts"
 import { ConfigurationError } from "../../shared/config"
 import { LOCAL_MODELS, type LocalModelName } from "./local-models"
 
-const DEFAULT_MAX_REQUEST_BYTES = 256 * 1024
+export const DEFAULT_MAX_REQUEST_BYTES = 256 * 1024
 const DEFAULT_CONCURRENT_CALLS = 4
 
 export const Adapter = {
@@ -73,9 +73,11 @@ export type ModelConfig = {
   concurrentCalls: number
 }
 
+const readSelection = (yaml: string) => parse(Selection, "models", parseYaml(yaml))
+
 // Validates the selected profiles only. Diagnostics name the setting and the rule it broke, never its value.
 export function parseModelConfig(yaml: string): ModelConfig {
-  const selection = parse(Selection, "models", parseYaml(yaml))
+  const selection = readSelection(yaml)
   const select = <T extends object>(schema: z.ZodType<T>, purpose: string, name: string): Named<T> => {
     if (!Object.hasOwn(selection.profiles, name)) {
       throw new ConfigurationError(`Invalid model configuration: ${purpose} selects the unknown profile "${name}"`)
@@ -91,6 +93,55 @@ export function parseModelConfig(yaml: string): ModelConfig {
   }
 }
 
+// Where the adapter sends a call if a profile names no address.
+const DEEPSEEK_URL = "https://api.deepseek.com"
+
+// One endpoint with one credential.
+export type ModelProvider = { name: string; adapter: GenerationProfile["adapter"]; baseUrl: string; variables: string[] }
+
+// Everything that models.yaml offers: what applies unless somebody changed it, and what an Admin can choose from.
+export type ModelCatalog = {
+  config: ModelConfig
+  profiles: ReadonlyMap<string, GenerationProfile>
+  providers: ReadonlyMap<string, ModelProvider>
+  // Profiles that nothing selects and that could not be selected, with the rule that they break.
+  unusable: { name: string; problem: string }[]
+}
+
+export const addressOf = (url: string) => url.replace(/\/+$/, "")
+
+// A name of a provider stands for one address, because its credential is sent there and nowhere else.
+export function parseModelCatalog(yaml: string): ModelCatalog {
+  const config = parseModelConfig(yaml)
+  const profiles = new Map<string, GenerationProfile>()
+  const providers = new Map<string, ModelProvider>()
+  const unusable: ModelCatalog["unusable"] = []
+
+  function register(profile: GenerationProfile | RemoteEmbeddingProfile): string | null {
+    const { provider: name, adapter, keyEnv, baseUrl = DEEPSEEK_URL } = profile
+    const known = providers.get(name)
+    if (!known) providers.set(name, { name, adapter, baseUrl, variables: [keyEnv] })
+    else if (known.adapter !== adapter || addressOf(known.baseUrl) !== addressOf(baseUrl)) return `profile "${profile.name}": its provider "${name}" already stands for another endpoint. Give it a name of its own`
+    else if (!known.variables.includes(keyEnv)) known.variables.push(keyEnv)
+    return null
+  }
+
+  const selected = [config.generation, ...Object.values(config.roles), ...(config.embedding.adapter === Adapter.OpenAICompatible ? [config.embedding] : [])]
+  for (const profile of selected) {
+    const problem = register(profile)
+    if (problem) throw new ConfigurationError(`Invalid model configuration: ${problem}`)
+    if (profile !== config.embedding) profiles.set(profile.name, profile as GenerationProfile)
+  }
+  for (const [name, value] of Object.entries(readSelection(yaml).profiles)) {
+    if (profiles.has(name) || name === config.embedding.name || EmbeddingProfile.safeParse(value).success) continue
+    const parsed = GenerationProfile.safeParse(value)
+    const problem = parsed.success ? register({ ...parsed.data, name }) : problemsOf(parsed.error)
+    if (problem) unusable.push({ name, problem })
+    else profiles.set(name, { ...parsed.data!, name })
+  }
+  return { config, profiles, providers, unusable }
+}
+
 function parseYaml(yaml: string): unknown {
   try {
     return Bun.YAML.parse(yaml)
@@ -102,6 +153,7 @@ function parseYaml(yaml: string): unknown {
 function parse<T>(schema: z.ZodType<T>, subject: string, value: unknown): T {
   const parsed = schema.safeParse(value)
   if (parsed.success) return parsed.data
-  const problems = parsed.error.issues.map(({ path, message }) => [path.join("."), message].filter(Boolean).join(" "))
-  throw new ConfigurationError(`Invalid model configuration: ${subject}: ${problems.join("; ")}`)
+  throw new ConfigurationError(`Invalid model configuration: ${subject}: ${problemsOf(parsed.error)}`)
 }
+
+const problemsOf = ({ issues }: z.ZodError) => issues.map(({ path, message }) => [path.join("."), message].filter(Boolean).join(" ")).join("; ")

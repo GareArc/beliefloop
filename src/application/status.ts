@@ -9,6 +9,7 @@ import {
   type SystemStatus,
   type WorkCounts,
 } from "../../contracts/http"
+import type { ModelReadiness, ModelRole } from "../modules/models"
 import { AccessStatus } from "../modules/sources"
 import type { BackgroundWork } from "../shared/config"
 
@@ -67,8 +68,8 @@ export interface OperationalRecords {
 export type ProcessFacts = {
   startedAt: Date
   backgroundWork: BackgroundWork | null
-  // Names of the variables without which the model cannot be called.
-  missingSettings: string[]
+  // What the models lack at this moment. Never keep it: an Admin can change them at any time.
+  models(): Promise<ModelReadiness>
   // The present settings, which every process shares.
   hasGitHubToken(): Promise<boolean>
   // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until a restart.
@@ -91,6 +92,8 @@ const act = (code: NextAction["code"], by: NextAction["by"], operation: NextActi
 export const ACTIONS = {
   setModelKey: act("set_model_key", "operator"),
   correctModel: act("correct_model_configuration", "operator"),
+  storeModelKey: act("store_model_key", "admin", "setModelCredential"),
+  changeModels: act("change_model_settings", "admin", "updateModelSettings"),
   turnOnBackgroundWork: act("turn_on_background_work", "operator"),
   restoreMemory: act("restore_memory_database", "operator"),
   setGitHubToken: act("set_github_token", "admin", "updateGitHubSettings"),
@@ -125,7 +128,20 @@ const ACTION_FOR: Partial<Record<StatusReason, NextAction>> = {
 const part = <const R extends StatusReason>(reason: R, action: NextAction | null = ACTION_FOR[reason] ?? null) => ({ state: STATUS_REASONS[reason], reason, action })
 
 export type RepositoryFacts = SystemStatus["github"]["repositories"]
+// Whether the key of some role is missing, and whether its settings or the provider refuse its calls.
 type Model = { isMissing: boolean; isHalted: boolean }
+
+// The same for the roles that a part needs. The embedding serves the search of every role, and nothing is read with it.
+export function modelOf({ problems }: ModelReadiness, roles: (ModelRole | null)[]): Model {
+  const own = problems.filter(({ role }) => roles.includes(role))
+  return { isMissing: own.some(({ code }) => code === "key_missing"), isHalted: own.some(({ code }) => code === "profile_missing") }
+}
+
+// An Admin corrects the models if the server can store what they change, and otherwise only an operator can.
+export function modelAction(action: NextAction | null, { canStoreKeys }: ModelReadiness): NextAction | null {
+  if (!canStoreKeys) return action
+  return action === ACTIONS.setModelKey ? ACTIONS.storeModelKey : action === ACTIONS.correctModel ? ACTIONS.changeModels : action
+}
 type WorkActions = { add: NextAction | null; retry: NextAction }
 
 const pauseOf = ({ pausedUntil }: RepositoryRecord, now: Date) => (pausedUntil !== null && pausedUntil > now.toISOString() ? pausedUntil : null)
@@ -190,13 +206,16 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
   }
 }
 
-function modelStatus(lastCall: ModelCallFacts | null, { missingSettings, startedAt }: ProcessFacts): SystemStatus["model"] {
+function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems, changedAt }: ModelReadiness): SystemStatus["model"] {
+  const missingSettings = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const reason = (() => {
     if (missingSettings.length > 0) return "model_key_missing"
+    if (problems.length > 0) return "model_rejected"
     if (!lastCall) return "never_called"
     if (lastCall.failureCode === null) return "last_call_succeeded"
     if (lastCall.failureCode !== "misconfigured") return "last_call_failed"
-    // An operator corrects the configuration with a restart, so an earlier refusal says nothing about the present one.
+    // An earlier refusal says nothing about the models as they are now.
+    if (changedAt !== null && lastCall.at <= changedAt) return "not_called_since_change"
     return lastCall.at < startedAt.toISOString() ? "not_called_since_restart" : "model_rejected"
   })()
   return {
@@ -207,14 +226,15 @@ function modelStatus(lastCall: ModelCallFacts | null, { missingSettings, started
   }
 }
 
-function investigationStatus(facts: InvestigationFacts, model: SystemStatus["model"], mode: BackgroundWork | null): SystemStatus["investigation"] {
+function investigationStatus(facts: InvestigationFacts, own: Model, model: SystemStatus["model"], mode: BackgroundWork | null): SystemStatus["investigation"] {
   const { counts, isRejected, isDue, nextAttemptAt, hasNews, heldUntil, lastFinishedAt, lastFailedAt } = facts
   const reason = (() => {
     // Also if another process does it, such as a command.
     if (counts.running > 0) return "working"
     if (mode === "off") return "background_off"
     if (mode === null && counts.waiting + counts.waitingBeliefs > 0) return "not_run_here"
-    if (!model.isConfigured) return "model_key_missing"
+    if (own.isMissing) return "model_key_missing"
+    if (own.isHalted) return "model_rejected"
     // A task keeps its failure until its next attempt, also after a restart that corrected the configuration.
     if (isRejected && model.reason === "model_rejected") return "model_rejected"
     if (isDue || (hasNews && mode !== null) || (counts.waitingBeliefs > 0 && heldUntil === null)) return "queued"
@@ -227,7 +247,7 @@ function investigationStatus(facts: InvestigationFacts, model: SystemStatus["mod
 }
 
 // Nothing here may depend on a candidate, so this takes only what the settings say and what was published.
-function reviewStatus(lastPublishedAt: Timestamp | null, isMissing: boolean, mode: BackgroundWork | null): SystemStatus["review"] {
+function reviewStatus(lastPublishedAt: Timestamp | null, { isMissing }: Model, mode: BackgroundWork | null): SystemStatus["review"] {
   const reason = mode === "off" ? "background_off" : isMissing ? "model_key_missing" : "withheld"
   return { ...part(reason), lastPublishedAt }
 }
@@ -239,7 +259,8 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 export function createStatusHandlers({ records, probe, process, now }: StatusPorts): Handlers<typeof STATUS_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
-    const [ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, hasGitHubToken] = await Promise.all([
+    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, hasGitHubToken] = await Promise.all([
+      process.models(),
       probe(),
       records.repositories(at),
       records.intake(at),
@@ -252,32 +273,34 @@ export function createStatusHandlers({ records, probe, process, now }: StatusPor
     ])
     const mode = process.backgroundWork
     const isServing = mode !== null
-    const isMissing = process.missingSettings.length > 0
-    const sourceModel = { isMissing, isHalted: process.areSourcesHalted() }
+    // The Provider reads all sources, conclusions too.
+    const reader = modelOf(readiness, ["provider"])
+    const sourceModel = { ...reader, isHalted: reader.isHalted || process.areSourcesHalted() }
     const github = githubStatus(repositories, hasGitHubToken, at, isServing)
     const documents = workStatus(intake.documents, sourceModel, isServing, { add: ACTIONS.addDocument, retry: ACTIONS.retryDocuments })
     const pullRequests = workStatus(intake.pullRequests, sourceModel, isServing, { add: null, retry: ACTIONS.retryPullRequests })
-    const concluded = workStatus(conclusions, { isMissing, isHalted: process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })
-    const model = modelStatus(lastCall, process)
-    const investigation = investigationStatus(investigated, model, mode)
+    const concluded = workStatus(conclusions, { ...reader, isHalted: reader.isHalted || process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })
+    const model = modelStatus(lastCall, process.startedAt, readiness)
+    const investigation = investigationStatus(investigated, modelOf(readiness, ["investigator", "skeptic", null]), model, mode)
     const isBusy = [github, documents, pullRequests, concluded, investigation].some(({ reason }) => reason === "working" || reason === "queued" || reason === "sync_due")
     const backgroundMode = mode ?? "unknown"
     const { memory } = ready
+    const withAction = <P extends { action: NextAction | null }>(part: P): P => ({ ...part, action: modelAction(part.action, readiness) })
     return {
       pollSeconds: isBusy ? BUSY_POLL_SECONDS : QUIET_POLL_SECONDS,
       database: {
         core: part(ready.core.ready ? "ready" : "unreachable", null),
         memory: part(memory.ready ? "ready" : memory.database === "unreachable" ? "unreachable" : "not_prepared"),
       },
-      model,
+      model: withAction(model),
       backgroundWork: { ...part(BACKGROUND_REASONS[backgroundMode]), mode: backgroundMode },
       github,
-      documents: documents as SystemStatus["documents"],
-      pullRequests: pullRequests as SystemStatus["pullRequests"],
-      conclusions: concluded as SystemStatus["conclusions"],
+      documents: withAction(documents) as SystemStatus["documents"],
+      pullRequests: withAction(pullRequests) as SystemStatus["pullRequests"],
+      conclusions: withAction(concluded) as SystemStatus["conclusions"],
       beliefs,
-      investigation,
-      review: reviewStatus(lastPublishedAt, isMissing, mode),
+      investigation: withAction(investigation),
+      review: withAction(reviewStatus(lastPublishedAt, modelOf(readiness, ["skeptic", null]), mode)),
     }
   }
 
