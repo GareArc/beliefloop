@@ -46,7 +46,12 @@ export interface GitHubReader {
   // updated meanwhile moves to the front, so a later page can repeat one but never skips one that did not change.
   listPullRequests(repository: string, page: number, signal?: AbortSignal): Promise<{ pullRequests: ListedPullRequest[]; hasNext: boolean }>
   readPullRequest(repository: string, number: number, signal?: AbortSignal): Promise<PullRequestContent>
+  // Resolves if GitHub knows this token, whichever one the other calls use. It costs nothing of the rate limit.
+  checkToken(token: string, signal?: AbortSignal): Promise<TokenLimit>
 }
+
+// How many calls an hour the token allows, and how many are left.
+export type TokenLimit = { limit: number; remaining: number; resetsAt: Timestamp }
 
 export class RateLimited extends OperationError {
   override name = "RateLimited"
@@ -265,6 +270,9 @@ export interface IntakeStore {
   requestBackfill(repository: string, since: Timestamp | null, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
+  // Another token applies. Forgets every refusal and pause, because they may say nothing about it, ends the collections
+  // that began with the earlier one, and makes the enabled repositories due.
+  forgetRefusals(now: Date): Promise<void>
   pause(repository: string, pause: { until: Date; access?: AccessStatus; failure: OperationFailure; now: Date }): Promise<void>
   repositories(): Promise<Repository[]>
   pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>

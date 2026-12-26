@@ -26,18 +26,20 @@ export function startVendor() {
   return Object.assign(vendor, { url: server.url.href.replace(/\/$/, "/v1"), stop: () => server.stop(true) })
 }
 
-type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string } & Pick<CompositionOptions, "backgroundWork" | "isReduced" | "workspaceConfig">
+// With `gitHubUrl` the real reader asks that address instead of a FakeGitHub.
+type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string; settingsKey?: string | null } & Pick<CompositionOptions, "backgroundWork" | "isReduced" | "workspaceConfig" | "gitHubUrl"> &
+  Partial<Pick<CompositionOptions, "log">>
 
 // One process as `serve` composes it, but with nothing running in the background, so a test decides when something is
 // read. The members of workspace.yaml are SIMULATED sign-ins: alex is an Admin, and robin is not.
 export async function startProcess(databaseUrl: string, vendorUrl: string, options: StartOptions = {}) {
-  const { github = new FakeGitHub([]), clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z")), key = SIMULATED_KEY, ...rest } = options
+  const { github = new FakeGitHub([]), clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z")), key = SIMULATED_KEY, settingsKey, ...rest } = options
   const app: Application = await compose(
-    { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, clock, github, encoder: encoderA(), modelConfig: simulatedModels(vendorUrl).replace(SIMULATED_KEY, key), backgroundWork: "full", ...rest },
+    { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), settingsKey, host: "127.0.0.1", port: 0 },
+    { identity: SIMULATED_IDENTITY, log: () => {}, clock, github: rest.gitHubUrl ? undefined : github, encoder: encoderA(), modelConfig: simulatedModels(vendorUrl).replace(SIMULATED_KEY, key), backgroundWork: "full", ...rest },
   )
-  const send = async (method: string, path: string, member = "alex", body?: object) => {
-    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }) }
+  const send = async (method: string, path: string, member = "alex", content: object = {}) => {
+    const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(content) }) }
     const response = await app.api.request(path, init)
     return { status: response.status, body: (await response.json()) as any }
   }
@@ -56,6 +58,8 @@ export async function startProcess(databaseUrl: string, vendorUrl: string, optio
     setup: ok("getSetup", "GET", "/api/setup"),
     complete: ok("completeSetup", "POST", "/api/setup/completion"),
     onboarding: ok("getOnboarding", "GET", "/api/me/onboarding"),
+    nextSteps: ok("listNextSteps", "GET", "/api/me/next-steps"),
+    documentGuide: ok("getDocumentGuide", "GET", "/api/guides/documents"),
     acknowledge: ok("acknowledgeOnboarding", "POST", "/api/me/onboarding/acknowledgement"),
   }
 }

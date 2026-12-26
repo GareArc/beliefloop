@@ -136,6 +136,8 @@ const filters = {
   delivery: Ticket.shape.delivery.optional(),
   classification: Ticket.shape.classification.optional(),
   resolved: z.boolean().optional(),
+  proposer: z.enum(ActorKind).optional(),
+  admission: z.array(z.enum(AdmissionStatus).nullable()).optional(),
   text: Text.optional(),
   anyOf: z.array(Id).optional(),
   noneOf: z.array(Id).optional(),

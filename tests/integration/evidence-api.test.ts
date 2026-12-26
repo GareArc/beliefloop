@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { ActorKind, type Belief, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, type OperationResult } from "../../contracts/http"
+import { API_OPERATIONS, type ApiOperations, ImplementationStatus, type OperationResult } from "../../contracts/http"
 import { CONCLUSIONS } from "../../evals/development/scenario"
 import { type Application, compose } from "../../src/composition"
 import { MAINTAIN } from "../../src/modules/dream"
@@ -306,6 +306,31 @@ test("the trace of a Ticket leads to its sources once, keeps the review apart an
   expect(trace.missing).toEqual([])
 })
 
+test("the graph of a Ticket holds the records of its trace once each, down to the lines and up to the reuse of its answer", async () => {
+  const { root, graph, review } = await get(app, "getTicketGraph", `/api/tickets/${ticket.id}/graph`)
+  const trace = await get(app, "getTicketTrace", `/api/tickets/${ticket.id}/trace`)
+  const names = Object.fromEntries((Object.keys(refs) as (keyof typeof refs)[]).map(name => [`belief:${keyOf(name)}`, name]))
+  const short = (id: string) => names[id] ?? (id === root ? "ticket" : id)
+  expect(graph.nodes.map(({ id }) => short(id)).sort()).toEqual(["change", "gap", "judgment:investigate-1", "judgment:investigate-5", "mobile", "rule", `source:source-human-resolution-${ticket.id}`, "source:S-change", "source:S-rule", "ticket", "web"].sort())
+  const links = graph.edges.map(({ type, from, to }) => `${short(from)} ${type} ${short(to)}`)
+  expect(links).toEqual(expect.arrayContaining(["ticket asked_by judgment:investigate-1", "ticket asks_about gap", "ticket adopts change", "ticket adopts rule", "gap rests_on change", "gap rests_on rule", "rule cites source:S-rule", "web answered_in ticket", "mobile answered_in ticket", "judgment:investigate-5 adopts mobile"]))
+  expect(graph).toMatchObject({ gaps: [], unlisted: 0, isComplete: true, notShown: ["private_reviews"] })
+  expect(review).toEqual(trace.review)
+  // The rule was retired after the question. Its cited words stay, and the mark says that it no longer holds.
+  expect(graph.nodes.find(({ id }) => short(id) === "rule")).toMatchObject({ ref: refs.rule, belief: { ref: { ...refs.rule, revision: 2 }, state: "retired" } })
+  expect(graph.edges.find(({ from, type }) => short(from) === "rule" && type === "cites")!.citations).toEqual([{ source_id: "S-rule", locator: "L3" }])
+  expect((await answered(app, "/api/tickets/none/graph")).status).toBe(404)
+})
+
+test("the replacements of a Belief are found from both ends, and one that was never retired has none", async () => {
+  const [rule, web, change] = await Promise.all((["rule", "web", "change"] as const).map(name => get(app, "getBeliefReplacements", `/api/beliefs/${keyOf(name)}/replacements`)))
+  const steps = [{ retired: { ref: { ...refs.rule, revision: 2 }, state: "retired" }, replacedBy: { ref: refs.web }, reason: "The team decided anew", origin: { operationId: "dream-retire", actor: { kind: "dream" } } }]
+  expect(rule).toMatchObject({ ref: refs.rule, current: { ref: refs.web }, steps, missing: [] })
+  expect(web!.steps).toEqual(rule!.steps)
+  expect(change).toMatchObject({ current: { ref: refs.change }, steps: [], missing: [] })
+  for (const path of ["/api/beliefs/none@1/replacements", `/api/beliefs/${refs.rule.belief_id}@3/replacements`]) expect((await answered(app, path)).status).toBe(404)
+})
+
 test("activity shows recorded events only, with stable IDs, counts and pages", async () => {
   const all = await get(app, "listActivity", "/api/activity")
   expect(all.counts).toEqual({ investigation: 7, publication: 1, intake: 0, feedback: 1, maintenance: 2 })
@@ -333,7 +358,8 @@ test("search looks at findings, Beliefs and judgments, and `kind` keeps the tota
   expect(archive).toMatchObject({ beliefs: { items: [], total: 1 }, judgments: { total: 1, items: [{ operationId: "investigate-1" }] } })
 })
 
-// Every GET operation with every record that the database holds.
+// Every GET operation with every record that the database holds. A planned one reads nothing and says so with 501, and it
+// belongs here as soon as it is built.
 async function everyPath(current: Application): Promise<string[]> {
   const { db } = current.database
   const ids = async (query: ReturnType<typeof sql>) => (await db.execute<{ id: string }>(query)).map(({ id }) => encodeURIComponent(id))
@@ -344,8 +370,9 @@ async function everyPath(current: Application): Promise<string[]> {
     ids(sql`select id from tickets`),
   ])
   const text = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/search?q=${word}&limit=20`, `/api/beliefs?text=${word}`, `/api/findings?text=${word}`, `/api/findings/counts?text=${word}`])
-  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets }
-  const tables = Object.values(API_OPERATIONS).filter(({ method }) => method === "GET")
+  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
+  // A planned one answers nothing yet.
+  const tables = Object.values(API_OPERATIONS).filter(({ method, status }) => method === "GET" && status === ImplementationStatus.Implemented)
   const paths = tables.flatMap(({ path }) => {
     const parameter = /:(\w+)/.exec(path)?.[1]
     return parameter ? (values[parameter] ?? []).map(value => path.replace(`:${parameter}`, value)) : [path]
@@ -355,12 +382,15 @@ async function everyPath(current: Application): Promise<string[]> {
   return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
 }
 
+// The members of these servers are simulated, so there is no sign-in to show.
+const statusOf = (path: string) => (path === "/api/settings/sign-in" ? 422 : 200)
+
 describe("private candidates", () => {
   test("their text and their reviews are in no response of any operation", async () => {
     const paths = await everyPath(app)
     for (const path of paths) {
       const { status, text } = await answered(app, path)
-      expect([path, status]).toEqual([path, 200])
+      expect([path, status]).toEqual([path, statusOf(path)])
       if (path.includes(`=${PRIVATE}`)) expect([path, JSON.stringify(JSON.parse(text)).match(/"total":[1-9]/)]).toEqual([path, null])
       expect([path, text.toLowerCase().includes(PRIVATE)]).toEqual([path, false])
       expect([path, privateIds.filter(id => text.includes(id))]).toEqual([path, []])
@@ -426,6 +456,10 @@ test("the trace of a Ticket names every record that is lost and invents none", a
       { what: "judgment", id: "investigate-1" },
       { what: "review", id: approval.runId },
     ])
+    const { graph } = await get(lossy, "getTicketGraph", `/api/tickets/${id}/graph`)
+    expect(graph.nodes.map(({ id }) => id)).toEqual([`ticket:${id}`])
+    expect(graph.gaps.map(gap => [gap.id, gap.reason])).toEqual([["judgment:investigate-1", "missing"], [`belief:${beliefKey(seed)}`, "missing"]])
+    expect(graph.isComplete).toBe(false)
   } finally {
     await lossy.close()
     await other.drop()
@@ -484,9 +518,15 @@ test("a few hundred Beliefs and judgments answer in well under a second", async 
 test("another process without a model answers everything the same", async () => {
   const paths = (await everyPath(app)).filter(path => path !== "/api/session")
   const before = modelCalls
-  const replay = await open(database.url, "http://127.0.0.1:1/v1")
+  const [here, nowhere] = [vendor.url.href.replace(/\/$/, "/v1"), "http://127.0.0.1:1/v1"]
+  const replay = await open(database.url, nowhere)
   try {
-    for (const path of paths) expect([path, await answered(replay, path)]).toEqual([path, await answered(app, path)])
+    for (const path of paths) {
+      const { status, text } = await answered(replay, path)
+      // The model settings show the address in the models.yaml of their own process.
+      const expected = path === "/api/settings/models" ? text.replaceAll(nowhere, here) : text
+      expect([path, { status, text: expected }]).toEqual([path, await answered(app, path)])
+    }
   } finally {
     await replay.close()
   }
@@ -499,7 +539,7 @@ test("a store from before version 0.6 is shown with its several wordings, and it
   const old = await open(legacy.url)
   try {
     for (const path of await everyPath(old)) {
-      expect([path, (await answered(old, path)).status]).toEqual([path, 200])
+      expect([path, (await answered(old, path)).status]).toEqual([path, statusOf(path)])
     }
     const [first] = (await get(old, "listBeliefs", "/api/beliefs?limit=200")).items.filter(({ ref }) => ref.belief_id === "B-conclusion")
     expect(first!.ref.revision).toBe(3)

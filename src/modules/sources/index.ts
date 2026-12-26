@@ -1,7 +1,9 @@
+export type { ComparedLine, TextComparison } from "./comparison"
 export { type DocumentInput, type DocumentPreview, SUPPORTED_DOCUMENTS } from "./documents"
 export * from "./ports"
 export {
   type AdmittedCognition,
+  type CaptureSubject,
   createSources,
   DEFAULT_SOURCES_POLICY,
   type DeliveryKey,

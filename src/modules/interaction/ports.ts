@@ -1,4 +1,6 @@
 import type {
+  ActorKind,
+  AdmissionStatus,
   AdmissionResult,
   BeliefRef,
   Classification,
@@ -27,6 +29,10 @@ export type FindingFilters = {
   delivery?: ReviewDelivery
   classification?: Classification
   resolved?: boolean
+  // The kind of actor that asked.
+  proposer?: ActorKind
+  // What came of the conclusion, with null while nothing did yet. Any of these. An open one has no conclusion.
+  admission?: (AdmissionStatus | null)[]
   // Every word of it occurs in the question or in the reason, in any case.
   text?: string
   // Carries one of these Tags, or none of those.

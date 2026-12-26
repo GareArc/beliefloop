@@ -55,6 +55,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this installation waits for its first setup */
+        get: operations["getSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeems the code that an operator created at the command line of the server. It works once */
+        post: operations["redeemSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is staged, for a page that was loaded again
+         * @description Only for whoever redeemed a setup code.
+         */
+        get: operations["getSetupSignIn"];
+        /**
+         * Stages the client at Google, the domain and the first Admin. Replaces what was staged before
+         * @description Only for whoever redeemed a setup code.
+         */
+        put: operations["saveSetupSignIn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/sign-in/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks Google whether it accepts the staged client. Changes nothing
+         * @description Only for whoever redeemed a setup code.
+         */
+        post: operations["testSetupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last step of the setup: the first Admin signs in with what is staged. Navigate the browser here
+         * @description Only for whoever redeemed a setup code.
+         */
+        get: operations["startSetupSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Puts the prepared sign-in in use: the Admin who prepared it signs in with it. Navigate the browser here
+         * @description Only for an Admin.
+         */
+        get: operations["activateSignInSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -70,6 +188,44 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/members/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of the members that every filter lets through. `listMembers` has all of them at once, for a mention */
+        get: operations["searchMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One member with the groups. `not_found` for somebody who only stands in earlier records */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
+         * @description Only for an Admin.
+         */
+        patch: operations["updateMember"];
         trace?: never;
     };
     "/api/me": {
@@ -88,26 +244,6 @@ export interface paths {
         head?: never;
         /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member */
         patch: operations["updateProfile"];
-        trace?: never;
-    };
-    "/api/members/{memberId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
-         * @description Only for an Admin.
-         */
-        patch: operations["updateMember"];
         trace?: never;
     };
     "/api/setup": {
@@ -341,7 +477,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current Beliefs, the last recorded first. `state=retired` is the archive */
+        /** Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision */
         get: operations["listBeliefs"];
         put?: never;
         post?: never;
@@ -527,6 +663,301 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Name and description of the Workspace */
+        get: operations["getWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the name or the description. What is left out stays. `conflict` if somebody else changed them meanwhile
+         * @description Only for an Admin.
+         */
+        patch: operations["updateWorkspace"];
+        trace?: never;
+    };
+    "/api/workspace/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back the name and the description of the installation. `conflict` if somebody else changed them meanwhile
+         * @description Only for an Admin.
+         */
+        post: operations["resetWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups by name. They sort people and change neither what anybody sees nor what is investigated */
+        get: operations["listGroups"];
+        put?: never;
+        /**
+         * Creates an empty group. `unsupported` for simulated members, like every change of a group
+         * @description Only for an Admin.
+         */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One group with its members */
+        get: operations["getGroup"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes the group and touches no member. `not_found` if it is gone already
+         * @description Only for an Admin.
+         */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Changes the name or the description. What is left out stays
+         * @description Only for an Admin.
+         */
+        patch: operations["updateGroup"];
+        trace?: never;
+    };
+    "/api/groups/{groupId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Puts a member into the group, beside any other group. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        put: operations["addGroupMember"];
+        post?: never;
+        /**
+         * Takes a member out of the group. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client at Google and the domain that people sign in with, and what is prepared to replace them
+         * @description Only for an Admin.
+         */
+        get: operations["getSignInSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/prepared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Prepares another client or domain. The present one stays in use until `activateSignInSettings` ends well. Replaces what was prepared before
+         * @description Only for an Admin.
+         */
+        put: operations["prepareSignInSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks Google whether it accepts a client. Changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["testSignInSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/prepared/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drops what is prepared. Does nothing if there is nothing
+         * @description Only for an Admin.
+         */
+        post: operations["discardSignInSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Providers, profiles, the default and the model of each role, with what is missing. Never a key
+         * @description Only for an Admin.
+         */
+        get: operations["getModelSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it
+         * @description Only for an Admin.
+         */
+        patch: operations["updateModelSettings"];
+        trace?: never;
+    };
+    "/api/settings/models/providers/{provider}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replaces or clears the key of one provider. The next call uses it
+         * @description Only for an Admin.
+         */
+        put: operations["setModelCredential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/providers/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks a provider for its list of models, which costs nothing and runs no model. Stores nothing and also works during a pause
+         * @description Only for an Admin.
+         */
+        post: operations["testModelProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back what models.yaml says, for everything but the keys. Added profiles are removed
+         * @description Only for an Admin.
+         */
+        post: operations["resetModelSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calls and tokens by day, role, profile and model, from the recorded calls. At most 31 days
+         * @description Only for an Admin.
+         */
+        get: operations["getModelUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtime": {
         parameters: {
             query?: never;
@@ -671,6 +1102,578 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/beliefs/{beliefKey}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/beliefs/{beliefKey}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which Belief replaced which and why, before this one and after it */
+        get: operations["getBeliefReplacements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/beliefs/{beliefKey}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickets/{ticketId}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole trace of a published finding as one graph: the judgment that asked, every adopted Belief down to the exact lines of the captures, what its answer became and which later judgments adopted that. It has no limit, so only a missing record is a gap. The same records as `GET /api/tickets/:ticketId/trace`, which also has the usage */
+        get: operations["getTicketGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getAnalyticsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published and resolved Tickets over time. Every filter narrows it
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getTicketTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/beliefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each repository and all documents brought in, and how current each one is
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getSourceStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the Tickets that were published in a period spread over the active Topics
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getTopicDistribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getRunStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getUsageStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/related/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the records connect directly with one record, by relation. `key` is that of its reference
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/next-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this member can do next, the most helpful first. A recommendation: nothing depends on it, and an empty list says that nothing is left to recommend. Steps of the shared setup are only named to an Admin, who can do them. `GET /api/setup` shows them to everybody */
+        get: operations["listNextSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guides/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How to prepare a document so that it can be compared with what else is known. It submits nothing */
+        get: operations["getDocumentGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own conversations with the assistant, the last used first
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Starts an empty one. Nothing is asked yet, and no model is called
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One own conversation with its messages, also while an answer is being written
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}/messages/{messageId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["stopAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own notifications, the last first. Reading the list marks nothing
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many notifications are unread, for a badge
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["countUnreadNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        put: operations["markNotificationRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks everything as read that was made before a moment. Again, it changes nothing
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        put: operations["markAllNotificationsRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which kinds make a notification for the member
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turns kinds on or off for the member. What is left out stays
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
+    "/api/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Language and time zone of the member. Null follows the browser, also when that changes
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the own language or time zone. Null goes back to the browser, and what is left out stays
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updatePreferences"];
+        trace?: never;
+    };
+    "/api/me/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own saved filters by name, for one list or for all
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listSavedFilters"];
+        put?: never;
+        /**
+         * Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["createSavedFilter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/filters/{filterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes one. `not_found` if it is gone already or belongs to somebody else
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        delete: operations["deleteSavedFilter"];
+        options?: never;
+        head?: never;
+        /**
+         * Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        patch: operations["updateSavedFilter"];
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -729,7 +1732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What collection and documents support */
+        /** What collection and documents support, and whether each integration is set up */
         get: operations["getIntakeCapabilities"];
         put?: never;
         post?: never;
@@ -1034,6 +2037,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{document}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed between two versions of one document, line by line. Exact and without a model. Any two versions, in either direction */
+        get: operations["compareDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document}/versions/{version}/retry": {
         parameters: {
             query?: never;
@@ -1054,10 +2074,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a token is stored, and its version. Never the token
+         * @description Only for an Admin.
+         */
+        get: operations["getGitHubSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Replaces or clears the token. The next request to GitHub uses it. Repositories that GitHub refused or limited are read again within seconds. `conflict` if somebody was faster. `unavailable` if the server has no SETTINGS_ENCRYPTION_KEY to store a secret with
+         * @description Only for an Admin.
+         */
+        patch: operations["updateGitHubSettings"];
+        trace?: never;
+    };
+    "/api/settings/github/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks GitHub in a few seconds whether it accepts a token, for free and without a change. A refusal is an answer. Whether it opens a repository says the access check of that repository
+         * @description Only for an Admin.
+         */
+        post: operations["testGitHubSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back the defaults and keeps the token, as in every area. This area has no other setting yet, so only the version changes. To remove the token, clear it
+         * @description Only for an Admin.
+         */
+        post: operations["resetGitHubSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The client ID from the Google Cloud console */
+        GoogleClientId: string;
+        SecretReplacement: {
+            /** @constant */
+            action: "replace";
+            value: string;
+        };
+        EmailDomain: string;
         Text: string;
         Id: string;
         /** Format: date-time */
@@ -1071,6 +2163,51 @@ export interface components {
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
+        /** @description What is left out stays. All of it applies together, or nothing does */
+        UpdateModelSettings: {
+            expectedVersion: components["schemas"]["ExpectedVersion"];
+            /**
+             * @description Checks the change and stores nothing
+             * @default false
+             */
+            validateOnly?: boolean;
+            /** @description The default profile. Null brings the value of models.yaml back */
+            generation?: string | null;
+            /** @description The profile of each named role. Null ends the assignment. A role that is left out stays as it is */
+            roles?: {
+                [key: string]: string | null;
+            };
+            /** @description By name. A new name adds a profile and needs `provider` and `model`. Null removes an added profile, or brings a built-in one back as it was */
+            profiles?: {
+                [key: string]: {
+                    /** @description Only for a profile that is added. One of `providers` */
+                    provider?: string;
+                    /** @description As the provider names it. Null brings the value of models.yaml back */
+                    model?: string | null;
+                    /** @description Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones */
+                    maxRequestBytes?: number | null;
+                } | null;
+            };
+            providers?: {
+                [key: string]: {
+                    /** @description An https address. Null brings the value of models.yaml back */
+                    baseUrl: string | null;
+                    /** @description Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input` */
+                    keepKey?: boolean;
+                };
+            };
+            /** @description By the name of the provider. `setModelCredential` does the same for one */
+            credentials?: {
+                [key: string]: components["schemas"]["SecretChange"];
+            };
+            /** @description Null brings the value of models.yaml back */
+            concurrentCalls?: number | null;
+        };
+        /** @description Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one */
+        SecretChange: components["schemas"]["SecretReplacement"] | {
+            /** @constant */
+            action: "clear";
+        };
         RuntimeSettingsValues: {
             /** @description Looking for new pull requests */
             collection: {
@@ -1121,6 +2258,88 @@ export interface components {
                 modelCalls: number;
             };
         };
+        /** @description The IANA name of the time zone in which days, weeks and months begin */
+        TimeZone: components["schemas"]["Text"];
+        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+        EntityKey: components["schemas"]["Text"];
+        /** @description The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved */
+        SavedQuery: {
+            /** @constant */
+            list: "findings";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                delivery?: "board" | "notify";
+                /** @enum {string} */
+                classification?: "difference" | "open_question";
+                /** @enum {string} */
+                status?: "open" | "resolved";
+                /** @enum {string} */
+                proposer?: "investigator" | "skeptic";
+                /** @enum {string} */
+                processing?: "pending" | "admitted" | "empty" | "failed";
+                /** @enum {string} */
+                unread?: "true" | "false";
+                topic?: components["schemas"]["Id"];
+                /** @enum {string} */
+                untagged?: "true" | "false";
+                participant?: components["schemas"]["Id"];
+                from?: components["schemas"]["Timestamp"];
+                to?: components["schemas"]["Timestamp"];
+                /** @enum {string} */
+                sort?: "newest" | "oldest" | "last_resolved";
+            };
+        } | {
+            /** @constant */
+            list: "beliefs";
+            filters: {
+                /** @enum {string} */
+                state?: "active" | "retired";
+                /** @enum {string} */
+                kind?: "observed" | "asserted" | "inferred";
+                text?: components["schemas"]["Text"];
+                sourceId?: components["schemas"]["Id"];
+                repository?: components["schemas"]["Text"];
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
+            };
+        } | {
+            /** @constant */
+            list: "judgments";
+            filters: {
+                /** @enum {string} */
+                outcome?: "finding" | "aligned" | "none";
+            };
+        } | {
+            /** @constant */
+            list: "activity";
+            filters: {
+                /** @enum {string} */
+                type?: "investigation" | "publication" | "intake" | "feedback" | "maintenance";
+            };
+        } | {
+            /** @constant */
+            list: "topics";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                pinned?: "true" | "false";
+            };
+        } | {
+            /** @constant */
+            list: "members";
+            filters: {
+                text?: components["schemas"]["Text"];
+                /** @enum {string} */
+                role?: "admin" | "member";
+                /** @enum {string} */
+                status?: "active" | "disabled";
+                group?: components["schemas"]["Id"];
+                /** @enum {string} */
+                sort?: "name" | "role" | "last_sign_in";
+            };
+        };
         ApiFailure: {
             error: {
                 /** @enum {string} */
@@ -1128,6 +2347,46 @@ export interface components {
                 message: components["schemas"]["Text"];
                 retryable: boolean;
             };
+        };
+        SetupStatus: {
+            /**
+             * @description `simulated` in a fixture, a replay or a demonstration, where nothing can be set up
+             * @enum {string}
+             */
+            authentication: "google" | "simulated";
+            /** @description False until the first Admin has signed in. Then show the setup, and otherwise the sign-in */
+            initialized: boolean;
+            /** @description Whether this browser redeemed a code that still admits it to the next steps */
+            codeRedeemed: boolean;
+            /** @description Register exactly this address as the redirect URI of the client at Google. Null while the server does not know its own address */
+            callbackUrl: string | null;
+            /** @description What an operator has to correct on the server first. Names settings and never a value, an account or a domain */
+            problems: components["schemas"]["Text"][];
+        };
+        SetupProgress: {
+            /**
+             * @description `recovery` replaces the sign-in of an installation that is set up already
+             * @enum {string}
+             */
+            purpose: "bootstrap" | "recovery";
+            /** @description Until then the setup has to be finished. Afterwards an operator creates another code */
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description What is staged and not in use yet. The client secret is never told */
+            signIn: {
+                clientId: components["schemas"]["GoogleClientId"];
+                allowedDomain: components["schemas"]["EmailDomain"];
+                /** Format: email */
+                adminEmail: string;
+            } | null;
+        };
+        ConnectionTest: {
+            /** @enum {string} */
+            outcome: "accepted" | "refused" | "unavailable" | "inconclusive";
+            /** @description What this test showed */
+            proven: ("provider_reachable" | "client_accepted" | "redirect_uri" | "consent_screen" | "allowed_domain")[];
+            /** @description What it did not show. The redirect URI, the consent screen and the domain show only in a real sign-in */
+            unproven: ("provider_reachable" | "client_accepted" | "redirect_uri" | "consent_screen" | "allowed_domain")[];
+            testedAt: components["schemas"]["Timestamp"];
         };
         Directory: {
             members: components["schemas"]["Member"][];
@@ -1151,6 +2410,40 @@ export interface components {
         Group: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+        };
+        MemberRow: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
+            groupIds: components["schemas"]["Id"][];
+            /** @description Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in */
+            signIns: {
+                firstAt: components["schemas"]["Timestamp"];
+                lastAt: components["schemas"]["Timestamp"];
+            } | null;
+        };
+        MemberDetail: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
+            groupIds: components["schemas"]["Id"][];
+            /** @description Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in */
+            signIns: {
+                firstAt: components["schemas"]["Timestamp"];
+                lastAt: components["schemas"]["Timestamp"];
+            } | null;
+            groups: components["schemas"]["Group"][];
         };
         Profile: {
             member: components["schemas"]["Member"];
@@ -1228,17 +2521,17 @@ export interface components {
         /** @description What can be done next */
         NextAction: {
             /**
-             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
+             * @description What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
              * @enum {string}
              */
-            code: "set_model_key" | "correct_model_configuration" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait";
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait";
             /**
              * @description Who can do it. `operator` runs the server and needs its settings. `nobody` means that it goes on by itself
              * @enum {string}
              */
             by: "operator" | "admin" | "member" | "nobody";
             /** @description The operation of this API that does it, by its name. Null if none does */
-            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings") | null;
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings") | null;
         };
         /** @description Everything of this kind, by where it stands. Nothing is counted twice, apart from `retrying` */
         WorkCounts: {
@@ -1303,7 +2596,7 @@ export interface components {
                     action: components["schemas"]["NextAction"] | null;
                 };
             };
-            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
+            /** @description The language model. Nothing is called to find this out, so it only tells how the last recorded call ended. `paused`: an Admin paused all paid calls, whatever else is true; `model_key_missing`: the server has no key, and nothing that needs the model runs; `never_called`: a key is set, and nobody knows whether it works; `model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more; `not_called_since_restart`: the same, but the server was started again since, and the key can be another one; `not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet; `last_call_succeeded`: the next one can still fail; `last_call_failed`: in another way, see `lastCall.failureCode`. Calls for a private review are left out in every case. */
             model: {
                 /**
                  * @description The shared vocabulary. Follows from `reason`
@@ -1314,12 +2607,12 @@ export interface components {
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
                  */
-                reason: "paused" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed";
+                reason: "paused" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed";
                 /** @description What helps now, or null if there is nothing to do */
                 action: components["schemas"]["NextAction"] | null;
                 /** @description Whether every key is set. It does not say that a key works */
                 isConfigured: boolean;
-                /** @description The names of the variables that an operator has to set. Never a value */
+                /** @description The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect */
                 missingSettings: components["schemas"]["Text"][];
                 /** @description The last recorded call that ended, whoever made it. Null if there never was one */
                 lastCall: {
@@ -1442,7 +2735,7 @@ export interface components {
                 lastPublishedAt: components["schemas"]["Timestamp"] | null;
             };
         };
-        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
+        /** @description Reading the versions of documents. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: the newest version of a document failed, and an Admin can retry it; `nothing_added`: there is no document; `nothing_left`: every version was read. */
         DocumentsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -1462,7 +2755,7 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
+        /** @description Reading the pull requests that were found. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `repository_paused`: all that wait belong to a repository that rests, see `github`; `some_failed`: a pull request of an enabled repository failed, and an Admin can retry it; `repositories_disabled`: only pull requests of disabled repositories wait; `nothing_added`: none was found yet; `nothing_left`: all of them were read. Archived repositories are left out. */
         PullRequestsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -1482,7 +2775,7 @@ export interface components {
             lastActivityAt: components["schemas"]["Timestamp"] | null;
             counts: components["schemas"]["WorkCounts"];
         };
-        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
+        /** @description Reading the conclusions of resolved Tickets. The first of these reasons that applies: `working`: at least one is being read now; `paused`: some wait, and none is read until an Admin resumes paid model calls; `model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model; `not_run_here`: some wait, and this server does not process them, as in a replay; `queued`: the next one starts within seconds; `retry_scheduled`: all that wait failed before and are tried again by themselves; `some_failed`: every member can retry it at the Ticket; `nothing_added`: no Ticket was resolved yet; `nothing_left`: every conclusion was read. */
         ConclusionsStatus: {
             /**
              * @description The shared vocabulary. Follows from `reason`
@@ -1727,11 +3020,19 @@ export interface components {
             source: components["schemas"]["Source"];
             displayId: components["schemas"]["Text"];
             lineCount: number | null;
+            intake: components["schemas"]["IntakeRecord"] | null;
             citedBy: {
                 ref: components["schemas"]["SourceRef"];
                 belief: components["schemas"]["BeliefSummary"];
             }[];
             findings: components["schemas"]["FindingSummary"][];
+        };
+        IntakeRecord: {
+            repository: components["schemas"]["Text"];
+            number: number;
+        } | {
+            document: components["schemas"]["Text"];
+            version: number;
         };
         SourceFragment: {
             ref: components["schemas"]["SourceRef"];
@@ -1914,13 +3215,7 @@ export interface components {
             judgmentId: components["schemas"]["Id"] | null;
             ticketIds: components["schemas"]["Id"][];
             beliefs: components["schemas"]["BeliefRef"][];
-            intake: ({
-                repository: components["schemas"]["Text"];
-                number: number;
-            } | {
-                document: components["schemas"]["Text"];
-                version: number;
-            }) | null;
+            intake: components["schemas"]["IntakeRecord"] | null;
         };
         TopicSummary: {
             id: components["schemas"]["Id"];
@@ -1980,6 +3275,256 @@ export interface components {
             /** @description The names of what changed or should have. Never a value */
             keys: components["schemas"]["Text"][];
         };
+        WorkspaceView: {
+            /** @description There is one Workspace, so no operation asks for this */
+            id: components["schemas"]["Id"];
+            /** @description What `GET /api/session` tells too */
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description What a reset brings back. It comes with the installation */
+            defaults: {
+                name: components["schemas"]["Text"];
+                description: components["schemas"]["Text"] | null;
+            };
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+        };
+        GroupSummary: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description Also counts disabled accounts */
+            memberCount: number;
+        };
+        GroupDetail: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description Also counts disabled accounts */
+            memberCount: number;
+            /** @description Active ones by name, then disabled ones */
+            members: components["schemas"]["Member"][];
+        };
+        SignInSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            clientId: components["schemas"]["GoogleClientId"];
+            allowedDomain: components["schemas"]["EmailDomain"];
+            clientSecret: components["schemas"]["SecretState"];
+            /**
+             * Format: uri
+             * @description Has to be registered as a redirect URI of the client at Google
+             */
+            callbackUrl: string;
+            /** @description False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again */
+            canBeChanged: boolean;
+            /** @description What waits to be activated, and is not in use */
+            prepared: components["schemas"]["PreparedSignIn"] | null;
+        };
+        PreparedSignIn: {
+            clientId: components["schemas"]["GoogleClientId"];
+            allowedDomain: components["schemas"]["EmailDomain"];
+            /** @description The version that it replaces. If the settings have another one by now, prepare it again */
+            baseVersion: number;
+            preparedAt: components["schemas"]["Timestamp"];
+            /** @description Only this Admin can activate it */
+            preparedBy: components["schemas"]["Id"];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        ModelSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the keys, and every change answers `unavailable` */
+            canChange: boolean;
+            /** @description The default profile, for every role that has no other one */
+            generation: {
+                profile: components["schemas"]["Text"];
+                /** @description The default in models.yaml */
+                builtIn: components["schemas"]["Text"];
+            };
+            roles: components["schemas"]["ModelRoleView"][];
+            profiles: components["schemas"]["ModelProfileView"][];
+            /** @description Profiles that cannot be assigned, with the rule that they break */
+            unusableProfiles: {
+                name: components["schemas"]["Text"];
+                problem: components["schemas"]["Text"];
+            }[];
+            providers: components["schemas"]["ModelProviderView"][];
+            /** @description The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare */
+            embedding: {
+                profile: components["schemas"]["Text"];
+                /** @description Null if the model runs on the server itself. Then it needs no key and costs nothing */
+                provider: components["schemas"]["Text"] | null;
+                model: components["schemas"]["Text"];
+                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
+                problem: ("key_missing" | "profile_missing") | null;
+            };
+            /** @description How many calls one process sends at the same time, of all roles together */
+            concurrentCalls: {
+                value: number;
+                builtIn: number;
+            };
+        };
+        ModelRoleView: {
+            /** @enum {string} */
+            role: "provider" | "investigator" | "skeptic" | "dream";
+            /** @description The name of the profile that its next call uses */
+            profile: components["schemas"]["Text"];
+            /**
+             * @description Why this one. `assigned`: an Admin assigned it. `built_in`: models.yaml assigns it. `default`: nobody did, so it follows the default profile
+             * @enum {string}
+             */
+            source: "assigned" | "built_in" | "default";
+            /** @description Null if the profile does not exist */
+            provider: components["schemas"]["Text"] | null;
+            /** @description Null if the profile does not exist */
+            model: components["schemas"]["Text"] | null;
+            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. Null does not say that the key works */
+            problem: ("key_missing" | "profile_missing") | null;
+        };
+        ModelProfileView: {
+            name: components["schemas"]["Text"];
+            /**
+             * @description `built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it
+             * @enum {string}
+             */
+            origin: "built_in" | "changed" | "added";
+            provider: components["schemas"]["Text"];
+            model: components["schemas"]["Text"];
+            /** @description A larger request is refused before it is sent */
+            maxRequestBytes: number;
+            /** @description The values in models.yaml. Null for an added profile */
+            builtIn: {
+                model: components["schemas"]["Text"];
+                maxRequestBytes: number;
+            } | null;
+            /** @description The roles that use it now */
+            usedBy: ("provider" | "investigator" | "skeptic" | "dream")[];
+        };
+        ModelProviderView: {
+            name: components["schemas"]["Text"];
+            /** @description How the server talks to it */
+            adapter: components["schemas"]["Text"];
+            baseUrl: components["schemas"]["Text"];
+            /** @description The address in models.yaml */
+            builtInBaseUrl: components["schemas"]["Text"];
+            /** @description False for the provider of the embedding */
+            canChangeBaseUrl: boolean;
+            credential: components["schemas"]["SecretState"];
+        };
+        ModelProviderCheck: {
+            provider: components["schemas"]["Text"];
+            /** @description The address that was asked */
+            baseUrl: components["schemas"]["Text"];
+            /**
+             * @description Which key was sent
+             * @enum {string}
+             */
+            key: "stored" | "proposed" | "none";
+            /**
+             * @description `listed`: the endpoint answered with its list of models and did not refuse the key. It does not prove that the account can pay or that a model answers, and a provider that shows the list to everybody has not looked at the key. `refused`: it refused the key. `no_list`: something answered without a readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is busy or broken. `key_missing`: there is no key, and nothing was sent.
+             * @enum {string}
+             */
+            outcome: "key_missing" | "listed" | "refused" | "no_list" | "moved" | "unavailable";
+            /** @description Null if nothing answered. The words of the provider are never passed on */
+            httpStatus: number | null;
+            /** @description The generation profiles of this provider */
+            profiles: {
+                name: components["schemas"]["Text"];
+                model: components["schemas"]["Text"];
+                /** @description Whether the list names this model. Null without a list */
+                isListed: boolean | null;
+            }[];
+        };
+        ModelUsageReport: {
+            /** Format: date */
+            from: string;
+            /**
+             * Format: date
+             * @description Included
+             */
+            to: string;
+            /** @description By day, role, profile, model and purpose. The last day first. A day without a call has no line */
+            lines: components["schemas"]["ModelUsageLine"][];
+            /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
+            excludes: ("private_reviews" | "index_maintenance")[];
+        };
+        ModelUsageLine: {
+            /**
+             * Format: date
+             * @description In UTC, by the start of the call
+             */
+            day: string;
+            /** @description Null if the record does not say it */
+            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent") | null;
+            /** @description The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it */
+            profile: components["schemas"]["Text"] | null;
+            /** @description `<provider>/<model>`: the one that answered, or the one that was asked if none did */
+            model: components["schemas"]["Text"];
+            /** @description Null if the role did not state one */
+            purpose: ("planning" | "judgment" | "repair") | null;
+            /** @description Requests, with every repetition and every failure */
+            calls: number;
+            failed: number;
+            /** @description Started, and the end was not recorded. They may have cost something */
+            unfinished: number;
+            /** @description False for a model that runs on the server itself */
+            isPaid: boolean;
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            inputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            cachedInputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            outputTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            reasoningTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description `known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0 */
+            totalTokens: {
+                known: number;
+                unknownCalls: number;
+            };
+            /** @description Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing */
+            estimatedCostUsd: {
+                known: number;
+                unknownCalls: number;
+            } | null;
+        };
         RuntimeOverview: {
             /** @description When to ask again */
             pollSeconds: number;
@@ -2016,7 +3561,7 @@ export interface components {
              * @description The same codes as in `GET /api/status`
              * @enum {string}
              */
-            reason: "ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "serving" | "background_off" | "switched_off" | "paused" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld";
+            reason: "ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "serving" | "background_off" | "switched_off" | "paused" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld";
             action: components["schemas"]["NextAction"] | null;
             /** @description Null if the component works off no tasks, or if telling would show something private */
             counts: {
@@ -2132,6 +3677,687 @@ export interface components {
             /** @description What applies now. It differs from `values` where BACKGROUND_WORK allows less. A pause of paid calls does not show here */
             effective: components["schemas"]["RuntimeSettingsValues"];
         };
+        BeliefGraph: {
+            /** @description The node of the Belief that was asked for */
+            root: components["schemas"]["EntityKey"];
+            /** @enum {string} */
+            direction: "upstream" | "downstream" | "both";
+            depth: number;
+            nodeLimit: number;
+            graph: components["schemas"]["EvidenceGraph"];
+        };
+        EvidenceGraph: {
+            nodes: components["schemas"]["GraphNode"][];
+            edges: components["schemas"]["GraphEdge"][];
+            /** @description Every end of an edge that is no node */
+            gaps: {
+                /** @description The ID that the node would have */
+                id: components["schemas"]["EntityKey"];
+                ref: components["schemas"]["EntityRef"];
+                /**
+                 * @description `missing`: a record names it, and it cannot be found. `depth_limit` or `node_limit`: it is there, and the limit of the request left it out. Ask for the graph around it to go on
+                 * @enum {string}
+                 */
+                reason: "missing" | "depth_limit" | "node_limit";
+            }[];
+            /** @description How many more records stand just behind the limit and are not even named in `gaps`, because there are too many. Their edges are left out too */
+            unlisted: number;
+            /** @description Whether nothing is missing and no limit left anything out. False exactly if there is a gap or something unlisted */
+            isComplete: boolean;
+            notShown: components["schemas"]["NotShown"];
+        };
+        /** @description One record. It stands here once, however many edges lead to it */
+        GraphNode: {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "belief";
+            ref: components["schemas"]["BeliefRef"];
+            /** @description The words are those of the revision in `ref`, and `state` is that of the present head. So a Belief that was retired since is still here, and `retired` marks it */
+            belief: components["schemas"]["BeliefSummary"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "source";
+            displayId: components["schemas"]["Text"];
+            /** @description The capture. The exact lines that were cited stand at the edges */
+            source: components["schemas"]["Source"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "ticket";
+            finding: components["schemas"]["FindingSummary"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "judgment";
+            judgment: components["schemas"]["JudgmentSummary"];
+        };
+        /** @description One link of the evidence. Each end is a node of the answer, or stands in `gaps` */
+        GraphEdge: {
+            /** @description Stable. It follows from the type and both ends, so there is one edge of each type between two records */
+            id: components["schemas"]["Text"];
+            /**
+             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket. `follows`: a later revision of the same Belief, such as its retirement. What cited the Belief before stays at the revision that it cited.
+             * @enum {string}
+             */
+            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in" | "follows";
+            /** @description What rests on the other end. Every edge leads from a record to what it needs, so following `from` to `to` ends at the original captures */
+            from: components["schemas"]["EntityKey"];
+            to: components["schemas"]["EntityKey"];
+            /** @description The recorded reason of `from` for the evidence that it names. Null if none is known here */
+            reason: components["schemas"]["Text"] | null;
+            /** @description Each citation of the capture by `from`, with its exact lines. One without a locator cites the whole capture. Empty for every type but `cites` */
+            citations: components["schemas"]["SourceRef"][];
+        };
+        /** @description One record by its stable reference. A Belief is an exact revision */
+        EntityRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        } | {
+            /** @constant */
+            kind: "document";
+            document: components["schemas"]["Text"];
+        } | {
+            /** @constant */
+            kind: "judgment";
+            operationId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "topic";
+            topicId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "member";
+            memberId: components["schemas"]["Id"];
+        };
+        /** @description What stays out of this answer. `private_reviews`: questions that wait for their review or were dropped by it, and the work on them. It is the same in every answer, so it does not say whether there are any */
+        NotShown: "private_reviews"[];
+        BeliefReplacements: {
+            /** @description What was asked for */
+            ref: components["schemas"]["BeliefRef"];
+            /** @description The Belief at the end of the chain that starts here, if it is Active. It is this one while nobody retired it. Null if the chain ends with a retirement without a replacement, or with a missing record */
+            current: components["schemas"]["BeliefSummary"] | null;
+            /** @description Every retirement on the way to it and from it on, the earliest first. Two Beliefs can have the same replacement. Empty if nothing was ever retired here */
+            steps: components["schemas"]["Replacement"][];
+            /** @description Replacements that a retirement names and that cannot be found */
+            missing: components["schemas"]["BeliefRef"][];
+        };
+        Replacement: {
+            /** @description The Belief that was retired */
+            retired: components["schemas"]["BeliefSummary"];
+            /** @description What its retirement names as the replacement, as an exact revision with the present state of that Belief. Null if it was retired without one */
+            replacedBy: components["schemas"]["CitedBelief"] | null;
+            /** @description The recorded reason of the retirement */
+            reason: components["schemas"]["Text"];
+            retiredAt: components["schemas"]["Timestamp"];
+            /** @description The operation that retired it. Null if it cannot be found */
+            origin: components["schemas"]["Origin"] | null;
+        };
+        BeliefImpact: {
+            ref: components["schemas"]["BeliefRef"];
+            /** @description Over what the lists hold. If `isComplete` is false, there are at least that many */
+            counts: {
+                beliefs: {
+                    active: number;
+                    retired: number;
+                };
+                tickets: {
+                    open: number;
+                    resolved: number;
+                };
+                sources: number;
+            };
+            /** @description What rests on it, directly or through other Beliefs. The nearest first */
+            beliefs: {
+                belief: components["schemas"]["BeliefSummary"];
+                /** @description 1 if it has this Belief as a premise. The shortest way counts */
+                distance: number;
+                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                via: components["schemas"]["BeliefRef"][];
+            }[];
+            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+            tickets: {
+                finding: components["schemas"]["FindingSummary"];
+                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                via: components["schemas"]["BeliefRef"][];
+            }[];
+            /** @description The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief */
+            sources: components["schemas"]["CitedSource"][];
+            /** @description How many more Beliefs stand just behind the limit */
+            unlisted: number;
+            isComplete: boolean;
+            notShown: components["schemas"]["NotShown"];
+        };
+        TicketGraph: {
+            /** @description The node of the Ticket */
+            root: components["schemas"]["EntityKey"];
+            graph: components["schemas"]["EvidenceGraph"];
+            /** @description The final review that let the question out. `at` and `reason` are null if its record cannot be found */
+            review: {
+                runId: components["schemas"]["Id"];
+                actor: components["schemas"]["ActorRef"] | null;
+                at: components["schemas"]["Timestamp"] | null;
+                reason: components["schemas"]["Text"] | null;
+            };
+        };
+        AnalyticsCoverage: {
+            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted */
+            recordedSince: components["schemas"]["Timestamp"] | null;
+            /** @description Which part of the period cannot be trusted as a total. Empty if everything is counted */
+            incomplete: {
+                /** @enum {string} */
+                part: "tickets" | "beliefs" | "sources" | "topics" | "runs" | "usage";
+                /**
+                 * @description `not_recorded_yet`: this part of the period lies before the first record. `records_missing`: some records cannot be found or have no end, so the numbers are a lower limit. `unavailable`: the part could not be read, and null stands in place of its numbers
+                 * @enum {string}
+                 */
+                reason: "not_recorded_yet" | "records_missing" | "unavailable";
+                from: components["schemas"]["Timestamp"];
+                to: components["schemas"]["Timestamp"];
+            }[];
+        };
+        RunTotals: {
+            /** @description Attempts that started in the period. A task that was repeated has several */
+            runs: number;
+            completed: number;
+            failed: number;
+            cancelled: number;
+            /** @description Without a recorded end: still running, or interrupted */
+            unfinished: number;
+            /** @description From start to end in milliseconds, over the runs that ended. Null if none did */
+            duration: {
+                medianMs: number;
+                p95Ms: number;
+                longestMs: number;
+            } | null;
+        };
+        UsageTotals: {
+            /** @description Requests that were sent to a provider, repetitions included */
+            calls: number;
+            failed: number;
+            /** @description Tokens that the providers reported */
+            inputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description The part of the input that the provider took from its cache */
+            cachedInputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description Tokens that the providers reported */
+            outputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description Tokens that the providers reported */
+            totalTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+            estimatedCostUsd: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+        };
+        DiscoveryHit: {
+            entity: components["schemas"]["EntityLink"];
+            /** @description A part of the recorded text that shows why it was found, as it stands there. Null if the title shows it */
+            excerpt: components["schemas"]["Text"] | null;
+            /**
+             * @description `filter`: nothing was searched for, and the filters let it through
+             * @enum {string}
+             */
+            matched: "words" | "meaning" | "filter";
+            /** @description When it was published, recorded, captured or added. Null for a Topic */
+            at: components["schemas"]["Timestamp"] | null;
+            /** @description Of a Ticket or a Belief. A retired Belief is found too, and this marks it. Null for every other kind */
+            status: ("open" | "resolved" | "active" | "retired") | null;
+        };
+        EntityLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EntityRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
+        Destination: {
+            /** @constant */
+            operation: "getTicket";
+            params: {
+                ticketId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getBelief";
+            params: {
+                beliefKey: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSource";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSourceFragment";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: {
+                locator: components["schemas"]["SourceLocator"];
+            };
+        } | {
+            /** @constant */
+            operation: "getDocument";
+            params: {
+                document: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getJudgment";
+            params: {
+                operationId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getTopic";
+            params: {
+                topicId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "listMembers";
+            params: Record<string, never>;
+            query: Record<string, never>;
+        };
+        /** @description Every kind once, also those that were not searched. Even if all are complete, no hit proves no absence */
+        SearchCoverage: components["schemas"]["KindCoverage"][];
+        KindCoverage: {
+            /** @enum {string} */
+            kind: "ticket" | "belief" | "source" | "document" | "judgment" | "topic" | "member";
+            /**
+             * @description `complete`: every record of the kind was searched in each way that there is for it. `degraded`: it was searched, and a hit can be missing. `not_searched`: it was not
+             * @enum {string}
+             */
+            state: "complete" | "degraded" | "not_searched";
+            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning` */
+            methods: ("words" | "meaning")[];
+            /** @description Why it is not complete, or null. `not_asked`: `kinds` leaves it out. `filter_excludes`: a filter only lets other kinds through. `meaning_unavailable`: the index for meaning is out of reach or not part of this server. `index_behind`: the index has not read the last records yet. `unavailable`: the records could not be read */
+            reason: ("not_asked" | "filter_excludes" | "meaning_unavailable" | "index_behind" | "unavailable") | null;
+        };
+        RelatedEntities: {
+            /** @description What was asked for */
+            entity: components["schemas"]["EntityLink"];
+            /** @description Only relations that a record shows, and only those that there are. Nothing is guessed from similar words */
+            groups: {
+                /**
+                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief or a Ticket. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
+                 * @enum {string}
+                 */
+                relation: "cites" | "cited_by" | "replaces" | "replaced_by" | "asked_by" | "answered_with" | "version_of" | "has_topic" | "same_topic" | "takes_part";
+                /** @description The newest first */
+                entities: components["schemas"]["EntityLink"][];
+                /** @description How many there are. `entities` holds the first `limit` */
+                total: number;
+            }[];
+        };
+        NextStep: {
+            /**
+             * @description What helps, as a code to translate
+             * @enum {string}
+             */
+            code: "acknowledge_welcome" | "complete_profile" | "prepare_document" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "complete_setup" | "read_priority_findings" | "explore_beliefs";
+            /**
+             * @description `personal`: it concerns this member alone. `shared`: it belongs to the setup of the workspace and is done for everybody
+             * @enum {string}
+             */
+            scope: "personal" | "shared";
+            /** @description The operation of this API that does it or shows it. The caller may call it. Whatever else it needs, such as a name or a file, the member has to say */
+            target: {
+                /** @enum {string} */
+                operation: "acknowledgeOnboarding" | "updateProfile" | "getDocumentGuide" | "addDocument" | "setDocument" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryDocumentVersion" | "retryPullRequest" | "completeSetup" | "listFindings" | "listBeliefs";
+                /** @description The query as it stands in the URL. Empty for most */
+                query: {
+                    [key: string]: components["schemas"]["Text"];
+                };
+            };
+            /** @description How many records wait for it, where that is known */
+            count: number | null;
+        };
+        DocumentGuide: {
+            limits: {
+                extensions: components["schemas"]["Text"][];
+                encoding: components["schemas"]["Text"];
+                maxBytes: number;
+                /** @description A longer document is better split by subject */
+                maxBeliefsPerVersion: number;
+            };
+            /** @description What makes a document useful, the most important first. The text is English, and `code` is for a translation */
+            advice: {
+                code: components["schemas"]["Id"];
+                text: components["schemas"]["Text"];
+            }[];
+            /** @description An outline in Markdown to fill in */
+            template: components["schemas"]["Text"];
+            /** @description How a document gets in. Both are for an Admin. Nothing gets in by itself: neither this guide nor a preview or a conversation submits anything */
+            operations: {
+                /** @constant */
+                preview: "previewDocument";
+                /** @constant */
+                add: "addDocument";
+            };
+        };
+        ConversationSummary: {
+            id: components["schemas"]["Id"];
+            /** @description What the member called it. Null while it has no name: show the first question */
+            title: components["schemas"]["Text"] | null;
+            firstQuestion: components["schemas"]["Text"] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description When something was last said in it */
+            updatedAt: components["schemas"]["Timestamp"];
+            messageCount: number;
+            /** @description Whether an answer is being written now. There is at most one */
+            isAnswering: boolean;
+        };
+        Conversation: {
+            conversation: components["schemas"]["ConversationSummary"];
+            /** @description The earliest first */
+            messages: components["schemas"]["AssistantMessage"][];
+        };
+        AssistantMessage: components["schemas"]["AssistantQuestion"] | components["schemas"]["AssistantAnswer"];
+        AssistantQuestion: {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "member";
+            text: components["schemas"]["Text"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        AssistantAnswer: {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "running";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "completed";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "interrupted";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "failed";
+            failure: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "not_implemented" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
+        Citation: {
+            /** @description The text has it in brackets, as `[1]`, right after what rests on it */
+            number: number;
+            /** @description The Ticket, the exact Belief or the exact lines of a capture */
+            link: components["schemas"]["EvidenceLink"];
+            /** @description The recorded words that it rests on. Null if the title has them */
+            excerpt: components["schemas"]["Text"] | null;
+        };
+        EvidenceRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        };
+        EvidenceLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EvidenceRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        AssistantEvent: {
+            /** @constant */
+            type: "started";
+            question: components["schemas"]["AssistantQuestion"];
+            /** @description The answer that is being written. Stop it by this ID */
+            answerId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            type: "delta";
+            /** @description Append it exactly as it is */
+            text: string;
+        } | {
+            /** @constant */
+            type: "citation";
+            citation: components["schemas"]["Citation"];
+        } | {
+            /** @constant */
+            type: "completed";
+            answer: {
+                id: components["schemas"]["Id"];
+                /** @constant */
+                role: "assistant";
+                /** @description The text so far. Empty until the first word is there */
+                text: string;
+                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                citations: components["schemas"]["Citation"][];
+                createdAt: components["schemas"]["Timestamp"];
+                endedAt: components["schemas"]["Timestamp"];
+                /** @constant */
+                state: "completed";
+            };
+        } | {
+            /** @constant */
+            type: "interrupted";
+            answer: {
+                id: components["schemas"]["Id"];
+                /** @constant */
+                role: "assistant";
+                /** @description The text so far. Empty until the first word is there */
+                text: string;
+                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                citations: components["schemas"]["Citation"][];
+                createdAt: components["schemas"]["Timestamp"];
+                endedAt: components["schemas"]["Timestamp"];
+                /** @constant */
+                state: "interrupted";
+            };
+        } | components["schemas"]["StreamFailed"];
+        /** @description The last event of a stream that could not be finished. The same error as in a failure in JSON */
+        StreamFailed: {
+            /** @constant */
+            type: "failed";
+            error: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "not_implemented" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
+        Notification: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "finding_published" | "pinned_topic" | "mentioned" | "ticket_resolved" | "conclusion_admitted" | "conclusion_failed" | "intake_failed" | "role_changed";
+            at: components["schemas"]["Timestamp"];
+            /** @description Who caused it. Null if it was the server */
+            actor: components["schemas"]["ActorRef"] | null;
+            /** @description The words that it is about: a comment, a conclusion or a failure. Null if the label says it all */
+            excerpt: components["schemas"]["Text"] | null;
+            target: components["schemas"]["NotificationTarget"];
+            /** @description Of this notification. The read state of a Ticket is another one */
+            isRead: boolean;
+        };
+        NotificationTarget: {
+            /** @constant */
+            type: "ticket";
+            ticketId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "belief";
+            belief: components["schemas"]["BeliefRef"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "source";
+            sourceId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "document";
+            document: components["schemas"]["Text"];
+            version: number | null;
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "pull_request";
+            repository: components["schemas"]["Text"];
+            number: number;
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "topic";
+            topicId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        } | {
+            /** @constant */
+            type: "member";
+            memberId: components["schemas"]["Id"];
+            /** @description What to call it, as it was when the notification was made */
+            label: components["schemas"]["Text"];
+            /** @description False if it cannot be opened any more, for example a Topic that is not active now. Show the label without a link */
+            canOpen: boolean;
+        };
+        NotificationCounts: {
+            unread: number;
+            /** @description The unread ones */
+            byKind: {
+                finding_published: number;
+                pinned_topic: number;
+                mentioned: number;
+                ticket_resolved: number;
+                conclusion_admitted: number;
+                conclusion_failed: number;
+                intake_failed: number;
+                role_changed: number;
+            };
+        };
+        NotificationPreferences: {
+            /** @description Whether something of this kind makes a notification from now on. Those that are there stay. All of them do at first */
+            inApp: {
+                finding_published: boolean;
+                pinned_topic: boolean;
+                mentioned: boolean;
+                ticket_resolved: boolean;
+                conclusion_admitted: boolean;
+                conclusion_failed: boolean;
+                intake_failed: boolean;
+                role_changed: boolean;
+            };
+        };
+        Preferences: {
+            /** @description A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers */
+            language: components["schemas"]["Text"] | null;
+            /** @description An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser */
+            timeZone: components["schemas"]["Text"] | null;
+        };
+        SavedFilter: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            query: components["schemas"]["SavedQuery"];
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
         IntakeCapabilities: {
             github: {
                 branch: components["schemas"]["Text"];
@@ -2161,6 +4387,27 @@ export interface components {
                 /** @constant */
                 locators: "lines";
             };
+            /** @description Every built-in integration, with whether it is set up and what it lacks */
+            integrations: components["schemas"]["IntegrationView"][];
+        };
+        IntegrationView: {
+            /** @enum {string} */
+            id: "github" | "documents";
+            /** @description Whether at least one repository that is not archived, or one document, was added */
+            isConfigured: boolean;
+            /** @description Null if the integration needs none. It does not say that the credential works */
+            credential: components["schemas"]["SecretState"] | null;
+            /** @description Whether it does something useful without one. `note` says what is missing then */
+            worksWithoutCredential: boolean;
+            /** @enum {string} */
+            state: "unconfigured" | "disabled" | "paused" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
+            /**
+             * @description `credential_unreadable`: it was stored under another encryption key and has to be replaced. `access_refused`: at least one enabled repository is refused. `available` does not say that the model is configured, which is what `GET /api/status` says
+             * @enum {string}
+             */
+            reason: "credential_unreadable" | "access_refused" | "nothing_added" | "available";
+            /** @description What does not work now and what helps, in the words of this server. Null if there is nothing to say */
+            note: components["schemas"]["Text"] | null;
         };
         RepositoryView: {
             /** @description Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription */
@@ -2213,6 +4460,11 @@ export interface components {
                 reachedBackTo: components["schemas"]["Timestamp"] | null;
                 /** @description When the listing was read. The pull requests can still wait to be processed */
                 finishedAt: components["schemas"]["Timestamp"] | null;
+                /**
+                 * @description `waiting` for its turn, or for whatever `status` of the repository names, `reading` the listing of GitHub, `processing` what it found, or `finished`. Some of what it found can have failed all the same, see `pullRequests`
+                 * @enum {string}
+                 */
+                state: "waiting" | "reading" | "processing" | "finished";
                 /** @description Those merged in its period, from `since` to `startedAt` */
                 pullRequests: {
                     pending: number;
@@ -2319,6 +4571,81 @@ export interface components {
             coverage: components["schemas"]["Text"];
             omissions: components["schemas"]["Text"][];
         };
+        DocumentComparison: {
+            document: components["schemas"]["Text"];
+            from: {
+                version: number;
+                /** @enum {string} */
+                format: "markdown" | "text";
+                contentHash: components["schemas"]["ContentHash"];
+                lines: number;
+                bytes: number;
+                addedAt: components["schemas"]["Timestamp"];
+                /** @description Two texts can have the same lines and differ only in this */
+                endsWithLineFeed: boolean;
+            };
+            to: {
+                version: number;
+                /** @enum {string} */
+                format: "markdown" | "text";
+                contentHash: components["schemas"]["ContentHash"];
+                lines: number;
+                bytes: number;
+                addedAt: components["schemas"]["Timestamp"];
+                /** @description Two texts can have the same lines and differ only in this */
+                endsWithLineFeed: boolean;
+            };
+            /** @description Whether both hold the same bytes */
+            isIdentical: boolean;
+            /** @description Lines that only `to` has. It counts all of them, also if `hunks` is cut */
+            added: number;
+            /** @description Lines that only `from` has. It counts all of them, also if `hunks` is cut */
+            removed: number;
+            /** @description The changes in order, each with the lines around it. Changes that stand close together share one */
+            hunks: {
+                lines: {
+                    /** @enum {string} */
+                    change: "same" | "added" | "removed";
+                    /** @description The number of the line in `from`. Null for an added one */
+                    from: number | null;
+                    /** @description The number of the line in `to`. Null for a removed one */
+                    to: number | null;
+                    /** @description The exact line without its line feed */
+                    text: string;
+                }[];
+            }[];
+            /** @description False if the versions differ so much that one large block replaces another. It is correct, and a smaller comparison may exist */
+            isMinimal: boolean;
+            /** @description False if the limit cut hunks off. The text of each version is whole */
+            isComplete: boolean;
+        };
+        GitHubSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description Without a token that can be read, only public repositories are read, with a small rate limit */
+            token: components["schemas"]["SecretState"];
+        };
+        GitHubTokenTest: {
+            /** @enum {string} */
+            outcome: "accepted" | "refused" | "not_set" | "no_answer";
+            testedAt: components["schemas"]["Timestamp"];
+            /** @description What the outcome proves and what it does not, in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description The hourly limit of the token. Null unless it was accepted */
+            rateLimit: {
+                limit: number;
+                remaining: number;
+                resetsAt: components["schemas"]["Timestamp"];
+            } | null;
+        };
     };
     responses: {
         /** @description The request breaks the contract, or it names something that cannot be used */
@@ -2393,24 +4720,6 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login` */
-        Error_unauthenticated: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "unauthenticated",
-                 *         "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
         /** @description This build does not support what was asked */
         Error_unsupported: {
             headers: {
@@ -2429,8 +4738,8 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description There is no such record */
-        Error_not_found: {
+        /** @description Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login` */
+        Error_unauthenticated: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2438,8 +4747,8 @@ export interface components {
                 /**
                  * @example {
                  *       "error": {
-                 *         "code": "not_found",
-                 *         "message": "There is no such record",
+                 *         "code": "unauthenticated",
+                 *         "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
                  *         "retryable": false
                  *       }
                  *     }
@@ -2465,12 +4774,51 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
+        /** @description There is no such record */
+        Error_not_found: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_found",
+                 *         "message": "There is no such record",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
+        /** @description The operation is planned. A live server checks the request like any other and then says that the feature is pending */
+        Error_not_implemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_implemented",
+                 *         "message": "Feature pending",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
+export type GoogleClientId = components['schemas']['GoogleClientId'];
+export type SecretReplacement = components['schemas']['SecretReplacement'];
+export type EmailDomain = components['schemas']['EmailDomain'];
 export type Text = components['schemas']['Text'];
 export type Id = components['schemas']['Id'];
 export type Timestamp = components['schemas']['Timestamp'];
@@ -2478,11 +4826,21 @@ export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
+export type UpdateModelSettings = components['schemas']['UpdateModelSettings'];
+export type SecretChange = components['schemas']['SecretChange'];
 export type RuntimeSettingsValues = components['schemas']['RuntimeSettingsValues'];
+export type TimeZone = components['schemas']['TimeZone'];
+export type EntityKey = components['schemas']['EntityKey'];
+export type SavedQuery = components['schemas']['SavedQuery'];
 export type ApiFailure = components['schemas']['ApiFailure'];
+export type SetupStatus = components['schemas']['SetupStatus'];
+export type SetupProgress = components['schemas']['SetupProgress'];
+export type ConnectionTest = components['schemas']['ConnectionTest'];
 export type Directory = components['schemas']['Directory'];
 export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
+export type MemberRow = components['schemas']['MemberRow'];
+export type MemberDetail = components['schemas']['MemberDetail'];
 export type Profile = components['schemas']['Profile'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
 export type NextAction = components['schemas']['NextAction'];
@@ -2515,6 +4873,7 @@ export type CitedSource = components['schemas']['CitedSource'];
 export type Source = components['schemas']['Source'];
 export type ContentHash = components['schemas']['ContentHash'];
 export type SourceDetail = components['schemas']['SourceDetail'];
+export type IntakeRecord = components['schemas']['IntakeRecord'];
 export type SourceFragment = components['schemas']['SourceFragment'];
 export type JudgmentSummary = components['schemas']['JudgmentSummary'];
 export type JudgmentDetail = components['schemas']['JudgmentDetail'];
@@ -2534,13 +4893,63 @@ export type TopicSummary = components['schemas']['TopicSummary'];
 export type SettingsSummary = components['schemas']['SettingsSummary'];
 export type SecretState = components['schemas']['SecretState'];
 export type SettingsChange = components['schemas']['SettingsChange'];
+export type WorkspaceView = components['schemas']['WorkspaceView'];
+export type GroupSummary = components['schemas']['GroupSummary'];
+export type GroupDetail = components['schemas']['GroupDetail'];
+export type SignInSettings = components['schemas']['SignInSettings'];
+export type PreparedSignIn = components['schemas']['PreparedSignIn'];
+export type ModelSettings = components['schemas']['ModelSettings'];
+export type ModelRoleView = components['schemas']['ModelRoleView'];
+export type ModelProfileView = components['schemas']['ModelProfileView'];
+export type ModelProviderView = components['schemas']['ModelProviderView'];
+export type ModelProviderCheck = components['schemas']['ModelProviderCheck'];
+export type ModelUsageReport = components['schemas']['ModelUsageReport'];
+export type ModelUsageLine = components['schemas']['ModelUsageLine'];
 export type RuntimeOverview = components['schemas']['RuntimeOverview'];
 export type PaidCalls = components['schemas']['PaidCalls'];
 export type RuntimeComponent = components['schemas']['RuntimeComponent'];
 export type RuntimeTask = components['schemas']['RuntimeTask'];
 export type TriggeredWork = components['schemas']['TriggeredWork'];
 export type RuntimeSettings = components['schemas']['RuntimeSettings'];
+export type BeliefGraph = components['schemas']['BeliefGraph'];
+export type EvidenceGraph = components['schemas']['EvidenceGraph'];
+export type GraphNode = components['schemas']['GraphNode'];
+export type GraphEdge = components['schemas']['GraphEdge'];
+export type EntityRef = components['schemas']['EntityRef'];
+export type NotShown = components['schemas']['NotShown'];
+export type BeliefReplacements = components['schemas']['BeliefReplacements'];
+export type Replacement = components['schemas']['Replacement'];
+export type BeliefImpact = components['schemas']['BeliefImpact'];
+export type TicketGraph = components['schemas']['TicketGraph'];
+export type AnalyticsCoverage = components['schemas']['AnalyticsCoverage'];
+export type RunTotals = components['schemas']['RunTotals'];
+export type UsageTotals = components['schemas']['UsageTotals'];
+export type DiscoveryHit = components['schemas']['DiscoveryHit'];
+export type EntityLink = components['schemas']['EntityLink'];
+export type Destination = components['schemas']['Destination'];
+export type SearchCoverage = components['schemas']['SearchCoverage'];
+export type KindCoverage = components['schemas']['KindCoverage'];
+export type RelatedEntities = components['schemas']['RelatedEntities'];
+export type NextStep = components['schemas']['NextStep'];
+export type DocumentGuide = components['schemas']['DocumentGuide'];
+export type ConversationSummary = components['schemas']['ConversationSummary'];
+export type Conversation = components['schemas']['Conversation'];
+export type AssistantMessage = components['schemas']['AssistantMessage'];
+export type AssistantQuestion = components['schemas']['AssistantQuestion'];
+export type AssistantAnswer = components['schemas']['AssistantAnswer'];
+export type Citation = components['schemas']['Citation'];
+export type EvidenceRef = components['schemas']['EvidenceRef'];
+export type EvidenceLink = components['schemas']['EvidenceLink'];
+export type AssistantEvent = components['schemas']['AssistantEvent'];
+export type StreamFailed = components['schemas']['StreamFailed'];
+export type Notification = components['schemas']['Notification'];
+export type NotificationTarget = components['schemas']['NotificationTarget'];
+export type NotificationCounts = components['schemas']['NotificationCounts'];
+export type NotificationPreferences = components['schemas']['NotificationPreferences'];
+export type Preferences = components['schemas']['Preferences'];
+export type SavedFilter = components['schemas']['SavedFilter'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
+export type IntegrationView = components['schemas']['IntegrationView'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
 export type PullRequestView = components['schemas']['PullRequestView'];
@@ -2550,14 +4959,18 @@ export type AdmittedView = components['schemas']['AdmittedView'];
 export type DocumentView = components['schemas']['DocumentView'];
 export type DocumentVersionView = components['schemas']['DocumentVersionView'];
 export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
+export type DocumentComparison = components['schemas']['DocumentComparison'];
+export type GitHubSettings = components['schemas']['GitHubSettings'];
+export type GitHubTokenTest = components['schemas']['GitHubTokenTest'];
 export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
 export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
 export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
-export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
 export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
-export type ResponseErrorNotFound = components['responses']['Error_not_found'];
+export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
+export type ResponseErrorNotFound = components['responses']['Error_not_found'];
+export type ResponseErrorNotImplemented = components['responses']['Error_not_implemented'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -2601,7 +5014,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, failed */
+            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, wrong_account, settings_changed, setup_required, failed */
             302: {
                 headers: {
                     /** @description Sets or clears a cookie that no script can read */
@@ -2642,6 +5055,299 @@ export interface operations {
             };
             400: components["responses"]["Error_invalid_input"];
             403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the installation, for everybody */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "authentication": "google",
+                     *       "initialized": false,
+                     *       "codeRedeemed": false,
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "problems": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    redeemSetupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "invented-setup-code"
+                 *     }
+                 */
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description This browser may set up the sign-in. The answer sets a cookie for it */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staged sign-in */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": {
+                     *         "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "adminEmail": "alex@example.com"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    saveSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                 *       "allowedDomain": "example.com",
+                 *       "adminEmail": "alex@example.com",
+                 *       "clientSecret": {
+                 *         "action": "replace",
+                 *         "value": "invented-client-secret"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    clientId: components["schemas"]["GoogleClientId"];
+                    /** @description Leave it out to keep the one that this server has for the same client */
+                    clientSecret?: components["schemas"]["SecretReplacement"];
+                    /** @description Only accounts of this Google Workspace can sign in */
+                    allowedDomain: components["schemas"]["EmailDomain"];
+                    /**
+                     * Format: email
+                     * @description Whoever proves this address at Google becomes an Admin. It has to be of the domain
+                     */
+                    adminEmail: string;
+                };
+            };
+        };
+        responses: {
+            /** @description It is staged. Nobody can sign in with it before the last step */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": {
+                     *         "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "adminEmail": "alex@example.com"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description What the test proves, and what only a sign-in proves */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "outcome": "accepted",
+                     *       "proven": [
+                     *         "provider_reachable",
+                     *         "client_accepted"
+                     *       ],
+                     *       "unproven": [
+                     *         "redirect_uri",
+                     *         "consent_screen",
+                     *         "allowed_domain"
+                     *       ],
+                     *       "testedAt": "2026-12-20T09:41:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    startSetupSignIn: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, and from there to `returnTo`. If the staged address signed in, the settings are in use, the account is an Admin with a session, and the code is spent. Otherwise `signInError` in the address says why not, and then nothing changed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    activateSignInSettings: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, and from there to `returnTo`. If the same Google account came back, everybody signs in with the new settings from now on. Otherwise `signInError` in the address says why not, and then nothing changed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -2697,12 +5403,14 @@ export interface operations {
                      *       ],
                      *       "groups": [
                      *         {
-                     *           "id": "product",
-                     *           "name": "Product"
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway"
                      *         },
                      *         {
-                     *           "id": "engineering",
-                     *           "name": "Engineering"
+                     *           "id": "product",
+                     *           "name": "Product",
+                     *           "description": null
                      *         }
                      *       ]
                      *     }
@@ -2712,6 +5420,181 @@ export interface operations {
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    searchMembers: {
+        parameters: {
+            query?: {
+                /** @description Every word of it occurs in the name, the address or the job title, in any case */
+                text?: components["schemas"]["Text"];
+                role?: "admin" | "member";
+                status?: "active" | "disabled";
+                /** @description Lets nobody through if there is no such group */
+                group?: components["schemas"]["Id"];
+                /** @description `role`: Admins first. `last_sign_in`: the latest first, only for an Admin and otherwise `forbidden`. Then by name */
+                sort?: "name" | "role" | "last_sign_in";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ],
+                     *           "signIns": {
+                     *             "firstAt": "2026-12-18T10:00:00.000Z",
+                     *             "lastAt": "2026-12-20T07:45:00.000Z"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "total": 1,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["MemberRow"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "member",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ],
+                     *       "signIns": {
+                     *         "firstAt": "2026-12-18T10:00:00.000Z",
+                     *         "lastAt": "2026-12-20T07:45:00.000Z"
+                     *       },
+                     *       "groups": [
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "role": "admin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "admin" | "member";
+                    isActive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "admin",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -2814,63 +5697,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
-            422: components["responses"]["Error_unsupported"];
-            500: components["responses"]["Error_internal"];
-            503: components["responses"]["Error_unavailable"];
-        };
-    };
-    updateMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memberId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "role": "admin"
-                 *     }
-                 */
-                "application/json": {
-                    /** @enum {string} */
-                    role?: "admin" | "member";
-                    isActive?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description The answer */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "robin",
-                     *       "name": "Robin Park",
-                     *       "title": "Backend engineer",
-                     *       "email": "robin@example.com",
-                     *       "avatarUrl": null,
-                     *       "role": "admin",
-                     *       "isActive": true,
-                     *       "groupIds": [
-                     *         "engineering"
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Member"];
-                };
-            };
-            400: components["responses"]["Error_invalid_input"];
-            401: components["responses"]["Error_unauthenticated"];
-            403: components["responses"]["Error_forbidden"];
-            404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
             422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
@@ -3346,13 +6172,15 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
                 participant?: components["schemas"]["Id"];
                 from?: components["schemas"]["Timestamp"];
                 to?: components["schemas"]["Timestamp"];
-                sort?: "newest" | "oldest";
+                sort?: "newest" | "oldest" | "last_resolved";
                 limit?: number;
                 offset?: number;
             };
@@ -3439,6 +6267,8 @@ export interface operations {
                 delivery?: "board" | "notify";
                 classification?: "difference" | "open_question";
                 status?: "open" | "resolved";
+                proposer?: "investigator" | "skeptic";
+                processing?: "pending" | "admitted" | "empty" | "failed";
                 unread?: "true" | "false";
                 topic?: components["schemas"]["Id"];
                 untagged?: "true" | "false";
@@ -4827,6 +7657,10 @@ export interface operations {
                 kind?: "observed" | "asserted" | "inferred";
                 text?: components["schemas"]["Text"];
                 sourceId?: components["schemas"]["Id"];
+                repository?: components["schemas"]["Text"];
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
                 limit?: number;
                 offset?: number;
             };
@@ -5123,6 +7957,10 @@ export interface operations {
                      *       },
                      *       "displayId": "S-YQ5AI",
                      *       "lineCount": 3,
+                     *       "intake": {
+                     *         "document": "upload-rules.md",
+                     *         "version": 1
+                     *       },
                      *       "citedBy": [
                      *         {
                      *           "ref": {
@@ -6222,6 +9060,10 @@ export interface operations {
                      *           "updatedAt": "2026-12-20T09:20:00.000Z",
                      *           "updatedBy": "alex",
                      *           "secrets": {
+                     *             "acme": {
+                     *               "isSet": true,
+                     *               "isReadable": true
+                     *             },
                      *             "deepseek": {
                      *               "isSet": true,
                      *               "isReadable": true
@@ -6383,6 +9225,1387 @@ export interface operations {
                         limit: number;
                         offset: number;
                     };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": null,
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 0,
+                     *       "origin": "default",
+                     *       "updatedAt": null,
+                     *       "updatedBy": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "description": "What the gateway team knows and has agreed on."
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    name?: components["schemas"]["Text"];
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": "What the gateway team knows and has agreed on.",
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 1,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:22:00.000Z",
+                     *       "updatedBy": "alex"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": null,
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 2,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:24:00.000Z",
+                     *       "updatedBy": "alex"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: {
+                /** @description Every word of it occurs in the name or the description, in any case */
+                text?: components["schemas"]["Text"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway",
+                     *           "memberCount": 1
+                     *         },
+                     *         {
+                     *           "id": "product",
+                     *           "name": "Product",
+                     *           "description": null,
+                     *           "memberCount": 1
+                     *         }
+                     *       ],
+                     *       "total": 2,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["GroupSummary"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Support"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other group has it, in whatever letter case. `conflict` otherwise */
+                    name: components["schemas"]["Text"];
+                    /** @default null */
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "group-support",
+                     *       "name": "Support",
+                     *       "description": null,
+                     *       "memberCount": 0,
+                     *       "members": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 1,
+                     *       "members": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "engineering"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Platform"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other group has it, in whatever letter case. `conflict` otherwise */
+                    name?: components["schemas"]["Text"];
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Platform",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 1,
+                     *       "members": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    addGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 2,
+                     *       "members": [
+                     *         {
+                     *           "id": "alex",
+                     *           "name": "Alex Chen",
+                     *           "title": "Product lead",
+                     *           "email": "alex@example.com",
+                     *           "avatarUrl": "https://example.com/alex.png",
+                     *           "role": "admin",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering",
+                     *             "product"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    removeGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 0,
+                     *       "members": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    prepareSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "clientId": "123456789012-next.apps.googleusercontent.com",
+                 *       "clientSecret": {
+                 *         "action": "replace",
+                 *         "value": "invented-client-secret"
+                 *       },
+                 *       "allowedDomain": "example.com"
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    clientId: components["schemas"]["GoogleClientId"];
+                    /** @description Leave it out to keep the one that this server has for the same client. Another client needs its own */
+                    clientSecret?: components["schemas"]["SecretReplacement"];
+                    /** @description With another domain, the sessions of everybody outside of it end when it is activated. Their accounts stay */
+                    allowedDomain: components["schemas"]["EmailDomain"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 1,
+                     *       "origin": "environment",
+                     *       "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *       "updatedBy": null,
+                     *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *       "allowedDomain": "example.com",
+                     *       "clientSecret": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       },
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "canBeChanged": true,
+                     *       "prepared": {
+                     *         "clientId": "123456789012-next.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "baseVersion": 1,
+                     *         "preparedAt": "2026-12-20T09:40:00.000Z",
+                     *         "preparedBy": "alex",
+                     *         "expiresAt": "2026-12-21T09:40:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "subject": "active"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    subject: "active" | "prepared";
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discardSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 1,
+                     *       "origin": "environment",
+                     *       "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *       "updatedBy": null,
+                     *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *       "allowedDomain": "example.com",
+                     *       "clientSecret": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       },
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "canBeChanged": true,
+                     *       "prepared": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "roles": {
+                 *         "investigator": "expert"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateModelSettings"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "expert",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "second-opinion",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "second-opinion",
+                     *           "origin": "added",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": null,
+                     *           "usedBy": [
+                     *             "skeptic"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    setModelCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of a provider in `getModelSettings` */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "credential": {
+                 *         "action": "clear"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    credential: components["schemas"]["SecretChange"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "second-opinion",
+                     *           "source": "assigned",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "problem": "key_missing"
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator",
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": []
+                     *         },
+                     *         {
+                     *           "name": "second-opinion",
+                     *           "origin": "added",
+                     *           "provider": "acme",
+                     *           "model": "acme-large",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": null,
+                     *           "usedBy": [
+                     *             "skeptic"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": false,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testModelProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The name of a provider in `getModelSettings` */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": {
+                    /** @description A key to try. The stored one if it is left out */
+                    key?: string;
+                    /** @description An address to try, only together with `key`, so that the stored key goes nowhere new */
+                    baseUrl?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelProviderCheck"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    /**
+                     * @description Confirms that a stored key may be sent to the address in models.yaml. Only needed if the address of a provider changes with it
+                     * @default false
+                     */
+                    keepKeys?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "generation": {
+                     *         "profile": "standard",
+                     *         "builtIn": "standard"
+                     *       },
+                     *       "roles": [
+                     *         {
+                     *           "role": "provider",
+                     *           "profile": "extraction",
+                     *           "source": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "investigator",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "skeptic",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         }
+                     *       ],
+                     *       "profiles": [
+                     *         {
+                     *           "name": "standard",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": [
+                     *             "investigator",
+                     *             "skeptic",
+                     *             "dream"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "extraction",
+                     *           "origin": "built_in",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "maxRequestBytes": 1048576,
+                     *           "builtIn": {
+                     *             "model": "deepseek-flash",
+                     *             "maxRequestBytes": 1048576
+                     *           },
+                     *           "usedBy": [
+                     *             "provider"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "name": "expert",
+                     *           "origin": "built_in",
+                     *           "provider": "acme",
+                     *           "model": "acme-medium",
+                     *           "maxRequestBytes": 262144,
+                     *           "builtIn": {
+                     *             "model": "acme-medium",
+                     *             "maxRequestBytes": 262144
+                     *           },
+                     *           "usedBy": []
+                     *         }
+                     *       ],
+                     *       "unusableProfiles": [],
+                     *       "providers": [
+                     *         {
+                     *           "name": "deepseek",
+                     *           "adapter": "deepseek",
+                     *           "baseUrl": "https://api.deepseek.com",
+                     *           "builtInBaseUrl": "https://api.deepseek.com",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "name": "acme",
+                     *           "adapter": "openai-compatible",
+                     *           "baseUrl": "https://models.example.com/v1",
+                     *           "builtInBaseUrl": "https://models.example.com/v1",
+                     *           "canChangeBaseUrl": true,
+                     *           "credential": {
+                     *             "isSet": true,
+                     *             "isReadable": true
+                     *           }
+                     *         }
+                     *       ],
+                     *       "embedding": {
+                     *         "profile": "local",
+                     *         "provider": null,
+                     *         "model": "Xenova/multilingual-e5-small",
+                     *         "problem": null
+                     *       },
+                     *       "concurrentCalls": {
+                     *         "value": 4,
+                     *         "builtIn": 4
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getModelUsage: {
+        parameters: {
+            query?: {
+                /** @description The first day in UTC. Six days before `to` if it is left out */
+                from?: string;
+                /** @description The last day in UTC, included. Today if it is left out */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelUsageReport"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];
@@ -6889,6 +11112,2058 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    getBeliefGraph: {
+        parameters: {
+            query?: {
+                direction?: "upstream" | "downstream" | "both";
+                depth?: number;
+                nodes?: number;
+            };
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefReplacements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefReplacements"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefImpact: {
+        parameters: {
+            query?: {
+                nodes?: number;
+            };
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefImpact"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTicketGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getAnalyticsOverview: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @description At `computedAt`, whatever the period is */
+                        now: {
+                            tickets: {
+                                open: number;
+                                resolved: number;
+                            };
+                            beliefs: {
+                                active: number;
+                                retired: number;
+                            };
+                            /** @description Without archived ones */
+                            repositories: number;
+                            documents: number;
+                            /** @description Active ones */
+                            topics: number;
+                            /** @description Active accounts */
+                            members: number;
+                        };
+                        inPeriod: {
+                            ticketsPublished: number;
+                            ticketsResolved: number;
+                            beliefsRecorded: number;
+                            beliefsRetired: number;
+                            /** @description Pull requests and document versions that were read to their end and held at least one Belief */
+                            sourcesAdmitted: number;
+                            judgments: number;
+                            /** @description Null if they could not be read, see `coverage` */
+                            runs: components["schemas"]["RunTotals"] | null;
+                            /** @description Null if it could not be read, see `coverage` */
+                            usage: components["schemas"]["UsageTotals"] | null;
+                        };
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTicketTrends: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                topic?: components["schemas"]["Id"];
+                classification?: "difference" | "open_question";
+                delivery?: "board" | "notify";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            published: number;
+                            resolved: number;
+                            /** @description Open at the end of the bucket, or now if it is not over */
+                            openAtEnd: number;
+                        }[];
+                        totals: {
+                            published: number;
+                            /** @description Resolved in the period, whenever they were published */
+                            resolved: number;
+                            /** @description Of the published ones */
+                            byClassification: {
+                                difference: number;
+                                open_question: number;
+                            };
+                            /** @description Of the published ones */
+                            byDelivery: {
+                                notify: number;
+                                board: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefTrends: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                kind?: "observed" | "asserted" | "inferred";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": {
+                     *         "from": "2026-12-18T23:00:00.000Z",
+                     *         "to": "2026-12-21T23:00:00.000Z",
+                     *         "timeZone": "Europe/Berlin"
+                     *       },
+                     *       "computedAt": "2026-12-21T09:00:00.000Z",
+                     *       "coverage": {
+                     *         "recordedSince": "2026-12-20T09:00:00.000Z",
+                     *         "incomplete": [
+                     *           {
+                     *             "part": "beliefs",
+                     *             "reason": "not_recorded_yet",
+                     *             "from": "2026-12-18T23:00:00.000Z",
+                     *             "to": "2026-12-20T09:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "notShown": [
+                     *         "private_reviews"
+                     *       ],
+                     *       "interval": "day",
+                     *       "buckets": [
+                     *         {
+                     *           "from": "2026-12-18T23:00:00.000Z",
+                     *           "to": "2026-12-19T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 0,
+                     *             "asserted": 0,
+                     *             "inferred": 0
+                     *           },
+                     *           "retired": 0,
+                     *           "activeAtEnd": 0
+                     *         },
+                     *         {
+                     *           "from": "2026-12-19T23:00:00.000Z",
+                     *           "to": "2026-12-20T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 2,
+                     *             "asserted": 2,
+                     *             "inferred": 2
+                     *           },
+                     *           "retired": 1,
+                     *           "activeAtEnd": 5
+                     *         },
+                     *         {
+                     *           "from": "2026-12-20T23:00:00.000Z",
+                     *           "to": "2026-12-21T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 0,
+                     *             "asserted": 0,
+                     *             "inferred": 0
+                     *           },
+                     *           "retired": 0,
+                     *           "activeAtEnd": 5
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "recorded": {
+                     *           "observed": 2,
+                     *           "asserted": 2,
+                     *           "inferred": 2
+                     *         },
+                     *         "retired": 1,
+                     *         "replaced": 1
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            recorded: {
+                                observed: number;
+                                asserted: number;
+                                inferred: number;
+                            };
+                            retired: number;
+                            activeAtEnd: number;
+                        }[];
+                        totals: {
+                            recorded: {
+                                observed: number;
+                                asserted: number;
+                                inferred: number;
+                            };
+                            retired: number;
+                            /** @description How many of the retired ones name a replacement */
+                            replaced: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSourceStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            admitted: number;
+                            empty: number;
+                            failed: number;
+                        }[];
+                        repositories: {
+                            repository: components["schemas"]["Text"];
+                            /** @description When GitHub was last read completely. Null if it never was */
+                            lastSyncedAt: components["schemas"]["Timestamp"] | null;
+                            /** @description Pull requests or document versions that were found in the period, by where they stand now. `found` is the sum of the others */
+                            pullRequests: {
+                                found: number;
+                                admitted: number;
+                                empty: number;
+                                failed: number;
+                                pending: number;
+                            };
+                            beliefsRecorded: number;
+                        }[];
+                        documents: {
+                            lastAddedAt: components["schemas"]["Timestamp"] | null;
+                            /** @description Pull requests or document versions that were found in the period, by where they stand now. `found` is the sum of the others */
+                            versions: {
+                                found: number;
+                                admitted: number;
+                                empty: number;
+                                failed: number;
+                                pending: number;
+                            };
+                            beliefsRecorded: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTopicDistribution: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": {
+                     *         "from": "2026-12-18T23:00:00.000Z",
+                     *         "to": "2026-12-21T23:00:00.000Z",
+                     *         "timeZone": "Europe/Berlin"
+                     *       },
+                     *       "computedAt": "2026-12-21T09:00:00.000Z",
+                     *       "coverage": {
+                     *         "recordedSince": "2026-12-20T09:00:00.000Z",
+                     *         "incomplete": [
+                     *           {
+                     *             "part": "topics",
+                     *             "reason": "not_recorded_yet",
+                     *             "from": "2026-12-18T23:00:00.000Z",
+                     *             "to": "2026-12-20T09:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "notShown": [
+                     *         "private_reviews"
+                     *       ],
+                     *       "topics": [
+                     *         {
+                     *           "topic": {
+                     *             "id": "topic-upload-limits",
+                     *             "name": "Upload limits"
+                     *           },
+                     *           "published": 2,
+                     *           "open": 1
+                     *         }
+                     *       ],
+                     *       "untagged": 1,
+                     *       "total": 3
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @description Those with the most Tickets first. A Ticket with several Topics counts for each, so the sum can be higher than `total` */
+                        topics: {
+                            topic: components["schemas"]["TopicRef"];
+                            published: number;
+                            /** @description How many of them are open now */
+                            open: number;
+                        }[];
+                        /** @description Tickets without an active Topic */
+                        untagged: number;
+                        /** @description Each Ticket once */
+                        total: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRunStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            runs: number;
+                            failed: number;
+                        }[];
+                        totals: components["schemas"]["RunTotals"];
+                        /** @description Only roles that ran */
+                        byRole: {
+                            /**
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @enum {string}
+                             */
+                            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                            /** @description Attempts that started in the period. A task that was repeated has several */
+                            runs: number;
+                            completed: number;
+                            failed: number;
+                            cancelled: number;
+                            /** @description Without a recorded end: still running, or interrupted */
+                            unfinished: number;
+                            /** @description From start to end in milliseconds, over the runs that ended. Null if none did */
+                            duration: {
+                                medianMs: number;
+                                p95Ms: number;
+                                longestMs: number;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getUsageStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                model?: components["schemas"]["Text"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        totals: components["schemas"]["UsageTotals"];
+                        byRole: {
+                            /**
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @enum {string}
+                             */
+                            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        /** @description By the name of the model that answered, with its provider in front */
+                        byModel: {
+                            model: components["schemas"]["Text"];
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discover: {
+        parameters: {
+            query?: {
+                q?: components["schemas"]["Text"];
+                kinds?: string;
+                /** @description Tickets of this active Topic, and the Beliefs that they adopted */
+                topic?: components["schemas"]["Id"];
+                /** @description Of Tickets */
+                status?: "open" | "resolved";
+                /** @description Of Tickets */
+                classification?: "difference" | "open_question";
+                /** @description Of Beliefs */
+                state?: "active" | "retired";
+                /** @description Of Beliefs */
+                beliefKind?: "observed" | "asserted" | "inferred";
+                /** @description Tickets in which this member commented, was mentioned or resolved */
+                participant?: components["schemas"]["Id"];
+                /** @description What has a time at or after it */
+                from?: components["schemas"]["Timestamp"];
+                /** @description What has a time before it */
+                to?: components["schemas"]["Timestamp"];
+                /** @description `relevance` is `newest` if there is no `q` */
+                sort?: "relevance" | "newest" | "oldest" | "title";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DiscoveryHit"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                        /** @description How many hits each kind has, whatever `kinds` asks for. Null if the kind could not be searched. That is not 0 */
+                        counts: {
+                            ticket: number | null;
+                            belief: number | null;
+                            source: number | null;
+                            document: number | null;
+                            judgment: number | null;
+                            topic: number | null;
+                            member: number | null;
+                        };
+                        coverage: components["schemas"]["SearchCoverage"];
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    suggest: {
+        parameters: {
+            query: {
+                q: components["schemas"]["Text"];
+                kinds?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What the answer belongs to, for a client that receives answers out of order */
+                        q: components["schemas"]["Text"];
+                        suggestions: components["schemas"]["EntityLink"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listRelated: {
+        parameters: {
+            query?: {
+                /** @description For each relation */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+                key: components["schemas"]["EntityKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedEntities"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listNextSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        steps: components["schemas"]["NextStep"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getDocumentGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "limits": {
+                     *         "extensions": [
+                     *           ".md",
+                     *           ".markdown",
+                     *           ".txt"
+                     *         ],
+                     *         "encoding": "UTF-8",
+                     *         "maxBytes": 262144,
+                     *         "maxBeliefsPerVersion": 40
+                     *       },
+                     *       "advice": [
+                     *         {
+                     *           "code": "say_what_holds",
+                     *           "text": "Write down what the team has agreed on: rules, limits, decisions and who decides."
+                     *         },
+                     *         {
+                     *           "code": "name_the_scope",
+                     *           "text": "Say for each rule where it holds: which product, client, environment, version or time."
+                     *         }
+                     *       ],
+                     *       "template": "# <Subject>\n\n## Rules\n<What has to hold>, for <which product, client or environment>, since <when>.\n",
+                     *       "operations": {
+                     *         "preview": "previewDocument",
+                     *         "add": "addDocument"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DocumentGuide"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConversationSummary"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Upload limits"
+                 *     }
+                 */
+                "application/json": {
+                    /** @default null */
+                    title?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "conversation": {
+                     *         "id": "conversation-1",
+                     *         "title": "Upload limits",
+                     *         "firstQuestion": null,
+                     *         "createdAt": "2026-12-20T09:40:00.000Z",
+                     *         "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *         "messageCount": 0,
+                     *         "isAnswering": false
+                     *       },
+                     *       "messages": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "conversation-1"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "How large may an upload be?"
+                 *     }
+                 */
+                "application/json": {
+                    text: components["schemas"]["Text"];
+                };
+            };
+        };
+        responses: {
+            /** @description Server-sent events. `data` holds one event as JSON, and `event` repeats its `type`. The last one ends the answer. A line that begins with a colon only keeps the connection open. No event has an ID, and a stream cannot be resumed: after a lost connection read what was stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AssistantEvent"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    stopAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+                messageId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "message-2",
+                     *       "role": "assistant",
+                     *       "createdAt": "2026-12-20T09:40:00.000Z",
+                     *       "state": "interrupted",
+                     *       "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                     *       "citations": [
+                     *         {
+                     *           "number": 1,
+                     *           "link": {
+                     *             "key": "source:source-upload-rules-1",
+                     *             "ref": {
+                     *               "kind": "source",
+                     *               "source": {
+                     *                 "source_id": "source-upload-rules-1",
+                     *                 "locator": "L3"
+                     *               }
+                     *             },
+                     *             "displayId": "S-YQ5AI",
+                     *             "title": "document:upload-rules.md",
+                     *             "destination": {
+                     *               "operation": "getSourceFragment",
+                     *               "params": {
+                     *                 "sourceId": "source-upload-rules-1"
+                     *               },
+                     *               "query": {
+                     *                 "locator": "L3"
+                     *               }
+                     *             }
+                     *           },
+                     *           "excerpt": "Every client accepts uploads of up to 50 MB."
+                     *         }
+                     *       ],
+                     *       "endedAt": "2026-12-20T09:40:02.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unread?: "true" | "false";
+                kind?: "finding_published" | "pinned_topic" | "mentioned" | "ticket_resolved" | "conclusion_admitted" | "conclusion_failed" | "intake_failed" | "role_changed";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "notification-7",
+                     *           "kind": "intake_failed",
+                     *           "at": "2026-12-20T09:33:00.000Z",
+                     *           "actor": null,
+                     *           "excerpt": "The diff is larger than GitHub returns",
+                     *           "target": {
+                     *             "type": "pull_request",
+                     *             "repository": "acme/billing",
+                     *             "number": 7,
+                     *             "label": "Import the old invoices",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false
+                     *         },
+                     *         {
+                     *           "id": "notification-6",
+                     *           "kind": "mentioned",
+                     *           "at": "2026-12-20T09:28:00.000Z",
+                     *           "actor": {
+                     *             "kind": "human",
+                     *             "id": "robin"
+                     *           },
+                     *           "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                     *           "target": {
+                     *             "type": "ticket",
+                     *             "ticketId": "ticket-1",
+                     *             "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false
+                     *         },
+                     *         {
+                     *           "kind": "finding_published",
+                     *           "at": "2026-12-20T09:26:00.000Z",
+                     *           "actor": {
+                     *             "kind": "skeptic",
+                     *             "id": "skeptic"
+                     *           },
+                     *           "excerpt": null,
+                     *           "target": {
+                     *             "type": "ticket",
+                     *             "ticketId": "ticket-1",
+                     *             "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": false,
+                     *           "id": "notification-4"
+                     *         },
+                     *         {
+                     *           "id": "notification-3",
+                     *           "kind": "pinned_topic",
+                     *           "at": "2026-12-20T09:26:00.000Z",
+                     *           "actor": {
+                     *             "kind": "skeptic",
+                     *             "id": "skeptic"
+                     *           },
+                     *           "excerpt": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *           "target": {
+                     *             "type": "topic",
+                     *             "topicId": "topic-upload-limits",
+                     *             "label": "Upload limits",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": true
+                     *         },
+                     *         {
+                     *           "id": "notification-2",
+                     *           "kind": "conclusion_admitted",
+                     *           "at": "2026-12-20T09:09:00.000Z",
+                     *           "actor": null,
+                     *           "excerpt": "The mobile gateway has to accept 50 MB, like every other client.",
+                     *           "target": {
+                     *             "type": "belief",
+                     *             "belief": {
+                     *               "belief_id": "belief-answer-ticket-3",
+                     *               "revision": 1
+                     *             },
+                     *             "label": "Mobile gateway",
+                     *             "canOpen": true
+                     *           },
+                     *           "isRead": true
+                     *         }
+                     *       ],
+                     *       "total": 5,
+                     *       "limit": 50,
+                     *       "offset": 0,
+                     *       "asOf": "2026-12-20T09:35:00.000Z"
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["Notification"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read */
+                        asOf: components["schemas"]["Timestamp"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    countUnreadNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "unread": 3,
+                     *       "byKind": {
+                     *         "finding_published": 1,
+                     *         "pinned_topic": 0,
+                     *         "mentioned": 1,
+                     *         "ticket_resolved": 0,
+                     *         "conclusion_admitted": 0,
+                     *         "conclusion_failed": 0,
+                     *         "intake_failed": 1,
+                     *         "role_changed": 0
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationCounts"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "read": true
+                 *     }
+                 */
+                "application/json": {
+                    read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "notification-6",
+                     *       "kind": "mentioned",
+                     *       "at": "2026-12-20T09:28:00.000Z",
+                     *       "actor": {
+                     *         "kind": "human",
+                     *         "id": "robin"
+                     *       },
+                     *       "excerpt": "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?",
+                     *       "target": {
+                     *         "type": "ticket",
+                     *         "ticketId": "ticket-1",
+                     *         "label": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+                     *         "canOpen": true
+                     *       },
+                     *       "isRead": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "before": "2026-12-20T09:35:00.000Z"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description `asOf` of the list that the member saw, so that nothing is marked that came later. `invalid_input` if it is in the future */
+                    before: components["schemas"]["Timestamp"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "marked": 3,
+                     *       "counts": {
+                     *         "unread": 0,
+                     *         "byKind": {
+                     *           "finding_published": 0,
+                     *           "pinned_topic": 0,
+                     *           "mentioned": 0,
+                     *           "ticket_resolved": 0,
+                     *           "conclusion_admitted": 0,
+                     *           "conclusion_failed": 0,
+                     *           "intake_failed": 0,
+                     *           "role_changed": 0
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description How many this request changed */
+                        marked: number;
+                        /** @description What is still unread */
+                        counts: components["schemas"]["NotificationCounts"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inApp": {
+                     *         "finding_published": true,
+                     *         "pinned_topic": true,
+                     *         "mentioned": true,
+                     *         "ticket_resolved": true,
+                     *         "conclusion_admitted": true,
+                     *         "conclusion_failed": true,
+                     *         "intake_failed": true,
+                     *         "role_changed": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "inApp": {
+                 *         "pinned_topic": false
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    inApp: {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inApp": {
+                     *         "finding_published": true,
+                     *         "pinned_topic": false,
+                     *         "mentioned": true,
+                     *         "ticket_resolved": true,
+                     *         "conclusion_admitted": true,
+                     *         "conclusion_failed": true,
+                     *         "intake_failed": true,
+                     *         "role_changed": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "language": null,
+                     *       "timeZone": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "timeZone": "Europe/Berlin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description A language tag, BCP 47. A screen without this language falls back to its own. Null: what the browser prefers */
+                    language?: components["schemas"]["Text"] | null;
+                    /** @description An IANA name such as `Europe/Berlin`. It only changes how a time is shown. Null: that of the browser */
+                    timeZone?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "language": null,
+                     *       "timeZone": "Europe/Berlin"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSavedFilters: {
+        parameters: {
+            query?: {
+                list?: "findings" | "beliefs" | "judgments" | "activity" | "topics" | "members";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "filters": [
+                     *         {
+                     *           "id": "filter-1",
+                     *           "name": "Open uploads",
+                     *           "query": {
+                     *             "list": "findings",
+                     *             "filters": {
+                     *               "topic": "topic-upload-limits",
+                     *               "status": "open",
+                     *               "unread": "true"
+                     *             }
+                     *           },
+                     *           "createdAt": "2026-12-20T09:20:00.000Z",
+                     *           "updatedAt": "2026-12-20T09:20:00.000Z"
+                     *         },
+                     *         {
+                     *           "id": "filter-2",
+                     *           "name": "What we agreed on",
+                     *           "query": {
+                     *             "list": "beliefs",
+                     *             "filters": {
+                     *               "state": "active",
+                     *               "kind": "asserted"
+                     *             }
+                     *           },
+                     *           "createdAt": "2026-12-20T09:21:00.000Z",
+                     *           "updatedAt": "2026-12-20T09:21:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        filters: components["schemas"]["SavedFilter"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Open uploads",
+                 *       "query": {
+                 *         "list": "findings",
+                 *         "filters": {
+                 *           "topic": "topic-upload-limits",
+                 *           "status": "open",
+                 *           "unread": "true"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise */
+                    name: components["schemas"]["Text"];
+                    query: components["schemas"]["SavedQuery"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "filter-1",
+                     *       "name": "Open uploads",
+                     *       "query": {
+                     *         "list": "findings",
+                     *         "filters": {
+                     *           "topic": "topic-upload-limits",
+                     *           "status": "open",
+                     *           "unread": "true"
+                     *         }
+                     *       },
+                     *       "createdAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedAt": "2026-12-20T09:20:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedFilter"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filterId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "filter-1"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateSavedFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filterId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Unread uploads"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other saved filter of the member for the same list has it, in whatever letter case. `conflict` otherwise */
+                    name?: components["schemas"]["Text"];
+                    query?: components["schemas"]["SavedQuery"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "filter-1",
+                     *       "name": "Unread uploads",
+                     *       "query": {
+                     *         "list": "findings",
+                     *         "filters": {
+                     *           "topic": "topic-upload-limits",
+                     *           "status": "open",
+                     *           "unread": "true"
+                     *         }
+                     *       },
+                     *       "createdAt": "2026-12-20T09:20:00.000Z",
+                     *       "updatedAt": "2026-12-20T09:23:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SavedFilter"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     listTopics: {
         parameters: {
             query?: {
@@ -7053,48 +13328,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "github": {
-                     *         "branch": "main",
-                     *         "mergedPullRequests": true,
-                     *         "scheduledSync": true,
-                     *         "manualSync": true,
-                     *         "backfill": true,
-                     *         "retry": true,
-                     *         "openPullRequests": false,
-                     *         "draftPullRequests": false,
-                     *         "otherBranches": false,
-                     *         "relevanceFilter": false,
-                     *         "webhooks": false,
-                     *         "syncEverySeconds": 300,
-                     *         "hasToken": false
-                     *       },
-                     *       "documents": {
-                     *         "formats": [
-                     *           {
-                     *             "format": "markdown",
-                     *             "mediaType": "text/markdown",
-                     *             "extensions": [
-                     *               ".md",
-                     *               ".markdown"
-                     *             ]
-                     *           },
-                     *           {
-                     *             "format": "text",
-                     *             "mediaType": "text/plain",
-                     *             "extensions": [
-                     *               ".txt"
-                     *             ]
-                     *           }
-                     *         ],
-                     *         "encoding": "UTF-8",
-                     *         "maxBytes": 262144,
-                     *         "maxBeliefsPerVersion": 40,
-                     *         "locators": "lines"
-                     *       }
-                     *     }
-                     */
                     "application/json": components["schemas"]["IntakeCapabilities"];
                 };
             };
@@ -7639,6 +13872,7 @@ export interface operations {
                      *         "startedAt": "2026-12-20T09:29:00.000Z",
                      *         "reachedBackTo": null,
                      *         "finishedAt": null,
+                     *         "state": "waiting",
                      *         "pullRequests": {
                      *           "pending": 0,
                      *           "admitted": 1,
@@ -8331,6 +14565,37 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    compareDocumentVersions: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+                context?: number;
+            };
+            header?: never;
+            path: {
+                document: components["schemas"]["Text"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComparison"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     retryDocumentVersion: {
         parameters: {
             query?: never;
@@ -8388,6 +14653,192 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "token": {
+                 *         "action": "replace",
+                 *         "value": "github_pat_example-not-a-real-token"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    token: components["schemas"]["SecretChange"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    testGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": {
+                    /** @description One that is not stored yet. Leave it out to test the stored one */
+                    token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubTokenTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetGitHubSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 2,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "token": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GitHubSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
             /** @description The state changed meanwhile or does not allow it. Fetch the record again */
             409: {
                 headers: {

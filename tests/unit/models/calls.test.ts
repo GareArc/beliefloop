@@ -55,6 +55,26 @@ describe("call slots", () => {
     expect(order).toEqual([0, 1, 2, 3])
   })
 
+  test("a lower limit lets running calls end and starts no other before there is room, and a higher one starts who waits", async () => {
+    const slots = new CallSlots(2)
+    const ends: (() => void)[] = []
+    const calls = [0, 1, 2, 3, 4].map(() => slots.use(undefined, () => new Promise<void>(end => void ends.push(end))))
+    const settle = () => Bun.sleep(1)
+    await settle()
+    slots.resize(1)
+    ends[0]!()
+    await settle()
+    expect(ends).toHaveLength(2)
+    ends[1]!()
+    await settle()
+    expect(ends).toHaveLength(3)
+    slots.resize(3)
+    await settle()
+    expect(ends).toHaveLength(5)
+    ends.forEach(end => end())
+    await Promise.all(calls)
+  })
+
   test("a call that is stopped just after it got its slot does not start", async () => {
     const slots = new CallSlots(1)
     const controller = new AbortController()

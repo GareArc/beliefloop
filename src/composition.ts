@@ -22,53 +22,64 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, SettingsArea } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
+import { createGitHubSettingsHandlers, defineGitHubCredential, gitHubTokenState, importGitHubToken, readGitHubToken } from "./application/github-settings"
+import { createGuidanceHandlers } from "./application/guidance"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
+import { createModelHandlers } from "./application/models"
 import { createRuntimeHandlers, type Health } from "./application/runtime"
 import { createRuntimeSettings } from "./application/runtime-settings"
 import { createTaskReaders } from "./application/runtime-tasks"
 import { createSettingsHandlers } from "./application/settings"
+import { createOrganizationHandlers, defineWorkspace } from "./application/organization"
 import { memberPeople, type People, presetPeople } from "./application/people"
 import { createSetupService } from "./application/setup"
 import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
-import { createStatusHandlers, type ProcessFacts } from "./application/status"
+import { createSignInSettingsHandlers, type SignInSettingsPorts } from "./application/sign-in-settings"
+import { takeOverEnvironment } from "./application/sign-in-start"
+import { createStatusHandlers, modelOf, type ProcessFacts } from "./application/status"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi } from "./http/api"
 import { createGitHubReader } from "./infrastructure/github/reader"
 import { createGoogleIdentityProvider, type GoogleOptions } from "./infrastructure/google/identity-provider"
-import { createModels, type Models, parseModelConfig, runsLocally } from "./infrastructure/models"
+import { createEndpointChecker, createModelsFrom, type Models, runsLocally } from "./infrastructure/models"
 import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createGroupStore } from "./infrastructure/postgres/group-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
-import { createMemberStore } from "./infrastructure/postgres/member-store"
+import { createMemberStore, type PolicyOf } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
+import { createModelCallRecords } from "./infrastructure/postgres/model-call-records"
 import { createInvestigationTasks, createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createPaidCallControl, type PaidCallControl } from "./infrastructure/postgres/paid-call-gate"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createSessionStore } from "./infrastructure/postgres/session-store"
 import { createSettingsStore } from "./infrastructure/postgres/settings-store"
 import { createSetupStore } from "./infrastructure/postgres/setup-store"
+import { createActivate, createChangeStore } from "./infrastructure/postgres/sign-in-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
-import { createSeal, createSessionTokens, createVault } from "./infrastructure/secrets"
+import { createSeal, createSessionTokens, createSetupTokens, createVault } from "./infrastructure/secrets"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
-import { AdminProblem, createMembers, type Members } from "./modules/members"
+import { createGroups, createMembers, type Groups, type MemberPolicy, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
-import { createSessions, type Sessions } from "./modules/sessions"
+import { createModelSettings, type ModelSettings, parseModelCatalog } from "./modules/models"
+import { createSessions } from "./modules/sessions"
 import { createSettings, type SettingsService } from "./modules/settings"
+import { createSignInChanges, defineSignInSettings, policyOf } from "./modules/sign-in"
 import { createSources, DEFAULT_SOURCES_POLICY, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -86,7 +97,7 @@ import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
-import type { AuthConfig, BackgroundWork, Config } from "./shared/config"
+import type { AuthSettings, BackgroundWork, Config } from "./shared/config"
 import type { Log } from "./shared/log"
 import type { PaidWork } from "./shared/paid-work"
 import { type Directory, toDirectory } from "./shared/workspace"
@@ -168,6 +179,8 @@ export const DEFAULT_SETTINGS: Settings = {
   topicActiveAt: 2,
 }
 
+const AUTH_PROBE_MS = 2_000
+
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
 const SOURCES_POLL_MS = 5_000
 
@@ -202,12 +215,12 @@ export type CognitiveServices = {
 }
 
 // How members identify themselves.
-// - google: a deployment. People sign in, and accounts are stored.
+// - google: a deployment. People sign in, and accounts are stored. Before its first setup nobody can.
 // - simulated: preset members without a sign-in. Only a script for a fixture, a replay, a demonstration or a test asks
 //   for it. No environment variable can.
 // - unconfigured: every business operation is refused.
 // `issuer` replaces Google in a test and is never read from the environment.
-export type IdentityOption = { kind: "google"; config: AuthConfig; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
+export type IdentityOption = { kind: "google"; auth: AuthSettings; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
 
 export type CompositionOptions = {
   log: Log
@@ -228,6 +241,8 @@ export type CompositionOptions = {
   encoder?: EmbeddingModel
   // Replaces the REST API of GitHub.
   github?: GitHubReader
+  // Another address of that API.
+  gitHubUrl?: string
   sourcesPolicy?: Partial<SourcesPolicy>
   // What this process will start, for the status. Without it the status says that nothing runs here, which is true for
   // everything but the command that serves.
@@ -256,8 +271,9 @@ export type Readiness = {
   core: { ready: boolean; database: "reachable" | "unreachable" }
   memory: MemoryReadiness
   // Whether people can sign in and one of them is or can become an Admin. Otherwise what an operator has to correct. It
-  // names settings and no value.
-  auth: { ready: boolean; problems: string[] }
+  // names settings and no value. A server that waits for its first setup is ready, so that somebody can finish it.
+  // `unknown` means that the Core database did not answer.
+  auth: { ready: boolean; problems: string[]; state: "configured" | "setup_required" | "misconfigured" | "unknown" }
 }
 
 export type Application = Platform & {
@@ -271,8 +287,10 @@ export type Application = Platform & {
   interaction: Interaction
   // M6: the topic catalog.
   topics: Topics
-  // The workspace, its groups and the preset members.
+  // What workspace.yaml says: the ID and the first name of the workspace, and the preset members with their groups.
   directory: Directory
+  // Which model each role uses and with which key. `readiness` tells what they lack at this moment.
+  modelSettings: ModelSettings
   // Versioned settings and their secrets. Each owner defines its own area.
   settings: SettingsService
   // Stands before every paid model call of every process that uses this database.
@@ -296,17 +314,12 @@ export type Application = Platform & {
 
 const investigatingRoles = (isChallenged: boolean): InvestigatingRole[] => (isChallenged ? [ActorKind.Investigator, ActorKind.Skeptic] : [ActorKind.Investigator])
 
-const ADMIN_PROBLEMS: Readonly<Record<AdminProblem, string>> = {
-  no_bootstrap_address: "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin",
-  bootstrap_disabled: "BOOTSTRAP_ADMIN_EMAIL names a disabled account, and no active account of GOOGLE_ALLOWED_DOMAIN is an Admin. Name another address",
-}
-
 // The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
 // The Core database must migrate, or nothing starts. The Memory database is created if its server lacks it. If it
 // cannot be prepared, the application still starts without it, says so, and the projection sync tries again.
 export async function compose(config: Config, options: CompositionOptions): Promise<Application> {
   const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
-  const modelConfig = parseModelConfig(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
+  const modelCatalog = parseModelCatalog(options.modelConfig ?? (await Bun.file(MODELS_FILE).text()))
   const directory = toDirectory(Bun.YAML.parse(options.workspaceConfig ?? (await Bun.file(WORKSPACE_FILE).text())))
   await migrateDatabase(config.databaseUrl, MIGRATIONS_FOLDER)
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
@@ -321,21 +334,29 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
   const core = createCognitiveCore({ ...stores, now })
-  const settingsStore = createSettingsStore(database)
-  const settingsService = createSettings({ store: settingsStore, vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
+  const vault = config.settingsKey ? createVault(config.settingsKey) : null
+  const settingsService = createSettings({ store: createSettingsStore(database), vault, clock, log })
   const runtimeSettings = createRuntimeSettings({
     settings: settingsService,
     initial: { ...settings, syncEveryMs: options.sourcesPolicy?.syncEveryMs ?? DEFAULT_SOURCES_POLICY.syncEveryMs, investigates: true, checksGuidance: true },
     isReduced: options.isReduced ?? false,
     mode: options.backgroundWork ?? null,
   })
+  // The credential of GitHub (#97). GITHUB_TOKEN counts only until the first version is stored.
+  const gitHubCredential = defineGitHubCredential(settingsService)
+  if ((await importGitHubToken(gitHubCredential, process.env.GITHUB_TOKEN)) === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   const paidCalls = createPaidCallControl(database)
+  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, canStoreKeys: Boolean(config.settingsKey), log })
+  await modelSettings.importEnvironment()
+  const { problems } = await modelSettings.readiness()
+  const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
+  const { embedding, concurrentCalls } = modelCatalog.config
+  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls)
+  if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
   const paidWork: PaidWork = {
     isPaused: async () => (await paidCalls.state()).isPaused,
-    configurationVersion: async () => (await settingsStore.read(SettingsArea.Models))?.version ?? 0,
+    configurationVersion: async () => (await modelSettings.readiness()).version,
   }
-  const models = createModels(modelConfig, process.env, paidCalls)
-  if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
   const memory = createMemory({
     canonical: core,
     store: createProjectionStore(memoryStorage.database),
@@ -370,7 +391,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   })
   const sources = createSources({
     store: createIntakeStore(database),
-    github: options.github ?? createGitHubReader({ token: process.env.GITHUB_TOKEN, now }),
+    github: options.github ?? createGitHubReader({ token: () => readGitHubToken(gitHubCredential), apiUrl: options.gitHubUrl, now }),
     ingestion,
     canonical: core,
     clock,
@@ -546,47 +567,58 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  const { identity, people, members } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+  const { identity, people, members, groups, signIn } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
 
-  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null }> {
-    const preset = presetPeople(directory)
-    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
-    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
+  type Identified = { identity: IdentityService; people: People; members: Members | null; groups: Groups | null; signIn: SignInSettingsPorts | null }
+  async function identify(option: IdentityOption): Promise<Identified> {
+    const preset = { people: presetPeople(directory), members: null, groups: null, signIn: null }
+    if (option.kind === "simulated") return { ...preset, identity: simulatedIdentity(preset.people) }
+    if (option.kind === "unconfigured") return { ...preset, identity: unconfiguredIdentity(option.problems) }
     // Accounts (#86).
-    const { allowedDomain, sessionSecret } = option.config
-    const members = createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
-    const people = memberPeople({ members, participants: interaction.participants, preset: directory })
+    const { auth, issuer } = option
+    const signInSettings = defineSignInSettings(settingsService)
+    const membersOf = (policy: PolicyOf) => createMembers({ store: createMemberStore(database, policy), clock })
+    const policy: PolicyOf = read => policyOf(signInSettings, read)
+    const members = membersOf(policy)
+    const groups = createGroups({ store: createGroupStore(database), clock })
+    const people = memberPeople({ members, groups, participants: interaction.participants, preset: directory })
     // Another domain than before cuts off everybody of the earlier one. Their sessions go for good, so that the earlier
     // domain brings none back.
-    const sessions = createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock })
-    const count = await sessions.endOutside(allowedDomain)
-    if (count > 0) log("sessions_ended", { count, reason: "GOOGLE_ALLOWED_DOMAIN does not allow these accounts" })
-    // Settled here once, because the setting needs a restart and the last eligible Admin cannot be removed.
-    const problem = await members.adminProblem()
-    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members }
-  }
+    const sessionStore = createSessionStore(database)
+    const domain = (await policy()).allowedDomain ?? auth.legacy.signIn?.allowedDomain
+    const count = domain ? await sessionStore.removeOutside(domain) : 0
+    if (count > 0) log("sessions_ended", { count, reason: "The allowed domain does not cover these accounts" })
 
-  // Sign-in with Google (#85).
-  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members, sessions: Sessions): IdentityService {
-    const { clientId, clientSecret, allowedDomain, publicOrigin, sessionSecret } = config
-    return createSignIn({
-      provider: createGoogleIdentityProvider({ clientId, clientSecret, allowedDomain, issuer, redirectUri: publicOrigin + CALLBACK_PATH }),
+    const adminProblem = (assumed: MemberPolicy) => membersOf(async () => assumed).adminProblem()
+    const problems = [...(await takeOverEnvironment({ settings: signInSettings, legacy: auth.legacy, canStore: vault !== null, adminProblem, log })), ...auth.problems]
+    if (!auth.config || problems.length > 0) return { identity: unconfiguredIdentity(problems), people, members, groups, signIn: null }
+
+    // Sign-in with Google (#85), its first setup and its replacement (#94).
+    const { publicOrigin, sessionSecret } = auth.config
+    const callbackUrl = publicOrigin + CALLBACK_PATH
+    const provider = createGoogleIdentityProvider({ issuer, redirectUri: callbackUrl })
+    const changes = vault && createSignInChanges({ store: createChangeStore(database), tokens: createSetupTokens(sessionSecret), vault, clock })
+    const identity = createSignIn({
+      provider,
       members,
-      sessions,
+      sessions: createSessions({ store: sessionStore, tokens: createSessionTokens(sessionSecret), clock }),
+      settings: signInSettings,
+      changes,
+      activate: createActivate(database, policy),
       seal: createSeal(sessionSecret, "sign-in attempt v1"),
       clock,
       log,
-      allowedDomain,
       publicOrigin,
     })
+    return { identity, people, members, groups, signIn: { settings: signInSettings, changes, provider, clock, callbackUrl } }
   }
 
   // Setup, personal welcome and status (#88).
   const processFacts: ProcessFacts = {
     startedAt: clock.now(),
     backgroundWork: options.backgroundWork ?? null,
-    missingSettings: models.missingSecrets,
-    hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
+    models: () => modelSettings.readiness(),
+    hasGitHubToken: async () => (await gitHubTokenState(gitHubCredential)).isSet,
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
   }
@@ -611,6 +643,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     },
     now,
   })
+  const workspace = defineWorkspace(settingsService, directory.workspace)
 
   // One application service per group of operations.
   const api = createApi(
@@ -618,10 +651,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     {
       // The versions of all settings and who changed them (#93). What a setting means stands with its owner.
       ...createSettingsHandlers(settingsService),
+      // The client at Google and the domain (#94).
+      ...createSignInSettingsHandlers(signIn),
+      // The models of the roles, their keys and what they used (#96).
+      ...createModelHandlers({ models: modelSettings, checker: createEndpointChecker(), records: createModelCallRecords(database), isCharged: model => !runsLocally(model), now }),
       // Members (#86).
       ...createMemberHandlers({ people, members }),
+      // Workspace and groups (#95).
+      ...createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }),
       // Setup and personal welcome (#88).
       ...setup.handlers,
+      // What helps a member next. The assistant itself is planned (#103).
+      ...createGuidanceHandlers({
+        setup: setup.handlers,
+        countUnread: async personId => (await interaction.count({ personId, unread: true, delivery: "notify" })).total,
+        documents: () => sources.supported().documents,
+      }),
       // Status (#88).
       getStatus,
       // Background work and its settings (#98).
@@ -642,7 +687,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         now,
       }),
       ...createWorkspaceHandlers({
-        workspace: directory.workspace,
+        workspace: async () => ({ id: directory.workspace.id, name: (await workspace.current()).values.name }),
         people,
         authentication: identity.authentication,
         welcome: setup.welcome,
@@ -661,16 +706,22 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         findings: createFindingViews({ interaction, topics }),
         topics: createTopicSearch(topics),
         intake: createIntakeActivity(sources),
+        captures: sources,
       }),
       ...createTopicHandlers(topics),
       // Repositories and documents (#87).
       ...createIntakeService({
         sources,
         tickets: interaction,
-        hasToken: Boolean(process.env.GITHUB_TOKEN),
-        hasModelKey: !models.missingSecrets.includes((modelConfig.roles.provider ?? modelConfig.generation).keyEnv),
+        tokenState: () => gitHubTokenState(gitHubCredential),
+        hasModelKey: async () => {
+          const { isMissing, isHalted } = modelOf(await modelSettings.readiness(), [ActorKind.Provider])
+          return !isMissing && !isHalted
+        },
         now,
       }),
+      // The credential of GitHub (#97).
+      ...createGitHubSettingsHandlers({ credential: gitHubCredential, sources, now, log }),
     },
     { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
   )
@@ -679,6 +730,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     ...platform,
     directory,
     settings: settingsService,
+    modelSettings,
     paidCalls,
     identity,
     api,
@@ -691,12 +743,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     memoryStorage,
     async readiness() {
       const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
-      const { problems } = identity
+      const auth = await authReadiness(identity, core.ready)
       return {
-        ready: core.ready && memoryReadiness.ready && problems.length === 0,
+        ready: core.ready && memoryReadiness.ready && auth.ready,
         core: { ready: core.ready, database: core.database },
         memory: memoryReadiness,
-        auth: { ready: problems.length === 0, problems },
+        auth,
       }
     },
     projections,
@@ -718,6 +770,17 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ])
     },
   }
+}
+
+// Reads the database only if it answered a moment ago, and never waits long for it.
+async function authReadiness(identity: IdentityService, isDatabaseReady: boolean): Promise<Readiness["auth"]> {
+  const unknown: Readiness["auth"] = { ready: false, problems: [], state: "unknown" }
+  if (!isDatabaseReady) return unknown
+  const late = new OperationError(OperationErrorCode.Timeout, "The state of the sign-in could not be read in time")
+  const found = await within(systemClock, AUTH_PROBE_MS, identity.state(), late).catch(() => null)
+  if (!found) return unknown
+  const { isSetupRequired, problems } = found
+  return { ready: problems.length === 0, problems, state: problems.length > 0 ? "misconfigured" : isSetupRequired ? "setup_required" : "configured" }
 }
 
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A

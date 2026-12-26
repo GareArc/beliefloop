@@ -59,8 +59,15 @@ export const paidFetch = (gate: PaidCallGate): typeof fetch =>
 // The one limit on concurrent vendor calls in this process.
 export class CallSlots {
   private readonly waiting: (() => void)[] = []
+  private used = 0
 
-  constructor(private free: number) {}
+  constructor(private limit: number) {}
+
+  // Calls that run above a lower limit end as they are, and none starts until there is room.
+  resize(limit: number): void {
+    this.limit = limit
+    this.admit()
+  }
 
   async use<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
     await this.acquire(signal)
@@ -68,14 +75,22 @@ export class CallSlots {
       throwIfStopped(signal)
       return await work()
     } finally {
-      this.release()
+      this.used -= 1
+      this.admit()
+    }
+  }
+
+  private admit(): void {
+    while (this.used < this.limit && this.waiting.length > 0) {
+      this.used += 1
+      this.waiting.shift()!()
     }
   }
 
   private async acquire(signal: AbortSignal | undefined): Promise<void> {
     throwIfStopped(signal)
-    if (this.free > 0) {
-      this.free -= 1
+    if (this.used < this.limit) {
+      this.used += 1
       return
     }
     await new Promise<void>((resolve, reject) => {
@@ -91,21 +106,21 @@ export class CallSlots {
       signal?.addEventListener("abort", leave, { once: true })
     })
   }
-
-  private release(): void {
-    const next = this.waiting.shift()
-    if (next) next()
-    else this.free += 1
-  }
 }
 
-export async function callWithRetries<T>(slots: CallSlots, call: ModelCall<T>): Promise<Completed<T>> {
+// `next` prepares each physical call once it has its slot, so a retry and a call that waited use the profile and the key of
+// that moment.
+export async function callWithRetries<T>(slots: CallSlots, signal: AbortSignal | undefined, next: () => Promise<ModelCall<T>>): Promise<Completed<T>> {
   for (let attempt = 1; ; attempt += 1) {
-    const outcome = await slots.use(call.signal, () => callOnce(call, attempt))
+    const { call, outcome } = await slots.use(signal, async () => {
+      const call = await next()
+      throwIfStopped(signal)
+      return { call, outcome: await callOnce(call, attempt) }
+    })
     if (!("failure" in outcome)) return outcome
     const { error, transient, retryAfterMs = 0 } = outcome.failure
     if (!transient || attempt === MAX_ATTEMPTS) throw withProfile(error, call)
-    await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), call.signal)
+    await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), signal)
   }
 }
 

@@ -1,5 +1,5 @@
 import type { Id } from "../../contracts"
-import { type EVIDENCE_OPERATIONS, type Handlers, SearchKind, type TopicSummary } from "../../contracts/http"
+import { type EVIDENCE_OPERATIONS, type EXPLORER_OPERATIONS, type Handlers, type LiveHandlers, SearchKind, type TopicSummary } from "../../contracts/http"
 import type { Interaction } from "../modules/interaction"
 import type { TraceStore } from "../modules/trace"
 import {
@@ -12,6 +12,7 @@ import {
 } from "./activity"
 import { createBeliefViews, createKnowledgeHandlers, type KnowledgePorts } from "./evidence-beliefs"
 import { createJudgmentViews, type JudgmentPorts } from "./evidence-judgments"
+import { createTicketGraph } from "./evidence-graph"
 import { createTicketTrace } from "./evidence-trace"
 import type { FindingViews } from "./findings"
 
@@ -19,18 +20,18 @@ type Found<T> = { items: T[]; total: number }
 // Active Topics whose name or description holds every word.
 export type TopicSearch = (text: string, viewerId: Id, limit: number) => Promise<Found<TopicSummary>>
 
-export type EvidencePorts = Pick<KnowledgePorts, "canonical" | "log"> & {
+export type EvidencePorts = Pick<KnowledgePorts, "canonical" | "log" | "captures"> & {
   catalog: KnowledgePorts["catalog"]
   traces: JudgmentPorts["traces"] & Pick<TraceStore, "findJudgment" | "findJudgmentsNaming">
   interaction: Pick<Interaction, "findByOperations" | "get" | "list" | "count">
-  findings: Pick<FindingViews, "citing" | "search">
+  findings: Pick<FindingViews, "citing" | "search" | "summaries">
   topics: TopicSearch
   // What the data sources processed. Everything else that happened is read from the ports above.
   intake: ActivitySource
 }
 
 // Beliefs, captures, judgments, the trace of a Ticket, activity and search. It only reads, and it calls no model.
-export function createEvidenceHandlers(ports: EvidencePorts): Handlers<typeof EVIDENCE_OPERATIONS> {
+export function createEvidenceHandlers(ports: EvidencePorts): Handlers<typeof EVIDENCE_OPERATIONS> & LiveHandlers<typeof EXPLORER_OPERATIONS> {
   const { catalog, traces, interaction, findings, topics, intake } = ports
   const views = createBeliefViews(catalog)
   const judgments = createJudgmentViews({ traces, catalog, interaction, views })
@@ -40,6 +41,7 @@ export function createEvidenceHandlers(ports: EvidencePorts): Handlers<typeof EV
     ...createKnowledgeHandlers({ ...ports, views }),
     ...judgments.handlers,
     getTicketTrace: ({ params: { ticketId } }) => traceOf(ticketId),
+    getTicketGraph: createTicketGraph({ catalog, interaction, findings, judgments, views, traceOf }),
     listActivity: createActivityHandler([
       investigationActivity(judgments),
       publicationActivity(interaction),

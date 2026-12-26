@@ -22,7 +22,7 @@ export const API_GROUPS = {
   Assistant: http.ASSISTANT_OPERATIONS,
   Notifications: http.NOTIFICATION_OPERATIONS,
   Topics: http.TOPIC_OPERATIONS,
-  "Data sources": http.INTAKE_OPERATIONS,
+  "Data sources": { ...http.INTAKE_OPERATIONS, ...http.GITHUB_SETTINGS_OPERATIONS },
 }
 
 // The library names a component after the ID in the global registry of Zod. A schema that the contracts export gets the
@@ -39,6 +39,12 @@ const json = (schema: z.ZodType, example?: unknown) => ({ "application/json": { 
 // Several examples, each with its name.
 type NamedValues = Record<string, { summary?: string; value: unknown }>
 const jsonOf = (schema: z.ZodType, examples: NamedValues) => ({ "application/json": { schema, examples } })
+// The schema is that of the JSON in one `data` line. An example is the whole body, as it arrives.
+const eventsOf = (schema: z.ZodType, examples: NamedValues) => ({
+  "text/event-stream": { schema, examples: Object.fromEntries(Object.entries(examples).map(([name, { value, ...rest }]) => [name, { ...rest, value: (value as { type: string }[]).map(http.eventText).join("") }])) },
+})
+const EVENTS =
+  "Server-sent events. `data` holds one event as JSON, and `event` repeats its `type`. The last one ends the answer. A line that begins with a colon only keeps the connection open. No event has an ID, and a stream cannot be resumed: after a lost connection read what was stored"
 
 // One response for each code, so that an operation can name exactly those that it answers with.
 const FAILURES: Record<http.ApiErrorCode, string> = {
@@ -80,10 +86,12 @@ const describe = (...notes: (string | false)[]) => {
 }
 
 function operationOf(name: string, tag: string, definition: Operation<any, any, any, any>): ZodOpenApiOperationObject {
-  const { summary, access, status, params, query, body, response } = definition
+  const { summary, access, status, answers, params, query, body, response } = definition
   const example = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
   const { responses, failures = {} } = NAMED_EXAMPLES[name as keyof ApiOperations] ?? {}
-  const answer = responses ? jsonOf(response, { default: { value: example.response }, ...(responses as NamedValues) }) : json(response, example.response)
+  const all: NamedValues = { default: { value: example.response }, ...(responses as NamedValues | undefined) }
+  const isStream = answers === http.AnswerKind.Events
+  const content = isStream ? eventsOf(response, all) : responses ? jsonOf(response, all) : json(response, example.response)
   return {
     operationId: name,
     tags: [tag],
@@ -93,7 +101,7 @@ function operationOf(name: string, tag: string, definition: Operation<any, any, 
     "x-implementation-status": status,
     requestParams: { path: params, query },
     ...(!(body instanceof z.ZodUndefined) && { requestBody: { required: true, content: json(body, example.body) } }),
-    responses: { 200: { description: "The answer", content: answer }, ...failuresOf(http.errorsOf(definition)), ...namedFailuresOf(failures) },
+    responses: { 200: { description: isStream ? EVENTS : "The answer", content }, ...failuresOf(http.errorsOf(definition)), ...namedFailuresOf(failures) },
   }
 }
 

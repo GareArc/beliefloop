@@ -54,7 +54,7 @@ function startServer(github = new FakeGitHub([]), routes: Record<string, Scripte
   const sources = createSources({ store: createIntakeStore(migrated.database), github, ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const now = () => clock.now()
   const logged: unknown[] = []
-  const service = createIntakeService({ sources, tickets: interaction, hasToken: false, hasModelKey, now })
+  const service = createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), hasModelKey, now })
   const api = createApi(INTAKE_OPERATIONS, service, {
     log: (...entry) => void logged.push(entry),
     ...simulatedApi(),
@@ -105,6 +105,17 @@ test("the capabilities are what the module supports, with its present policy", a
   expect(github).toEqual({ ...collection, syncEverySeconds: syncEveryMs / 1_000, hasToken: false })
   expect(github).toMatchObject({ branch: "main", mergedPullRequests: true, openPullRequests: false, webhooks: false, relevanceFilter: false })
   expect(documents).toEqual(SUPPORTED_DOCUMENTS as never)
+})
+
+test("the capabilities say what is set up, also for a member, and an archived repository does not count", async () => {
+  const { call } = startServer()
+  const integrations = async () => (await call("getIntakeCapabilities", {}, "robin")).integrations.map(({ id, isConfigured, reason }) => [id, isConfigured, reason])
+  expect(await integrations()).toEqual([["github", false, "nothing_added"], ["documents", false, "nothing_added"]])
+  await call("addRepository", { body: { repository: "example/harbor" } })
+  await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
+  expect(await integrations()).toEqual([["github", true, "available"], ["documents", true, "available"]])
+  await call("archiveRepository", { params: harbor })
+  expect(await integrations()).toEqual([["github", false, "nothing_added"], ["documents", true, "available"]])
 })
 
 test("what is not configured is not found by any operation", async () => {

@@ -2,7 +2,8 @@
 // Provider, Lifecycle and PostgreSQL are real. A person wrote the findings and the Tags, and the model is SIMULATED.
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import type { z } from "zod"
-import { type BeliefRef, OperationError, OperationErrorCode } from "../../contracts"
+import { eq } from "drizzle-orm"
+import { ActorKind, type BeliefRef, OperationError, OperationErrorCode } from "../../contracts"
 import { type FindingCounts, type FindingSummary, SIMULATED_MEMBER_HEADER, type TicketDetail, WORKSPACE_OPERATIONS } from "../../contracts/http"
 import { CONCLUSIONS, DISCUSSION } from "../../evals/development/scenario"
 import { createFindingViews, type TopicNames } from "../../src/application/findings"
@@ -10,6 +11,7 @@ import { createWorkspaceHandlers, type WorkspacePorts } from "../../src/applicat
 import { createApi } from "../../src/http/api"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
+import { tickets } from "../../src/infrastructure/postgres/schema/interaction"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createInteraction, type InteractionPorts } from "../../src/modules/interaction"
 import { ControlledClock } from "../clock"
@@ -64,7 +66,7 @@ function serve({ database = migrated.database, clock = new ControlledClock(), st
     ...ports,
   })
   const logged: string[] = []
-  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ workspace: directory.workspace, people, interaction, topics, canonical: core, clock, session, authentication: "simulated", welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }), {
+  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ workspace: async () => directory.workspace, people, interaction, topics, canonical: core, clock, session, authentication: "simulated", welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }), {
     log: event => logged.push(event),
     ...simulatedApi(),
   })
@@ -194,6 +196,12 @@ describe("findings", () => {
       ["classification=open_question", ({ finding }) => finding.classification === "open_question"],
       ["status=open", ({ finding }) => finding.status === "open"],
       ["status=resolved", ({ finding }) => finding.status === "resolved"],
+      ["proposer=investigator", ({ finding }) => finding.proposer.kind === "investigator"],
+      ["proposer=skeptic", ({ finding }) => finding.proposer.kind === "skeptic"],
+      ["processing=pending", ({ finding }) => finding.processing === "pending"],
+      ["processing=admitted", ({ finding }) => finding.processing === "admitted"],
+      ["processing=empty", ({ finding }) => finding.processing === "empty"],
+      ["processing=failed", ({ finding }) => finding.processing === "failed"],
       ["unread=true", ({ finding }) => !finding.isRead],
       ["unread=false", ({ finding }) => finding.isRead],
       ["topic=limits", ({ finding }) => finding.topics.some(({ id }) => id === "limits")],
@@ -247,6 +255,38 @@ describe("findings", () => {
     expect(await server.list("?offset=50")).toMatchObject({ items: [], total: 8 })
     expect(errorOf(await server.send("GET", "/api/findings?participant=nobody"))).toEqual([400, "invalid_input"])
     expect(errorOf(await server.send("GET", "/api/findings/counts?unread=maybe"))).toEqual([400, "invalid_input"])
+  })
+
+  test("are found by who asked and by what became of the conclusion, and stand in the order of their resolution", async () => {
+    const server = serve({ steps: [answer(...TWO_DEFAULTS), answer(), { error: OperationErrorCode.Refused }] })
+    const published: string[] = []
+    for (let index = 0; index < 5; index++) published.push((await server.publish(await createFinding(migrated.database, `investigate-${index}`))).id)
+    const [admitted, empty, failed, pending, open] = published as [string, string, string, string, string]
+    // SIMULATED: the Skeptic asked one of them.
+    await migrated.database.db.update(tickets).set({ proposerKind: ActorKind.Skeptic, proposerId: "skeptic" }).where(eq(tickets.id, empty))
+    // The scripted answer quotes a line behind this discussion.
+    for (const { text } of DISCUSSION) await server.comment(admitted, "robin", { text })
+    for (const [id, isRead] of [[admitted, true], [empty, true], [failed, true], [pending, false]] as const) {
+      await server.resolve(id, "robin")
+      if (isRead) await server.interaction.processResolutions()
+      server.clock.advance(1_000)
+    }
+
+    const expected = { admitted: [admitted], empty: [empty], failed: [failed], pending: [pending] }
+    for (const [state, ids] of Object.entries(expected)) {
+      const query = `?processing=${state}`
+      expect([state, idsOf(await server.list(query))]).toEqual([state, ids])
+      expect(await server.counts(query)).toMatchObject({ total: 1, resolved: 1, open: 0 })
+      expect(await server.counts(`${query}&status=open`)).toMatchObject({ total: 0 })
+    }
+    expect(idsOf(await server.list("?proposer=skeptic"))).toEqual([empty])
+    expect(await server.counts("?proposer=skeptic&processing=empty")).toMatchObject({ total: 1 })
+    expect((await server.counts("?proposer=investigator")).total).toBe(4)
+    expect(errorOf(await server.send("GET", "/api/findings?proposer=human"))).toEqual([400, "invalid_input"])
+
+    const pages = [await server.list("?sort=last_resolved&limit=3"), await server.list("?sort=last_resolved&limit=3&offset=3")]
+    expect(pages.flatMap(idsOf)).toEqual([pending, failed, empty, admitted, open])
+    expect(pages.map(({ total }) => total)).toEqual([5, 5])
   })
 
   test("lose no row between pages while another one is published", async () => {
@@ -389,6 +429,15 @@ describe("a resolution", () => {
     // A second click on an outcome that stands changes nothing.
     expect((await server.retry(id, "robin")).status).toBe(200)
     expect(await server.ticket(id)).toEqual(admitted)
+  })
+
+  test("needs a conclusion, and without one the Ticket stays open", async () => {
+    const server = serve()
+    const { id } = await server.publish(await createFinding(migrated.database))
+    for (const body of [{}, { conclusion: "" }, { conclusion: " \n" }]) {
+      expect(errorOf(await server.send("POST", `/api/tickets/${id}/resolution`, { as: "robin", body }))).toEqual([400, "invalid_input"])
+    }
+    expect(await server.ticket(id)).toMatchObject({ canComment: true, resolution: null, finding: { status: "open" } })
   })
 
   test("that asserted nothing stays closed", async () => {

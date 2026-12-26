@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import { AccessRefused, AccessStatus, type GitHubReader, RateLimited } from "../../modules/sources"
 
 const API = "https://api.github.com"
@@ -23,6 +23,9 @@ const PullRequest = z.object({
 })
 const PullRequestDetail = PullRequest.extend({ changed_files: z.int().nonnegative() })
 
+const UnixTime = z.int().nonnegative().max(253_402_300_799).transform((seconds): Timestamp => new Date(seconds * 1_000).toISOString())
+const RateLimit = z.object({ resources: z.object({ core: z.object({ limit: z.int().nonnegative(), remaining: z.int().nonnegative(), reset: UnixTime }) }) })
+
 const toListed = ({ number, title, base, head, merged_at, updated_at }: z.infer<typeof PullRequest>) => ({
   number,
   title,
@@ -33,16 +36,20 @@ const toListed = ({ number, title, base, head, merged_at, updated_at }: z.infer<
 })
 
 export type GitHubOptions = {
-  // Without one, public repositories work with a small rate limit.
-  token?: string
+  // Asked before every request, so that the next one uses a token that changed. Without one, public repositories work
+  // with a small rate limit.
+  token?: string | (() => Promise<string | undefined>)
   apiUrl?: string
   now?: () => Date
 }
 
 // Reads pull requests through the REST API. No error names the token, a request or what GitHub answered.
 export function createGitHubReader({ token, apiUrl = API, now = () => new Date() }: GitHubOptions = {}): GitHubReader {
-  async function get(path: string, accept: string, signal?: AbortSignal): Promise<Response> {
-    const headers = { Accept: accept, "X-GitHub-Api-Version": API_VERSION, "User-Agent": "beliefloop", ...(token && { Authorization: `Bearer ${token}` }) }
+  const present = async () => (typeof token === "function" ? token() : token)
+
+  async function get(path: string, accept: string, signal?: AbortSignal, chosen?: string): Promise<Response> {
+    const credential = chosen ?? (await present())
+    const headers = { Accept: accept, "X-GitHub-Api-Version": API_VERSION, "User-Agent": "beliefloop", ...(credential && { Authorization: `Bearer ${credential}` }) }
     const limit = AbortSignal.timeout(CALL_LIMIT_MS)
     const response = await readable(signal, () => fetch(`${apiUrl}${path}`, { headers, signal: signal ? AbortSignal.any([signal, limit]) : limit }))
     if (!response.ok) throw await toError(response)
@@ -79,8 +86,8 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
     return new Date(reset > present ? reset : present + SHORTEST_PAUSE_MS)
   }
 
-  async function getJson<T>(path: string, shape: z.ZodType<T>, signal?: AbortSignal) {
-    const response = await get(path, "application/vnd.github+json", signal)
+  async function getJson<T>(path: string, shape: z.ZodType<T>, signal?: AbortSignal, chosen?: string) {
+    const response = await get(path, "application/vnd.github+json", signal, chosen)
     const parsed = shape.safeParse(await readable(signal, () => response.json()))
     if (!parsed.success) throw new OperationError(OperationErrorCode.Unavailable, "GitHub answered in an unexpected form")
     return { value: parsed.data, hasNext: /\brel="next"/.test(response.headers.get("link") ?? "") }
@@ -93,6 +100,13 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
     // Reads what collection reads, because a token may see a repository and not its pull requests.
     async checkAccess(repository, signal) {
       await getJson(listing(repository, 1, 1), z.array(z.unknown()), signal)
+    },
+
+    // This request does not count towards the rate limit.
+    async checkToken(chosen, signal) {
+      const { value } = await getJson("/rate_limit", RateLimit, signal, chosen)
+      const { limit, remaining, reset } = value.resources.core
+      return { limit, remaining, resetsAt: reset }
     },
 
     async listPullRequests(repository, page, signal) {

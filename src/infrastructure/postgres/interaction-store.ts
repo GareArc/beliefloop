@@ -50,14 +50,23 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       .from(ticketResolutions)
       .where(and(eq(ticketResolutions.ticketId, tickets.id), sql`${ticketResolutions.snapshot} -> 'resolver' ->> 'id' = ${personId}`))
 
+  const admittedAs = (statuses: (AdmissionStatus | null)[]) => {
+    const status = sql`${ticketResolutions.admission} ->> 'status'`
+    const known = statuses.flatMap(each => each ?? [])
+    const isOne = or(known.length > 0 ? inArray(status, known) : undefined, statuses.includes(null) ? isNull(status) : undefined)
+    return db.select().from(ticketResolutions).where(and(eq(ticketResolutions.ticketId, tickets.id), isOne ?? sql`false`))
+  }
+
   // The one place that says what a filter means, so that a page, its total and the counts cannot disagree.
-  function matching({ ids, personId, unread, delivery, classification, resolved, text = "", anyOf, noneOf, participant, from, to }: FindingFilters) {
+  function matching({ ids, personId, unread, delivery, classification, resolved, proposer, admission, text = "", anyOf, noneOf, participant, from, to }: FindingFilters) {
     const having = (wanted: boolean, condition: SQL) => (wanted ? condition : not(condition))
     return and(
       ids && inArray(tickets.id, ids),
       delivery && eq(tickets.delivery, delivery),
       classification && eq(tickets.classification, classification),
       resolved === undefined ? undefined : having(resolved, exists(resolutionOf)),
+      proposer && eq(tickets.proposerKind, proposer),
+      admission && exists(admittedAs(admission)),
       unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
       ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
       anyOf && carriesOneOf(anyOf),

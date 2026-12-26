@@ -118,6 +118,24 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       await changeRepository(repository, status === AccessStatus.Authorized ? { ...answer, pausedUntil: null, failure: null } : answer)
     },
 
+    async forgetRefusals(now) {
+      const isRefused = inArray(repositories.accessStatus, [AccessStatus.Denied, AccessStatus.NotFound])
+      const isAffected = or(isRefused, isNotNull(repositories.pausedUntil), isNotNull(repositories.claim))
+      await translated(() =>
+        db
+          .update(repositories)
+          .set({
+            accessStatus: sql`case when ${isRefused} then ${AccessStatus.Unknown} else ${repositories.accessStatus} end`,
+            accessCheckedAt: sql`case when ${isRefused} then null else ${repositories.accessCheckedAt} end`,
+            pausedUntil: null,
+            failure: null,
+            claim: null,
+            nextSyncAt: now.toISOString(),
+          })
+          .where(and(isNull(repositories.archivedAt), isAffected)),
+      )
+    },
+
     async pause(repository, { until, access, failure, now }) {
       const answer = access && { accessStatus: access, accessCheckedAt: now.toISOString() }
       await changeRepository(repository, { pausedUntil: until.toISOString(), failure, ...answer })

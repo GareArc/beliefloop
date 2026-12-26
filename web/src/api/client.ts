@@ -1,5 +1,5 @@
 import { beliefKey, BeliefRef } from "@contracts"
-import { API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, HttpMethod, SIMULATED_MEMBER_HEADER } from "@contracts/http"
+import { AnswerKind, API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type EventsIn, HttpMethod, LAST_EVENTS, SIMULATED_MEMBER_HEADER } from "@contracts/http"
 import { z } from "zod"
 import { currentMemberId } from "@/api/viewer"
 
@@ -68,15 +68,19 @@ export class ApiRequestError extends HttpError {
 
 export const hasCode = (error: unknown, code: ApiRequestErrorCode): error is ApiRequestError => error instanceof ApiRequestError && error.code === code
 
-export type OperationName = keyof ApiOperations
-export type ApiOutput<K extends OperationName> = z.output<ApiOperations[K]["response"]>
+// An operation that answers with events is read with `eventsOf` and is no part of `api`.
+export type StreamName = EventsIn<ApiOperations>
+export type OperationName = Exclude<keyof ApiOperations, StreamName>
+type AnyName = OperationName | StreamName
+// One answer, or one event.
+export type ApiOutput<K extends AnyName> = z.output<ApiOperations[K]["response"]>
 
 // Values as the program holds them: `unread: true`, `limit: 20`, `beliefKey: { belief_id, revision }`. They become text
 // in the URL. What has a default in the contract can be left out.
 type Values<S extends z.ZodType> = { [F in keyof z.input<S>]: F extends keyof z.output<S> ? z.output<S>[F] : never }
 type Part<Name extends string, T> = {} extends T ? { [N in Name]?: T } : { [N in Name]: T }
 type BodyPart<T> = [T] extends [undefined] ? { body?: undefined } : Part<"body", T>
-export type ApiInput<K extends OperationName> = Part<"params", Values<ApiOperations[K]["params"]>> &
+export type ApiInput<K extends AnyName> = Part<"params", Values<ApiOperations[K]["params"]>> &
   Part<"query", Values<ApiOperations[K]["query"]>> &
   BodyPart<z.input<ApiOperations[K]["body"]>>
 type AnyInput = { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown }
@@ -90,25 +94,44 @@ const textOf = (value: unknown): string => {
   return ref.success ? beliefKey(ref.data) : String(value)
 }
 
-export function urlOf(name: OperationName, { params = {}, query = {} }: AnyInput): string {
+export function urlOf(name: AnyName, { params = {}, query = {} }: AnyInput): string {
   const path = API_OPERATIONS[name].path.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(textOf(params[key])))
   const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => (value === undefined ? [] : [[key, textOf(value)]])))
   return search.size > 0 ? `${path}?${search}` : path
 }
 
-async function call(name: OperationName, input: AnyInput = {}, { signal, memberId = currentMemberId() }: CallOptions = {}): Promise<unknown> {
-  const { method, response: schema } = API_OPERATIONS[name]
-  const headers = new Headers({ Accept: "application/json" })
+const unreachable = () => new ApiRequestError(0, ClientErrorCode.Network, "The server cannot be reached", true)
+
+function requestOf(name: AnyName, input: AnyInput, { signal, memberId = currentMemberId() }: CallOptions): [string, RequestInit] {
+  const { method, answers } = API_OPERATIONS[name]
+  const headers = new Headers({ Accept: answers === AnswerKind.Events ? "text/event-stream, application/json" : "application/json" })
   if (memberId !== null) headers.set(SIMULATED_MEMBER_HEADER, memberId)
   const init: RequestInit = { method, headers, signal }
   if (method !== HttpMethod.Get) {
     headers.set("Content-Type", "application/json")
     init.body = JSON.stringify(input.body ?? {})
   }
+  return [urlOf(name, input), init]
+}
+
+// What an answer says that is no success.
+function failureOf({ status }: Response, payload: unknown): ApiRequestError {
+  const failure = ApiFailure.safeParse(payload)
+  if (failure.success) return new ApiRequestError(status, failure.data.error.code, failure.data.error.message, failure.data.error.retryable)
+  // The development proxy answers like this while no server runs behind it.
+  if (status >= 500) return new ApiRequestError(status, ClientErrorCode.Network, `The server answered with status ${status}`, true)
+  return new ApiRequestError(status, ClientErrorCode.Contract, `The server answered with status ${status}`, false)
+}
+
+const brokenContract = (name: AnyName, status: number, error: z.ZodError) =>
+  new ApiRequestError(status, ClientErrorCode.Contract, `The answer of ${name} breaks the contract: ${z.prettifyError(error)}`, false)
+
+async function call(name: OperationName, input: AnyInput = {}, options: CallOptions = {}): Promise<unknown> {
+  const { signal } = options
   let response: Response
   let payload: unknown
   try {
-    response = await fetch(urlOf(name, input), init)
+    response = await fetch(...requestOf(name, input, options))
     payload = await response.json().catch(error => {
       if (signal?.aborted) throw error
       return undefined
@@ -116,18 +139,58 @@ async function call(name: OperationName, input: AnyInput = {}, { signal, memberI
   } catch (error) {
     // A cancelled request is no failure. TanStack Query expects its error as it is.
     if (signal?.aborted) throw error
-    throw new ApiRequestError(0, ClientErrorCode.Network, "The server cannot be reached", true)
+    throw unreachable()
   }
-  if (!response.ok) {
-    const failure = ApiFailure.safeParse(payload)
-    if (failure.success) throw new ApiRequestError(response.status, failure.data.error.code, failure.data.error.message, failure.data.error.retryable)
-    // The development proxy answers like this while no server runs behind it.
-    if (response.status >= 500) throw new ApiRequestError(response.status, ClientErrorCode.Network, `The server answered with status ${response.status}`, true)
-    throw new ApiRequestError(response.status, ClientErrorCode.Contract, `The server answered with status ${response.status}`, false)
-  }
-  const answer = schema.safeParse(payload)
-  if (!answer.success) throw new ApiRequestError(response.status, ClientErrorCode.Contract, `The answer of ${name} breaks the contract: ${z.prettifyError(answer.error)}`, false)
+  if (!response.ok) throw failureOf(response, payload)
+  const answer = API_OPERATIONS[name].response.safeParse(payload)
+  if (!answer.success) throw brokenContract(name, response.status, answer.error)
   return answer.data
+}
+
+// The events of one answer, in their order, for as long as the caller goes on. Whatever refuses the request rejects before
+// the first one, like every other operation. The last event says how it ended. If none does, the connection was lost, and
+// that rejects as `network`: read what was stored and do not send the request again. `EventSource` cannot send a body.
+export async function* eventsOf<K extends StreamName>(name: K, input: ApiInput<K>, options: CallOptions = {}): AsyncGenerator<ApiOutput<K>, void, undefined> {
+  const { signal } = options
+  const guarded = <T>(work: Promise<T>) =>
+    work.catch(error => {
+      throw signal?.aborted ? error : unreachable()
+    })
+  const response = await guarded(fetch(...requestOf(name, input as AnyInput, options)))
+  if (!response.ok || !response.body) throw failureOf(response, await response.json().catch(() => undefined))
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let waiting = ""
+  let last: string | undefined
+  try {
+    while (true) {
+      const { done, value = "" } = await guarded(reader.read())
+      const events = (waiting + value).split("\n\n")
+      waiting = events.pop()!
+      for (const event of events) {
+        const data = event.split("\n").find(line => line.startsWith("data: "))
+        // A comment that keeps the connection open.
+        if (data === undefined) continue
+        const answer = API_OPERATIONS[name].response.safeParse(jsonIn(data.slice("data: ".length)))
+        if (!answer.success) throw brokenContract(name, response.status, answer.error)
+        last = answer.data.type
+        yield answer.data as ApiOutput<K>
+      }
+      if (!done) continue
+      if (!LAST_EVENTS.has(last ?? "")) throw unreachable()
+      return
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+
+// Undefined for what is no JSON, which breaks every contract.
+function jsonIn(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
 }
 
 // The sign-in is a navigation and no request of a script. Google sends the browser back to `returnTo`, a path of this server.
@@ -142,5 +205,5 @@ export async function signOut(): Promise<void> {
 }
 
 export const api = Object.fromEntries(
-  Object.keys(API_OPERATIONS).map(name => [name, (input?: AnyInput, options?: CallOptions) => call(name as OperationName, input, options)]),
+  Object.keys(API_OPERATIONS).filter(name => API_OPERATIONS[name as AnyName].answers === AnswerKind.Json).map(name => [name, (input?: AnyInput, options?: CallOptions) => call(name as OperationName, input, options)]),
 ) as unknown as Api

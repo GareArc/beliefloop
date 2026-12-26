@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { ValueOf } from "../../contracts"
+import { EmailDomain, type ValueOf } from "../../contracts"
 
 // How much the server does with a paid model on its own, for development. What a person hands in is read in any case.
 // See docs/paid-work.md.
@@ -58,62 +58,88 @@ export function loadConfig(environment: Record<string, string | undefined>): Ser
   return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, settingsKey: SETTINGS_ENCRYPTION_KEY || null, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
 }
 
-// How members sign in. Read apart from the rest, because only the server needs it: a wrong value stops the sign-in and
-// with it every business operation, and leaves the health probe and the commands alone.
+// What every sign-in needs from the deployment. Read apart from the rest, because only the server needs it: a wrong value
+// stops the sign-in and with it every business operation, and leaves the health probe and most commands alone.
 export type AuthConfig = {
+  // The origin that browsers use, without a slash at the end.
+  publicOrigin: string
+  sessionSecret: string
+}
+
+// What the environment of an earlier version held about Google. It is taken over once. See `src/application/sign-in-start.ts`.
+export type EnvironmentSignIn = {
   clientId: string
   clientSecret: string
   // The Google Workspace domain whose accounts may sign in, in lower case.
   allowedDomain: string
-  // The origin that browsers use, without a slash at the end.
-  publicOrigin: string
-  sessionSecret: string
   // The address that becomes the first Admin, in lower case.
   bootstrapAdminEmail: string | null
+}
+
+export type AuthSettings = {
+  // Null if there is a problem.
+  config: AuthConfig | null
+  problems: string[]
+  legacy: {
+    // The names of those that are set.
+    variables: string[]
+    // Null if the client and the domain are not set, or not completely.
+    signIn: EnvironmentSignIn | null
+    // Why it is null. Empty if neither the client nor the domain is set, which is the ordinary case.
+    problems: string[]
+  }
 }
 
 const MIN_SECRET_LENGTH = 32
 const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1"
 const Required = z.string().trim().min(1, "is required")
 const AuthEnvironment = z.object({
-  GOOGLE_CLIENT_ID: Required,
-  GOOGLE_CLIENT_SECRET: Required,
-  GOOGLE_ALLOWED_DOMAIN: Required.toLowerCase().regex(/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, "must be one domain, such as example.com"),
   PUBLIC_BASE_URL: Required.refine(text => {
     const url = URL.canParse(text) ? new URL(text) : null
     if (!url || url.pathname !== "/" || url.search || url.hash || url.username || url.password) return false
     return url.protocol === "https:" || (url.protocol === "http:" && isLocal(url.hostname))
   }, "must be an origin such as https://beliefloop.example.com. Only localhost may use http").transform(text => new URL(text).origin),
   SESSION_SECRET: Required.min(MIN_SECRET_LENGTH, `must have at least ${MIN_SECRET_LENGTH} characters`),
+})
+const GOOGLE = { GOOGLE_CLIENT_ID: Required, GOOGLE_CLIENT_SECRET: Required, GOOGLE_ALLOWED_DOMAIN: EmailDomain }
+const LegacyEnvironment = z.object({
+  ...GOOGLE,
   BOOTSTRAP_ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email()], "must be one e-mail address")).optional(),
 })
 
-// Every problem names a variable and never its value.
-export function loadAuthConfig(environment: Record<string, string | undefined>): { config: AuthConfig } | { problems: string[] } {
-  const parsed = AuthEnvironment.safeParse(environment)
-  if (!parsed.success) {
-    // The first problem of each variable is enough to correct it.
-    const problems = new Map<string, string>()
-    for (const { path, message } of parsed.error.issues) {
-      const variable = path.join(".")
-      if (!problems.has(variable)) problems.set(variable, `${variable} ${environment[variable]?.trim() ? message : "is required"}`)
-    }
-    return { problems: [...problems.values()] }
+type Variables = Record<string, string | undefined>
+const isSet = (environment: Variables, name: string) => Boolean(environment[name]?.trim())
+
+// The first problem of each variable is enough to correct it. Every one names a variable and never its value.
+function problemsOf(environment: Variables, { issues }: z.ZodError): string[] {
+  const problems = new Map<string, string>()
+  for (const { path, message } of issues) {
+    const variable = path.join(".")
+    if (!problems.has(variable)) problems.set(variable, `${variable} ${isSet(environment, variable) ? message : "is required"}`)
   }
-  const { data } = parsed
+  return [...problems.values()]
+}
+
+function loadLegacy(environment: Variables): AuthSettings["legacy"] {
+  const variables = Object.keys(LegacyEnvironment.shape).filter(name => isSet(environment, name))
+  const none = (problems: string[]) => ({ variables, signIn: null, problems })
+  // The address alone says nothing about how to sign in.
+  if (!Object.keys(GOOGLE).some(name => variables.includes(name))) return none([])
+  const { data, error } = LegacyEnvironment.safeParse(environment)
+  if (error) return none(problemsOf(environment, error))
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_ALLOWED_DOMAIN: allowedDomain, BOOTSTRAP_ADMIN_EMAIL } = data
+  const bootstrapAdminEmail = BOOTSTRAP_ADMIN_EMAIL || null
   // Nobody could ever sign in with such an address.
-  if (data.BOOTSTRAP_ADMIN_EMAIL && !data.BOOTSTRAP_ADMIN_EMAIL.endsWith(`@${data.GOOGLE_ALLOWED_DOMAIN}`)) {
-    return { problems: ["BOOTSTRAP_ADMIN_EMAIL must be an address of GOOGLE_ALLOWED_DOMAIN"] }
-  }
+  if (bootstrapAdminEmail && !bootstrapAdminEmail.endsWith(`@${allowedDomain}`)) return none(["BOOTSTRAP_ADMIN_EMAIL must be an address of GOOGLE_ALLOWED_DOMAIN"])
+  return { variables, signIn: { clientId, clientSecret, allowedDomain, bootstrapAdminEmail }, problems: [] }
+}
+
+export function loadAuthSettings(environment: Variables): AuthSettings {
+  const { data, error } = AuthEnvironment.safeParse(environment)
   return {
-    config: {
-      clientId: data.GOOGLE_CLIENT_ID,
-      clientSecret: data.GOOGLE_CLIENT_SECRET,
-      allowedDomain: data.GOOGLE_ALLOWED_DOMAIN,
-      publicOrigin: data.PUBLIC_BASE_URL,
-      sessionSecret: data.SESSION_SECRET,
-      bootstrapAdminEmail: data.BOOTSTRAP_ADMIN_EMAIL || null,
-    },
+    config: data ? { publicOrigin: data.PUBLIC_BASE_URL, sessionSecret: data.SESSION_SECRET } : null,
+    problems: error ? problemsOf(environment, error) : [],
+    legacy: loadLegacy(environment),
   }
 }
 

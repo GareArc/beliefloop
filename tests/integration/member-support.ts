@@ -3,20 +3,24 @@ import { API_OPERATIONS, Authentication, SESSION_COOKIE } from "../../contracts/
 import { type IdentityService, unauthenticated } from "../../src/application/identity"
 import { createIntakeService } from "../../src/application/intake"
 import { createMemberHandlers } from "../../src/application/members"
+import { createOrganizationHandlers, defineWorkspace } from "../../src/application/organization"
 import { memberPeople } from "../../src/application/people"
 import { createTopicHandlers } from "../../src/application/topics"
 import { createWorkspaceHandlers } from "../../src/application/workspace"
 import { createApi, notBuilt } from "../../src/http/api"
 import type { Database } from "../../src/infrastructure/postgres/database"
+import { createGroupStore } from "../../src/infrastructure/postgres/group-store"
 import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
 import { createMemberStore } from "../../src/infrastructure/postgres/member-store"
 import { memberSessions } from "../../src/infrastructure/postgres/schema/members"
+import { createSettingsStore } from "../../src/infrastructure/postgres/settings-store"
 import { createTopicStore } from "../../src/infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { createInteraction, type InteractionPorts } from "../../src/modules/interaction"
-import { createMembers, type Members, type VerifiedIdentity } from "../../src/modules/members"
+import { createGroups, createMembers, type Members, type VerifiedIdentity } from "../../src/modules/members"
+import { createSettings } from "../../src/modules/settings"
 import { createSources } from "../../src/modules/sources"
 import { createTopics } from "../../src/modules/topics"
 import { ControlledClock } from "../clock"
@@ -43,7 +47,7 @@ export const BEN = identityOf("Ben Ruiz", "ben@example.com")
 export const CLEO = identityOf("Cleo Maas", "cleo@example.com")
 
 export const createStoredMembers = (database: Database, clock = new ControlledClock(), bootstrapAdminEmail: string | null = BOOTSTRAP, allowedDomain = "example.com") =>
-  createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail })
+  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock })
 
 // SIMULATED sign-in: whoever `start` names gets a session, without Google and with a token that is stored as it is. The
 // accounts, their role and the end of a session are those of the members module and its tables.
@@ -71,17 +75,21 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
   const topics = createTopics({ store: createTopicStore(database), tickets: interaction, headsOf: catalog.headsOf, clock, activeAt: 1 })
   const sources = createSources({ store: createIntakeStore(database), github: new FakeGitHub([]), ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const members = createStoredMembers(database, clock)
-  const people = memberPeople({ members, participants: interaction.participants, preset: directory })
+  const groups = createGroups({ store: createGroupStore(database), clock })
+  const people = memberPeople({ members, groups, participants: interaction.participants, preset: directory })
+  const settings = createSettings({ store: createSettingsStore(database), vault: null, clock, log: () => {} })
+  const workspace = defineWorkspace(settings, directory.workspace)
   const { authenticate, start } = sessionsOf(database, members, clock)
   const logged: unknown[] = []
   const api = createApi(
     API_OPERATIONS,
     {
       ...notBuilt(API_OPERATIONS),
-      ...createWorkspaceHandlers({ workspace: directory.workspace, people, interaction, topics, canonical: core, clock, session: { mode: "live", note: null }, authentication: Authentication.Google, welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }),
+      ...createWorkspaceHandlers({ workspace: async () => ({ id: directory.workspace.id, name: (await workspace.current()).values.name }), people, interaction, topics, canonical: core, clock, session: { mode: "live", note: null }, authentication: Authentication.Google, welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }),
       ...createMemberHandlers({ people, members }),
+      ...createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }),
       ...createTopicHandlers(topics),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: false, now: () => clock.now() }),
+      ...createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), now: () => clock.now() }),
     },
     { log: (...entry) => void logged.push(entry), authenticate, publicOrigin: null },
   )
@@ -105,7 +113,7 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
       return body
     } }
   }
-  return { api, members, interaction, topics, sources, clock, logged, send, signIn }
+  return { api, members, groups, interaction, topics, sources, clock, logged, send, signIn }
 }
 export type Person = Awaited<ReturnType<ReturnType<typeof serveMembers>["signIn"]>>
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { type DocumentVersionView, INTAKE_OPERATIONS, PROCESSING_REASONS, type ProcessingReason, type PullRequestView, REPOSITORY_REASONS, type RepositoryAction, type RepositoryReason, type RepositoryView } from "../../contracts/http"
 import { EXAMPLES, INTAKE_FIXTURE, NAMED_EXAMPLES } from "../../contracts/http/examples"
-import { failureOf, processingStatus, repositoryActions, repositoryRefusal, repositoryStatus, retryActions, retryRefusal } from "../../src/application/intake-state"
+import { backfillOf, failureOf, processingStatus, repositoryActions, repositoryRefusal, repositoryStatus, retryActions, retryRefusal } from "../../src/application/intake-state"
 import type { Processing, Repository } from "../../src/modules/sources"
 
 const NOW = "2026-03-04T00:00:00.000Z"
@@ -152,4 +152,16 @@ describe("the examples", () => {
       expect({ repository, pullRequests }).toEqual({ repository, pullRequests: counted })
     }
   })
+})
+
+test.each<[string, string | null, boolean, number]>([
+  ["waiting", null, false, 2],
+  ["reading", null, true, 0],
+  ["processing", PAST, false, 1],
+  ["processing", PAST, true, 1],
+  ["finished", PAST, false, 0],
+])("a backfill is %s", (state, finishedAt, isCollecting, pending) => {
+  const backfill = { since: null, startedAt: PAST, reachedBackTo: null, finishedAt, pullRequests: { ...counts, pending, failed: 1 } }
+  expect(backfillOf({ ...base, isCollecting, backfill })).toEqual({ ...backfill, state: state as never })
+  expect(backfillOf(base)).toBeNull()
 })

@@ -6,12 +6,12 @@ export type UsageCounter = { known: number; unknownCalls: number }
 
 const sum = (counts: number[]) => counts.reduce((total, count) => total + count, 0)
 
-function count(reported: (number | null | undefined)[]): UsageCounter {
+export function count(reported: (number | null | undefined)[]): UsageCounter {
   const known = reported.filter(value => value !== null && value !== undefined)
   return { known: sum(known), unknownCalls: reported.length - known.length }
 }
 
-const countTokens = (usages: (ModelUsage | null | undefined)[]): Record<keyof ModelUsage, UsageCounter> => ({
+export const countTokens = (usages: (ModelUsage | null | undefined)[]): Record<keyof ModelUsage, UsageCounter> => ({
   inputTokens: count(usages.map(usage => usage?.inputTokens)),
   cachedInputTokens: count(usages.map(usage => usage?.cachedInputTokens)),
   outputTokens: count(usages.map(usage => usage?.outputTokens)),

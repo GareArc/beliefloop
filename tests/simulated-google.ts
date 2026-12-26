@@ -43,7 +43,7 @@ export type SimulatedGoogleOptions = {
   baseUrl?: string
 }
 
-type Grant = { person: SimulatedPerson; nonce: string; challenge: string; redirectUri: string }
+type Grant = { clientId: string; person: SimulatedPerson; nonce: string; challenge: string; redirectUri: string }
 
 const KEY_ID = "simulated-key"
 const keys = () => generateKeyPairSync("rsa", { modulusLength: 2048 })
@@ -57,13 +57,15 @@ export function startSimulatedGoogle(options: SimulatedGoogleOptions) {
   const published = keys()
   const unpublished = keys()
   const grants = new Map<string, Grant>()
+  // Every client that is registered, with its present secret.
+  const clients = new Map([[clientId, clientSecret]])
   const queued: string[] = []
   // Everything that must never stand in a log or a database.
   const issued: string[] = []
   const requests: string[] = []
   let misbehaviour: Misbehaviour | null = null
 
-  function idTokenOf({ person, nonce }: Grant): string {
+  function idTokenOf({ clientId, person, nonce }: Grant): string {
     const { claims, altered, forged, unsigned } = misbehaviour ?? {}
     const now = Math.floor(Date.now() / 1000)
     const payload = { iss: issuer, aud: clientId, azp: clientId, iat: now, exp: now + 3600, nonce, email_verified: true, ...person, ...claims }
@@ -74,7 +76,7 @@ export function startSimulatedGoogle(options: SimulatedGoogleOptions) {
 
   function authorize(query: URLSearchParams): Response {
     const wrong = [
-      query.get("client_id") !== clientId && "client_id",
+      !clients.has(query.get("client_id") ?? "") && "client_id",
       query.get("redirect_uri") !== redirectUri && "redirect_uri",
       query.get("response_type") !== "code" && "response_type",
       query.get("scope") !== "openid email profile" && "scope",
@@ -94,20 +96,22 @@ export function startSimulatedGoogle(options: SimulatedGoogleOptions) {
     if (!person) return new Response(`There is no simulated person ${name}`, { status: 400 })
     const code = `code/${randomUUID()}`
     issued.push(code)
-    grants.set(code, { person, nonce: query.get("nonce")!, challenge: query.get("code_challenge")!, redirectUri })
+    grants.set(code, { clientId: query.get("client_id")!, person, nonce: query.get("nonce")!, challenge: query.get("code_challenge")!, redirectUri })
     // Google adds these too.
     for (const [key, value] of Object.entries({ code, scope: "email profile openid", authuser: "0", prompt: "none", ...(person.hd && { hd: person.hd }) })) answer.searchParams.set(key, value)
     return Response.redirect(answer.href, 302)
   }
 
   function exchange(form: URLSearchParams): Response {
-    if (form.get("client_id") !== clientId || form.get("client_secret") !== clientSecret) return oauthError("invalid_client", 401)
+    // The client first, and then the code, so an invented code tells whether the client is right.
+    const client = form.get("client_id") ?? ""
+    if (!clients.has(client) || form.get("client_secret") !== clients.get(client)) return oauthError("invalid_client", 401)
     const code = form.get("code") ?? ""
     const grant = grants.get(code)
     // A code works once.
     grants.delete(code)
     const challenge = createHash("sha256").update(form.get("code_verifier") ?? "").digest("base64url")
-    if (!grant || form.get("grant_type") !== "authorization_code" || form.get("redirect_uri") !== grant.redirectUri || challenge !== grant.challenge) return oauthError("invalid_grant")
+    if (!grant || grant.clientId !== client || form.get("grant_type") !== "authorization_code" || form.get("redirect_uri") !== grant.redirectUri || challenge !== grant.challenge) return oauthError("invalid_grant")
     const tokens = { access_token: `access-${randomUUID()}`, id_token: idTokenOf(grant), token_type: "Bearer", expires_in: 3599, scope: "openid email profile" }
     issued.push(tokens.access_token, tokens.id_token)
     return Response.json(tokens)
@@ -162,6 +166,8 @@ export function startSimulatedGoogle(options: SimulatedGoogleOptions) {
     requests,
     // The next sign-ins without `as` take these people, one each.
     queue: (...names: string[]) => void queued.push(...names),
+    // Adds a client, or gives a known one another secret, as an operator does in the console of Google.
+    register: (id: string, secret: string) => void clients.set(id, secret),
     misbehave: (next: Misbehaviour | null) => void (misbehaviour = next),
     // Cuts the connections. Its promise would wait for requests that never get an answer.
     stop: () => void server.stop(true).catch(() => {}),

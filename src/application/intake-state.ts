@@ -1,6 +1,7 @@
 import type { OperationFailure, Timestamp } from "../../contracts"
 import {
   Access,
+  BackfillState,
   DocumentAction,
   isAllowed,
   type Principal,
@@ -12,6 +13,7 @@ import {
   RepositoryAction,
   type RepositoryReason,
   type RepositoryStatus,
+  type RepositoryView,
 } from "../../contracts/http"
 import { AccessRefused, AccessStatus, DeliveryState, type Processing, type Repository } from "../modules/sources"
 
@@ -38,8 +40,18 @@ export function nextSyncOf(repository: Repository, now: Timestamp): Timestamp | 
 const refusalOf = ({ access: { status } }: Repository) =>
   status === AccessStatus.Denied || status === AccessStatus.NotFound ? new AccessRefused(status).toFailure() : null
 
+export const isRefused = (repository: Repository) => refusalOf(repository) !== null
+
 // An access check that is refused leaves no failure of its own behind.
 export const failureOf = (repository: Repository): OperationFailure | null => repository.failure ?? refusalOf(repository)
+
+// The listing is read page by page, and what it finds is processed one after another.
+export function backfillOf({ backfill, isCollecting }: Repository): RepositoryView["backfill"] {
+  if (!backfill) return null
+  const { finishedAt, pullRequests } = backfill
+  const state = finishedAt === null ? (isCollecting ? BackfillState.Reading : BackfillState.Waiting) : pullRequests.pending > 0 ? BackfillState.Processing : BackfillState.Finished
+  return { ...backfill, state }
+}
 
 export function repositoryStatus(repository: Repository, { now, isModelReady }: Moment): RepositoryStatus {
   const { archivedAt, enabled, isCollecting, failure, pullRequests, runningPullRequests } = repository

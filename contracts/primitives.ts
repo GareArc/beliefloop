@@ -22,6 +22,10 @@ export type Text = z.infer<typeof Text>
 export const Timestamp = z.iso.datetime({ precision: 3 })
 export type Timestamp = z.infer<typeof Timestamp>
 
+// The part of an address behind the @, as one Google Workspace has it. In lower case, without its subdomains.
+export const EmailDomain = z.string().trim().toLowerCase().regex(/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, "must be one domain, such as example.com")
+export type EmailDomain = z.infer<typeof EmailDomain>
+
 export const ContentHash = z.string().regex(/^sha256:[0-9a-f]{64}$/, "must be sha256:<64 lowercase hex digits>")
 export type ContentHash = z.infer<typeof ContentHash>
 

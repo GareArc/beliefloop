@@ -41,11 +41,12 @@ import {
 } from "../modules/interaction"
 import type { Clock } from "../shared/clock"
 import { shownFailure } from "./failures"
-import { processingStateOf, summariesOf, type TopicNames } from "./findings"
+import { admissionsOf, processingStateOf, summariesOf, type TopicNames } from "./findings"
 import type { People } from "./people"
 
 export type WorkspacePorts = {
-  workspace: { id: Id; name: string }
+  // As it is called at this moment.
+  workspace(): Promise<{ id: Id; name: string }>
   people: People
   interaction: Interaction
   topics: TopicNames
@@ -83,6 +84,12 @@ const rolesOf = ({ ticket, discussion }: FindingDetail, ref: BeliefRef): Role[] 
   return roles.filter(([, refs]) => isCited(refs)).map(([role]) => role)
 }
 
+const ORDER_OF: Record<FindingSort, FindingOrder> = {
+  [FindingSort.Newest]: FindingOrder.Newest,
+  [FindingSort.Oldest]: FindingOrder.Oldest,
+  [FindingSort.LastResolved]: FindingOrder.LastResolved,
+}
+
 const HALTED: OperationFailure = {
   code: OperationErrorCode.Misconfigured,
   message: "The model configuration is wrong or incomplete. The conclusion waits, and goes on by itself once it is corrected",
@@ -107,10 +114,11 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
 
   // The list and the counts both go through here. Null if nothing can match, because the Topic is not active. Nobody
   // learns whether a pending one exists.
-  async function filtersOf({ topic, untagged, participant, status, ...same }: FilterQuery, viewerId: Id): Promise<FindingFilters | null> {
+  async function filtersOf({ topic, untagged, participant, status, processing, ...same }: FilterQuery, viewerId: Id): Promise<FindingFilters | null> {
     if (participant !== undefined) await requireKnown(participant)
     const filters: FindingFilters = { ...same, participant, personId: viewerId }
     if (status) filters.resolved = status === FindingStatus.Resolved
+    if (processing) filters.admission = admissionsOf(processing)
     if (untagged !== undefined) filters[untagged ? "noneOf" : "anyOf"] = await topics.activeIds()
     if (topic !== undefined) {
       if ((await topics.activeOf([topic])).length === 0) return null
@@ -193,7 +201,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
         mode: session.mode,
         modeNote: session.note,
         authentication,
-        workspace,
+        workspace: await workspace(),
         member,
         permissions: [...PERMISSIONS[principal.role]],
         expiresAt: principal.expiresAt,
@@ -206,8 +214,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
 
     async listFindings({ query: { sort, limit, offset, ...query }, viewerId }) {
       const filters = await filtersOf(query, viewerId)
-      const order = sort === FindingSort.Oldest ? FindingOrder.Oldest : FindingOrder.Newest
-      const { findings, total } = filters ? await interaction.list({ ...filters, order, limit, offset }) : { findings: [], total: 0 }
+      const { findings, total } = filters ? await interaction.list({ ...filters, order: ORDER_OF[sort], limit, offset }) : { findings: [], total: 0 }
       return { items: await summariesOf(findings, topics), total, limit, offset }
     },
     async countFindings({ query, viewerId }): Promise<FindingCounts> {

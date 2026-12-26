@@ -50,7 +50,8 @@ export type PreparedSettings<V> = { next: CurrentSettings<V>; write: SettingsWri
 export type Settings<V extends JsonValue> = {
   readonly area: string
   readonly defaults: V
-  current(): Promise<CurrentSettings<V>>
+  // `read` replaces the ordinary read inside of a transaction of an owner, which decides something by it.
+  current(read?: SettingsStore["read"]): Promise<CurrentSettings<V>>
   // Checks the shape and seals the secrets. Rejects with `invalid_input`, and with `misconfigured` if a secret has to be
   // stored and the server has no key for it. The owner checks the meaning of `next` before it commits.
   prepare(change: SettingsChangeInput<V>): Promise<PreparedSettings<V>>
@@ -98,8 +99,8 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
       }
     }
 
-    async function current(): Promise<CurrentSettings<V>> {
-      const found = await store.read(area)
+    async function current(read: SettingsStore["read"] = store.read): Promise<CurrentSettings<V>> {
+      const found = await read(area)
       return found ? open(found) : (unstored ?? initial)
     }
 
@@ -111,7 +112,7 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
       const changes = Object.entries(secrets).flatMap(([name, change]) => (change ? [[name, change] as const] : []))
       // What applies in this process only becomes durable with the first version.
       const sealed: Record<string, string> = { ...(found?.secrets ?? {}) }
-      const carried = found ? [] : Object.entries(before.secrets).map(([name, value]) => [name, { action: "replace" as const, value }] as const)
+      const carried = found ? [] : Object.entries(before.secrets).filter(([name]) => !secrets[name]).map(([name, value]) => [name, { action: "replace" as const, value }] as const)
       for (const [name, change] of [...carried, ...changes]) {
         if (change.action === "clear") delete sealed[name]
         else if (vault) sealed[name] = vault.close(placeOf(area, name), change.value)

@@ -35,6 +35,11 @@ export class FakeGitHub implements GitHubReader {
     return this.pullRequests.find(pullRequest => pullRequest.repository === repository && pullRequest.number === number)!
   }
 
+  async checkToken(_: string) {
+    await this.call("token")
+    return { limit: 5_000, remaining: 4_999, resetsAt: "2026-12-20T10:00:00.000Z" }
+  }
+
   private async call(name: string) {
     this.calls.push(name)
     await this.fail(name)

@@ -61,6 +61,8 @@ export type BeliefQuery = {
   text?: string
   // Beliefs of which any revision cites this capture directly.
   sourceId?: Id
+  // The same for any of these captures. No Belief matches an empty list.
+  sourceIds?: Id[]
   limit: number
   offset: number
 }

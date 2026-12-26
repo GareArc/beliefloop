@@ -44,6 +44,7 @@ export const STATUS_REASONS = {
   model_rejected: OperationalState.Unconfigured,
   never_called: OperationalState.Unknown,
   not_called_since_restart: OperationalState.Unknown,
+  not_called_since_change: OperationalState.Unknown,
   last_call_succeeded: OperationalState.Idle,
   last_call_failed: OperationalState.Failed,
 
@@ -77,6 +78,8 @@ export type StatusReason = keyof typeof STATUS_REASONS
 export const NextActionCode = {
   SetModelKey: "set_model_key",
   CorrectModelConfiguration: "correct_model_configuration",
+  StoreModelKey: "store_model_key",
+  ChangeModelSettings: "change_model_settings",
   TurnOnBackgroundWork: "turn_on_background_work",
   RestoreMemoryDatabase: "restore_memory_database",
   SetGitHubToken: "set_github_token",
@@ -115,6 +118,9 @@ export const HELPFUL_OPERATIONS = [
   "retryResolution",
   "resumePaidCalls",
   "updateRuntimeSettings",
+  "updateGitHubSettings",
+  "setModelCredential",
+  "updateModelSettings",
 ] as const
 export type HelpfulOperation = (typeof HELPFUL_OPERATIONS)[number]
 
@@ -127,9 +133,12 @@ export const NextAction = z
           "What helps, as a code to translate.",
           "`set_model_key`: set the variables in `model.missingSettings` and restart.",
           "`correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart.",
+          "`store_model_key`: an Admin stores the key of the model. Nothing has to be restarted.",
+          "`change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted.",
+          "The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models.",
           "`turn_on_background_work`: set BACKGROUND_WORK and restart.",
           "`restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself.",
-          "`set_github_token`: private repositories need one.",
+          "`set_github_token`: private repositories need one. It applies at once, without a restart.",
           "`collect_earlier_pull_requests`: ask for a backfill.",
           "`resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them.",
           "`switch_on_investigation`: an Admin switched it off in the settings.",
@@ -176,7 +185,7 @@ const WORK_TEXT = [
   "The first of these reasons that applies:",
   "`working`: at least one is being read now;",
   "`paused`: some wait, and none is read until an Admin resumes paid model calls;",
-  "`model_key_missing` or `model_rejected`: some wait, and none is read until an operator corrects the model;",
+  "`model_key_missing` or `model_rejected`: some wait, and none is read until somebody corrects the model;",
   "`not_run_here`: some wait, and this server does not process them, as in a replay;",
   "`queued`: the next one starts within seconds;",
   "`retry_scheduled`: all that wait failed before and are tried again by themselves;",
@@ -207,21 +216,22 @@ export const SystemStatus = z.strictObject({
     })
     .describe("Whether the storage answers now. `GET /readyz` is for the operator and stays separate"),
   model: partOf(
-    ["paused", "model_key_missing", "model_rejected", "never_called", "not_called_since_restart", "last_call_succeeded", "last_call_failed"],
+    ["paused", "model_key_missing", "model_rejected", "never_called", "not_called_since_restart", "not_called_since_change", "last_call_succeeded", "last_call_failed"],
     [
       "The language model. Nothing is called to find this out, so it only tells how the last recorded call ended.",
       "`paused`: an Admin paused all paid calls, whatever else is true;",
       "`model_key_missing`: the server has no key, and nothing that needs the model runs;",
       "`never_called`: a key is set, and nobody knows whether it works;",
-      "`model_rejected`: the provider refused the key, the account or the model at the last call;",
+      "`model_rejected`: the provider refused the key, the account or the model at the last call, or a role names a profile that does not exist any more;",
       "`not_called_since_restart`: the same, but the server was started again since, and the key can be another one;",
+      "`not_called_since_change`: the same, but an Admin changed the models since, and nobody has called one yet;",
       "`last_call_succeeded`: the next one can still fail;",
       "`last_call_failed`: in another way, see `lastCall.failureCode`.",
       "Calls for a private review are left out in every case.",
     ].join(" "),
     {
       isConfigured: z.boolean().describe("Whether every key is set. It does not say that a key works"),
-      missingSettings: z.array(Text).describe("The names of the variables that an operator has to set. Never a value"),
+      missingSettings: z.array(Text).describe("The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect"),
       lastCall: z
         .strictObject({
           at: Timestamp,
