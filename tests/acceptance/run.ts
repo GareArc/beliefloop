@@ -354,8 +354,9 @@ async function frontend(): Promise<void> {
       const { status, body, mode } = await outcomeOf(name, alex.session())
       holds(`${name} answers with ${status}`, [200, 404].includes(status) && mode === "live")
       // The records of the examples do not exist here, so nothing of them can be found.
-      // Only the defaults of the notifications are the same everywhere.
-      if (API_OPERATIONS[name].method === HttpMethod.Get && name !== "getNotificationPreferences") holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
+      // Only what a person who chose nothing has is the same everywhere. G and D check these two with other values.
+      const isDefault = name === "getNotificationPreferences" || name === "getPreferences"
+      if (API_OPERATIONS[name].method === HttpMethod.Get && !isDefault) holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
       outcomes[status] = (outcomes[status] ?? 0) + 1
     }
     return `${ONCE_PLANNED.length} operations: ${Object.entries(outcomes).map(([status, times]) => `${times} × ${status}`).join(", ")}`
