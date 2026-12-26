@@ -4,7 +4,7 @@ Target behavior for the reference POC. [Product §8](product.md) and the [consti
 
 ## One finding, two freezes
 
-A Ticket is the product record of a published finding. Only an Investigator or Skeptic can propose one. The ordinary feed and the priority inbox share the same ID. A personal read receipt changes neither the finding nor cognition. One default Workspace presents one global Belief Space to participants authorized for the same material. Optional Groups organize people only. Changing membership cannot change search, discovery, tag assignment, routing or Dream.
+A Ticket is the product record of a published finding. Only an Investigator or Skeptic can propose one. The ordinary feed and the priority inbox share the same ID. A personal read receipt changes neither the finding nor cognition. One default Workspace presents one global Belief Space to everybody who signs in with an account of the organization. An Admin also administers sources, members and the setup. A role hides no finding, evidence or knowledge, and nobody writes a Ticket or a Belief by hand. Optional Groups organize people only. Changing membership cannot change search, discovery, tag assignment, routing or Dream.
 
 | Point | What becomes durable | What can still change |
 |---|---|---|
@@ -27,6 +27,7 @@ A Topic is a reusable Tag with a stable ID and description. It is independent of
 4. Pin stable IDs per person. Count distinct Tickets and unread priority findings. Compute related cognition from the union of adopted evidence paths, deduplicated by exact identity. Keep historical premises accessible, separate archived counts. A Belief that never supported a Ticket can still be found in Memory. No intrinsic Belief tags, inheritance, Distiller or second classification pass.
 
 **Workbench.** Poll HTTP. Display difference and open question separately from priority. Show the frozen conclusion, resolver, timestamp and processing state instead of a composer after close. Only actual dated events belong in activity. An older conflict link does not assert a current conflict. See the [integration plan](mvp-sprint.md).
+
 ## Product reads and acceptance examples
 
 | Surface | Owner and test |
@@ -39,5 +40,6 @@ A Topic is a reusable Tag with a stable ID and description. It is independent of
 | Insufficient evidence | A claimed difference between limits 500 and 100 needs sources for both values. An unknown explanation can justify a question about a demonstrated difference. Missing retrieval alone cannot. |
 | Knowledge and activity | Show scope, confidence, creation, retirement and optional replacements. Derive activity from actual sync, decisions, admissions and maintenance. Global search covers Tickets, checks, Beliefs and Topics. Preserve historical links after index rebuild. |
 | Sources | Show built-in switches, authorized repository, sync progress, history, document preview and version history. Distinguish merged from deployed. Hiding a source from future collection preserves its cited bytes. |
+| Setup and status | The workspace is set up once, by an Admin. Each person is welcomed once, independently of that. Say whether a source is missing, disabled, refused, waiting, failed, or read without a result. An empty Inbox is never shown as proof that all is well. That a question waits for its review stays private. |
 
-The POC excludes manual Ticket creation, direct human Belief edits, automatic engineering fix tracking, external Provider installation, multi-workspace permissions and retroactive classification. Rich file adapters, guided onboarding and standalone read-only chat can follow the basic loop.
+The POC excludes manual Ticket creation, direct human Belief edits, automatic engineering fix tracking, external Provider installation, multi-workspace permissions and retroactive classification. Rich file adapters, an assistant that guides through the setup and standalone read-only chat can follow the basic loop.

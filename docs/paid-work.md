@@ -12,7 +12,7 @@ A running server with `DEEPSEEK_API_KEY` calls a paid model on its own. This pag
 | `BACKGROUND_WORK=full` | The default |
 | Disable a repository, `PATCH /api/integrations/github/repositories/:owner/:name` with `{"enabled": false}` or `bun run start sources disable <owner/name>` | Nothing more is collected from it |
 
-Set `BACKGROUND_WORK` in the shell or in `.env`, for `bun run start`, `bun run demo:start` and Compose. `GET /api/session` says in `modeNote` when it is not `full`. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
+Set `BACKGROUND_WORK` in the shell or in `.env`, for `bun run start`, `bun run demo:start` and Compose. `GET /api/status` says which one runs, and the log has `background_work_limited` when it is not `full`. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
 
 With `off` you can still do single steps by hand: `bun run start investigate`, `bun run start drain` and `bun run start maintain`. A drain works off everything that waits, so choose `reduced` with it. What waited while the setting was `off` starts with the next start on `full` or `reduced`, within the hourly allowance. What was dispatched under `reduced` is not offered to the Skeptic later.
 

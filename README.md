@@ -23,30 +23,29 @@ When one team changes a shared contract, other teams often don't find out until 
 
 ## Quick start with Docker Compose
 
-From a clean checkout with Docker and Compose v2, run the following in the repository root. No host Bun install or model key is needed for this check. Leave `DEEPSEEK_API_KEY` unset in both the shell and `.env` to avoid paid calls.
+You need Docker with Compose v2 and an OAuth client in a Google Workspace. No host Bun install is needed.
+
+1. In the Google Cloud console, create an OAuth client of the type *Web application* with the redirect URI `http://localhost:3000/api/auth/google/callback`. [Step by step](docs/deployment.md#1-register-the-sign-in-at-google).
+2. `cp .env.example .env` and fill in the client, your Workspace domain, a random `SESSION_SECRET` and `BOOTSTRAP_ADMIN_EMAIL`. Leave `DEEPSEEK_API_KEY` unset to avoid paid calls.
+3. Start it:
 
 ```sh
 docker compose up --build --wait
 curl -fsS http://127.0.0.1:3000/readyz
-curl -fsS http://127.0.0.1:3000/api/session
 ```
 
-Look for `ready: true` under both `core` and `memory`, then a session in `live` mode. Compose builds the app and web client and starts PostgreSQL with pgvector. The app prepares Core and Memory on the same server. These checks verify the databases and API. Without a key, extraction and investigation wait.
+`ready: true` stands for both databases and the sign-in settings. If one is missing, the server refuses every request and names it there. Compose builds the app and web client and starts PostgreSQL with pgvector. The app prepares Core and Memory on the same server. Without a model key, extraction and investigation wait.
 
-**Open [the integration harness](http://127.0.0.1:3000/harness).** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are pending. An empty Inbox is expected on a fresh database.
+**Open [the integration harness](http://localhost:3000/harness) and sign in.** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are built separately on the [generated API contract](openapi/README.md). An empty Inbox is expected on a fresh database, and `GET /api/status` says why.
 
-**Trying a remote server?** Keep the default loopback bindings. The POC has one shared workspace and preset member identities without authentication. Keep the app and database off the public internet. From your laptop, replace `user@server` with your SSH destination and leave this tunnel running, then open the same harness link.
+**A server for your team** needs HTTPS and a domain name: see [deployment](docs/deployment.md), which also covers roles, the setup of the workspace, upgrades and troubleshooting. Keep the ports of the app and the database on the loopback interface.
 
-```sh
-ssh -N -L 3000:127.0.0.1:3000 user@server
-```
-
-If startup fails, check `docker compose ps -a` and `docker compose logs --tail=100 app db`. Stop with `docker compose down` to keep the database volume. Adding `--volumes` deletes the data.
+Stop with `docker compose down` to keep the database volume. Adding `--volumes` deletes the data.
 
 ### Try a real change
 
-1. Set `DEEPSEEK_API_KEY` in the server's shell or a private `.env` (see [.env.example](.env.example)). For private repositories also set a read-only `GITHUB_TOKEN`. Run `docker compose up --build --wait` again. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
-2. In **Documents**, preview and submit a short team rule marked **team guidance**. Check **Knowledge** for the extracted Beliefs before adding a related change.
+1. Set `DEEPSEEK_API_KEY` in the private `.env`. For private repositories also set a read-only `GITHUB_TOKEN`. Run `docker compose up --build --wait` again. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
+2. As an Admin, in **Documents**, preview and submit a short team rule marked **team guidance**. Check **Knowledge** for the extracted Beliefs before adding a related change.
 3. In **Repositories**, add `owner/name`. Collection starts at registration. Use **Sync now** for new merges or **Backfill** with a recent start date for an existing merged PR.
 4. Follow processing in **Activity** and **Analyses**. A change may produce no Ticket. Ordinary candidates wait about ten minutes before final review.
 5. In **All findings**, open a Ticket and follow its evidence through Beliefs to the original sources. Discuss it, then resolve it once with a conclusion. Resolution freezes the discussion and submits it as one source. On a later related change, check the new Judgment for a citation to that feedback.
@@ -60,7 +59,7 @@ bun install --frozen-lockfile
 PORT=3100 bun run demo:replay
 ```
 
-Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 instead for SSH). It loads a recorded run into a disposable copy. New input stays pending. See the [demo guide](evals/demo/README.md) for the live walkthrough.
+Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 instead for SSH). It loads a recorded run into a disposable copy, with simulated members and without a sign-in. New input stays pending. See the [demo guide](evals/demo/README.md) for the live walkthrough.
 
 ## How it works
 
