@@ -23,6 +23,7 @@ import {
   type TraceReader,
 } from "../contracts"
 import { API_OPERATIONS, ExecutionMode } from "../contracts/http"
+import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
@@ -482,7 +483,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createTopicHandlers(topics),
       ...createIntakeService({ sources, tickets: interaction, hasToken: Boolean(process.env.GITHUB_TOKEN), now }),
     },
-    { log, memberOf: directory.memberOf },
+    { log, memberOf: directory.memberOf, document: openApi },
   )
 
   return {

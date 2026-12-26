@@ -4,6 +4,7 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY contracts ./contracts
+COPY openapi ./openapi
 COPY src ./src
 COPY web ./web
 RUN bun run build

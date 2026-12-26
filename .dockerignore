@@ -3,6 +3,7 @@
 !bun.lock
 !tsconfig.json
 !contracts
+!openapi
 !src
 !web
 !drizzle
