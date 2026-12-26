@@ -1,5 +1,6 @@
 import type { Id } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import { nameKey } from "../../shared/names"
 import { type Group, type GroupStore, type GroupWithMembers, MembershipStatus } from "./ports"
 
 export const GroupStatus = { Done: "done", NotFound: "not_found", NameTaken: "name_taken" } as const
@@ -21,8 +22,6 @@ export type Groups = {
   removeMember(id: Id, memberId: Id): Promise<MembershipStatus>
 }
 
-// Two names are the same if they differ only in case, in the width of a letter or in the spaces between words.
-const keyOf = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
 const byName = (one: Pick<Group, "id" | "name">, other: Pick<Group, "id" | "name">) => one.name.localeCompare(other.name) || (one.id < other.id ? -1 : 1)
 
 export function createGroups({ store, clock }: { store: GroupStore; clock: Clock }): Groups {
@@ -34,10 +33,10 @@ export function createGroups({ store, clock }: { store: GroupStore; clock: Clock
 
     async create({ name, description }) {
       const id = `group-${crypto.randomUUID()}`
-      return (await store.add({ id, name, description, key: keyOf(name) }, now())) ? { status: GroupStatus.Done, id } : { status: GroupStatus.NameTaken }
+      return (await store.add({ id, name, description, key: nameKey(name) }, now())) ? { status: GroupStatus.Done, id } : { status: GroupStatus.NameTaken }
     },
     async update(id, { name, description }) {
-      const status = await store.update(id, { description, ...(name !== undefined && { name, key: keyOf(name) }) }, now())
+      const status = await store.update(id, { description, ...(name !== undefined && { name, key: nameKey(name) }) }, now())
       return status === GroupStatus.Done ? { status, id } : { status }
     },
     remove: id => store.remove(id),
