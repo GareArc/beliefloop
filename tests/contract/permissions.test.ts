@@ -4,6 +4,7 @@ import { API_OPERATIONS, HttpMethod, isAllowed, PERMISSIONS } from "../../contra
 // Who may call what, written out. A new operation fails here until somebody has decided about it.
 const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/session": "member",
+  "GET /api/capabilities": "member",
   "GET /api/findings": "member",
   "GET /api/findings/counts": "member",
   "PUT /api/findings/read": "member",
@@ -15,11 +16,59 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/me": "member",
   "PATCH /api/me": "member",
   "PATCH /api/members/:memberId": "admin",
+  "GET /api/members/search": "member",
+  "GET /api/members/:memberId": "member",
+  "GET /api/workspace": "member",
+  "PATCH /api/workspace": "admin",
+  "POST /api/workspace/reset": "admin",
+  "GET /api/groups": "member",
+  "GET /api/groups/:groupId": "member",
+  "POST /api/groups": "admin",
+  "PATCH /api/groups/:groupId": "admin",
+  "DELETE /api/groups/:groupId": "admin",
+  "PUT /api/groups/:groupId/members/:memberId": "admin",
+  "DELETE /api/groups/:groupId/members/:memberId": "admin",
+  "GET /api/me/notifications": "member",
+  "GET /api/me/notifications/counts": "member",
+  "PUT /api/me/notifications/:notificationId/read": "member",
+  "PUT /api/me/notifications/read": "member",
+  "GET /api/me/notification-preferences": "member",
+  "PATCH /api/me/notification-preferences": "member",
+  "GET /api/me/preferences": "member",
+  "PATCH /api/me/preferences": "member",
+  "GET /api/me/filters": "member",
+  "POST /api/me/filters": "member",
+  "PATCH /api/me/filters/:filterId": "member",
+  "DELETE /api/me/filters/:filterId": "member",
   "GET /api/setup": "member",
   "POST /api/setup/completion": "admin",
   "GET /api/me/onboarding": "member",
   "POST /api/me/onboarding/acknowledgement": "member",
   "GET /api/status": "member",
+  "GET /api/settings": "admin",
+  "GET /api/settings/changes": "admin",
+  "GET /api/runtime": "admin",
+  "GET /api/runtime/tasks": "admin",
+  "POST /api/runtime/paid-calls/pause": "admin",
+  "POST /api/runtime/paid-calls/resume": "admin",
+  "POST /api/runtime/work": "admin",
+  "GET /api/settings/runtime": "admin",
+  "PUT /api/settings/runtime": "admin",
+  "POST /api/settings/runtime/reset": "admin",
+  "GET /api/settings/sign-in": "admin",
+  "PUT /api/settings/sign-in/prepared": "admin",
+  "POST /api/settings/sign-in/prepared/discard": "admin",
+  "POST /api/settings/sign-in/test": "admin",
+  "GET /api/settings/github": "admin",
+  "PATCH /api/settings/github": "admin",
+  "POST /api/settings/github/test": "admin",
+  "POST /api/settings/github/reset": "admin",
+  "GET /api/settings/models": "admin",
+  "PATCH /api/settings/models": "admin",
+  "PUT /api/settings/models/providers/:provider/credential": "admin",
+  "POST /api/settings/models/providers/:provider/test": "admin",
+  "POST /api/settings/models/reset": "admin",
+  "GET /api/settings/models/usage": "admin",
   "GET /api/beliefs": "member",
   "GET /api/beliefs/:beliefKey": "member",
   "GET /api/sources/:sourceId": "member",
@@ -48,11 +97,34 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/documents": "member",
   "POST /api/documents/preview": "admin",
   "POST /api/documents": "admin",
+  "GET /api/documents/:document/comparison": "member",
   "GET /api/documents/:document": "member",
   "PATCH /api/documents/:document": "admin",
   "POST /api/documents/:document/versions": "admin",
   "GET /api/documents/:document/versions/:version": "member",
   "POST /api/documents/:document/versions/:version/retry": "admin",
+  "GET /api/beliefs/:beliefKey/graph": "member",
+  "GET /api/beliefs/:beliefKey/replacements": "member",
+  "GET /api/beliefs/:beliefKey/impact": "member",
+  "GET /api/tickets/:ticketId/graph": "member",
+  "GET /api/analytics/overview": "member",
+  "GET /api/analytics/tickets": "member",
+  "GET /api/analytics/beliefs": "member",
+  "GET /api/analytics/sources": "member",
+  "GET /api/analytics/topics": "member",
+  "GET /api/analytics/runs": "member",
+  "GET /api/analytics/usage": "member",
+  "GET /api/discovery": "member",
+  "GET /api/discovery/suggestions": "member",
+  "GET /api/discovery/related/:key": "member",
+  "GET /api/me/next-steps": "member",
+  "GET /api/guides/documents": "member",
+  "GET /api/me/assistant/conversations": "member",
+  "POST /api/me/assistant/conversations": "member",
+  "GET /api/me/assistant/conversations/:conversationId": "member",
+  "DELETE /api/me/assistant/conversations/:conversationId": "member",
+  "POST /api/me/assistant/conversations/:conversationId/messages": "member",
+  "POST /api/me/assistant/conversations/:conversationId/messages/:messageId/stop": "member",
 }
 const ROUTES = Object.values(API_OPERATIONS).map(({ method, path, access }) => ({ route: `${method} ${path}`, method, path: path as string, access }))
 const writes = ROUTES.filter(({ method }) => method !== HttpMethod.Get)
@@ -62,8 +134,9 @@ describe("permissions", () => {
     expect(Object.fromEntries(ROUTES.map(({ route, access }) => [route, access]))).toEqual(DECIDED)
   })
 
-  test("a member reads everything, and an Admin may do whatever a member may", () => {
-    expect(ROUTES.filter(({ method, access }) => method === HttpMethod.Get && access !== "member")).toEqual([])
+  test("a member reads everything but the administration, and an Admin may do whatever a member may", () => {
+    const isAdministration = (path: string) => /^\/api\/(settings|runtime)\b/.test(path)
+    expect(ROUTES.filter(({ method, access, path }) => method === HttpMethod.Get && access !== "member" && !isAdministration(path))).toEqual([])
     for (const access of ["member", "admin"] as const) {
       expect(isAllowed({ role: "admin" }, access)).toBe(true)
       expect(isAllowed({ role: "member" }, access)).toBe(access === "member")
@@ -71,8 +144,8 @@ describe("permissions", () => {
     expect(PERMISSIONS).toEqual({ member: ["participate"], admin: ["participate", "manage_workspace", "manage_sources", "manage_members"] })
   })
 
-  test("every write to a source, to the shared setup or to another account needs an Admin", () => {
-    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members)\b/.test(path)
+  test("every write to a source, to the shared setup, to the settings or to another account needs an Admin", () => {
+    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members|groups|workspace|settings|runtime)\b/.test(path)
     expect(writes.filter(route => administers(route) !== (route.access === "admin"))).toEqual([])
   })
 

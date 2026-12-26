@@ -1,7 +1,8 @@
 # The one default workspace, its groups, and preset members. A person signs in with Google and gets an account in the
 # database, so the preset members are no accounts. A fixture, a replay or a demonstration uses them without a sign-in, and
 # a deployment only looks up their names for records from before the sign-in existed. Keep them for that.
-# Groups organize people. They change neither what a member sees nor what is investigated.
+# Groups organize people. They change neither what a member sees nor what is investigated. Those here belong to the preset
+# members. A deployment starts without any, and Admins make them in the product. They can rename the workspace there too.
 workspace: { id: default, name: BeliefLoop }
 groups:
   - { id: product, name: Product }

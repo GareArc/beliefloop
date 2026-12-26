@@ -129,7 +129,11 @@ export function startForwarder(modelsYaml: string): Forwarder {
   return {
     modelConfigFor(state) {
       const pointed = Object.fromEntries(
-        [...profiles].map(([name, profile]) => [name, { ...profile, baseUrl: `http://127.0.0.1:${server.port}/${state}/${name}` }]),
+        [...profiles].map(([name, profile]) => [
+          name,
+          // One provider name stands for one address, and the Providers have an address of their own.
+          { ...profile, ...(name === extraction && { provider: `${profile.provider ?? profile.adapter}-of-providers` }), baseUrl: `http://127.0.0.1:${server.port}/${state}/${name}` },
+        ]),
       )
       // JSON is YAML.
       return JSON.stringify({ ...file, profiles: { ...file.profiles, ...pointed }, roles: { ...file.roles, [ActorKind.Provider]: extraction } })

@@ -4,7 +4,8 @@ import { SourceRef } from "../cognition/source"
 import { OperationFailure } from "../failure"
 import { ContentHash, Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { Access } from "./access"
-import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery, queryFlag } from "./operation"
+import { ApiErrorCode, HttpMethod, operation, pageOf, pageQuery, queryFlag, queryNumber } from "./operation"
+import { SecretState } from "./settings"
 import { OperationalState } from "./status"
 
 // Built-in data sources: merged pull requests of GitHub and documents. Owner: M2 behind the intake service. The texts of
@@ -20,6 +21,30 @@ import { OperationalState } from "./status"
 
 const Count = z.int().nonnegative()
 const Repository = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must be <owner>/<name>")
+
+// Why an integration can or cannot be used now. The first that applies.
+export const INTEGRATION_REASONS = {
+  credential_unreadable: OperationalState.Unconfigured,
+  access_refused: OperationalState.Degraded,
+  nothing_added: OperationalState.Idle,
+  available: OperationalState.Idle,
+} as const satisfies Record<string, OperationalState>
+export type IntegrationReason = keyof typeof INTEGRATION_REASONS
+
+export const IntegrationId = { GitHub: "github", Documents: "documents" } as const
+export type IntegrationId = ValueOf<typeof IntegrationId>
+export const IntegrationView = z.strictObject({
+  id: z.enum(IntegrationId),
+  isConfigured: z.boolean().describe("Whether at least one repository that is not archived, or one document, was added"),
+  credential: SecretState.nullable().describe("Null if the integration needs none. It does not say that the credential works"),
+  worksWithoutCredential: z.boolean().describe("Whether it does something useful without one. `note` says what is missing then"),
+  state: z.enum(OperationalState),
+  reason: z
+    .enum(Object.keys(INTEGRATION_REASONS) as [IntegrationReason, ...IntegrationReason[]])
+    .describe("`credential_unreadable`: it was stored under another encryption key and has to be replaced. `access_refused`: at least one enabled repository is refused. `available` does not say that the model is configured, which is what `GET /api/status` says"),
+  note: Text.nullable().describe("What does not work now and what helps, in the words of this server. Null if there is nothing to say"),
+})
+export type IntegrationView = z.infer<typeof IntegrationView>
 
 // What this build does. A screen offers a control only if it is supported here.
 export const IntakeCapabilities = z.strictObject({
@@ -46,6 +71,7 @@ export const IntakeCapabilities = z.strictObject({
     maxBeliefsPerVersion: Count,
     locators: z.literal("lines"),
   }),
+  integrations: z.array(IntegrationView).describe("Every built-in integration, with whether it is set up and what it lacks"),
 })
 export type IntakeCapabilities = z.infer<typeof IntakeCapabilities>
 
@@ -152,6 +178,9 @@ export const IntakeProcessing = z.strictObject({
 })
 export type IntakeProcessing = z.infer<typeof IntakeProcessing>
 
+export const BackfillState = { Waiting: "waiting", Reading: "reading", Processing: "processing", Finished: "finished" } as const
+export type BackfillState = ValueOf<typeof BackfillState>
+
 export const RepositoryView = z.strictObject({
   repository: Repository.describe("Its identity: the GitHub name in lower case. It never changes. Another repository is another subscription"),
   url: z.url(),
@@ -178,6 +207,9 @@ export const RepositoryView = z.strictObject({
       startedAt: Timestamp,
       reachedBackTo: Timestamp.nullable().describe("How far the listing was read, by the last update of a pull request"),
       finishedAt: Timestamp.nullable().describe("When the listing was read. The pull requests can still wait to be processed"),
+      state: z
+        .enum(BackfillState)
+        .describe("`waiting` for its turn, or for whatever `status` of the repository names, `reading` the listing of GitHub, `processing` what it found, or `finished`. Some of what it found can have failed all the same, see `pullRequests`"),
       pullRequests: StateCounts.describe("Those merged in its period, from `since` to `startedAt`"),
     })
     .nullable()
@@ -244,6 +276,39 @@ export const DocumentView = z.strictObject({
 })
 export type DocumentView = z.infer<typeof DocumentView>
 
+// How the text of one version differs from that of another, line by line. It follows from the two texts alone, so the same
+// question always has the same answer. Lines are those that evidence names.
+const ComparedVersion = DocumentVersionView.pick({ version: true, format: true, contentHash: true, lines: true, bytes: true, addedAt: true }).extend({
+  endsWithLineFeed: z.boolean().describe("Two texts can have the same lines and differ only in this"),
+})
+export const LineChange = { Same: "same", Added: "added", Removed: "removed" } as const
+export type LineChange = ValueOf<typeof LineChange>
+export const DocumentComparison = z.strictObject({
+  document: Text,
+  from: ComparedVersion,
+  to: ComparedVersion,
+  isIdentical: z.boolean().describe("Whether both hold the same bytes"),
+  added: Count.describe("Lines that only `to` has. It counts all of them, also if `hunks` is cut"),
+  removed: Count.describe("Lines that only `from` has. It counts all of them, also if `hunks` is cut"),
+  hunks: z
+    .array(
+      z.strictObject({
+        lines: z.array(
+          z.strictObject({
+            change: z.enum(LineChange),
+            from: z.int().positive().nullable().describe("The number of the line in `from`. Null for an added one"),
+            to: z.int().positive().nullable().describe("The number of the line in `to`. Null for a removed one"),
+            text: z.string().describe("The exact line without its line feed"),
+          }),
+        ),
+      }),
+    )
+    .describe("The changes in order, each with the lines around it. Changes that stand close together share one"),
+  isMinimal: z.boolean().describe("False if the versions differ so much that one large block replaces another. It is correct, and a smaller comparison may exist"),
+  isComplete: z.boolean().describe("False if the limit cut hunks off. The text of each version is whole"),
+})
+export type DocumentComparison = z.infer<typeof DocumentComparison>
+
 const DocumentName = Text.max(200)
 // Pasted text, or the exact bytes of an uploaded file, so that the server can tell whether they are UTF-8.
 const DocumentContent = {
@@ -271,7 +336,7 @@ const empty = z.strictObject({})
 const REPOSITORY = "/api/integrations/github/repositories/:owner/:name"
 
 export const INTAKE_OPERATIONS = {
-  getIntakeCapabilities: operation({ method: HttpMethod.Get, path: "/api/integrations/capabilities", summary: "What collection and documents support", response: IntakeCapabilities }),
+  getIntakeCapabilities: operation({ method: HttpMethod.Get, path: "/api/integrations/capabilities", summary: "What collection and documents support, and whether each integration is set up", response: IntakeCapabilities }),
   listRepositories: operation({ method: HttpMethod.Get, path: "/api/integrations/github/repositories", summary: "Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those", query: { archived: queryFlag.optional() }, response: z.strictObject({ repositories: z.array(RepositoryView) }) }),
   addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
   getRepository: operation({ method: HttpMethod.Get, path: REPOSITORY, summary: "One repository", params: repositoryPath, response: RepositoryView }),
@@ -297,6 +362,14 @@ export const INTAKE_OPERATIONS = {
     summary: "One version with its exact text and what it brought in",
     params: versionPath,
     response: z.strictObject({ version: DocumentVersionView, text: Text, admitted: AdmittedView }),
+  }),
+  compareDocumentVersions: operation({
+    method: HttpMethod.Get,
+    path: "/api/documents/:document/comparison",
+    summary: "What changed between two versions of one document, line by line. Exact and without a model. Any two versions, in either direction",
+    params: documentPath,
+    query: { from: queryNumber(z.int().positive()), to: queryNumber(z.int().positive()), context: queryNumber(z.int().min(0).max(50)).default(3) },
+    response: DocumentComparison,
   }),
   retryDocumentVersion: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/documents/:document/versions/:version/retry", summary: "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry", params: versionPath, body: empty, response: DocumentVersionView }),
 }

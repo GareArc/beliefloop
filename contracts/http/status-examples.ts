@@ -44,6 +44,7 @@ export const STATUS_EXAMPLES: Pick<Examples, keyof typeof STATUS_OPERATIONS> = {
         reason: "working",
         action: null,
         until: null,
+        isConfigured: true,
         lastFinishedAt: "2026-12-20T09:05:00.000Z",
         counts: { waitingBeliefs: 0, waiting: 0, retrying: 0, running: 1, completed: 1, failed: 0 },
       },

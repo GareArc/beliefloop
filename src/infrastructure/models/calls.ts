@@ -13,6 +13,7 @@ import {
   type TraceRef,
 } from "../../../contracts"
 import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { PaidCallGate } from "../../shared/paid-calls"
 
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
@@ -29,6 +30,7 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
   operation: string
   // Says whose `model` it is. Both together name the model in usage.
   provider: string
+  gate: PaidCallGate
   input: JsonValue
   send: () => Promise<Reply<T>>
   // Reads the `usage` field of an answer that the SDK rejected.
@@ -46,17 +48,26 @@ export function chargedModel({ provider, model }: { provider: string; model: str
   return `${provider}/${ReportedName.safeParse(reported).data ?? model}`
 }
 
-// A redirect could take the prompt to another host, and each hop would be a request that nobody counted.
-export const fetchWithoutRedirects: typeof fetch = Object.assign(
-  (input: Parameters<typeof fetch>[0], init?: RequestInit) => fetch(input, { ...init, redirect: "manual" }),
-  { preconnect: fetch.preconnect },
-)
+// The only way in which a paid request leaves this process. The gate stands at the request itself, so no retry, no later call
+// of a run and no new caller can go around it. A redirect could take the prompt to another host, and each hop would be a
+// request that nobody counted.
+export const paidFetch = (gate: PaidCallGate): typeof fetch =>
+  Object.assign((input: Parameters<typeof fetch>[0], init?: RequestInit) => gate.issue(() => fetch(input, { ...init, redirect: "manual" })), {
+    preconnect: fetch.preconnect,
+  })
 
 // The one limit on concurrent vendor calls in this process.
 export class CallSlots {
   private readonly waiting: (() => void)[] = []
+  private used = 0
 
-  constructor(private free: number) {}
+  constructor(private limit: number) {}
+
+  // Calls that run above a lower limit end as they are, and none starts until there is room.
+  resize(limit: number): void {
+    this.limit = limit
+    this.admit()
+  }
 
   async use<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
     await this.acquire(signal)
@@ -64,14 +75,22 @@ export class CallSlots {
       throwIfStopped(signal)
       return await work()
     } finally {
-      this.release()
+      this.used -= 1
+      this.admit()
+    }
+  }
+
+  private admit(): void {
+    while (this.used < this.limit && this.waiting.length > 0) {
+      this.used += 1
+      this.waiting.shift()!()
     }
   }
 
   private async acquire(signal: AbortSignal | undefined): Promise<void> {
     throwIfStopped(signal)
-    if (this.free > 0) {
-      this.free -= 1
+    if (this.used < this.limit) {
+      this.used += 1
       return
     }
     await new Promise<void>((resolve, reject) => {
@@ -87,21 +106,21 @@ export class CallSlots {
       signal?.addEventListener("abort", leave, { once: true })
     })
   }
-
-  private release(): void {
-    const next = this.waiting.shift()
-    if (next) next()
-    else this.free += 1
-  }
 }
 
-export async function callWithRetries<T>(slots: CallSlots, call: ModelCall<T>): Promise<Completed<T>> {
+// `next` prepares each physical call once it has its slot, so a retry and a call that waited use the profile and the key of
+// that moment.
+export async function callWithRetries<T>(slots: CallSlots, signal: AbortSignal | undefined, next: () => Promise<ModelCall<T>>): Promise<Completed<T>> {
   for (let attempt = 1; ; attempt += 1) {
-    const outcome = await slots.use(call.signal, () => callOnce(call, attempt))
+    const { call, outcome } = await slots.use(signal, async () => {
+      const call = await next()
+      throwIfStopped(signal)
+      return { call, outcome: await callOnce(call, attempt) }
+    })
     if (!("failure" in outcome)) return outcome
     const { error, transient, retryAfterMs = 0 } = outcome.failure
     if (!transient || attempt === MAX_ATTEMPTS) throw withProfile(error, call)
-    await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), call.signal)
+    await untilStopped(Bun.sleep(Math.max(RETRY_DELAY_MS * 2 ** (attempt - 1), retryAfterMs)), signal)
   }
 }
 
@@ -111,6 +130,8 @@ export async function callOnce<T>(
   call: ModelCall<T>,
   attempt: number,
 ): Promise<Completed<T> | { failure: Failure }> {
+  // Before the call costs a place in the budget. The gate decides once more at the request itself.
+  await call.gate.check()
   if (call.allowance?.startCall() === false) {
     throw new OperationError(OperationErrorCode.BudgetExhausted, "No model call or token is left in this run")
   }

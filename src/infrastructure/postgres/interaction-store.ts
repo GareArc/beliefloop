@@ -12,8 +12,9 @@ import {
   ReviewDelivery,
   type Ticket,
   type TicketRecord,
+  type Timestamp,
 } from "../../../contracts"
-import { type Finding, type FindingFilters, FindingOrder, type InteractionStore, type Processing } from "../../modules/interaction"
+import { type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
@@ -49,14 +50,23 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       .from(ticketResolutions)
       .where(and(eq(ticketResolutions.ticketId, tickets.id), sql`${ticketResolutions.snapshot} -> 'resolver' ->> 'id' = ${personId}`))
 
+  const admittedAs = (statuses: (AdmissionStatus | null)[]) => {
+    const status = sql`${ticketResolutions.admission} ->> 'status'`
+    const known = statuses.flatMap(each => each ?? [])
+    const isOne = or(known.length > 0 ? inArray(status, known) : undefined, statuses.includes(null) ? isNull(status) : undefined)
+    return db.select().from(ticketResolutions).where(and(eq(ticketResolutions.ticketId, tickets.id), isOne ?? sql`false`))
+  }
+
   // The one place that says what a filter means, so that a page, its total and the counts cannot disagree.
-  function matching({ ids, personId, unread, delivery, classification, resolved, text = "", anyOf, noneOf, participant, from, to }: FindingFilters) {
+  function matching({ ids, personId, unread, delivery, classification, resolved, proposer, admission, text = "", anyOf, noneOf, participant, from, to }: FindingFilters) {
     const having = (wanted: boolean, condition: SQL) => (wanted ? condition : not(condition))
     return and(
       ids && inArray(tickets.id, ids),
       delivery && eq(tickets.delivery, delivery),
       classification && eq(tickets.classification, classification),
       resolved === undefined ? undefined : having(resolved, exists(resolutionOf)),
+      proposer && eq(tickets.proposerKind, proposer),
+      admission && exists(admittedAs(admission)),
       unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
       ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
       anyOf && carriesOneOf(anyOf),
@@ -135,6 +145,30 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .offset(offset)
         return { findings: rows.map(toFinding), total: await queries.$count(tickets, matches) }
       }),
+
+    async handoffs({ state, limit, now }) {
+      const { admission, claim, claimableAt, lastFailure, attempts, snapshot } = ticketResolutions
+      const resolvedAt = sql<Timestamp>`(${snapshot} ->> 'resolvedAt')`
+      const present = sql<HandoffState>`case
+        when ${admission} is null and ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then ${HandoffState.Running}
+        when ${admission} is null then ${HandoffState.Pending}
+        when ${isFailedAdmission} then ${HandoffState.Failed}
+        else ${HandoffState.Succeeded} end`
+      const rows = await translated(() =>
+        db
+          .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt })
+          .from(ticketResolutions)
+          .innerJoin(tickets, eq(tickets.id, ticketResolutions.ticketId))
+          .where(state && eq(present, state))
+          .orderBy(sql`${resolvedAt}::timestamptz desc`, desc(tickets.id))
+          .limit(limit),
+      )
+      return rows.map(({ admission, claimableAt, lastFailure, ...row }) => ({
+        ...row,
+        lastFailure: admission?.status === AdmissionStatus.Failed ? admission.failure : lastFailure,
+        nextAttemptAt: row.state === HandoffState.Pending ? claimableAt : null,
+      }))
+    },
 
     async count(filters) {
       const { personId } = filters
@@ -284,7 +318,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         "admission" in settlement
           ? { admission: settlement.admission, lastFailure: null }
           : {
-              lastFailure: settlement.lastFailure,
+              ...(settlement.lastFailure && { lastFailure: settlement.lastFailure }),
               claimableAt: settlement.claimableAt.toISOString(),
               ...(!settlement.countsAttempt && { attempts: sql`${ticketResolutions.attempts} - 1` }),
             }
@@ -299,12 +333,11 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
     },
 
     async restart(ticketId, now) {
-      const failed = sql`${ticketResolutions.admission} ->> 'status' in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`
       await translated(() =>
         db
           .update(ticketResolutions)
           .set({ admission: null, attempts: 0, claimableAt: now.toISOString() })
-          .where(and(eq(ticketResolutions.ticketId, ticketId), failed)),
+          .where(and(eq(ticketResolutions.ticketId, ticketId), isFailedAdmission)),
       )
     },
   }
@@ -337,6 +370,8 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
 }
 
 const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
+
+const isFailedAdmission = sql`${ticketResolutions.admission} ->> 'status' in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter(word => word !== "")
 

@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { parse as parseCookies, serialize } from "hono/utils/cookie"
 import { hasDuplicates, OperationError, OperationErrorCode } from "../../contracts"
 import {
+  AnswerKind,
   API_ERROR_STATUS,
   type ApiFailure,
   ApiError,
@@ -9,19 +10,28 @@ import {
   type CookieChange,
   type Cookies,
   errorsOf,
+  eventText,
+  ExecutionMode,
   type Exchange,
   type ExchangeHandlers,
   type ExchangeResult,
   type Exchanges,
   type Handlers,
   HttpMethod,
+  ImplementationStatus,
   isAllowed,
+  LAST_EVENTS,
+  type LiveHandlers,
+  MODE_HEADER,
   type Operation,
   type Operations,
+  PENDING_MESSAGE,
   type Principal,
   SIMULATED_MEMBER_HEADER,
+  type StreamFailed,
 } from "../../contracts/http"
 import type { Log } from "../shared/log"
+import type { z } from "zod"
 
 // What a request brings to say who sent it. Only a simulated identity reads `simulatedMember`.
 export type Credentials = { cookies: Cookies; simulatedMember: string | null }
@@ -35,6 +45,9 @@ export type ApiOptions<E extends Exchanges = Exchanges> = {
   // The origin that browsers use, for example `https://beliefloop.example.com`. A write from another one is refused, and
   // cookies are only sent over HTTPS if it has it. Null for a simulated identity, which has no cookie to protect.
   publicOrigin: string | null
+  // On every answer, so that nobody takes an example for a fact. Only a `fixture` answers a planned operation, with the
+  // handler that it brings for it. Any other server refuses it, whatever it was given.
+  mode?: ExecutionMode
   // The OpenAPI document of these operations, served as it is.
   document?: object
 }
@@ -44,12 +57,15 @@ type AnyHandler = (input: { params: unknown; query: unknown; body: unknown; prin
 type AnyExchange = (input: { query: unknown; body: unknown; cookies: Cookies }) => Promise<ExchangeResult>
 
 const MAX_BODY_BYTES = 1024 * 1024
+// Bun closes a connection on which nothing was sent for ten seconds.
+const KEEP_ALIVE_MS = 5000
 
 const TRANSLATED: Partial<Record<OperationErrorCode, ApiErrorCode>> = {
   [OperationErrorCode.InvalidInput]: ApiErrorCode.InvalidInput,
   [OperationErrorCode.UnsupportedCapability]: ApiErrorCode.Unsupported,
   // An operator has to act, for example after a wrong database password. The build does support the operation.
   [OperationErrorCode.Misconfigured]: ApiErrorCode.Unavailable,
+  [OperationErrorCode.Paused]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Unavailable]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Timeout]: ApiErrorCode.Unavailable,
 }
@@ -99,10 +115,10 @@ function parseAll(parts: Record<string, { success: boolean; data?: unknown; erro
 
 // Turns the table of operations into routes. A route checks who asks and whether they may, validates, calls its handler
 // and validates the answer. Everything else is the work of the application service behind the handler.
-export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: Handlers<T>, options: ApiOptions<E>): Hono {
-  const { log, authenticate, exchanges, publicOrigin, document } = options
+export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: LiveHandlers<T> | Handlers<T>, options: ApiOptions<E>): Hono {
+  const { log, authenticate, exchanges, publicOrigin, document, mode = ExecutionMode.Live } = options
   const api = new Hono()
-  const NO_STORE = { "Cache-Control": "no-store" }
+  const HEADERS = { "Cache-Control": "no-store", [MODE_HEADER]: mode }
 
   // A browser names the page that a write comes from. A program that is no browser can leave it out, and it brings no
   // cookie of somebody else.
@@ -115,16 +131,72 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
   const setCookie = ({ name, value, maxAgeSeconds, path = "/" }: CookieChange) =>
     serialize(name, value, { path, maxAge: maxAgeSeconds, httpOnly: true, sameSite: "Lax", secure: publicOrigin?.startsWith("https://") ?? false })
 
-  function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
+  function failureFrom(name: string, error: unknown, declared: ApiErrorCode[] | null): ApiError {
     const failure = toApiError(error)
     if (failure.code === ApiErrorCode.Internal && !(error instanceof ApiError)) {
       log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
     }
     if (declared && !declared.includes(failure.code)) log("api_error_undeclared", { operation: name, code: failure.code })
-    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: NO_STORE })
+    return failure
   }
 
-  for (const [name, definition] of Object.entries<Exchange<any, any>>(exchanges?.operations ?? {})) {
+  function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
+    const failure = failureFrom(name, error, declared)
+    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: HEADERS })
+  }
+
+  function checkedAnswer(name: string, schema: z.ZodType, result: unknown): unknown {
+    const answer = schema.safeParse(result)
+    if (answer.success) return answer.data
+    log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }) => `${path.join(".")} ${code}`) })
+    throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
+  }
+
+  // The events in their order, each checked like an answer. One that breaks the contract, or a handler that breaks off, ends
+  // the stream with `failed`, and nothing comes after the last event. A client that leaves ends the iteration and nothing else.
+  function streamed(name: string, schema: z.ZodType, events: AsyncIterable<unknown>, declared: ApiErrorCode[]): Response {
+    const encoder = new TextEncoder()
+    const iterator = events[Symbol.asyncIterator]()
+    let isOver = false
+    let keepAlive: ReturnType<typeof setInterval> | undefined
+    const end = () => {
+      isOver = true
+      clearInterval(keepAlive)
+    }
+    // An iteration that waits for its next event only ends with it, so nobody waits for that.
+    const leave = () => void Promise.resolve(iterator.return?.()).catch(() => {})
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        keepAlive = setInterval(() => controller.enqueue(encoder.encode(": keep-alive\n\n")), KEEP_ALIVE_MS)
+      },
+      async pull(controller) {
+        try {
+          const { done, value } = await iterator.next()
+          if (isOver) return
+          if (done) throw new ApiError(ApiErrorCode.Internal, "The answer broke off")
+          const event = checkedAnswer(name, schema, value) as { type: string }
+          controller.enqueue(encoder.encode(eventText(event)))
+          if (!LAST_EVENTS.has(event.type)) return
+          leave()
+        } catch (error) {
+          if (isOver) return
+          const event: StreamFailed = { type: "failed", ...failureOf(failureFrom(name, error, declared)) }
+          controller.enqueue(encoder.encode(eventText(event)))
+          leave()
+        }
+        end()
+        controller.close()
+      },
+      cancel() {
+        end()
+        leave()
+      },
+    })
+    // A proxy that collects an answer before it passes it on would hold every event back.
+    return new Response(body, { headers: { ...HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" } })
+  }
+
+  for (const [name, definition] of Object.entries<Exchange<any, any, any>>(exchanges?.operations ?? {})) {
     const handler = exchanges!.handlers[name as keyof E] as unknown as AnyExchange
     api.on(definition.method, definition.path, async context => {
       try {
@@ -133,11 +205,12 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           query: definition.query.safeParse(queryOf(context.req.url)),
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { query: unknown; body: unknown }
-        const { location, cookies = [] } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
-        const headers = new Headers(NO_STORE)
+        const { location, cookies = [], body } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
+        const headers = new Headers(HEADERS)
         if (location !== undefined) headers.set("Location", location)
         for (const cookie of cookies) headers.append("Set-Cookie", setCookie(cookie))
-        return new Response(null, { status: definition.status, headers })
+        if (definition.status !== 200) return new Response(null, { status: definition.status, headers })
+        return Response.json(checkedAnswer(name, definition.response, body), { headers })
       } catch (error) {
         return failed(name, error, null)
       }
@@ -145,7 +218,8 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
   }
 
   for (const [name, definition] of Object.entries<AnyOperation>(operations)) {
-    const handler = handlers[name as keyof T] as unknown as AnyHandler
+    const isBuilt = definition.status === ImplementationStatus.Implemented || mode === ExecutionMode.Fixture
+    const handler = isBuilt ? ((handlers as Record<string, unknown>)[name] as AnyHandler) : pending
     const declared = errorsOf(definition)
     api.on(definition.method, definition.path, async context => {
       try {
@@ -158,12 +232,8 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { params: unknown; query: unknown; body: unknown }
         const result = await handler({ ...parsed, principal, viewerId: principal.memberId })
-        const answer = definition.response.safeParse(result)
-        if (!answer.success) {
-          log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }: { path: PropertyKey[]; code: string }) => `${path.join(".")} ${code}`) })
-          throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
-        }
-        return context.json(answer.data as object, 200, NO_STORE)
+        if (definition.answers === AnswerKind.Events) return streamed(name, definition.response, result as AsyncIterable<unknown>, declared)
+        return context.json(checkedAnswer(name, definition.response, result) as object, 200, HEADERS)
       } catch (error) {
         return failed(name, error, declared)
       }
@@ -176,7 +246,12 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
 
 const cookiesOf = (request: Request): Cookies => parseCookies(request.headers.get("cookie") ?? "")
 
-// Handlers of a group that this build does not have yet. They say so and never invent an answer.
+// The answer to a planned operation, once the request has passed every check of an ordinary one.
+const pending: AnyHandler = async () => {
+  throw new ApiError(ApiErrorCode.NotImplemented, PENDING_MESSAGE)
+}
+
+// Handlers for a test that binds only some of the services. They say so and never invent an answer.
 export function notBuilt<T extends Operations>(operations: T): Handlers<T> {
   const refuse = async () => {
     throw new ApiError(ApiErrorCode.Unsupported, "This build does not offer this operation yet")

@@ -1,6 +1,7 @@
 import * as oidc from "openid-client"
 import { z } from "zod"
-import { type IdentityProvider, IdentityProviderError, ProviderProblem } from "../../application/sign-in"
+import { type IdentityProvider, IdentityProviderError, ProviderProblem } from "../../application/identity-provider"
+import type { GoogleClient } from "../../modules/sign-in"
 import { isExactText } from "../../../contracts"
 
 const GOOGLE_ISSUER = "https://accounts.google.com"
@@ -8,12 +9,8 @@ const SCOPE = "openid email profile"
 const CALL_LIMIT_MS = 10_000
 
 export type GoogleOptions = {
-  clientId: string
-  clientSecret: string
   // The exact address that is registered with Google.
   redirectUri: string
-  // Tells Google which accounts to offer. It proves nothing: only the claims of the ID token do.
-  allowedDomain: string
   // Another issuer, for a test. Only `allowHttp` lets it do without HTTPS.
   issuer?: { url: string; allowHttp: boolean }
   // For each request to Google.
@@ -49,35 +46,39 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work()
   } catch (error) {
-    throw new IdentityProviderError(problemOf(error))
+    throw error instanceof IdentityProviderError ? error : new IdentityProviderError(problemOf(error))
   }
 }
 
 // OpenID Connect with Google: the authorization code flow with PKCE, state and nonce.
 export function createGoogleIdentityProvider(options: GoogleOptions): IdentityProvider {
-  const { clientId, clientSecret, redirectUri, allowedDomain, issuer = { url: GOOGLE_ISSUER, allowHttp: false }, callLimitMs = CALL_LIMIT_MS } = options
-  let discovered: Promise<oidc.Configuration> | null = null
+  const { redirectUri, issuer = { url: GOOGLE_ISSUER, allowHttp: false }, callLimitMs = CALL_LIMIT_MS } = options
+  // What Google published about itself, with its keys, for the client that was used last.
+  let known: { client: GoogleClient; configuration: Promise<oidc.Configuration> } | null = null
+
+  const discover = ({ clientId, clientSecret }: GoogleClient) =>
+    oidc.discovery(new URL(issuer.url), clientId, { id_token_signed_response_alg: "RS256" }, oidc.ClientSecretPost(clientSecret), {
+      timeout: callLimitMs / 1000,
+      // Without the first one the library trusts the connection to the token endpoint and never looks at the signature.
+      execute: [oidc.enableNonRepudiationChecks, ...(issuer.allowHttp ? [oidc.allowInsecureRequests] : [])],
+    })
 
   // On the first sign-in and not at the start, so that the server starts without a network. A failure is forgotten, and
   // the next sign-in asks again.
-  function configuration(): Promise<oidc.Configuration> {
-    discovered ??= oidc
-      .discovery(new URL(issuer.url), clientId, { id_token_signed_response_alg: "RS256" }, oidc.ClientSecretPost(clientSecret), {
-        timeout: callLimitMs / 1000,
-        // Without the first one the library trusts the connection to the token endpoint and never looks at the signature.
-        execute: [oidc.enableNonRepudiationChecks, ...(issuer.allowHttp ? [oidc.allowInsecureRequests] : [])],
-      })
-      .catch(error => {
-        discovered = null
-        throw error
-      })
-    return discovered
+  function configurationOf(client: GoogleClient): Promise<oidc.Configuration> {
+    if (known?.client.clientId === client.clientId && known.client.clientSecret === client.clientSecret) return known.configuration
+    const entry = { client, configuration: discover(client) }
+    known = entry
+    entry.configuration.catch(() => {
+      if (known === entry) known = null
+    })
+    return entry.configuration
   }
 
   return {
-    begin: () =>
+    begin: client =>
       guarded(async () => {
-        const config = await configuration()
+        const config = await configurationOf(client)
         const secrets = { state: oidc.randomState(), nonce: oidc.randomNonce(), codeVerifier: oidc.randomPKCECodeVerifier() }
         const location = oidc.buildAuthorizationUrl(config, {
           redirect_uri: redirectUri,
@@ -86,18 +87,19 @@ export function createGoogleIdentityProvider(options: GoogleOptions): IdentityPr
           nonce: secrets.nonce,
           code_challenge: await oidc.calculatePKCECodeChallenge(secrets.codeVerifier),
           code_challenge_method: "S256",
-          hd: allowedDomain,
+          // Which accounts to offer. It proves nothing: only the claims of the ID token do.
+          hd: client.allowedDomain,
           // Otherwise Google silently takes the one account it knows, and nobody could correct a refused one.
           prompt: "select_account",
         })
         return { location: location.href, secrets }
       }),
 
-    complete: ({ code, state, iss }, secrets) =>
+    complete: (client, { code, state, iss }, secrets) =>
       guarded(async () => {
         const answer = new URL(redirectUri)
         answer.search = new URLSearchParams({ code, state, ...(iss !== undefined && { iss }) }).toString()
-        const tokens = await oidc.authorizationCodeGrant(await configuration(), answer, {
+        const tokens = await oidc.authorizationCodeGrant(await configurationOf(client), answer, {
           expectedState: secrets.state,
           expectedNonce: secrets.nonce,
           pkceCodeVerifier: secrets.codeVerifier,
@@ -113,6 +115,21 @@ export function createGoogleIdentityProvider(options: GoogleOptions): IdentityPr
           name: claims.name,
           avatarUrl: claims.picture,
         }
+      }),
+
+    // Google checks the client before the code. So it refuses a wrong client, and of a right one only the invented code.
+    check: client =>
+      guarded(async () => {
+        // Asked again each time, because a test should not tell what was true earlier.
+        const config = await discover(client)
+        try {
+          await oidc.genericGrantRequest(config, "authorization_code", { code: "connection-test", redirect_uri: redirectUri, code_verifier: oidc.randomPKCECodeVerifier() })
+        } catch (error) {
+          if (error instanceof oidc.ResponseBodyError && error.error === "invalid_grant") return
+          throw error
+        }
+        // No server gives a token for an invented code.
+        throw new IdentityProviderError(ProviderProblem.AnswerRefused)
       }),
   }
 }

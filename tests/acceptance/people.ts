@@ -7,6 +7,13 @@ export const ACCEPTANCE = {
   domain: "example.com",
   sessionSecret: "acceptance-session-secret-of-32-characters",
   admin: "ana@example.com",
+  // Another secret than that of the sessions.
+  settingsKey: "acceptance-settings-key-of-32-characters",
+  // The simulated services accept these and no other ones.
+  modelKeys: ["simulated-key", "simulated-second-key"],
+  // The provider lists both. The first one stands in models.yaml.
+  models: ["deepseek-flash", "deepseek-other"],
+  githubToken: "simulated-github-token",
 } as const
 
 const workspace = (name: string, first: string): SimulatedPerson => ({ sub: `google-${first}`, name, email: `${first}@example.com`, hd: "example.com", email_verified: true })

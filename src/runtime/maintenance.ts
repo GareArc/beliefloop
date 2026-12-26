@@ -18,8 +18,10 @@ import type { BeliefCatalog } from "../modules/cognitive-core"
 import { type Dream, MAINTAIN, maintenanceIn, MaintenanceResult, type MaintenanceTarget, MaintenanceTrigger, type RecordedMaintenanceRun } from "../modules/dream"
 import type { Sources } from "../modules/sources"
 import { tracedCall } from "../modules/trace"
+import { type Adjustable, present } from "../shared/adjustable"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
+import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
 import { type AttemptPorts, forRole, resume } from "./attempt"
 import { allowanceOf, historyOf } from "./budget"
 import { toFailure, toOperationError } from "./failure"
@@ -32,7 +34,7 @@ export type MaintenancePolicy = {
   pollMs: number
   // How many runs one poll starts for guidance, dependents included. The rest follows with the next polls.
   runs: number
-  // One random sample of this many Active Beliefs per period.
+  // One random sample of this many Active Beliefs per period. None if it is 0.
   everyMs: number
   sample: number
   // How many inferences that rest on a retired Belief are looked at again.
@@ -40,6 +42,9 @@ export type MaintenancePolicy = {
   // Doubles with each failure of a task, up to 64 times as long.
   retryDelayMs: number
 }
+// What an Admin can change while the server runs. Each pass asks for it. While `checksGuidance` is false, what guidance
+// states stays pending until somebody asks for a pass.
+export type MaintenanceSchedule = Pick<MaintenancePolicy, "everyMs" | "sample"> & { checksGuidance: boolean }
 export type MaintenanceLimits = { tokens: number; modelCalls: number; timeoutMs: number; projectionWaitMs: number }
 
 export type MaintenancePorts = AttemptPorts & {
@@ -51,7 +56,10 @@ export type MaintenancePorts = AttemptPorts & {
   clock: Clock
   log: Log
   policy: MaintenancePolicy
-  limits: MaintenanceLimits
+  // Without it, that of the policy.
+  schedule?: () => Promise<MaintenanceSchedule>
+  limits: Adjustable<MaintenanceLimits>
+  paidWork?: PaidWork
 }
 
 export type Maintained = { taskId: Id } & RecordedMaintenanceRun
@@ -60,8 +68,13 @@ export type MaintenanceRuntime = {
   // Checks guidance with every poll and takes one sample per period, until `stop`.
   start(): void
   stop(): Promise<void>
-  // One bounded pass now: guidance that waits, and then a sample of its own. Resolves with what the new runs decided.
+  // One bounded pass now, also if guidance is not checked by itself: guidance that waits, and then a sample of its own. Resolves with
+  // what the new runs decided.
   pass(): Promise<Maintained[]>
+  // Lets one such pass follow, and waits for nothing. While one waits already, this adds no other.
+  trigger(): void
+  // Whether a wrong model configuration holds up the checks in this process, until it changes.
+  isHalted(): Promise<boolean>
 }
 
 type Task = MaintenanceTarget & { taskId: Id; causes: Id[] }
@@ -74,12 +87,13 @@ type Pass = { runs: number; made: Maintained[] }
 // so after a restart its outcome, its recorded change or what is left of its model calls is found there. Nothing is
 // queued. A lost random check does not matter, and guidance stays pending in M2 until it is acknowledged.
 export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
-  const { dream, sources, catalog, clock, log, policy, limits } = ports
+  const { dream, sources, catalog, clock, log, policy, schedule = async () => ({ ...policy, checksGuidance: true }), paidWork = UNSUPERVISED } = ports
   let stopping = new AbortController()
   let running: Promise<unknown> = Promise.resolve()
-  let halted = false
+  const guard = guardPaidWork(paidWork)
   let failing: string | null = null
   let sampledPeriod: number | null = null
+  let isRequested = false
   const reported = new Set<Id>()
 
   // One pass at a time, whoever asks.
@@ -89,18 +103,21 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     return next
   }
 
-  const isStopped = (pass: Pass) => halted || stopping.signal.aborted || pass.runs <= 0
+  const isStopped = (pass: Pass) => guard.isHalted() || guard.isPaused() || stopping.signal.aborted || pass.runs <= 0
 
   // Finds the outcome of a task or makes one attempt at it, and then looks at what rests on the Beliefs that it retired.
   async function settle(task: Task, pass: Pass): Promise<Settled> {
     const history = await historyOf(ports.traces, task.taskId)
     const known = runsIn(history).find(({ outcome }) => outcome)?.outcome
-    if (!known) {
-      if (isGivenUp(history)) return giveUp(task)
+    let outcome = known
+    if (!outcome) {
+      if (isGivenUp(history, ports.isCharged)) return giveUp(task)
       if (isStopped(pass) || !isDue(history)) return "waiting"
+      const admission = await guard.admit()
+      if (!admission) return "waiting"
       pass.runs -= 1
+      outcome = (await attempt(task, history, admission)) ?? undefined
     }
-    const outcome = known ?? (await attempt(task, history))
     if (!outcome) return "waiting"
     if (!known) pass.made.push({ taskId: task.taskId, ...targetOf(task), outcome })
     // A merge keeps the claim with all its evidence, so nothing that rests on it loses anything.
@@ -125,19 +142,20 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     }))
   }
 
-  async function attempt(task: Task, history: TraceEvent[]) {
+  async function attempt(task: Task, history: TraceEvent[], admission: Admission) {
     const { taskId, causes, target, trigger } = task
     // An attempt that was cut off before its write may have decided, and then nobody pays for another decision.
     const decided = history.findLast(({ name }) => name === TraceEventName.MaintenanceRecorded)
     const recorded = decided ? Maintenance.parse(decided.data) : null
     try {
+      const limits = await present(ports.limits)
       const budget = { maxTokens: limits.tokens, maxModelCalls: limits.modelCalls, timeoutMs: limits.timeoutMs }
       const invocation = await resume(ports, { taskId, causes, actor: DREAM }, budget)
       const outcome = await ports.runnerFor({ taskId, claim: null }).run(
         invocation,
         async context => {
           const { result } = await tracedCall(context.trace, MAINTAIN, targetOf(task), async () => {
-            if (!recorded) await waitForIndex(context)
+            if (!recorded) await waitForIndex(limits.projectionWaitMs, context)
             return dream.maintain({ target, trigger, recorded }, forRole(context))
           })
           return result
@@ -148,19 +166,17 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
       return outcome
     } catch (error) {
       const { code } = toFailure(toOperationError(error))
-      if (stopping.signal.aborted) return null
+      if (stopping.signal.aborted || code === OperationErrorCode.Paused) return null
       log("maintenance_failed", { taskId, code })
-      // Every other task would fail in the same way until an operator corrects the configuration and restarts.
-      if (code === OperationErrorCode.Misconfigured) {
-        halted = true
-        log("maintenance_halted", { code, action: "Correct the model configuration and restart" })
+      // Every other task would fail in the same way until the configuration changes.
+      if (code === OperationErrorCode.Misconfigured && guard.halt(admission)) {
+        log("maintenance_halted", { code, action: "Correct the model configuration. Maintenance then goes on by itself" })
       }
       return null
     }
   }
 
-  async function waitForIndex({ trace, signal }: ExecutionContext): Promise<void> {
-    const waitMs = limits.projectionWaitMs
+  async function waitForIndex(waitMs: number, { trace, signal }: ExecutionContext): Promise<void> {
     const { watermark: minWatermark } = await ports.feed.snapshot()
     await tracedCall(trace, "projection.wait", { minWatermark, waitMs }, () => ports.monitor.waitFor(minWatermark, waitMs, signal))
     signal.throwIfAborted()
@@ -172,21 +188,7 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     return "given_up"
   }
 
-  const isGivenUp = (history: TraceEvent[]): boolean => {
-    const last = failuresIn(history).at(-1)
-    if (last && !last.failure.retryable) return true
-    // Writing what was decided costs nothing.
-    if (history.some(({ name }) => name === TraceEventName.MaintenanceRecorded)) return false
-    const left = allowanceOf(history, ports.isCharged)?.left
-    return left !== undefined && (left.maxModelCalls === 0 || left.maxTokens === 0)
-  }
-
-  function isDue(history: TraceEvent[]): boolean {
-    const failures = failuresIn(history)
-    const last = failures.at(-1)
-    if (!last) return true
-    return clock.now().getTime() >= Date.parse(last.timestamp) + policy.retryDelayMs * 2 ** Math.min(failures.length - 1, 6)
-  }
+  const isDue = (history: TraceEvent[]) => clock.now().getTime() >= dueAt(history, policy.retryDelayMs)
 
   // A version is acknowledged only once each of its Beliefs has an outcome and what followed from it was looked at. If the
   // acknowledgment is lost, the next poll finds all outcomes and only repeats that.
@@ -194,7 +196,7 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     for (const { document, version, operationId, beliefs } of await sources.pendingMaintenance()) {
       let done = 0
       for (const [index, target] of beliefs.entries()) {
-        const taskId = `maintain-${operationId}-${index + 1}`
+        const taskId = maintenanceTaskId(operationId, index)
         const settled = await settle({ taskId, target, trigger: MaintenanceTrigger.Guidance, guidance: { document, version }, causes: [operationId] }, pass)
         if (settled === "done") done += 1
         else if (isStopped(pass)) return
@@ -206,11 +208,11 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
   }
 
   // True once every place of the sample is settled. After a restart, a place that has a run keeps its Belief.
-  async function checkSample(sampleId: string, pass: Pass): Promise<boolean> {
-    const beliefs = await catalog.sampleActive(policy.sample)
+  async function checkSample(sampleId: string, size: number, pass: Pass): Promise<boolean> {
+    const beliefs = await catalog.sampleActive(size)
     let isSettled = beliefs.length > 0
     for (const [index, { id, revision }] of beliefs.entries()) {
-      const taskId = `maintain-${sampleId}-${index + 1}`
+      const taskId = maintenanceTaskId(sampleId, index)
       const earlier = runsIn(await historyOf(ports.traces, taskId))[0]
       const target = earlier?.target ?? { belief_id: id, revision }
       const settled = await settle({ taskId, target, trigger: MaintenanceTrigger.Sample, guidance: null, causes: [] }, pass)
@@ -219,20 +221,35 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     return isSettled
   }
 
-  const samplePass = (made: Maintained[]): Pass => ({ runs: policy.sample + policy.dependents, made })
+  const samplePass = (size: number, made: Maintained[]): Pass => ({ runs: size + policy.dependents, made })
 
   async function poll(): Promise<void> {
     try {
-      await checkGuidance({ runs: policy.runs, made: [] })
-      const period = Math.floor(clock.now().getTime() / policy.everyMs) * policy.everyMs
-      if (sampledPeriod !== period && (await checkSample(String(period), samplePass([])))) sampledPeriod = period
+      const isAdmitted = await guard.admit()
+      const { checksGuidance, everyMs, sample } = await schedule()
+      if (checksGuidance) await checkGuidance({ runs: policy.runs, made: [] })
+      if (!isAdmitted) return
+      const period = samplePeriod(clock.now(), everyMs)
+      if (sample > 0 && sampledPeriod !== period && (await checkSample(String(period), sample, samplePass(sample, [])))) sampledPeriod = period
       failing = null
     } catch (error) {
-      const { code } = toFailure(toOperationError(error))
-      // Once per run of failures, so that a lasting outage does not flood the log.
-      if (failing !== code && !stopping.signal.aborted) log("maintenance_interrupted", { code })
-      failing = code
+      interrupted(error)
     }
+  }
+  // Once per run of failures, so that a lasting outage does not flood the log.
+  function interrupted(error: unknown): void {
+    const { code } = toFailure(toOperationError(error))
+    if (failing !== code && !stopping.signal.aborted) log("maintenance_interrupted", { code })
+    failing = code
+  }
+  async function passNow(): Promise<Maintained[]> {
+    isRequested = false
+    const made: Maintained[] = []
+    const { sample } = await schedule()
+    await guard.admit()
+    await checkGuidance({ runs: policy.runs, made })
+    if (sample > 0) await checkSample(`now-${clock.now().getTime()}`, sample, samplePass(sample, made))
+    return made
   }
   const trigger = createPeriodicTrigger(clock, policy.pollMs, () => alone(poll))
 
@@ -246,14 +263,39 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
       await trigger.stop()
       await running
     },
-    pass: () =>
-      alone(async () => {
-        const made: Maintained[] = []
-        await checkGuidance({ runs: policy.runs, made })
-        await checkSample(`now-${clock.now().getTime()}`, samplePass(made))
-        return made
-      }),
+    pass: () => alone(passNow),
+    trigger() {
+      if (isRequested) return
+      isRequested = true
+      void alone(passNow).catch(interrupted)
+    },
+    // A pass is rare, so what the last one found may be over.
+    async isHalted() {
+      await guard.admit()
+      return guard.isHalted()
+    },
   }
+}
+
+// `sampleId` is an operation that admitted guidance, a period, or a pass that somebody asked for.
+export const maintenanceTaskId = (sampleId: string, index: number): Id => `maintain-${sampleId}-${index + 1}`
+export const samplePeriod = (now: Date, everyMs: number) => Math.floor(now.getTime() / everyMs) * everyMs
+
+// Whether no pass tries this task again.
+export function isGivenUp(history: TraceEvent[], isCharged: AttemptPorts["isCharged"]): boolean {
+  const last = failuresIn(history).at(-1)
+  if (last && !last.failure.retryable) return true
+  // Writing what was decided costs nothing.
+  if (history.some(({ name }) => name === TraceEventName.MaintenanceRecorded)) return false
+  const left = allowanceOf(history, isCharged)?.left
+  return left !== undefined && (left.maxModelCalls === 0 || left.maxTokens === 0)
+}
+
+// When a pass may try it again. At once if no attempt failed by itself.
+export function dueAt(history: TraceEvent[], retryDelayMs: number): number {
+  const failures = failuresIn(history)
+  const last = failures.at(-1)
+  return last ? Date.parse(last.timestamp) + retryDelayMs * 2 ** Math.min(failures.length - 1, 6) : 0
 }
 
 const targetOf = ({ target, trigger, guidance }: MaintenanceTarget): MaintenanceTarget => ({ target, trigger, guidance })
@@ -261,8 +303,9 @@ const targetOf = ({ target, trigger, guidance }: MaintenanceTarget): Maintenance
 const runsIn = (history: TraceEvent[]): RecordedMaintenanceRun[] =>
   [...Map.groupBy(history, ({ runId }) => runId).values()].flatMap(events => maintenanceIn(events) ?? [])
 
-// The attempts that failed by themselves. A stop and a wrong deployment say nothing about the task.
-const NOT_ITS_FAULT: ReadonlySet<OperationErrorCode> = new Set([OperationErrorCode.Cancelled, OperationErrorCode.Misconfigured])
+// The attempts that failed by themselves. A stop, a pause of paid calls and a wrong configuration say nothing
+// about the task.
+export const NOT_ITS_FAULT: ReadonlySet<OperationErrorCode> = new Set([OperationErrorCode.Cancelled, OperationErrorCode.Paused, OperationErrorCode.Misconfigured])
 const failuresIn = (history: TraceEvent[]) =>
   history
     .filter(({ name }) => name === TraceEventName.RunEnded)

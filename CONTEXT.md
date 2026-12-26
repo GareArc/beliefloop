@@ -111,6 +111,12 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Workspace setup / Onboarding.** Setup is shared and happens once: guidance, repositories, the first inputs. Onboarding is the welcome of one person. Neither is a cognitive state.
 
+**Settings.** What an Admin changes at run time, in areas with one owner and a version each: sign-in, workspace, models, GitHub, runtime. The deployment keeps only what the server needs to start.
+
+**Pause.** An Admin stops all paid model calls of the deployment. Work is still accepted and waits. Not the same as background work that is switched off, or a halt because of a refused key.
+
+**Implemented / planned.** Whether the logic behind an operation of the API exists. A planned one has its final form, and a live server answers 501.
+
 **Counterfactual Evaluation.** The core POC proof. Run the same unseen event from the same initial inputs, model and Harness in Control (no feedback), World A and World B (different feedback). Demonstrate formation, retrieval, adoption and resulting decision with actual trace, retaining scope and uncertainty. (§9.5, C6, C7)
 
 ## Words to avoid

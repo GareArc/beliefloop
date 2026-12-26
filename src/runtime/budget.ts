@@ -41,9 +41,25 @@ function originalInvocation(history: TraceEvent[]): InvocationContext | undefine
   return invocations.reduce<InvocationContext | undefined>((found, next) => (found && !larger(found, next) ? found : next), undefined)
 }
 
+// A call that met a pause was never sent. Its number is unique among all runs.
+function withoutUnsent(history: TraceEvent[]): TraceEvent[] {
+  const callOf = ({ name, data }: TraceEvent) => {
+    if (name === TraceEventName.CallStarted) return TRACE_EVENT_DATA[name].parse(data).callId
+    return name === TraceEventName.CallEnded ? TRACE_EVENT_DATA[name].parse(data).callId : null
+  }
+  const unsent = new Set(
+    history.flatMap(({ name, data }) => {
+      if (name !== TraceEventName.CallEnded) return []
+      const { callId, failure } = TRACE_EVENT_DATA[name].parse(data)
+      return failure?.code === OperationErrorCode.Paused ? [callId] : []
+    }),
+  )
+  return unsent.size === 0 ? history : history.filter(event => !unsent.has(callOf(event) ?? ""))
+}
+
 // A call without an end used one call and an unknown number of tokens. The usage lines join each call within its run.
 function spentBy(history: TraceEvent[], isCharged: IsCharged) {
-  const lines = breakDownUsage(history).filter(({ model }) => isCharged(model))
+  const lines = breakDownUsage(withoutUnsent(history)).filter(({ model }) => isCharged(model))
   return {
     modelCalls: lines.reduce((total, { calls }) => total + calls, 0),
     tokens: lines.reduce((total, { tokens }) => total + tokens.totalTokens.known, 0),

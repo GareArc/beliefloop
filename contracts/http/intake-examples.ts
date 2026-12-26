@@ -3,10 +3,12 @@ import type { Source } from "../cognition/source"
 import type { Examples, NamedExamples } from "./examples"
 import {
   type AdmittedView,
+  type DocumentComparison,
   type DocumentVersionView,
   type DocumentView,
   type INTAKE_OPERATIONS,
   type IntakeProcessing,
+  type IntegrationView,
   PROCESSING_REASONS,
   type ProcessingReason,
   type PullRequestView,
@@ -87,16 +89,22 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     allowedActions: limited.allowedActions,
   }
   const counts = { ...nothing, pending: 3 }
+  const read = { ...nothing, empty: 1, failed: 1 }
   const mobile = repositoryNamed("mobile", {
     ...syncing,
     collectFrom: "2026-11-01T00:00:00.000Z",
     pullRequests: counts,
     runningPullRequests: 1,
-    backfill: { since: "2026-11-01T00:00:00.000Z", startedAt: at(27), reachedBackTo: "2026-12-03T10:00:00.000Z", finishedAt: null, pullRequests: counts },
+    backfill: { since: "2026-11-01T00:00:00.000Z", startedAt: at(27), reachedBackTo: "2026-12-03T10:00:00.000Z", finishedAt: null, state: "reading", pullRequests: counts },
   })
   const legacy = repositoryNamed("legacy", switched.archived)
   const repositories = [
-    repositoryNamed("billing", { pullRequests: { ...nothing, empty: 1, failed: 1 }, status: repositoryStatus("pull_requests_failed", at(33)) }),
+    repositoryNamed("billing", {
+      collectFrom: "2026-12-01T00:00:00.000Z",
+      pullRequests: read,
+      status: repositoryStatus("pull_requests_failed", at(33)),
+      backfill: { since: "2026-12-01T00:00:00.000Z", startedAt: at(9), reachedBackTo: "2026-11-30T10:00:00.000Z", finishedAt: at(10), state: "finished", pullRequests: read },
+    }),
     repositoryNamed("docs", switched.disabled),
     repository,
     mobile,
@@ -148,14 +156,43 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
   const versionAnswer = { version, text, admitted: { operationId: "document-upload-rules-1", sources: [{ source_id: ruleSource.id }], beliefs: [{ ref: refOf(rule), claim: rule.claim, kind: "asserted", locators: ["L3"], isActive: true }], linkedFindings } }
 
   // Two short documents for the states that the story does not have.
-  const short = (name: string, body: string, digit: string, fields: Outcome) => ({
-    version: { document: name, version: 1, format: "text" as const, contentHash: hash(digit), lines: 1, bytes: body.length, coverage: ruleSource.coverage, addedAt: at(12), ...fields, maintenance: null },
+  const short = (name: string, body: string, digit: string, fields: Outcome, version = 1) => ({
+    version: { document: name, version, format: "text" as const, contentHash: hash(digit), lines: 1, bytes: body.length, coverage: ruleSource.coverage, addedAt: at(12), ...fields, maintenance: null },
     text: body,
     admitted: none,
   })
-  const greeting = short("greeting.txt", "Welcome to the team!\n", "e", emptied)
+  const firstGreeting = short("greeting.txt", "Welcome!\n", "9", emptied)
+  const greeting = short("greeting.txt", "Welcome to the team!\n", "e", emptied, 2)
   const faq = short("faq.txt", "Uploads may take a while.\n", "f", failedWith({ code: "malformed_output", message: "The model gave no usable answer, also after a repair", retryable: true }))
-  const shortDocuments = [faq, greeting].map(({ version }) => ({ name: version.document, guidance: false, addedAt: version.addedAt, allowedActions, versions: [version] }))
+  const shortDocuments = [[faq], [greeting, firstGreeting]].map(answers => {
+    const versions = answers.map(({ version }) => version)
+    return { name: versions[0]!.document, guidance: false, addedAt: at(12), allowedActions, versions }
+  })
+
+  // Two versions that a fixture server holds, so that the documented request finds them.
+  const comparedOf = ({ version: { version, format, contentHash, lines, bytes, addedAt }, text }: typeof greeting) => ({ version, format, contentHash, lines, bytes, addedAt, endsWithLineFeed: text.endsWith("\n") })
+  const comparison: DocumentComparison = {
+    document: "greeting.txt",
+    from: comparedOf(firstGreeting),
+    to: comparedOf(greeting),
+    isIdentical: false,
+    added: 1,
+    removed: 1,
+    hunks: [
+      {
+        lines: [
+          { change: "removed", from: 1, to: null, text: "Welcome!" },
+          { change: "added", from: null, to: 1, text: "Welcome to the team!" },
+        ],
+      },
+    ],
+    isMinimal: true,
+    isComplete: true,
+  }
+
+  const publicOnly = "Without a token only public repositories are read, with a small rate limit."
+  const gitHub: IntegrationView = { id: "github", isConfigured: true, credential: { isSet: false, isReadable: true }, worksWithoutCredential: true, state: "idle", reason: "available", note: publicOnly }
+  const uploads: IntegrationView = { id: "documents", isConfigured: true, credential: null, worksWithoutCredential: true, state: "idle", reason: "available", note: null }
 
   const path = { owner: "acme", name: "gateway" }
   const examples: Pick<Examples, Names> = {
@@ -172,6 +209,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
           maxBeliefsPerVersion: 40,
           locators: "lines",
         },
+        integrations: [gitHub, uploads],
       },
     },
     listRepositories: { query: {}, response: { repositories: [repository] } },
@@ -185,7 +223,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     backfillRepository: {
       params: path,
       body: { since: "2026-12-01T00:00:00.000Z" },
-      response: { ...repository, collectFrom: "2026-12-01T00:00:00.000Z", nextSyncAt: at(29), status: repositoryStatus("sync_due"), backfill: { since: "2026-12-01T00:00:00.000Z", startedAt: at(29), reachedBackTo: null, finishedAt: null, pullRequests: repository.pullRequests } },
+      response: { ...repository, collectFrom: "2026-12-01T00:00:00.000Z", nextSyncAt: at(29), status: repositoryStatus("sync_due"), backfill: { since: "2026-12-01T00:00:00.000Z", startedAt: at(29), reachedBackTo: null, finishedAt: null, state: "waiting", pullRequests: repository.pullRequests } },
     },
     listPullRequests: { params: path, query: {}, response: page([pullRequest]) },
     getPullRequest: {
@@ -205,17 +243,40 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       response: { ...document, versions: [{ ...version, ...queued, version: 2, contentHash: hash("d"), bytes: 62, addedAt: at(40) }, version] },
     },
     getDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, response: versionAnswer },
+    compareDocumentVersions: { params: { document: "greeting.txt" }, query: { from: 1, to: 2 }, response: comparison },
     retryDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, body: {}, response: { ...version, ...queued } },
   }
 
   const isArchived = "This repository is archived. Restore it first."
   const isDisabled = "The collection of this repository is disabled"
-  const nothingToRetry = { conflict: { nothingToRetry: "There is nothing to retry", noModel: "Nothing is processed until the model configuration is corrected and the server restarts" } }
+  const nothingToRetry = { conflict: { nothingToRetry: "There is nothing to retry", noModel: "Nothing is processed until the model configuration is corrected. It then goes on by itself" } }
   const unreadable = {
     invalid_input: { tooLarge: "The document has 300000 bytes. The limit is 262144.", noText: "The document holds no text" },
     unsupported: { otherFormat: "Only these files can be read: .md, .markdown, .txt", notUtf8: "The file is not UTF-8 text" },
   }
+  const capabilities = examples.getIntakeCapabilities.response
+  const nothingAdded = { isConfigured: false, reason: "nothing_added" as const }
   const named: NamedExamples = {
+    getIntakeCapabilities: {
+      responses: {
+        nothingAdded: { summary: "A new workspace", value: { ...capabilities, integrations: [{ ...gitHub, ...nothingAdded }, { ...uploads, ...nothingAdded }] } },
+        tokenUnreadable: {
+          summary: "The token was stored under another encryption key",
+          value: {
+            ...capabilities,
+            integrations: [{ ...gitHub, credential: { isSet: false, isReadable: false }, state: "unconfigured", reason: "credential_unreadable", note: `The stored token cannot be read with the present SETTINGS_ENCRYPTION_KEY. Replace it. ${publicOnly}` }, uploads],
+          },
+        },
+        accessRefused: {
+          summary: "There is a token, and GitHub refuses a repository",
+          value: {
+            ...capabilities,
+            github: { ...capabilities.github, hasToken: true },
+            integrations: [{ ...gitHub, credential: { isSet: true, isReadable: true }, state: "degraded", reason: "access_refused", note: "GitHub refuses at least one repository. Test the token and check its permissions." }, uploads],
+          },
+        },
+      },
+    },
     listRepositories: {
       responses: {
         noSources: { summary: "Nothing is configured, or everything is archived", value: { repositories: [] } },
@@ -252,6 +313,9 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     addDocument: { failures: { ...unreadable, conflict: { nameTaken: "A document with this name and other content exists. Add a version to it instead." } } },
     addDocumentVersion: { failures: unreadable },
     getDocumentVersion: { responses: { empty: { summary: "It was read and holds no Belief", value: greeting }, failed: { summary: "It failed. A retry is offered to an Admin", value: faq } } },
+    compareDocumentVersions: {
+      responses: { identical: { summary: "Both hold the same bytes", value: { ...comparison, to: comparison.from, isIdentical: true, added: 0, removed: 0, hunks: [] } } },
+    },
     retryDocumentVersion: { failures: nothingToRetry },
   }
 
@@ -262,7 +326,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     admitted: { pullRequest: broughtIn, none },
     queued,
     documents: [...shortDocuments, document],
-    versions: [versionAnswer, greeting, faq],
+    versions: [versionAnswer, greeting, firstGreeting, faq],
   }
   return { examples, named, fixture }
 }

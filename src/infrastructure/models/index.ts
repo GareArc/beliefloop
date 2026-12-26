@@ -1,74 +1,66 @@
-import type { ActorKind, EmbeddingModel, ModelGateway, VectorSpace } from "../../../contracts"
-import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { ActorKind, EmbeddingModel, ModelGateway } from "../../../contracts"
+import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
+import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
-import {
-  Adapter,
-  type EmbeddingProfile,
-  type GenerationProfile,
-  type ModelConfig,
-  type RemoteEmbeddingProfile,
-} from "./config"
-import { createLocalEmbedding, createRemoteEmbedding, remoteSpace } from "./embedding"
+import { createLocalEmbedding, createRemoteEmbedding } from "./embedding"
 import { createGenerationGateway } from "./generation"
 
-export { type ModelConfig, parseModelConfig } from "./config"
+export { type ModelConfig, parseModelConfig } from "../../modules/models"
+export { createEndpointChecker } from "./check"
 export { runsLocally } from "./embedding"
 
 export type Models = {
-  // The profile bound to the role, or the default one.
+  // The model of the role. A gateway stays valid: with settings that can change, each call uses the committed ones.
   generation(role: ActorKind): ModelGateway
   embedding: EmbeddingModel
-  // Names of unset variables. What needs one rejects every call with `misconfigured`, and the rest still works.
+  // Names of the variables without a key at the start, for a command that ends if one is missing. A server asks
+  // `ModelSettings.readiness` instead. What needs a key rejects every call with `misconfigured`, and the rest still works.
   missingSecrets: string[]
   close(): Promise<void>
 }
 
-export function createModels(
-  { generation, embedding, roles, concurrentCalls }: ModelConfig,
-  environment: Record<string, string | undefined>,
+// Says what to call and with which key, at the moment of a call. Rejects with ModelConfigurationError if something is missing.
+export type ModelSource = Pick<ModelSettings, "generation" | "embedding">
+
+// The models of one fixed configuration, with the keys that the environment holds now.
+export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE): Models {
+  const { generation, roles, embedding, concurrentCalls } = config
+  const remote = embedding.adapter === Adapter.OpenAICompatible ? [embedding] : []
+  const variables = [generation, ...Object.values(roles), ...remote].map(({ keyEnv }) => keyEnv)
+  const keys = new Map(variables.map(name => [name, environment[name]?.trim() || null]))
+  const withKey = <P extends GenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
+    const apiKey = keys.get(profile.keyEnv)
+    if (!apiKey) throw keyMissing(profile)
+    return { profile, apiKey, concurrentCalls }
+  }
+  const source: ModelSource = {
+    generation: async role => withKey(roles[role] ?? generation),
+    embedding: async profile => withKey(profile),
+  }
+  const missingSecrets = [...keys].flatMap(([name, key]) => (key ? [] : [name]))
+  return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate)
+}
+
+// The models that `source` names at each call. The embedding profile is fixed.
+export function createModelsFrom(
+  source: ModelSource,
+  { embedding, concurrentCalls, missingSecrets }: { embedding: EmbeddingProfile; concurrentCalls: number; missingSecrets: string[] },
+  gate: PaidCallGate,
 ): Models {
   const slots = new CallSlots(concurrentCalls)
-  const missing = new Set<string>()
-  const secret = (name: string) => {
-    const value = environment[name]?.trim()
-    if (!value) missing.add(name)
-    return value
+  const sized = <T extends { concurrentCalls: number }>(bound: T): T => {
+    slots.resize(bound.concurrentCalls)
+    return bound
   }
+  const { model, close } = createEmbedding()
+  return { generation: role => createGenerationGateway(async () => sized(await source.generation(role)), slots, gate), embedding: model, missingSecrets, close }
 
-  const gateways = new Map<string, ModelGateway>()
-  const bind = (profile: GenerationProfile): ModelGateway => {
-    const key = secret(profile.keyEnv)
-    const gateway =
-      gateways.get(profile.name) ??
-      (key ? createGenerationGateway(profile, key, slots) : { generate: rejectWithout(profile) })
-    gateways.set(profile.name, gateway)
-    return gateway
-  }
-  const standard = bind(generation)
-  const overrides = new Map(Object.entries(roles).map(([role, profile]) => [role, bind(profile)]))
-  const { model, close } = createEmbedding(embedding, secret, slots)
-
-  return { generation: role => overrides.get(role) ?? standard, embedding: model, missingSecrets: [...missing], close }
-}
-
-function createEmbedding(
-  profile: EmbeddingProfile,
-  secret: (name: string) => string | undefined,
-  slots: CallSlots,
-): { model: EmbeddingModel; close(): Promise<void> } {
-  if (profile.adapter === Adapter.Transformers) {
-    const model = createLocalEmbedding(profile)
-    return { model, close: () => model.close() }
-  }
-  const key = secret(profile.keyEnv)
-  const space: VectorSpace = remoteSpace(profile)
-  const model = key ? createRemoteEmbedding(profile, key, slots) : { space, embed: rejectWithout(profile) }
-  return { model, close: async () => {} }
-}
-
-// The message names the variable, never a value.
-function rejectWithout({ name, provider, model, keyEnv }: GenerationProfile | RemoteEmbeddingProfile): () => Promise<never> {
-  return async () => {
-    throw new ModelConfigurationError(`${keyEnv} is not set`, { profile: name, provider, model })
+  function createEmbedding(): { model: EmbeddingModel; close(): Promise<void> } {
+    if (embedding.adapter === Adapter.Transformers) {
+      const model = createLocalEmbedding(embedding)
+      return { model, close: () => model.close() }
+    }
+    const keyNow = async () => sized(await source.embedding(embedding)).apiKey
+    return { model: createRemoteEmbedding(embedding, keyNow, slots, gate), close: async () => {} }
   }
 }

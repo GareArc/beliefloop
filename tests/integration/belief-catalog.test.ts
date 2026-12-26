@@ -75,6 +75,11 @@ test("searches every word in the claim, subject, aspect and scope, without case 
 
 test("follows direct citations of any wording, and never through an inference", async () => {
   expect(ids((await catalog.list({ ...all, sourceId: "S-2" })).beliefs)).toEqual(["OLD@2", "CODE@1"])
+  // Any of several captures, each Belief once, with counts of the same ones.
+  expect(ids((await catalog.list({ ...all, sourceIds: ["S-2", "S-unknown"] })).beliefs)).toEqual(["OLD@2", "CODE@1"])
+  const both = await catalog.list({ ...all, limit: 2, offset: 1, sourceIds: ["S-2", "S-1"] })
+  expect({ ...both, beliefs: ids(both.beliefs) }).toMatchObject({ beliefs: ["RULE@2", "NEW@1"], total: 4, counts: { active: { observed: 2, asserted: 1, inferred: 0 }, retired: { asserted: 1 } } })
+  expect(await catalog.list({ ...all, sourceIds: [] })).toMatchObject({ beliefs: [], total: 0 })
   expect((await catalog.citationsOf("S-2")).map(({ ref, belief }) => [ref, ...ids([belief])])).toEqual([
     [{ source_id: "S-2" }, "OLD@2"],
     [{ source_id: "S-2" }, "CODE@1"],

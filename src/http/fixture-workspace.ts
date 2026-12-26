@@ -4,24 +4,42 @@ import {
   ApiError,
   ApiErrorCode,
   type ApiOperations,
+  capabilitiesOf,
   displayId,
+  EntityKind,
+  entityKey,
+  type EntityRef,
   type FindingSummary,
+  GraphEdgeType,
+  type GraphLink,
+  type GraphNode,
   type Handlers,
+  linksOf as evidenceLinksOf,
   MemberRole,
+  type NextStep,
   type OperationResult,
   PERMISSIONS,
   type Principal,
+  type SettingsArea,
+  type SettingsSummary,
   ProcessingState,
+  toGraph,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
+import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
+import { createFixtureModels } from "./fixture-models"
+import { createFixtureNotifications } from "./fixture-notifications"
+import { createFixtureOrganization } from "./fixture-organization"
+import { createFixtureRuntime } from "./fixture-runtime"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
 // and can fail, pins, and the setup and the welcome before and after. Every link in an answer leads to a record. Everything
-// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`.
-// The real server is the reference.
+// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`,
+// members, groups and the Workspace in `fixture-organization.ts`, the inboxes in `fixture-notifications.ts`, the background
+// work in `fixture-runtime.ts`, and the assistant in `fixture-assistant.ts`. The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
 // assertion, and everything else is admitted.
@@ -31,7 +49,7 @@ type TicketDetail = Result<"getTicket">
 type JudgmentDetail = Result<"getJudgment">
 type FixtureResolution = { by: string; conclusion: string; at: string; attempts: number; pendingUntil: number }
 type FixtureTicket = { detail: TicketDetail; readers: Set<string>; resolution: FixtureResolution | null }
-export type FixtureOptions = { now?: () => number; processingMs?: number }
+export type FixtureOptions = { now?: () => number; processingMs?: number; answerStepMs?: number }
 
 const POLL_SECONDS = 3
 const minute = (value: number) => new Date(Date.UTC(2026, 11, 20, 9, value)).toISOString()
@@ -62,7 +80,7 @@ const DIFF = `diff --git a/gateway/limits.conf b/gateway/limits.conf
  }
 `
 
-export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: FixtureOptions = {}): Handlers<ApiOperations> {
+export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, answerStepMs = 250 }: FixtureOptions = {}): Handlers<ApiOperations> {
   const example = {
     ticket: EXAMPLES.getTicket.response,
     trace: EXAMPLES.getTicketTrace.response,
@@ -77,6 +95,10 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     [ruleSource.id, { source: ruleSource, text: EXAMPLES.getDocumentVersion.response.text }],
     [pullSource.id, { source: pullSource, text: DIFF }],
   ])
+  const recordOf = (sourceId: string): Result<"getSource">["intake"] => {
+    if (sourceId === ruleSource.id) return { document: "upload-rules.md", version: 1 }
+    return sourceId === pullSource.id ? { repository: "acme/gateway", number: 412 } : null
+  }
   const capture = (id: string, location: string, text: string, at: string) =>
     sources.set(id, { source: { id, media_type: "text/plain", content_hash: ruleSource.content_hash, captured_at: at, origin: { location }, coverage: "The whole text." }, text })
 
@@ -296,6 +318,56 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     }
   }
 
+  // The trace as one graph, with everything that the fixture knows about the answer.
+  function graphOf(ticketId: string, viewerId: string): Result<"getTicketGraph"> {
+    const { roots, reuse, proposal, review } = traceOf(ticketId)
+    const { target, premises, reason } = ticketOf(ticketId).detail
+    const ticket: EntityRef = { kind: EntityKind.Ticket, ticketId }
+    const beliefOf = (belief: BeliefRef): EntityRef => ({ kind: EntityKind.Belief, belief })
+    const judgmentOf = (operationId: string): EntityRef => ({ kind: EntityKind.Judgment, operationId })
+    const answers = exact(answerOf(ticketId)) ? [answerOf(ticketId)] : []
+    const records: Belief[] = []
+    for (const waiting = [...roots, ...answers]; waiting.length > 0; ) {
+      const record = exact(waiting.pop()!)?.belief
+      if (!record || records.includes(record)) continue
+      records.push(record)
+      waiting.push(...record.basis.premise_refs)
+    }
+    const judged = judgments().filter(({ summary }) => [proposal.operationId, ...reuse.map(({ operationId }) => operationId)].includes(summary.operationId))
+    const nodes: GraphNode[] = [
+      { id: entityKey(ticket), kind: "ticket", finding: findingOf(ticketOf(ticketId), viewerId) },
+      ...records.map(record => ({ id: entityKey(beliefOf(refOf(record))), kind: "belief" as const, ref: refOf(record), belief: summaryOf(record) })),
+      ...records.flatMap(({ basis }) => basis.source_refs).map(ref => ({ id: `source:${ref.source_id}`, kind: "source" as const, displayId: displayId("S", ref.source_id), source: sources.get(ref.source_id)!.source })),
+      ...judged.map(({ summary }) => ({ id: entityKey(judgmentOf(summary.operationId)), kind: "judgment" as const, judgment: summary })),
+    ]
+    const links: GraphLink[] = [
+      { type: GraphEdgeType.AskedBy, from: ticket, to: judgmentOf(proposal.operationId) },
+      { type: GraphEdgeType.AsksAbout, from: ticket, to: beliefOf(target), reason },
+      ...premises.map(ref => ({ type: GraphEdgeType.Adopts, from: ticket, to: beliefOf(ref), reason })),
+      ...records.flatMap(evidenceLinksOf),
+      ...answers.map(ref => ({ type: GraphEdgeType.AnsweredIn, from: beliefOf(ref), to: ticket })),
+      ...reuse.map(({ operationId, belief }) => ({ type: GraphEdgeType.Adopts, from: judgmentOf(operationId), to: beliefOf(belief) })),
+    ]
+    return { root: entityKey(ticket), graph: toGraph(nodes, links), review }
+  }
+
+  // The fixture has no longer chain than one replacement.
+  function replacementsOf(ref: BeliefRef): Result<"getBeliefReplacements"> {
+    const { belief } = found(exact(ref))
+    const head = currentOf(belief.id)!
+    const current = head.replaced_by ? currentOf(head.replaced_by.belief_id)! : head
+    const steps = beliefs
+      .filter(({ belief: { id, state, replaced_by } }) => state === "retired" && (id === belief.id || replaced_by?.belief_id === belief.id))
+      .map(({ belief: retired, operationId, actor, ticketId }) => ({
+        retired: summaryOf(retired),
+        replacedBy: retired.replaced_by ? citedBelief(retired.replaced_by) : null,
+        reason: retired.retirement_reason!,
+        retiredAt: retired.recorded_at,
+        origin: { operationId, actor: { kind: actor, id: actor }, at: retired.recorded_at, ticketId },
+      }))
+    return { ref, current: current.state === "active" ? summaryOf(current) : null, steps, missing: [] }
+  }
+
   const pinnedBy = new Set(["alex"])
   function topicView(viewerId: string): Result<"getTopic"> {
     const findings = findingsOf(viewerId, ({ finding }) => finding.topics.some(({ id }) => id === example.topic.id))
@@ -357,6 +429,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
 
   const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
   const present = () => new Date(now()).toISOString()
+  const { memberOf, workspaceOf, ...organization } = createFixtureOrganization(present)
 
   // The setup starts with its first document being read, so that an Admin can complete it. Its steps stay as they are.
   let completion: { completedAt: string; completedBy: string } | null = null
@@ -365,14 +438,25 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     return { ...EXAMPLES.getSetup.response, ...completion, canComplete: completionBlock === null, completionBlock }
   }
   const acknowledged = new Map<string, string>()
-  const memberOf = (id: string) => found(EXAMPLES.listMembers.response.members.find(member => member.id === id))
   const onboardingOf = (viewerId: string): Result<"getOnboarding"> => {
     const acknowledgedAt = acknowledged.get(viewerId) ?? null
     const missingProfileFields: "title"[] = memberOf(viewerId).title ? [] : ["title"]
     return { acknowledgedAt, isFirstVisit: acknowledgedAt === null, isProfileComplete: missingProfileFields.length === 0, missingProfileFields }
   }
 
+  // Those of the example that still apply, and that this member can do.
+  function nextStepsOf({ memberId, role }: Principal): NextStep[] {
+    const unread = findingsOf(memberId).filter(({ delivery, isRead }) => delivery === "notify" && !isRead).length
+    return EXAMPLES.listNextSteps.response.steps.flatMap(step => {
+      if (step.scope === "shared") return role === MemberRole.Admin && completion === null ? [step] : []
+      if (step.code === "acknowledge_welcome") return acknowledged.has(memberId) ? [] : [step]
+      if (step.code === "read_priority_findings") return unread > 0 ? [{ ...step, count: unread }] : []
+      return [step]
+    })
+  }
+
   const handlers: Partial<Handlers<ApiOperations>> = {
+    listNextSteps: async ({ principal }) => ({ steps: nextStepsOf(principal) }),
     getSetup: async ({ principal }) => setupOf(principal),
     completeSetup: async ({ principal }) => {
       completion ??= { completedAt: present(), completedBy: principal.memberId }
@@ -385,6 +469,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     },
     getSession: async ({ viewerId, principal }) => ({
       ...EXAMPLES.getSession.response,
+      workspace: workspaceOf(),
       setupCompletedAt: completion?.completedAt ?? null,
       onboardedAt: acknowledged.get(viewerId) ?? null,
       permissions: [...PERMISSIONS[principal.role]],
@@ -394,6 +479,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     }),
     listFindings: async ({ query, viewerId }) => {
       const items = filterFindings(findingsOf(viewerId), query)
+      if (query.sort === "last_resolved") items.sort((a, b) => (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? ""))
       return page(query.sort === "oldest" ? items.reverse() : items, query)
     },
     countFindings: async ({ query, viewerId }) => {
@@ -436,9 +522,15 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return ticketView(ticketId, viewerId)
     },
 
-    listBeliefs: async ({ query: { state, kind, text, sourceId, ...query } }) => {
+    listBeliefs: async ({ query: { state, kind, text, sourceId, repository, number, document, version, ...query } }) => {
+      if ((number && !repository) || (version && !document) || (repository && document)) throw new ApiError(ApiErrorCode.InvalidInput, "Name one repository or one document")
+      const isOf = (id: string) => {
+        const record = recordOf(id)
+        if (repository) return record !== null && "repository" in record && record.repository === repository.toLowerCase() && (!number || record.number === number)
+        return !document || (record !== null && "document" in record && record.document === document && (!version || record.version === version))
+      }
       const matching = heads()
-        .filter(({ basis }) => sourceId === undefined || basis.source_refs.some(ref => ref.source_id === sourceId))
+        .filter(({ basis }) => (!sourceId && !repository && !document) || basis.source_refs.some(ref => (!sourceId || ref.source_id === sourceId) && isOf(ref.source_id)))
         .map(summaryOf)
         .filter(summary => mentions(summary, text))
       const count = (counted: string) => {
@@ -474,6 +566,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
         source,
         displayId: displayId("S", source.id),
         lineCount: linesOf(text).length,
+        intake: recordOf(source.id),
         citedBy: citations.map(({ ref, belief }) => ({ ref, belief: summaryOf(belief) })),
         findings: findingsOf(viewerId, detail => citations.some(({ belief }) => isAbout(belief)(detail))),
       }
@@ -500,6 +593,8 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     },
     getJudgment: async ({ params }) => found(judgments().find(({ summary }) => summary.operationId === params.operationId)),
     getTicketTrace: async ({ params }) => traceOf(params.ticketId),
+    getTicketGraph: async ({ params, viewerId }) => graphOf(params.ticketId, viewerId),
+    getBeliefReplacements: async ({ params }) => replacementsOf(params.beliefKey),
     listActivity: async ({ query, viewerId }) => {
       const events = activity(viewerId)
       const count = (type: ActivityType) => events.filter(event => event.type === type).length
@@ -540,18 +635,56 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return handler(input)
     },
   ])
-  return { ...fixtureHandlers, ...createFixtureIntake(), ...Object.fromEntries(settling) }
+  return withSettingsOverview({
+    ...fixtureHandlers,
+    // Which operations are planned is told as a live server would, although a fixture answers them too.
+    getCapabilities: async ({ principal }) => capabilitiesOf(EXAMPLES.getStatus.response, principal),
+    ...createFixtureIntake({ now }),
+    ...createFixtureModels(now),
+    ...createFixtureRuntime(now),
+    ...organization.handlers,
+    ...createFixtureNotifications(now),
+    ...createFixtureAssistant({ now, stepMs: answerStepMs }),
+    ...Object.fromEntries(settling),
+  })
 }
 
-type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }
+// The overview of the settings, as the operation of each area answers now. Wrap the handlers again if others replace some.
+export function withSettingsOverview(handlers: Handlers<ApiOperations>): Handlers<ApiOperations> {
+  const summary = (area: SettingsArea, { version, origin, updatedAt, updatedBy }: Omit<SettingsSummary, "area" | "secrets">, secrets: SettingsSummary["secrets"] = {}): SettingsSummary => ({ area, version, origin, updatedAt, updatedBy, secrets })
+  return {
+    ...handlers,
+    async listSettings({ principal, viewerId }) {
+      const input = { params: {}, query: {}, body: undefined, principal, viewerId }
+      const github = await handlers.getGitHubSettings(input)
+      const models = await handlers.getModelSettings(input)
+      const signIn = await handlers.getSignInSettings(input)
+      return {
+        areas: [
+          summary("github", github, { token: github.token }),
+          summary("models", models, Object.fromEntries(models.providers.map(({ name, credential }) => [name, credential]))),
+          summary("runtime", await handlers.getRuntimeSettings(input)),
+          summary("sign_in", signIn, { clientSecret: signIn.clientSecret }),
+          summary("workspace", await handlers.getWorkspace(input)),
+        ],
+      }
+    },
+  }
+}
 
-const filterFindings = (items: FindingSummary[], { text, delivery, classification, status, unread, topic, untagged }: FindingFilters) =>
+type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { proposer?: string; processing?: ProcessingState; text?: string; unread?: boolean; topic?: string; untagged?: boolean; from?: string; to?: string }
+
+const filterFindings = (items: FindingSummary[], { text, delivery, classification, status, proposer, processing, unread, topic, untagged, from, to }: FindingFilters) =>
   items.filter(
     finding =>
       mentions(finding.question, text) &&
       (!delivery || finding.delivery === delivery) &&
       (!classification || finding.classification === classification) &&
       (!status || finding.status === status) &&
+      (!proposer || finding.proposer.kind === proposer) &&
+      (!processing || finding.processing === processing) &&
+      (!from || finding.publishedAt >= from) &&
+      (!to || finding.publishedAt < to) &&
       (unread === undefined || finding.isRead !== unread) &&
       (!topic || finding.topics.some(({ id }) => id === topic)) &&
       (untagged === undefined || (finding.topics.length === 0) === untagged),

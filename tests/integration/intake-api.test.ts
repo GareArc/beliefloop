@@ -54,7 +54,7 @@ function startServer(github = new FakeGitHub([]), routes: Record<string, Scripte
   const sources = createSources({ store: createIntakeStore(migrated.database), github, ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const now = () => clock.now()
   const logged: unknown[] = []
-  const service = createIntakeService({ sources, tickets: interaction, hasToken: false, hasModelKey, now })
+  const service = createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), hasModelKey, now })
   const api = createApi(INTAKE_OPERATIONS, service, {
     log: (...entry) => void logged.push(entry),
     ...simulatedApi(),
@@ -105,6 +105,17 @@ test("the capabilities are what the module supports, with its present policy", a
   expect(github).toEqual({ ...collection, syncEverySeconds: syncEveryMs / 1_000, hasToken: false })
   expect(github).toMatchObject({ branch: "main", mergedPullRequests: true, openPullRequests: false, webhooks: false, relevanceFilter: false })
   expect(documents).toEqual(SUPPORTED_DOCUMENTS as never)
+})
+
+test("the capabilities say what is set up, also for a member, and an archived repository does not count", async () => {
+  const { call } = startServer()
+  const integrations = async () => (await call("getIntakeCapabilities", {}, "robin")).integrations.map(({ id, isConfigured, reason }) => [id, isConfigured, reason])
+  expect(await integrations()).toEqual([["github", false, "nothing_added"], ["documents", false, "nothing_added"]])
+  await call("addRepository", { body: { repository: "example/harbor" } })
+  await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
+  expect(await integrations()).toEqual([["github", true, "available"], ["documents", true, "available"]])
+  await call("archiveRepository", { params: harbor })
+  expect(await integrations()).toEqual([["github", false, "nothing_added"], ["documents", true, "available"]])
 })
 
 test("what is not configured is not found by any operation", async () => {
@@ -290,13 +301,13 @@ test("a pull request that waits or failed can be tried again, and nothing else c
   expect((await call("getRepository", { params: harbor })).pullRequests).toEqual({ pending: 0, admitted: 2, empty: 0, failed: 0 })
 })
 
-test("a wrong model configuration is visible, and a retry says that it needs a restart", async () => {
+test("a wrong model configuration is visible, and a retry says that it waits for the correction", async () => {
   const { sources, call, refused } = startServer(undefined, { "Upload rules": [{ error: OperationErrorCode.Misconfigured }] })
   await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
   await sources.drain()
   const params = { document: rule.name, version: 1 }
   expect((await call("getDocumentVersion", { params })).version.processing).toMatchObject({ state: "pending", attempts: 0, failure: { code: "misconfigured" }, canRetry: false })
-  expect(await refused("retryDocumentVersion", { params })).toMatchObject({ status: 409, message: expect.stringContaining("restarts") })
+  expect(await refused("retryDocumentVersion", { params })).toMatchObject({ status: 409, message: expect.stringContaining("until the model configuration is corrected") })
   // The next process goes on with it.
   const next = startServer(undefined, { "Upload rules": [stated("L2", "limited to 20 MB.")] })
   await next.sources.drain()

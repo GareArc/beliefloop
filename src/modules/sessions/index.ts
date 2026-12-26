@@ -6,6 +6,8 @@ import type { Clock } from "../../shared/clock"
 export type ActiveSession = { memberId: Id; expiresAt: Timestamp }
 
 export type Sessions = {
+  // A session that is not stored yet, for an owner who stores it together with other records. The token is for the cookie.
+  issue(memberId: Id): { token: string; session: StoredSession }
   // Returns the token for the cookie. It is shown once and never stored. Null if there is no active account.
   start(memberId: Id): Promise<{ token: string; expiresAt: Timestamp } | null>
   // Null if the token is unknown, ended or expired. It says nothing about the account, which the caller reads.
@@ -39,15 +41,20 @@ export interface SessionTokens {
 export const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60_000
 
 export function createSessions({ store, tokens, clock }: { store: SessionStore; tokens: SessionTokens; clock: Clock }): Sessions {
+  function issue(memberId: Id) {
+    const [now, token] = [clock.now(), tokens.create()]
+    const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS).toISOString()
+    return { token, session: { id: tokens.idOf(token), memberId, createdAt: now.toISOString(), expiresAt } }
+  }
+
   return {
+    issue,
+
     async start(memberId) {
-      const now = clock.now()
       // In passing, because an expired row is harmless: `find` refuses it.
-      await store.removeExpired(now.toISOString())
-      const token = tokens.create()
-      const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS).toISOString()
-      const isStored = await store.add({ id: tokens.idOf(token), memberId, createdAt: now.toISOString(), expiresAt })
-      return isStored ? { token, expiresAt } : null
+      await store.removeExpired(clock.now().toISOString())
+      const { token, session } = issue(memberId)
+      return (await store.add(session)) ? { token, expiresAt: session.expiresAt } : null
     },
 
     async find(token) {

@@ -1,53 +1,20 @@
 import { z } from "zod"
-import { OperationError } from "../../contracts"
-import { AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, SESSION_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
-import { domainOf, type Members } from "../modules/members"
+import { OperationError, OperationErrorCode } from "../../contracts"
+import { Access, ApiError, ApiErrorCode, AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, isAllowed, SESSION_COOKIE, SETUP_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
+import { type Members, register, registerAdmin } from "../modules/members"
 import type { Sessions } from "../modules/sessions"
+import { type Activate, type Candidate, ChangePurpose, type GoogleClient, type OpenChange, type ProvenClaims, readSignIn, refusalOf, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
 import { type IdentityService, unauthenticated } from "./identity"
+import { AttemptSecrets, type IdentityProvider, IdentityProviderError, ProviderProblem } from "./identity-provider"
+import { createSetup, SETUP_PATH } from "./sign-in-setup"
 
-// What ties the answer of the provider to the browser that asked. Only this browser and this server ever hold it.
-const AttemptSecrets = z.strictObject({ state: z.string().min(1), nonce: z.string().min(1), codeVerifier: z.string().min(1) })
-export type AttemptSecrets = z.infer<typeof AttemptSecrets>
-const Attempt = AttemptSecrets.extend({ returnTo: z.string(), startedAt: z.number() })
-
-// What a signed ID token says, after its signature, issuer, audience, time and nonce were checked. Who may enter is
-// decided here and not by the provider.
-export type ProvenClaims = {
-  issuer: string
-  subject: string
-  email: string
-  emailVerified: boolean
-  // The Google Workspace that the account belongs to. Null for a private account.
-  hostedDomain: string | null
-  name: string | null
-  avatarUrl: string | null
-}
-
-export const ProviderProblem = {
-  // It did not answer, or not in time.
-  Unavailable: "provider_unavailable",
-  // It does not accept the client ID or the client secret.
-  ClientRefused: "client_refused",
-  // Its answer, or the code that the browser brought, did not pass a check.
-  AnswerRefused: "answer_refused",
-} as const
-export type ProviderProblem = (typeof ProviderProblem)[keyof typeof ProviderProblem]
-
-export class IdentityProviderError extends Error {
-  override name = "IdentityProviderError"
-
-  constructor(readonly problem: ProviderProblem) {
-    super("The identity provider did not prove who this is")
-  }
-}
-
-// Both reject with an `IdentityProviderError`, which holds nothing that the provider said.
-export interface IdentityProvider {
-  begin(): Promise<{ location: string; secrets: AttemptSecrets }>
-  complete(answer: { code: string; state: string; iss?: string }, secrets: AttemptSecrets): Promise<ProvenClaims>
-}
+// What a sign-in began with: a version of the settings, or a change that is not in use yet. Its answer counts only if that
+// is still the same, so no sign-in begins with one client and ends with another.
+const Basis = z.union([z.strictObject({ version: z.number() }), z.strictObject({ changeId: z.string(), revision: z.string() })])
+type Basis = z.infer<typeof Basis>
+const Attempt = AttemptSecrets.extend({ basis: Basis, returnTo: z.string(), startedAt: z.number() })
 
 export interface Seal {
   close(text: string): string
@@ -57,13 +24,15 @@ export interface Seal {
 
 export type SignInPorts = {
   provider: IdentityProvider
-  members: Pick<Members, "signIn" | "find" | "isEligible">
+  members: Pick<Members, "signIn" | "find" | "isEligible" | "adminProblem">
   sessions: Sessions
+  settings: SignInSettings
+  // Null if the server has no key for secrets. Then nothing can be set up or changed.
+  changes: SignInChanges | null
+  activate: Activate
   seal: Seal
   clock: Clock
   log: Log
-  // In lower case.
-  allowedDomain: string
   publicOrigin: string
 }
 
@@ -72,14 +41,20 @@ export const ATTEMPT_LIFETIME_MS = 10 * 60_000
 const ATTEMPT_PATH = "/api/auth/google"
 export const CALLBACK_PATH = AUTH_EXCHANGES.completeSignIn.path
 
-function refusalOf({ hostedDomain, email, emailVerified }: ProvenClaims, allowedDomain: string): SignInError | null {
-  if (hostedDomain?.toLowerCase() !== allowedDomain || domainOf(email) !== allowedDomain) return SignInError.DomainNotAllowed
-  return emailVerified ? null : SignInError.EmailNotVerified
+const UNREADABLE = "The stored client secret of Google cannot be read with this SETTINGS_ENCRYPTION_KEY. Set the key that stored it and start again, or run `setup-code --recover` at the command line of the server"
+const NO_ADMIN = "No active account of the allowed domain is an Admin. Run `setup-code --recover` at the command line of the server"
+
+const identityIn = ({ issuer, subject, email: written, name, avatarUrl }: ProvenClaims) => {
+  const email = written.toLowerCase()
+  return { issuer, subject, email, name: name ?? email, avatarUrl }
 }
 
 // Google accounts of one Workspace domain, with server-side sessions. A person who never finishes a sign-in leaves
 // nothing on the server: the attempt lives in a sealed cookie of a few minutes.
-export function createSignIn({ provider, members, sessions, seal, clock, log, allowedDomain, publicOrigin }: SignInPorts): IdentityService {
+//
+// Every step reads the settings as they are committed at that moment, so a change needs no restart.
+export function createSignIn(ports: SignInPorts): IdentityService {
+  const { provider, members, sessions, settings, changes, activate, seal, clock, log, publicOrigin } = ports
   const attemptCookie = (value: string, maxAgeSeconds: number): CookieChange => ({ name: ATTEMPT_COOKIE, value, maxAgeSeconds, path: ATTEMPT_PATH })
   const sessionCookie = (value: string, maxAgeSeconds: number): CookieChange => ({ name: SESSION_COOKIE, value, maxAgeSeconds })
 
@@ -110,56 +85,147 @@ export function createSignIn({ provider, members, sessions, seal, clock, log, al
     return attempt && clock.now().getTime() - attempt.startedAt < ATTEMPT_LIFETIME_MS ? attempt : null
   }
 
+  async function start(client: GoogleClient, basis: Basis, returnTo: string): Promise<ExchangeResult> {
+    try {
+      const { location, secrets } = await provider.begin(client)
+      const attempt: z.infer<typeof Attempt> = { ...secrets, basis, returnTo, startedAt: clock.now().getTime() }
+      return { location, cookies: [attemptCookie(seal.close(JSON.stringify(attempt)), ATTEMPT_LIFETIME_MS / 1000)] }
+    } catch (error) {
+      return failed(returnTo, error)
+    }
+  }
+  const startWith = ({ id }: OpenChange, candidate: Candidate, returnTo: string) => start(candidate, { changeId: id, revision: candidate.revision }, returnTo)
+
+  // The browser has a new session. The one that it had before ends.
+  async function entered({ token, expiresAt }: { token: string; expiresAt: string }, returnTo: string, earlier: string | undefined, more: CookieChange[] = []): Promise<ExchangeResult> {
+    if (earlier) await sessions.end(earlier)
+    const seconds = Math.floor((Date.parse(expiresAt) - clock.now().getTime()) / 1000)
+    return { location: addressOf(returnTo), cookies: [sessionCookie(token, seconds), attemptCookie("", 0), ...more] }
+  }
+
+  type Prove = (client: GoogleClient) => Promise<ProvenClaims>
+
+  async function enter(version: number, returnTo: string, prove: Prove, earlier: string | undefined): Promise<ExchangeResult> {
+    const current = await readSignIn(settings)
+    if (current.status !== "usable" || current.version !== version) return refused(returnTo, SignInError.Expired)
+    const claims = await prove(current.client)
+    const refusal = refusalOf(claims, current.client.allowedDomain)
+    if (refusal) return refused(returnTo, refusal)
+    const account = await members.signIn(identityIn(claims))
+    // The second check is the one that holds if an Admin disables the account at this moment.
+    const session = account.isActive ? await sessions.start(account.id) : null
+    if (!session) return refused(returnTo, SignInError.AccountDisabled)
+    log("sign_in_completed", { memberId: account.id })
+    return entered(session, returnTo, earlier)
+  }
+
+  // Puts the candidate in use, with its Admin and their session, or changes nothing at all.
+  async function enterWith(changeId: string, revision: string, returnTo: string, prove: Prove, earlier: string | undefined): Promise<ExchangeResult> {
+    const change = (await changes?.find(changeId)) ?? null
+    const candidate = change?.candidate
+    if (!change || candidate?.revision !== revision) return refused(returnTo, SignInError.Expired)
+    const claims = await prove(candidate)
+    const identity = identityIn(claims)
+    const refusal = refusalOf(claims, candidate.allowedDomain) ?? (candidate.adminEmail !== null && candidate.adminEmail !== identity.email ? SignInError.WrongAccount : null)
+    if (refusal) return refused(returnTo, refusal)
+
+    const { purpose, createdBy, sealed } = change
+    const { version, secrets } = await settings.current()
+    const { clientId, clientSecret, allowedDomain, baseVersion } = candidate
+    const { write } = await settings.prepare({
+      actor: createdBy === null ? { kind: "operator" } : { kind: "member", memberId: createdBy },
+      // A first setup finds nothing. A recovery replaces whatever stands there.
+      expectedVersion: purpose === ChangePurpose.Bootstrap ? 0 : (baseVersion ?? version),
+      values: { clientId, allowedDomain, bootstrapAdminEmail: null },
+      secrets: secrets.clientSecret === clientSecret ? {} : { clientSecret: { action: "replace", value: clientSecret } },
+      action: "activated",
+    })
+    const now = clock.now().toISOString()
+    const result = await activate(async ({ accounts, ...steps }): Promise<SignInError | { memberId: string; token: string; expiresAt: string; ended: number }> => {
+      if (!(await steps.isOpen({ id: changeId, candidate: sealed }, now))) return SignInError.Expired
+      if (createdBy !== null) {
+        const known = await accounts.findByIdentity(identity)
+        // Also an Admin who lost the role meanwhile.
+        if (known?.id !== createdBy || known.role !== "admin") return SignInError.WrongAccount
+        if (!known.isActive) return SignInError.AccountDisabled
+      }
+      if (!(await steps.writeSettings(write))) return SignInError.SettingsChanged
+      const { id: memberId } = await (createdBy === null ? registerAdmin : register)(accounts, identity, now)
+      await steps.finish(changeId, now)
+      const ended = await steps.endSessionsOutside(allowedDomain)
+      const { token, session } = sessions.issue(memberId)
+      await steps.addSession(session)
+      return { memberId, token, expiresAt: session.expiresAt, ended }
+    })
+    if (typeof result === "string") return refused(returnTo, result)
+    const { memberId, ended } = result
+    log("sign_in_activated", { purpose, version: write.next.version, keys: write.record.keys, memberId })
+    if (ended > 0) log("sessions_ended", { count: ended, reason: "The allowed domain does not cover these accounts" })
+    return entered(result, returnTo, earlier, createdBy === null ? [{ name: SETUP_COOKIE, value: "", maxAgeSeconds: 0, path: SETUP_PATH }] : [])
+  }
+
+  const authenticate: IdentityService["authenticate"] = async ({ cookies }) => {
+    // Reads the session and the account each time, so that a disabled account or another role acts at once.
+    const token = cookies[SESSION_COOKIE]
+    const session = token ? await sessions.find(token) : null
+    const account = session && (await members.find(session.memberId))
+    if (!account || !(await members.isEligible(account))) {
+      // A sign-in that was under way when the domain changed can have started it.
+      if (session) await sessions.end(token!)
+      throw unauthenticated()
+    }
+    return { memberId: account.id, role: account.role, expiresAt: session!.expiresAt }
+  }
+
+  async function state() {
+    const { status } = await readSignIn(settings)
+    if (status === "absent") return { isSetupRequired: true, problems: [] }
+    return { isSetupRequired: false, problems: [...(status === "unusable" ? [UNREADABLE] : []), ...((await members.adminProblem()) ? [NO_ADMIN] : [])] }
+  }
+  const setup = createSetup({ provider, settings, changes, clock, log, state, start: startWith, callbackUrl: publicOrigin + CALLBACK_PATH, address: `${publicOrigin}/setup` })
+
   return {
     authentication: Authentication.Google,
     publicOrigin,
-    problems: [],
-
-    // Reads the session and the account each time, so that a disabled account or another role acts at once.
-    async authenticate({ cookies }) {
-      const token = cookies[SESSION_COOKIE]
-      const session = token ? await sessions.find(token) : null
-      const account = session && (await members.find(session.memberId))
-      if (!account || !members.isEligible(account)) {
-        // Another process with an earlier setting can have started it after this one opened.
-        if (session) await sessions.end(token!)
-        throw unauthenticated()
-      }
-      return { memberId: account.id, role: account.role, expiresAt: session!.expiresAt }
-    },
+    state,
+    issueSetupCode: setup.issueCode,
+    authenticate,
 
     exchanges: {
+      ...setup.exchanges,
+
       async signIn({ query: { returnTo } }) {
         try {
-          const { location, secrets } = await provider.begin()
-          const attempt: z.infer<typeof Attempt> = { ...secrets, returnTo, startedAt: clock.now().getTime() }
-          return { location, cookies: [attemptCookie(seal.close(JSON.stringify(attempt)), ATTEMPT_LIFETIME_MS / 1000)] }
+          const current = await readSignIn(settings)
+          if (current.status === "absent") return refused(returnTo, SignInError.SetupRequired)
+          if (current.status === "unusable") throw new OperationError(OperationErrorCode.Misconfigured, UNREADABLE)
+          return await start(current.client, { version: current.version }, returnTo)
         } catch (error) {
           return failed(returnTo, error)
         }
       },
 
+      async activateSignInSettings({ query: { returnTo }, cookies }) {
+        const principal = await authenticate({ cookies, simulatedMember: null })
+        if (!isAllowed(principal, Access.Admin)) throw new ApiError(ApiErrorCode.Forbidden, "Only an Admin may do this")
+        const change = await changes?.prepared()
+        if (!change?.candidate) throw new ApiError(ApiErrorCode.Conflict, "Nothing is prepared")
+        if (change.createdBy !== principal.memberId) throw new ApiError(ApiErrorCode.Forbidden, "Another Admin prepared this. Prepare it again to activate it yourself")
+        return startWith(change, change.candidate, returnTo)
+      },
+
       async completeSignIn({ query: { code, state, error, iss }, cookies }) {
         const attempt = openAttempt(cookies[ATTEMPT_COOKIE])
         if (!attempt || state !== attempt.state) return refused("/", SignInError.Expired)
-        const { returnTo, startedAt: _, ...secrets } = attempt
+        const { returnTo, startedAt: _, basis, ...secrets } = attempt
         if (error !== undefined) return refused(returnTo, SignInError.Cancelled)
-        try {
+        const prove: Prove = async client => {
           if (!code) throw new IdentityProviderError(ProviderProblem.AnswerRefused)
-          const claims = await provider.complete({ code, state, iss }, secrets)
-          const refusal = refusalOf(claims, allowedDomain)
-          if (refusal) return refused(returnTo, refusal)
-          const { issuer, subject, name, avatarUrl } = claims
-          const email = claims.email.toLowerCase()
-          const account = await members.signIn({ issuer, subject, email, name: name ?? email, avatarUrl })
-          // The second check is the one that holds if an Admin disables the account at this moment.
-          const session = account.isActive ? await sessions.start(account.id) : null
-          if (!session) return refused(returnTo, SignInError.AccountDisabled)
-          const earlier = cookies[SESSION_COOKIE]
-          if (earlier) await sessions.end(earlier)
-          log("sign_in_completed", { memberId: account.id })
-          const seconds = Math.floor((Date.parse(session.expiresAt) - clock.now().getTime()) / 1000)
-          return { location: addressOf(returnTo), cookies: [sessionCookie(session.token, seconds), attemptCookie("", 0)] }
+          return provider.complete(client, { code, state, iss }, secrets)
+        }
+        const earlier = cookies[SESSION_COOKIE]
+        try {
+          return await ("version" in basis ? enter(basis.version, returnTo, prove, earlier) : enterWith(basis.changeId, basis.revision, returnTo, prove, earlier))
         } catch (error) {
           return failed(returnTo, error)
         }

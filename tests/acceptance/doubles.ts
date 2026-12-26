@@ -21,6 +21,12 @@ const CATALOG = { ...PULL_REQUESTS, beacon: { ...PULL_REQUESTS.uncovered, reposi
 const github = githubDouble<keyof typeof CATALOG>(["webLimit", "beacon"], CATALOG)
 let isModelDown = false
 let githubRequests = 0
+// How many of them brought the token.
+let githubWithToken = 0
+// Every answered call of a model: which key it brought and which model it named. The keys are invented.
+const modelCalls: { key: number; model: string }[] = []
+const bearerOf = (request: Request) => request.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? ""
+const limits = { limit: 5000, remaining: 4990, reset: Math.floor(Date.now() / 1000) + 3600 }
 
 async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url)
@@ -30,16 +36,24 @@ async function answer(request: Request): Promise<Response> {
     return fetch(inner, { redirect: "manual" })
   }
   if (host === "api.github.com") {
+    if (bearerOf(request) && bearerOf(request) !== ACCEPTANCE.githubToken) return Response.json({ message: "Bad credentials" }, { status: 401 })
+    if (url.pathname === "/rate_limit") return Response.json({ resources: { core: limits }, rate: limits })
     githubRequests++
+    if (bearerOf(request)) githubWithToken++
     return github.fetch(request)
   }
   if (host === "api.deepseek.com") {
     if (isModelDown) return Response.json({ error: { message: "simulated outage" } }, { status: 503 })
-    const { messages } = (await request.json()) as { messages: { role: string; content: string }[] }
+    const key = (ACCEPTANCE.modelKeys as readonly string[]).indexOf(bearerOf(request))
+    if (key < 0) return Response.json({ error: { message: "simulated refusal of the key" } }, { status: 401 })
+    // The list of models costs nothing and is no call.
+    if (request.method === "GET" && url.pathname.endsWith("/models")) return Response.json({ object: "list", data: ACCEPTANCE.models.map(id => ({ id, object: "model" })) })
+    const { messages, model } = (await request.json()) as { messages: { role: string; content: string }[]; model: string }
+    modelCalls.push({ key, model })
     return Response.json(answerAsVendor(messages, vendor))
   }
   // For the run itself.
-  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, github: github.reads, githubRequests })
+  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, github: github.reads, githubRequests, githubWithToken, modelCalls })
   if (url.pathname.startsWith("/control/merge/")) return Response.json({ merged: github.merge(url.pathname.split("/").at(-1) as keyof typeof CATALOG, new Date().toISOString()) })
   if (url.pathname === "/control/model") {
     isModelDown = url.searchParams.get("down") === "true"

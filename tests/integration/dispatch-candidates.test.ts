@@ -241,6 +241,24 @@ test("two processes that find one due candidate review and publish it once", asy
   expect(await first.candidate()).toMatchObject({ state: "published", round: 1 })
 })
 
+test("a refused configuration of the reviewer holds up its reviews, and nobody else", async () => {
+  const { core, runtime, clock, settings, candidates, tasks } = await start()
+  await admitEvidence(core, "evidence")
+  replies(1)
+  await runtime.drain()
+  clock.advance(settings.candidates.quietMs)
+  vendor.reply(status(404))
+  expect(await runtime.drain()).toMatchObject({ completed: 1, failed: 0, pending: 1, halted: true })
+
+  // Investigations are what a person can start, and nothing holds them up.
+  expect(await runtime.isHalted()).toBe(false)
+  await admitEvidence(core, "more", 30)
+  replies(3)
+  expect(await runtime.drain()).toMatchObject({ completed: 4, failed: 0, pending: 1, halted: true })
+  expect((await tasks()).filter(({ state }) => state === "pending")).toMatchObject([{ role: "skeptic", attempts: 0 }])
+  expect((await candidates())[0]).toMatchObject({ round: 1, ticketId: null })
+})
+
 test("a review that fails for good ends its candidate with the reason", async () => {
   const { runtime, candidate, windowEnds, tickets, tasks } = await findOne()
   vendor.reply(status(400, { error: { message: "no" } }))

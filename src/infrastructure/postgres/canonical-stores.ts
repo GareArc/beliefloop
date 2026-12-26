@@ -10,6 +10,7 @@ import {
   type Commit,
   CommitFeedEntry,
   currentState,
+  type Id,
   OperationError,
   OperationErrorCode,
   type PreparedSource,
@@ -128,6 +129,14 @@ const cites = (queries: Queries, part: SQL) =>
       .from(someRevision)
       .where(and(eq(someRevision.beliefId, beliefRevisions.beliefId), sql`${someRevision.basis} @> ${part}`)),
   )
+// One look at each citation, because a repository can have thousands of captures.
+const citesAny = (queries: Queries, sourceIds: Id[]) => {
+  const cited = queries
+    .select({ beliefId: someRevision.beliefId })
+    .from(someRevision)
+    .where(sql`exists (select 1 from jsonb_array_elements(${someRevision.basis} -> 'source_refs') as cited(ref) where cited.ref ->> 'source_id' in (select jsonb_array_elements_text(${contained(sourceIds)})))`)
+  return inArray(beliefRevisions.beliefId, cited)
+}
 const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
 const isRetired = eq(beliefRevisions.state, BeliefState.Retired)
 const SEARCHED = sql`lower(concat_ws(' ', ${beliefRevisions.claim}, ${beliefRevisions.subject}, ${beliefRevisions.aspect}, ${beliefRevisions.scope}))`
@@ -142,12 +151,13 @@ function bindCatalog(queries: Queries): BeliefCatalog {
 
   return {
     // The page and the counts are two statements, so a write between them can show in one of them first.
-    list: ({ state, kind, text, sourceId, limit, offset }) =>
+    list: ({ state, kind, text, sourceId, sourceIds, limit, offset }) =>
       translated(async () => {
         const words = text?.split(/\s+/).filter(word => word !== "") ?? []
         const matches = [
           ...words.map(word => sql`strpos(${SEARCHED}, lower(${word}::text)) > 0`),
           ...(sourceId === undefined ? [] : [cites(queries, contained({ source_refs: [{ source_id: sourceId }] }))]),
+          ...(sourceIds === undefined ? [] : [citesAny(queries, sourceIds)]),
         ]
         const groups = await queries
           .select({ isRetired: sql<boolean>`${isRetired}`, kind: beliefRevisions.kind, count: sql<number>`count(*)::int` })

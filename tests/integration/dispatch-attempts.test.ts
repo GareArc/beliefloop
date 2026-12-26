@@ -241,7 +241,7 @@ test("a missing model key stops the claiming, loses no attempt, and the next sta
   await admitEvidence(first.core, "many", 30)
   expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true, ...leftWaiting(0) })
   expect(first.events("dispatch_halted")).toEqual([
-    { ...SIMULATED_PROFILE, category: "model_configuration", code: "misconfigured", reason: `${SIMULATED_KEY} is not set`, action: RESTART },
+    { ...SIMULATED_PROFILE, category: "model_configuration", code: "misconfigured", reason: `${SIMULATED_KEY} is not set`, action: CORRECT },
   ])
   expect(first.events("attempt_started")).toHaveLength(1)
   expect((await first.tasks()).every(({ state, attempts, claim }) => state === "pending" && attempts === 0 && !claim)).toBe(true)
@@ -252,7 +252,7 @@ test("a missing model key stops the claiming, loses no attempt, and the next sta
 })
 
 const SIMULATED_PROFILE = { profile: "simulated", provider: "deepseek", model: "deepseek-flash" }
-const RESTART = expect.stringContaining("then restart Runtime")
+const CORRECT = expect.stringContaining("Correct this model profile or its credentials")
 
 test("rejected credentials pause this instance until a restart, while evidence still comes in, and nothing secret is logged", async () => {
   const leak = "sk-live-from-the-provider-body"
@@ -267,7 +267,7 @@ test("rejected credentials pause this instance until a restart, while evidence s
       category: "model_configuration",
       code: "misconfigured",
       reason: "The provider rejected the credentials (HTTP 401)",
-      action: RESTART,
+      action: CORRECT,
     },
   ])
   expect(first.events("attempt_started")).toHaveLength(1)

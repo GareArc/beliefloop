@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm"
 import type { Timestamp } from "../../../contracts"
 import {
   AccessStatus,
@@ -118,6 +118,24 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       await changeRepository(repository, status === AccessStatus.Authorized ? { ...answer, pausedUntil: null, failure: null } : answer)
     },
 
+    async forgetRefusals(now) {
+      const isRefused = inArray(repositories.accessStatus, [AccessStatus.Denied, AccessStatus.NotFound])
+      const isAffected = or(isRefused, isNotNull(repositories.pausedUntil), isNotNull(repositories.claim))
+      await translated(() =>
+        db
+          .update(repositories)
+          .set({
+            accessStatus: sql`case when ${isRefused} then ${AccessStatus.Unknown} else ${repositories.accessStatus} end`,
+            accessCheckedAt: sql`case when ${isRefused} then null else ${repositories.accessCheckedAt} end`,
+            pausedUntil: null,
+            failure: null,
+            claim: null,
+            nextSyncAt: now.toISOString(),
+          })
+          .where(and(isNull(repositories.archivedAt), isAffected)),
+      )
+    },
+
     async pause(repository, { until, access, failure, now }) {
       const answer = access && { accessStatus: access, accessCheckedAt: now.toISOString() }
       await changeRepository(repository, { pausedUntil: until.toISOString(), failure, ...answer })
@@ -186,6 +204,12 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         ...pullRequest,
         processing: toProcessing(delivery),
       }))
+    },
+
+    async hastenSync(latest) {
+      const nextSyncAt = latest.toISOString()
+      const isLater = and(repositories.enabled, isNull(repositories.claim), isNull(repositories.pausedUntil), gt(repositories.nextSyncAt, nextSyncAt))
+      await translated(() => db.update(repositories).set({ nextSyncAt }).where(isLater))
     },
 
     claimCollection: ({ now, leaseEnd }) =>
@@ -438,4 +462,5 @@ const toProcessing = ({ state, attempts, operationId, failure, settledAt, claima
   settledAt,
   nextAttemptAt: state === DeliveryState.Pending && claim === null ? claimableAt : null,
   isRunning: claim !== null,
+  ...(claim !== null && { leaseEnd: claimableAt }),
 })

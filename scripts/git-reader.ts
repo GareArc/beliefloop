@@ -68,5 +68,8 @@ export function createGitReader(clone: string, repository: string, selected: Squ
       const { baseBranch, headRevision, mergedAt } = toListed(found)
       return { baseBranch, headRevision, mergedAt, changedFiles: files.length, diff }
     },
+    async checkToken() {
+      throw new OperationError(OperationErrorCode.UnsupportedCapability, "A clone is read without a token")
+    },
   }
 }

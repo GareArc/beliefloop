@@ -16,7 +16,7 @@ export function memoryMembers(clock: Clock, { bootstrapAdminEmail = null as stri
   }
 
   const members: Members = {
-    isEligible: ({ isActive }) => isActive,
+    isEligible: async ({ isActive }) => isActive,
     adminProblem: async () => null,
     async signIn({ issuer, subject, email, name, avatarUrl }) {
       const now = clock.now().toISOString()

@@ -22,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => migrated.drop())
 beforeEach(async () => {
   await emptyEverything(migrated.database)
-  await migrated.database.db.execute(sql`truncate members, member_sessions`)
+  await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
 })
 
 const rows = () => migrated.database.db.select().from(memberTable)
@@ -83,7 +83,7 @@ describe("signing in", () => {
     expect(ada.role).toBe("admin")
     expect([(await members.signIn(BEN)).role, (await members.signIn(ADA)).id]).toEqual(["member", ada.id])
     // Without the setting nobody does.
-    await migrated.database.db.execute(sql`truncate members, member_sessions`)
+    await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
     expect((await createStoredMembers(migrated.database, undefined, null).signIn(ADA)).role).toBe("member")
   })
 
@@ -103,7 +103,7 @@ describe("signing in", () => {
     await members.update(ben.id, ada.id, { role: "member" })
     expect((await members.signIn(ADA)).role).toBe("member")
 
-    await migrated.database.db.execute(sql`truncate members, member_sessions`)
+    await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
     const rivals = await Promise.all(Array.from({ length: 8 }, (_, index) => members.signIn({ ...ADA, subject: `google-rival-${index}` })))
     expect(rivals.map(({ role }) => role).sort()).toEqual(["admin", ...Array.from({ length: 7 }, () => "member" as const)])
   })
@@ -115,7 +115,7 @@ describe("signing in", () => {
     expect([visitor.role, eve.role]).toEqual(["member", "admin"])
     // Ada is an active Admin still, and no protection for Eve, who is the last one that can enter.
     expect(await after.find(ada.id)).toMatchObject({ role: "admin", isActive: true })
-    expect([after.isEligible(ada), after.isEligible(eve)]).toEqual([false, true])
+    expect(await Promise.all([after.isEligible(ada), after.isEligible(eve)])).toEqual([false, true])
     expect(await after.update(ada.id, eve.id, { role: "member" })).toEqual({ status: "not_allowed" })
     expect(await after.update(eve.id, eve.id, { role: "member" })).toEqual({ status: "last_admin" })
     expect(await after.update(eve.id, ada.id, { role: "member" })).toMatchObject({ account: { role: "member" } })
@@ -251,6 +251,38 @@ describe("administration", () => {
         await migrated.database.db.execute(sql`update members set role = 'admin', disabled_at = null`)
         const resigned = await Promise.all([here.update(ada.id, ada.id, change), there.update(ben.id, ben.id, change)])
         expect(resigned.map(({ status }) => status).sort()).toEqual([ChangeStatus.Changed, ChangeStatus.LastAdmin])
+      }
+    } finally {
+      await other.close()
+    }
+  })
+
+  test("an Admin who leaves while the other ones are demoted never leaves the Workspace without one", async () => {
+    const other = openDatabase(migrated.url)
+    try {
+      const [here, there] = [createStoredMembers(migrated.database), createStoredMembers(other)]
+      const [ada, ben, cleo] = [await here.signIn(ADA), await here.signIn(BEN), await here.signIn(CLEO)]
+      const everybodyIsAdmin = () => migrated.database.db.execute(sql`update members set role = 'admin', disabled_at = null`)
+      const admins = async () => (await here.list()).filter(({ role, isActive }) => role === "admin" && isActive).map(({ id }) => id)
+      const [leave, demote] = [{ isActive: false }, { role: "member" }] as const
+      for (let round = 0; round < 12; round++) {
+        await everybodyIsAdmin()
+        await here.update(ada.id, cleo.id, demote)
+        // Both orders have to be safe, so each one is sent first in half of the rounds.
+        const requests = [() => here.update(ada.id, ada.id, leave), () => there.update(ada.id, ben.id, demote)]
+        const [left, demoted] = round % 2 === 0 ? await Promise.all(requests.map(send => send())) : (await Promise.all(requests.toReversed().map(send => send()))).toReversed()
+        expect([["changed not_allowed", [ben.id]], ["last_admin changed", [ada.id]]]).toContainEqual([`${left!.status} ${demoted!.status}`, await admins()])
+      }
+      for (let round = 0; round < 6; round++) {
+        // A third Admin demotes the second one. Both changes are fine, and the third one stays.
+        await everybodyIsAdmin()
+        const both = await Promise.all([here.update(ada.id, ada.id, leave), there.update(cleo.id, ben.id, demote)])
+        expect([both.map(({ status }) => status), await admins()]).toEqual([["changed", "changed"], [cleo.id]])
+        // Each one leaves and is demoted by the next one at the same time.
+        await everybodyIsAdmin()
+        const ids = [ada.id, ben.id, cleo.id]
+        await Promise.all(ids.flatMap((id, index) => [here.update(id, id, leave), there.update(ids[(index + 1) % 3]!, id, demote)]))
+        expect(await admins()).toHaveLength(1)
       }
     } finally {
       await other.close()

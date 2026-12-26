@@ -32,6 +32,7 @@ import {
   type TraceRecorder,
 } from "../../contracts"
 import { tracedCall } from "../modules/trace"
+import { type Adjustable, present } from "../shared/adjustable"
 import type { Clock } from "../shared/clock"
 import { type AttemptOptions, type AttemptPorts, exhausted, forRole, resume, stillDecided } from "./attempt"
 import { historyOf } from "./budget"
@@ -55,7 +56,7 @@ export type ReviewPorts = AttemptPorts & {
   reader: Pick<TraceReader, "findJudgment">
   monitor: ProjectionMonitor
   clock: Pick<Clock, "now">
-  limits: ReviewLimits
+  limits: Adjustable<ReviewLimits>
   policy: CandidatePolicy
 }
 
@@ -65,7 +66,7 @@ export type ReviewTask = Pick<DispatchTask, "taskId" | "causes"> & { review: Rev
 // first for what an interrupted attempt left: the outcome, then the recorded disposition. The publisher gives the same
 // Ticket for the same candidate. So a crash at any point costs neither a second Ticket nor a second review.
 export function createReview(ports: ReviewPorts) {
-  const { limits, policy } = ports
+  const { policy } = ports
 
   async function findDisposition({ taskId }: ExecutionContext, candidate: Candidate): Promise<RecordedDisposition | null> {
     const events = await historyOf(ports.traces, taskId)
@@ -105,8 +106,7 @@ export function createReview(ports: ReviewPorts) {
     return isPriority ? open.filter(ticket => ticket.delivery === ReviewDelivery.Notify) : open
   }
 
-  async function decide({ candidate }: ReviewRound, records: Awaited<ReturnType<typeof recordsOf>>, dependencies: BeliefRef[], context: ExecutionContext) {
-    const waitMs = limits.projectionWaitMs
+  async function decide({ candidate }: ReviewRound, records: Awaited<ReturnType<typeof recordsOf>>, dependencies: BeliefRef[], waitMs: number, context: ExecutionContext) {
     // The review searches for evidence against the candidate, so it needs everything that was committed until now.
     const { watermark: minWatermark } = await ports.beliefs.snapshot()
     await tracedCall(context.trace, "projection.wait", { minWatermark, waitMs }, () =>
@@ -154,7 +154,7 @@ export function createReview(ports: ReviewPorts) {
     return { state: CandidateState.Waiting, quietUntil: new Date(ports.clock.now().getTime() + policy.quietMs), reason }
   }
 
-  async function perform(task: ReviewTask, context: ExecutionContext, { closing }: AttemptOptions): Promise<void> {
+  async function perform(task: ReviewTask, { projectionWaitMs }: ReviewLimits, context: ExecutionContext, { closing }: AttemptOptions): Promise<void> {
     const { candidate, round } = task.review
     const stored = await ports.candidates.find(candidate)
     // An earlier attempt came this far and lost only its settlement.
@@ -173,7 +173,7 @@ export function createReview(ports: ReviewPorts) {
       if (gone.length > 0) return conclude(outdated(gone))
       if (closing) throw exhausted(closing.lastFailure)
     }
-    const decision = earlier ?? (await decide(task.review, records, stored.dependencies, context))
+    const decision = earlier ?? (await decide(task.review, records, stored.dependencies, projectionWaitMs, context))
     const { disposition } = decision
     if (disposition.decision === Decision.Suppress) {
       return conclude({ state: CandidateState.Suppressed, reason: disposition.basis.reason })
@@ -188,9 +188,10 @@ export function createReview(ports: ReviewPorts) {
 
   return async (task: ReviewTask, options: AttemptOptions = {}): Promise<void> => {
     const { taskId, causes, claim } = task
+    const limits = await present(ports.limits)
     const budget: RunBudget = { maxTokens: limits.tokens, maxModelCalls: limits.modelCalls, timeoutMs: limits.timeoutMs }
     const invocation = await resume(ports, { taskId, causes, actor: SKEPTIC }, budget)
-    await ports.runnerFor({ taskId, claim }).run(invocation, context => perform(task, context, options), options.stop)
+    await ports.runnerFor({ taskId, claim }).run(invocation, context => perform(task, limits, context, options), options.stop)
   }
 }
 export type Review = ReturnType<typeof createReview>

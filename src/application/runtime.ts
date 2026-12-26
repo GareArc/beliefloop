@@ -1,0 +1,278 @@
+import type { Id, OperationErrorCode, Timestamp } from "../../contracts"
+import {
+  ApiError,
+  ApiErrorCode,
+  type Handlers,
+  type PaidCalls,
+  type RUNTIME_OPERATIONS,
+  type RuntimeComponent,
+  RuntimeComponentKind,
+  type RuntimeTask,
+  RuntimeTaskKind,
+  RuntimeTaskState,
+  type StatusReason,
+  type SystemStatus,
+  type WaitingReason,
+  WorkKind,
+} from "../../contracts/http"
+import type { ModelReadiness } from "../modules/models"
+import { StateConflict, type Sources } from "../modules/sources"
+import type { BackgroundWork } from "../shared/config"
+import type { Log } from "../shared/log"
+import { failureOf, nextSyncOf, pauseOf } from "./intake-state"
+import type { RuntimePolicies } from "./runtime-settings"
+import { lastCreatedFirst, type TaskQuery, type TaskReader } from "./runtime-tasks"
+import { INVESTIGATING, modelAction, modelOf, type OperationalRecords, part, type Roles } from "./status"
+
+type Failure = RuntimeComponent["lastFailure"]
+// How the last tries of something without tasks went, in this process.
+export type Health = { lastSuccessAt: Timestamp | null; lastFailure: { at: Timestamp; code: OperationErrorCode } | null; isFailing: boolean }
+
+export type RuntimePorts = {
+  status(): Promise<SystemStatus>
+  records: Pick<OperationalRecords, "intake" | "investigation">
+  tasks: Record<RuntimeTaskKind, TaskReader>
+  sources: Pick<Sources, "repositories" | "sync" | "isHalted">
+  paidCalls: {
+    state(): Promise<PaidCalls>
+    pause(change: { by: Id; at: Timestamp; reason: string | null }): Promise<PaidCalls>
+    release(change: { by: Id; at: Timestamp }): Promise<PaidCalls>
+  }
+  // What this process runs. `isHalted` says that a wrong model configuration holds it up.
+  investigations: { trigger(): Promise<number>; isHalted(): Promise<boolean> }
+  maintenance: { trigger(): void; isHalted(): Promise<boolean> }
+  projection(): Health
+  models(): Promise<ModelReadiness>
+  policies(): Promise<Pick<RuntimePolicies, "checksGuidance" | "maintenance">>
+  startedAt: Date
+  // Null if this process does no work on its own.
+  mode: BackgroundWork | null
+  log: Log
+  now(): Date
+}
+
+type RuntimeHandlers = Pick<Handlers<typeof RUNTIME_OPERATIONS>, "getRuntime" | "listTasks" | "pausePaidCalls" | "resumePaidCalls" | "triggerWork">
+type Part = Pick<RuntimeComponent, "state" | "reason" | "action">
+type Counts = Record<RuntimeTaskState, number>
+
+const READING: Roles = ["provider"]
+const CHECKING: Roles = ["dream", null]
+const partFor = (reason: "model_key_missing" | "model_rejected", models: ModelReadiness): Part => {
+  const found = part(reason)
+  return { ...found, action: modelAction(found.action, models) }
+}
+// What the settings lack for these roles, or null.
+function missing(models: ModelReadiness, roles: Roles): Part | null {
+  const { isMissing, isHalted } = modelOf(models, roles)
+  return isMissing ? partFor("model_key_missing", models) : isHalted ? partFor("model_rejected", models) : null
+}
+
+const KINDS = Object.values(RuntimeTaskKind)
+const NOTHING = { counts: null, lastSuccessAt: null, lastFailure: null, nextRunAt: null }
+const { Pending, Running, Succeeded, Failed } = RuntimeTaskState
+// What holds up all that waits, whatever its own time says.
+const BLOCKS: ReadonlySet<StatusReason> = new Set<WaitingReason>(["paused", "model_key_missing", "model_rejected", "background_off", "switched_off", "not_run_here"])
+const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
+const last = (times: (Timestamp | null)[]) => times.filter(time => time !== null).toSorted().at(-1) ?? null
+
+const lastOf = (failures: Failure[]): Failure => failures.filter(failure => failure !== null).toSorted((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1))[0] ?? null
+const failureIn = (tasks: RuntimeTask[]) => lastOf(tasks.map(({ failure, finishedAt }) => failure && { at: finishedAt, code: failure.code }))
+const countIn = (tasks: RuntimeTask[], state: RuntimeTaskState) => tasks.filter(task => task.state === state).length
+
+// The components and the tasks of the server for an Admin. It reads what the owners recorded, and starts work only through
+// them. What is private stays out, because nothing here ever asks for it.
+export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
+  const { records, tasks: readers, sources, paidCalls, investigations, maintenance, mode, log, now } = ports
+
+  // One look at everything, so that an answer does not contradict itself.
+  async function look() {
+    const at = now()
+    const [status, paid, intake, policies, models] = await Promise.all([ports.status(), paidCalls.state(), records.intake(at), ports.policies(), ports.models()])
+    const isModelReady = missing(models, READING) === null && !sources.isHalted()
+    const base = { now: at, isModelReady, limit: Number.MAX_SAFE_INTEGER }
+    const checks = await readers.maintenance({ ...base, block: null })
+    const checked: Counts = { pending: countIn(checks, Pending), running: countIn(checks, Running), succeeded: countIn(checks, Succeeded), failed: countIn(checks, Failed) }
+    const checking = await maintenanceState(checks, checked, models, paid.isPaused, policies)
+
+    const blockOf = (reason: StatusReason) => (paid.isPaused && mode !== null && mode !== "off" ? "paused" : BLOCKS.has(reason) ? (reason as WaitingReason) : null)
+    // Documents, pull requests and conclusions are read whatever BACKGROUND_WORK says.
+    const readBlock = (reason: StatusReason) => (paid.isPaused && mode !== null ? "paused" : blockOf(reason))
+    const blocks: Record<RuntimeTaskKind, WaitingReason | null> = {
+      document: readBlock(status.documents.reason),
+      pull_request: readBlock(status.pullRequests.reason),
+      conclusion: readBlock(status.conclusions.reason),
+      // What was started goes on also if new investigations are switched off.
+      investigation: status.investigation.reason === "switched_off" ? null : blockOf(status.investigation.reason),
+      maintenance: blockOf(checking.reason),
+    }
+    const { documents, pullRequests } = intake
+    const { counts: investigated } = status.investigation
+    const settled = ({ waiting, held, running, admitted, empty, failed }: SystemStatus["documents"]["counts"]): Counts => ({ pending: waiting + held, running, succeeded: admitted + empty, failed })
+    const counts: Record<RuntimeTaskKind, Counts> = {
+      document: settled(documents),
+      pull_request: settled(pullRequests),
+      conclusion: settled(status.conclusions.counts),
+      investigation: { pending: investigated.waiting, running: investigated.running, succeeded: investigated.completed, failed: investigated.failed },
+      maintenance: checked,
+    }
+    const query = (kind: RuntimeTaskKind, limit: number, state?: RuntimeTaskState): TaskQuery => ({ ...base, limit, state, block: blocks[kind] })
+    return { at, status, paid, intake, policies, models, checks, checking, counts, query }
+  }
+  type Look = Awaited<ReturnType<typeof look>>
+
+  async function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Promise<Part> {
+    if (counts.running > 0) return part("working")
+    if (mode === "off") return part("background_off")
+    if (mode === null) return part("not_run_here")
+    if (!checksGuidance && sample === 0) return part("switched_off", null)
+    if (isPaused) return part("paused")
+    const problem = missing(models, CHECKING) ?? ((await maintenance.isHalted()) ? partFor("model_rejected", models) : null)
+    if (problem) return problem
+    if (counts.pending > 0) return part(checks.some(({ state, nextAttemptAt }) => state === Pending && nextAttemptAt === null) ? "queued" : "retry_scheduled")
+    const ended = checks.filter(({ finishedAt }) => finishedAt !== null).toSorted((a, b) => (a.finishedAt! < b.finishedAt! ? 1 : -1))
+    return part(ended[0]?.state === Failed ? "last_task_failed" : "nothing_left")
+  }
+
+  // While nothing runs, a pause or a missing key comes before whatever else is true of a component that needs a model,
+  // also if nothing waits.
+  function held(own: Part, { paid, models }: Look, roles: Roles, isRunning: boolean): Part {
+    if (isRunning || own.reason === "not_run_here" || own.reason === "background_off") return partOf(own)
+    if (paid.isPaused) return part("paused")
+    return missing(models, roles) ?? partOf(own)
+  }
+  const partOf = ({ state, reason, action }: Part): Part => ({ state, reason, action })
+
+  async function components(seen: Look): Promise<RuntimeComponent[]> {
+    const { at, status, intake, policies, checks, checking, counts, query } = seen
+    const stamp = at.toISOString()
+    const [repositories, investigated] = await Promise.all([sources.repositories(), records.investigation(at)])
+    const enabled = repositories.filter(({ archivedAt, enabled }) => archivedAt === null && enabled)
+    const isServing = mode !== null
+    const unfinished = async (kind: RuntimeTaskKind) => {
+      const limit = Number.MAX_SAFE_INTEGER
+      return failureIn((await Promise.all([Pending, Running, Failed].map(state => readers[kind](query(kind, limit, state))))).flat())
+    }
+    const [documents, pullRequests, conclusions, investigation] = await Promise.all([
+      unfinished(RuntimeTaskKind.Document),
+      unfinished(RuntimeTaskKind.PullRequest),
+      unfinished(RuntimeTaskKind.Conclusion),
+      unfinished(RuntimeTaskKind.Investigation),
+    ])
+    const shown = (kind: RuntimeTaskKind) => ({ pending: counts[kind].pending, running: counts[kind].running, failed: counts[kind].failed })
+    const working = (kind: RuntimeComponentKind, task: RuntimeTaskKind, own: Part & { until: Timestamp | null }, lastSuccessAt: Timestamp | null, lastFailure: Failure): RuntimeComponent => {
+      const present = held(own, seen, task === RuntimeTaskKind.Investigation ? INVESTIGATING : READING, counts[task].running > 0)
+      return { kind, ...present, counts: shown(task), lastSuccessAt, lastFailure, nextRunAt: present.reason === own.reason ? own.until : null }
+    }
+    const projection = ports.projection()
+    const memory = partOf(status.database.memory)
+    const { sample, everyMs } = policies.maintenance
+    const takesSamples = sample > 0 && !["background_off", "not_run_here", "paused", "model_key_missing", "model_rejected"].includes(checking.reason)
+    return [
+      { kind: RuntimeComponentKind.Api, ...part("serving"), ...NOTHING },
+      { kind: RuntimeComponentKind.Database, ...partOf(status.database.core), ...NOTHING },
+      {
+        kind: RuntimeComponentKind.MemoryProjection,
+        ...(memory.reason === "ready" && projection.isFailing ? part("sync_failed") : memory),
+        ...NOTHING,
+        lastSuccessAt: projection.lastSuccessAt,
+        lastFailure: projection.lastFailure,
+      },
+      {
+        kind: RuntimeComponentKind.Collection,
+        ...partOf(status.github),
+        ...NOTHING,
+        lastSuccessAt: last(enabled.map(({ lastSyncedAt }) => lastSyncedAt)),
+        lastFailure: lastOf(enabled.map(failureOf).map(failure => failure && { at: null, code: failure.code })),
+        nextRunAt: isServing ? (enabled.flatMap(repository => nextSyncOf(repository, stamp) ?? []).toSorted()[0] ?? null) : null,
+      },
+      working(RuntimeComponentKind.Documents, RuntimeTaskKind.Document, status.documents, intake.documents.lastSucceededAt, documents),
+      working(RuntimeComponentKind.PullRequests, RuntimeTaskKind.PullRequest, status.pullRequests, intake.pullRequests.lastSucceededAt, pullRequests),
+      // When a conclusion was read is not recorded.
+      working(RuntimeComponentKind.Conclusions, RuntimeTaskKind.Conclusion, status.conclusions, null, conclusions),
+      working(RuntimeComponentKind.Investigation, RuntimeTaskKind.Investigation, status.investigation, investigated.lastFinishedAt, investigation),
+      // Only what the settings say. Whether there is a candidate shows nowhere.
+      { kind: RuntimeComponentKind.Review, ...partOf(status.review), ...NOTHING },
+      {
+        kind: RuntimeComponentKind.Maintenance,
+        ...checking,
+        counts: shown(RuntimeTaskKind.Maintenance),
+        lastSuccessAt: last(checks.map(({ state, finishedAt }) => (state === Succeeded ? finishedAt : null))),
+        lastFailure: failureIn(checks),
+        nextRunAt: takesSamples ? new Date((Math.floor(at.getTime() / everyMs) + 1) * everyMs).toISOString() : null,
+      },
+    ]
+  }
+
+  // What keeps this server from starting paid work, or null.
+  async function obstacle(isHalted: boolean, roles: Roles): Promise<string | null> {
+    const [models, { isPaused }] = await Promise.all([ports.models(), paidCalls.state()])
+    const problem = missing(models, roles)
+    if (mode === "off") return "BACKGROUND_WORK is off in this deployment. Whoever runs the server has to change it"
+    if (isPaused) return "Paid model calls are paused. Resume them first"
+    if (problem?.reason === "model_key_missing") return "The key of the model is missing. Set it first"
+    if (isHalted || problem) return "The provider refuses the model configuration. Correct it first. If the account was out of credit, store the key again once it has some"
+    return null
+  }
+
+  async function syncAll(): Promise<number> {
+    const stamp = now().toISOString()
+    const ready = (await sources.repositories()).filter(repository => repository.archivedAt === null && repository.enabled && !pauseOf(repository, stamp))
+    const asked = await Promise.all(
+      ready.map(async ({ repository }) => {
+        try {
+          await sources.sync(repository)
+          return 1
+        } catch (error) {
+          // Somebody disabled it meanwhile.
+          if (error instanceof StateConflict) return 0
+          throw error
+        }
+      }),
+    )
+    return asked.reduce<number>((sum, count) => sum + count, 0)
+  }
+
+  async function start(kind: WorkKind): Promise<number | null> {
+    if (mode === null) throw conflict("This server does no work on its own")
+    if (kind === WorkKind.Collection) return syncAll()
+    const service = kind === WorkKind.Investigation ? investigations : maintenance
+    const refusal = await obstacle(await service.isHalted(), kind === WorkKind.Investigation ? INVESTIGATING : CHECKING)
+    if (refusal) throw conflict(refusal)
+    return (await service.trigger()) ?? null
+  }
+
+  return {
+    async getRuntime() {
+      const seen = await look()
+      const { status, paid } = seen
+      return { pollSeconds: status.pollSeconds, startedAt: ports.startedAt.toISOString(), backgroundWork: mode ?? "unknown", paidCalls: paid, components: await components(seen) }
+    },
+
+    async listTasks({ query: { kind, state, limit, offset } }) {
+      const { counts, query } = await look()
+      const asked = KINDS.filter(each => kind === undefined || each === kind)
+      const sum = (state: RuntimeTaskState) => asked.reduce((total, each) => total + counts[each][state], 0)
+      const all = { pending: sum(Pending), running: sum(Running), succeeded: sum(Succeeded), failed: sum(Failed) }
+      // Whatever stands on this page is among the last ones of its own kind.
+      const found = await Promise.all(asked.map(each => readers[each](query(each, offset + limit, state))))
+      const total = state === undefined ? all.pending + all.running + all.succeeded + all.failed : all[state]
+      return { items: found.flat().toSorted(lastCreatedFirst).slice(offset, offset + limit), total, limit, offset, counts: all }
+    },
+
+    async pausePaidCalls({ principal, body }) {
+      const state = await paidCalls.pause({ by: principal.memberId, at: now().toISOString(), reason: body.reason ?? null })
+      log("paid_calls_paused")
+      return state
+    },
+    async resumePaidCalls({ principal }) {
+      const state = await paidCalls.release({ by: principal.memberId, at: now().toISOString() })
+      log("paid_calls_resumed")
+      return state
+    },
+
+    async triggerWork({ body: { kind } }) {
+      const started = await start(kind)
+      return { kind, acceptedAt: now().toISOString(), started }
+    },
+  }
+}

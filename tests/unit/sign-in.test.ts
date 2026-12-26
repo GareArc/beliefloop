@@ -10,6 +10,7 @@ import { createGoogleIdentityProvider } from "../../src/infrastructure/google/id
 import { createSeal, createSessionTokens } from "../../src/infrastructure/secrets"
 import { type Account } from "../../src/modules/members"
 import { createSessions, SESSION_LIFETIME_MS, type SessionStore, type StoredSession } from "../../src/modules/sessions"
+import type { SignInSettings, SignInValues } from "../../src/modules/sign-in"
 import { Browser } from "../browser"
 import { ControlledClock } from "../clock"
 import { memoryMembers } from "../members"
@@ -53,6 +54,9 @@ function memorySessions(accountOf: (id: string) => Promise<Account | null>): Ses
   }
 }
 
+const fixedSettings = (values: SignInValues, secrets: Record<string, string>) =>
+  ({ current: async () => ({ version: 1, origin: "stored", values, secrets, stored: {}, updatedAt: null, updatedBy: null }) }) as unknown as SignInSettings
+
 let google: SimulatedGoogle
 beforeAll(() => {
   google = startSimulatedGoogle({ ...CLIENT, redirectUri: ORIGIN + CALLBACK_PATH, people: PEOPLE })
@@ -71,13 +75,16 @@ function serve({ secret = SECRET, clientSecret = CLIENT.clientSecret, issuer = g
 
   function start(secret: string) {
     const identity = createSignIn({
-      provider: createGoogleIdentityProvider({ clientId: CLIENT.clientId, clientSecret, allowedDomain: DOMAIN, redirectUri: ORIGIN + CALLBACK_PATH, issuer: { url: issuer, allowHttp }, callLimitMs: CALL_LIMIT_MS }),
+      provider: createGoogleIdentityProvider({ redirectUri: ORIGIN + CALLBACK_PATH, issuer: { url: issuer, allowHttp }, callLimitMs: CALL_LIMIT_MS }),
       members,
       sessions: createSessions({ store, tokens: createSessionTokens(secret), clock }),
       seal: createSeal(secret, "sign-in attempt v1"),
       clock,
       log: (event, fields = {}) => void logged.push({ event, ...fields }),
-      allowedDomain: DOMAIN,
+      // What is in use here never changes. How it does is in tests/integration/sign-in-setup.test.ts.
+      settings: fixedSettings({ clientId: CLIENT.clientId, allowedDomain: DOMAIN, bootstrapAdminEmail: null }, { clientSecret }),
+      changes: null,
+      activate: () => Promise.reject(new Error("Nothing is prepared here")),
       publicOrigin: ORIGIN,
     })
     const handlers = {

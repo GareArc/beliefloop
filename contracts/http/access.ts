@@ -9,11 +9,11 @@ export type MemberRole = ValueOf<typeof MemberRole>
 export const Permission = {
   // Read shared knowledge and evidence, discuss and resolve Tickets, keep a personal read state and pins.
   Participate: "participate",
-  // Finish the one-time setup of the workspace.
+  // Finish the one-time setup of the workspace, and change its name and description.
   ManageWorkspace: "manage_workspace",
   // Repositories and documents.
   ManageSources: "manage_sources",
-  // Roles and disabled accounts.
+  // Roles, disabled accounts and groups.
   ManageMembers: "manage_members",
 } as const
 export type Permission = ValueOf<typeof Permission>

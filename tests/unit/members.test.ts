@@ -23,14 +23,16 @@ const input = (memberId: string, body: object = {}, params: object = {}) => ({ p
 describe("the directory of a deployment", () => {
   const accounts = [account("member-1", { displayName: "Alex Chen" }), account("member-2", { isActive: false })]
   const peopleWith = (participants: string[]) =>
-    memberPeople({ members: { find: async id => accounts.find(known => known.id === id) ?? null, list: async () => accounts }, participants: async () => participants, preset: directory })
+    memberPeople({ members: { find: async id => accounts.find(known => known.id === id) ?? null, list: async () => accounts }, groups: { list: async () => [{ id: "group-1", name: "Support", description: null, memberIds: ["member-2"] }], idsOf: async () => [] }, participants: async () => participants, preset: directory })
 
   test("holds accounts only, and names who else stands in a record", async () => {
     const found = Directory.parse(await peopleWith(["alex", "member-1", "member-2", "gone"]).directory())
     expect(found.members.map(({ id, name, isActive }) => [id, name, isActive])).toEqual([["member-1", "Alex Chen", true], ["member-2", "Google member-2", false]])
     // The preset name if workspace.yaml has one, and otherwise the ID as it was recorded.
     expect(found.historical).toEqual([{ id: "alex", name: "Alex Chen" }, { id: "gone", name: "gone" }])
-    expect(found.groups).toEqual(directory.groups)
+    // The groups that an Admin made, and never the preset ones.
+    expect(found.groups).toEqual([{ id: "group-1", name: "Support", description: null }])
+    expect(found.members.map(({ groupIds }) => groupIds)).toEqual([[], ["group-1"]])
   })
 
   test("lists no preset member whom no record names, and finds none as an account", async () => {

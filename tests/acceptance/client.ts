@@ -1,4 +1,4 @@
-import { API_ERROR_STATUS, API_OPERATIONS, ApiFailure, type ApiOperations, AUTH_EXCHANGES, HttpMethod, type OperationInput, type OperationResult, SESSION_COOKIE } from "../../contracts/http"
+import { API_ERROR_STATUS, API_OPERATIONS, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type OperationInput, type OperationResult, SESSION_COOKIE } from "../../contracts/http"
 import type { PersonName } from "./people"
 
 type Name = keyof ApiOperations
@@ -61,11 +61,30 @@ export function createBrowsers(base: string, doubles: string) {
       return { status, code, message }
     }
 
+    // A step of the first setup, which needs no session.
+    async function step<K extends "getSetupStatus" | "redeemSetupCode" | "getSetupSignIn" | "saveSetupSignIn" | "testSetupSignIn">(name: K, body: object = {}): Promise<{ status: number; body: NonNullable<ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"]> }> {
+      const { method, path, response: schema } = AUTH_EXCHANGES[name] as Exchange
+      const init = method === HttpMethod.Get ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: base } }
+      const response = await request(path, { method, ...init })
+      await note(name, response.status)
+      const payload = await response.json()
+      return { status: response.status, body: (response.status === 200 ? schema.parse(payload) : payload) as never }
+    }
+
+    // Without a check against the contract, for a server of an earlier version.
+    async function raw(method: string, path: string, body?: object): Promise<any> {
+      const response = await request(path, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: base } }) })
+      if (!response.ok) throw new Error(`${path} answered with ${response.status}: ${await response.text()}`)
+      return response.json()
+    }
+
     // Returns where the browser ends. The simulated Google answers as the given person at once.
-    async function signIn(person: PersonName, returnTo = "/"): Promise<string> {
-      const start = await request(`${AUTH_EXCHANGES.signIn.path}?${new URLSearchParams({ returnTo })}`)
-      await note("signIn", start.status)
+    async function signIn(person: PersonName, returnTo = "/", by: "signIn" | "startSetupSignIn" | "activateSignInSettings" = "signIn"): Promise<string> {
+      const start = await request(`${AUTH_EXCHANGES[by].path}?${new URLSearchParams({ returnTo })}`)
+      await note(by, start.status)
       const google = new URL(start.headers.get("Location")!)
+      // The server did not even begin.
+      if (google.origin === base) return google.pathname + google.search
       google.searchParams.set("as", person)
       const consent = await fetch(`${doubles}${google.pathname}${google.search}`, { headers: { Host: google.host }, redirect: "manual" })
       const back = new URL(consent.headers.get("Location")!)
@@ -83,8 +102,12 @@ export function createBrowsers(base: string, doubles: string) {
       return status
     }
 
-    return { jar, call, refused, signIn, signOut, session: () => jar.get(SESSION_COOKIE) }
+    return { jar, call, refused, signIn, signOut, step, raw, session: () => jar.get(SESSION_COOKIE) }
   }
-  return { browser, used }
+  // Another version answers from now on.
+  const forget = () => {
+    declared = null
+  }
+  return { browser, used, forget }
 }
 export type Browser = ReturnType<ReturnType<typeof createBrowsers>["browser"]>

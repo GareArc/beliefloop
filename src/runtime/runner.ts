@@ -101,7 +101,9 @@ const cancelled = () => new OperationError(OperationErrorCode.Cancelled, "The ru
 
 function statusOf(error: OperationError | null): RunStatus {
   if (!error) return RunStatus.Completed
-  return error.code === OperationErrorCode.Cancelled ? RunStatus.Cancelled : RunStatus.Failed
+  // A pause of paid calls ends a run from outside, like a stop.
+  const isCutOff = error.code === OperationErrorCode.Cancelled || error.code === OperationErrorCode.Paused
+  return isCutOff ? RunStatus.Cancelled : RunStatus.Failed
 }
 
 type RunState = { readonly open: boolean }

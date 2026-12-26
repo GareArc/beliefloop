@@ -110,3 +110,21 @@ test("an aborted call is cancelled with the reason of the caller", async () => {
   const reason = new OperationError(OperationErrorCode.Cancelled, "Stopping")
   expect(await failureOf(reader().checkAccess("example/harbor", AbortSignal.abort(reason)))).toBe(reason)
 })
+
+test("every request uses the token of its moment", async () => {
+  answer = () => Response.json([])
+  const tokens = [TOKEN, undefined, "ghp_another"]
+  const changing = createGitHubReader({ token: async () => tokens.shift(), apiUrl: server.url.origin, now: () => NOW })
+  for (let call = 0; call < 3; call++) await changing.checkAccess("example/harbor")
+  expect(requests.map(({ headers }) => headers.get("authorization"))).toEqual([`Bearer ${TOKEN}`, null, "Bearer ghp_another"])
+})
+
+test("a token is checked by itself, whichever one is in use, and the answer is its rate limit", async () => {
+  answer = () => Response.json({ resources: { core: { limit: 5_000, remaining: 4_999, reset: NOW.getTime() / 1_000 + 60, used: 1 } }, rate: {} })
+  expect(await reader("ghp_in-use").checkToken(TOKEN)).toEqual({ limit: 5_000, remaining: 4_999, resetsAt: "2026-03-04T00:01:00.000Z" })
+  expect(requests.map(({ url, headers }) => [new URL(url).pathname, headers.get("authorization")])).toEqual([["/rate_limit", `Bearer ${TOKEN}`]])
+  answer = () => Response.json({ message: `Bad credentials ${TOKEN}` }, { status: 401 })
+  expect(await failureOf(reader().checkToken(TOKEN))).toBeInstanceOf(AccessRefused)
+  answer = () => Response.json({ resources: { core: { limit: 1, remaining: 1, reset: 1e15 } } })
+  expect((await failureOf(reader().checkToken(TOKEN))).code).toBe(OperationErrorCode.Unavailable)
+})

@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { hasDuplicates, Id, Text } from "../../contracts"
 
-// The workspace of `workspace.yaml`. It is deployment configuration and is never stored. The preset members use a fixture,
-// a replay or a demonstration. In a deployment they can only be looked up, because earlier records can name them.
+// The workspace of `workspace.yaml`. It is deployment configuration and is never stored. Its name applies until an Admin
+// gives another one. The preset members and their groups are for a fixture, a replay or a demonstration. In a deployment
+// the members can only be looked up, because earlier records can name them, and the groups are never used.
 const WorkspaceFile = z
   .strictObject({
     workspace: z.strictObject({ id: Id, name: Text }),
