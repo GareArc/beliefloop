@@ -74,22 +74,11 @@ Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 inst
 
 ## Architecture
 
-```mermaid
-flowchart TD
-  D["Guidance and merged PRs"] --> P[Providers]
-  P --> L[Lifecycle]
-  L --> B[Belief Space]
-  B --> M[Memory]
-  M --> I[Investigator]
-  M --> S[Skeptic]
-  M --> E[Dream]
-  E --> L
-  I -->|Inference| L
-  I --> C[Candidate]
-  S --> C
-  C -->|Final check| T[Published Ticket]
-  T -->|One confirmed resolution| P
-```
+<p align="center">
+  <img src="./assets/brand/architecture.svg" width="800" alt="Providers admit sources through Lifecycle into Belief Space. Memory serves investigation and maintenance. Skeptic reviews proposed Tickets. Each confirmed resolution returns as one source.">
+</p>
+
+<p align="center"><a href="https://context-radar-lab.naturaltruffle9.chatgpt.site/flow.html">Explore the interactive architecture ↗</a></p>
 
 - **Providers** turn incoming PRs, docs and human feedback into candidate Beliefs. They prepare original snapshots and drafts for all-or-nothing admission via Lifecycle.
 - **Lifecycle Manager** is the only part that writes to the **Belief Space**. Every change goes through it.
