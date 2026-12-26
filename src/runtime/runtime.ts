@@ -87,15 +87,16 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
-  // Takes in what was committed since the last poll. The cursor and what follows from the commits are stored together.
+  // Takes in what was committed since the last poll. The cursor and what follows from the commits are stored together. A poll
+  // that has begun reads one page also if a stop comes meanwhile.
   async function readNews(roles: InvestigatingRole[]): Promise<void> {
-    while (!stopping.signal.aborted) {
+    do {
       const from = await store.cursor()
       const entries = await feed.read({ after: from, limit: FEED_PAGE })
       const last = entries.at(-1)
       if (!last) return
       await store.advance({ from, to: last.commit.watermark, roles, ...readFeed(entries) })
-    }
+    } while (!stopping.signal.aborted)
   }
 
   const { batch } = policy
