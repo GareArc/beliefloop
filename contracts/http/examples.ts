@@ -1,6 +1,7 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
 import { type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
+import { GITHUB_SETTINGS_EXAMPLES, GITHUB_SETTINGS_NAMED } from "./github-settings-examples"
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
@@ -250,7 +251,7 @@ export const EXAMPLES: Examples = {
       findings: [openFinding],
     },
   },
-  getSource: { params: { sourceId: ruleSource.id }, response: { source: ruleSource, displayId: displayId("S", ruleSource.id), lineCount: 3, citedBy: [{ ref: { source_id: ruleSource.id, locator: "L3" }, belief: summaryOf(rule) }], findings: [openFinding] } },
+  getSource: { params: { sourceId: ruleSource.id }, response: { source: ruleSource, displayId: displayId("S", ruleSource.id), lineCount: 3, intake: { document: "upload-rules.md", version: 1 }, citedBy: [{ ref: { source_id: ruleSource.id, locator: "L3" }, belief: summaryOf(rule) }], findings: [openFinding] } },
   getSourceFragment: {
     params: { sourceId: ruleSource.id },
     query: { locator: "L3" },
@@ -340,12 +341,13 @@ export const EXAMPLES: Examples = {
   getTopic: { params: { topicId: topic.id }, response: topicSummary },
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
   ...intake.examples,
+  ...GITHUB_SETTINGS_EXAMPLES,
 }
 
 // Of the requests that need no session.
 export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } } = {}
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...GITHUB_SETTINGS_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture

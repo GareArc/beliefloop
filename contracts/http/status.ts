@@ -106,6 +106,7 @@ export const HELPFUL_OPERATIONS = [
   "backfillRepository",
   "retryPullRequest",
   "retryResolution",
+  "updateGitHubSettings",
 ] as const
 export type HelpfulOperation = (typeof HELPFUL_OPERATIONS)[number]
 
@@ -120,7 +121,7 @@ export const NextAction = z
           "`correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart.",
           "`turn_on_background_work`: set BACKGROUND_WORK and restart.",
           "`restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself.",
-          "`set_github_token`: private repositories need one.",
+          "`set_github_token`: private repositories need one. It applies at once, without a restart.",
           "`collect_earlier_pull_requests`: ask for a backfill.",
           "`wait`: nothing has to be done.",
         ].join(" "),

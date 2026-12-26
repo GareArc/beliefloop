@@ -81,7 +81,7 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
       ...createWorkspaceHandlers({ workspace: directory.workspace, people, interaction, topics, canonical: core, clock, session: { mode: "live", note: null }, authentication: Authentication.Google, welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }),
       ...createMemberHandlers({ people, members }),
       ...createTopicHandlers(topics),
-      ...createIntakeService({ sources, tickets: interaction, hasToken: false, now: () => clock.now() }),
+      ...createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), now: () => clock.now() }),
     },
     { log: (...entry) => void logged.push(entry), authenticate, publicOrigin: null },
   )

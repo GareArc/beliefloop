@@ -108,7 +108,7 @@ async function replay() {
     log: logToConsole,
     identity: { kind: "simulated" },
     settings,
-    github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse },
+    github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse, checkToken: refuse },
     session: {
       mode: ExecutionMode.Replay,
       note: `Recorded on ${snapshot.recordedAt.slice(0, 10)} from build ${snapshot.revision.slice(0, 12)} with real models and invented inputs. No model runs now. What you write goes to a throwaway copy: a new conclusion or document stays pending.`,

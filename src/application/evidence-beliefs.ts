@@ -15,6 +15,7 @@ import {
 } from "../../contracts/http"
 import type { BeliefCatalog, CommitLog } from "../modules/cognitive-core"
 import type { Interaction } from "../modules/interaction"
+import type { CaptureSubject, Sources } from "../modules/sources"
 import { admittedBy } from "../modules/trace"
 import type { FindingViews } from "./findings"
 
@@ -85,6 +86,8 @@ export type KnowledgePorts = {
   log: Pick<CommitLog, "findCommitOf">
   interaction: Pick<Interaction, "findByOperations">
   findings: Pick<FindingViews, "citing">
+  // Which captures belong to a repository or a document, and back.
+  captures: Pick<Sources, "capturesOf" | "recordOf">
   views: BeliefViews
 }
 
@@ -93,10 +96,22 @@ const FRAGMENT = { lines: 400, characters: 200_000 } as const
 
 const missing = (what: string) => new ApiError(ApiErrorCode.NotFound, `There is no such ${what}`)
 
+const invalid = (message: string) => new ApiError(ApiErrorCode.InvalidInput, message)
+
+// What the list is narrowed to. A filter that says nothing alone is refused, because leaving it out unnoticed would show
+// Beliefs of something else.
+function subjectOf({ repository, number, document, version }: { repository?: string; number?: number; document?: string; version?: number }): CaptureSubject | null {
+  if (repository !== undefined && document !== undefined) throw invalid("Name a repository or a document, not both")
+  if (number !== undefined && repository === undefined) throw invalid("`number` needs `repository`")
+  if (version !== undefined && document === undefined) throw invalid("`version` needs `document`")
+  if (repository !== undefined) return { repository, number }
+  return document === undefined ? null : { document, version }
+}
+
 type Operations = "listBeliefs" | "getBelief" | "getSource" | "getSourceFragment"
 
 export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<typeof EVIDENCE_OPERATIONS>, Operations> {
-  const { canonical, catalog, log, interaction, findings, views } = ports
+  const { canonical, catalog, log, interaction, findings, captures, views } = ports
 
   // The answer of a person is admitted under an operation of its own, whose cause is the judgment that asked. Of the
   // Tickets of that judgment it is the one whose resolution led to this revision.
@@ -124,8 +139,11 @@ export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<ty
 
   return {
     async listBeliefs({ query }) {
-      const { beliefs, total, counts } = await catalog.list(query)
-      return { items: await views.summaries(beliefs), total, limit: query.limit, offset: query.offset, counts }
+      const { state, kind, text, sourceId, limit, offset } = query
+      const subject = subjectOf(query)
+      const sourceIds = subject ? await captures.capturesOf(subject) : undefined
+      const { beliefs, total, counts } = await catalog.list({ state, kind, text, sourceId, sourceIds, limit, offset })
+      return { items: await views.summaries(beliefs), total, limit, offset, counts }
     },
 
     async getBelief({ params: { beliefKey: ref }, viewerId }): Promise<BeliefDetail> {
@@ -159,12 +177,13 @@ export function createKnowledgeHandlers(ports: KnowledgePorts): Pick<Handlers<ty
 
     async getSource({ params: { sourceId }, viewerId }) {
       const { source, lines } = await linesOf(sourceId)
-      const [citations, about] = await Promise.all([catalog.citationsOf(sourceId), findings.citing({ sourceIds: [sourceId] }, viewerId)])
+      const [citations, about, intake] = await Promise.all([catalog.citationsOf(sourceId), findings.citing({ sourceIds: [sourceId] }, viewerId), captures.recordOf(source)])
       const beliefs = await views.summaries(citations.map(({ belief }) => belief))
       return {
         source,
         displayId: displayId(DisplayKind.Source, sourceId),
         lineCount: lines && lines.length,
+        intake,
         citedBy: citations.map(({ ref }, index) => ({ ref, belief: beliefs[index]! })),
         findings: about,
       }

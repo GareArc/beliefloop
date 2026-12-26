@@ -36,7 +36,7 @@ export const BeliefSummary = z.strictObject({
 export type BeliefSummary = z.infer<typeof BeliefSummary>
 
 const byKind = z.strictObject({ observed: Count, asserted: Count, inferred: Count })
-// Over all Beliefs that match `text` and `sourceId`, whatever `state` and `kind` the list asks for.
+// Over all Beliefs that match the filters, whatever `state` and `kind` the list asks for.
 export const BeliefCounts = z.strictObject({ active: byKind, retired: byKind })
 export type BeliefCounts = z.infer<typeof BeliefCounts>
 
@@ -79,11 +79,21 @@ export const BeliefDetail = z.strictObject({
 })
 export type BeliefDetail = z.infer<typeof BeliefDetail>
 
+// What the data sources collected: a merged pull request, or one version of a document. Each has an operation of its own.
+export const IntakeRecord = z.union([
+  z.strictObject({ repository: Text, number: z.int().positive() }),
+  z.strictObject({ document: Text, version: z.int().positive() }),
+])
+export type IntakeRecord = z.infer<typeof IntakeRecord>
+
 export const SourceDetail = z.strictObject({
   source: Source,
   displayId: Text,
   // Null for a capture that is no text.
   lineCount: Count.nullable(),
+  // The pull request or the document version that this is the capture of. Null for any other, such as the transcript of a
+  // resolution.
+  intake: IntakeRecord.nullable(),
   // Direct citations only. Evidence behind an inference stands with that inference.
   citedBy: z.array(z.strictObject({ ref: SourceRef, belief: BeliefSummary })),
   findings: z.array(FindingSummary),
@@ -293,12 +303,7 @@ export const ActivityEvent = z.strictObject({
   // What it created, retired or checked.
   beliefs: z.array(BeliefRef),
   // How to open the source: a pull request or a document version.
-  intake: z
-    .union([
-      z.strictObject({ repository: Text, number: z.int().positive() }),
-      z.strictObject({ document: Text, version: z.int().positive() }),
-    ])
-    .nullable(),
+  intake: IntakeRecord.nullable(),
 })
 export type ActivityEvent = z.infer<typeof ActivityEvent>
 
@@ -313,8 +318,19 @@ export const EVIDENCE_OPERATIONS = {
   listBeliefs: operation({
     method: HttpMethod.Get,
     path: "/api/beliefs",
-    summary: "Current Beliefs, the last recorded first. `state=retired` is the archive",
-    query: { state: stateFilter, kind: z.enum(BeliefKind).optional(), text: Text.optional(), sourceId: Id.optional(), ...pageQuery },
+    summary:
+      "Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision",
+    query: {
+      state: stateFilter,
+      kind: z.enum(BeliefKind).optional(),
+      text: Text.optional(),
+      sourceId: Id.optional(),
+      repository: Text.optional(),
+      number: queryNumber(z.int().positive()).optional(),
+      document: Text.optional(),
+      version: queryNumber(z.int().positive()).optional(),
+      ...pageQuery,
+    },
     response: z.strictObject({ ...pageOf(BeliefSummary).shape, counts: BeliefCounts }),
   }),
   getBelief: operation({ method: HttpMethod.Get, path: "/api/beliefs/:beliefKey", summary: "One exact revision with its evidence and history", params: { beliefKey: BeliefKeyParam }, response: BeliefDetail }),

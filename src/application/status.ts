@@ -69,7 +69,8 @@ export type ProcessFacts = {
   backgroundWork: BackgroundWork | null
   // Names of the variables without which the model cannot be called.
   missingSettings: string[]
-  hasGitHubToken: boolean
+  // The present settings, which every process shares.
+  hasGitHubToken(): Promise<boolean>
   // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until a restart.
   areSourcesHalted(): boolean
   areConclusionsHalted(): boolean
@@ -92,7 +93,7 @@ export const ACTIONS = {
   correctModel: act("correct_model_configuration", "operator"),
   turnOnBackgroundWork: act("turn_on_background_work", "operator"),
   restoreMemory: act("restore_memory_database", "operator"),
-  setGitHubToken: act("set_github_token", "operator"),
+  setGitHubToken: act("set_github_token", "admin", "updateGitHubSettings"),
   addDocument: act("add_document", "admin", "addDocument"),
   markGuidance: act("mark_guidance", "admin", "setDocument"),
   addRepository: act("add_repository", "admin", "addRepository"),
@@ -238,7 +239,7 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 export function createStatusHandlers({ records, probe, process, now }: StatusPorts): Handlers<typeof STATUS_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
-    const [ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt] = await Promise.all([
+    const [ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, hasGitHubToken] = await Promise.all([
       probe(),
       records.repositories(at),
       records.intake(at),
@@ -247,12 +248,13 @@ export function createStatusHandlers({ records, probe, process, now }: StatusPor
       records.investigation(at),
       records.lastModelCall(),
       records.lastPublication(),
+      process.hasGitHubToken(),
     ])
     const mode = process.backgroundWork
     const isServing = mode !== null
     const isMissing = process.missingSettings.length > 0
     const sourceModel = { isMissing, isHalted: process.areSourcesHalted() }
-    const github = githubStatus(repositories, process.hasGitHubToken, at, isServing)
+    const github = githubStatus(repositories, hasGitHubToken, at, isServing)
     const documents = workStatus(intake.documents, sourceModel, isServing, { add: ACTIONS.addDocument, retry: ACTIONS.retryDocuments })
     const pullRequests = workStatus(intake.pullRequests, sourceModel, isServing, { add: null, retry: ACTIONS.retryPullRequests })
     const concluded = workStatus(conclusions, { isMissing, isHalted: process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })

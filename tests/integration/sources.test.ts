@@ -550,3 +550,39 @@ test("the composed application collects on its own once it is started, and stops
   await app.close()
   expect(github.calls).toEqual(["list 1", "list 1"])
 })
+
+test("an answer to an earlier token ends with that token, and the present one is asked at once", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  const { sources, statesOf } = startProcess(github, [observed()])
+  await sources.addRepository(REPOSITORY)
+  await sources.backfill(REPOSITORY)
+  let isEarlier = true
+  github.fail = async () => {
+    if (!isEarlier) return
+    isEarlier = false
+    await sources.tokenChanged()
+    throw new AccessRefused(AccessStatus.Denied)
+  }
+  expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
+  expect((await sources.repositories())[0]).toMatchObject({ access: { status: AccessStatus.Authorized }, failure: null, pausedUntil: null })
+  expect(await statesOf()).toEqual({ 41: DeliveryState.Admitted })
+})
+
+test("another token keeps the switch of a person: what is disabled or archived is not collected", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  const { sources } = startProcess(github, [])
+  github.fail = () => {
+    throw new AccessRefused(AccessStatus.Denied)
+  }
+  for (const name of ["example/off", "example/gone"]) {
+    await sources.addRepository(name)
+    await sources.checkAccess(name)
+  }
+  await sources.setEnabled("example/off", false)
+  await sources.setArchived("example/gone", true)
+  github.calls.length = 0
+  await sources.tokenChanged()
+  await sources.drain()
+  expect(github.calls).toEqual([])
+  expect((await sources.repositories()).map(({ repository, enabled, access }) => [repository, enabled, access.status])).toEqual([["example/gone", false, AccessStatus.Denied], ["example/off", false, AccessStatus.Unknown]])
+})

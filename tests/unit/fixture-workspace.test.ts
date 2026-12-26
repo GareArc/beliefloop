@@ -139,3 +139,51 @@ test("the setup is completed once by an Admin, and each member has a welcome of 
   expect(await get("getSession", "/api/session")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: null })
   expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
 })
+
+test("a token can be replaced, cleared and tested, and what is written is seen afterwards", async () => {
+  const { send, get } = open()
+  const path = "/api/settings/github"
+  const hasToken = async () => (await get("getIntakeCapabilities", "/api/integrations/capabilities", "robin")).github.hasToken
+  expect([(await get("getGitHubSettings", path)).version, await hasToken()]).toEqual([1, true])
+  expect((await send("GET", path, undefined, "robin")).status).toBe(403)
+  const clear = { expectedVersion: 1, token: { action: "clear" } }
+  expect((await send("PATCH", path, { ...clear, validateOnly: true })).body).toMatchObject({ version: 2, token: { isSet: false } })
+  expect((await get("getGitHubSettings", path)).version).toBe(1)
+  expect((await send("PATCH", path, clear)).body).toMatchObject({ version: 2, origin: "stored", updatedBy: "alex", token: { isSet: false } })
+  expect((await send("PATCH", path, clear)).status).toBe(409)
+  expect(await hasToken()).toBe(false)
+  const outcomes = [{}, { token: "good" }, { token: "refused" }].map(async body => (await send("POST", `${path}/test`, body)).body.outcome)
+  expect(await Promise.all(outcomes)).toEqual(["not_set", "accepted", "refused"])
+  expect((await send("PATCH", path, { expectedVersion: 2, token: { action: "replace", value: "simulated" } })).body).toMatchObject({ version: 3, token: { isSet: true } })
+  expect((await send("POST", `${path}/reset`, { expectedVersion: 3 })).body).toMatchObject({ version: 4, token: { isSet: true } })
+})
+
+test("two versions are compared, and a source leads to its record and from there to the Beliefs that cite it", async () => {
+  const { send, get } = open()
+  const compare = (query: string) => get("compareDocumentVersions", `/api/documents/greeting.txt/comparison?${query}`)
+  expect(await compare("from=1&to=2")).toMatchObject({ isIdentical: false, added: 1, removed: 1, hunks: [{ lines: [{ change: "removed", text: "Welcome!" }, { change: "added", text: "Welcome to the team!" }] }] })
+  expect(await compare("from=2&to=2")).toMatchObject({ isIdentical: true, hunks: [] })
+  expect((await send("GET", "/api/documents/greeting.txt/comparison?from=1&to=3")).status).toBe(404)
+
+  const names = async (query: string) => (await get("listBeliefs", `/api/beliefs?${query}`)).items.map(({ ref }) => ref.belief_id).toSorted()
+  const [{ source_id }] = (await get("getPullRequest", "/api/integrations/github/repositories/acme/gateway/pull-requests/412")).admitted.sources as [{ source_id: string }]
+  expect((await get("getSource", `/api/sources/${source_id}`)).intake).toEqual({ repository: "acme/gateway", number: 412 })
+  const cited = await names(`sourceId=${source_id}`)
+  expect(cited.length).toBeGreaterThan(1)
+  for (const query of ["repository=Acme/Gateway", "repository=acme/gateway&number=412"]) expect(await names(query)).toEqual(cited)
+  expect(await names("repository=acme/billing")).toEqual([])
+  expect(await names("document=upload-rules.md&version=1")).toHaveLength(1)
+  expect((await send("GET", "/api/beliefs?number=412")).status).toBe(400)
+})
+
+test("findings are filtered by who asked and by what became of the conclusion, and sorted by the last resolution", async () => {
+  const { clock, send, get } = open()
+  await send("POST", "/api/tickets/ticket-2/resolution", { conclusion: "No #fail" })
+  clock.now += 1000
+  const list = async (query: string) => (await get("listFindings", `/api/findings?${query}`)).items.map(({ id }) => id)
+  expect(await list("sort=last_resolved")).toEqual(["ticket-2", "ticket-3", "ticket-1"])
+  expect([await list("processing=failed"), await list("processing=admitted")]).toEqual([["ticket-2"], ["ticket-3"]])
+  const all = (await get("countFindings", "/api/findings/counts")).total
+  const [investigator, skeptic] = await Promise.all(["investigator", "skeptic"].map(async kind => (await get("countFindings", `/api/findings/counts?proposer=${kind}`)).total))
+  expect(investigator! + skeptic!).toBe(all)
+})

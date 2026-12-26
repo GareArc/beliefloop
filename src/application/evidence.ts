@@ -19,7 +19,7 @@ type Found<T> = { items: T[]; total: number }
 // Active Topics whose name or description holds every word.
 export type TopicSearch = (text: string, viewerId: Id, limit: number) => Promise<Found<TopicSummary>>
 
-export type EvidencePorts = Pick<KnowledgePorts, "canonical" | "log"> & {
+export type EvidencePorts = Pick<KnowledgePorts, "canonical" | "log" | "captures"> & {
   catalog: KnowledgePorts["catalog"]
   traces: JudgmentPorts["traces"] & Pick<TraceStore, "findJudgment" | "findJudgmentsNaming">
   interaction: Pick<Interaction, "findByOperations" | "get" | "list" | "count">
