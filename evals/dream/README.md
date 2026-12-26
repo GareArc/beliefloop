@@ -9,6 +9,8 @@
 
 Never put an expectation, a case name or their wording in a prompt.
 
+To see what a change to the code does without a key, use the [offline evaluation](../offline/README.md).
+
 ## Run it
 
 ```sh

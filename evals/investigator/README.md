@@ -14,6 +14,8 @@ Asks whether an Investigator finds a material question in existing cognition, ve
 
 Never put a label, a scenario name or their wording in a prompt, a Belief, a Source or a trace. The runner gives tasks random IDs for that reason. Do not show `labels.json` or the summary to whoever tunes a prompt.
 
+To see what a change to the code does without a key, use the [offline evaluation](../offline/README.md).
+
 ## Versions
 
 The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1` or `2`, the default, and every report names the version. Version 2 changes this and nothing else:

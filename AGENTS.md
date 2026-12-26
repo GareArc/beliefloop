@@ -56,7 +56,7 @@ Install Bun per [package.json](package.json), Docker and Python 3. Run `bun inst
 - [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` and `bun run dev:web`. Generate [OpenAPI and types](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
 - Run `bun run check` without a database, then `bun run test:integration` for database paths. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
 - Generate Core and Memory migrations separately with `bun run db:generate --name <name>` and `bun run db:generate:memory --name <name>`.
-- Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Respect Gate 3 reserved captures and single-run restrictions.
+- Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Compare a change with its baseline [offline](evals/offline/README.md), without a key. Respect Gate 3 reserved captures and single-run restrictions.
 
 Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 
