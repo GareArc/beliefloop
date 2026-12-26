@@ -636,7 +636,7 @@
         "tags": [
           "Setup and status"
         ],
-        "summary": "Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer",
+        "summary": "Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. No step has to be done, so it can be completed without guidance, before anything was read and without any Belief. It says nothing about the quality of the knowledge. Again, or by two Admins at once, the first completion stands and is the answer",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "parameters": [],
@@ -921,7 +921,7 @@
                     }
                   },
                   "pullRequests": {
-                    "state": "failed",
+                    "state": "degraded",
                     "reason": "some_failed",
                     "action": {
                       "code": "retry_pull_requests",
@@ -5231,7 +5231,7 @@
                           "isSyncing": false,
                           "nextSyncAt": "2026-12-20T09:33:00.000Z",
                           "status": {
-                            "state": "failed",
+                            "state": "degraded",
                             "reason": "pull_requests_failed",
                             "until": "2026-12-20T09:33:00.000Z"
                           },
@@ -9162,7 +9162,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null until an Admin completed the shared setup. Once set it stays: no new member, no restart and no later change of a source resets it"
+            "description": "Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it"
           },
           "completedBy": {
             "anyOf": [
@@ -9217,7 +9217,7 @@
                   "guidanceDocuments"
                 ],
                 "additionalProperties": false,
-                "description": "A document that says what the team agreed on. Done once one was submitted and is marked as team guidance, also while it still waits to be read"
+                "description": "A document that says what the team agreed on. Recommended and optional: later findings are only as good as the rules that they can be compared with, and it can be added at any time after the setup. Done once one was submitted and is marked as team guidance, also while it still waits to be read"
               },
               "repository": {
                 "type": "object",
@@ -9578,6 +9578,7 @@
                       "waiting",
                       "running",
                       "idle",
+                      "degraded",
                       "failed",
                       "unknown"
                     ],
@@ -9622,6 +9623,7 @@
                       "waiting",
                       "running",
                       "idle",
+                      "degraded",
                       "failed",
                       "unknown"
                     ],
@@ -9675,6 +9677,7 @@
                   "waiting",
                   "running",
                   "idle",
+                  "degraded",
                   "failed",
                   "unknown"
                 ],
@@ -9787,6 +9790,7 @@
                   "waiting",
                   "running",
                   "idle",
+                  "degraded",
                   "failed",
                   "unknown"
                 ],
@@ -9843,6 +9847,7 @@
                   "waiting",
                   "running",
                   "idle",
+                  "degraded",
                   "failed",
                   "unknown"
                 ],
@@ -10013,6 +10018,7 @@
                   "waiting",
                   "running",
                   "idle",
+                  "degraded",
                   "failed",
                   "unknown"
                 ],
@@ -10139,6 +10145,7 @@
                   "waiting",
                   "running",
                   "idle",
+                  "degraded",
                   "failed",
                   "unknown"
                 ],
@@ -10212,6 +10219,7 @@
               "waiting",
               "running",
               "idle",
+              "degraded",
               "failed",
               "unknown"
             ],
@@ -10291,6 +10299,7 @@
               "waiting",
               "running",
               "idle",
+              "degraded",
               "failed",
               "unknown"
             ],
@@ -10372,6 +10381,7 @@
               "waiting",
               "running",
               "idle",
+              "degraded",
               "failed",
               "unknown"
             ],
@@ -13233,6 +13243,7 @@
               "waiting",
               "running",
               "idle",
+              "degraded",
               "failed",
               "unknown"
             ]
@@ -13273,7 +13284,7 @@
           "until"
         ],
         "additionalProperties": false,
-        "description": "What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`: nothing is left to do, and some pull requests failed; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`."
+        "description": "What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`."
       },
       "PullRequestView": {
         "type": "object",
@@ -13351,6 +13362,7 @@
               "waiting",
               "running",
               "idle",
+              "degraded",
               "failed",
               "unknown"
             ]

@@ -7,6 +7,9 @@ import { NextAction, WorkCounts } from "./status"
 // The shared one-time setup of the workspace and the personal welcome of each member. Owner: the setup service. The texts
 // of `describe` are part of the OpenAPI document.
 //
+// Completing the setup records that an Admin finished it. It says nothing about how good or complete the knowledge is. A
+// document with the team's rules helps most, so it is the first step. It can be skipped and added at any time later.
+//
 // Only two things are stored: that and by whom the shared setup was completed, and when each member acknowledged the
 // welcome. Everything else follows from the records at the moment of the request. The two are independent: a member can
 // acknowledge the welcome before the setup is done, and nothing that a member does changes the setup.
@@ -43,11 +46,11 @@ const stepOf = <S extends z.ZodRawShape>(meaning: string, facts: S) =>
     .describe(meaning)
 
 export const WorkspaceSetup = z.strictObject({
-  completedAt: Timestamp.nullable().describe("Null until an Admin completed the shared setup. Once set it stays: no new member, no restart and no later change of a source resets it"),
+  completedAt: Timestamp.nullable().describe("Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it"),
   completedBy: Id.nullable().describe("The member who completed it. `GET /api/members` has the name"),
   steps: z
     .strictObject({
-      guidance: stepOf("A document that says what the team agreed on. Done once one was submitted and is marked as team guidance, also while it still waits to be read", {
+      guidance: stepOf("A document that says what the team agreed on. Recommended and optional: later findings are only as good as the rules that they can be compared with, and it can be added at any time after the setup. Done once one was submitted and is marked as team guidance, also while it still waits to be read", {
         documents: Count.describe("All documents, whether they are guidance or not"),
         guidanceDocuments: Count,
       }),
@@ -87,7 +90,7 @@ export const SETUP_OPERATIONS = {
   completeSetup: operation({
     method: HttpMethod.Post,
     path: "/api/setup/completion",
-    summary: "Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer",
+    summary: "Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. No step has to be done, so it can be completed without guidance, before anything was read and without any Belief. It says nothing about the quality of the knowledge. Again, or by two Admins at once, the first completion stands and is the answer",
     access: Access.Admin,
     errors: [ApiErrorCode.Conflict],
     body: z.strictObject({}),

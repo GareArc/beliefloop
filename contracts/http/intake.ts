@@ -72,7 +72,7 @@ export const REPOSITORY_REASONS = {
   model_unconfigured: OperationalState.Unconfigured,
   processing_queued: OperationalState.Waiting,
   sync_due: OperationalState.Waiting,
-  pull_requests_failed: OperationalState.Failed,
+  pull_requests_failed: OperationalState.Degraded,
   nothing_collected: OperationalState.Idle,
   up_to_date: OperationalState.Idle,
 } as const satisfies Record<string, OperationalState>
@@ -90,7 +90,7 @@ export const RepositoryStatus = statusOf(
     "`model_unconfigured`: pull requests wait until an operator corrects the model configuration;",
     "`processing_queued`: pull requests wait for their turn or for a retry;",
     "`sync_due`: the next sync starts within seconds;",
-    "`pull_requests_failed`: nothing is left to do, and some pull requests failed;",
+    "`pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried;",
     "`nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill;",
     "`up_to_date`: everything that was found is processed. The next sync is `until`.",
   ].join(" "),

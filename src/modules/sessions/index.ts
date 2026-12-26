@@ -12,6 +12,8 @@ export type Sessions = {
   find(token: string): Promise<ActiveSession | null>
   // Does nothing if there is no such session.
   end(token: string): Promise<void>
+  // Ends the sessions of every account whose address is not of this domain, for good. Returns how many.
+  endOutside(domain: string): Promise<number>
 }
 
 export type StoredSession = ActiveSession & { id: string; createdAt: Timestamp }
@@ -23,6 +25,7 @@ export interface SessionStore {
   find(id: string): Promise<ActiveSession | null>
   remove(id: string): Promise<void>
   removeExpired(now: Timestamp): Promise<void>
+  removeOutside(domain: string): Promise<number>
 }
 
 export interface SessionTokens {
@@ -53,5 +56,6 @@ export function createSessions({ store, tokens, clock }: { store: SessionStore; 
     },
 
     end: token => store.remove(tokens.idOf(token)),
+    endOutside: domain => store.removeOutside(domain),
   }
 }

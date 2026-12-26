@@ -20,6 +20,7 @@ startSimulatedGoogle({
 const CATALOG = { ...PULL_REQUESTS, beacon: { ...PULL_REQUESTS.uncovered, repository: "example/lighthouse", number: 7 } }
 const github = githubDouble<keyof typeof CATALOG>(["webLimit", "beacon"], CATALOG)
 let isModelDown = false
+let githubRequests = 0
 
 async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url)
@@ -28,14 +29,17 @@ async function answer(request: Request): Promise<Response> {
     const inner = new Request(`http://127.0.0.1:9001${url.pathname}${url.search}`, request)
     return fetch(inner, { redirect: "manual" })
   }
-  if (host === "api.github.com") return github.fetch(request)
+  if (host === "api.github.com") {
+    githubRequests++
+    return github.fetch(request)
+  }
   if (host === "api.deepseek.com") {
     if (isModelDown) return Response.json({ error: { message: "simulated outage" } }, { status: 503 })
     const { messages } = (await request.json()) as { messages: { role: string; content: string }[] }
     return Response.json(answerAsVendor(messages, vendor))
   }
   // For the run itself.
-  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, github: github.reads })
+  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, github: github.reads, githubRequests })
   if (url.pathname.startsWith("/control/merge/")) return Response.json({ merged: github.merge(url.pathname.split("/").at(-1) as keyof typeof CATALOG, new Date().toISOString()) })
   if (url.pathname === "/control/model") {
     isModelDown = url.searchParams.get("down") === "true"

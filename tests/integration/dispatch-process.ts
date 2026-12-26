@@ -1,8 +1,9 @@
-// Run by dispatch-recovery.test.ts as a process of its own: the real CLI with SIMULATED cognitive services. It can kill
+// Run by dispatch-recovery.test.ts and paused-work.test.ts as a process of its own: the real CLI with SIMULATED cognitive services. It can kill
 // itself at one boundary of an attempt, its clock can run ahead, and its Investigator can ignore a stop.
 import { ActorKind, OperationError, OperationErrorCode, type PublicationResult, TraceEventName, type ValueOf } from "../../contracts"
 import { DEFAULT_SETTINGS, type Platform } from "../../src/composition"
 import { runCli } from "../../src/cli"
+import { createGitHubReader } from "../../src/infrastructure/github/reader"
 import { systemClock } from "../../src/shared/clock"
 import { logToConsole } from "../../src/shared/log"
 import { RecordingTickets } from "../doubles/tickets"
@@ -23,13 +24,14 @@ export type Boundary = ValueOf<typeof Boundary>
 export type ProcessOptions = {
   vendorUrl: string
   ticketUrl: string
+  githubUrl?: string
   diesAfter?: Boundary
   clockAheadMs?: number
   ignoresStop?: boolean
 }
 
 if (import.meta.main) {
-  const { vendorUrl, ticketUrl, diesAfter, clockAheadMs = 0, ignoresStop } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
+  const { vendorUrl, ticketUrl, githubUrl, diesAfter, clockAheadMs = 0, ignoresStop } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
   const reached = (boundary: Boundary) => {
     if (boundary === diesAfter) process.kill(process.pid, "SIGKILL")
   }
@@ -88,6 +90,7 @@ if (import.meta.main) {
   await runCli(process.argv.slice(2), {
     clock: { ...systemClock, now: () => new Date(Date.now() + clockAheadMs) },
     modelConfig: simulatedModels(vendorUrl),
+    ...(githubUrl && { github: createGitHubReader({ apiUrl: githubUrl }) }),
     settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY },
     bindServices,
     log(event, fields) {

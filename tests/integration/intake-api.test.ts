@@ -706,7 +706,7 @@ test("the state of a repository and of its pull requests says what happens now, 
     clock.advance(delay)
     await sources.drain()
   }
-  expect(await reasons()).toMatchObject({ repository: { state: "failed", reason: "pull_requests_failed" }, 41: "failed" })
+  expect(await reasons()).toMatchObject({ repository: { state: "degraded", reason: "pull_requests_failed" }, 41: "failed" })
   github.fail = () => {}
   expect(await call("retryPullRequest", { params })).toMatchObject({ status: { state: "waiting", reason: "queued" }, allowedActions: [] })
   await sources.drain()

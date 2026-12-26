@@ -50,17 +50,22 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
     const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
-    app.projections.start()
-    app.collection.start()
-    app.resolutions.start()
-    // What they would take up stays stored, and a later start with them takes it up.
-    if (config.backgroundWork !== BackgroundWork.Off) {
-      app.investigations.runtime.start()
-      app.investigations.maintenance.start()
-    }
-    // The server stays up, so that its health probe can say the same.
     const { problems } = app.identity
-    if (problems.length > 0) log("sign_in_not_configured", { problems, action: "Set these variables and restart. Until then every business operation is refused" })
+    // Nobody could see or stop what a server without a sign-in does. So it does nothing on its own: it asks neither GitHub
+    // nor a model. What waits stays stored, and the start after the correction takes it up. The server stays up, so that its
+    // health probe can say why.
+    if (problems.length > 0) {
+      log("sign_in_not_configured", { problems, action: "Correct these settings and restart. Until then every business operation is refused, and nothing is collected, read or investigated" })
+    } else {
+      app.projections.start()
+      app.collection.start()
+      app.resolutions.start()
+      // What they would take up stays stored, and a later start with them takes it up.
+      if (config.backgroundWork !== BackgroundWork.Off) {
+        app.investigations.runtime.start()
+        app.investigations.maintenance.start()
+      }
+    }
     if (config.backgroundWork !== BackgroundWork.Full) log("background_work_limited", { mode: config.backgroundWork, note: BACKGROUND_NOTES[config.backgroundWork] })
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })

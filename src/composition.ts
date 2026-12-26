@@ -59,9 +59,9 @@ import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
-import { createMembers, type Members } from "./modules/members"
+import { AdminProblem, createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
-import { createSessions } from "./modules/sessions"
+import { createSessions, type Sessions } from "./modules/sessions"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -251,7 +251,8 @@ export type Readiness = {
   ready: boolean
   core: { ready: boolean; database: "reachable" | "unreachable" }
   memory: MemoryReadiness
-  // Whether people can sign in at all, and otherwise what an operator has to correct. It names settings and no value.
+  // Whether people can sign in and one of them is or can become an Admin. Otherwise what an operator has to correct. It
+  // names settings and no value.
   auth: { ready: boolean; problems: string[] }
 }
 
@@ -283,6 +284,11 @@ export type Application = Platform & {
   investigations: Investigations
   // Stop the runs first. Ends in bounded time, also if an abandoned call still holds a model.
   close(): Promise<void>
+}
+
+const ADMIN_PROBLEMS: Readonly<Record<AdminProblem, string>> = {
+  no_bootstrap_address: "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin",
+  bootstrap_disabled: "BOOTSTRAP_ADMIN_EMAIL names a disabled account, and no active account of GOOGLE_ALLOWED_DOMAIN is an Admin. Name another address",
 }
 
 // The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
@@ -488,25 +494,33 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  const { identity, people, members } = identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+  const { identity, people, members } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
 
-  function identify(option: IdentityOption): { identity: IdentityService; people: People; members: Members | null } {
+  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null }> {
     const preset = presetPeople(directory)
     if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
     if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
     // Accounts (#86).
-    const members = createMembers({ store: createMemberStore(database), clock, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
+    const { allowedDomain, sessionSecret } = option.config
+    const members = createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
     const people = memberPeople({ members, participants: interaction.participants, preset: directory })
-    return { identity: signInWith(option, members), people, members }
+    // Another domain than before cuts off everybody of the earlier one. Their sessions go for good, so that the earlier
+    // domain brings none back.
+    const sessions = createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock })
+    const count = await sessions.endOutside(allowedDomain)
+    if (count > 0) log("sessions_ended", { count, reason: "GOOGLE_ALLOWED_DOMAIN does not allow these accounts" })
+    // Settled here once, because the setting needs a restart and the last eligible Admin cannot be removed.
+    const problem = await members.adminProblem()
+    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members }
   }
 
   // Sign-in with Google (#85).
-  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members): IdentityService {
+  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members, sessions: Sessions): IdentityService {
     const { clientId, clientSecret, allowedDomain, publicOrigin, sessionSecret } = config
     return createSignIn({
       provider: createGoogleIdentityProvider({ clientId, clientSecret, allowedDomain, issuer, redirectUri: publicOrigin + CALLBACK_PATH }),
       members,
-      sessions: createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock }),
+      sessions,
       seal: createSeal(sessionSecret, "sign-in attempt v1"),
       clock,
       log,

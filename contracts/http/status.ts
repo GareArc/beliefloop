@@ -17,6 +17,7 @@ import { HttpMethod, operation } from "./operation"
 // - waiting: there is work, and it has not started or waits for a time or for something else.
 // - running: an attempt works on it now.
 // - idle: nothing is left to do. It says nothing about whether anything was found.
+// - degraded: it goes on, and some single inputs failed. Everything else is processed. A retry of those is due.
 // - failed: the last attempt failed. An action or a retry is due.
 // - unknown: nothing was recorded that would tell.
 export const OperationalState = {
@@ -25,6 +26,7 @@ export const OperationalState = {
   Waiting: "waiting",
   Running: "running",
   Idle: "idle",
+  Degraded: "degraded",
   Failed: "failed",
   Unknown: "unknown",
 } as const
@@ -59,7 +61,7 @@ export const STATUS_REASONS = {
   retry_scheduled: OperationalState.Waiting,
   repository_paused: OperationalState.Waiting,
   allowance_used: OperationalState.Waiting,
-  some_failed: OperationalState.Failed,
+  some_failed: OperationalState.Degraded,
   last_task_failed: OperationalState.Failed,
   nothing_left: OperationalState.Idle,
 

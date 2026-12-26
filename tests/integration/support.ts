@@ -74,6 +74,7 @@ export const SIGN_IN_ENVIRONMENT = {
   GOOGLE_ALLOWED_DOMAIN: "example.com",
   PUBLIC_BASE_URL: "http://127.0.0.1:3000",
   SESSION_SECRET: "simulated-session-secret-of-32-characters",
+  BOOTSTRAP_ADMIN_EMAIL: "admin@example.com",
 }
 
 // Unless `environment` names MEMORY_DATABASE_URL, the app gets the Memory database that `memoryUrlOf` names for its

@@ -15,8 +15,9 @@ export const PEOPLE = {
   ben: workspace("Ben Roth", "ben"),
   // The same name as a preset member of workspace.yaml.
   alex: workspace("Alex Chen", "alex"),
-  // A Workspace of its own, a private account, and an address that nobody verified.
+  // Two people of another Workspace, a private account, and an address that nobody verified.
   stranger: { sub: "google-stranger", name: "Sam Other", email: "sam@example.org", hd: "example.org", email_verified: true },
+  guest: { sub: "google-guest", name: "Gil Guest", email: "gil@example.org", hd: "example.org", email_verified: true },
   private: { sub: "google-private", name: "Pat Private", email: "pat@example.com", email_verified: true },
   unverified: { ...workspace("Uma New", "uma"), email_verified: false },
 } satisfies Record<string, SimulatedPerson>

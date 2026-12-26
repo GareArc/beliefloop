@@ -23,6 +23,9 @@ export type Account = {
 
 export const nameOf = ({ displayName, googleName }: Pick<Account, "displayName" | "googleName">): string => displayName ?? googleName
 
+// The part behind the last @, in lower case.
+export const domainOf = (email: string): string => email.slice(email.lastIndexOf("@") + 1).toLowerCase()
+
 export type AccountChange = { role?: MemberRole; isActive?: boolean }
 export type ProfileChange = { displayName?: string | null; title?: string | null }
 // What a sign-in writes. It has no field for what the member chose, for the role or for the activation.
@@ -32,7 +35,7 @@ export type ProvidedProfile = Pick<Account, "email" | "googleName" | "avatarUrl"
 export type AccountsInTurn = {
   find(id: Id): Promise<Account | null>
   findByIdentity(identity: Pick<VerifiedIdentity, "issuer" | "subject">): Promise<Account | null>
-  // The active Admins.
+  // The active Admins, of whatever domain.
   admins(): Promise<Account[]>
   add(account: Account, identity: Pick<VerifiedIdentity, "issuer" | "subject">): Promise<void>
   refresh(id: Id, profile: ProvidedProfile): Promise<void>

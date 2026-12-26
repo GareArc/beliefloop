@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import { CONCLUSIONS, DOCUMENTS } from "../../evals/development/scenario"
+import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Browser, createBrowsers } from "./client"
 import { ACCEPTANCE } from "./people"
 
@@ -103,7 +103,7 @@ async function until<T>(what: string, probe: () => Promise<T | null | undefined 
 }
 
 const statusOf = async (path: string, init?: RequestInit) => (await fetch(`${BASE}${path}`, { redirect: "manual", ...init })).status
-const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number> }
+const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number>; githubRequests: number }
 // A question waits ten minutes for its review. The run does not.
 const skipQuietWindow = () => query("update candidates set quiet_until = now() - interval '1 second' where state = 'waiting'")
 const rowsOf = (tables: string[]) =>
@@ -135,6 +135,7 @@ async function fresh(): Promise<void> {
   await sources()
   await cognition()
   await persistence()
+  await configuration()
 }
 
 async function signingIn(): Promise<void> {
@@ -273,6 +274,7 @@ async function sources(): Promise<void> {
 }
 
 let ticketId = ""
+let laterId = ""
 async function cognition(): Promise<void> {
   await check("16", "the change is investigated, and its finding reaches both people with its evidence", async () => {
     const finding = await publishedFinding(ben)
@@ -312,6 +314,7 @@ async function cognition(): Promise<void> {
     await fetch(`${DOUBLES}/control/merge/mobileLimit`)
     await ana.call("syncRepository", { params: REPOSITORY })
     const later = await publishedFinding(ana, [ticketId])
+    laterId = later.id
     const { premises } = await ana.call("getTicket", { params: { ticketId: later.id } })
     const answers = processing.beliefs.map(({ ref }) => ref.belief_id)
     holds("the answer among the premises", premises.some(({ belief_id }) => answers.includes(belief_id)))
@@ -345,6 +348,99 @@ async function persistence(): Promise<void> {
   })
 }
 
+// Starts the same image and volume with other settings.
+const restartWith = (changes: Record<string, string>, ...options: string[]) => run(["docker", "compose", "up", "--detach", "--no-build", ...options, "app"], changes)
+const authProblems = async () => {
+  const response = await fetch(`${BASE}/readyz`)
+  return response.status === 503 && ((await response.json()) as { auth: { problems: string[] } }).auth.problems
+}
+
+async function configuration(): Promise<void> {
+  const WAITING = [...HISTORY, "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
+  const { name, text } = DOCUMENTS.exception
+  await check("24", "without a complete sign-in configuration nothing outside is asked and everything that waits stays", async () => {
+    // Without a key the server takes input and reads none of it.
+    await restartWith({ DEEPSEEK_API_KEY: "" }, "--wait")
+    await ana.call("addDocument", { body: { name, content: { text } } })
+    await fetch(`${DOUBLES}/control/merge/importLimit`)
+    await ana.call("syncRepository", { params: REPOSITORY })
+    await until("the pull request is found", async () => (await ana.call("getRepository", { params: REPOSITORY })).pullRequests.pending === 1)
+    await ana.call("resolveTicket", { params: { ticketId: laterId }, body: { conclusion: CONCLUSIONS.empty.text } })
+    await compose("stop", "app")
+    const [before, asked] = [await rowsOf(WAITING), await calls()]
+    // With the key, with background work and with two repositories that are due.
+    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "" })
+    equal("the reason", await until("the server answers", authProblems), ["GOOGLE_ALLOWED_DOMAIN is required"])
+    await Bun.sleep(15_000)
+    for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) equal(path, await statusOf(path), 503)
+    equal("requests to GitHub and the model", await calls(), asked)
+    equal("the rows", await rowsOf(WAITING), before)
+    return `15 seconds, ${WAITING.length} tables unchanged, still ${asked.model} model calls and ${asked.githubRequests} requests to GitHub`
+  })
+  await check("25", "the corrected start works all of it off, once", async () => {
+    const captures = () => query("select count(*) from sources").then(Number)
+    const [earlier, before] = [await captures(), await calls()]
+    await restartWith({}, "--wait")
+    await until("the inputs are read", async () => {
+      const [document, repository, ticket] = await Promise.all([ana.call("getDocumentVersion", { params: { document: name, version: 1 } }), ana.call("getRepository", { params: REPOSITORY }), ana.call("getTicket", { params: { ticketId: laterId } })])
+      return document.version.processing.settledAt && repository.pullRequests.pending === 0 && ticket.resolution!.processing.state === "empty"
+    })
+    const [read, settled] = [await calls(), await query("select id || attempts from intake_deliveries order by 1")]
+    const { repository, number } = PULL_REQUESTS.importLimit
+    const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
+    equal("diffs that were read", reads(read) - reads(before), 1)
+    equal("attempts of each input", await query("select distinct attempts from intake_deliveries"), "1")
+    const added = (await captures()) - earlier
+    await restartWith({}, "--wait", "--force-recreate")
+    await Bun.sleep(8_000)
+    equal("read again", [await query("select id || attempts from intake_deliveries order by 1"), (await captures()) - earlier, (await calls()).github], [settled, added, read.github])
+    return "one attempt for each input, and nothing of it again after another restart"
+  })
+  await check("26a", "another domain signs everybody out and needs the address of its first Admin", async () => {
+    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "example.org", BOOTSTRAP_ADMIN_EMAIL: "" })
+    const [problem] = await until("the server answers", authProblems)
+    holds(problem!, problem!.startsWith("BOOTSTRAP_ADMIN_EMAIL is required"))
+    equal("sessions", await query("select count(*) from member_sessions"), "0")
+    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "example.org", BOOTSTRAP_ADMIN_EMAIL: "sam@example.org" }, "--wait")
+    equal("the session of the earlier Admin", (await ana.refused("getSession")).code, "unauthenticated")
+    equal("a new sign-in", await browser().signIn("ana"), "/?signInError=domain_not_allowed")
+    const [guest, sam] = [browser(), browser()]
+    await guest.signIn("guest")
+    await sam.signIn("stranger")
+    equal("the roles", [(await guest.call("getSession")).member.role, (await sam.call("getSession")).member.role], ["member", "admin"])
+    // What the earlier people wrote stays under their names.
+    equal("the history", (await sam.call("getTicket", { params: { ticketId } })).resolution!.resolver.id, await query("select id from members where email = 'ben@example.com'"))
+    return `with the same volume and SESSION_SECRET, first: ${problem}`
+  })
+  await check("26b", "going back revives no session, and an Admin who is there needs no address", async () => {
+    await restartWith({ BOOTSTRAP_ADMIN_EMAIL: "" }, "--wait")
+    equal("the earlier session", (await ana.refused("getSession")).code, "unauthenticated")
+    await ana.signIn("ana")
+    equal("the role", (await ana.call("getSession")).member.role, "admin")
+    equal("accounts with this address", await query("select count(*) from members where email = 'ana@example.com'"), "1")
+  })
+  await check("27", "the documented recovery makes exactly one account an Admin, and an unknown ID changes nothing", async () => {
+    const guide = await Bun.file(join(ROOT, "docs/deployment.md")).text()
+    const statement = guide.match(/<<'SQL'\n([\s\S]*?)\n *SQL\n/)?.[1]
+    if (!statement) throw new Error("The guide has no such statement")
+    const promote = (id: string) => run(["sh", "-c", `docker compose exec -T db psql --username beliefloop --set ON_ERROR_STOP=1 --set id=${id} <<'SQL'\n${statement}\nSQL`])
+    const alex = browser()
+    await alex.signIn("alex")
+    const { member } = await alex.call("getSession")
+    equal("before", member.role, "member")
+    const before = await query("select id, role from members order by id")
+    const refused = await promote("member-unknown").then(() => null, (error: Error) => error.message)
+    holds("the refusal", refused?.includes("division by zero"))
+    // Ben, whose account is disabled.
+    const { resolution } = await ana.call("getTicket", { params: { ticketId } })
+    holds("the refusal of a disabled account", await promote(resolution!.resolver.id).then(() => false, () => true))
+    equal("the accounts", await query("select id, role from members order by id"), before)
+    await promote(member.id)
+    equal("after", (await alex.call("getSession")).member.role, "admin")
+    equal("the accounts", await query("select id, role from members order by id"), before.replace(`${member.id}|member`, `${member.id}|admin`))
+  })
+}
+
 // What an earlier version wrote, over its own API, with its preset members.
 async function seedBefore(): Promise<void> {
   const as = async (memberId: string, method: string, path: string, body?: object) => {
@@ -370,7 +466,7 @@ async function seedBefore(): Promise<void> {
 
 async function upgrade(): Promise<void> {
   let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number> })
+  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number>, githubRequests: 0 })
   const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
   await check("U1", "the earlier version runs on a new volume and leaves data of preset members", async () => {
     await run(["docker", "tag", values.from!, IMAGE])

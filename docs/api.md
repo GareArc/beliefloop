@@ -263,7 +263,7 @@ Response:
 
 ### POST /api/setup/completion
 
-Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer. Operation `completeSetup`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. No step has to be done, so it can be completed without guidance, before anything was read and without any Belief. It says nothing about the quality of the knowledge. Again, or by two Admins at once, the first completion stands and is the answer. Operation `completeSetup`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -457,7 +457,7 @@ Response:
     }
   },
   "pullRequests": {
-    "state": "failed",
+    "state": "degraded",
     "reason": "some_failed",
     "action": {
       "code": "retry_pull_requests",

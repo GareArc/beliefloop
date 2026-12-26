@@ -48,6 +48,8 @@ function memorySessions(accountOf: (id: string) => Promise<Account | null>): Ses
     async removeExpired(now) {
       for (const [id, { expiresAt }] of rows) if (expiresAt <= now) rows.delete(id)
     },
+    // Of the composition, see tests/integration/sign-in.test.ts.
+    removeOutside: async () => 0,
   }
 }
 
@@ -411,7 +413,8 @@ describe("the session", () => {
     expect(app.sessions.size).toBe(1)
     expect(await app.whoIs(client)).toBeNull()
     expect(errorIn(await app.browser().signIn({ as: "mira" }))).toBe("account_disabled")
-    expect(app.sessions.size).toBe(1)
+    // The refused request ended what was left, so that enabling the account brings no session back.
+    expect(app.sessions.size).toBe(0)
   })
 
   test("an account that is disabled while its sign-in ends gets no session", async () => {

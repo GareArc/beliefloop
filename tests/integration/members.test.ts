@@ -108,6 +108,36 @@ describe("signing in", () => {
     expect(rivals.map(({ role }) => role).sort()).toEqual(["admin", ...Array.from({ length: 7 }, () => "member" as const)])
   })
 
+  test("another domain keeps the accounts, whose Admins neither count nor act, and its own bootstrap address becomes Admin", async () => {
+    const [before, after] = [createStoredMembers(migrated.database), createStoredMembers(migrated.database, undefined, "eve@example.org", "example.org")]
+    const ada = await before.signIn(ADA)
+    const [visitor, eve] = [await after.signIn(identityOf("Vic Ames", "vic@example.org")), await after.signIn(identityOf("Eve Lund", "eve@example.org"))]
+    expect([visitor.role, eve.role]).toEqual(["member", "admin"])
+    // Ada is an active Admin still, and no protection for Eve, who is the last one that can enter.
+    expect(await after.find(ada.id)).toMatchObject({ role: "admin", isActive: true })
+    expect([after.isEligible(ada), after.isEligible(eve)]).toEqual([false, true])
+    expect(await after.update(ada.id, eve.id, { role: "member" })).toEqual({ status: "not_allowed" })
+    expect(await after.update(eve.id, eve.id, { role: "member" })).toEqual({ status: "last_admin" })
+    expect(await after.update(eve.id, ada.id, { role: "member" })).toMatchObject({ account: { role: "member" } })
+    // Back again: Eve cannot enter, so the first address is the bootstrap once more.
+    expect(await before.signIn(ADA)).toMatchObject({ id: ada.id, role: "admin" })
+  })
+
+  test("says when nobody is an Admin and nobody can become one", async () => {
+    const problemOf = (email: string | null, domain?: string) => createStoredMembers(migrated.database, undefined, email, domain).adminProblem()
+    expect([await problemOf(null), await problemOf(BOOTSTRAP)]).toEqual(["no_bootstrap_address", null])
+    const members = createStoredMembers(migrated.database)
+    const [ben, ada] = [await members.signIn(BEN), await members.signIn(ADA)]
+    // An Admin is enough. One of another domain is none, and a Member is none.
+    expect([await problemOf(null), await problemOf(null, "example.org")]).toEqual([null, "no_bootstrap_address"])
+    await members.update(ada.id, ben.id, { role: "admin" })
+    await members.update(ben.id, ada.id, { isActive: false })
+    expect(await problemOf(BOOTSTRAP)).toBeNull()
+    // Only the database can lead here, and signing in enables nobody.
+    await migrated.database.db.execute(sql`update members set role = 'member' where id = ${ben.id}`)
+    expect([await problemOf(BOOTSTRAP), await problemOf(null), await problemOf(BEN.email)]).toEqual(["bootstrap_disabled", "no_bootstrap_address", null])
+  })
+
   test("a disabled account comes back as it is", async () => {
     const members = createStoredMembers(migrated.database)
     const [ada, ben] = [await members.signIn(ADA), await members.signIn(BEN)]

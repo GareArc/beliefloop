@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { ActorKind, type BeliefRef, type JsonValue } from "../../contracts"
+import { ActorKind, type BeliefRef, type JsonValue, OperationError, OperationErrorCode } from "../../contracts"
 import { STATUS_REASONS, type SystemStatus } from "../../contracts/http"
 import { dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
 import { candidates, seeds } from "../../src/infrastructure/postgres/schema/scheduling"
@@ -372,4 +372,69 @@ test("a lost Memory database is told, and everything else still answers", async 
   await administer(`alter database ${new URL(memoryUrlOf(database.url)).pathname.slice(1)} with allow_connections false`)
   await administer(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${new URL(memoryUrlOf(database.url)).pathname.slice(1)}'`)
   expect((await statusOf(started)).database).toMatchObject({ core: { state: "idle" }, memory: { state: "failed", reason: "unreachable", action: { by: "operator" } } })
+})
+
+test("one failed pull request of a hundred leaves its repository degraded, and nothing of it stays after the retry", async () => {
+  const path = "/api/integrations/github/repositories"
+  const pulls = Array.from({ length: 100 }, (_, index) => fromScenario("webLimit", { number: index + 1 }))
+  const github = new FakeGitHub(pulls, 100)
+  const started = await start({ github })
+  const { app, clock, send } = started
+  const seen = async (member = "robin") => {
+    const [list, one, history, failed, system] = await Promise.all(["", `/${HARBOR}`, `/${HARBOR}/pull-requests?limit=1`, `/${HARBOR}/pull-requests?state=failed`].map(async rest => (await send("GET", path + rest, member)).body).concat(started.status(member)))
+    expect(list.repositories).toEqual([one])
+    return { repository: one, total: history.total, failed, system }
+  }
+  await app.sources.addRepository(HARBOR)
+  await app.sources.backfill(HARBOR)
+  github.fail = call => {
+    if (call === "read 57") throw new OperationError(OperationErrorCode.UnsupportedCapability, "The diff is larger than GitHub returns")
+  }
+  await app.sources.drain()
+
+  const partly = await seen()
+  expect(partly).toMatchObject({
+    repository: { status: { state: "degraded", reason: "pull_requests_failed", until: partly.repository.nextSyncAt }, access: { status: "authorized" }, failure: null, pullRequests: { pending: 0, admitted: 0, empty: 99, failed: 1 }, allowedActions: [] },
+    total: 100,
+    failed: { total: 1, items: [{ number: 57, status: { state: "failed", reason: "failed" }, processing: { failure: { code: "unsupported_capability" } }, allowedActions: [] }] },
+    system: { github: { state: "idle" }, pullRequests: { state: "degraded", reason: "some_failed", action: { by: "admin", operation: "retryPullRequest" }, counts: { empty: 99, failed: 1 } } },
+  })
+  expect(partly.repository.nextSyncAt).not.toBeNull()
+  // An Admin can do everything that a healthy repository allows, and retry the one that failed.
+  const asAdmin = await seen("alex")
+  expect(asAdmin.repository.allowedActions).toEqual(["disable", "check_access", "sync", "backfill", "archive"])
+  expect(asAdmin.failed.items[0].allowedActions).toEqual(["retry"])
+
+  // The next sync goes on as usual, and does not hide the failure.
+  const merged = clock.now().toISOString()
+  pulls.push(fromScenario("webLimit", { number: 101, mergedAt: merged, updatedAt: merged }))
+  clock.advance(10 * 60_000)
+  await app.sources.drain()
+  expect((await seen()).repository).toMatchObject({ status: { state: "degraded" }, pullRequests: { empty: 100, failed: 1 }, lastSyncedAt: clock.now().toISOString() })
+
+  // A listing that fails is a failure of the repository, whatever its pull requests did.
+  const reads = github.fail
+  github.fail = call => {
+    if (call.startsWith("list")) throw new OperationError(OperationErrorCode.Unavailable, "GitHub could not be reached")
+  }
+  clock.advance(10 * 60_000)
+  await app.sources.drain()
+  expect(await seen()).toMatchObject({ repository: { status: { state: "failed", reason: "sync_failed" }, failure: { code: "unavailable" } }, system: { github: { state: "failed" }, pullRequests: { state: "degraded" } } })
+  github.fail = reads
+  clock.advance(10 * 60_000)
+  await app.sources.drain()
+  expect((await seen()).repository.status.state).toBe("degraded")
+
+  github.fail = () => {}
+  const retry = `${path}/${HARBOR}/pull-requests/57/retry`
+  expect((await send("POST", retry, "robin")).status).toBe(403)
+  expect((await send("POST", retry)).body).toMatchObject({ status: { state: "waiting", reason: "queued" } })
+  await app.sources.drain()
+  const recovered = await seen()
+  expect(recovered).toMatchObject({
+    repository: { status: { state: "idle", reason: "up_to_date" }, failure: null, pullRequests: { empty: 101, failed: 0 } },
+    failed: { total: 0, items: [] },
+    system: { pullRequests: { state: "idle", reason: "nothing_left", action: null, counts: { empty: 101, failed: 0 } } },
+  })
+  expect((await send("GET", `${path}/${HARBOR}/pull-requests/57`)).body.pullRequest).toMatchObject({ status: { state: "idle" }, processing: { failure: null } })
 })

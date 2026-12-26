@@ -1,7 +1,7 @@
 // The sign-in in the composed application, with PostgreSQL. The issuer is SIMULATED. The rules of a sign-in are in
 // tests/unit/sign-in.test.ts, and here is what depends on the composition and on stored sessions.
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
-import { eq } from "drizzle-orm"
+import { eq, like } from "drizzle-orm"
 import { type Session, SESSION_COOKIE } from "../../contracts/http"
 import { type Application, compose } from "../../src/composition"
 import { members as memberRows, memberSessions } from "../../src/infrastructure/postgres/schema/members"
@@ -23,6 +23,7 @@ const PEOPLE = {
   mira: { sub: "google-1", email: "mira@example.com", name: "Mira Novak", hd: "example.com" },
   ben: { sub: "google-3", email: "ben@example.com", name: "Ben Ruiz", hd: "example.com" },
   other: { sub: "google-2", email: "ann@other.example", hd: "other.example" },
+  otherVisitor: { sub: "google-4", email: "vic@other.example", hd: "other.example" },
 }
 
 let google: SimulatedGoogle
@@ -34,12 +35,12 @@ const logged: unknown[] = []
 
 const setActive = (isActive: boolean) => app.database.db.update(memberRows).set({ disabledAt: isActive ? null : new Date().toISOString() }).where(eq(memberRows.id, miraId))
 
-async function start(sessionSecret = config.sessionSecret): Promise<Application> {
+async function start(changes: Partial<typeof config> = {}): Promise<Application> {
   return compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     {
       log: (event, fields) => void logged.push({ event, ...fields }),
-      identity: { kind: "google", config: { ...config, sessionSecret }, issuer: { url: google.issuer, allowHttp: true } },
+      identity: { kind: "google", config: { ...config, ...changes }, issuer: { url: google.issuer, allowHttp: true } },
     },
   )
 }
@@ -81,7 +82,7 @@ test("a member signs in, is recognized after a restart and signs out", async () 
   expect(client.setCookies.find(cookie => cookie.startsWith(SESSION_COOKIE))).toMatch(/; Path=\/; HttpOnly; SameSite=Lax$/)
 
   const restarted = await start()
-  const rekeyed = await start("another-session-secret-of-32-characters")
+  const rekeyed = await start({ sessionSecret: "another-session-secret-of-32-characters" })
   const at = (of: Application) => {
     const same = browser(of)
     for (const [name, cookie] of client.cookies) same.cookies.set(name, cookie)
@@ -93,6 +94,57 @@ test("a member signs in, is recognized after a restart and signs out", async () 
   const stolen = at(app)
   expect((await client.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(204)
   expect([await statusOf(stolen), await storedSessions()]).toEqual([401, []])
+})
+
+test("another allowed domain with the same database and secret ends every earlier session for good, and has an Admin of its own", async () => {
+  const [mira, ben] = [browser(), browser()]
+  await mira.signIn({ as: "mira" })
+  await ben.signIn({ as: "ben" })
+  const at = (of: Application, { cookies }: Browser) => {
+    const same = browser(of)
+    for (const [name, cookie] of cookies) same.cookies.set(name, cookie)
+    return same
+  }
+  const sessionOf = async (client: Browser) => (await (await client.request("/api/session")).json()) as Session
+
+  // A start with the same settings, now without the bootstrap address, because there is an Admin.
+  const same = await start({ bootstrapAdminEmail: null })
+  expect(await same.readiness()).toMatchObject({ auth: { ready: true } })
+  expect([await statusOf(at(same, mira)), await statusOf(at(same, ben))]).toEqual([200, 200])
+  await same.close()
+
+  // The Admin of the earlier domain is none here, so the installation needs an address.
+  const blocked = await start({ allowedDomain: "other.example", bootstrapAdminEmail: null })
+  expect((await blocked.readiness()).auth).toEqual({ ready: false, problems: ["BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin"] })
+  expect(await statusOf(at(blocked, mira))).toBe(503)
+  expect(await storedSessions()).toEqual([])
+  expect(logged).toContainEqual(expect.objectContaining({ event: "sessions_ended", count: 2 }))
+  await blocked.close()
+
+  const moved = await start({ allowedDomain: "other.example", bootstrapAdminEmail: "ann@other.example" })
+  expect((await moved.readiness()).auth.ready).toBe(true)
+  // A session that a process with the earlier domain still starts now is worth nothing here either.
+  const late = browser()
+  await late.signIn({ as: "mira" })
+  expect([await statusOf(at(moved, mira)), await statusOf(at(moved, late)), await storedSessions()]).toEqual([401, 401, []])
+  expect(await at(moved, mira).signIn({ as: "mira" })).toContain("signInError=domain_not_allowed")
+  const [visitor, ann] = [browser(moved), browser(moved)]
+  await visitor.signIn({ as: "otherVisitor" })
+  await ann.signIn({ as: "other" })
+  expect([(await sessionOf(visitor)).member.role, (await sessionOf(ann)).member.role]).toEqual(["member", "admin"])
+  // The earlier people stay with what they wrote.
+  const { members } = (await (await ann.request("/api/members")).json()) as { members: { id: string; role: string }[] }
+  expect(members.find(({ id }) => id === miraId)).toMatchObject({ role: "admin" })
+  await moved.close()
+
+  const back = await start({ bootstrapAdminEmail: null })
+  expect((await back.readiness()).auth.ready).toBe(true)
+  for (const client of [mira, ben, late, ann]) expect(await statusOf(at(back, client))).toBe(401)
+  const again = browser(back)
+  await again.signIn({ as: "mira" })
+  expect((await sessionOf(again)).member).toMatchObject({ id: miraId, role: "admin" })
+  await back.close()
+  await app.database.db.delete(memberRows).where(like(memberRows.email, "%@other.example"))
 })
 
 test("another domain leaves neither an account nor a session", async () => {

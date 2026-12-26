@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { OperationError } from "../../contracts"
 import { AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, SESSION_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
-import type { Members } from "../modules/members"
+import { domainOf, type Members } from "../modules/members"
 import type { Sessions } from "../modules/sessions"
 import type { Clock } from "../shared/clock"
 import type { Log } from "../shared/log"
@@ -57,7 +57,7 @@ export interface Seal {
 
 export type SignInPorts = {
   provider: IdentityProvider
-  members: Pick<Members, "signIn" | "find">
+  members: Pick<Members, "signIn" | "find" | "isEligible">
   sessions: Sessions
   seal: Seal
   clock: Clock
@@ -71,8 +71,6 @@ export const ATTEMPT_COOKIE = "beliefloop_sign_in"
 export const ATTEMPT_LIFETIME_MS = 10 * 60_000
 const ATTEMPT_PATH = "/api/auth/google"
 export const CALLBACK_PATH = AUTH_EXCHANGES.completeSignIn.path
-
-const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase()
 
 function refusalOf({ hostedDomain, email, emailVerified }: ProvenClaims, allowedDomain: string): SignInError | null {
   if (hostedDomain?.toLowerCase() !== allowedDomain || domainOf(email) !== allowedDomain) return SignInError.DomainNotAllowed
@@ -122,7 +120,11 @@ export function createSignIn({ provider, members, sessions, seal, clock, log, al
       const token = cookies[SESSION_COOKIE]
       const session = token ? await sessions.find(token) : null
       const account = session && (await members.find(session.memberId))
-      if (!account?.isActive) throw unauthenticated()
+      if (!account || !members.isEligible(account)) {
+        // Another process with an earlier setting can have started it after this one opened.
+        if (session) await sessions.end(token!)
+        throw unauthenticated()
+      }
       return { memberId: account.id, role: account.role, expiresAt: session!.expiresAt }
     },
 

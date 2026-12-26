@@ -1,4 +1,4 @@
-import { eq, lte, sql } from "drizzle-orm"
+import { eq, inArray, lte, sql } from "drizzle-orm"
 import type { SessionStore } from "../../modules/sessions"
 import type { Database } from "./database"
 import { translated } from "./errors"
@@ -32,6 +32,14 @@ export function createSessionStore({ db }: Pick<Database, "db">): SessionStore {
 
     async removeExpired(now) {
       await translated(() => db.delete(memberSessions).where(lte(memberSessions.expiresAt, now)))
+    },
+
+    // A sign-in stores the address in lower case.
+    async removeOutside(domain) {
+      const ending = `@${domain}`
+      const outside = db.select({ id: members.id }).from(members).where(sql`right(${members.email}, ${ending.length}) <> ${ending}`)
+      const removed = await translated(() => db.delete(memberSessions).where(inArray(memberSessions.memberId, outside)).returning({ id: memberSessions.id }))
+      return removed.length
     },
   }
 }

@@ -30,7 +30,7 @@ export const STATUS_EXAMPLES: Pick<Examples, keyof typeof STATUS_OPERATIONS> = {
       },
       documents: { state: "idle", reason: "nothing_left", action: null, until: null, lastActivityAt: "2026-12-20T09:01:00.000Z", counts: { ...none, admitted: 1 } },
       pullRequests: {
-        state: "failed",
+        state: "degraded",
         reason: "some_failed",
         action: { code: "retry_pull_requests", by: "admin", operation: "retryPullRequest" },
         until: null,

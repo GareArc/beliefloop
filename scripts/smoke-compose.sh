@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" DB_PORT="${SMOKE_DB_PORT:-54329}"
 # A complete sign-in configuration with invented values. Nobody signs in here.
 export GOOGLE_CLIENT_ID=smoke-client GOOGLE_CLIENT_SECRET=smoke-client-secret GOOGLE_ALLOWED_DOMAIN=example.com
-export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters BOOTSTRAP_ADMIN_EMAIL=
+export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters BOOTSTRAP_ADMIN_EMAIL=admin@example.com
 trap 'docker compose down --volumes --timeout 5 >/dev/null 2>&1' EXIT
 
 docker compose up --build --detach --wait
@@ -44,6 +44,15 @@ done
 echo "readiness without a domain: ${unconfigured}"
 grep --quiet 'GOOGLE_ALLOWED_DOMAIN is required' <<<"${unconfigured}"
 [ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/session")" = 503 ]
+# On an installation without an Admin, the address of the first one is as necessary.
+BOOTSTRAP_ADMIN_EMAIL='' docker compose up --detach --no-build app
+for _ in $(seq 30); do
+  unconfigured=$(curl --silent "http://127.0.0.1:${PORT}/readyz" || true)
+  grep --quiet 'BOOTSTRAP_ADMIN_EMAIL is required' <<<"${unconfigured}" && break
+  sleep 1
+done
+echo "readiness without a first Admin: ${unconfigured}"
+grep --quiet 'BOOTSTRAP_ADMIN_EMAIL is required' <<<"${unconfigured}"
 docker compose up --detach --no-build --wait app
 
 docker compose stop db

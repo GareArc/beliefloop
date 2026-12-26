@@ -137,7 +137,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. It waits for no model and for no other step. Again, or by two Admins at once, the first completion stands and is the answer
+         * Marks the shared setup as done, once for everybody. It needs one input: a document, a repository that is enabled and readable, or an existing Belief. Otherwise it is a `conflict`. No step has to be done, so it can be completed without guidance, before anything was read and without any Belief. It says nothing about the quality of the knowledge. Again, or by two Admins at once, the first completion stands and is the answer
          * @description Only for an Admin.
          */
         post: operations["completeSetup"];
@@ -924,13 +924,13 @@ export interface components {
             lastSignedInAt: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceSetup: {
-            /** @description Null until an Admin completed the shared setup. Once set it stays: no new member, no restart and no later change of a source resets it */
+            /** @description Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it */
             completedAt: components["schemas"]["Timestamp"] | null;
             /** @description The member who completed it. `GET /api/members` has the name */
             completedBy: components["schemas"]["Id"] | null;
             /** @description In the order in which a screen shows them. They are computed for every request, so a finished one can open again, for example if every repository is disabled. That does not undo a completed setup */
             steps: {
-                /** @description A document that says what the team agreed on. Done once one was submitted and is marked as team guidance, also while it still waits to be read */
+                /** @description A document that says what the team agreed on. Recommended and optional: later findings are only as good as the rules that they can be compared with, and it can be added at any time after the setup. Done once one was submitted and is marked as team guidance, also while it still waits to be read */
                 guidance: {
                     /**
                      * @description `open`: nothing happened yet. `in_progress`: the server works on it, and nobody has to act. `blocked`: somebody has to act first, see `needs`. `done`: it is there
@@ -1042,7 +1042,7 @@ export interface components {
                      * @description The shared vocabulary. Follows from `reason`
                      * @enum {string}
                      */
-                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                     /**
                      * @description Why, as a code to translate. Each code belongs to exactly one state
                      * @enum {string}
@@ -1057,7 +1057,7 @@ export interface components {
                      * @description The shared vocabulary. Follows from `reason`
                      * @enum {string}
                      */
-                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                    state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                     /**
                      * @description Why, as a code to translate. Each code belongs to exactly one state
                      * @enum {string}
@@ -1073,7 +1073,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1099,7 +1099,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1119,7 +1119,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1162,7 +1162,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1194,7 +1194,7 @@ export interface components {
                  * @description The shared vocabulary. Follows from `reason`
                  * @enum {string}
                  */
-                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+                state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
                 /**
                  * @description Why, as a code to translate. Each code belongs to exactly one state
                  * @enum {string}
@@ -1212,7 +1212,7 @@ export interface components {
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
@@ -1232,7 +1232,7 @@ export interface components {
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
@@ -1252,7 +1252,7 @@ export interface components {
              * @description The shared vocabulary. Follows from `reason`
              * @enum {string}
              */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /**
              * @description Why, as a code to translate. Each code belongs to exactly one state
              * @enum {string}
@@ -1788,10 +1788,10 @@ export interface components {
                 };
             } | null;
         };
-        /** @description What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`: nothing is left to do, and some pull requests failed; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`. */
+        /** @description What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`. */
         RepositoryStatus: {
             /** @enum {string} */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /** @enum {string} */
             reason: "archived" | "disabled" | "syncing" | "access_refused" | "rate_limited" | "sync_failed" | "processing" | "model_unconfigured" | "processing_queued" | "sync_due" | "pull_requests_failed" | "nothing_collected" | "up_to_date";
             /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
@@ -1815,7 +1815,7 @@ export interface components {
         /** @description What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`). */
         ProcessingStatus: {
             /** @enum {string} */
-            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "failed" | "unknown";
+            state: "unconfigured" | "disabled" | "waiting" | "running" | "idle" | "degraded" | "failed" | "unknown";
             /** @enum {string} */
             reason: "admitted" | "empty" | "failed" | "processing" | "archived" | "disabled" | "model_unconfigured" | "access_refused" | "rate_limited" | "retry_scheduled" | "queued";
             /** @description When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first */
@@ -2759,7 +2759,7 @@ export interface operations {
                      *         }
                      *       },
                      *       "pullRequests": {
-                     *         "state": "failed",
+                     *         "state": "degraded",
                      *         "reason": "some_failed",
                      *         "action": {
                      *           "code": "retry_pull_requests",
