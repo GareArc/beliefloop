@@ -344,7 +344,7 @@ export const EXAMPLES: Examples = {
 }
 
 // Of the requests that need no session.
-export const EXCHANGE_EXAMPLES: ExchangeExamples = AUTH_EXAMPLES
+export const EXCHANGE_EXAMPLES = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
 export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...SIGN_IN_NAMED }

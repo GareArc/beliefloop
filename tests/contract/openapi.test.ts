@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import type { z } from "zod"
 import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, type Exchange, SESSION_COOKIE, SETUP_COOKIE } from "../../contracts/http"
 import type { operations } from "../../openapi/api"
+import { EXCHANGE_EXAMPLES } from "../../contracts/http/examples"
 import document from "../../openapi/openapi.json"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
@@ -84,4 +85,14 @@ test("a server hands it out unchanged, and only if it has one", async () => {
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual(document as never)
   expect((await get()).status).toBe(404)
+})
+
+test("each step that answers with a body has an example, which its own contract accepts", () => {
+  const answering = EXCHANGES.filter(([, { status }]) => status === 200)
+  expect(Object.keys(EXCHANGE_EXAMPLES)).toEqual(answering.map(([name]) => name))
+  for (const [name, { body, response }] of answering) {
+    const example: { body?: unknown; response: unknown } = EXCHANGE_EXAMPLES[name as keyof typeof EXCHANGE_EXAMPLES]
+    expect([name, response.parse(example.response)]).toEqual([name, example.response])
+    if ("body" in example) expect([name, body.parse(example.body)]).toEqual([name, example.body])
+  }
 })

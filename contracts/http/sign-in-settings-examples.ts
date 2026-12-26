@@ -1,4 +1,3 @@
-import type { AUTH_EXCHANGES } from "./auth"
 import type { Examples, ExchangeExamples, NamedExamples } from "./examples"
 import type { ConnectionTest, SIGN_IN_OPERATIONS, SignInSettings } from "./sign-in-settings"
 
@@ -42,10 +41,10 @@ export const SIGN_IN_NAMED: Pick<NamedExamples, keyof typeof SIGN_IN_OPERATIONS>
 // The first setup of the same installation, had it started without an environment.
 const progress = { purpose: "bootstrap" as const, expiresAt: "2026-12-20T10:25:00.000Z", signIn: null }
 const signIn = { clientId: CLIENT, allowedDomain: "example.com", adminEmail: "alex@example.com" }
-export const AUTH_EXAMPLES: Pick<ExchangeExamples, keyof typeof AUTH_EXCHANGES> = {
+export const AUTH_EXAMPLES = {
   getSetupStatus: { response: { authentication: "google", initialized: false, codeRedeemed: false, callbackUrl: CALLBACK, problems: [] } },
   redeemSetupCode: { body: { code: "invented-setup-code" }, response: progress },
   getSetupSignIn: { response: { ...progress, signIn } },
   saveSetupSignIn: { body: { ...signIn, clientSecret: replaced }, response: { ...progress, signIn } },
   testSetupSignIn: { body: {}, response: accepted },
-}
+} satisfies ExchangeExamples

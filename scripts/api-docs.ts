@@ -19,7 +19,7 @@ const ALWAYS = new Set<string>(["invalid_input", "unauthenticated", "unavailable
 const exchanges = Object.entries<Exchange<any, any, any>>(AUTH_EXCHANGES)
 const ADMITS: Record<Exchange["admits"], string> = { anyone: "Everybody", setup: "Whoever redeemed a code", admin: "An Admin" }
 const signIn = exchanges.map(([name, { method, path, summary, status, outcome, admits }]) => `| \`${name}\` | \`${method} ${path}\` | ${ADMITS[admits]} | ${status} | ${summary}. ${outcome}. |`)
-const signInExamples = Object.entries(EXCHANGE_EXAMPLES).map(([name, { body, response }]) => `\`${name}\`${body === undefined ? "" : `, request:\n\n${json(body)}\n\nResponse`}:\n\n${json(response)}`)
+const signInExamples = Object.entries<{ body?: unknown; response: unknown }>(EXCHANGE_EXAMPLES).map(([name, { body, response }]) => `\`${name}\`${body === undefined ? "" : `, request:\n\n${json(body)}\n\nResponse`}:\n\n${json(response)}`)
 
 const sections = Object.entries(API_GROUPS).map(([title, operations]) => {
   const entries = Object.entries(operations).map(([name, definition]) => {
