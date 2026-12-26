@@ -158,7 +158,11 @@ describe("a conversation", () => {
 
   test("the last used stands first, and pages neither repeat nor lose one", async () => {
     const ids: string[] = []
-    for (const title of ["One", "Two", "Three"]) ids.push(await process1.create("jo", title))
+    for (const title of ["One", "Two", "Three"]) {
+      ids.push(await process1.create("jo", title))
+      // Of two in the same millisecond the ID decides.
+      await Bun.sleep(5)
+    }
     await process1.answer(ids[0]!, "Uploads?", "jo")
     const all = await process1.list("jo")
     expect(all).toMatchObject({ total: 3, items: [{ id: ids[0], title: "One", firstQuestion: "Uploads?", messageCount: 2 }, { id: ids[2], firstQuestion: null, messageCount: 0 }, { id: ids[1] }] })
