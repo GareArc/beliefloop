@@ -316,7 +316,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
     async settle(handoff, settlement) {
       const change =
         "admission" in settlement
-          ? { admission: settlement.admission, lastFailure: null }
+          ? { admission: settlement.admission, settledAt: settlement.settledAt.toISOString(), lastFailure: null }
           : {
               ...(settlement.lastFailure && { lastFailure: settlement.lastFailure }),
               claimableAt: settlement.claimableAt.toISOString(),
@@ -336,7 +336,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       await translated(() =>
         db
           .update(ticketResolutions)
-          .set({ admission: null, attempts: 0, claimableAt: now.toISOString() })
+          .set({ admission: null, settledAt: null, attempts: 0, claimableAt: now.toISOString() })
           .where(and(eq(ticketResolutions.ticketId, ticketId), isFailedAdmission)),
       )
     },

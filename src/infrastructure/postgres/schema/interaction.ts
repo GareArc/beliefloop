@@ -56,6 +56,7 @@ export const ticketTurns = pgTable(
 // The one resolution of a Ticket. `snapshot` is never updated, and `json` keeps its exact text. The other columns say how
 // far its handoff to the Human Provider got. `admission` is null until the outcome is final. Until then `claimable_at` is
 // when the handoff may be tried: at once, after a retry delay, or when the lease of its present `claim` runs out.
+// `settled_at` is when the outcome became final. A person who asks for another try clears both.
 export const ticketResolutions = pgTable(
   "ticket_resolutions",
   {
@@ -66,6 +67,7 @@ export const ticketResolutions = pgTable(
     lastFailure: jsonb("last_failure").$type<OperationFailure>(),
     claim: exactText().$type<Id>(),
     claimableAt: instant("claimable_at").notNull(),
+    settledAt: instant("settled_at"),
   },
   table => [foreignKey({ name: "ticket_resolutions_ticket_fk", columns: [table.ticketId], foreignColumns: [tickets.id] })],
 )

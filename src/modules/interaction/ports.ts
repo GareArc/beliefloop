@@ -88,7 +88,7 @@ export type TaggedFinding = { id: Id; tags: Id[]; adopted: BeliefRef[]; isUnread
 
 export type Handoff = { ticket: Ticket; resolution: Resolution; attempts: number; claim: Id }
 // A retry that does not count was no fault of the handoff. Without a `lastFailure` the earlier one stays.
-export type Settlement = { admission: AdmissionResult } | { lastFailure?: OperationFailure; claimableAt: Date; countsAttempt: boolean }
+export type Settlement = { admission: AdmissionResult; settledAt: Date } | { lastFailure?: OperationFailure; claimableAt: Date; countsAttempt: boolean }
 
 export interface InteractionStore {
   // Checks `premises` and stores the Ticket in one transaction that no canonical write can come between. Returns the
