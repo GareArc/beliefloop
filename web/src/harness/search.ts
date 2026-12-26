@@ -19,7 +19,7 @@ export const VIEWS = [
   "document",
 ] as const
 
-// What the harness shows. `id` names the record as its operation does. An exact Belief is `<belief_id>@<revision>`.
+// What the harness shows. `id` names the record as its operation does.
 export const HarnessSearch = z.object({
   view: z.enum(VIEWS).default("inbox").catch("inbox"),
   id: z.string().optional().catch(undefined),

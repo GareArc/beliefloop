@@ -75,7 +75,7 @@ type AnyName = OperationName | StreamName
 // One answer, or one event.
 export type ApiOutput<K extends AnyName> = z.output<ApiOperations[K]["response"]>
 
-// Values as the program holds them: `unread: true`, `limit: 20`, `beliefKey: { belief_id, revision }`. They become text
+// Values as the program holds them: `unread: true`, `limit: 20`, `beliefId: { belief_id }`. They become text
 // in the URL. What has a default in the contract can be left out.
 type Values<S extends z.ZodType> = { [F in keyof z.input<S>]: F extends keyof z.output<S> ? z.output<S>[F] : never }
 type Part<Name extends string, T> = {} extends T ? { [N in Name]?: T } : { [N in Name]: T }
