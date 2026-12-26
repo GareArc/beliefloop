@@ -20,6 +20,8 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/me/onboarding": "member",
   "POST /api/me/onboarding/acknowledgement": "member",
   "GET /api/status": "member",
+  "GET /api/settings": "admin",
+  "GET /api/settings/changes": "admin",
   "GET /api/beliefs": "member",
   "GET /api/beliefs/:beliefKey": "member",
   "GET /api/sources/:sourceId": "member",
@@ -62,8 +64,9 @@ describe("permissions", () => {
     expect(Object.fromEntries(ROUTES.map(({ route, access }) => [route, access]))).toEqual(DECIDED)
   })
 
-  test("a member reads everything, and an Admin may do whatever a member may", () => {
-    expect(ROUTES.filter(({ method, access }) => method === HttpMethod.Get && access !== "member")).toEqual([])
+  test("a member reads everything but the administration, and an Admin may do whatever a member may", () => {
+    const isAdministration = (path: string) => /^\/api\/(settings|runtime)\b/.test(path)
+    expect(ROUTES.filter(({ method, access, path }) => method === HttpMethod.Get && access !== "member" && !isAdministration(path))).toEqual([])
     for (const access of ["member", "admin"] as const) {
       expect(isAllowed({ role: "admin" }, access)).toBe(true)
       expect(isAllowed({ role: "member" }, access)).toBe(access === "member")

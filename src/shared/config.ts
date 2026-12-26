@@ -20,6 +20,7 @@ const Environment = z.object({
   MEMORY_DATABASE_URL: PostgresUrl,
   HOST: z.string().min(1, "must not be empty").default("127.0.0.1"),
   PORT: Port.default(3000),
+  SETTINGS_ENCRYPTION_KEY: z.union([z.literal(""), z.string().trim().min(32, "must have at least 32 characters")]).default(""),
   BACKGROUND_WORK: z.enum(BackgroundWork, "must be full, reduced or off").default(BackgroundWork.Full),
 })
 
@@ -28,6 +29,9 @@ export type Config = {
   databaseUrl: string
   // The Memory database: derived projection storage that can be dropped and rebuilt from Core.
   memoryDatabaseUrl: string
+  // Seals the secrets that are stored in the Core database, and is never stored there itself. Without it no secret can be
+  // stored or read. The server that people use needs it.
+  settingsKey?: string | null
   host: string
   port: number
 }
@@ -47,11 +51,11 @@ export function loadConfig(environment: Record<string, string | undefined>): Ser
     })
     throw new ConfigurationError(`Invalid configuration: ${problems.join("; ")}`)
   }
-  const { DATABASE_URL, MEMORY_DATABASE_URL, HOST, PORT, BACKGROUND_WORK } = parsed.data
+  const { DATABASE_URL, MEMORY_DATABASE_URL, SETTINGS_ENCRYPTION_KEY, HOST, PORT, BACKGROUND_WORK } = parsed.data
   if (sameDatabase(DATABASE_URL, MEMORY_DATABASE_URL)) {
     throw new ConfigurationError("Invalid configuration: MEMORY_DATABASE_URL must name another database than DATABASE_URL")
   }
-  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
+  return { databaseUrl: DATABASE_URL, memoryDatabaseUrl: MEMORY_DATABASE_URL, settingsKey: SETTINGS_ENCRYPTION_KEY || null, host: HOST, port: PORT, backgroundWork: BACKGROUND_WORK }
 }
 
 // How members sign in. Read apart from the rest, because only the server needs it: a wrong value stops the sign-in and

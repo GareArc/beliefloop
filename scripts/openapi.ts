@@ -3,7 +3,7 @@ import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiPathsObj
 import * as core from "../contracts"
 import * as http from "../contracts/http"
 import type { ApiOperations, Exchange, Operation } from "../contracts/http"
-import { EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
+import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {
@@ -11,6 +11,16 @@ export const API_GROUPS = {
   "Setup and status": { ...http.SETUP_OPERATIONS, ...http.STATUS_OPERATIONS },
   "Session, findings and discussion": http.WORKSPACE_OPERATIONS,
   "Beliefs, sources, judgments, activity and search": http.EVIDENCE_OPERATIONS,
+  Settings: http.SETTINGS_OPERATIONS,
+  "Workspace and groups": http.ORGANIZATION_OPERATIONS,
+  "Sign-in settings": http.SIGN_IN_OPERATIONS,
+  Models: http.MODEL_OPERATIONS,
+  Runtime: http.RUNTIME_OPERATIONS,
+  "Belief explorer": http.EXPLORER_OPERATIONS,
+  Analytics: http.ANALYTICS_OPERATIONS,
+  Discovery: http.DISCOVERY_OPERATIONS,
+  Assistant: http.ASSISTANT_OPERATIONS,
+  Notifications: http.NOTIFICATION_OPERATIONS,
   Topics: http.TOPIC_OPERATIONS,
   "Data sources": http.INTAKE_OPERATIONS,
 }
@@ -38,6 +48,7 @@ const FAILURES: Record<http.ApiErrorCode, string> = {
   not_found: "There is no such record",
   conflict: "The state changed meanwhile or does not allow it. Fetch the record again",
   unsupported: "This build does not support what was asked",
+  not_implemented: "The operation is planned. A live server checks the request like any other and then says that the feature is pending",
   unavailable: "Something that is needed is down or not configured. Trying again can help",
   internal: "A defect of the server",
 }
@@ -45,7 +56,7 @@ const exampleOf = (code: http.ApiErrorCode, message: string) => ({ error: { code
 const failureOf = (code: http.ApiErrorCode) => ({
   id: `Error_${code}`,
   description: FAILURES[code],
-  content: json(http.ApiFailure, exampleOf(code, FAILURES[code])),
+  content: json(http.ApiFailure, exampleOf(code, code === http.ApiErrorCode.NotImplemented ? http.PENDING_MESSAGE : FAILURES[code])),
 })
 const RESPONSES = Object.fromEntries(Object.values(http.ApiErrorCode).map(code => [code, failureOf(code)])) as Record<http.ApiErrorCode, ReturnType<typeof failureOf>>
 const failuresOf = (codes: http.ApiErrorCode[]) => Object.fromEntries(codes.map(code => [http.API_ERROR_STATUS[code], RESPONSES[code]]))
@@ -60,10 +71,16 @@ const namedFailuresOf = (failures: Partial<Record<http.ApiErrorCode, Record<stri
   )
 
 const SCHEME = "session"
+const SETUP_SCHEME = "setup"
 const AUTH_TAG = "Sign-in"
 
+const describe = (...notes: (string | false)[]) => {
+  const description = notes.filter(Boolean).join(" ")
+  return description === "" ? {} : { description }
+}
+
 function operationOf(name: string, tag: string, definition: Operation<any, any, any, any>): ZodOpenApiOperationObject {
-  const { summary, access, params, query, body, response } = definition
+  const { summary, access, status, params, query, body, response } = definition
   const example = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
   const { responses, failures = {} } = NAMED_EXAMPLES[name as keyof ApiOperations] ?? {}
   const answer = responses ? jsonOf(response, { default: { value: example.response }, ...(responses as NamedValues) }) : json(response, example.response)
@@ -71,29 +88,47 @@ function operationOf(name: string, tag: string, definition: Operation<any, any, 
     operationId: name,
     tags: [tag],
     summary,
-    ...(access === http.Access.Admin && { description: "Only for an Admin." }),
+    ...describe(access === http.Access.Admin && "Only for an Admin.", status === http.ImplementationStatus.Planned && "Planned: a live server answers 501, and a fixture server with the examples."),
     "x-access": access,
+    "x-implementation-status": status,
     requestParams: { path: params, query },
     ...(!(body instanceof z.ZodUndefined) && { requestBody: { required: true, content: json(body, example.body) } }),
     responses: { 200: { description: "The answer", content: answer }, ...failuresOf(http.errorsOf(definition)), ...namedFailuresOf(failures) },
   }
 }
 
-function exchangeOf(name: string, { method, summary, status, outcome, query, body }: Exchange<any, any>): ZodOpenApiOperationObject {
+// Who gets an answer from a request without a session.
+const ADMITS: Record<Exchange["admits"], { security: Record<string, string[]>[]; note: string | false }> = {
+  anyone: { security: [], note: false },
+  setup: { security: [{ [SETUP_SCHEME]: [] }], note: "Only for whoever redeemed a setup code." },
+  admin: { security: [{ [SCHEME]: [] }], note: "Only for an Admin." },
+}
+
+function exchangeOf(name: string, { method, summary, status, outcome, query, body, response, admits, errors }: Exchange<any, any, any>): ZodOpenApiOperationObject {
   const { InvalidInput, Forbidden, Internal, Unavailable } = http.ApiErrorCode
   const isWrite = method !== http.HttpMethod.Get
   const setCookie = { description: "Sets or clears a cookie that no script can read", schema: { type: "string" as const } }
   const location = { description: "Where the browser goes next", required: true, schema: { type: "string" as const } }
+  const example = EXCHANGE_EXAMPLES[name as keyof typeof EXCHANGE_EXAMPLES] as { body?: unknown; response?: unknown } | undefined
+  const { security, note } = ADMITS[admits]
+  const codes = new Set([InvalidInput, ...(isWrite ? [Forbidden] : []), ...errors, Internal, Unavailable])
   return {
     operationId: name,
     tags: [AUTH_TAG],
     summary,
-    security: [],
+    ...describe(note),
+    security,
+    "x-access": admits,
+    "x-implementation-status": http.ImplementationStatus.Implemented,
     requestParams: { query },
-    ...(isWrite && { requestBody: { required: true, content: json(body, {}) } }),
+    ...(isWrite && { requestBody: { required: true, content: json(body, example?.body ?? {}) } }),
     responses: {
-      [status]: { description: outcome, headers: { "Set-Cookie": setCookie, ...(status === 302 && { Location: location }) } },
-      ...failuresOf([InvalidInput, ...(isWrite ? [Forbidden] : []), Internal, Unavailable]),
+      [status]: {
+        description: outcome,
+        headers: { "Set-Cookie": setCookie, ...(status === 302 && { Location: location }) },
+        ...(status === 200 && { content: json(response, example?.response) }),
+      },
+      ...failuresOf(Object.values(http.ApiErrorCode).filter(code => codes.has(code))),
     },
   }
 }
@@ -105,7 +140,7 @@ export function openApiDocument() {
     const path = route.path.replace(/:(\w+)/g, "{$1}")
     paths[path] = { ...paths[path], [route.method.toLowerCase()]: operation }
   }
-  for (const [name, exchange] of Object.entries<Exchange<any, any>>(http.AUTH_EXCHANGES)) add(exchange, exchangeOf(name, exchange))
+  for (const [name, exchange] of Object.entries<Exchange<any, any, any>>(http.AUTH_EXCHANGES)) add(exchange, exchangeOf(name, exchange))
   for (const [tag, operations] of Object.entries(API_GROUPS)) {
     for (const [name, operation] of Object.entries<Operation<any, any, any, any>>(operations)) add(operation, operationOf(name, tag, operation))
   }
@@ -127,6 +162,12 @@ export function openApiDocument() {
             in: "cookie",
             name: http.SESSION_COOKIE,
             description: "Set by the sign-in: HttpOnly, SameSite=Lax and, with HTTPS, Secure. The browser sends it on its own. No other header, parameter or field selects a member.",
+          },
+          [SETUP_SCHEME]: {
+            type: "apiKey",
+            in: "cookie",
+            name: http.SETUP_COOKIE,
+            description: "Set by redeeming a setup code that an operator created at the command line of the server. It admits to the first setup and to a recovery, and to nothing else. It ends with the setup, or after a short time.",
           },
         },
       },

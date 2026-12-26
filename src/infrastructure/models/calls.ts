@@ -13,6 +13,7 @@ import {
   type TraceRef,
 } from "../../../contracts"
 import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { PaidCallGate } from "../../shared/paid-calls"
 
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
@@ -29,6 +30,7 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
   operation: string
   // Says whose `model` it is. Both together name the model in usage.
   provider: string
+  gate: PaidCallGate
   input: JsonValue
   send: () => Promise<Reply<T>>
   // Reads the `usage` field of an answer that the SDK rejected.
@@ -46,11 +48,13 @@ export function chargedModel({ provider, model }: { provider: string; model: str
   return `${provider}/${ReportedName.safeParse(reported).data ?? model}`
 }
 
-// A redirect could take the prompt to another host, and each hop would be a request that nobody counted.
-export const fetchWithoutRedirects: typeof fetch = Object.assign(
-  (input: Parameters<typeof fetch>[0], init?: RequestInit) => fetch(input, { ...init, redirect: "manual" }),
-  { preconnect: fetch.preconnect },
-)
+// The only way in which a paid request leaves this process. The gate stands at the request itself, so no retry, no later call
+// of a run and no new caller can go around it. A redirect could take the prompt to another host, and each hop would be a
+// request that nobody counted.
+export const paidFetch = (gate: PaidCallGate): typeof fetch =>
+  Object.assign((input: Parameters<typeof fetch>[0], init?: RequestInit) => gate.issue(() => fetch(input, { ...init, redirect: "manual" })), {
+    preconnect: fetch.preconnect,
+  })
 
 // The one limit on concurrent vendor calls in this process.
 export class CallSlots {
@@ -111,6 +115,8 @@ export async function callOnce<T>(
   call: ModelCall<T>,
   attempt: number,
 ): Promise<Completed<T> | { failure: Failure }> {
+  // Before the call costs a place in the budget. The gate decides once more at the request itself.
+  await call.gate.check()
   if (call.allowance?.startCall() === false) {
     throw new OperationError(OperationErrorCode.BudgetExhausted, "No model call or token is left in this run")
   }

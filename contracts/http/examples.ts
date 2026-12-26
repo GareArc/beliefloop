@@ -1,8 +1,18 @@
 import type { Belief } from "../cognition/belief"
 import type { Source } from "../cognition/source"
-import { type ApiErrorCode, type ApiOperations, displayId, type OperationInput, type OperationResult } from "./index"
+import { type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
+import { ORGANIZATION_EXAMPLES } from "./organization-examples"
+import { SIGN_IN_EXAMPLES } from "./sign-in-settings-examples"
+import { MODEL_EXAMPLES } from "./models-examples"
+import { RUNTIME_EXAMPLES } from "./runtime-examples"
+import { EXPLORER_EXAMPLES } from "./explorer-examples"
+import { ANALYTICS_EXAMPLES } from "./analytics-examples"
+import { DISCOVERY_EXAMPLES } from "./discovery-examples"
+import { ASSISTANT_EXAMPLES } from "./assistant-examples"
+import { NOTIFICATION_EXAMPLES } from "./notifications-examples"
+import { SETTINGS_EXAMPLES } from "./settings-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
 
@@ -178,6 +188,16 @@ const filters = { delivery: "notify" as const }
 export const EXAMPLES: Examples = {
   ...MEMBER_EXAMPLES,
   ...SETUP_EXAMPLES,
+  ...SETTINGS_EXAMPLES,
+  ...ORGANIZATION_EXAMPLES,
+  ...SIGN_IN_EXAMPLES,
+  ...MODEL_EXAMPLES,
+  ...RUNTIME_EXAMPLES,
+  ...EXPLORER_EXAMPLES,
+  ...ANALYTICS_EXAMPLES,
+  ...DISCOVERY_EXAMPLES,
+  ...ASSISTANT_EXAMPLES,
+  ...NOTIFICATION_EXAMPLES,
   ...STATUS_EXAMPLES,
   getSession: {
     response: {
@@ -321,6 +341,9 @@ export const EXAMPLES: Examples = {
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
   ...intake.examples,
 }
+
+// Of the requests that need no session.
+export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } } = {}
 
 // Further answers and failures of some operations, for the OpenAPI document.
 export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }

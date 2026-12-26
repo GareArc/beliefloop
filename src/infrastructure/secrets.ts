@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto"
 import type { Seal } from "../application/sign-in"
 import type { SessionTokens } from "../modules/sessions"
+import type { SecretVault } from "../modules/settings"
 
 const KEY_BYTES = 32
 const NONCE_BYTES = 12
@@ -41,3 +42,9 @@ export function createSeal(secret: string, purpose: string): Seal {
     },
   }
 }
+
+// Each place has a key of its own, so a sealed secret opens nowhere else.
+export const createVault = (secret: string): SecretVault => ({
+  close: (place, text) => createSeal(secret, `setting ${place} v1`).close(text),
+  open: (place, sealed) => createSeal(secret, `setting ${place} v1`).open(sealed),
+})

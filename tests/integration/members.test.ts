@@ -22,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => migrated.drop())
 beforeEach(async () => {
   await emptyEverything(migrated.database)
-  await migrated.database.db.execute(sql`truncate members, member_sessions`)
+  await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
 })
 
 const rows = () => migrated.database.db.select().from(memberTable)
@@ -83,7 +83,7 @@ describe("signing in", () => {
     expect(ada.role).toBe("admin")
     expect([(await members.signIn(BEN)).role, (await members.signIn(ADA)).id]).toEqual(["member", ada.id])
     // Without the setting nobody does.
-    await migrated.database.db.execute(sql`truncate members, member_sessions`)
+    await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
     expect((await createStoredMembers(migrated.database, undefined, null).signIn(ADA)).role).toBe("member")
   })
 
@@ -103,7 +103,7 @@ describe("signing in", () => {
     await members.update(ben.id, ada.id, { role: "member" })
     expect((await members.signIn(ADA)).role).toBe("member")
 
-    await migrated.database.db.execute(sql`truncate members, member_sessions`)
+    await migrated.database.db.execute(sql`truncate members, member_sessions, groups, group_members`)
     const rivals = await Promise.all(Array.from({ length: 8 }, (_, index) => members.signIn({ ...ADA, subject: `google-rival-${index}` })))
     expect(rivals.map(({ role }) => role).sort()).toEqual(["admin", ...Array.from({ length: 7 }, () => "member" as const)])
   })

@@ -52,7 +52,9 @@ export function useApiQuery<K extends ReadName>(name: K, ...[input, { enabled = 
   })
 }
 
-export type PagedName = { [K in ReadName]: ApiOutput<K> extends { items: unknown[]; offset: number } ? K : never }[ReadName]
+type AnyPagedName = { [K in ReadName]: ApiOutput<K> extends { items: unknown[]; offset: number } ? K : never }[ReadName]
+// The lists that a screen reads page by page. Add an operation here and below when a screen needs it.
+export type PagedName = Extract<AnyPagedName, "listFindings" | "listBeliefs" | "listJudgments" | "listActivity" | "listTopics" | "listPullRequests">
 type Page<K extends PagedName> = Extract<ApiOutput<K>, { items: unknown[] }>
 export type ItemOf<K extends PagedName> = Page<K>["items"][number]
 

@@ -10,7 +10,7 @@ The schemas there are the contract. The server checks every request and every an
 - Times are UTC with milliseconds. `null` means "not yet" or "none". Unknown values say so by name.
 - A list takes `limit` (up to 200) and `offset` and returns `items`, `total`, `limit` and `offset`. Remove duplicates by ID while you poll.
 - Poll every `pollSeconds` of `GET /api/session`, on focus and after a write. There are no server events.
-- An error is `{ "error": { "code", "message", "retryable" } }`: `invalid_input` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `unsupported` (422), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. After `unauthenticated`, offer the sign-in.
+- An error is `{ "error": { "code", "message", "retryable" } }`: `invalid_input` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `unsupported` (422), `not_implemented` (501), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. After `unauthenticated`, offer the sign-in.
 - `mode` of `GET /api/session` is `live`, `replay` or `fixture`. Show the last two visibly.
 - `bun run dev:fixtures` serves these examples without a database or a sign-in. `bun run start` serves the real ones.
 
@@ -3084,6 +3084,215 @@ Response:
 ```
 
 </details>
+
+## Settings
+
+### GET /api/settings
+
+The version and the secrets of every area, without any value. Each area has its own operations for the rest. Operation `listSettings`. Only for an Admin. Errors: `forbidden`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "areas": [
+    {
+      "area": "github",
+      "version": 1,
+      "origin": "environment",
+      "updatedAt": "2026-12-20T09:00:00.000Z",
+      "updatedBy": null,
+      "secrets": {
+        "token": {
+          "isSet": true,
+          "isReadable": true
+        }
+      }
+    },
+    {
+      "area": "models",
+      "version": 2,
+      "origin": "stored",
+      "updatedAt": "2026-12-20T09:20:00.000Z",
+      "updatedBy": "alex",
+      "secrets": {
+        "deepseek": {
+          "isSet": true,
+          "isReadable": true
+        }
+      }
+    },
+    {
+      "area": "runtime",
+      "version": 0,
+      "origin": "default",
+      "updatedAt": null,
+      "updatedBy": null,
+      "secrets": {}
+    },
+    {
+      "area": "sign_in",
+      "version": 1,
+      "origin": "environment",
+      "updatedAt": "2026-12-20T09:00:00.000Z",
+      "updatedBy": null,
+      "secrets": {
+        "clientSecret": {
+          "isSet": true,
+          "isReadable": true
+        }
+      }
+    },
+    {
+      "area": "workspace",
+      "version": 0,
+      "origin": "default",
+      "updatedAt": null,
+      "updatedBy": null,
+      "secrets": {}
+    }
+  ]
+}
+```
+
+</details>
+
+### GET /api/settings/changes
+
+Who changed which setting when, the last first. Names and never values. Operation `listSettingsChanges`. Only for an Admin. Errors: `forbidden`.
+
+Query: `area` (sign_in, workspace, models, github, runtime), `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "5",
+      "area": "models",
+      "at": "2026-12-20T09:21:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "robin"
+      },
+      "action": "updated",
+      "outcome": "conflict",
+      "version": null,
+      "keys": [
+        "roles"
+      ]
+    },
+    {
+      "id": "4",
+      "area": "models",
+      "at": "2026-12-20T09:20:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "action": "updated",
+      "outcome": "applied",
+      "version": 2,
+      "keys": [
+        "deepseek"
+      ]
+    },
+    {
+      "id": "3",
+      "area": "sign_in",
+      "at": "2026-12-20T09:00:00.000Z",
+      "actor": {
+        "kind": "server",
+        "memberId": null
+      },
+      "action": "imported",
+      "outcome": "applied",
+      "version": 1,
+      "keys": [
+        "allowedDomain",
+        "clientId",
+        "clientSecret"
+      ]
+    },
+    {
+      "id": "2",
+      "area": "models",
+      "at": "2026-12-20T09:00:00.000Z",
+      "actor": {
+        "kind": "server",
+        "memberId": null
+      },
+      "action": "imported",
+      "outcome": "applied",
+      "version": 1,
+      "keys": [
+        "deepseek"
+      ]
+    },
+    {
+      "id": "1",
+      "area": "github",
+      "at": "2026-12-20T09:00:00.000Z",
+      "actor": {
+        "kind": "server",
+        "memberId": null
+      },
+      "action": "imported",
+      "outcome": "applied",
+      "version": 1,
+      "keys": [
+        "token"
+      ]
+    }
+  ],
+  "total": 5,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
+## Workspace and groups
+
+
+
+## Sign-in settings
+
+
+
+## Models
+
+
+
+## Runtime
+
+
+
+## Belief explorer
+
+
+
+## Analytics
+
+
+
+## Discovery
+
+
+
+## Assistant
+
+
+
+## Notifications
+
+
 
 ## Topics
 

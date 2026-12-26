@@ -1,5 +1,6 @@
 import type { ActorKind, EmbeddingModel, ModelGateway, VectorSpace } from "../../../contracts"
 import { ModelConfigurationError } from "../../shared/model-configuration"
+import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
 import {
   Adapter,
@@ -26,6 +27,7 @@ export type Models = {
 export function createModels(
   { generation, embedding, roles, concurrentCalls }: ModelConfig,
   environment: Record<string, string | undefined>,
+  gate: PaidCallGate = OPEN_GATE,
 ): Models {
   const slots = new CallSlots(concurrentCalls)
   const missing = new Set<string>()
@@ -40,13 +42,13 @@ export function createModels(
     const key = secret(profile.keyEnv)
     const gateway =
       gateways.get(profile.name) ??
-      (key ? createGenerationGateway(profile, key, slots) : { generate: rejectWithout(profile) })
+      (key ? createGenerationGateway(profile, key, slots, gate) : { generate: rejectWithout(profile) })
     gateways.set(profile.name, gateway)
     return gateway
   }
   const standard = bind(generation)
   const overrides = new Map(Object.entries(roles).map(([role, profile]) => [role, bind(profile)]))
-  const { model, close } = createEmbedding(embedding, secret, slots)
+  const { model, close } = createEmbedding(embedding, secret, slots, gate)
 
   return { generation: role => overrides.get(role) ?? standard, embedding: model, missingSecrets: [...missing], close }
 }
@@ -55,6 +57,7 @@ function createEmbedding(
   profile: EmbeddingProfile,
   secret: (name: string) => string | undefined,
   slots: CallSlots,
+  gate: PaidCallGate,
 ): { model: EmbeddingModel; close(): Promise<void> } {
   if (profile.adapter === Adapter.Transformers) {
     const model = createLocalEmbedding(profile)
@@ -62,7 +65,7 @@ function createEmbedding(
   }
   const key = secret(profile.keyEnv)
   const space: VectorSpace = remoteSpace(profile)
-  const model = key ? createRemoteEmbedding(profile, key, slots) : { space, embed: rejectWithout(profile) }
+  const model = key ? createRemoteEmbedding(profile, key, slots, gate) : { space, embed: rejectWithout(profile) }
   return { model, close: async () => {} }
 }
 

@@ -22,12 +22,13 @@ import {
   OperationErrorCode,
   ToolCall,
 } from "../../../contracts"
+import type { PaidCallGate } from "../../shared/paid-calls"
 import {
   type CallSlots,
   callWithRetries,
   chargedModel,
   type Failure,
-  fetchWithoutRedirects as fetch,
+  paidFetch,
   type Reply,
   throwIfStopped,
 } from "./calls"
@@ -51,8 +52,8 @@ const ProviderState = z.strictObject({
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-export function createGenerationGateway(profile: GenerationProfile, apiKey: string, slots: CallSlots): ModelGateway {
-  const model = createModel(profile, apiKey)
+export function createGenerationGateway(profile: GenerationProfile, apiKey: string, slots: CallSlots, gate: PaidCallGate): ModelGateway {
+  const model = createModel(profile, apiKey, gate)
   return {
     async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
       throwIfStopped(context.signal)
@@ -62,14 +63,15 @@ export function createGenerationGateway(profile: GenerationProfile, apiKey: stri
       const { provider, model: name } = profile
       const call = { operation: "model.generate", provider, model: name, profile: profile.name, input: prepared.input }
       const purpose = request.purpose ?? null
-      const options = { purpose, send, readUsage: normalizeUsage, trace, signal, allowance }
+      const options = { purpose, send, readUsage: normalizeUsage, trace, signal, allowance, gate }
       const completed = await callWithRetries<Answer<T>>(slots, { ...call, ...options })
       return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }
     },
   }
 }
 
-function createModel(profile: GenerationProfile, apiKey: string): SdkModel {
+function createModel(profile: GenerationProfile, apiKey: string, gate: PaidCallGate): SdkModel {
+  const fetch = paidFetch(gate)
   if (profile.adapter === Adapter.DeepSeek) {
     return createDeepSeek({ apiKey, baseURL: profile.baseUrl, fetch })(profile.model)
   }

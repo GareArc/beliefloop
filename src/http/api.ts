@@ -9,19 +9,25 @@ import {
   type CookieChange,
   type Cookies,
   errorsOf,
+  ExecutionMode,
   type Exchange,
   type ExchangeHandlers,
   type ExchangeResult,
   type Exchanges,
   type Handlers,
   HttpMethod,
+  ImplementationStatus,
   isAllowed,
+  type LiveHandlers,
+  MODE_HEADER,
   type Operation,
   type Operations,
+  PENDING_MESSAGE,
   type Principal,
   SIMULATED_MEMBER_HEADER,
 } from "../../contracts/http"
 import type { Log } from "../shared/log"
+import type { z } from "zod"
 
 // What a request brings to say who sent it. Only a simulated identity reads `simulatedMember`.
 export type Credentials = { cookies: Cookies; simulatedMember: string | null }
@@ -35,6 +41,9 @@ export type ApiOptions<E extends Exchanges = Exchanges> = {
   // The origin that browsers use, for example `https://beliefloop.example.com`. A write from another one is refused, and
   // cookies are only sent over HTTPS if it has it. Null for a simulated identity, which has no cookie to protect.
   publicOrigin: string | null
+  // On every answer, so that nobody takes an example for a fact. Only a `fixture` answers a planned operation, with the
+  // handler that it brings for it. Any other server refuses it, whatever it was given.
+  mode?: ExecutionMode
   // The OpenAPI document of these operations, served as it is.
   document?: object
 }
@@ -50,6 +59,7 @@ const TRANSLATED: Partial<Record<OperationErrorCode, ApiErrorCode>> = {
   [OperationErrorCode.UnsupportedCapability]: ApiErrorCode.Unsupported,
   // An operator has to act, for example after a wrong database password. The build does support the operation.
   [OperationErrorCode.Misconfigured]: ApiErrorCode.Unavailable,
+  [OperationErrorCode.Paused]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Unavailable]: ApiErrorCode.Unavailable,
   [OperationErrorCode.Timeout]: ApiErrorCode.Unavailable,
 }
@@ -99,10 +109,10 @@ function parseAll(parts: Record<string, { success: boolean; data?: unknown; erro
 
 // Turns the table of operations into routes. A route checks who asks and whether they may, validates, calls its handler
 // and validates the answer. Everything else is the work of the application service behind the handler.
-export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: Handlers<T>, options: ApiOptions<E>): Hono {
-  const { log, authenticate, exchanges, publicOrigin, document } = options
+export function createApi<T extends Operations, E extends Exchanges = Exchanges>(operations: T, handlers: LiveHandlers<T> | Handlers<T>, options: ApiOptions<E>): Hono {
+  const { log, authenticate, exchanges, publicOrigin, document, mode = ExecutionMode.Live } = options
   const api = new Hono()
-  const NO_STORE = { "Cache-Control": "no-store" }
+  const HEADERS = { "Cache-Control": "no-store", [MODE_HEADER]: mode }
 
   // A browser names the page that a write comes from. A program that is no browser can leave it out, and it brings no
   // cookie of somebody else.
@@ -121,10 +131,17 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
       log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
     }
     if (declared && !declared.includes(failure.code)) log("api_error_undeclared", { operation: name, code: failure.code })
-    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: NO_STORE })
+    return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: HEADERS })
   }
 
-  for (const [name, definition] of Object.entries<Exchange<any, any>>(exchanges?.operations ?? {})) {
+  function checkedAnswer(name: string, schema: z.ZodType, result: unknown): unknown {
+    const answer = schema.safeParse(result)
+    if (answer.success) return answer.data
+    log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }) => `${path.join(".")} ${code}`) })
+    throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
+  }
+
+  for (const [name, definition] of Object.entries<Exchange<any, any, any>>(exchanges?.operations ?? {})) {
     const handler = exchanges!.handlers[name as keyof E] as unknown as AnyExchange
     api.on(definition.method, definition.path, async context => {
       try {
@@ -133,11 +150,12 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           query: definition.query.safeParse(queryOf(context.req.url)),
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { query: unknown; body: unknown }
-        const { location, cookies = [] } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
-        const headers = new Headers(NO_STORE)
+        const { location, cookies = [], body } = await handler({ ...parsed, cookies: cookiesOf(context.req.raw) })
+        const headers = new Headers(HEADERS)
         if (location !== undefined) headers.set("Location", location)
         for (const cookie of cookies) headers.append("Set-Cookie", setCookie(cookie))
-        return new Response(null, { status: definition.status, headers })
+        if (definition.status !== 200) return new Response(null, { status: definition.status, headers })
+        return Response.json(checkedAnswer(name, definition.response, body), { headers })
       } catch (error) {
         return failed(name, error, null)
       }
@@ -145,7 +163,8 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
   }
 
   for (const [name, definition] of Object.entries<AnyOperation>(operations)) {
-    const handler = handlers[name as keyof T] as unknown as AnyHandler
+    const isBuilt = definition.status === ImplementationStatus.Implemented || mode === ExecutionMode.Fixture
+    const handler = isBuilt ? ((handlers as Record<string, unknown>)[name] as AnyHandler) : pending
     const declared = errorsOf(definition)
     api.on(definition.method, definition.path, async context => {
       try {
@@ -158,12 +177,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { params: unknown; query: unknown; body: unknown }
         const result = await handler({ ...parsed, principal, viewerId: principal.memberId })
-        const answer = definition.response.safeParse(result)
-        if (!answer.success) {
-          log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }: { path: PropertyKey[]; code: string }) => `${path.join(".")} ${code}`) })
-          throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
-        }
-        return context.json(answer.data as object, 200, NO_STORE)
+        return context.json(checkedAnswer(name, definition.response, result) as object, 200, HEADERS)
       } catch (error) {
         return failed(name, error, declared)
       }
@@ -176,7 +190,12 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
 
 const cookiesOf = (request: Request): Cookies => parseCookies(request.headers.get("cookie") ?? "")
 
-// Handlers of a group that this build does not have yet. They say so and never invent an answer.
+// The answer to a planned operation, once the request has passed every check of an ordinary one.
+const pending: AnyHandler = async () => {
+  throw new ApiError(ApiErrorCode.NotImplemented, PENDING_MESSAGE)
+}
+
+// Handlers for a test that binds only some of the services. They say so and never invent an answer.
 export function notBuilt<T extends Operations>(operations: T): Handlers<T> {
   const refuse = async () => {
     throw new ApiError(ApiErrorCode.Unsupported, "This build does not offer this operation yet")

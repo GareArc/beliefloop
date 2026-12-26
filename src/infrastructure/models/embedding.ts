@@ -13,13 +13,14 @@ import {
   type CallSlots,
   callWithRetries,
   chargedModel,
-  fetchWithoutRedirects as fetch,
   type Failure,
+  paidFetch,
   type Reply,
   ReportedName,
   throwIfStopped,
   untilStopped,
 } from "./calls"
+import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import type { LocalEmbeddingProfile, RemoteEmbeddingProfile } from "./config"
 import { LOCAL_MODELS } from "./local-models"
 import { normalizeUsage } from "./usage"
@@ -61,10 +62,10 @@ const reject = (code: OperationErrorCode, message: string): { failure: Failure }
 const readUsage = (usage: unknown) => normalizeUsage({ completion_tokens: 0, ...(usage as object | undefined) })
 
 // One request per `embed`, so the caller chooses the batch size.
-export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, apiKey: string, slots: CallSlots): EmbeddingModel {
+export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, apiKey: string, slots: CallSlots, gate: PaidCallGate): EmbeddingModel {
   const { provider: name, baseUrl: baseURL, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
-  const sdkModel = createOpenAICompatible({ name, apiKey, baseURL, fetch }).embeddingModel(model)
+  const sdkModel = createOpenAICompatible({ name, apiKey, baseURL, fetch: paidFetch(gate) }).embeddingModel(model)
 
   const send = async (texts: string[], abortSignal?: AbortSignal): Promise<Reply<number[][]>> => {
     // The SDK's `embedMany` throws the usage away when the vendor returns the wrong number of vectors.
@@ -86,7 +87,7 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, apiKey: s
       if (texts.length === 0) return { vectors: [], usage: null }
       checkSize(texts, maxRequestBytes, await sdkModel.maxEmbeddingsPerCall)
       const call = { operation: OPERATION, provider: name, model, profile: profile.name, purpose: null, input: { texts } }
-      const options = { send: () => send(texts, signal), readUsage, signal, trace, allowance }
+      const options = { send: () => send(texts, signal), readUsage, signal, trace, allowance, gate }
       const { value, charge } = await callWithRetries(slots, { ...call, ...options })
       return { vectors: value, usage: charge.usage }
     },
@@ -154,7 +155,7 @@ export function createLocalEmbedding({ name, model, maxRequestBytes }: LocalEmbe
       checkSize(texts, maxRequestBytes)
       // No allowance: this machine does the work, and nobody charges for it.
       const call = { operation: OPERATION, provider: LOCAL_PROVIDER, model, profile: name, purpose: null, input: { texts } }
-      const run = callOnce({ ...call, send: () => send(texts, signal), readUsage: () => null, signal, trace }, 1)
+      const run = callOnce({ ...call, send: () => send(texts, signal), readUsage: () => null, signal, trace, gate: OPEN_GATE }, 1)
       running.add(run)
       try {
         const outcome = await run

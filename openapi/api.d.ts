@@ -487,6 +487,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The version and the secrets of every area, without any value. Each area has its own operations for the rest
+         * @description Only for an Admin.
+         */
+        get: operations["listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who changed which setting when, the last first. Names and never values
+         * @description Only for an Admin.
+         */
+        get: operations["listSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -888,7 +928,7 @@ export interface components {
         ApiFailure: {
             error: {
                 /** @enum {string} */
-                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "unavailable" | "internal";
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "not_implemented" | "unavailable" | "internal";
                 message: components["schemas"]["Text"];
                 retryable: boolean;
             };
@@ -1090,7 +1130,7 @@ export interface components {
                     at: components["schemas"]["Timestamp"];
                     succeeded: boolean;
                     /** @description The normalized code of the failure, or null if it succeeded. What the provider answered is not told */
-                    failureCode: ("already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "invalid_input" | "forbidden") | null;
+                    failureCode: ("already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden") | null;
                 } | null;
             };
             /** @description Whether this server looks for findings on its own. `switched_on` says that it looks for work all the time, and `investigation` whether there is any. `not_run_here`: the server answers and computes nothing, as in a replay */
@@ -1412,7 +1452,7 @@ export interface components {
         };
         OperationFailure: {
             /** @enum {string} */
-            code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "invalid_input" | "forbidden";
+            code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
             message: components["schemas"]["Text"];
             retryable: boolean;
         };
@@ -1697,6 +1737,52 @@ export interface components {
             };
             unreadPriority: number;
             isPinned: boolean;
+        };
+        SettingsSummary: {
+            /** @enum {string} */
+            area: "sign_in" | "workspace" | "models" | "github" | "runtime";
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description Every secret that was ever stored here, by name. Never a value */
+            secrets: {
+                [key: string]: components["schemas"]["SecretState"];
+            };
+        };
+        SecretState: {
+            /** @description Whether a value is stored that this server can read. It does not say that the value works */
+            isSet: boolean;
+            /** @description False if a value is stored under another encryption key. Replace it */
+            isReadable: boolean;
+        };
+        SettingsChange: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            area: "sign_in" | "workspace" | "models" | "github" | "runtime";
+            at: components["schemas"]["Timestamp"];
+            actor: {
+                /** @enum {string} */
+                kind: "member" | "operator" | "server";
+                memberId: components["schemas"]["Id"] | null;
+            };
+            /** @enum {string} */
+            action: "imported" | "updated" | "reset" | "activated";
+            /**
+             * @description Only `applied` changed anything
+             * @enum {string}
+             */
+            outcome: "applied" | "conflict" | "refused";
+            /** @description The version that it made. Null if nothing changed */
+            version: number | null;
+            /** @description The names of what changed or should have. Never a value */
+            keys: components["schemas"]["Text"][];
         };
         IntakeCapabilities: {
             github: {
@@ -2095,6 +2181,9 @@ export type ReuseView = components['schemas']['ReuseView'];
 export type TraceRef = components['schemas']['TraceRef'];
 export type ActivityEvent = components['schemas']['ActivityEvent'];
 export type TopicSummary = components['schemas']['TopicSummary'];
+export type SettingsSummary = components['schemas']['SettingsSummary'];
+export type SecretState = components['schemas']['SecretState'];
+export type SettingsChange = components['schemas']['SettingsChange'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
@@ -5735,6 +5824,214 @@ export interface operations {
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "areas": [
+                     *         {
+                     *           "area": "github",
+                     *           "version": 1,
+                     *           "origin": "environment",
+                     *           "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *           "updatedBy": null,
+                     *           "secrets": {
+                     *             "token": {
+                     *               "isSet": true,
+                     *               "isReadable": true
+                     *             }
+                     *           }
+                     *         },
+                     *         {
+                     *           "area": "models",
+                     *           "version": 2,
+                     *           "origin": "stored",
+                     *           "updatedAt": "2026-12-20T09:20:00.000Z",
+                     *           "updatedBy": "alex",
+                     *           "secrets": {
+                     *             "deepseek": {
+                     *               "isSet": true,
+                     *               "isReadable": true
+                     *             }
+                     *           }
+                     *         },
+                     *         {
+                     *           "area": "runtime",
+                     *           "version": 0,
+                     *           "origin": "default",
+                     *           "updatedAt": null,
+                     *           "updatedBy": null,
+                     *           "secrets": {}
+                     *         },
+                     *         {
+                     *           "area": "sign_in",
+                     *           "version": 1,
+                     *           "origin": "environment",
+                     *           "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *           "updatedBy": null,
+                     *           "secrets": {
+                     *             "clientSecret": {
+                     *               "isSet": true,
+                     *               "isReadable": true
+                     *             }
+                     *           }
+                     *         },
+                     *         {
+                     *           "area": "workspace",
+                     *           "version": 0,
+                     *           "origin": "default",
+                     *           "updatedAt": null,
+                     *           "updatedBy": null,
+                     *           "secrets": {}
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        areas: components["schemas"]["SettingsSummary"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSettingsChanges: {
+        parameters: {
+            query?: {
+                area?: "sign_in" | "workspace" | "models" | "github" | "runtime";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "5",
+                     *           "area": "models",
+                     *           "at": "2026-12-20T09:21:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "robin"
+                     *           },
+                     *           "action": "updated",
+                     *           "outcome": "conflict",
+                     *           "version": null,
+                     *           "keys": [
+                     *             "roles"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "4",
+                     *           "area": "models",
+                     *           "at": "2026-12-20T09:20:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "action": "updated",
+                     *           "outcome": "applied",
+                     *           "version": 2,
+                     *           "keys": [
+                     *             "deepseek"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "3",
+                     *           "area": "sign_in",
+                     *           "at": "2026-12-20T09:00:00.000Z",
+                     *           "actor": {
+                     *             "kind": "server",
+                     *             "memberId": null
+                     *           },
+                     *           "action": "imported",
+                     *           "outcome": "applied",
+                     *           "version": 1,
+                     *           "keys": [
+                     *             "allowedDomain",
+                     *             "clientId",
+                     *             "clientSecret"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "2",
+                     *           "area": "models",
+                     *           "at": "2026-12-20T09:00:00.000Z",
+                     *           "actor": {
+                     *             "kind": "server",
+                     *             "memberId": null
+                     *           },
+                     *           "action": "imported",
+                     *           "outcome": "applied",
+                     *           "version": 1,
+                     *           "keys": [
+                     *             "deepseek"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "1",
+                     *           "area": "github",
+                     *           "at": "2026-12-20T09:00:00.000Z",
+                     *           "actor": {
+                     *             "kind": "server",
+                     *             "memberId": null
+                     *           },
+                     *           "action": "imported",
+                     *           "outcome": "applied",
+                     *           "version": 1,
+                     *           "keys": [
+                     *             "token"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "total": 5,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["SettingsChange"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

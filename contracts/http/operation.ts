@@ -16,10 +16,12 @@ import { Access, type Principal } from "./access"
 // - A person signs in with Google. Then the cookie `beliefloop_session` says who looks and acts. A script cannot read it,
 //   and a browser sends it on its own. Nothing in a URL, a header or a body selects a member.
 // - A write is refused if its `Origin` is not the public origin of the server. A client sends nothing extra for that.
-// - Every operation needs a session. `access` says whether any active member may call it or only an Admin.
+// - Every operation needs a session. `access` says whether any active member may call it or only an Admin, and `status`
+//   whether a live server can answer it.
 // - Private candidates appear nowhere: not in a list, a count, a search, an activity or a link.
 
 export const SESSION_COOKIE = "beliefloop_session"
+export const SETUP_COOKIE = "beliefloop_setup"
 
 export const ApiErrorCode = {
   // 400. The input breaks the contract, or it names a member that does not exist.
@@ -34,6 +36,8 @@ export const ApiErrorCode = {
   Conflict: "conflict",
   // 422. This build does not support what was asked.
   Unsupported: "unsupported",
+  // 501. The operation is agreed on and not built yet. See `ImplementationStatus`. Trying again does not help.
+  NotImplemented: "not_implemented",
   // 503. Trying again can help.
   Unavailable: "unavailable",
   // 500
@@ -48,6 +52,7 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   conflict: 409,
   unsupported: 422,
+  not_implemented: 501,
   unavailable: 503,
   internal: 500,
 }
@@ -69,16 +74,28 @@ export class ApiError extends Error {
   }
 }
 
+// - implemented: a real use case answers in a live server.
+// - planned: the request, the answer and the examples are agreed on, and the use case is not built. A live server checks the
+//   session, the origin, the permission and the input as always, and then answers 501 `not_implemented`. It never answers
+//   with an example. A fixture server does, and it says in `GET /api/session` and in the header below that it is one.
+// It says nothing about a missing key or a pause: those are states of an implemented operation.
+export const ImplementationStatus = { Implemented: "implemented", Planned: "planned" } as const
+export type ImplementationStatus = ValueOf<typeof ImplementationStatus>
+export const PENDING_MESSAGE = "Feature pending"
+// On every answer of the API: `live`, `replay` or `fixture`.
+export const MODE_HEADER = "X-Execution-Mode"
+
 export const HttpMethod = { Get: "GET", Post: "POST", Put: "PUT", Patch: "PATCH", Delete: "DELETE" } as const
 export type HttpMethod = ValueOf<typeof HttpMethod>
 
 type Shape = z.ZodRawShape
-export type Operation<P extends Shape = Shape, Q extends Shape = Shape, B extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType> = {
+export type Operation<P extends Shape = Shape, Q extends Shape = Shape, B extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType, S extends ImplementationStatus = ImplementationStatus> = {
   method: HttpMethod
   // Parameters are written `:name`. A value is one path segment, percent-encoded.
   path: `/api/${string}`
   summary: string
   access: typeof Access.Member | typeof Access.Admin
+  status: S
   // The failures that it can answer with, beside those that follow from its shape. See `errorsOf`.
   errors: ApiErrorCode[]
   params: z.ZodObject<P>
@@ -89,11 +106,17 @@ export type Operation<P extends Shape = Shape, Q extends Shape = Shape, B extend
 
 const none = z.strictObject({})
 
-export function operation<R extends z.ZodType, P extends Shape = {}, Q extends Shape = {}, B extends z.ZodType = z.ZodUndefined>(
-  definition: Pick<Operation, "method" | "path" | "summary"> & Partial<Pick<Operation, "access" | "errors">> & { params?: P; query?: Q; body?: B; response: R },
-): Operation<P, Q, B, R> {
+// An operation is implemented unless it says `status: ImplementationStatus.Planned`.
+export function operation<
+  R extends z.ZodType,
+  P extends Shape = {},
+  Q extends Shape = {},
+  B extends z.ZodType = z.ZodUndefined,
+  const S extends ImplementationStatus = typeof ImplementationStatus.Implemented,
+>(definition: Pick<Operation, "method" | "path" | "summary"> & Partial<Pick<Operation, "access" | "errors">> & { params?: P; query?: Q; body?: B; response: R; status?: S }): Operation<P, Q, B, R, S> {
   return {
     access: Access.Member,
+    status: ImplementationStatus.Implemented as S,
     errors: [],
     ...definition,
     params: definition.params ? z.strictObject(definition.params) : (none as never),
@@ -103,11 +126,11 @@ export function operation<R extends z.ZodType, P extends Shape = {}, Q extends S
 }
 
 // Every failure that an operation can answer with.
-export function errorsOf({ method, access, errors, params }: Operation<any, any, any, any>): ApiErrorCode[] {
-  const { InvalidInput, Unauthenticated, Forbidden, NotFound, Internal, Unavailable } = ApiErrorCode
+export function errorsOf({ method, access, errors, params, status }: Operation<any, any, any, any>): ApiErrorCode[] {
+  const { InvalidInput, Unauthenticated, Forbidden, NotFound, NotImplemented, Internal, Unavailable } = ApiErrorCode
   const isRefusable = access === Access.Admin || method !== HttpMethod.Get
   const hasSubject = Object.keys(params.shape).length > 0
-  const found = new Set([InvalidInput, Unauthenticated, ...(isRefusable ? [Forbidden] : []), ...(hasSubject ? [NotFound] : []), ...errors, Internal, Unavailable])
+  const found = new Set([InvalidInput, Unauthenticated, ...(isRefusable ? [Forbidden] : []), ...(hasSubject ? [NotFound] : []), ...(status === ImplementationStatus.Planned ? [NotImplemented] : []), ...errors, Internal, Unavailable])
   return Object.values(ApiErrorCode).filter(code => found.has(code))
 }
 
@@ -130,33 +153,50 @@ export type HandlerInput<O extends Operation<any, any, any, any>> = {
 export type OperationResult<O extends Operation<any, any, any, any>> = z.input<O["response"]>
 // The application service of one group of operations. A handler takes validated input and returns the response body.
 export type Handlers<T extends Operations> = { [K in keyof T]: (input: HandlerInput<T[K]>) => Promise<OperationResult<T[K]>> }
+// The names of the operations of a group that a live server has to answer.
+export type ImplementedIn<T extends Operations> = { [K in keyof T]: T[K]["status"] extends typeof ImplementationStatus.Planned ? never : K }[keyof T]
+// What a live server binds. A planned operation has no handler, so the delivery layer answers for it.
+export type LiveHandlers<T extends Operations> = Pick<Handlers<T>, ImplementedIn<T>>
 
-// A step of the sign-in. It needs no session, answers without a body and may set or clear cookies. A browser goes to a
-// redirect by navigation, and no script calls one with `fetch`.
-export type Exchange<Q extends Shape = Shape, B extends z.ZodType = z.ZodType> = {
+// A request that needs no session, because it leads to one: a step of the sign-in or of the first setup. It may set or
+// clear cookies, and its handler checks whatever admits it.
+export type Exchange<Q extends Shape = Shape, B extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType> = {
   method: HttpMethod
   path: `/api/${string}`
   summary: string
-  // 302 answers with `Location`, and 204 with nothing.
-  status: 302 | 204
+  // 302 answers with `Location`: a browser goes there by navigation, and no script calls it with `fetch`. 204 answers with
+  // nothing, and 200 with `response`.
+  status: 200 | 204 | 302
   // What the answer means, for the documents.
   outcome: string
   // Unknown parameters are ignored, because the identity provider adds some of its own.
   query: z.ZodObject<Q>
   body: B
+  response: R
+  // Who gets an answer, for the documents: anyone, whoever redeemed a setup code, or an Admin with a session.
+  admits: "anyone" | "setup" | "admin"
+  // Beside those that follow from its shape.
+  errors: ApiErrorCode[]
 }
-export function exchange<Q extends Shape = {}, B extends z.ZodType = z.ZodUndefined>(
-  definition: Omit<Exchange, "query" | "body"> & { query?: Q; body?: B },
-): Exchange<Q, B> {
-  return { ...definition, query: z.object(definition.query ?? ({} as Q)), body: (definition.body ?? z.undefined()) as B }
+export function exchange<Q extends Shape = {}, B extends z.ZodType = z.ZodUndefined, R extends z.ZodType = z.ZodUndefined>(
+  definition: Pick<Exchange, "method" | "path" | "summary" | "status" | "outcome"> & Partial<Pick<Exchange, "admits" | "errors">> & { query?: Q; body?: B; response?: R },
+): Exchange<Q, B, R> {
+  return {
+    admits: "anyone",
+    errors: [],
+    ...definition,
+    query: z.object(definition.query ?? ({} as Q)),
+    body: (definition.body ?? z.undefined()) as B,
+    response: (definition.response ?? z.undefined()) as R,
+  }
 }
-export type Exchanges = Record<string, Exchange<any, any>>
+export type Exchanges = Record<string, Exchange<any, any, any>>
 export type Cookies = Readonly<Record<string, string>>
 // The delivery layer adds HttpOnly, SameSite=Lax and, with HTTPS, Secure. Zero seconds remove the cookie.
 export type CookieChange = { name: string; value: string; maxAgeSeconds: number; path?: string }
-export type ExchangeInput<E extends Exchange<any, any>> = { query: z.output<E["query"]>; body: z.output<E["body"]>; cookies: Cookies }
-export type ExchangeResult = { location?: string; cookies?: CookieChange[] }
-export type ExchangeHandlers<T extends Exchanges> = { [K in keyof T]: (input: ExchangeInput<T[K]>) => Promise<ExchangeResult> }
+export type ExchangeInput<E extends Exchange<any, any, any>> = { query: z.output<E["query"]>; body: z.output<E["body"]>; cookies: Cookies }
+export type ExchangeResult<E extends Exchange<any, any, any> = Exchange<any, any, any>> = { location?: string; cookies?: CookieChange[]; body?: z.input<E["response"]> }
+export type ExchangeHandlers<T extends Exchanges> = { [K in keyof T]: (input: ExchangeInput<T[K]>) => Promise<ExchangeResult<T[K]>> }
 
 // Query values arrive as text.
 export const queryNumber = (schema: z.ZodType<number, number>) => z.coerce.number().pipe(schema)

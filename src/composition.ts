@@ -29,6 +29,7 @@ import { createFindingViews } from "./application/findings"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
+import { createSettingsHandlers } from "./application/settings"
 import { memberPeople, type People, presetPeople } from "./application/people"
 import { createSetupService } from "./application/setup"
 import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
@@ -48,12 +49,14 @@ import { createInteractionStore } from "./infrastructure/postgres/interaction-st
 import { createMemberStore } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
+import { createPaidCallControl, type PaidCallControl } from "./infrastructure/postgres/paid-call-gate"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createSessionStore } from "./infrastructure/postgres/session-store"
+import { createSettingsStore } from "./infrastructure/postgres/settings-store"
 import { createSetupStore } from "./infrastructure/postgres/setup-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
-import { createSeal, createSessionTokens } from "./infrastructure/secrets"
+import { createSeal, createSessionTokens, createVault } from "./infrastructure/secrets"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
@@ -62,6 +65,7 @@ import { createCandidateReviewer, createInvestigator, createSkeptic } from "./mo
 import { AdminProblem, createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSessions, type Sessions } from "./modules/sessions"
+import { createSettings, type SettingsService } from "./modules/settings"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -269,6 +273,10 @@ export type Application = Platform & {
   topics: Topics
   // The workspace, its groups and the preset members.
   directory: Directory
+  // Versioned settings and their secrets. Each owner defines its own area.
+  settings: SettingsService
+  // Stands before every paid model call of every process that uses this database.
+  paidCalls: PaidCallControl
   identity: IdentityService
   // The HTTP operations of `contracts/http`.
   api: Hono
@@ -311,7 +319,9 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
   const core = createCognitiveCore({ ...stores, now })
-  const models = createModels(modelConfig, process.env)
+  const settingsService = createSettings({ store: createSettingsStore(database), vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
+  const paidCalls = createPaidCallControl(database)
+  const models = createModels(modelConfig, process.env, paidCalls)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
   const memory = createMemory({
     canonical: core,
@@ -550,6 +560,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const api = createApi(
     API_OPERATIONS,
     {
+      // The versions of all settings and who changed them (#93). What a setting means stands with its owner.
+      ...createSettingsHandlers(settingsService),
       // Members (#86).
       ...createMemberHandlers({ people, members }),
       // Setup and personal welcome (#88).
@@ -587,12 +599,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         now,
       }),
     },
-    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, document: openApi },
+    { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
   )
 
   return {
     ...platform,
     directory,
+    settings: settingsService,
+    paidCalls,
     identity,
     api,
     ingestion,
