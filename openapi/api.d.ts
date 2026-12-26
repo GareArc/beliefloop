@@ -656,6 +656,402 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/beliefs/{beliefKey}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/beliefs/{beliefKey}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which Belief replaced which and why, before this one and after it */
+        get: operations["getBeliefReplacements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/beliefs/{beliefKey}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickets/{ticketId}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole trace of a published finding as one graph: the judgment that asked, every adopted Belief down to the exact lines of the captures, what its answer became and which later judgments adopted that. It has no limit, so only a missing record is a gap. The same records as `GET /api/tickets/:ticketId/trace`, which also has the usage */
+        get: operations["getTicketGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getAnalyticsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published and resolved Tickets over time. Every filter narrows it
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getTicketTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/beliefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getBeliefTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each repository and all documents brought in, and how current each one is
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getSourceStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the Tickets that were published in a period spread over the active Topics
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getTopicDistribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getRunStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getUsageStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/related/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the records connect directly with one record, by relation. `key` is that of its reference
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/next-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this member can do next, the most helpful first. A recommendation: nothing depends on it, and an empty list says that nothing is left to recommend. Steps of the shared setup are only named to an Admin, who can do them. `GET /api/setup` shows them to everybody */
+        get: operations["listNextSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guides/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How to prepare a document so that it can be compared with what else is known. It submits nothing */
+        get: operations["getDocumentGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own conversations with the assistant, the last used first
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Starts an empty one. Nothing is asked yet, and no model is called
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One own conversation with its messages, also while an answer is being written
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/assistant/conversations/{conversationId}/messages/{messageId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is
+         * @description Planned: a live server answers 501, and a fixture server with the examples.
+         */
+        post: operations["stopAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -1232,6 +1628,10 @@ export interface components {
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
+        /** @description The IANA name of the time zone in which days, weeks and months begin */
+        TimeZone: components["schemas"]["Text"];
+        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+        EntityKey: components["schemas"]["Text"];
         /** @description The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved */
         SavedQuery: {
             /** @constant */
@@ -2233,6 +2633,575 @@ export interface components {
             /** @description Active ones by name, then disabled ones */
             members: components["schemas"]["Member"][];
         };
+        BeliefGraph: {
+            /** @description The node of the Belief that was asked for */
+            root: components["schemas"]["EntityKey"];
+            /** @enum {string} */
+            direction: "upstream" | "downstream" | "both";
+            depth: number;
+            nodeLimit: number;
+            graph: components["schemas"]["EvidenceGraph"];
+        };
+        EvidenceGraph: {
+            nodes: components["schemas"]["GraphNode"][];
+            edges: components["schemas"]["GraphEdge"][];
+            /** @description Every end of an edge that is no node */
+            gaps: {
+                /** @description The ID that the node would have */
+                id: components["schemas"]["EntityKey"];
+                ref: components["schemas"]["EntityRef"];
+                /**
+                 * @description `missing`: a record names it, and it cannot be found. `depth_limit` or `node_limit`: it is there, and the limit of the request left it out. Ask for the graph around it to go on
+                 * @enum {string}
+                 */
+                reason: "missing" | "depth_limit" | "node_limit";
+            }[];
+            /** @description How many more records stand just behind the limit and are not even named in `gaps`, because there are too many. Their edges are left out too */
+            unlisted: number;
+            /** @description Whether nothing is missing and no limit left anything out. False exactly if there is a gap or something unlisted */
+            isComplete: boolean;
+            notShown: components["schemas"]["NotShown"];
+        };
+        /** @description One record. It stands here once, however many edges lead to it */
+        GraphNode: {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "belief";
+            ref: components["schemas"]["BeliefRef"];
+            /** @description The words are those of the revision in `ref`, and `state` is that of the present head. So a Belief that was retired since is still here, and `retired` marks it */
+            belief: components["schemas"]["BeliefSummary"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "source";
+            displayId: components["schemas"]["Text"];
+            /** @description The capture. The exact lines that were cited stand at the edges */
+            source: components["schemas"]["Source"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "ticket";
+            finding: components["schemas"]["FindingSummary"];
+        } | {
+            id: components["schemas"]["EntityKey"];
+            /** @constant */
+            kind: "judgment";
+            judgment: components["schemas"]["JudgmentSummary"];
+        };
+        /** @description One link of the evidence. Each end is a node of the answer, or stands in `gaps` */
+        GraphEdge: {
+            /** @description Stable. It follows from the type and both ends, so there is one edge of each type between two records */
+            id: components["schemas"]["Text"];
+            /**
+             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket. `follows`: a later revision of the same Belief, such as its retirement. What cited the Belief before stays at the revision that it cited.
+             * @enum {string}
+             */
+            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in" | "follows";
+            /** @description What rests on the other end. Every edge leads from a record to what it needs, so following `from` to `to` ends at the original captures */
+            from: components["schemas"]["EntityKey"];
+            to: components["schemas"]["EntityKey"];
+            /** @description The recorded reason of `from` for the evidence that it names. Null if none is known here */
+            reason: components["schemas"]["Text"] | null;
+            /** @description Each citation of the capture by `from`, with its exact lines. One without a locator cites the whole capture. Empty for every type but `cites` */
+            citations: components["schemas"]["SourceRef"][];
+        };
+        /** @description One record by its stable reference. A Belief is an exact revision */
+        EntityRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        } | {
+            /** @constant */
+            kind: "document";
+            document: components["schemas"]["Text"];
+        } | {
+            /** @constant */
+            kind: "judgment";
+            operationId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "topic";
+            topicId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "member";
+            memberId: components["schemas"]["Id"];
+        };
+        /** @description What stays out of this answer. `private_reviews`: questions that wait for their review or were dropped by it, and the work on them. It is the same in every answer, so it does not say whether there are any */
+        NotShown: "private_reviews"[];
+        BeliefReplacements: {
+            /** @description What was asked for */
+            ref: components["schemas"]["BeliefRef"];
+            /** @description The Belief at the end of the chain that starts here, if it is Active. It is this one while nobody retired it. Null if the chain ends with a retirement without a replacement, or with a missing record */
+            current: components["schemas"]["BeliefSummary"] | null;
+            /** @description Every retirement on the way to it and from it on, the earliest first. Two Beliefs can have the same replacement. Empty if nothing was ever retired here */
+            steps: components["schemas"]["Replacement"][];
+            /** @description Replacements that a retirement names and that cannot be found */
+            missing: components["schemas"]["BeliefRef"][];
+        };
+        Replacement: {
+            /** @description The Belief that was retired */
+            retired: components["schemas"]["BeliefSummary"];
+            /** @description What its retirement names as the replacement, as an exact revision with the present state of that Belief. Null if it was retired without one */
+            replacedBy: components["schemas"]["CitedBelief"] | null;
+            /** @description The recorded reason of the retirement */
+            reason: components["schemas"]["Text"];
+            retiredAt: components["schemas"]["Timestamp"];
+            /** @description The operation that retired it. Null if it cannot be found */
+            origin: components["schemas"]["Origin"] | null;
+        };
+        BeliefImpact: {
+            ref: components["schemas"]["BeliefRef"];
+            /** @description Over what the lists hold. If `isComplete` is false, there are at least that many */
+            counts: {
+                beliefs: {
+                    active: number;
+                    retired: number;
+                };
+                tickets: {
+                    open: number;
+                    resolved: number;
+                };
+                sources: number;
+            };
+            /** @description What rests on it, directly or through other Beliefs. The nearest first */
+            beliefs: {
+                belief: components["schemas"]["BeliefSummary"];
+                /** @description 1 if it has this Belief as a premise. The shortest way counts */
+                distance: number;
+                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                via: components["schemas"]["BeliefRef"][];
+            }[];
+            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+            tickets: {
+                finding: components["schemas"]["FindingSummary"];
+                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                via: components["schemas"]["BeliefRef"][];
+            }[];
+            /** @description The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief */
+            sources: components["schemas"]["CitedSource"][];
+            /** @description How many more Beliefs stand just behind the limit */
+            unlisted: number;
+            isComplete: boolean;
+            notShown: components["schemas"]["NotShown"];
+        };
+        TicketGraph: {
+            /** @description The node of the Ticket */
+            root: components["schemas"]["EntityKey"];
+            graph: components["schemas"]["EvidenceGraph"];
+            /** @description The final review that let the question out. `at` and `reason` are null if its record cannot be found */
+            review: {
+                runId: components["schemas"]["Id"];
+                actor: components["schemas"]["ActorRef"] | null;
+                at: components["schemas"]["Timestamp"] | null;
+                reason: components["schemas"]["Text"] | null;
+            };
+        };
+        AnalyticsCoverage: {
+            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted */
+            recordedSince: components["schemas"]["Timestamp"] | null;
+            /** @description Which part of the period cannot be trusted as a total. Empty if everything is counted */
+            incomplete: {
+                /** @enum {string} */
+                part: "tickets" | "beliefs" | "sources" | "topics" | "runs" | "usage";
+                /**
+                 * @description `not_recorded_yet`: this part of the period lies before the first record. `records_missing`: some records cannot be found or have no end, so the numbers are a lower limit. `unavailable`: the part could not be read, and null stands in place of its numbers
+                 * @enum {string}
+                 */
+                reason: "not_recorded_yet" | "records_missing" | "unavailable";
+                from: components["schemas"]["Timestamp"];
+                to: components["schemas"]["Timestamp"];
+            }[];
+        };
+        RunTotals: {
+            /** @description Attempts that started in the period. A task that was repeated has several */
+            runs: number;
+            completed: number;
+            failed: number;
+            cancelled: number;
+            /** @description Without a recorded end: still running, or interrupted */
+            unfinished: number;
+            /** @description From start to end in milliseconds, over the runs that ended. Null if none did */
+            duration: {
+                medianMs: number;
+                p95Ms: number;
+                longestMs: number;
+            } | null;
+        };
+        UsageTotals: {
+            /** @description Requests that were sent to a provider, repetitions included */
+            calls: number;
+            failed: number;
+            /** @description Tokens that the providers reported */
+            inputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description The part of the input that the provider took from its cache */
+            cachedInputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description Tokens that the providers reported */
+            outputTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description Tokens that the providers reported */
+            totalTokens: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+            estimatedCostUsd: {
+                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                known: number | null;
+                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                unknownCalls: number;
+            };
+        };
+        DiscoveryHit: {
+            entity: components["schemas"]["EntityLink"];
+            /** @description A part of the recorded text that shows why it was found, as it stands there. Null if the title shows it */
+            excerpt: components["schemas"]["Text"] | null;
+            /**
+             * @description `filter`: nothing was searched for, and the filters let it through
+             * @enum {string}
+             */
+            matched: "words" | "meaning" | "filter";
+            /** @description When it was published, recorded, captured or added. Null for a Topic */
+            at: components["schemas"]["Timestamp"] | null;
+            /** @description Of a Ticket or a Belief. A retired Belief is found too, and this marks it. Null for every other kind */
+            status: ("open" | "resolved" | "active" | "retired") | null;
+        };
+        EntityLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EntityRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
+        Destination: {
+            /** @constant */
+            operation: "getTicket";
+            params: {
+                ticketId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getBelief";
+            params: {
+                beliefKey: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSource";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSourceFragment";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: {
+                locator: components["schemas"]["SourceLocator"];
+            };
+        } | {
+            /** @constant */
+            operation: "getDocument";
+            params: {
+                document: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getJudgment";
+            params: {
+                operationId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getTopic";
+            params: {
+                topicId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "listMembers";
+            params: Record<string, never>;
+            query: Record<string, never>;
+        };
+        /** @description Every kind once, also those that were not searched. Even if all are complete, no hit proves no absence */
+        SearchCoverage: components["schemas"]["KindCoverage"][];
+        KindCoverage: {
+            /** @enum {string} */
+            kind: "ticket" | "belief" | "source" | "document" | "judgment" | "topic" | "member";
+            /**
+             * @description `complete`: every record of the kind was searched in each way that there is for it. `degraded`: it was searched, and a hit can be missing. `not_searched`: it was not
+             * @enum {string}
+             */
+            state: "complete" | "degraded" | "not_searched";
+            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning` */
+            methods: ("words" | "meaning")[];
+            /** @description Why it is not complete, or null. `not_asked`: `kinds` leaves it out. `filter_excludes`: a filter only lets other kinds through. `meaning_unavailable`: the index for meaning is out of reach or not part of this server. `index_behind`: the index has not read the last records yet. `unavailable`: the records could not be read */
+            reason: ("not_asked" | "filter_excludes" | "meaning_unavailable" | "index_behind" | "unavailable") | null;
+        };
+        RelatedEntities: {
+            /** @description What was asked for */
+            entity: components["schemas"]["EntityLink"];
+            /** @description Only relations that a record shows, and only those that there are. Nothing is guessed from similar words */
+            groups: {
+                /**
+                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief or a Ticket. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
+                 * @enum {string}
+                 */
+                relation: "cites" | "cited_by" | "replaces" | "replaced_by" | "asked_by" | "answered_with" | "version_of" | "has_topic" | "same_topic" | "takes_part";
+                /** @description The newest first */
+                entities: components["schemas"]["EntityLink"][];
+                /** @description How many there are. `entities` holds the first `limit` */
+                total: number;
+            }[];
+        };
+        NextStep: {
+            /**
+             * @description What helps, as a code to translate
+             * @enum {string}
+             */
+            code: "acknowledge_welcome" | "complete_profile" | "prepare_document" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "complete_setup" | "read_priority_findings" | "explore_beliefs";
+            /**
+             * @description `personal`: it concerns this member alone. `shared`: it belongs to the setup of the workspace and is done for everybody
+             * @enum {string}
+             */
+            scope: "personal" | "shared";
+            /** @description The operation of this API that does it or shows it. The caller may call it. Whatever else it needs, such as a name or a file, the member has to say */
+            target: {
+                /** @enum {string} */
+                operation: "acknowledgeOnboarding" | "updateProfile" | "getDocumentGuide" | "addDocument" | "setDocument" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryDocumentVersion" | "retryPullRequest" | "completeSetup" | "listFindings" | "listBeliefs";
+                /** @description The query as it stands in the URL. Empty for most */
+                query: {
+                    [key: string]: components["schemas"]["Text"];
+                };
+            };
+            /** @description How many records wait for it, where that is known */
+            count: number | null;
+        };
+        DocumentGuide: {
+            limits: {
+                extensions: components["schemas"]["Text"][];
+                encoding: components["schemas"]["Text"];
+                maxBytes: number;
+                /** @description A longer document is better split by subject */
+                maxBeliefsPerVersion: number;
+            };
+            /** @description What makes a document useful, the most important first. The text is English, and `code` is for a translation */
+            advice: {
+                code: components["schemas"]["Id"];
+                text: components["schemas"]["Text"];
+            }[];
+            /** @description An outline in Markdown to fill in */
+            template: components["schemas"]["Text"];
+            /** @description How a document gets in. Both are for an Admin. Nothing gets in by itself: neither this guide nor a preview or a conversation submits anything */
+            operations: {
+                /** @constant */
+                preview: "previewDocument";
+                /** @constant */
+                add: "addDocument";
+            };
+        };
+        ConversationSummary: {
+            id: components["schemas"]["Id"];
+            /** @description What the member called it. Null while it has no name: show the first question */
+            title: components["schemas"]["Text"] | null;
+            firstQuestion: components["schemas"]["Text"] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description When something was last said in it */
+            updatedAt: components["schemas"]["Timestamp"];
+            messageCount: number;
+            /** @description Whether an answer is being written now. There is at most one */
+            isAnswering: boolean;
+        };
+        Conversation: {
+            conversation: components["schemas"]["ConversationSummary"];
+            /** @description The earliest first */
+            messages: components["schemas"]["AssistantMessage"][];
+        };
+        AssistantMessage: components["schemas"]["AssistantQuestion"] | components["schemas"]["AssistantAnswer"];
+        AssistantQuestion: {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "member";
+            text: components["schemas"]["Text"];
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        AssistantAnswer: {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "running";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "completed";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "interrupted";
+        } | {
+            id: components["schemas"]["Id"];
+            /** @constant */
+            role: "assistant";
+            /** @description The text so far. Empty until the first word is there */
+            text: string;
+            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            citations: components["schemas"]["Citation"][];
+            createdAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"];
+            /** @constant */
+            state: "failed";
+            failure: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "not_implemented" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
+        Citation: {
+            /** @description The text has it in brackets, as `[1]`, right after what rests on it */
+            number: number;
+            /** @description The Ticket, the exact Belief or the exact lines of a capture */
+            link: components["schemas"]["EvidenceLink"];
+            /** @description The recorded words that it rests on. Null if the title has them */
+            excerpt: components["schemas"]["Text"] | null;
+        };
+        EvidenceRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        };
+        EvidenceLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EvidenceRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        AssistantEvent: {
+            /** @constant */
+            type: "started";
+            question: components["schemas"]["AssistantQuestion"];
+            /** @description The answer that is being written. Stop it by this ID */
+            answerId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            type: "delta";
+            /** @description Append it exactly as it is */
+            text: string;
+        } | {
+            /** @constant */
+            type: "citation";
+            citation: components["schemas"]["Citation"];
+        } | {
+            /** @constant */
+            type: "completed";
+            answer: {
+                id: components["schemas"]["Id"];
+                /** @constant */
+                role: "assistant";
+                /** @description The text so far. Empty until the first word is there */
+                text: string;
+                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                citations: components["schemas"]["Citation"][];
+                createdAt: components["schemas"]["Timestamp"];
+                endedAt: components["schemas"]["Timestamp"];
+                /** @constant */
+                state: "completed";
+            };
+        } | {
+            /** @constant */
+            type: "interrupted";
+            answer: {
+                id: components["schemas"]["Id"];
+                /** @constant */
+                role: "assistant";
+                /** @description The text so far. Empty until the first word is there */
+                text: string;
+                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                citations: components["schemas"]["Citation"][];
+                createdAt: components["schemas"]["Timestamp"];
+                endedAt: components["schemas"]["Timestamp"];
+                /** @constant */
+                state: "interrupted";
+            };
+        } | components["schemas"]["StreamFailed"];
+        /** @description The last event of a stream that could not be finished. The same error as in a failure in JSON */
+        StreamFailed: {
+            /** @constant */
+            type: "failed";
+            error: {
+                /** @enum {string} */
+                code: "invalid_input" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "unsupported" | "not_implemented" | "unavailable" | "internal";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            };
+        };
         Notification: {
             id: components["schemas"]["Id"];
             /** @enum {string} */
@@ -2709,6 +3678,8 @@ export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
+export type TimeZone = components['schemas']['TimeZone'];
+export type EntityKey = components['schemas']['EntityKey'];
 export type SavedQuery = components['schemas']['SavedQuery'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type Directory = components['schemas']['Directory'];
@@ -2770,6 +3741,37 @@ export type SettingsChange = components['schemas']['SettingsChange'];
 export type WorkspaceView = components['schemas']['WorkspaceView'];
 export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
+export type BeliefGraph = components['schemas']['BeliefGraph'];
+export type EvidenceGraph = components['schemas']['EvidenceGraph'];
+export type GraphNode = components['schemas']['GraphNode'];
+export type GraphEdge = components['schemas']['GraphEdge'];
+export type EntityRef = components['schemas']['EntityRef'];
+export type NotShown = components['schemas']['NotShown'];
+export type BeliefReplacements = components['schemas']['BeliefReplacements'];
+export type Replacement = components['schemas']['Replacement'];
+export type BeliefImpact = components['schemas']['BeliefImpact'];
+export type TicketGraph = components['schemas']['TicketGraph'];
+export type AnalyticsCoverage = components['schemas']['AnalyticsCoverage'];
+export type RunTotals = components['schemas']['RunTotals'];
+export type UsageTotals = components['schemas']['UsageTotals'];
+export type DiscoveryHit = components['schemas']['DiscoveryHit'];
+export type EntityLink = components['schemas']['EntityLink'];
+export type Destination = components['schemas']['Destination'];
+export type SearchCoverage = components['schemas']['SearchCoverage'];
+export type KindCoverage = components['schemas']['KindCoverage'];
+export type RelatedEntities = components['schemas']['RelatedEntities'];
+export type NextStep = components['schemas']['NextStep'];
+export type DocumentGuide = components['schemas']['DocumentGuide'];
+export type ConversationSummary = components['schemas']['ConversationSummary'];
+export type Conversation = components['schemas']['Conversation'];
+export type AssistantMessage = components['schemas']['AssistantMessage'];
+export type AssistantQuestion = components['schemas']['AssistantQuestion'];
+export type AssistantAnswer = components['schemas']['AssistantAnswer'];
+export type Citation = components['schemas']['Citation'];
+export type EvidenceRef = components['schemas']['EvidenceRef'];
+export type EvidenceLink = components['schemas']['EvidenceLink'];
+export type AssistantEvent = components['schemas']['AssistantEvent'];
+export type StreamFailed = components['schemas']['StreamFailed'];
 export type Notification = components['schemas']['Notification'];
 export type NotificationTarget = components['schemas']['NotificationTarget'];
 export type NotificationCounts = components['schemas']['NotificationCounts'];
@@ -7276,6 +8278,1371 @@ export interface operations {
             404: components["responses"]["Error_not_found"];
             422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefGraph: {
+        parameters: {
+            query?: {
+                direction?: "upstream" | "downstream" | "both";
+                depth?: number;
+                nodes?: number;
+            };
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefReplacements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefReplacements"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefImpact: {
+        parameters: {
+            query?: {
+                nodes?: number;
+            };
+            header?: never;
+            path: {
+                /** @description An exact revision, `<belief_id>@<revision>` */
+                beliefKey: components["schemas"]["BeliefKeyParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeliefImpact"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTicketGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getAnalyticsOverview: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @description At `computedAt`, whatever the period is */
+                        now: {
+                            tickets: {
+                                open: number;
+                                resolved: number;
+                            };
+                            beliefs: {
+                                active: number;
+                                retired: number;
+                            };
+                            /** @description Without archived ones */
+                            repositories: number;
+                            documents: number;
+                            /** @description Active ones */
+                            topics: number;
+                            /** @description Active accounts */
+                            members: number;
+                        };
+                        inPeriod: {
+                            ticketsPublished: number;
+                            ticketsResolved: number;
+                            beliefsRecorded: number;
+                            beliefsRetired: number;
+                            /** @description Pull requests and document versions that were read to their end and held at least one Belief */
+                            sourcesAdmitted: number;
+                            judgments: number;
+                            /** @description Null if they could not be read, see `coverage` */
+                            runs: components["schemas"]["RunTotals"] | null;
+                            /** @description Null if it could not be read, see `coverage` */
+                            usage: components["schemas"]["UsageTotals"] | null;
+                        };
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTicketTrends: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                topic?: components["schemas"]["Id"];
+                classification?: "difference" | "open_question";
+                delivery?: "board" | "notify";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            published: number;
+                            resolved: number;
+                            /** @description Open at the end of the bucket, or now if it is not over */
+                            openAtEnd: number;
+                        }[];
+                        totals: {
+                            published: number;
+                            /** @description Resolved in the period, whenever they were published */
+                            resolved: number;
+                            /** @description Of the published ones */
+                            byClassification: {
+                                difference: number;
+                                open_question: number;
+                            };
+                            /** @description Of the published ones */
+                            byDelivery: {
+                                notify: number;
+                                board: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getBeliefTrends: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                kind?: "observed" | "asserted" | "inferred";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": {
+                     *         "from": "2026-12-18T23:00:00.000Z",
+                     *         "to": "2026-12-21T23:00:00.000Z",
+                     *         "timeZone": "Europe/Berlin"
+                     *       },
+                     *       "computedAt": "2026-12-21T09:00:00.000Z",
+                     *       "coverage": {
+                     *         "recordedSince": "2026-12-20T09:00:00.000Z",
+                     *         "incomplete": [
+                     *           {
+                     *             "part": "beliefs",
+                     *             "reason": "not_recorded_yet",
+                     *             "from": "2026-12-18T23:00:00.000Z",
+                     *             "to": "2026-12-20T09:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "notShown": [
+                     *         "private_reviews"
+                     *       ],
+                     *       "interval": "day",
+                     *       "buckets": [
+                     *         {
+                     *           "from": "2026-12-18T23:00:00.000Z",
+                     *           "to": "2026-12-19T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 0,
+                     *             "asserted": 0,
+                     *             "inferred": 0
+                     *           },
+                     *           "retired": 0,
+                     *           "activeAtEnd": 0
+                     *         },
+                     *         {
+                     *           "from": "2026-12-19T23:00:00.000Z",
+                     *           "to": "2026-12-20T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 2,
+                     *             "asserted": 2,
+                     *             "inferred": 2
+                     *           },
+                     *           "retired": 1,
+                     *           "activeAtEnd": 5
+                     *         },
+                     *         {
+                     *           "from": "2026-12-20T23:00:00.000Z",
+                     *           "to": "2026-12-21T23:00:00.000Z",
+                     *           "isPartial": true,
+                     *           "recorded": {
+                     *             "observed": 0,
+                     *             "asserted": 0,
+                     *             "inferred": 0
+                     *           },
+                     *           "retired": 0,
+                     *           "activeAtEnd": 5
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "recorded": {
+                     *           "observed": 2,
+                     *           "asserted": 2,
+                     *           "inferred": 2
+                     *         },
+                     *         "retired": 1,
+                     *         "replaced": 1
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            recorded: {
+                                observed: number;
+                                asserted: number;
+                                inferred: number;
+                            };
+                            retired: number;
+                            activeAtEnd: number;
+                        }[];
+                        totals: {
+                            recorded: {
+                                observed: number;
+                                asserted: number;
+                                inferred: number;
+                            };
+                            retired: number;
+                            /** @description How many of the retired ones name a replacement */
+                            replaced: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSourceStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            admitted: number;
+                            empty: number;
+                            failed: number;
+                        }[];
+                        repositories: {
+                            repository: components["schemas"]["Text"];
+                            /** @description When GitHub was last read completely. Null if it never was */
+                            lastSyncedAt: components["schemas"]["Timestamp"] | null;
+                            /** @description Pull requests or document versions that were found in the period, by where they stand now. `found` is the sum of the others */
+                            pullRequests: {
+                                found: number;
+                                admitted: number;
+                                empty: number;
+                                failed: number;
+                                pending: number;
+                            };
+                            beliefsRecorded: number;
+                        }[];
+                        documents: {
+                            lastAddedAt: components["schemas"]["Timestamp"] | null;
+                            /** @description Pull requests or document versions that were found in the period, by where they stand now. `found` is the sum of the others */
+                            versions: {
+                                found: number;
+                                admitted: number;
+                                empty: number;
+                                failed: number;
+                                pending: number;
+                            };
+                            beliefsRecorded: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTopicDistribution: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": {
+                     *         "from": "2026-12-18T23:00:00.000Z",
+                     *         "to": "2026-12-21T23:00:00.000Z",
+                     *         "timeZone": "Europe/Berlin"
+                     *       },
+                     *       "computedAt": "2026-12-21T09:00:00.000Z",
+                     *       "coverage": {
+                     *         "recordedSince": "2026-12-20T09:00:00.000Z",
+                     *         "incomplete": [
+                     *           {
+                     *             "part": "topics",
+                     *             "reason": "not_recorded_yet",
+                     *             "from": "2026-12-18T23:00:00.000Z",
+                     *             "to": "2026-12-20T09:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "notShown": [
+                     *         "private_reviews"
+                     *       ],
+                     *       "topics": [
+                     *         {
+                     *           "topic": {
+                     *             "id": "topic-upload-limits",
+                     *             "name": "Upload limits"
+                     *           },
+                     *           "published": 2,
+                     *           "open": 1
+                     *         }
+                     *       ],
+                     *       "untagged": 1,
+                     *       "total": 3
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @description Those with the most Tickets first. A Ticket with several Topics counts for each, so the sum can be higher than `total` */
+                        topics: {
+                            topic: components["schemas"]["TopicRef"];
+                            published: number;
+                            /** @description How many of them are open now */
+                            open: number;
+                        }[];
+                        /** @description Tickets without an active Topic */
+                        untagged: number;
+                        /** @description Each Ticket once */
+                        total: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRunStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            runs: number;
+                            failed: number;
+                        }[];
+                        totals: components["schemas"]["RunTotals"];
+                        /** @description Only roles that ran */
+                        byRole: {
+                            /**
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @enum {string}
+                             */
+                            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                            /** @description Attempts that started in the period. A task that was repeated has several */
+                            runs: number;
+                            completed: number;
+                            failed: number;
+                            cancelled: number;
+                            /** @description Without a recorded end: still running, or interrupted */
+                            unfinished: number;
+                            /** @description From start to end in milliseconds, over the runs that ended. Null if none did */
+                            duration: {
+                                medianMs: number;
+                                p95Ms: number;
+                                longestMs: number;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getUsageStatistics: {
+        parameters: {
+            query: {
+                /** @description The first instant that counts */
+                from: components["schemas"]["Timestamp"];
+                /** @description The first instant that no longer counts. After `from` */
+                to: components["schemas"]["Timestamp"];
+                timeZone?: components["schemas"]["TimeZone"];
+                /** @description One bucket for each. A period has at most 93 days by day, 735 by week and 3660 by month */
+                interval?: "day" | "week" | "month";
+                role?: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                model?: components["schemas"]["Text"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What was asked for */
+                        period: {
+                            from: components["schemas"]["Timestamp"];
+                            to: components["schemas"]["Timestamp"];
+                            timeZone: components["schemas"]["TimeZone"];
+                        };
+                        /** @description When it was counted. Whatever happens later is not in it, also if `to` is in the future */
+                        computedAt: components["schemas"]["Timestamp"];
+                        coverage: components["schemas"]["AnalyticsCoverage"];
+                        notShown: components["schemas"]["NotShown"];
+                        /** @enum {string} */
+                        interval: "day" | "week" | "month";
+                        /** @description The earliest first. One without any event is there too */
+                        buckets: {
+                            /** @description The begin of the day, week or month in the time zone, or that of the period if it cuts the first one */
+                            from: components["schemas"]["Timestamp"];
+                            /** @description The begin of the next one, or the end of the period */
+                            to: components["schemas"]["Timestamp"];
+                            /** @description Whether it holds less than its whole day, week or month: the period cuts it, it is not over yet, or it begins before the first record */
+                            isPartial: boolean;
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        totals: components["schemas"]["UsageTotals"];
+                        byRole: {
+                            /**
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @enum {string}
+                             */
+                            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        /** @description By the name of the model that answered, with its provider in front */
+                        byModel: {
+                            model: components["schemas"]["Text"];
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discover: {
+        parameters: {
+            query?: {
+                q?: components["schemas"]["Text"];
+                kinds?: string;
+                /** @description Tickets of this active Topic, and the Beliefs that they adopted */
+                topic?: components["schemas"]["Id"];
+                /** @description Of Tickets */
+                status?: "open" | "resolved";
+                /** @description Of Tickets */
+                classification?: "difference" | "open_question";
+                /** @description Of Beliefs */
+                state?: "active" | "retired";
+                /** @description Of Beliefs */
+                beliefKind?: "observed" | "asserted" | "inferred";
+                /** @description Tickets in which this member commented, was mentioned or resolved */
+                participant?: components["schemas"]["Id"];
+                /** @description What has a time at or after it */
+                from?: components["schemas"]["Timestamp"];
+                /** @description What has a time before it */
+                to?: components["schemas"]["Timestamp"];
+                /** @description `relevance` is `newest` if there is no `q` */
+                sort?: "relevance" | "newest" | "oldest" | "title";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DiscoveryHit"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                        /** @description How many hits each kind has, whatever `kinds` asks for. Null if the kind could not be searched. That is not 0 */
+                        counts: {
+                            ticket: number | null;
+                            belief: number | null;
+                            source: number | null;
+                            document: number | null;
+                            judgment: number | null;
+                            topic: number | null;
+                            member: number | null;
+                        };
+                        coverage: components["schemas"]["SearchCoverage"];
+                    };
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    suggest: {
+        parameters: {
+            query: {
+                q: components["schemas"]["Text"];
+                kinds?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description What the answer belongs to, for a client that receives answers out of order */
+                        q: components["schemas"]["Text"];
+                        suggestions: components["schemas"]["EntityLink"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listRelated: {
+        parameters: {
+            query?: {
+                /** @description For each relation */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+                key: components["schemas"]["EntityKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedEntities"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listNextSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        steps: components["schemas"]["NextStep"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getDocumentGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "limits": {
+                     *         "extensions": [
+                     *           ".md",
+                     *           ".markdown",
+                     *           ".txt"
+                     *         ],
+                     *         "encoding": "UTF-8",
+                     *         "maxBytes": 262144,
+                     *         "maxBeliefsPerVersion": 40
+                     *       },
+                     *       "advice": [
+                     *         {
+                     *           "code": "say_what_holds",
+                     *           "text": "Write down what the team has agreed on: rules, limits, decisions and who decides."
+                     *         },
+                     *         {
+                     *           "code": "name_the_scope",
+                     *           "text": "Say for each rule where it holds: which product, client, environment, version or time."
+                     *         }
+                     *       ],
+                     *       "template": "# <Subject>\n\n## Rules\n<What has to hold>, for <which product, client or environment>, since <when>.\n",
+                     *       "operations": {
+                     *         "preview": "previewDocument",
+                     *         "add": "addDocument"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DocumentGuide"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConversationSummary"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Upload limits"
+                 *     }
+                 */
+                "application/json": {
+                    /** @default null */
+                    title?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "conversation": {
+                     *         "id": "conversation-1",
+                     *         "title": "Upload limits",
+                     *         "firstQuestion": null,
+                     *         "createdAt": "2026-12-20T09:40:00.000Z",
+                     *         "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *         "messageCount": 0,
+                     *         "isAnswering": false
+                     *       },
+                     *       "messages": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "conversation-1"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "How large may an upload be?"
+                 *     }
+                 */
+                "application/json": {
+                    text: components["schemas"]["Text"];
+                };
+            };
+        };
+        responses: {
+            /** @description Server-sent events. `data` holds one event as JSON, and `event` repeats its `type`. The last one ends the answer. A line that begins with a colon only keeps the connection open. No event has an ID, and a stream cannot be resumed: after a lost connection read what was stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AssistantEvent"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    stopAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["schemas"]["Id"];
+                messageId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "message-2",
+                     *       "role": "assistant",
+                     *       "createdAt": "2026-12-20T09:40:00.000Z",
+                     *       "state": "interrupted",
+                     *       "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                     *       "citations": [
+                     *         {
+                     *           "number": 1,
+                     *           "link": {
+                     *             "key": "source:source-upload-rules-1",
+                     *             "ref": {
+                     *               "kind": "source",
+                     *               "source": {
+                     *                 "source_id": "source-upload-rules-1",
+                     *                 "locator": "L3"
+                     *               }
+                     *             },
+                     *             "displayId": "S-YQ5AI",
+                     *             "title": "document:upload-rules.md",
+                     *             "destination": {
+                     *               "operation": "getSourceFragment",
+                     *               "params": {
+                     *                 "sourceId": "source-upload-rules-1"
+                     *               },
+                     *               "query": {
+                     *                 "locator": "L3"
+                     *               }
+                     *             }
+                     *           },
+                     *           "excerpt": "Every client accepts uploads of up to 50 MB."
+                     *         }
+                     *       ],
+                     *       "endedAt": "2026-12-20T09:40:02.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };

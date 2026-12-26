@@ -140,3 +140,30 @@ test("the setup is completed once by an Admin, and each member has a welcome of 
   expect(await get("getSession", "/api/session")).toMatchObject({ setupCompletedAt: completedAt, onboardedAt: null })
   expect(await get("getOnboarding", "/api/me/onboarding")).toMatchObject({ isFirstVisit: true })
 })
+
+test("every Ticket has a graph and every Belief its replacements, also after a resolution", async () => {
+  const { clock, send, get } = open()
+  await send("POST", "/api/tickets/ticket-1/resolution", { conclusion: "The web gateway takes 50 MB." })
+  clock.now += 1000
+  for (const { id } of (await get("listFindings", "/api/findings")).items) {
+    const { root, graph } = await get("getTicketGraph", `/api/tickets/${id}/graph`)
+    expect(graph.nodes[0]!.id).toBe(root)
+    expect([id, graph.gaps]).toEqual([id, []])
+  }
+  const answered = await get("getTicketGraph", "/api/tickets/ticket-1/graph")
+  expect(answered.graph.edges.some(({ type, to }) => type === "answered_in" && to === answered.root)).toBe(true)
+  const { items } = await get("listBeliefs", "/api/beliefs")
+  for (const { ref } of items) await get("getBeliefReplacements", `/api/beliefs/${beliefKey(ref)}/replacements`)
+  expect(await get("getBeliefReplacements", "/api/beliefs/belief-guess@1/replacements")).toMatchObject({ current: { ref: { belief_id: "belief-gateway" } }, steps: [{ reason: "The same pull request sets a limit further down." }] })
+  expect((await get("getBeliefReplacements", "/api/beliefs/belief-rule@1/replacements")).steps).toEqual([])
+})
+
+test("the next steps follow what the member did", async () => {
+  const { send, get } = open()
+  const codes = async (member?: string) => (await get("listNextSteps", "/api/me/next-steps", member)).steps.map(({ code }) => code)
+  expect(await codes()).toContain("complete_setup")
+  expect(await codes("robin")).not.toContain("complete_setup")
+  await send("POST", "/api/me/onboarding/acknowledgement", {})
+  await send("POST", "/api/setup/completion", {})
+  expect(await codes()).toEqual(["read_priority_findings"])
+})

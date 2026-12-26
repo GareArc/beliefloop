@@ -1,4 +1,5 @@
 import {
+  type Belief,
   type BeliefRef,
   beliefKey,
   Decision,
@@ -24,24 +25,22 @@ export type TicketTracePorts = {
   views: BeliefViews
 }
 
+// Every premise down to the last one, each once and level by level, so that a shared one costs nothing more. `belief` is
+// null for one that cannot be found.
+export async function evidenceFrom(catalog: Pick<BeliefCatalog, "exactly">, roots: BeliefRef[]): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
+  const nodes = new Map<string, { ref: BeliefRef; belief: Belief | null }>()
+  let level = roots
+  while (level.length > 0) {
+    const found = new Map((await catalog.exactly(level)).map(belief => [beliefKey(refOf(belief)), belief]))
+    for (const ref of level) nodes.set(beliefKey(ref), { ref, belief: found.get(beliefKey(ref)) ?? null })
+    level = distinctRefs([...found.values()].flatMap(({ basis }) => basis.premise_refs).filter(ref => !nodes.has(beliefKey(ref))))
+  }
+  return [...nodes.values()]
+}
+
 // The evidence of one published finding. It goes only along what the Ticket itself adopted, so nothing else that the same
 // analysis asked or decided can come in.
 export function createTicketTrace({ traces, catalog, interaction, views }: TicketTracePorts) {
-  // Every premise down to the last one, each once and level by level, so that a shared one costs nothing more.
-  async function evidenceFrom(roots: BeliefRef[]) {
-    const nodes = new Map<string, Omit<EvidenceNode, "belief">>()
-    let level = roots
-    while (level.length > 0) {
-      const found = new Map((await catalog.exactly(level)).map(belief => [beliefKey(refOf(belief)), belief]))
-      for (const ref of level) {
-        const { premise_refs = [], source_refs = [] } = found.get(beliefKey(ref))?.basis ?? {}
-        nodes.set(beliefKey(ref), { ref, premises: premise_refs, sources: source_refs })
-      }
-      level = distinctRefs(level.flatMap(ref => nodes.get(beliefKey(ref))!.premises).filter(ref => !nodes.has(beliefKey(ref))))
-    }
-    return [...nodes.values()]
-  }
-
   // The later judgments that adopted what the resolution led to. A question that was withheld is left out, also if it
   // would be the only proof.
   async function reusesOf(refs: BeliefRef[]): Promise<ReuseView[]> {
@@ -76,7 +75,7 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
     const { operationId } = ticket.candidate
     const roots = distinctRefs([ticket.target, ...ticket.basis.premise_refs])
     const [evidence, judgment, attempts, reuse] = await Promise.all([
-      evidenceFrom(roots),
+      evidenceFrom(catalog, roots),
       traces.findJudgment(operationId),
       traces.runsOf(operationId),
       reusesOf(admittedBy(read.value)),
@@ -86,9 +85,9 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
     const approval = reviewing.find(({ sequence }) => sequence === ticket.approval.sequence)
     const [disposition] = approval ? dataOf([approval], TraceEventName.DispositionRecorded) : []
 
-    const cited: SourceRef[] = [...ticket.basis.source_refs, ...evidence.flatMap(node => node.sources)]
+    const cited: SourceRef[] = [...ticket.basis.source_refs, ...evidence.flatMap(({ belief }) => belief?.basis.source_refs ?? [])]
     const [beliefs, sources] = await Promise.all([views.cited(evidence.map(({ ref }) => ref)), views.sources(cited)])
-    const nodes = evidence.map((node, index) => ({ ...node, belief: beliefs[index]!.belief }))
+    const nodes = evidence.map(({ ref, belief }, index): EvidenceNode => ({ ref, belief: beliefs[index]!.belief, premises: belief?.basis.premise_refs ?? [], sources: belief?.basis.source_refs ?? [] }))
     const lostSources = new Set(sources.filter(({ source }) => !source).map(({ ref }) => ref.source_id))
     return {
       ticketId,

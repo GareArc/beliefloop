@@ -19,6 +19,7 @@ import { Access, type Principal } from "./access"
 // - Every operation needs a session. `access` says whether any active member may call it or only an Admin, and `status`
 //   whether a live server can answer it.
 // - Private candidates appear nowhere: not in a list, a count, a search, an activity or a link.
+// - An operation with `answers: AnswerKind.Events` answers with server-sent events. See `AnswerKind`.
 
 export const SESSION_COOKIE = "beliefloop_session"
 export const SETUP_COOKIE = "beliefloop_setup"
@@ -88,14 +89,30 @@ export const MODE_HEADER = "X-Execution-Mode"
 export const HttpMethod = { Get: "GET", Post: "POST", Put: "PUT", Patch: "PATCH", Delete: "DELETE" } as const
 export type HttpMethod = ValueOf<typeof HttpMethod>
 
+// - json: one answer.
+// - events: `text/event-stream`, for an answer that grows while somebody reads it. `response` is the schema of one event,
+//   a union over `type` that includes `StreamFailed`. The request is checked first, so whatever refuses it is an ordinary
+//   failure in JSON, a planned operation included. Afterwards the status is 200, and a failure is the last event.
+//   Exactly one of `LAST_EVENTS` ends a stream, so one that ends without it was cut off on the way.
+//   A comment line keeps the connection open while nothing happens. Events have no ID, and no stream can be resumed: what
+//   it brings is also stored, and the client reads that instead. A client that leaves ends only its own stream.
+export const AnswerKind = { Json: "json", Events: "events" } as const
+export type AnswerKind = ValueOf<typeof AnswerKind>
+export const StreamFailed = z.strictObject({ type: z.literal("failed"), error: ApiFailure.shape.error }).describe("The last event of a stream that could not be finished. The same error as in a failure in JSON")
+export type StreamFailed = z.infer<typeof StreamFailed>
+export const LAST_EVENTS: ReadonlySet<string> = new Set(["completed", "interrupted", "failed"])
+// One event as it stands in the stream. JSON has no line break outside of its escapes, so `data` is always one line.
+export const eventText = (event: { type: string }) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
+
 type Shape = z.ZodRawShape
-export type Operation<P extends Shape = Shape, Q extends Shape = Shape, B extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType, S extends ImplementationStatus = ImplementationStatus> = {
+export type Operation<P extends Shape = Shape, Q extends Shape = Shape, B extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType, S extends ImplementationStatus = ImplementationStatus, A extends AnswerKind = AnswerKind> = {
   method: HttpMethod
   // Parameters are written `:name`. A value is one path segment, percent-encoded.
   path: `/api/${string}`
   summary: string
   access: typeof Access.Member | typeof Access.Admin
   status: S
+  answers: A
   // The failures that it can answer with, beside those that follow from its shape. See `errorsOf`.
   errors: ApiErrorCode[]
   params: z.ZodObject<P>
@@ -113,10 +130,12 @@ export function operation<
   Q extends Shape = {},
   B extends z.ZodType = z.ZodUndefined,
   const S extends ImplementationStatus = typeof ImplementationStatus.Implemented,
->(definition: Pick<Operation, "method" | "path" | "summary"> & Partial<Pick<Operation, "access" | "errors">> & { params?: P; query?: Q; body?: B; response: R; status?: S }): Operation<P, Q, B, R, S> {
+  const A extends AnswerKind = typeof AnswerKind.Json,
+>(definition: Pick<Operation, "method" | "path" | "summary"> & Partial<Pick<Operation, "access" | "errors">> & { params?: P; query?: Q; body?: B; response: R; status?: S; answers?: A }): Operation<P, Q, B, R, S, A> {
   return {
     access: Access.Member,
     status: ImplementationStatus.Implemented as S,
+    answers: AnswerKind.Json as A,
     errors: [],
     ...definition,
     params: definition.params ? z.strictObject(definition.params) : (none as never),
@@ -150,9 +169,14 @@ export type HandlerInput<O extends Operation<any, any, any, any>> = {
   principal: Principal
   viewerId: Id
 }
+// One answer, or one event of an operation that answers with events.
 export type OperationResult<O extends Operation<any, any, any, any>> = z.input<O["response"]>
-// The application service of one group of operations. A handler takes validated input and returns the response body.
-export type Handlers<T extends Operations> = { [K in keyof T]: (input: HandlerInput<T[K]>) => Promise<OperationResult<T[K]>> }
+export type OperationAnswer<O extends Operation<any, any, any, any>> = O["answers"] extends typeof AnswerKind.Events ? AsyncIterable<OperationResult<O>> : OperationResult<O>
+// The application service of one group of operations. A handler takes validated input and returns the response body,
+// or the events in their order. It rejects before the first event if it refuses the request.
+export type Handlers<T extends Operations> = { [K in keyof T]: (input: HandlerInput<T[K]>) => Promise<OperationAnswer<T[K]>> }
+// The names of the operations that answer with events.
+export type EventsIn<T extends Operations> = { [K in keyof T]: T[K]["answers"] extends typeof AnswerKind.Events ? K : never }[keyof T]
 // The names of the operations of a group that a live server has to answer.
 export type ImplementedIn<T extends Operations> = { [K in keyof T]: T[K]["status"] extends typeof ImplementationStatus.Planned ? never : K }[keyof T]
 // What a live server binds. A planned operation has no handler, so the delivery layer answers for it.

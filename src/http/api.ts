@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { parse as parseCookies, serialize } from "hono/utils/cookie"
 import { hasDuplicates, OperationError, OperationErrorCode } from "../../contracts"
 import {
+  AnswerKind,
   API_ERROR_STATUS,
   type ApiFailure,
   ApiError,
@@ -9,6 +10,7 @@ import {
   type CookieChange,
   type Cookies,
   errorsOf,
+  eventText,
   ExecutionMode,
   type Exchange,
   type ExchangeHandlers,
@@ -18,6 +20,7 @@ import {
   HttpMethod,
   ImplementationStatus,
   isAllowed,
+  LAST_EVENTS,
   type LiveHandlers,
   MODE_HEADER,
   type Operation,
@@ -25,6 +28,7 @@ import {
   PENDING_MESSAGE,
   type Principal,
   SIMULATED_MEMBER_HEADER,
+  type StreamFailed,
 } from "../../contracts/http"
 import type { Log } from "../shared/log"
 import type { z } from "zod"
@@ -53,6 +57,8 @@ type AnyHandler = (input: { params: unknown; query: unknown; body: unknown; prin
 type AnyExchange = (input: { query: unknown; body: unknown; cookies: Cookies }) => Promise<ExchangeResult>
 
 const MAX_BODY_BYTES = 1024 * 1024
+// Bun closes a connection on which nothing was sent for ten seconds.
+const KEEP_ALIVE_MS = 5000
 
 const TRANSLATED: Partial<Record<OperationErrorCode, ApiErrorCode>> = {
   [OperationErrorCode.InvalidInput]: ApiErrorCode.InvalidInput,
@@ -125,12 +131,17 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
   const setCookie = ({ name, value, maxAgeSeconds, path = "/" }: CookieChange) =>
     serialize(name, value, { path, maxAge: maxAgeSeconds, httpOnly: true, sameSite: "Lax", secure: publicOrigin?.startsWith("https://") ?? false })
 
-  function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
+  function failureFrom(name: string, error: unknown, declared: ApiErrorCode[] | null): ApiError {
     const failure = toApiError(error)
     if (failure.code === ApiErrorCode.Internal && !(error instanceof ApiError)) {
       log("api_failed", { operation: name, code: error instanceof OperationError ? error.code : "defect", name: (error as Error)?.name })
     }
     if (declared && !declared.includes(failure.code)) log("api_error_undeclared", { operation: name, code: failure.code })
+    return failure
+  }
+
+  function failed(name: string, error: unknown, declared: ApiErrorCode[] | null): Response {
+    const failure = failureFrom(name, error, declared)
     return Response.json(failureOf(failure), { status: API_ERROR_STATUS[failure.code], headers: HEADERS })
   }
 
@@ -139,6 +150,50 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
     if (answer.success) return answer.data
     log("api_answer_invalid", { operation: name, issues: answer.error.issues.map(({ path, code }) => `${path.join(".")} ${code}`) })
     throw new ApiError(ApiErrorCode.Internal, "The server built an answer that breaks its own contract")
+  }
+
+  // The events in their order, each checked like an answer. One that breaks the contract, or a handler that breaks off, ends
+  // the stream with `failed`, and nothing comes after the last event. A client that leaves ends the iteration and nothing else.
+  function streamed(name: string, schema: z.ZodType, events: AsyncIterable<unknown>, declared: ApiErrorCode[]): Response {
+    const encoder = new TextEncoder()
+    const iterator = events[Symbol.asyncIterator]()
+    let isOver = false
+    let keepAlive: ReturnType<typeof setInterval> | undefined
+    const end = () => {
+      isOver = true
+      clearInterval(keepAlive)
+    }
+    // An iteration that waits for its next event only ends with it, so nobody waits for that.
+    const leave = () => void Promise.resolve(iterator.return?.()).catch(() => {})
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        keepAlive = setInterval(() => controller.enqueue(encoder.encode(": keep-alive\n\n")), KEEP_ALIVE_MS)
+      },
+      async pull(controller) {
+        try {
+          const { done, value } = await iterator.next()
+          if (isOver) return
+          if (done) throw new ApiError(ApiErrorCode.Internal, "The answer broke off")
+          const event = checkedAnswer(name, schema, value) as { type: string }
+          controller.enqueue(encoder.encode(eventText(event)))
+          if (!LAST_EVENTS.has(event.type)) return
+          leave()
+        } catch (error) {
+          if (isOver) return
+          const event: StreamFailed = { type: "failed", ...failureOf(failureFrom(name, error, declared)) }
+          controller.enqueue(encoder.encode(eventText(event)))
+          leave()
+        }
+        end()
+        controller.close()
+      },
+      cancel() {
+        end()
+        leave()
+      },
+    })
+    // A proxy that collects an answer before it passes it on would hold every event back.
+    return new Response(body, { headers: { ...HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" } })
   }
 
   for (const [name, definition] of Object.entries<Exchange<any, any, any>>(exchanges?.operations ?? {})) {
@@ -177,6 +232,7 @@ export function createApi<T extends Operations, E extends Exchanges = Exchanges>
           body: definition.body.safeParse(await bodyOf(context.req.raw, definition.method)),
         }) as { params: unknown; query: unknown; body: unknown }
         const result = await handler({ ...parsed, principal, viewerId: principal.memberId })
+        if (definition.answers === AnswerKind.Events) return streamed(name, definition.response, result as AsyncIterable<unknown>, declared)
         return context.json(checkedAnswer(name, definition.response, result) as object, 200, HEADERS)
       } catch (error) {
         return failed(name, error, declared)

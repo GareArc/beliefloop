@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf } from "../contracts/http"
+import { Access, AnswerKind, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, eventText } from "../contracts/http"
 import { EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
 import { API_GROUPS, openApiDocument } from "./openapi"
 
@@ -20,7 +20,7 @@ const signIn = Object.entries(AUTH_EXCHANGES).map(([name, { method, path, summar
 
 const sections = Object.entries(API_GROUPS).map(([title, operations]) => {
   const entries = Object.entries(operations).map(([name, definition]) => {
-    const { method, path, summary, access } = definition
+    const { method, path, summary, access, answers } = definition
     const { body, response } = EXAMPLES[name as keyof ApiOperations] as { body?: unknown; response: unknown }
     const request = body === undefined ? "" : `\nRequest:\n\n${json(body)}\n`
     const { responses = {}, failures = {} } = NAMED_EXAMPLES[name as keyof ApiOperations] ?? {}
@@ -28,7 +28,8 @@ const sections = Object.entries(API_GROUPS).map(([title, operations]) => {
     const more = named.length === 0 ? "" : `\nMore examples in the OpenAPI document: ${named.map(example => `\`${example}\``).join(", ")}.\n`
     const errors = errorsOf(definition).filter(code => !ALWAYS.has(code))
     const notes = `${access === Access.Admin ? " Only for an Admin." : ""}${errors.length > 0 ? ` Errors: ${errors.map(code => `\`${code}\``).join(", ")}.` : ""}`
-    return `### ${method} ${path}\n\n${summary}. Operation \`${name}\`.${notes}\n${queryOf(name as keyof ApiOperations)}${more}\n<details><summary>Example</summary>\n${request}\nResponse:\n\n${json(response)}\n\n</details>`
+    const answer = answers === AnswerKind.Events ? `\`\`\`text\n${(response as { type: string }[]).map(eventText).join("").trimEnd()}\n\`\`\`` : json(response)
+    return `### ${method} ${path}\n\n${summary}. Operation \`${name}\`.${notes}\n${queryOf(name as keyof ApiOperations)}${more}\n<details><summary>Example</summary>\n${request}\nResponse:\n\n${answer}\n\n</details>`
   })
   return `## ${title}\n\n${entries.join("\n\n")}`
 })
@@ -44,7 +45,7 @@ The schemas there are the contract. The server checks every request and every an
 - Two roles: a member reads, discusses and resolves, and an Admin also manages sources, the setup and accounts. \`permissions\` of \`GET /api/session\` says what to offer.
 - Times are UTC with milliseconds. \`null\` means "not yet" or "none". Unknown values say so by name.
 - A list takes \`limit\` (up to 200) and \`offset\` and returns \`items\`, \`total\`, \`limit\` and \`offset\`. Remove duplicates by ID while you poll.
-- Poll every \`pollSeconds\` of \`GET /api/session\`, on focus and after a write. There are no server events.
+- Poll every \`pollSeconds\` of \`GET /api/session\`, on focus and after a write. Nothing is pushed. Only an operation that answers with \`text/event-stream\` sends events, for the length of its answer.
 - An error is \`{ "error": { "code", "message", "retryable" } }\`: ${Object.entries(API_ERROR_STATUS).map(([code, status]) => `\`${code}\` (${status})`).join(", ")}. After a \`conflict\`, fetch the record again. After \`unauthenticated\`, offer the sign-in.
 - \`mode\` of \`GET /api/session\` is \`live\`, \`replay\` or \`fixture\`. Show the last two visibly.
 - \`bun run dev:fixtures\` serves these examples without a database or a sign-in. \`bun run start\` serves the real ones.

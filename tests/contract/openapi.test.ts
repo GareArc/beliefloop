@@ -14,7 +14,9 @@ const parameter = (id: string, name: string) => documented.find(({ operationId }
 // Checked by the compiler: what the contract answers fits the generated type of each operation. That the files are up
 // to date is checked by `bun run docs:api --check`.
 type Contract = { [K in keyof ApiOperations]: z.output<ApiOperations[K]["response"]> }
-type Generated = { [K in keyof ApiOperations]: operations[K]["responses"][200]["content"]["application/json"] }
+// Of an operation that answers with events, the schema is that of one event.
+type ContentOf<T> = T extends { "application/json": infer Json } ? Json : T extends { "text/event-stream": infer Event } ? Event : never
+type Generated = { [K in keyof ApiOperations]: ContentOf<operations[K]["responses"][200]["content"]> }
 type Fits<A, B> = [A] extends [B] ? true : false
 
 test("the generated types agree with the contract in both directions", () => {

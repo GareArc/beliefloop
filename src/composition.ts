@@ -26,6 +26,7 @@ import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
+import { createGuidanceHandlers } from "./application/guidance"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
@@ -573,6 +574,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }),
       // Setup and personal welcome (#88).
       ...setup.handlers,
+      // What helps a member next. The assistant itself is planned (#103).
+      ...createGuidanceHandlers({
+        setup: setup.handlers,
+        countUnread: async personId => (await interaction.count({ personId, unread: true, delivery: "notify" })).total,
+        documents: () => sources.supported().documents,
+      }),
       // Status (#88).
       ...createStatusHandlers({ records, probe, process: processFacts, now }),
       ...createWorkspaceHandlers({
