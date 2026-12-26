@@ -4,7 +4,7 @@ import { simulatedIdentity } from "../src/application/identity"
 import type { People } from "../src/application/people"
 import { createApi } from "../src/http/api"
 import { createFixtureSignIn, FIXTURE_CODE } from "../src/http/fixture-sign-in"
-import { createFixtureWorkspace } from "../src/http/fixture-workspace"
+import { createFixtureWorkspace, withSettingsOverview } from "../src/http/fixture-workspace"
 import { logToConsole as log } from "../src/shared/log"
 
 // Serves the examples of the HTTP contract, for work on screens without a database or a model. Everything is invented,
@@ -20,6 +20,6 @@ const identity = simulatedIdentity(people)
 const isSetupRequired = process.argv.includes("--setup")
 const { authenticate, exchanges, handlers } = createFixtureSignIn({ identity, isSetupRequired })
 const options = { log, authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: exchanges }, publicOrigin: identity.publicOrigin, document: openApi, mode: ExecutionMode.Fixture }
-const api = createApi(API_OPERATIONS, { ...workspace, ...handlers }, options)
+const api = createApi(API_OPERATIONS, withSettingsOverview({ ...workspace, ...handlers }), options)
 const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.PORT ?? 3000), fetch: api.fetch })
 log("serving_fixtures", { url: `${server.url}api/session`, ...(isSetupRequired && { setupCode: FIXTURE_CODE }) })

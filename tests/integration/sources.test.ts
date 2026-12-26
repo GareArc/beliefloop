@@ -47,7 +47,7 @@ type Options = {
   gateway?: ModelGateway
   core?: (core: Lifecycle) => Lifecycle
   store?: (store: IntakeStore) => IntakeStore
-} & Partial<Pick<SourcesPorts, "findings">>
+} & Partial<Pick<SourcesPorts, "findings" | "credentialVersion">>
 
 // One process with its own services on the shared database.
 function startProcess(github: FakeGitHub, steps: ScriptedStep[], options: Options = {}) {
@@ -55,7 +55,7 @@ function startProcess(github: FakeGitHub, steps: ScriptedStep[], options: Option
   const core = (options.core ?? (same => same))(createStoredCore(migrated.database))
   const { ingestion } = ingestionHarness({ lifecycle: core, gateway, store: createPostgresTraceStore(migrated.database) })
   const store = (options.store ?? (same => same))(createIntakeStore(migrated.database))
-  const sources = createSources({ store, github, ingestion, canonical: core, clock, log: () => {}, findings })
+  const sources = createSources({ store, github, ingestion, canonical: core, clock, log: () => {}, findings, credentialVersion: options.credentialVersion })
   const statesOf = async () =>
     Object.fromEntries((await sources.pullRequests(REPOSITORY)).map(({ number, processing }) => [number, processing.state]))
   return { sources, clock, core, statesOf }
@@ -565,6 +565,29 @@ test("an answer to an earlier token ends with that token, and the present one is
   }
   expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
   expect((await sources.repositories())[0]).toMatchObject({ access: { status: AccessStatus.Authorized }, failure: null, pausedUntil: null })
+  expect(await statesOf()).toEqual({ 41: DeliveryState.Admitted })
+})
+
+test("a pause that an earlier token causes just after a change ends at once", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit")])
+  let version = 1
+  const { sources, statesOf } = startProcess(github, [observed()], { credentialVersion: async () => version })
+  await sources.addRepository(REPOSITORY)
+  await sources.backfill(REPOSITORY)
+  // The change ends every pause that is there, and both answers to the earlier token come later.
+  const refused = ["read 41", `access ${REPOSITORY}`]
+  github.fail = async call => {
+    if (call !== refused[0]) return
+    refused.shift()
+    if (version === 1) {
+      version = 2
+      await sources.tokenChanged()
+    }
+    throw new AccessRefused(AccessStatus.Denied)
+  }
+  expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
+  expect(refused).toEqual([])
+  expect((await sources.repositories())[0]).toMatchObject({ failure: null, pausedUntil: null })
   expect(await statesOf()).toEqual({ 41: DeliveryState.Admitted })
 })
 

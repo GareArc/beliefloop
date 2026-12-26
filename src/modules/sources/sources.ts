@@ -90,6 +90,8 @@ export type SourcesPorts = {
   // Without it, findings are unknown.
   findings?: FindingLookup
   paidWork?: PaidWork
+  // Changes with every change of the GitHub token. Without it, the token is fixed.
+  credentialVersion?: () => Promise<number>
   // How often every enabled repository is read, if somebody can change it. Otherwise the policy says it.
   syncEveryMs?: () => Promise<number>
 }
@@ -238,6 +240,7 @@ export function createSources(ports: SourcesPorts): Sources {
       },
     },
     paidWork: ports.paidWork ?? UNSUPERVISED,
+    credentialVersion: ports.credentialVersion ?? (async () => 0),
     stop,
   })
   const workers = new Set<Promise<void>>()

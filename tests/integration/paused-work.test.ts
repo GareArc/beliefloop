@@ -92,7 +92,8 @@ test.each(WRONG)("while %s, nothing outside is asked and nothing that waits chan
     await again.waitUntilListening()
     await Bun.sleep(WATCHED_MS)
     await again.exit("SIGTERM")
-    const readings = (text: string) => prompts.filter(prompt => !prompt.includes("Simulated") && prompt.includes(text)).length
+    // Dream takes its sample beside this and shows the same evidence, so only the prompts that extract Beliefs count.
+    const readings = (text: string) => prompts.filter(prompt => prompt.includes('"properties":{"beliefs":{') && prompt.includes(text)).length
     expect(["Its files never pass the virus scanner", "+max_attachment_mb: 50", CONCLUSIONS.scoped.text].map(readings)).toEqual([1, 1, 1])
     expect(github.reads[HARBOR]).toBe(1)
     const found = await app.interaction.inspect(ticketId)

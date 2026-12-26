@@ -399,6 +399,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     policy: options.sourcesPolicy,
     findings: interaction,
     paidWork,
+    credentialVersion: async () => (await gitHubCredential.current()).version,
     syncEveryMs: async () => (await runtimeSettings.policies()).syncEveryMs,
   })
   const polling = createPeriodicTrigger(clock, SOURCES_POLL_MS, () => sources.poll())
@@ -680,6 +681,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         investigations: investigations.runtime,
         maintenance: investigations.maintenance,
         projection: projections.health,
+        models: processFacts.models,
         policies: runtimeSettings.policies,
         startedAt: processFacts.startedAt,
         mode: processFacts.backgroundWork,

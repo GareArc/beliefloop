@@ -15,13 +15,14 @@ import {
   type WaitingReason,
   WorkKind,
 } from "../../contracts/http"
+import type { ModelReadiness, ModelRole } from "../modules/models"
 import { StateConflict, type Sources } from "../modules/sources"
 import type { BackgroundWork } from "../shared/config"
 import type { Log } from "../shared/log"
 import { failureOf, nextSyncOf, pauseOf } from "./intake-state"
 import type { RuntimePolicies } from "./runtime-settings"
 import { lastCreatedFirst, type TaskQuery, type TaskReader } from "./runtime-tasks"
-import { type OperationalRecords, part } from "./status"
+import { modelAction, modelOf, type OperationalRecords, part } from "./status"
 
 type Failure = RuntimeComponent["lastFailure"]
 // How the last tries of something without tasks went, in this process.
@@ -41,6 +42,7 @@ export type RuntimePorts = {
   investigations: { trigger(): Promise<number>; isHalted(): boolean }
   maintenance: { trigger(): void; isHalted(): boolean }
   projection(): Health
+  models(): Promise<ModelReadiness>
   policies(): Promise<Pick<RuntimePolicies, "checksGuidance" | "maintenance">>
   startedAt: Date
   // Null if this process does no work on its own.
@@ -52,6 +54,21 @@ export type RuntimePorts = {
 type RuntimeHandlers = Pick<Handlers<typeof RUNTIME_OPERATIONS>, "getRuntime" | "listTasks" | "pausePaidCalls" | "resumePaidCalls" | "triggerWork">
 type Part = Pick<RuntimeComponent, "state" | "reason" | "action">
 type Counts = Record<RuntimeTaskState, number>
+
+// Whose models a kind of work calls. Null is the embedding, without which nothing is found.
+type Roles = (ModelRole | null)[]
+const READING: Roles = ["provider"]
+const INVESTIGATING: Roles = ["investigator", "skeptic", null]
+const CHECKING: Roles = ["dream", null]
+const partFor = (reason: "model_key_missing" | "model_rejected", models: ModelReadiness): Part => {
+  const found = part(reason)
+  return { ...found, action: modelAction(found.action, models) }
+}
+// What the settings lack for these roles, or null.
+function missing(models: ModelReadiness, roles: Roles): Part | null {
+  const { isMissing, isHalted } = modelOf(models, roles)
+  return isMissing ? partFor("model_key_missing", models) : isHalted ? partFor("model_rejected", models) : null
+}
 
 const KINDS = Object.values(RuntimeTaskKind)
 const NOTHING = { counts: null, lastSuccessAt: null, lastFailure: null, nextRunAt: null }
@@ -73,12 +90,12 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
   // One look at everything, so that an answer does not contradict itself.
   async function look() {
     const at = now()
-    const [status, paid, intake, policies] = await Promise.all([ports.status(), paidCalls.state(), records.intake(at), ports.policies()])
-    const isModelReady = status.model.isConfigured && !sources.isHalted()
+    const [status, paid, intake, policies, models] = await Promise.all([ports.status(), paidCalls.state(), records.intake(at), ports.policies(), ports.models()])
+    const isModelReady = missing(models, READING) === null && !sources.isHalted()
     const base = { now: at, isModelReady, limit: Number.MAX_SAFE_INTEGER }
     const checks = await readers.maintenance({ ...base, block: null })
     const checked: Counts = { pending: countIn(checks, Pending), running: countIn(checks, Running), succeeded: countIn(checks, Succeeded), failed: countIn(checks, Failed) }
-    const checking = maintenanceState(checks, checked, status, paid.isPaused, policies)
+    const checking = maintenanceState(checks, checked, models, paid.isPaused, policies)
 
     const blockOf = (reason: StatusReason) => (paid.isPaused && mode !== null && mode !== "off" ? "paused" : BLOCKS.has(reason) ? (reason as WaitingReason) : null)
     // Documents, pull requests and conclusions are read whatever BACKGROUND_WORK says.
@@ -102,18 +119,18 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
       maintenance: checked,
     }
     const query = (kind: RuntimeTaskKind, limit: number, state?: RuntimeTaskState): TaskQuery => ({ ...base, limit, state, block: blocks[kind] })
-    return { at, status, paid, intake, policies, checks, checking, counts, query }
+    return { at, status, paid, intake, policies, models, checks, checking, counts, query }
   }
   type Look = Awaited<ReturnType<typeof look>>
 
-  function maintenanceState(checks: RuntimeTask[], counts: Counts, status: SystemStatus, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Part {
+  function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Part {
     if (counts.running > 0) return part("working")
     if (mode === "off") return part("background_off")
     if (mode === null) return part("not_run_here")
     if (!checksGuidance && sample === 0) return part("switched_off", null)
     if (isPaused) return part("paused")
-    if (!status.model.isConfigured) return { ...part("model_key_missing"), action: status.model.action }
-    if (maintenance.isHalted()) return part("model_rejected")
+    const problem = missing(models, CHECKING) ?? (maintenance.isHalted() ? partFor("model_rejected", models) : null)
+    if (problem) return problem
     if (counts.pending > 0) return part(checks.some(({ state, nextAttemptAt }) => state === Pending && nextAttemptAt === null) ? "queued" : "retry_scheduled")
     const ended = checks.filter(({ finishedAt }) => finishedAt !== null).toSorted((a, b) => (a.finishedAt! < b.finishedAt! ? 1 : -1))
     return part(ended[0]?.state === Failed ? "last_task_failed" : "nothing_left")
@@ -121,10 +138,10 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
 
   // While nothing runs, a pause or a missing key comes before whatever else is true of a component that needs a model,
   // also if nothing waits.
-  function held(own: Part, { paid, status: { model } }: Look, isRunning: boolean): Part {
+  function held(own: Part, { paid, models }: Look, roles: Roles, isRunning: boolean): Part {
     if (isRunning || own.reason === "not_run_here" || own.reason === "background_off") return partOf(own)
     if (paid.isPaused) return part("paused")
-    return model.isConfigured ? partOf(own) : { ...part("model_key_missing"), action: model.action }
+    return missing(models, roles) ?? partOf(own)
   }
   const partOf = ({ state, reason, action }: Part): Part => ({ state, reason, action })
 
@@ -146,7 +163,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
     ])
     const shown = (kind: RuntimeTaskKind) => ({ pending: counts[kind].pending, running: counts[kind].running, failed: counts[kind].failed })
     const working = (kind: RuntimeComponentKind, task: RuntimeTaskKind, own: Part & { until: Timestamp | null }, lastSuccessAt: Timestamp | null, lastFailure: Failure): RuntimeComponent => {
-      const present = held(own, seen, counts[task].running > 0)
+      const present = held(own, seen, task === RuntimeTaskKind.Investigation ? INVESTIGATING : READING, counts[task].running > 0)
       return { kind, ...present, counts: shown(task), lastSuccessAt, lastFailure, nextRunAt: present.reason === own.reason ? own.until : null }
     }
     const projection = ports.projection()
@@ -190,12 +207,13 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
   }
 
   // What keeps this server from starting paid work, or null.
-  async function obstacle(isHalted: boolean): Promise<string | null> {
-    const [status, { isPaused }] = await Promise.all([ports.status(), paidCalls.state()])
+  async function obstacle(isHalted: boolean, roles: Roles): Promise<string | null> {
+    const [models, { isPaused }] = await Promise.all([ports.models(), paidCalls.state()])
+    const problem = missing(models, roles)
     if (mode === "off") return "BACKGROUND_WORK is off in this deployment. Whoever runs the server has to change it"
     if (isPaused) return "Paid model calls are paused. Resume them first"
-    if (!status.model.isConfigured) return "The key of the model is missing. Set it first"
-    if (isHalted) return "The provider refuses the model configuration. Correct it first"
+    if (problem?.reason === "model_key_missing") return "The key of the model is missing. Set it first"
+    if (isHalted || problem) return "The provider refuses the model configuration. Correct it first"
     return null
   }
 
@@ -221,7 +239,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
     if (mode === null) throw conflict("This server does no work on its own")
     if (kind === WorkKind.Collection) return syncAll()
     const service = kind === WorkKind.Investigation ? investigations : maintenance
-    const refusal = await obstacle(service.isHalted())
+    const refusal = await obstacle(service.isHalted(), kind === WorkKind.Investigation ? INVESTIGATING : CHECKING)
     if (refusal) throw conflict(refusal)
     return (await service.trigger()) ?? null
   }

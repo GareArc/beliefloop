@@ -23,7 +23,7 @@ const vendor = startVendor()
 
 // One merged pull request in each repository. Only a good token opens `example/private`. A refusal quotes the token, as a
 // careless service would.
-const gitHub = { good: new Set<string>(), asked: [] as { path: string; token: string | null }[], answer: null as (() => Response | Promise<Response>) | null }
+const gitHub = { good: new Set<string>(), asked: [] as { path: string; token: string | null }[], answer: null as (() => Response | Promise<Response>) | null, beforeDiff: null as (() => Promise<void>) | null }
 const server = Bun.serve({
   port: 0,
   async fetch({ url, headers }) {
@@ -32,6 +32,7 @@ const server = Bun.serve({
     const wantsDiff = headers.get("accept")!.endsWith(".diff")
     gitHub.asked.push({ path: pathname, token })
     if (gitHub.answer) return gitHub.answer()
+    if (wantsDiff) await gitHub.beforeDiff?.()
     if (token !== null && !gitHub.good.has(token)) return Response.json({ message: `kestrel: bad credentials ${token}` }, { status: 401 })
     if (pathname === "/rate_limit") return Response.json({ resources: { core: { limit: 5_000, remaining: 4_998, reset: START / 1_000 + 3_600 } } })
     const [, , , name, , number] = pathname.split("/")
@@ -75,7 +76,7 @@ afterAll(() => {
 })
 beforeEach(async () => {
   Object.assign(vendor, { calls: 0, status: 200, beliefs: [extracted({ kind: "observed", claim: "The limit is 2", evidence: [{ lines: "L6", quote: "+limit 2" }] })] })
-  Object.assign(gitHub, { good: new Set([FIRST, SECOND]), asked: [], answer: null })
+  Object.assign(gitHub, { good: new Set([FIRST, SECOND]), asked: [], answer: null, beforeDiff: null })
   logged = []
   database = await createEmptyDatabase()
 })
@@ -159,6 +160,28 @@ test("a refused repository is read again after a new token, while the others go 
   expect((await body("/api/beliefs?repository=example/private")).total).toBe(1)
 })
 
+// The read of one pull request holds no claim on its repository, so the new token alone cannot end it.
+test("a pull request that the earlier token could not read is read again at once with the present one", async () => {
+  const { app, add, body, patch } = await start(FIRST)
+  await add("example/private")
+  // Whoever asks with the first token is refused from now on. The change commits while the diff is on its way.
+  const { good, asked } = gitHub
+  let change: (() => Promise<unknown>) | null = async () => {
+    good.delete(FIRST)
+    await patch(1, replace(SECOND))
+  }
+  gitHub.beforeDiff = async () => {
+    const changing = change
+    change = null
+    await changing?.()
+  }
+  await app.sources.drain()
+  // No time passes, so a pause would show.
+  expect(await body(PRIVATE)).toMatchObject({ failure: null, pausedUntil: null, pullRequests: { admitted: 1, pending: 0, failed: 0 } })
+  expect(asked.filter(({ path }) => path.endsWith("/7")).map(({ token }) => token)).toEqual([FIRST, FIRST, SECOND, SECOND])
+  expect(vendor.calls).toBe(1)
+})
+
 test("of two changes one wins, and a check, a stale or an unusable change and a reset leave the token as it is", async () => {
   const { patch, send, body } = await start(FIRST)
   const results = await Promise.all([patch(1, replace(SECOND)), patch(1, clear)])
@@ -233,7 +256,9 @@ test("without a key for secrets the environment applies, none can be stored, and
 
 test("a token under another key counts as none, is named as such and holds up nothing", async () => {
   await start(FIRST)
-  const { app, add, body, patch } = await start(FIRST, { settingsKey: `another-${KEY}` })
+  const { app, add, body, patch, send } = await start(FIRST, { settingsKey: `another-${KEY}` })
+  // The key of the model cannot be read any more either. Here it is only about GitHub.
+  expect((await send("PUT", "/api/settings/models/providers/deepseek/credential", "alex", { expectedVersion: 1, credential: replace("sk-simulated") })).status).toBe(200)
   expect(await body(SETTINGS)).toMatchObject({ version: 1, token: { isSet: false, isReadable: false } })
   await add("example/public")
   await app.sources.drain()

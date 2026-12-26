@@ -46,6 +46,8 @@ export type WorkerPorts = {
   log: Log
   policy: DeliveryPolicy
   paidWork: PaidWork
+  // Changes with every change of the GitHub token.
+  credentialVersion(): Promise<number>
   stop: AbortSignal
 }
 
@@ -56,7 +58,7 @@ type Attempted = Settlement | null
 // Takes one merged pull request or document version after another through its Provider. Each stands on its own, so one
 // that fails does not hold up the others.
 export function createWorker(ports: WorkerPorts) {
-  const { store, github, ingestion, lifecycle, clock, log, policy, stop } = ports
+  const { store, github, ingestion, lifecycle, clock, log, policy, credentialVersion, stop } = ports
   const guard = guardPaidWork(ports.paidWork)
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
@@ -133,6 +135,9 @@ export function createWorker(ports: WorkerPorts) {
 
   async function settle(delivery: ClaimedDelivery, admission: Admission): Promise<Attempted> {
     const { subject } = delivery
+    const askedWith = subject.type === "document" ? null : await credentialVersion()
+    // Another token was stored since, so a refusal may say nothing about it.
+    const isOutdated = async () => (await credentialVersion()) !== askedWith
     try {
       return await attempt(delivery, admission)
     } catch (thrown) {
@@ -141,7 +146,13 @@ export function createWorker(ports: WorkerPorts) {
       if (!(error instanceof AccessRefused)) return rest(delivery, subject, error, admission)
       // The pull request can be out of reach alone, or together with its repository.
       const refusal = await github.checkAccess(subject.repository, stop).then(() => null, toOperationError)
-      if (refusal) return rest(delivery, subject, refusal, admission)
+      if (refusal) {
+        const settlement = await rest(delivery, subject, refusal, admission)
+        // Only after the pause is written: a change that comes later than this look ends the pause itself.
+        if (refusal instanceof AccessRefused && (await isOutdated())) await store.forgetRefusals(clock.now())
+        return settlement
+      }
+      if (await isOutdated()) return giveBack(delivery.failure)
       const message = `GitHub gives no access to pull request ${subject.number}, although it does to the repository`
       return { state: DeliveryState.Failed, failure: { code: OperationErrorCode.InvalidInput, message, retryable: false } }
     }

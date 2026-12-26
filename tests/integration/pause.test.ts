@@ -11,7 +11,7 @@ import { SIMULATED_IDENTITY } from "../identity"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { answerAsVendor, type VendorOptions } from "../simulated-vendor"
 import type { ProcessOptions } from "./dispatch-process"
-import { conclude, discuss } from "./interaction-support"
+import { conclude, createFinding, discuss, publishedBy } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { fillQueue } from "./queue-support"
 import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
@@ -26,6 +26,8 @@ const { asked } = answers
 type Interruption = { role: string; act: () => Promise<unknown> }
 let interruption = null as Interruption | null
 let status = 200
+// A key that the vendor does not accept.
+let refusedKey: string | null = null
 let atAcknowledgment = -1
 const vendor = Bun.serve({
   port: 0,
@@ -33,6 +35,7 @@ const vendor = Bun.serve({
     const { messages } = (await request.json()) as { messages: { role: string; content: string }[] }
     const answer = messages.some(({ content }) => content === "Simulated") ? simulatedAnswer() : answerAsVendor(messages, answers)
     if (status !== 200) return new Response("kestrel says no", { status })
+    if (request.headers.get("authorization") === `Bearer ${refusedKey}`) return new Response("kestrel says no", { status: 401 })
     const current = interruption
     if (!current || current.role !== asked.at(-1)) return Response.json(answer)
     interruption = null
@@ -56,9 +59,10 @@ afterEach(async () => {
   asked.length = 0
   interruption = null
   status = 200
+  refusedKey = null
 })
 
-async function start({ github = new FakeGitHub([]) } = {}) {
+async function start({ github = new FakeGitHub([]), settingsKey }: { github?: FakeGitHub; settingsKey?: string } = {}) {
   const database = await createEmptyDatabase()
   let ahead = 0
   const clock: Clock = { now: () => new Date(Date.now() + ahead), after: systemClock.after }
@@ -67,7 +71,7 @@ async function start({ github = new FakeGitHub([]) } = {}) {
   const settings = { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, concurrentRuns: 1 }
   const open = async () => {
     const app = await compose(
-      { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
+      { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey, host: "127.0.0.1", port: 0 },
       { identity: SIMULATED_IDENTITY, log: event => void events.push(event), clock, settings, modelConfig: simulatedModels(vendorUrl), encoder: encoderA(), github },
     )
     ends.push(async () => {
@@ -211,13 +215,21 @@ test("a request that the gate refuses after it was admitted takes nothing from t
 })
 
 describe("a wrong configuration", () => {
-  // Stands for what an Admin does in the model settings. The secret itself is the business of the settings.
-  const changeModels = async (app: Application, version: number) =>
-    app.database.db.execute(sql`insert into settings (area, version, "values", secrets, is_imported, updated_at, updated_by) values ('models', ${version}, '{}', '{}', false, now(), '{"kind":"operator"}')
-      on conflict (area) do update set version = excluded.version`)
+  const SETTINGS_KEY = "simulated-settings-key-of-32-characters"
+  const send = async (app: Application, method: string, path: string, body?: object) => {
+    const response = await app.api.request(path, { method, headers: { "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) })
+    const answer = (await response.json()) as any
+    expect([path, response.status, response.ok ? null : answer]).toEqual([path, 200, null])
+    return answer
+  }
+  // Any change counts, because nobody can tell from the outside whether it corrects something.
+  async function changeModels(app: Application) {
+    const { version, concurrentCalls } = await send(app, "GET", "/api/settings/models")
+    await send(app, "PATCH", "/api/settings/models", { expectedVersion: version, concurrentCalls: concurrentCalls.value + 1 })
+  }
 
   test("holds up every kind of work until the model settings change, and no longer", async () => {
-    const { app, events } = await start({ github: new FakeGitHub([fromScenario("webLimit")]) })
+    const { app, events } = await start({ github: new FakeGitHub([fromScenario("webLimit")]), settingsKey: SETTINGS_KEY })
     const { sources, investigations } = app
     status = 401
     await sources.addDocument({ name: DOCUMENTS.rule.name, content: DOCUMENTS.rule.text, guidance: true })
@@ -225,12 +237,12 @@ describe("a wrong configuration", () => {
     expect(await sources.drain()).toMatchObject({ pending: 1, halted: true })
     expect([asked.length, sources.isHalted()]).toEqual([1, true])
     // The new settings are as wrong as the old ones.
-    await changeModels(app, 1)
+    await changeModels(app)
     expect(await sources.drain()).toMatchObject({ pending: 1, halted: true })
     expect(asked).toHaveLength(2)
 
     status = 200
-    await changeModels(app, 2)
+    await changeModels(app)
     expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0, halted: false })
     expect(sources.isHalted()).toBe(false)
     // Something that the rule can be compared with.
@@ -246,24 +258,64 @@ describe("a wrong configuration", () => {
     expect(await investigations.maintenance.pass()).toEqual([])
     expect(asked).toHaveLength(afterHalt + 1)
     status = 200
-    await changeModels(app, 3)
+    await changeModels(app)
     expect(await investigations.runtime.drain()).toMatchObject({ failed: 0, pending: 0, halted: false })
     expect((await investigations.maintenance.pass()).length).toBeGreaterThan(0)
     expect(events.filter(event => event.endsWith("_halted"))).toEqual(["deliveries_halted", "deliveries_halted", "dispatch_halted", "maintenance_halted"])
   })
 
   test("that is corrected never ends a pause", async () => {
-    const { app } = await start()
+    const { app } = await start({ settingsKey: SETTINGS_KEY })
     status = 401
     await app.sources.addDocument({ name: DOCUMENTS.rule.name, content: DOCUMENTS.rule.text })
     await app.sources.drain()
     await pause(app)
     status = 200
-    await changeModels(app, 1)
+    await changeModels(app)
     expect(await app.sources.drain()).toMatchObject({ pending: 1, halted: false, paused: true })
     expect([asked.length, (await app.paidCalls.state()).isPaused]).toEqual([1, true])
     await app.paidCalls.release(BY_ALEX)
     expect(await app.sources.drain()).toMatchObject({ admitted: 1, pending: 0 })
+  })
+
+  test.each([false, true])("ends in the same process once an Admin stores another key over HTTP, and if calls are paused (%p) only after they are resumed", async isPaused => {
+    const { app } = await start({ settingsKey: SETTINGS_KEY })
+    const { sources, interaction, investigations } = app
+    // One of each: a document, a conclusion and Beliefs that nobody investigated.
+    const ticket = await publishedBy(interaction, await (await createFinding(app.database)).approve())
+    await discuss(interaction, ticket.id)
+    await conclude(interaction, ticket.id)
+    await sources.addDocument({ name: DOCUMENTS.rule.name, content: DOCUMENTS.rule.text })
+    await app.memory.sync.catchUp()
+    const work = async () => ({ documents: await sources.drain(), conclusions: await interaction.processResolutions(), investigation: await investigations.runtime.drain() })
+    const settled = async () =>
+      (await rows(app, `select (select count(*)::int from intake_deliveries where state = 'admitted') as documents,
+        (select count(*)::int from ticket_resolutions where admission is not null) as conclusions,
+        (select count(*)::int from dispatches where state = 'completed') > 0 as "isInvestigated"`))[0]
+    const nothing = { documents: 0, conclusions: 0, isInvestigated: false }
+
+    refusedKey = "sk-simulated"
+    expect(await work()).toMatchObject({ documents: { halted: true }, investigation: { halted: true } })
+    expect([sources.isHalted(), interaction.isHalted(), investigations.runtime.isHalted()]).toEqual([true, true, true])
+    const refused = asked.length
+    // One refusal for each kind, and then none asks again.
+    expect(refused).toBe(3)
+    await work()
+    expect([asked.length, await settled()]).toEqual([refused, nothing])
+
+    if (isPaused) await send(app, "POST", "/api/runtime/paid-calls/pause", { reason: "The bill" })
+    const { version } = await send(app, "GET", "/api/settings/models")
+    const stored = await send(app, "PUT", "/api/settings/models/providers/deepseek/credential", { expectedVersion: version, credential: { action: "replace", value: "sk-simulated-corrected" } })
+    expect(stored.version).toBe(version + 1)
+    if (isPaused) {
+      expect(await work()).toMatchObject({ documents: { paused: true }, investigation: { paused: true } })
+      expect([asked.length, await settled()]).toEqual([refused, nothing])
+      await send(app, "POST", "/api/runtime/paid-calls/resume", {})
+    }
+    expect(await work()).toMatchObject({ documents: { admitted: 1, pending: 0, halted: false }, investigation: { failed: 0, pending: 0, halted: false } })
+    expect(await settled()).toEqual({ documents: 1, conclusions: 1, isInvestigated: true })
+    expect([sources.isHalted(), interaction.isHalted(), investigations.runtime.isHalted()]).toEqual([false, false, false])
+    expect(await rows(app, "select operation_id from commits group by operation_id having count(*) > 1")).toEqual([])
   })
 })
 

@@ -352,6 +352,8 @@ describe("settings", () => {
     expect(await next()).toBe(at(1))
     const [repository] = (await started.ask("GET", "/api/integrations/github/repositories")).repositories
     expect(repository).toMatchObject({ syncEverySeconds: 60, nextSyncAt: at(1) })
+    // Also in a process that has collected nothing since.
+    for (const { ask } of [started, other]) expect((await ask("GET", "/api/integrations/capabilities")).github.syncEverySeconds).toBe(60)
     const before = started.github.calls.length
     started.clock.advance(60_000)
     await started.app.sources.drain()

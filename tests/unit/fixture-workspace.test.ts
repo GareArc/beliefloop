@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { beliefKey } from "../../contracts"
 import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER, type OperationResult } from "../../contracts/http"
+import { EXAMPLES } from "../../contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { exampleApi } from "../identity"
@@ -260,4 +261,19 @@ test("a change of the models is visible, a stale one conflicts, and no key comes
   expect((await send("PATCH", PATH, { expectedVersion: after.version, validateOnly: true, generation: "nothing" })).status).toBe(400)
   expect(await get("getModelSettings", PATH)).toEqual(after)
   expect((await send("GET", PATH, undefined, "robin")).status).toBe(403)
+})
+
+test("the overview of the settings names the version of every area as it is now", async () => {
+  const { send, get } = open()
+  const overview = async () => Object.fromEntries((await get("listSettings", "/api/settings")).areas.map(({ area, version, updatedBy, secrets }) => [area, { version, updatedBy, secrets }]))
+  const before = await overview()
+  expect(before).toEqual(Object.fromEntries(EXAMPLES.listSettings.response.areas.map(({ area, version, updatedBy, secrets }) => [area, { version, updatedBy, secrets }])))
+  const runtime = await get("getRuntimeSettings", "/api/settings/runtime")
+  await send("PUT", "/api/settings/runtime", { expectedVersion: runtime.version, values: runtime.values })
+  await send("PATCH", "/api/settings/github", { expectedVersion: before.github!.version, token: { action: "clear" } })
+  await send("PATCH", "/api/workspace", { expectedVersion: before.workspace!.version, name: "Harbor" })
+  const after = await overview()
+  const raised = (area: string) => ({ version: before[area]!.version + 1, updatedBy: "alex" })
+  expect(after).toMatchObject({ runtime: raised("runtime"), github: { ...raised("github"), secrets: { token: { isSet: false } } }, workspace: raised("workspace") })
+  expect([after.models, after.sign_in]).toEqual([before.models, before.sign_in])
 })

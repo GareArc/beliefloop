@@ -19,6 +19,8 @@ import {
   type OperationResult,
   PERMISSIONS,
   type Principal,
+  type SettingsArea,
+  type SettingsSummary,
   ProcessingState,
   toGraph,
 } from "../../contracts/http"
@@ -632,7 +634,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       return handler(input)
     },
   ])
-  return {
+  return withSettingsOverview({
     ...fixtureHandlers,
     ...createFixtureIntake({ now }),
     ...createFixtureModels(now),
@@ -641,6 +643,29 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     ...createFixtureNotifications(now),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),
     ...Object.fromEntries(settling),
+  })
+}
+
+// The overview of the settings, as the operation of each area answers now. Wrap the handlers again if others replace some.
+export function withSettingsOverview(handlers: Handlers<ApiOperations>): Handlers<ApiOperations> {
+  const summary = (area: SettingsArea, { version, origin, updatedAt, updatedBy }: Omit<SettingsSummary, "area" | "secrets">, secrets: SettingsSummary["secrets"] = {}): SettingsSummary => ({ area, version, origin, updatedAt, updatedBy, secrets })
+  return {
+    ...handlers,
+    async listSettings({ principal, viewerId }) {
+      const input = { params: {}, query: {}, body: undefined, principal, viewerId }
+      const github = await handlers.getGitHubSettings(input)
+      const models = await handlers.getModelSettings(input)
+      const signIn = await handlers.getSignInSettings(input)
+      return {
+        areas: [
+          summary("github", github, { token: github.token }),
+          summary("models", models, Object.fromEntries(models.providers.map(({ name, credential }) => [name, credential]))),
+          summary("runtime", await handlers.getRuntimeSettings(input)),
+          summary("sign_in", signIn, { clientSecret: signIn.clientSecret }),
+          summary("workspace", await handlers.getWorkspace(input)),
+        ],
+      }
+    },
   }
 }
 
