@@ -21,6 +21,47 @@ When one team changes a shared contract, other teams often don't find out until 
 
 **Current implementation.** Bun runs the cognitive core, built-in collection and interpretation, Memory, Investigator, Skeptic, Runtime, Tickets with their discussion and resolution, Topics, Dream, model gateway and Trace, and serves them over [HTTP](docs/api.md). The interface for the [target interaction](docs/interaction.md) still needs implementation. See [delivery gates](https://github.com/GareArc/beliefloop/issues/20).
 
+## Quick start with Docker Compose
+
+From a clean checkout with Docker and Compose v2, run the following in the repository root. No host Bun install or model key is needed for this check. Leave `DEEPSEEK_API_KEY` unset in both the shell and `.env` to avoid paid calls.
+
+```sh
+docker compose up --build --wait
+curl -fsS http://127.0.0.1:3000/readyz
+curl -fsS http://127.0.0.1:3000/api/session
+```
+
+Look for `ready: true` under both `core` and `memory`, then a session in `live` mode. Compose builds the app and web client and starts PostgreSQL with pgvector. The app prepares Core and Memory on the same server. These checks verify the databases and API. Without a key, extraction and investigation wait.
+
+**Open [the integration harness](http://127.0.0.1:3000/harness).** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are pending. An empty Inbox is expected on a fresh database.
+
+**Trying a remote server?** Keep the default loopback bindings. The POC has one shared workspace and preset member identities without authentication. Keep the app and database off the public internet. From your laptop, replace `user@server` with your SSH destination and leave this tunnel running, then open the same harness link.
+
+```sh
+ssh -N -L 3000:127.0.0.1:3000 user@server
+```
+
+If startup fails, check `docker compose ps -a` and `docker compose logs --tail=100 app db`. Stop with `docker compose down` to keep the database volume. Adding `--volumes` deletes the data.
+
+### Try a real change
+
+1. Set `DEEPSEEK_API_KEY` in the server's shell or a private `.env` (see [.env.example](.env.example)). For private repositories also set a read-only `GITHUB_TOKEN`. Run `docker compose up --build --wait` again. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
+2. In **Documents**, preview and submit a short team rule marked **team guidance**. Check **Knowledge** for the extracted Beliefs before adding a related change.
+3. In **Repositories**, add `owner/name`. Collection starts at registration. Use **Sync now** for new merges or **Backfill** with a recent start date for an existing merged PR.
+4. Follow processing in **Activity** and **Analyses**. A change may produce no Ticket. Ordinary candidates wait about ten minutes before final review.
+5. In **All findings**, open a Ticket and follow its evidence through Beliefs to the original sources. Discuss it, then resolve it once with a conclusion. Resolution freezes the discussion and submits it as one source. On a later related change, check the new Judgment for a citation to that feedback.
+
+### Explore a populated workspace without a key
+
+With the Compose database running on its default port and Bun 1.3.11 installed on the host, run:
+
+```sh
+bun install --frozen-lockfile
+PORT=3100 bun run demo:replay
+```
+
+Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 instead for SSH). It loads a recorded run into a disposable copy. New input stays pending. See the [demo guide](evals/demo/README.md) for the live walkthrough.
+
 ## How it works
 
 <p align="center">
@@ -81,7 +122,7 @@ New to the project? Read these in order.
 
 Then pick a task from the GitHub issues.
 
-To run it, use `docker compose up --build --wait` and open `http://127.0.0.1:3000/readyz`. One PostgreSQL server holds two databases: Core (`DATABASE_URL`) and the derived Memory database (`MEMORY_DATABASE_URL`), which the app creates if it is missing. To run from source, copy `.env.example` to `.env`. The app starts without model credentials, but it extracts and investigates only with `DEEPSEEK_API_KEY`, which Compose passes on from your shell or `.env`. With the key it calls a paid model on its own: [what costs money, and how to limit it](docs/paid-work.md). The [demo](evals/demo/README.md) runs one story from a document to a reused answer. Other commands are in [AGENTS.md](AGENTS.md#build-test-verify).
+See the [quick start](#quick-start-with-docker-compose) or [other commands](AGENTS.md#build-test-verify).
 
 <br>
 
