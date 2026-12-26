@@ -8,6 +8,7 @@ import { authReadiness, identify } from "./composition/identity"
 import { connectInvestigations } from "./composition/investigations"
 import { createKnowledge } from "./composition/knowledge"
 import { createMeasurement } from "./composition/measurement"
+import { createNotificationService } from "./composition/notifications"
 import { createOperations } from "./composition/operations"
 import type { Application, CompositionOptions, Platform } from "./composition/options"
 import { type Assets, createPlatform } from "./composition/platform"
@@ -51,6 +52,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
 
   const workspace = defineWorkspace(settingsService, directory.workspace)
   const operations = createOperations({ ...foundation, ...cognition, people, investigations, backgroundWork: options.backgroundWork })
+  const { notifications, deliveries, handlers: personal } = createNotificationService({ ...foundation, ...cognition, ...identified })
   const api = createApi(
     API_OPERATIONS,
     {
@@ -58,6 +60,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
       ...createMeasurement(foundation),
       ...operations.handlers,
+      ...personal,
     },
     { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
   )
@@ -89,6 +92,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     },
     projections,
     resolutions,
+    notifications,
+    deliveries,
     investigations,
     async close() {
       const late = new OperationError(OperationErrorCode.Timeout, "It did not close in time")
@@ -96,6 +101,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
         within(clock, settings.graceMs, projections.stop(), late).catch(() => log("projections_not_stopped")),
         collection.stop(),
         within(clock, settings.graceMs, resolutions.stop(), late).catch(() => log("resolutions_not_stopped")),
+        within(clock, settings.graceMs, deliveries.stop(), late).catch(() => log("notifications_not_stopped")),
       ])
       await within(clock, settings.graceMs, models.close(), late).catch(() => log("models_not_closed"))
       // A pool of Bun 1.3.11 that lost connections can ignore its own timeout and never close. Its limits are real time,

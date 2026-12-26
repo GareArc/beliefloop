@@ -258,7 +258,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       }
       result = { ...result, failure }
     }
-    return (await store.settle(handoff, { admission: result })) ? result : null
+    return (await store.settle(handoff, { admission: result, settledAt: clock.now() })) ? result : null
   }
 
   return {

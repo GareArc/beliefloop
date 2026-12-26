@@ -8,7 +8,8 @@ import { ApiErrorCode, HttpMethod, ImplementationStatus, operation, pageOf, page
 import { TOPIC_OPERATIONS } from "./topics"
 import { WORKSPACE_OPERATIONS } from "./workspace"
 
-// The personal inbox, the personal preferences and the saved filters. Owner: Workspace. All of it is planned.
+// The personal inbox, the personal preferences and the saved filters. Owner: Workspace. The inbox and what fills it are
+// built. The other two are planned.
 //
 // - Everything belongs to the member of the session. No operation takes the ID of a member, and nobody reads the inbox of
 //   somebody else, also no Admin.
@@ -134,16 +135,14 @@ const filterId = { filterId: Id }
 
 export const NOTIFICATION_OPERATIONS = {
   listNotifications: operation({
-    status,
     method: HttpMethod.Get,
     path: "/api/me/notifications",
     summary: "The own notifications, the last first. Reading the list marks nothing",
     query: { unread: queryFlag.optional(), kind: z.enum(NotificationKind).optional(), ...pageQuery },
-    response: pageOf(Notification).extend({ asOf: Timestamp.describe("The answer knows everything that was made before this moment. Send it as `before` to mark all as read") }),
+    response: pageOf(Notification).extend({ asOf: Timestamp.describe("The answer knows everything that was made before this moment. Send it as `before` to mark all as read. It follows the last notification of the member and not the clock, so that one that is being made at this moment stays unread") }),
   }),
-  countUnreadNotifications: operation({ status, method: HttpMethod.Get, path: "/api/me/notifications/counts", summary: "How many notifications are unread, for a badge", response: NotificationCounts }),
+  countUnreadNotifications: operation({ method: HttpMethod.Get, path: "/api/me/notifications/counts", summary: "How many notifications are unread, for a badge", response: NotificationCounts }),
   markNotificationRead: operation({
-    status,
     method: HttpMethod.Put,
     path: "/api/me/notifications/:notificationId/read",
     summary: "Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`",
@@ -152,7 +151,6 @@ export const NOTIFICATION_OPERATIONS = {
     response: Notification,
   }),
   markAllNotificationsRead: operation({
-    status,
     method: HttpMethod.Put,
     path: "/api/me/notifications/read",
     summary: "Marks everything as read that was made before a moment. Again, it changes nothing",
@@ -160,9 +158,8 @@ export const NOTIFICATION_OPERATIONS = {
     response: z.strictObject({ marked: Count.describe("How many this request changed"), counts: NotificationCounts.describe("What is still unread") }),
   }),
 
-  getNotificationPreferences: operation({ status, method: HttpMethod.Get, path: "/api/me/notification-preferences", summary: "Which kinds make a notification for the member", response: NotificationPreferences }),
+  getNotificationPreferences: operation({ method: HttpMethod.Get, path: "/api/me/notification-preferences", summary: "Which kinds make a notification for the member", response: NotificationPreferences }),
   updateNotificationPreferences: operation({
-    status,
     method: HttpMethod.Patch,
     path: "/api/me/notification-preferences",
     summary: "Turns kinds on or off for the member. What is left out stays",

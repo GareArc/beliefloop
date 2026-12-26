@@ -38,10 +38,11 @@ async function textOf({ db }: Database, columns: Columns): Promise<Record<string
   return texts
 }
 
-// What people did while a preset member was chosen by hand. The services are those of today, on tables that no later
-// migration changed. The rows of the data sources are written as that version stored them.
+// What people did while a preset member was chosen by hand. The services are those of today. They write one column that came
+// later, which is there only meanwhile, so the upgrade starts from the tables of that version. The rows of the data sources are written as that version stored them.
 async function fillHistory(database: Database) {
   const { db } = database
+  await db.execute(sql`alter table ticket_resolutions add column settled_at timestamp(3) with time zone`)
   const [clock, topics] = [new ControlledClock(), createTopicStore(database)]
   await topics.add({ id: "topic-limits", key: "upload limits", name: "Upload limits", description: "How large a file may be", createdAt: AT })
   const interaction = createInteraction({
@@ -73,6 +74,7 @@ async function fillHistory(database: Database) {
   await db.insert(traceRuns).values({ runId: "run-nul", taskId: "investigate-nul", nextSequence: 1 })
   const data = { callId: "call-1", output: `An answer with ${String.fromCharCode(0)}`, failure: null, model: { model: "deepseek/simulated", usage: null } }
   await db.insert(traceEvents).values({ runId: "run-nul", sequence: 0, timestamp: AT, name: "call.ended", links: [], data })
+  await db.execute(sql`alter table ticket_resolutions drop column settled_at`)
   return { resolved, open }
 }
 
