@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The preset directory */
+        /** The preset members of the workspace */
         get: operations["listMembers"];
         put?: never;
         post?: never;
