@@ -28,7 +28,7 @@ export function createCognition(foundation: Foundation, options: Pick<Compositio
   const topics: Topics = createTopics({
     store: createTopicStore(database),
     tickets: { tagged: (tagIds, personId) => interaction.tagged(tagIds, personId) },
-    headsOf: stores.catalog.headsOf,
+    beliefsOf: stores.catalog.named,
     clock,
     activeAt: settings.topicActiveAt,
   })

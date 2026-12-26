@@ -1,53 +1,48 @@
-import { type Belief, type BeliefRef, beliefKey, type Id, type Ticket } from "../../../contracts"
+import { type Belief, type BeliefRef, beliefKey, type Id, refOf, type Ticket } from "../../../contracts"
 import { ApiError, ApiErrorCode, type BeliefImpact, type EXPLORER_OPERATIONS, FindingStatus, type FindingSummary, type Handlers, NOT_SHOWN } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { FindingViews } from "../findings"
-import { type BeliefViews, refOf } from "./beliefs"
+import type { BeliefViews } from "./beliefs"
 import { distinctRefs, evidenceFrom } from "./trace"
 
 export type ReachPorts = { catalog: Pick<BeliefCatalog, "restingOn">; interaction: Pick<Interaction, "citing">; findings: Pick<FindingViews, "named"> }
-export type ImpactPorts = { catalog: Pick<BeliefCatalog, "exactly">; views: Pick<BeliefViews, "cited" | "sources"> }
+export type ImpactPorts = { catalog: Pick<BeliefCatalog, "named">; views: Pick<BeliefViews, "summaries" | "sources"> }
 
 export type Impact = {
-  // Each Belief once, the nearest first, with every revision of it that rests on a root. `via` is one step before.
-  beliefs: { distance: number; revisions: Belief[]; via: BeliefRef[] }[]
+  // Each Belief once, the nearest first. `via` is one step before.
+  beliefs: { distance: number; belief: Belief; via: BeliefRef[] }[]
   tickets: { ticket: Ticket; finding: FindingSummary; via: BeliefRef[] }[]
   // How many more Beliefs stand just behind the limit.
   unlisted: number
 }
 
-// Everything that rests on these exact revisions, along premises alone. One read for each distance, however many Beliefs
+// Everything that rests on these Beliefs, along premises alone. One read for each distance, however many Beliefs
 // stand there. A Belief that several ways lead to stands there once.
 export function createImpactReader({ catalog, interaction, findings }: ReachPorts) {
   return async (roots: BeliefRef[], limit: number, viewerId: Id): Promise<Impact> => {
-    const reached = new Map<Id, { distance: number; revisions: Belief[] }>()
+    const reached: { distance: number; belief: Belief }[] = []
     const visited = distinctRefs(roots)
     let ring = visited.slice()
     let isCut = false
     for (let distance = 1; ring.length > 0 && !isCut; distance++) {
-      const { revisions, total } = await catalog.restingOn(ring, { except: visited, limit })
-      isCut = total.revisions > revisions.length
-      ring = []
-      for (const belief of revisions) {
-        const known = reached.get(belief.id)
-        if (!known && reached.size === limit) {
-          isCut = true
-          continue
-        }
-        if (known) known.revisions.push(belief)
-        else reached.set(belief.id, { distance, revisions: [belief] })
-        ring.push(refOf(belief))
-      }
+      const room = limit - reached.length
+      // Without room for another one it still has to be known whether there is one.
+      const { beliefs, total } = await catalog.restingOn(ring.map(beliefKey), { except: visited.map(beliefKey), limit: Math.max(room, 1) })
+      const taken = beliefs.slice(0, room)
+      isCut = total > taken.length
+      reached.push(...taken.map(belief => ({ distance, belief })))
+      ring = taken.map(refOf)
       visited.push(...ring)
     }
-    const behind = isCut ? (await catalog.restingOn(visited, { except: visited, exceptBeliefs: [...reached.keys()], limit: 1 })).total.beliefs : 0
+    const known = visited.map(beliefKey)
+    const behind = isCut ? (await catalog.restingOn(known, { except: known, limit: 1 })).total : 0
 
-    const isVisited = new Set(visited.map(beliefKey))
+    const isVisited = new Set(known)
     const viaOf = (refs: BeliefRef[]) => distinctRefs(refs).filter(ref => isVisited.has(beliefKey(ref)))
     const found = await findings.named(await interaction.citing(visited), viewerId)
     return {
-      beliefs: [...reached.values()].map(({ distance, revisions }) => ({ distance, revisions, via: viaOf(revisions.flatMap(({ basis }) => basis.premise_refs)) })),
+      beliefs: reached.map(({ distance, belief }) => ({ distance, belief, via: viaOf(belief.basis.premise_refs) })),
       tickets: found.map(({ ticket, finding }) => ({ ticket, finding, via: viaOf([ticket.target, ...ticket.basis.premise_refs]) })),
       unlisted: behind,
     }
@@ -56,18 +51,20 @@ export function createImpactReader({ catalog, interaction, findings }: ReachPort
 export type ImpactReader = ReturnType<typeof createImpactReader>
 
 // The Beliefs of an impact as a view shows them.
-export async function shownBeliefs(views: Pick<BeliefViews, "cited">, beliefs: Impact["beliefs"]): Promise<BeliefImpact["beliefs"]> {
-  const shown = await views.cited(beliefs.map(({ revisions }) => refOf(revisions.at(-1)!)))
-  return beliefs.map(({ distance, via }, index) => ({ belief: shown[index]!.belief!, distance, via }))
+export async function shownBeliefs(views: Pick<BeliefViews, "summaries">, beliefs: Impact["beliefs"]): Promise<BeliefImpact["beliefs"]> {
+  const shown = await views.summaries(beliefs.map(({ belief }) => belief))
+  return beliefs.map(({ distance, via }, index) => ({ belief: shown[index]!, distance, via }))
 }
 
 export function createBeliefImpact({ catalog, views }: ImpactPorts, impactOf: ImpactReader): Handlers<typeof EXPLORER_OPERATIONS>["getBeliefImpact"] {
-  return async ({ params: { beliefKey: ref }, query: { nodes }, viewerId }) => {
-    if ((await catalog.exactly([ref])).length === 0) throw new ApiError(ApiErrorCode.NotFound, "There is no such Belief")
+  return async ({ params: { beliefId: { belief_id: beliefId } }, query: { nodes }, viewerId }) => {
+    const [root] = await catalog.named([beliefId])
+    if (!root) throw new ApiError(ApiErrorCode.NotFound, "There is no such Belief")
+    const ref = refOf(root)
     const { beliefs, tickets, unlisted } = await impactOf([ref], nodes, viewerId)
     // What else they name, down to the captures. Where a limit left something out, a way can lead back here, and ends.
-    const own = [ref, ...beliefs.flatMap(({ revisions }) => revisions.map(refOf))]
-    const bases = [...beliefs.flatMap(({ revisions }) => revisions), ...tickets.map(({ ticket }) => ticket)].map(({ basis }) => basis)
+    const own = [ref, ...beliefs.map(({ belief }) => refOf(belief))]
+    const bases = [...beliefs.map(({ belief }) => belief), ...tickets.map(({ ticket }) => ticket)].map(({ basis }) => basis)
     const others = await evidenceFrom(catalog, [...bases.flatMap(({ premise_refs }) => premise_refs), ...tickets.map(({ ticket }) => ticket.target)], own)
     const [shown, sources] = await Promise.all([
       shownBeliefs(views, beliefs),

@@ -4,10 +4,10 @@ import {
   type AdmissionResult,
   AdmissionStatus,
   type BeliefRef,
+  BeliefState,
   Classification,
   type DiscussionTurn,
   type Id,
-  isCurrent,
   PublicationStatus,
   ReadStatus,
   ReviewDelivery,
@@ -362,8 +362,8 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
 // How many of these Beliefs a Ticket is about or rests on as a premise.
 function sharedWith(beliefs: BeliefRef[]): SQL {
   const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-  const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
-  return sql`(select count(distinct ref) from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`
+  const wanted = sql.join(beliefs.map(ref => sql`${ref.belief_id}::text`), sql`, `)
+  return sql`(select count(distinct ref) from ${cited} as ref where ref ->> 'belief_id' in (${wanted}))`
 }
 
 async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<BeliefRef[]> {
@@ -371,7 +371,7 @@ async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<Be
   const outdated: BeliefRef[] = []
   for (const ref of premises) {
     const read = await beliefs.get(ref)
-    if (read.status !== ReadStatus.Ok || !isCurrent(read.value)) outdated.push(ref)
+    if (read.status !== ReadStatus.Ok || read.value.state === BeliefState.Retired) outdated.push(ref)
   }
   return outdated
 }

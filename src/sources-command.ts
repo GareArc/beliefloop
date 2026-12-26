@@ -1,6 +1,5 @@
 import { basename } from "node:path"
 import { parseArgs } from "node:util"
-import { beliefKey } from "../contracts"
 import type { DeliveryKey, DocumentInput, Repository, Sources, VersionKey } from "./modules/sources"
 import type { Log } from "./shared/log"
 
@@ -132,8 +131,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       if (!key) return null
       return async (sources, log) => {
         const cognition = await sources.cognitionOf(key)
-        const beliefs = cognition?.beliefs.map(({ belief, head }) => ({ ref: beliefKey({ belief_id: belief.id, revision: belief.revision }), head: beliefKey(head), ...belief }))
-        log("cognition", { of: text, admitted: cognition !== null, ...(cognition && { ...cognition, beliefs }) })
+        log("cognition", { of: text, admitted: cognition !== null, ...cognition })
         return true
       }
     },

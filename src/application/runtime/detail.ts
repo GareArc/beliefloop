@@ -1,4 +1,4 @@
-import { type BeliefRef, beliefKey, type Id, type OperationFailure, type Timestamp } from "../../../contracts"
+import { type BeliefRef, type Id, type OperationFailure, type Timestamp } from "../../../contracts"
 import {
   type EntityLink,
   EntityKind,
@@ -34,7 +34,7 @@ export type TaskDetailPorts = {
   sources: Pick<Sources, "syncThatFound" | "capturesOf">
   interaction: Pick<Interaction, "findByOperations">
   traces: Pick<TraceStore, "findJudgment">
-  catalog: Pick<BeliefCatalog, "exactly">
+  catalog: Pick<BeliefCatalog, "named">
 }
 export type TaskMoment = {
   models: ModelReadiness
@@ -88,9 +88,9 @@ export function recoveryOf({ task, repository }: Pick<FoundTask, "task" | "repos
 // recorded message can name what a role proposed or repeat what a service sent.
 export function createTaskDetails({ runs, sources, interaction, traces, catalog }: TaskDetailPorts) {
   async function beliefLinks(refs: BeliefRef[]): Promise<EntityLink[]> {
-    const claims = new Map((await catalog.exactly(refs)).map(({ id, revision, claim }) => [beliefKey({ belief_id: id, revision }), claim]))
+    const claims = new Map((await catalog.named(refs.map(({ belief_id }) => belief_id))).map(({ id, claim }) => [id, claim]))
     return refs.flatMap(belief => {
-      const claim = claims.get(beliefKey(belief))
+      const claim = claims.get(belief.belief_id)
       return claim === undefined ? [] : [toLink({ kind: EntityKind.Belief, belief }, claim)]
     })
   }

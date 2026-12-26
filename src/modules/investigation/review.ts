@@ -152,9 +152,9 @@ async function decide(session: Session, subject: Subject, progress: Progress): P
     byRule({ decision: Decision.Recheck, candidate: subject.candidate, reason, reads: readsOf(session, seed, [...cited, target]) })
 
   // Evidence that was retired since is frozen into the candidate, so no later check could publish it either. What replaced
-  // it is a new record with an investigation of its own.
-  const retired = [...new Set([target, ...cited])].filter(key => evidence.beliefOf(key) && !evidence.isCurrent(key))
-  if (retired.length > 0) return byRule(await suppressRetired(session, subject.candidate, seed, retired))
+  // it is a new Belief with an investigation of its own.
+  const retired = [...new Set([target, ...cited])].filter(key => evidence.beliefOf(key) && !evidence.isActive(key))
+  if (retired.length > 0) return byRule(suppressRetired(session, subject.candidate, seed, retired))
   if (lost.length > 0) return recheck(`Evidence of the question could not be read again in full: ${lost.join(", ")}.`)
   if (pacing.isSpent()) return recheck("The budget was used up before the check began.")
 
@@ -199,7 +199,7 @@ async function reopen({ evidence }: Session, { target, basis }: Subject, seed: K
   const lost: string[] = []
   const open = async (ref: BeliefRef) => {
     const key = evidence.keyOf(ref)
-    if (!(await evidence.open(key, [seed]))) lost.push(`${ref.belief_id}@${ref.revision}`)
+    if (!(await evidence.open(key, [seed]))) lost.push(ref.belief_id)
     return key
   }
   const cited: Key[] = []
@@ -213,20 +213,16 @@ async function reopen({ evidence }: Session, { target, basis }: Subject, seed: K
 }
 const describe = ({ source_id, locator }: SourceRef) => [source_id, locator].filter(Boolean).join(" ")
 
-async function suppressRetired({ evidence }: Session, candidate: Candidate, seed: Key, retired: Key[]): Promise<Disposition> {
-  const facts: string[] = []
-  const heads: Key[] = []
-  for (const key of retired) {
-    const head = evidence.keyOf(evidence.headOf(key)!)
-    if (await evidence.open(head, [seed])) heads.push(head)
-    const why = evidence.beliefOf(head)?.retirement_reason
-    facts.push(why ? `"${evidence.beliefOf(key)!.claim}" was retired: ${why}` : `"${evidence.beliefOf(key)!.claim}" has a newer revision.`)
-  }
-  const { reads, problems: _, ...refs } = evidence.cite([...retired, ...heads], seed)
+function suppressRetired({ evidence }: Session, candidate: Candidate, seed: Key, retired: Key[]): Disposition {
+  const facts = retired.map(key => {
+    const { claim, retirement } = evidence.beliefOf(key)!
+    return `"${claim}" was retired: ${retirement!.reason}`
+  })
+  const { reads, problems: _, ...refs } = evidence.cite(retired, seed)
   return { decision: Decision.Suppress, candidate, basis: { ...refs, reason: `The question rests on evidence that is no longer held. ${facts.join(" ")}` }, reads }
 }
 
-const comparedQuestion = ({ question: { intent, classification }, basis }: Subject) => ({ question: intent.question, reason: intent.reason, classification: classification ?? null, argument: basis.reason })
+const comparedQuestion = ({ question: { intent, classification }, basis }: Subject) => ({ question: intent.question, reason: intent.reason, classification, argument: basis.reason })
 
 // The Ticket is public, so its question may stand in the reason.
 function suppressRepeated(session: Session, candidate: Candidate, seed: Key, { target, cited }: Reopened, { id, question }: Ticket, { why }: Compared): Disposition {
@@ -236,7 +232,7 @@ function suppressRepeated(session: Session, candidate: Candidate, seed: Key, { t
 }
 
 function topicOf({ question: { intent, classification }, basis }: Subject, { target, cited }: Reopened): string {
-  return reviewTopic({ question: intent.question, reason: intent.reason, classification: classification ?? null, about: target, rests_on: cited, argument: basis.reason })
+  return reviewTopic({ question: intent.question, reason: intent.reason, classification, about: target, rests_on: cited, argument: basis.reason })
 }
 
 // Explores until there is a verdict that the evidence carries, with at most one repair.
@@ -259,10 +255,10 @@ async function judge(session: Session, reopened: Reopened, seed: Key, progress: 
   throw new OperationError(OperationErrorCode.MalformedOutput, "The repaired verdict is not carried by its evidence either")
 }
 
-// All evidence of the candidate, and beyond it only what is current, because publication refuses an approval that rests on
+// All evidence of the candidate, and beyond it only what is active, because publication refuses an approval that rests on
 // a retired record.
 const approvedBy = ({ evidence }: Session, { cited }: Reopened, { evidence: keys, link }: ReviewAnswer): Key[] =>
-  [...cited, ...[...keys, ...(link?.records ?? [])].filter(key => !evidence.beliefOf(key) || evidence.isCurrent(key))]
+  [...cited, ...[...keys, ...(link?.records ?? [])].filter(key => !evidence.beliefOf(key) || evidence.isActive(key))]
 
 async function openChanges(session: Session, reopened: Reopened, seed: Key, answer: ReviewAnswer): Promise<void> {
   if (answer.verdict === Verdict.Stands) await session.evidence.openChanges([{ seed, cited: approvedBy(session, reopened, answer) }])
@@ -279,7 +275,7 @@ function findProblems(session: Session, reopened: Reopened, seed: Key, answer: R
     return [`"${verdict}" needs the records that show it`]
   }
   // Nothing found, a retired record or an unconfirmed conclusion explains nothing and settles nothing.
-  const counts = (key: Key) => !evidence.beliefOf(key) || (evidence.isFactual(key) && evidence.isCurrent(key))
+  const counts = (key: Key) => !evidence.beliefOf(key) || (evidence.isFactual(key) && evidence.isActive(key))
   if (verdict === Verdict.Stands) {
     // Nobody can answer a question about a change that its evidence does not show.
     const open = evidence.changesBehind(approvedBy(session, reopened, answer), seed).filter(({ capture, parts }) => parts.length > 1 && !set_aside.some(({ key }) => key === capture))
@@ -294,13 +290,13 @@ function findProblems(session: Session, reopened: Reopened, seed: Key, answer: R
   return []
 }
 
-// A question may stand only on something that current records show. Which link it is and whether the scopes compare is the
+// A question may stand only on something that active records show. Which link it is and whether the scopes compare is the
 // judgment of the model. Code checks that the records exist on both sides, and that one of them can be a rule.
 function findLinkProblems(evidence: Evidence, seed: Key, link: ReviewAnswer["link"] | null): string[] {
   if (!link) return [`"stands" needs a link that the records show. If only an explanation or an approval was not found, the question is "unsupported"`]
   const { problems, premise_refs, source_refs } = evidence.cite(link.records, seed)
   if (problems.length > 0) return problems
-  if (link.records.some(key => evidence.beliefOf(key) && !evidence.isCurrent(key))) return ["a link must be between records that are still held"]
+  if (link.records.some(key => evidence.beliefOf(key) && !evidence.isActive(key))) return ["a link must be between records that are still held"]
   const sides = new Set([...premise_refs.map(({ belief_id }) => belief_id), ...source_refs.map(ref => JSON.stringify(ref))]).size
   if (link.kind !== Link.Ambiguous && sides < 2) return [`"${link.kind}" needs a record for each side`]
   if (link.kind === Link.DepartsFromRule && source_refs.length === 0 && !premise_refs.some(evidence.isRule)) {

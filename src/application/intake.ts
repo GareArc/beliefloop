@@ -1,4 +1,4 @@
-import { type Id, isCurrent, OperationError, ReadStatus, type TicketReader } from "../../contracts"
+import { BeliefState, type Id, OperationError, ReadStatus, refOf, type TicketReader } from "../../contracts"
 import {
   type ActivityEvent,
   ActivityType,
@@ -217,16 +217,16 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     if (!cognition) return { operationId: null, sources: [], beliefs: [], linkedFindings: [] }
     const { operationId, beliefs, findings } = cognition
     if (findings === null) throw new Error("Nothing looks up the findings")
-    const cited = beliefs.flatMap(({ belief }) => belief.basis.source_refs)
+    const cited = beliefs.flatMap(({ basis }) => basis.source_refs)
     return {
       operationId,
       sources: [...new Set(cited.map(({ source_id }) => source_id))].map(source_id => ({ source_id })),
-      beliefs: beliefs.map(read => ({
-        ref: { belief_id: read.belief.id, revision: read.belief.revision },
-        claim: read.belief.claim,
-        kind: read.belief.kind,
-        locators: read.belief.basis.source_refs.flatMap(({ locator }) => locator ?? []),
-        isActive: isCurrent(read),
+      beliefs: beliefs.map(belief => ({
+        ref: refOf(belief),
+        claim: belief.claim,
+        kind: belief.kind,
+        locators: belief.basis.source_refs.flatMap(({ locator }) => locator ?? []),
+        isActive: belief.state === BeliefState.Active,
       })),
       linkedFindings: await Promise.all(findings.map(toLinkedFinding)),
     }

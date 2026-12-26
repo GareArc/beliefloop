@@ -86,8 +86,7 @@ export function createSignIn(ports: SignInPorts): IdentityService {
 
   function openAttempt(sealed: string | undefined) {
     const text = sealed ? seal.open(sealed) : null
-    // An earlier version of this server may have closed it.
-    const { data: attempt } = Attempt.safeParse(text === null ? null : JSON.parse(text))
+    const attempt = text === null ? null : Attempt.parse(JSON.parse(text))
     return attempt && clock.now().getTime() - attempt.startedAt < ATTEMPT_LIFETIME_MS ? attempt : null
   }
 

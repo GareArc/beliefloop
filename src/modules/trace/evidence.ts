@@ -2,12 +2,14 @@ import {
   type Basis,
   beliefKey,
   type BeliefRef,
+  type BeliefState,
   type Candidate,
   evidenceOf,
   type OutputPosition,
   referencesIn,
   SeedStatus,
   type SourceRef,
+  type Timestamp,
   type TraceEvent,
   TraceEventName,
   type TraceRef,
@@ -24,6 +26,9 @@ export type EvidenceSubject = { seed: BeliefRef } | { candidate: Candidate }
 // `unknown` if the run worked on several Seeds and nothing recorded says for which of them it made the call.
 export type EvidenceAttribution = EvidenceSubject[] | "unknown"
 
+// The state of a Belief in a recorded read, and the time of that event.
+export type ObservedState = { state: BeliefState; at: Timestamp }
+
 export type EvidenceUse = {
   record: { belief: BeliefRef } | { source: SourceRef }
   // The furthest stage that is recorded.
@@ -31,6 +36,8 @@ export type EvidenceUse = {
   // The calls that returned the record. A citation of some lines can come from a read of more lines, and then the record
   // with the wider lines names the call.
   calls: TraceRef[]
+  // Of a Belief that a call opened, the last time. Null for every other record.
+  observed: ObservedState | null
   attribution: EvidenceAttribution
 }
 
@@ -68,15 +75,29 @@ const subjectsOf = (bindings: Binding[]) => [
   ...new Map(bindings.map(({ subject }) => [JSON.stringify(subject), subject])).values(),
 ]
 
+// What these events saw of each Belief that they opened, by its key. The last read of a Belief counts. A search hit shows
+// no state, so it is none.
+export function observationsIn(events: TraceEvent[]): Map<string, ObservedState> {
+  const observed = new Map<string, ObservedState>()
+  for (const event of events) {
+    for (const { ref, state } of referencesIn(event)?.beliefs ?? []) {
+      const known = observed.get(beliefKey(ref))
+      if (!known || known.at <= event.timestamp) observed.set(beliefKey(ref), { state, at: event.timestamp })
+    }
+  }
+  return observed
+}
+
 // How the events of one run used each record, for a view of the run. With `output`, for a view of the question at that
 // position: only what this question cites is adopted, and what another output cites was only opened for it.
 // It repeats what was recorded and concludes nothing. Where one read served several Seeds, it says `unknown`.
 export function evidenceUses(events: TraceEvent[], output?: OutputPosition): EvidenceUse[] {
   const bindings = bindingsOf(events)
+  const observed = observationsIn(events)
   const uses = new Map<string, EvidenceUse>()
   const note = (record: EvidenceUse["record"], stage: EvidenceStage, call?: TraceRef) => {
     const key = "belief" in record ? `belief ${beliefKey(record.belief)}` : `source ${sourceKey(record.source)}`
-    const use = uses.get(key) ?? { record, stage, calls: [], attribution: "unknown" }
+    const use = uses.get(key) ?? { record, stage, calls: [], observed: ("belief" in record && observed.get(beliefKey(record.belief))) || null, attribution: "unknown" }
     const order = Object.values(EvidenceStage)
     if (order.indexOf(stage) > order.indexOf(use.stage)) use.stage = stage
     if (call && !use.calls.some(known => callKey(known) === callKey(call))) use.calls.push(call)

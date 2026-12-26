@@ -5,11 +5,13 @@ import {
   type BeliefDraft,
   beliefKey,
   BeliefKind,
+  type BeliefRef,
   BeliefState,
   Confidence,
   hasDuplicates,
   type Maintenance,
   MutationType,
+  refOf,
   type SourceRef,
   Text,
   type ValueOf,
@@ -78,17 +80,19 @@ export function toChanges(evidence: Evidence, fragmentsOf: FragmentsOf, { retire
   return { changes, problems }
 }
 
-const currentOf = (evidence: Evidence, key: Key): Belief | null => (evidence.isCurrent(key) ? evidence.beliefOf(key)! : null)
+// Whether this Belief was Active when it was opened.
+export const isActive = (evidence: Evidence, key: Key): boolean => evidence.beliefOf(key)?.state === BeliefState.Active
+const activeOf = (evidence: Evidence, key: Key): Belief | null => (isActive(evidence, key) ? evidence.beliefOf(key)! : null)
 
 function findRetirementProblem(evidence: Evidence, fragmentsOf: FragmentsOf, retirement: Retirement): string | null {
   const { record, because, by, scope, correction } = retirement
-  const outdated = currentOf(evidence, record)
+  const outdated = activeOf(evidence, record)
   if (!outdated) return `${record} is no current record that you were shown`
   if (record !== TARGET && by !== TARGET) return `only ${TARGET} can be withdrawn, or a record that ${TARGET} replaced`
   if (record === by) return `${record} cannot replace itself`
   const isInferred = outdated.kind === BeliefKind.Inferred
   if (correction && !(isInferred && record === TARGET)) return `only ${TARGET} can be corrected, and only if it is inferred`
-  if (correction && correction.evidence.some(key => key === record || (evidence.beliefOf(key) && !evidence.isCurrent(key)))) {
+  if (correction && correction.evidence.some(key => key === record || evidence.beliefOf(key)?.state === BeliefState.Retired)) {
     return `the correction of ${record} has to rest on other records, and only on current ones`
   }
   if (correction) {
@@ -100,7 +104,7 @@ function findRetirementProblem(evidence: Evidence, fragmentsOf: FragmentsOf, ret
     if (!isInferred) return `${record} is ${outdated.kind} and rests on its source, so it cannot lose a premise`
     return hasLostPremise(evidence, outdated) ? null : `no record that ${record} rests on was withdrawn`
   }
-  const newer = by ? currentOf(evidence, by) : null
+  const newer = by ? activeOf(evidence, by) : null
   if (!newer || newer.kind === BeliefKind.Inferred) return `"${because}" needs a current observed or asserted record in "by"`
   if (isInferred) {
     // Such a premise was known when somebody drew the conclusion from it, so it shows nothing new.
@@ -115,13 +119,13 @@ function findRetirementProblem(evidence: Evidence, fragmentsOf: FragmentsOf, ret
   }
   if (because !== Because.Stated) return `${record} is ${outdated.kind}, so it needs "new_version" or "stated"`
   if (scope !== Scope.Same && scope !== Scope.Wider) return `"scope" is ${scope ?? "missing"}, so ${by} does not replace all of ${record}`
-  if (isLaterVersion(evidence, fragmentsOf, record, by!) || newer.recorded_at < outdated.recorded_at) return `${by} is older than ${record}`
+  if (isLaterVersion(evidence, fragmentsOf, record, by!) || newer.created_watermark < outdated.created_watermark) return `${by} is older than ${record}`
   return isQuoted(evidence, fragmentsOf, by!, retirement.quote) ? null : `"quote" does not hold exact words of ${by} or of its source`
 }
 
 function findMergeProblem(evidence: Evidence, { with: others, scope, wording_of }: Merge): string[] | null {
   const members = [TARGET, ...others]
-  const records = members.map(key => currentOf(evidence, key))
+  const records = members.map(key => activeOf(evidence, key))
   if (records.some(record => record?.kind !== BeliefKind.Inferred)) return ["only current inferred records that you were shown can be merged"]
   if (!members.includes(wording_of)) return ['"wording_of" has to be one of the merged records']
   if (scope !== Scope.Same) return [`records are merged only in the same scope, and "scope" is ${scope}`]
@@ -132,10 +136,7 @@ function findMergeProblem(evidence: Evidence, { with: others, scope, wording_of 
 }
 
 export const hasLostPremise = (evidence: Evidence, { basis }: Belief): boolean =>
-  basis.premise_refs.some(ref => {
-    const key = evidence.keyOf(ref)
-    return evidence.beliefOf(key) !== undefined && !evidence.isCurrent(key)
-  })
+  basis.premise_refs.some(ref => evidence.beliefOf(evidence.keyOf(ref))?.state === BeliefState.Retired)
 
 // Whether `newer` cites a later version of a document that `older` cites. Versions of documents are whole numbers.
 function isLaterVersion(evidence: Evidence, fragmentsOf: FragmentsOf, newer: Key, older: Key): boolean {
@@ -157,8 +158,6 @@ function isQuoted(evidence: Evidence, fragmentsOf: FragmentsOf, key: Key, quote:
   const texts = [evidence.beliefOf(key)!.claim, ...fragmentsOf(key).map(fragment => evidence.fragmentOf(fragment)!.text)]
   return words.length >= MIN_QUOTE && texts.some(text => plain(text).includes(words))
 }
-
-const refOf = ({ id, revision }: Belief) => ({ belief_id: id, revision })
 
 // `at` is the place of the first of these changes in the batch.
 function retirementOf(evidence: Evidence, fragmentsOf: FragmentsOf, retirement: Retirement, at: number): Changes {
@@ -189,7 +188,7 @@ function mergeOf(evidence: Evidence, { with: others, wording_of, reason }: Merge
   const members = keys.map(key => evidence.beliefOf(key)!)
   const basis = unionOf(members.map(({ basis }) => basis))
   const { reads } = evidence.cite(keys, TARGET)
-  const retire = (belief: Belief, replacement: { ref: ReturnType<typeof refOf> } | { mutationIndex: number }): Changes[number] => ({
+  const retire = (belief: Belief, replacement: { ref: BeliefRef } | { mutationIndex: number }): Changes[number] => ({
     mutation: { type: MutationType.Retire, target: refOf(belief), reason: `Another record makes the same claim. ${evidence.withNames(reason, keys)}`, replacement },
     reads,
   })
@@ -207,7 +206,6 @@ const draftOf = ({ subject, aspect, claim, scope, confidence }: Belief, basis: B
   claim,
   scope,
   kind: BeliefKind.Inferred,
-  state: BeliefState.Active,
   confidence,
   basis,
 })

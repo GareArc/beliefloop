@@ -106,9 +106,9 @@ export function connectInvestigations(parts: InvestigationParts, services: Cogni
   const timing = { retryDelayMs, pollMs, leaseMs: leaseOf(settings), stopMs: stopTimeOf(settings) }
 
   async function investigateUnmanaged(taskId: Id, seeds: BeliefRef[], stop?: AbortSignal) {
-    const origins = await Promise.all(seeds.map(seed => stores.log.findCommitOf(seed)))
-    const watermarks = origins.map(origin => {
-      if (origin.status === ReadStatus.Ok) return origin.value.watermark
+    const beliefs = await Promise.all(seeds.map(seed => core.get(seed)))
+    const watermarks = beliefs.map(belief => {
+      if (belief.status === ReadStatus.Ok) return belief.value.created_watermark
       throw new OperationError(OperationErrorCode.InvalidInput, "A seed does not exist")
     })
     const unit = { seeds, minWatermark: Math.max(...watermarks) }

@@ -1,5 +1,5 @@
 import {
-  type BeliefRead,
+  type Belief,
   type BeliefRef,
   type CanonicalReader,
   type Commit,
@@ -110,7 +110,8 @@ export type CaptureSubject = { repository: string; number?: number } | { documen
 // What one pull request or one document version brought in. Each evidence locator is a line range of its own Source.
 export type AdmittedCognition = {
   operationId: Id
-  beliefs: BeliefRead[]
+  // As they are now.
+  beliefs: Belief[]
   // Tickets that cite these Beliefs. Null while nothing can look them up, which does not mean that there are none.
   findings: Id[] | null
 }
@@ -305,7 +306,7 @@ export function createSources(ports: SourcesPorts): Sources {
     if (found.status === ReadStatus.Ok) return found.value
     throw new Error(`The admitted operation ${operationId} has no commit`)
   }
-  const createdBy = ({ changes }: Commit) => changes.map(({ after }) => after)
+  const createdBy = ({ changes }: Commit) => changes.map(({ belief }) => belief)
   const admittedBy = async (operationId: Id) => createdBy(await commitOf(operationId))
 
   // One entry for each pull request or version. Empty if there is no such record.

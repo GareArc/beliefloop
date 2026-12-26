@@ -172,8 +172,8 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
       },
       content: {
         opened,
-        // Keys do not carry over to a capability that wants the reference as text, so an exact read spells it out.
-        references: Object.fromEntries(opened.map(key => [key, `${evidence.refOf(key)!.belief_id}@${evidence.refOf(key)!.revision}`])),
+        // Keys do not carry over to a capability that wants the ID as text, so an exact read spells it out.
+        references: Object.fromEntries(opened.map(key => [key, evidence.refOf(key)!.belief_id])),
         records: evidence.show(opened.filter(key => !shown.has(key))),
         ...(problem && { problem }),
       },
@@ -224,7 +224,7 @@ export function createRetrieval({ context, reads, evidence, toolbox, topics }: R
     const presented = await present(keys, hits, seeds, OPENED_PER_CALL, notes, [answer.trace])
     // What else the projection returned is passed on as text. Only the exact references in it are replaced by keys.
     let text = Object.keys(details).length > 0 ? JSON.stringify(details) : ""
-    for (const [index, { belief_id, revision }] of hits.entries()) text = text.replaceAll(`${belief_id}@${revision}`, keys[index]!)
+    for (const [index, { belief_id }] of hits.entries()) text = text.replaceAll(JSON.stringify(belief_id), JSON.stringify(keys[index]!))
     return {
       outcome: presented.outcome,
       content: { status, coverage: clip(coverage, NOTE_CHARS), ...presented.content, ...(text && { details: clip(text, DETAILS_CHARS) }) },

@@ -22,12 +22,8 @@ const kindsOf = (list: string | undefined) => new Set(list === undefined ? KINDS
 
 const notSearched = (kind: EntityKind, reason: CoverageReason): KindCoverage => ({ kind, state: CoverageState.NotSearched, methods: [], reason })
 
-// The ID that `q` can be, if it is one of this kind: as it is, or as the key of a reference. A Belief is found as it is
-// now, whichever revision was named.
-function exactOf(text: string, kind: EntityKind): string {
-  const id = text.startsWith(`${kind}:`) ? text.slice(kind.length + 1) : text
-  return kind === EntityKind.Belief ? id.replace(/@\d+$/, "") : id
-}
+// The ID that `q` can be, if it is one of this kind: as it is, or as the key of a reference.
+const exactOf = (text: string, kind: EntityKind): string => (text.startsWith(`${kind}:`) ? text.slice(kind.length + 1) : text)
 
 // The records are out of reach, took too long or hold what cannot be read, such as a capture whose bytes are no text. The
 // question was checked before, so `invalid_input` is not about it. Everything else is a mistake that must not look like that.

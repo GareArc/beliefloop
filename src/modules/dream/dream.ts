@@ -20,7 +20,7 @@ import {
 } from "../../../contracts"
 import { createEvidence, type Evidence, type Key } from "../investigation"
 import { tracedCall, traceReads } from "../trace"
-import { DreamAnswer, type FragmentsOf, hasLostPremise, TARGET, toChanges } from "./answer"
+import { DreamAnswer, type FragmentsOf, hasLostPremise, isActive, TARGET, toChanges } from "./answer"
 import { type MaintenanceOutcome, MaintenanceResult, type MaintenanceTarget } from "./outcome"
 import { INSTRUCTIONS, repairRequest, situation } from "./prompt"
 
@@ -100,8 +100,8 @@ export function createDream({ read, lifecycle, gateway }: DreamPorts): Dream {
       lifecycle.commit({ operation_id, actor, causes, mutations }, context),
     )
     if (result.status === MutationStatus.Committed) return outcomeOf(result.commit, changes)
-    // Nothing is rebased onto a record that the decision never saw. Later maintenance looks at it anew.
-    if (result.status === MutationStatus.Conflict) return unwritten(MaintenanceResult.Skipped, "A record changed while it was checked, so nothing was written.")
+    // The earlier retirement stands, and nothing is decided anew here. Later maintenance looks at what is Active then.
+    if (result.status === MutationStatus.Conflict) return unwritten(MaintenanceResult.Skipped, "A record was retired while it was checked, so nothing was written.")
     const code = result.status === MutationStatus.Unavailable ? OperationErrorCode.Unavailable : OperationErrorCode.InvalidInput
     throw new OperationError(code, `The write was not accepted: ${result.status}`)
   }
@@ -112,8 +112,8 @@ export function createDream({ read, lifecycle, gateway }: DreamPorts): Dream {
       result: (await isMerge(changes)) ? MaintenanceResult.Consolidated : MaintenanceResult.Retired,
       reason: [...new Set(reasons)].join(" "),
       operationId: operation_id,
-      retired: written.flatMap(({ before, after }) => (before ? [after] : [])),
-      created: written.flatMap(({ before, after }) => (before ? [] : [after])),
+      retired: written.flatMap(({ type, belief }) => (type === MutationType.Retire ? [belief] : [])),
+      created: written.flatMap(({ type, belief }) => (type === MutationType.Create ? [belief] : [])),
     }
   }
 
@@ -125,7 +125,7 @@ export function createDream({ read, lifecycle, gateway }: DreamPorts): Dream {
     const successor = replacements[0]
     if (!successor || !("ref" in successor)) return false
     const found = await read.get(successor.ref)
-    return found.status === ReadStatus.Ok && found.value.belief.kind === BeliefKind.Inferred
+    return found.status === ReadStatus.Ok && found.value.kind === BeliefKind.Inferred
   }
 
   return {
@@ -144,7 +144,7 @@ export function createDream({ read, lifecycle, gateway }: DreamPorts): Dream {
 // `shown` is everything beside the target that the model gets to see.
 type Collected = { evidence: Evidence; fragmentsOf: FragmentsOf; shown: Key[] }
 
-// Opens the target, what it rests on, and the best current matches of two searches with their source passages. A string
+// Opens the target, what it rests on, and the best Active matches of two searches with their source passages. A string
 // says why there is nothing to ask a model.
 async function collect(reads: TracedCognitiveRead, target: MaintenanceTarget["target"]): Promise<Collected | string> {
   const evidence = createEvidence(reads, [target], { isDated: true })
@@ -164,11 +164,7 @@ async function collect(reads: TracedCognitiveRead, target: MaintenanceTarget["ta
   // A premise that was withdrawn is shown with the reason and with what replaced it.
   async function openPremise(premise: Key): Promise<void> {
     if (await open(premise)) shown.add(premise)
-    if (evidence.isCurrent(premise)) return
-    const head = evidence.headOf(premise)
-    if (!head || !(await open(evidence.keyOf(head)))) return
-    shown.add(evidence.keyOf(head))
-    const successor = evidence.beliefOf(evidence.keyOf(head))!.replaced_by
+    const successor = evidence.beliefOf(premise)?.retirement?.replaced_by
     if (successor && (await open(evidence.keyOf(successor)))) shown.add(evidence.keyOf(successor))
   }
   // The best hits of both searches first.
@@ -184,13 +180,13 @@ async function collect(reads: TracedCognitiveRead, target: MaintenanceTarget["ta
   }
 
   if (!(await open(TARGET))) throw new OperationError(OperationErrorCode.InvalidInput, "The target does not exist")
-  if (!evidence.isCurrent(TARGET)) return "It is no longer Active."
+  if (!isActive(evidence, TARGET)) return "It is no longer Active."
   const own = evidence.beliefOf(TARGET)!
   await openSources(TARGET)
   for (const ref of own.basis.premise_refs) await openPremise(evidence.keyOf(ref))
   const candidates: Key[] = []
   for (const key of new Set(await search(own))) {
-    if (key === TARGET || !(await open(key)) || !evidence.isCurrent(key)) continue
+    if (key === TARGET || !(await open(key)) || !isActive(evidence, key)) continue
     if (!isOfSameCapture(own, evidence.beliefOf(key)!)) candidates.push(key)
   }
   // Only a record of the same kind can replace or be replaced by a factual one, so those come first.

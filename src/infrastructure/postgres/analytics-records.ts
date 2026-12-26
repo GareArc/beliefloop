@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm"
-import { BeliefKind, BeliefState, Classification, type Id, ReviewDelivery, RunStatus, type Timestamp, TraceEventName } from "../../../contracts"
+import { BeliefKind, Classification, type Id, ReviewDelivery, RunStatus, type Timestamp, TraceEventName } from "../../../contracts"
 import { AnalyticsPart, AnalyzedRole, type UsageSourceKind } from "../../../contracts/http"
 import type { AnalyticsRecords, InBucket, RunCounts, Span, UsageFilter } from "../../application/analytics"
 import { ASSISTANT_TASK_PREFIX } from "../../modules/assistant"
@@ -8,7 +8,7 @@ import { DeliveryState } from "../../modules/sources"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { isEvent, isModelStart, isNoReview, MEASURES, type MeasureRow, measuredFrom, modelCallsIn } from "./model-call-records"
-import { beliefHeads, beliefRevisions, commits } from "./schema/cognition"
+import { beliefs as beliefTable, commits } from "./schema/cognition"
 import { intakeDeliveries, intakeDocuments, intakeDocumentVersions, intakePullRequests, intakeRepositories } from "./schema/intake"
 import { ticketResolutions, tickets } from "./schema/interaction"
 import { tags } from "./schema/topics"
@@ -89,7 +89,7 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
       const first: Record<AnalyticsPart, SQL> = {
         [AnalyticsPart.Tickets]: sql`select min(published_at) from ${tickets}`,
         [AnalyticsPart.Topics]: sql`select min(published_at) from ${tickets}`,
-        [AnalyticsPart.Beliefs]: sql`select min(recorded_at) from ${beliefRevisions}`,
+        [AnalyticsPart.Beliefs]: sql`select min(created_at) from ${beliefTable}`,
         [AnalyticsPart.Sources]: sql`select least((select min(found_at) from ${intakePullRequests}), (select min(added_at) from ${intakeDocumentVersions}))`,
         [AnalyticsPart.Runs]: sql`
           select min(${shownAt(sql`e.timestamp`, sql`r.task_id`)}) from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
@@ -107,8 +107,8 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
         select
           (select count(*) from ${tickets})::int as published,
           (select count(*) from ${ticketResolutions})::int as resolved,
-          (select count(*) from ${beliefHeads})::int as beliefs,
-          (select count(*) from ${beliefHeads} h join ${beliefRevisions} b on b.belief_id = h.belief_id and b.revision = h.revision where b.state = ${BeliefState.Retired})::int as retired,
+          (select count(*) from ${beliefTable})::int as beliefs,
+          (select count(*) from ${beliefTable} where retired_watermark is not null)::int as retired,
           (select count(*) from ${intakeRepositories} where archived_at is null)::int as repositories,
           (select count(*) from ${intakeDocuments})::int as documents
       `)
@@ -143,13 +143,16 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
     },
 
     async beliefs(span, kind) {
-      const [isRecord, isRetirement] = [sql`b.revision = 1`, sql`b.state = ${BeliefState.Retired}`]
+      const [isRecord, isRetirement] = [sql`what = 'recorded'`, sql`what = 'retired'`]
       const rows = await read<InBucket<Record<BeliefKind | "retired" | "replaced", number>>>(sql`
-        select ${bucketOrBefore(sql`b.recorded_at`, span)} as bucket,
-          ${sql.join(Object.values(BeliefKind).map(each => sql`${tally(sql`${isRecord} and b.kind = ${each}`)} as ${sql.identifier(each)}`), sql`, `)},
-          ${tally(isRetirement)} as retired, ${tally(sql`${isRetirement} and b.replaced_by is not null`)} as replaced
-        from ${beliefRevisions} b
-        where ${isBefore(sql`b.recorded_at`, span)} and (${isRecord} or ${isRetirement}) and ${kind ? sql`b.kind = ${kind}` : sql`true`} group by 1
+        with happened as (
+          select 'recorded' as what, created_at as at, kind, replaced_by from ${beliefTable}
+          union all select 'retired', retired_at, kind, replaced_by from ${beliefTable} where retired_at is not null
+        )
+        select ${bucketOrBefore(sql`at`, span)} as bucket,
+          ${sql.join(Object.values(BeliefKind).map(each => sql`${tally(sql`${isRecord} and kind = ${each}`)} as ${sql.identifier(each)}`), sql`, `)},
+          ${tally(isRetirement)} as retired, ${tally(sql`${isRetirement} and replaced_by is not null`)} as replaced
+        from happened where ${isBefore(sql`at`, span)} and ${kind ? sql`kind = ${kind}` : sql`true`} group by 1
       `)
       const [before, buckets] = parted(rows)
       return {
@@ -161,10 +164,10 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
     async intake(span) {
       // A Belief came from the delivery whose operation created it. Two versions with one text can share an operation.
       const recordedBy = (origin: SQL) => sql`
-        select ${origin} as origin, count(distinct b.belief_id)::int as beliefs
-        from ${beliefRevisions} b join ${commits} c on c.watermark = b.watermark join ${intakeDeliveries} d on d.operation_id = c.operation_id
+        select ${origin} as origin, count(distinct b.id)::int as beliefs
+        from ${beliefTable} b join ${commits} c on c.watermark = b.created_watermark join ${intakeDeliveries} d on d.operation_id = c.operation_id
         left join ${intakePullRequests} p on p.delivery_id = d.id left join ${intakeDocumentVersions} v on v.delivery_id = d.id
-        where b.revision = 1 and ${isIn(sql`b.recorded_at`, span)} group by 1`
+        where ${isIn(sql`b.created_at`, span)} group by 1`
       const [settled, repositories, [documents]] = await Promise.all([
         read<InBucket<Record<"admitted" | "empty" | "failed", number>>>(sql`
           select ${bucketOf(sql`d.settled_at`, span)} as bucket, ${sql.join(FOUND.slice(0, 3).map(state => sql`${tally(sql`d.state = ${state}`)} as ${sql.identifier(state)}`), sql`, `)}

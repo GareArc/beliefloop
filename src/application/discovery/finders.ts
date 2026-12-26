@@ -1,11 +1,11 @@
-import type { Belief, BeliefKind, BeliefState, Classification, Id, Timestamp } from "../../../contracts"
+import { type Belief, beliefKey, type BeliefKind, type BeliefState, type Classification, type Id, refOf, type Timestamp } from "../../../contracts"
 import { type DiscoveryHit, EntityKind, type EntityLink, FindingStatus, toLink } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { Sources } from "../../modules/sources"
 import type { Topics } from "../../modules/topics"
 import { type RankedQuery, type RankedRows, rankInMemory } from "../../shared/ranked"
-import { type JudgmentViews, refOf } from "../evidence"
+import type { JudgmentViews } from "../evidence"
 import type { People } from "../people"
 
 // What narrows a list, apart from the words. A kind that does not know one of the given ones is left out as a whole.
@@ -38,7 +38,7 @@ export type FinderQuery = RankedQuery & { near?: { ids: Id[]; limit: number } }
 export type Finder = (query: FinderQuery, filters: Filters, viewerId: Id) => Promise<Found>
 
 export type FinderPorts = {
-  catalog: Pick<BeliefCatalog, "search" | "searchSources" | "linesOf" | "headsOf" | "sourcesOf">
+  catalog: Pick<BeliefCatalog, "search" | "searchSources" | "linesOf" | "named" | "sourcesOf">
   interaction: Pick<Interaction, "search" | "list" | "tagged">
   topics: Pick<Topics, "list" | "activeOf">
   sources: Pick<Sources, "searchDocuments" | "linesOf">
@@ -85,11 +85,11 @@ export function createFinders({ catalog, interaction, topics, sources, judgments
     },
 
     async [EntityKind.Belief](query, { topic, state, beliefKind, from, to }) {
-      const adopted = topic === undefined ? undefined : (await isActive(topic)) ? (await interaction.tagged([topic])).flatMap(ticket => ticket.adopted.map(ref => ref.belief_id)) : []
+      const adopted = topic === undefined ? undefined : (await isActive(topic)) ? (await interaction.tagged([topic])).flatMap(({ adopted }) => adopted.map(beliefKey)) : []
       const found = await catalog.search({ ...query, state, kind: beliefKind, ids: adopted && [...new Set(adopted)], from, to })
       return {
         ...found,
-        show: async ids => new Map((await catalog.headsOf(ids)).map(head => [head.id, { entity: beliefLink(head), status: head.state, lines: linesIn([head.aspect, head.subject, head.scope]) }])),
+        show: async ids => new Map((await catalog.named(ids)).map(belief => [belief.id, { entity: beliefLink(belief), status: belief.state, lines: linesIn([belief.aspect, belief.subject, belief.scope]) }])),
       }
     },
 

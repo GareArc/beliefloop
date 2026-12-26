@@ -1,6 +1,5 @@
 import {
   Assessment,
-  type Belief,
   type BeliefRef,
   beliefKey,
   type Id,
@@ -31,9 +30,9 @@ import {
 } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
-import { breakDownUsage, evidenceUses, type JudgmentEntry, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../../modules/trace"
+import { breakDownUsage, evidenceUses, type JudgmentEntry, observationsIn, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../../modules/trace"
 import { matcherOf } from "../matching"
-import { type BeliefViews, refOf } from "./beliefs"
+import type { BeliefViews } from "./beliefs"
 
 // What everybody may know of one recorded judgment: the record without its withheld questions, and the Ticket of each
 // question that it still holds. Nothing in it tells that something was left out. An inference is a Belief and therefore
@@ -77,7 +76,7 @@ export type JudgmentViews = {
   // Those of these operations that recorded one.
   named(operationIds: Id[]): Promise<PublicJudgment[]>
   // The Beliefs that each of them created, in output order.
-  createdBy(judgments: PublicJudgment[]): Promise<Map<Id, Belief[]>>
+  createdBy(judgments: PublicJudgment[]): Promise<Map<Id, BeliefRef[]>>
   summaries(judgments: PublicJudgment[]): Promise<JudgmentSummary[]>
   // Every one with the words by which it can be found, the last recorded first. The title is that of its summary.
   searchable(): Promise<SearchableJudgment[]>
@@ -88,7 +87,7 @@ export type JudgmentViews = {
 
 export type JudgmentPorts = {
   traces: TraceCatalog & Pick<TraceStore, "runsOf">
-  catalog: Pick<BeliefCatalog, "commitsOf" | "exactly">
+  catalog: Pick<BeliefCatalog, "commitsOf" | "named">
   interaction: Pick<Interaction, "findByOperations">
   views: BeliefViews
 }
@@ -141,11 +140,11 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
 
   async function createdBy(judgments: PublicJudgment[]) {
     const entries = await catalog.commitsOf(judgments.filter(judgment => inferencesIn(judgment) > 0).map(({ entry }) => entry.operationId))
-    return new Map(entries.map(({ commit, revisions }) => [commit.operation_id, revisions]))
+    return new Map(entries.map(({ commit }) => [commit.operation_id, commit.changes.map(({ belief }) => belief)]))
   }
 
   async function claimsOf(refs: BeliefRef[]) {
-    return new Map((await catalog.exactly(refs)).map(belief => [beliefKey(refOf(belief)), belief.claim]))
+    return new Map((await catalog.named(refs.map(beliefKey))).map(({ id, claim }) => [id, claim]))
   }
 
   async function summaries(judgments: PublicJudgment[]): Promise<JudgmentSummary[]> {
@@ -188,7 +187,7 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
     const { entry, record, ticketOf } = judgment
     // The inferences of a judgment are the changes of its commit, in the same order.
     const created = (await createdBy([judgment])).get(entry.operationId) ?? []
-    const cited = await views.cited([...record.results.map(({ seed }) => seed), ...created.map(refOf)])
+    const cited = await views.cited([...record.results.map(({ seed }) => seed), ...created])
     const summaryOf = (ref: BeliefRef) => cited.find(belief => beliefKey(belief.ref) === beliefKey(ref))?.belief ?? null
     let inference = 0
     return record.results.map(result => {
@@ -208,7 +207,7 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
             const became = created[inference++]
             return {
               type: output.type,
-              belief: became ? summaryOf(refOf(became)) : null,
+              belief: became ? summaryOf(became) : null,
               claim,
               premises: basis.premise_refs,
               sources: basis.source_refs,
@@ -233,9 +232,9 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
         ...search,
         contributions: contributions.map(({ projection, status, checkpoint, limitations }) => ({ projection, status, checkpoint, limitations })),
       })),
-      evidence: evidenceUses(shown).map(({ record, stage, attribution }): EvidenceUseView => {
+      evidence: evidenceUses(shown).map(({ record, stage, observed, attribution }): EvidenceUseView => {
         const seeds = attribution === "unknown" ? attribution : attribution.flatMap(subject => ("seed" in subject ? [subject.seed] : []))
-        return { record, stage, seeds }
+        return { record, stage, observed, seeds }
       }),
     }
   }
@@ -285,13 +284,14 @@ export function createJudgmentViews({ traces, catalog, interaction, views }: Jud
         ]
         const sources: SourceRef[] = [...cited.flatMap(({ sources }) => sources), ...evidence.flatMap(record => ("source" in record ? [record.source] : []))]
         const deciding = byRun.get(entry.trace.runId) ?? []
+        const observed = observationsIn(deciding)
         return {
           summary: (await summaries([judgment]))[0]!,
           causes: runRecord(deciding)?.causes ?? [],
           results,
           runs,
           recordedBy: entry.trace.runId,
-          beliefs: await views.cited(beliefs),
+          beliefs: (await views.cited(beliefs)).map(cited => ({ ...cited, observed: observed.get(beliefKey(cited.ref)) ?? null })),
           sources: await views.sources(sources),
         }
       },

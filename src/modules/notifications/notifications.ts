@@ -69,11 +69,11 @@ export function createNotifications({ store, recipients, topicsOf, beliefs, fail
 
   async function beliefFrom(admission: AdmissionResult): Promise<Background["belief"]> {
     if (admission.status !== AdmissionStatus.Admitted) return null
-    const { changes } = admission.commit
-    const { after: ref } = changes.find(({ before }) => before === null) ?? changes[0]!
+    // An admission only creates, and at least one Belief.
+    const { belief: ref } = admission.commit.changes[0]!
     const read = await beliefs.get(ref)
     if (read.status !== ReadStatus.Ok) throw new Error("An admitted Belief is missing")
-    return { ref, subject: read.value.belief.subject }
+    return { ref, subject: read.value.subject }
   }
 
   async function backgroundOf(occurrence: Occurrence): Promise<Background> {

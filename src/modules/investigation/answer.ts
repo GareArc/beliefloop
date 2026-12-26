@@ -5,7 +5,6 @@ import {
   Assessment,
   type BeliefRef,
   BeliefKind,
-  BeliefState,
   citesBothSides,
   Classification,
   Confidence,
@@ -268,7 +267,7 @@ function toResult(
     questions.push({ where, outputIndex: outputs.length, against })
     // The model can name the rule both as what it asks about and as the other side. Then the evidence has to hold one.
     if (against != null && asked.every(key => evidence.isSameRecord(key, subject))) problems.push(`${where}: nothing but ${subject} itself is cited. Name in "against" the record on the other side`)
-    if (against != null && evidence.beliefOf(against) && !evidence.isCurrent(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
+    if (against != null && evidence.beliefOf(against) && !evidence.isActive(against)) problems.push(`${where}: ${against} is no longer held, so nothing can be set against it`)
     doubtLines(where, asked)
     return { asked, ...adopt(where, asked, [question, reason]) }
   }
@@ -281,7 +280,7 @@ function toResult(
     const { reads, ...refs } = adopt(`inferences.${index}`, keys, [stated.claim, stated.scope, reason])
     const claim = { ...stated, claim: named(stated.claim, keys), scope: named(stated.scope, keys) }
     const basis = { ...refs, reason: withUnknown(named(reason, keys), unknown) }
-    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, state: BeliefState.Active, basis }, reads }) - 1
+    const outputIndex = outputs.push({ type: OutputType.Inferred, draft: { ...claim, kind: BeliefKind.Inferred, basis }, reads }) - 1
     if (!ask) {
       doubtLines(`inferences.${index}`, keys)
       continue
@@ -291,7 +290,7 @@ function toResult(
     const { asked, reads: askedReads, ...askedRefs } = adoptQuestion(`inferences.${index}.ask`, seed, keys, ask)
     const own = countOf(askedRefs) > countOf(refs) && { basis: { ...askedRefs, reason: argumentOf(ask.reason, asked) } }
     const intent = { target: { outputIndex }, delivery: deliver(ask.delivery), question: named(ask.question, asked), reason: named(ask.reason, asked) }
-    outputs.push({ type: OutputType.Review, intent, ...file(ask.topics), ...own, reads: own ? askedReads : [] })
+    outputs.push({ type: OutputType.Review, intent, classification: Classification.OpenQuestion, ...file(ask.topics), ...own, reads: own ? askedReads : [] })
   }
   for (const [index, { about, evidence: keys, ...item }] of answer.questions.entries()) {
     const target = evidence.refOf(about)
@@ -301,6 +300,7 @@ function toResult(
     outputs.push({
       type: OutputType.Review,
       intent: { target: { ref: target }, question: named(item.question, asked), reason: named(item.reason, asked), delivery: deliver(item.delivery) },
+      classification: Classification.OpenQuestion,
       ...file(item.topics),
       basis: { ...refs, reason: argumentOf(item.reason, asked) },
       reads,
@@ -329,7 +329,7 @@ function toResult(
   const dropped = [...(settles(answer) ? [] : bound.problems), ...unadopted.map(key => `${key} is named by the comparison alone`)]
   if (settles(answer)) problems.push(...bound.problems.map(problem => `evidence: ${problem}`))
   // Agreement alone is no compliance, and neither is an asserted record that is only cited beside it. The model has to name
-  // the rule that the Seed complies with, and code checks that it is a cited and current asserted record. Whether that
+  // the rule that the Seed complies with, and code checks that it is a cited and active asserted record. Whether that
   // record really states a rule is the judgment of the model. Otherwise the result stands without an assessment.
   const complied = answer.rule && answer.rule !== seed && answer.evidence.includes(answer.rule) ? evidence.refOf(answer.rule) : undefined
   // The comparison is of the Seed, so code adds it to the evidence if the model did not cite it.
@@ -341,13 +341,13 @@ function toResult(
     evidence.isRule(complied) &&
     adoptsComparison(ref, both.premise_refs, evidence.isRule)
   const { problems: _, reads, ...refs } = isAligned ? both : bound
-  // Each question gets its own class. It is about a difference if the Seed departs from a record, the question names
-  // another side and itself cites both.
+  // Each question gets its own class and starts as an open question. It is about a difference if the Seed departs from a
+  // record, the question names another side and itself cites both.
   const classified = (output: JudgmentOutput, outputIndex: number): JudgmentOutput => {
     if (output.type !== OutputType.Review) return output
     const isOneSided = questions.some(question => question.outputIndex === outputIndex && question.against === null)
     const isDifference = answer.comparison === Comparison.Different && !isOneSided && showsBothSides(outputIndex)
-    return { ...output, classification: isDifference ? Classification.Difference : Classification.OpenQuestion }
+    return isDifference ? { ...output, classification: Classification.Difference } : output
   }
   // Last, so that the lines of a change never count as another side of it.
   const located = (output: JudgmentOutput): JudgmentOutput => {

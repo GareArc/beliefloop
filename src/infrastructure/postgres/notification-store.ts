@@ -4,7 +4,7 @@ import { type NoticeKind, type NoticeTarget, type NotificationStore, type Occurr
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { auditEvents } from "./schema/audit"
-import { beliefRevisions } from "./schema/cognition"
+import { beliefs as canonical } from "./schema/cognition"
 import { intakeDocumentVersions as versions, intakePullRequests as pullRequests } from "./schema/intake"
 import { ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
 import { failureOccurrences as failures, notificationEvents as events, notificationPreferences as preferences, notifications } from "./schema/notifications"
@@ -179,8 +179,7 @@ export function createNotificationStore({ db, transaction }: Pick<Database, "db"
           found.push(...rows.map(row => ({ type: "ticket" as const, ...row, label })))
         }
         if (beliefs.length > 0) {
-          const { beliefId: belief_id, revision } = beliefRevisions
-          const rows = await db.select({ belief_id, revision }).from(beliefRevisions).where(sql`(${belief_id}, ${revision}) in (${pairs(beliefs.map(({ belief }) => [belief.belief_id, belief.revision]))})`)
+          const rows = await db.select({ belief_id: canonical.id }).from(canonical).where(inArray(canonical.id, beliefs.map(({ belief }) => belief.belief_id)))
           found.push(...rows.map(belief => ({ type: "belief" as const, belief, label })))
         }
         if (documents.length > 0) {

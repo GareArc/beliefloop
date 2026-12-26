@@ -4,6 +4,7 @@ import {
   type ActorRef,
   type BeliefRef,
   beliefKey,
+  BeliefState,
   type Candidate,
   type CandidateReviewer,
   type CommitFeed,
@@ -11,7 +12,6 @@ import {
   Decision,
   type ExecutionContext,
   type Id,
-  isCurrent,
   type LifecycleManager,
   type OpenTicketReader,
   OperationError,
@@ -79,11 +79,11 @@ export function createReview(ports: ReviewPorts) {
     return found.find(({ disposition }) => isSame(disposition.candidate, candidate)) ?? null
   }
 
-  async function findOutdated(refs: BeliefRef[]): Promise<BeliefRef[]> {
+  async function findRetired(refs: BeliefRef[]): Promise<BeliefRef[]> {
     const reads = await Promise.all(refs.map(ref => ports.beliefs.get(ref)))
     return refs.filter((_, index) => {
       const read = reads[index]!
-      return read.status !== ReadStatus.Ok || !isCurrent(read.value)
+      return read.status !== ReadStatus.Ok || read.value.state === BeliefState.Retired
     })
   }
 
@@ -102,7 +102,7 @@ export function createReview(ports: ReviewPorts) {
   // nobody's inbox.
   async function findRelated(isPriority: boolean, dependencies: BeliefRef[]): Promise<Ticket[]> {
     const reads = await Promise.all(dependencies.map(ref => ports.beliefs.get(ref)))
-    const beneath = reads.flatMap(read => (read.status === ReadStatus.Ok ? read.value.belief.basis.premise_refs : []))
+    const beneath = reads.flatMap(read => (read.status === ReadStatus.Ok ? read.value.basis.premise_refs : []))
     const open = await ports.tickets.findOpen(uniqueRefs([...dependencies, ...beneath]), MAX_RELATED)
     return isPriority ? open.filter(ticket => ticket.delivery === ReviewDelivery.Notify) : open
   }
@@ -172,7 +172,7 @@ export function createReview(ports: ReviewPorts) {
     const earlier = await findDisposition(context, candidate)
     if (!earlier) {
       // The publisher would refuse it whatever the reviewer says, so nobody pays for the review.
-      const gone = await findOutdated(stored.dependencies)
+      const gone = await findRetired(stored.dependencies)
       if (gone.length > 0) return conclude(outdated(gone))
       if (closing) throw exhausted(closing.lastFailure)
     }
@@ -204,8 +204,8 @@ const isSame = (a: Candidate, b: Candidate) =>
 
 const uniqueRefs = (refs: BeliefRef[]) => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]
 const namesOf = (refs: BeliefRef[]) => refs.map(beliefKey).join(", ")
-// Its judgment fixed what the question rests on, so another review could change nothing. What replaced the old Beliefs is
-// a Seed of its own and can lead to a new candidate.
+// Its judgment fixed what the question rests on, so another review could change nothing. What replaced the retired Beliefs
+// is a Seed of its own and can lead to a new candidate.
 const outdated = (refs: BeliefRef[]): CandidateOutcome => ({
   state: CandidateState.Outdated,
   reason: `It rests on ${namesOf(refs)}, which is no longer Active`,

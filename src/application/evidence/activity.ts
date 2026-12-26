@@ -1,10 +1,9 @@
 import {
   ActorKind,
   type ActorRef,
-  AdmissionStatus,
-  BeliefState,
   type CommitFeedEntry,
   type Id,
+  MutationType,
   type TicketRecord,
   type Timestamp,
 } from "../../../contracts"
@@ -12,8 +11,7 @@ import { type ActivityEvent, ActivityType, type EVIDENCE_OPERATIONS, type Handle
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { MaintenanceResult, MaintenanceTrigger, maintenanceIn, type RecordedMaintenanceRun } from "../../modules/dream"
 import { FindingOrder, type FindingQuery, type Interaction } from "../../modules/interaction"
-import { runRecord, type TraceCatalog } from "../../modules/trace"
-import { refOf } from "./beliefs"
+import { admittedBy, runRecord, type TraceCatalog } from "../../modules/trace"
 import { alignedIn, inferencesIn, type JudgmentViews, type PublicJudgment, unresolvedIn } from "./judgments"
 import { processingStateOf } from "../findings"
 
@@ -68,7 +66,7 @@ export function investigationActivity(judgments: Pick<JudgmentViews, "count" | "
           outcome: outcomeOf(judgment),
           judgmentId: operationId,
           ticketIds,
-          beliefs: (created.get(operationId) ?? []).map(refOf),
+          beliefs: created.get(operationId) ?? [],
         }
       })
     },
@@ -111,22 +109,22 @@ export function feedbackActivity(interaction: Pick<Interaction, "list" | "count"
     type: ActivityType.Feedback,
     count: async () => (await interaction.count()).resolved,
     latest: async limit =>
-      (await readFindings(interaction, { resolved: true, order: FindingOrder.LastResolved }, limit)).map(({ ticket, resolution, intake }) => ({
+      (await readFindings(interaction, { resolved: true, order: FindingOrder.LastResolved }, limit)).map(record => ({
         ...NOTHING,
-        id: `feedback:${ticket.id}`,
+        id: `feedback:${record.ticket.id}`,
         type: ActivityType.Feedback,
-        at: resolution!.resolvedAt,
-        actor: resolution!.resolver,
-        headline: resolution!.conclusion,
-        outcome: processingStateOf(intake!),
-        ticketIds: [ticket.id],
-        beliefs: intake!.admission?.status === AdmissionStatus.Admitted ? intake!.admission.commit.changes.map(({ after }) => after) : [],
+        at: record.resolution!.resolvedAt,
+        actor: record.resolution!.resolver,
+        headline: record.resolution!.conclusion,
+        outcome: processingStateOf(record.intake!),
+        ticketIds: [record.ticket.id],
+        beliefs: admittedBy(record),
       })),
   }
 }
 
 type DreamRun = { taskId: Id; actor: ActorRef; at: Timestamp; run: RecordedMaintenanceRun }
-type DreamPorts = { traces: Pick<TraceCatalog, "runsBy" | "eventsOf">; catalog: Pick<BeliefCatalog, "commitsBy" | "exactly"> }
+type DreamPorts = { traces: Pick<TraceCatalog, "runsBy" | "eventsOf">; catalog: Pick<BeliefCatalog, "commitsBy" | "named"> }
 
 const RUNS_PER_READ = 50
 
@@ -171,7 +169,7 @@ export function maintenanceActivity({ traces, catalog }: DreamPorts): ActivitySo
     },
     async latest(limit) {
       const { settled, checks, written } = await read(limit)
-      const claims = new Map((await catalog.exactly(checks.map(({ run }) => run.target))).map(({ id, claim }) => [id, claim]))
+      const claims = new Map((await catalog.named(checks.map(({ run }) => run.target.belief_id))).map(({ id, claim }) => [id, claim]))
       const events = [
         ...written.entries.map(entry => toWritten(entry, settled.get(entry.commit.operation_id)?.run ?? null)),
         ...checks.map(({ taskId, actor, at, run }) => ({
@@ -191,18 +189,20 @@ export function maintenanceActivity({ traces, catalog }: DreamPorts): ActivitySo
   }
 }
 
-function toWritten({ commit, revisions }: CommitFeedEntry, run: RecordedMaintenanceRun | null): ActivityEvent {
-  const retired = revisions.filter(({ state }) => state === BeliefState.Retired)
-  const created = revisions.filter((_, index) => commit.changes[index]!.before === null)
+// The Beliefs stand here as the commit left them, so the time is that of this operation and never of a later retirement.
+function toWritten({ commit, beliefs }: CommitFeedEntry, run: RecordedMaintenanceRun | null): ActivityEvent {
+  const having = (type: MutationType) => beliefs.filter((_, index) => commit.changes[index]!.type === type)
+  const [created, retired] = [having(MutationType.Create), having(MutationType.Retire)]
+  const named = (created[0] ?? retired[0])!
   return {
     ...NOTHING,
     id: `maintenance:${commit.operation_id}`,
     type: ActivityType.Maintenance,
-    at: revisions[0]!.recorded_at,
+    at: named.retirement?.at ?? named.created_at,
     actor: commit.actor,
-    headline: (created[0] ?? retired[0] ?? revisions[0]!).claim,
+    headline: named.claim,
     outcome: retired.length === 0 ? "inferred" : created.length === 0 ? "retired" : "consolidated",
-    beliefs: commit.changes.map(({ after }) => after),
+    beliefs: commit.changes.map(({ belief }) => belief),
     intake: run?.guidance ?? null,
   }
 }

@@ -124,13 +124,12 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     return { ref, displayId: displayId(DisplayKind.Source, ref.source_id), location }
   }
 
-  const citedView = async (detail: FindingDetail, { ref, belief, isActive, current }: CitedBelief): Promise<CitedBeliefView> => ({
+  const citedView = async (detail: FindingDetail, { ref, belief, isActive }: CitedBelief): Promise<CitedBeliefView> => ({
     ref,
     displayId: displayId(DisplayKind.Belief, ref.belief_id),
     roles: rolesOf(detail, ref),
     belief,
     isActive,
-    current,
     sources: await Promise.all((belief?.basis.source_refs ?? []).map(locate)),
   })
 
@@ -141,7 +140,6 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
     const admitted = admission?.status === AdmissionStatus.Admitted ? admission : null
     // Without a usable model configuration this process tries nothing until it is started again.
     const isWaiting = state === ProcessingState.Pending && interaction.isHalted()
-    const created = admitted?.commit.changes.filter(({ before }) => before === null) ?? []
     return {
       state,
       attempts,
@@ -149,9 +147,9 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
       nextAttemptAt: isWaiting ? null : nextAttemptAt,
       canRetry: state === ProcessingState.Failed,
       beliefs: await Promise.all(
-        created.map(async ({ after: ref }) => {
+        (admitted?.commit.changes ?? []).map(async ({ belief: ref }) => {
           const read = await canonical.get(ref)
-          return { ref, displayId: displayId(DisplayKind.Belief, ref.belief_id), belief: read.status === ReadStatus.Ok ? read.value.belief : null }
+          return { ref, displayId: displayId(DisplayKind.Belief, ref.belief_id), belief: read.status === ReadStatus.Ok ? read.value : null }
         }),
       ),
       sources: admitted?.sources ?? [],

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { beliefKey, BeliefRef, CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
+import { CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "../contracts"
 import { ExecutionMode } from "../contracts/http"
 import { operatorSources } from "./application/audit"
 import { type Application, compose, type CompositionOptions, type IdentityOption } from "./composition"
@@ -201,7 +201,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     return ExitCode.Done
   },
 
-  // One attempt at explicit seeds: investigate --task <id> --seed <belief>@<revision> [--seed …]
+  // One attempt at explicit seeds: investigate --task <id> --seed <belief> [--seed …]
   investigate(argv) {
     const { taskId, seeds } = parseInvestigation(argv)
     return async ({ app, log, stop }) => {
@@ -222,9 +222,9 @@ function parseInvestigation(argv: string[]) {
   const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const
   const { values } = parseArgs({ args: argv, options })
   const task = Id.safeParse(values.task)
-  const unit = CognitiveWorkUnit.safeParse({ seeds: (values.seed ?? []).map(toSeed), minWatermark: 0 })
+  const unit = CognitiveWorkUnit.safeParse({ seeds: (values.seed ?? []).map(belief_id => ({ belief_id })), minWatermark: 0 })
   if (!task.success || !unit.success) {
-    throw new StartupError("Usage: investigate --task <id> --seed <belief>@<revision> [--seed …], each seed once")
+    throw new StartupError("Usage: investigate --task <id> --seed <belief> [--seed …], each seed once")
   }
   return { taskId: task.data, seeds: unit.data.seeds }
 }
@@ -241,12 +241,6 @@ function parseSearch(argv: string[]): SearchQuery {
   const query = SearchQuery.safeParse({ text: values.text, scope: values.scope, limit, include_retired: values["include-retired"] })
   if (!query.success) throw new StartupError("Usage: search --text <query> [--scope <text>] [--limit <1-50>] [--include-retired]")
   return query.data
-}
-
-function toSeed(text: string): BeliefRef | null {
-  const at = text.lastIndexOf("@")
-  const { data } = BeliefRef.safeParse({ belief_id: text.slice(0, at), revision: Number(text.slice(at + 1)) })
-  return data && beliefKey(data) === text ? data : null
 }
 
 export type CliOptions = Partial<CompositionOptions>

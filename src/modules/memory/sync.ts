@@ -1,5 +1,6 @@
 import {
   type Belief,
+  BeliefState,
   type CommitFeed,
   type CommitFeedEntry,
   type EmbeddingModel,
@@ -9,7 +10,7 @@ import {
   type Watermark,
 } from "../../../contracts"
 import { sameSpace, spaceId, toIndexed } from "./documents"
-import type { IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
+import type { IndexChanges, IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
 
 export const DEFAULT_PAGE_SIZE = 50
 
@@ -53,8 +54,8 @@ export function createProjectionSync({ feed, store, encoder, pageSize = DEFAULT_
   // A new generation of the configured space from one consistent snapshot. Loading is one transaction.
   async function build(signal?: AbortSignal): Promise<StoredIndex> {
     const id = `${await spaceId(encoder.space)}-${crypto.randomUUID().slice(0, 8)}`
-    const { watermark, heads } = await feed.snapshot()
-    const documents = await embed(heads, signal)
+    const { watermark, beliefs } = await feed.snapshot()
+    const documents = await embed(beliefs, signal)
     await store.load({ id, space: encoder.space }, watermark, documents)
     return { id, space: encoder.space, checkpoint: watermark, active: false }
   }
@@ -84,9 +85,9 @@ export function createProjectionSync({ feed, store, encoder, pageSize = DEFAULT_
         if (page.some(entry => entry.commit.watermark > from)) throw skipped(from + 1)
         return { index, applied }
       }
-      const { documents, to, failure } = await embedPrefix(entries, signal)
+      const { changes, to, failure } = await embedPrefix(entries, signal)
       if (to > from) {
-        if (!(await store.apply(index.id, from, to, documents))) {
+        if (!(await store.apply(index.id, from, to, changes))) {
           // Another process moved this generation on. Continue from where it is.
           index = (await store.indexes()).find(candidate => candidate.id === index.id) ?? (await target(signal)).index
           continue
@@ -98,23 +99,21 @@ export function createProjectionSync({ feed, store, encoder, pageSize = DEFAULT_
     }
   }
 
-  // Embeds commit after commit and stops at the first that fails. What came before it can still be applied.
+  // Embeds what each commit created and stops at the first that fails. What came before it can still be applied.
   async function embedPrefix(entries: CommitFeedEntry[], signal?: AbortSignal) {
-    const latest = new Map<Id, IndexedDocument>()
+    const changes: IndexChanges = { created: [], retired: [] }
     let to = entries[0]!.commit.watermark - 1
-    for (const { commit, revisions } of entries) {
+    for (const { commit, beliefs } of entries) {
       try {
-        for (const document of await embed(revisions, signal)) {
-          const known = latest.get(document.ref.belief_id)
-          if (!known || known.ref.revision < document.ref.revision) latest.set(document.ref.belief_id, document)
-        }
+        changes.created.push(...(await embed(beliefs.filter(({ state }) => state === BeliefState.Active), signal)))
       } catch (failure) {
         if (!(failure instanceof OperationError)) throw failure
-        return { documents: [...latest.values()], to, failure }
+        return { changes, to, failure }
       }
+      changes.retired.push(...beliefs.flatMap(({ id, state }) => (state === BeliefState.Retired ? [id] : [])))
       to = commit.watermark
     }
-    return { documents: [...latest.values()], to, failure: null }
+    return { changes, to, failure: null }
   }
 
   async function finish(index: StoredIndex, applied: number, rebuilt: boolean, through?: Watermark): Promise<SyncReport> {

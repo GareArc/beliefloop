@@ -1,4 +1,4 @@
-import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure, refOf } from "../../contracts"
 import { type Adjustable, present } from "../shared/adjustable"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
@@ -146,8 +146,8 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     const now = clock.now().getTime()
     exploredAt ??= (await store.lastExploration())?.getTime() ?? now
     if (now < Math.max(exploredAt + exploration.everyMs, notBefore)) return
-    const { heads } = await feed.snapshot()
-    const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
+    const { beliefs } = await feed.snapshot()
+    const active = beliefs.filter(({ state }) => state === BeliefState.Active).map(refOf)
     const started = await store.explore(shuffled(active), { ...startOptions(current), exploration })
     report("exploration_started", started, current)
     // A Seed that waits, or a used-up allowance, only puts it off.

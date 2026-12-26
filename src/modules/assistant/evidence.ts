@@ -1,4 +1,4 @@
-import { type Belief, beliefKey, type BeliefRead, type BeliefRef, type CallScope, type CanonicalReader, type CognitiveRead, isAnswered, isCurrent, OperationError, OperationErrorCode, type ReadOutcome, ReadStatus, type SourceRef, type TicketRecord } from "../../../contracts"
+import { type Belief, beliefKey, type BeliefRef, BeliefState, type CallScope, type CanonicalReader, type CognitiveRead, isAnswered, OperationError, OperationErrorCode, type ReadOutcome, ReadStatus, type SourceRef, type TicketRecord } from "../../../contracts"
 import type { Citation, CitedRecord, PublishedTickets } from "./ports"
 
 export type EvidencePorts = { read: Pick<CognitiveRead, "search"> & CanonicalReader; tickets: PublishedTickets }
@@ -54,10 +54,10 @@ export function createEvidence({ read, tickets }: EvidencePorts, scope: CallScop
     return shown
   }
 
-  const addBelief = (ref: BeliefRef, found: ReadOutcome<BeliefRead>): Shown | null =>
-    found.status === ReadStatus.Ok ? add({ kind: "belief", belief: ref }, found.value.belief.claim, null, () => describe(found.value.belief, isCurrent(found.value))) : null
+  const addBelief = (ref: BeliefRef, found: ReadOutcome<Belief>): Shown | null =>
+    found.status === ReadStatus.Ok ? add({ kind: "belief", belief: ref }, found.value.claim, null, () => describe(found.value)) : null
 
-  function describe({ claim, subject, aspect, scope: where, kind, confidence, basis, retirement_reason, replaced_by, recorded_at }: Belief, isActive: boolean) {
+  function describe({ claim, subject, aspect, scope: where, kind, confidence, basis, state, created_at, retirement }: Belief) {
     const sources = basis.source_refs.slice(0, REFS_PER_BELIEF).map(source => handleOf({ kind: "source", source }))
     const premises = basis.premise_refs.slice(0, REFS_PER_BELIEF).map(belief => handleOf({ kind: "belief", belief }))
     return {
@@ -68,10 +68,10 @@ export function createEvidence({ read, tickets }: EvidencePorts, scope: CallScop
       // An inference is what the system concluded, and nobody stated it.
       basis: kind,
       confidence,
-      recordedAt: recorded_at,
-      state: isActive ? "holds" : "no longer holds",
-      ...(retirement_reason && { retiredBecause: short(retirement_reason) }),
-      ...(replaced_by && { replacedBy: handleOf({ kind: "belief", belief: replaced_by }) }),
+      recordedAt: created_at,
+      state: state === BeliefState.Active ? "holds" : "no longer holds",
+      ...(retirement && { retiredBecause: short(retirement.reason) }),
+      ...(retirement?.replaced_by && { replacedBy: handleOf({ kind: "belief", belief: retirement.replaced_by }) }),
       sources,
       premises,
     }

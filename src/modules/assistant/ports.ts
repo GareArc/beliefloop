@@ -1,6 +1,6 @@
 import type { RunActor, BeliefRef, ExecutionContext, Id, InvocationContext, OperationFailure, SourceRef, TicketRecord, Timestamp, ValueOf } from "../../../contracts"
 
-// What an answer can rest on: one published Ticket, one exact Belief, or a capture or some lines of it.
+// What an answer can rest on: one published Ticket, one Belief, or a capture or some lines of it.
 export type CitedRecord = { kind: "ticket"; ticketId: Id } | { kind: "belief"; belief: BeliefRef } | { kind: "source"; source: SourceRef }
 // `title` is the recorded words that name the record, and `excerpt` those that the answer rests on. It is null if the title
 // has them.

@@ -20,7 +20,7 @@ import { createTicketTrace } from "./trace"
 import type { FindingViews } from "../findings"
 
 // What the other services take from here. Nobody imports the other files of this folder.
-export { type BeliefViews, createBeliefViews, refOf } from "./beliefs"
+export { type BeliefViews, createBeliefViews } from "./beliefs"
 export { createJudgmentViews, type JudgmentViews } from "./judgments"
 
 type Found<T> = { items: T[]; total: number }

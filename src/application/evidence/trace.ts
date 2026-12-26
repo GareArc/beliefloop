@@ -10,30 +10,31 @@ import {
   SeedStatus,
   type SourceRef,
   TraceEventName,
+  type TraceRef,
 } from "../../../contracts"
 import { ApiError, ApiErrorCode, displayId, DisplayKind, type EvidenceNode, type ReuseView, type TicketTrace } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
-import { admittedBy, dataOf, reusesIn, runRecord, type TraceCatalog, type TraceStore } from "../../modules/trace"
-import { type BeliefViews, refOf } from "./beliefs"
+import { admittedBy, dataOf, observationsIn, reusesIn, runRecord, type TraceCatalog, type TraceStore } from "../../modules/trace"
+import type { BeliefViews } from "./beliefs"
 import { usageOf } from "./judgments"
 
 export type TicketTracePorts = {
   traces: Pick<TraceCatalog, "eventsOf"> & Pick<TraceStore, "runsOf" | "findJudgment" | "findJudgmentsNaming">
-  catalog: Pick<BeliefCatalog, "exactly">
+  catalog: Pick<BeliefCatalog, "named">
   interaction: Pick<Interaction, "get" | "findByOperations">
   views: BeliefViews
 }
 
 // Every premise down to the last one, each once and level by level, so that a shared one costs nothing more. `belief` is
 // null for one that cannot be found. The way ends before those in `except`.
-export async function evidenceFrom(catalog: Pick<BeliefCatalog, "exactly">, roots: BeliefRef[], except: BeliefRef[] = []): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
+export async function evidenceFrom(catalog: Pick<BeliefCatalog, "named">, roots: BeliefRef[], except: BeliefRef[] = []): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
   const nodes = new Map<string, { ref: BeliefRef; belief: Belief | null }>()
   const isLeftOut = new Set(except.map(beliefKey))
   const next = (refs: BeliefRef[]) => distinctRefs(refs).filter(ref => !nodes.has(beliefKey(ref)) && !isLeftOut.has(beliefKey(ref)))
   let level = next(roots)
   while (level.length > 0) {
-    const found = new Map((await catalog.exactly(level)).map(belief => [beliefKey(refOf(belief)), belief]))
+    const found = new Map((await catalog.named(level.map(beliefKey))).map(belief => [belief.id, belief]))
     for (const ref of level) nodes.set(beliefKey(ref), { ref, belief: found.get(beliefKey(ref)) ?? null })
     level = next([...found.values()].flatMap(({ basis }) => basis.premise_refs))
   }
@@ -60,7 +61,7 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
         return [{ reuse, seed: result.seed, recordedAt: event.timestamp, assessment }]
       }),
     )
-    const claims = new Map((await catalog.exactly(found.map(({ seed }) => seed))).map(belief => [beliefKey(refOf(belief)), belief.claim]))
+    const claims = new Map((await catalog.named(found.map(({ seed }) => beliefKey(seed)))).map(({ id, claim }) => [id, claim]))
     return found.map(({ reuse, seed, recordedAt, assessment }) => ({
       ...reuse,
       judgmentDisplayId: displayId(DisplayKind.Judgment, reuse.operationId),
@@ -89,7 +90,10 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
 
     const cited: SourceRef[] = [...ticket.basis.source_refs, ...evidence.flatMap(({ belief }) => belief?.basis.source_refs ?? [])]
     const [beliefs, sources] = await Promise.all([views.cited(evidence.map(({ ref }) => ref)), views.sources(cited)])
-    const nodes = evidence.map(({ ref, belief }, index): EvidenceNode => ({ ref, belief: beliefs[index]!.belief, premises: belief?.basis.premise_refs ?? [], sources: belief?.basis.source_refs ?? [] }))
+    // What the finding and its approval saw, by the reads that they name themselves.
+    const named = new Set([...ticket.reads, ...(disposition?.reads ?? [])].map(eventKey))
+    const observed = observationsIn(events.filter(event => named.has(eventKey(event))))
+    const nodes = evidence.map(({ ref, belief }, index): EvidenceNode => ({ ref, belief: beliefs[index]!.belief, observed: observed.get(beliefKey(ref)) ?? null, premises: belief?.basis.premise_refs ?? [], sources: belief?.basis.source_refs ?? [] }))
     const lostSources = new Set(sources.filter(({ source }) => !source).map(({ ref }) => ref.source_id))
     return {
       ticketId,
@@ -114,5 +118,7 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
     }
   }
 }
+
+const eventKey = ({ runId, sequence }: TraceRef) => `${runId} ${sequence}`
 
 export const distinctRefs = (refs: BeliefRef[]): BeliefRef[] => [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()]

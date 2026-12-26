@@ -16,7 +16,7 @@ export type FindingViews = {
   summaries(ticketIds: Id[], viewerId: Id): Promise<FindingSummary[]>
   // The same with each Ticket itself, for a view that follows what it adopted.
   named(ticketIds: Id[], viewerId: Id): Promise<{ ticket: Ticket; finding: FindingSummary }[]>
-  // Findings that are about one of these exact Beliefs, rest on one as a premise or cite one of these captures directly.
+  // Findings that are about one of these Beliefs, rest on one as a premise or cite one of these captures directly.
   // Newest first.
   citing(evidence: { beliefs?: BeliefRef[]; sourceIds?: Id[] }, viewerId: Id): Promise<FindingSummary[]>
   // Every word of `text` occurs in the question or in the reason. Newest first.

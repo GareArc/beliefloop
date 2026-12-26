@@ -25,7 +25,7 @@ import { type createTicketTrace, evidenceFrom } from "./trace"
 import type { FindingViews } from "../findings"
 
 export type TicketGraphPorts = {
-  catalog: Pick<BeliefCatalog, "exactly">
+  catalog: Pick<BeliefCatalog, "named">
   interaction: Pick<Interaction, "get">
   findings: Pick<FindingViews, "summaries">
   judgments: Pick<JudgmentViews, "named" | "summaries">

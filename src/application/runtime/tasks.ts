@@ -1,4 +1,4 @@
-import { beliefKey, type BeliefRef, type Id, type OperationFailure, resolutionSubmissionId, type Timestamp } from "../../../contracts"
+import { type BeliefRef, type Id, type OperationFailure, resolutionSubmissionId, type Timestamp } from "../../../contracts"
 import { type RuntimeTask, RuntimeTaskKind, RuntimeTaskState, TaskOrigin, type WaitingReason } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { HandoffRecord, Interaction } from "../../modules/interaction"
@@ -141,14 +141,14 @@ const toConclusionTask = ({ ticketId, question, resolvedAt, state, attempts, las
 const conclusionTasks = (interaction: Pick<Interaction, "handoffs">): TaskReader => async query =>
   (await interaction.handoffs({ state: query.state, limit: query.limit })).map(handoff => toConclusionTask(handoff, query))
 
-type Claims = Pick<BeliefCatalog, "exactly">
+type Claims = Pick<BeliefCatalog, "named">
 // Adds what the first Belief claims as the title.
 async function titled(catalog: Claims, tasks: RuntimeTask[]): Promise<RuntimeTask[]> {
   const firsts = tasks.flatMap(({ beliefs }) => beliefs.slice(0, 1))
-  const claims = new Map((await catalog.exactly(firsts)).map(({ id, revision, claim }) => [beliefKey({ belief_id: id, revision }), claim]))
+  const claims = new Map((await catalog.named(firsts.map(({ belief_id }) => belief_id))).map(({ id, claim }) => [id, claim]))
   return tasks.map(task => {
     const [first, ...more] = task.beliefs
-    const claim = (first && claims.get(beliefKey(first))) ?? "A Belief"
+    const claim = (first && claims.get(first.belief_id)) ?? "A Belief"
     return { ...task, title: more.length > 0 ? `${claim} (and ${more.length} more)` : claim }
   })
 }

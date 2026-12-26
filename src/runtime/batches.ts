@@ -2,9 +2,10 @@ import {
   ActorKind,
   beliefKey,
   type BeliefRef,
-  BeliefState,
   type CommitFeedEntry,
   type Id,
+  MutationType,
+  refOf,
   type Timestamp,
   type ValueOf,
   type Watermark,
@@ -33,7 +34,7 @@ export type ExplorationPolicy = { everyMs: number; seeds: number }
 export const SeedOrigin = { Evidence: "evidence", Inference: "inference", Exploration: "exploration" } as const
 export type SeedOrigin = ValueOf<typeof SeedOrigin>
 
-// A Belief that became Active, at its place in the feed. `cause` is the operation that created it.
+// A new Belief, at its place in the feed. `cause` is the operation that created it.
 export type NewSeed = {
   ref: BeliefRef
   origin: SeedOrigin
@@ -46,20 +47,20 @@ export type NewSeed = {
 export type InvestigatingRole = typeof ActorKind.Investigator | typeof ActorKind.Skeptic
 export type WaitingSeed = NewSeed & { role: InvestigatingRole }
 
-// What a page of the feed means for the schedule. Every new Active Belief is a Seed, whoever created it. `outdated` are
-// the revisions that are no longer the head of their Belief: they are no Seeds any more, and no candidate can rest on them.
-export function readFeed(entries: CommitFeedEntry[]): { seeds: NewSeed[]; outdated: BeliefRef[] } {
-  const outdated = entries.flatMap(({ commit }) => commit.changes.flatMap(({ before }) => (before ? [before] : [])))
-  const gone = new Set(outdated.map(beliefKey))
-  const seeds = entries.flatMap(({ commit, revisions }) =>
-    revisions.flatMap(({ id, revision, state, recorded_at }, position): NewSeed[] => {
-      const ref = { belief_id: id, revision }
-      if (state !== BeliefState.Active || gone.has(beliefKey(ref))) return []
+// What a page of the feed means for the schedule. Every new Belief is a Seed, whoever created it, unless a later commit of
+// the page retired it. A waiting Seed ends with the retirement of its Belief, and no candidate can rest on a retired one.
+export function readFeed(entries: CommitFeedEntry[]): { seeds: NewSeed[]; retired: BeliefRef[] } {
+  const retired = entries.flatMap(({ commit }) => commit.changes.flatMap(({ type, belief }) => (type === MutationType.Retire ? [belief] : [])))
+  const gone = new Set(retired.map(beliefKey))
+  const seeds = entries.flatMap(({ commit, beliefs }) =>
+    beliefs.flatMap((belief, position): NewSeed[] => {
+      const ref = refOf(belief)
+      if (commit.changes[position]!.type !== MutationType.Create || gone.has(beliefKey(ref))) return []
       const origin = commit.actor.kind === ActorKind.Provider ? SeedOrigin.Evidence : SeedOrigin.Inference
-      return [{ ref, origin, cause: commit.operation_id, watermark: commit.watermark, position, recordedAt: recorded_at }]
+      return [{ ref, origin, cause: commit.operation_id, watermark: commit.watermark, position, recordedAt: belief.created_at }]
     }),
   )
-  return { seeds, outdated }
+  return { seeds, retired }
 }
 
 export const periodOf = (now: Date, periodMs: number): Date => new Date(Math.floor(now.getTime() / periodMs) * periodMs)

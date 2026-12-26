@@ -13,8 +13,8 @@ import type { Tag, TaggedTicket, TaggedTickets, TopicStore } from "./ports"
 export type TopicsPorts = {
   store: TopicStore
   tickets: TaggedTickets
-  // The present heads of these Beliefs.
-  headsOf(beliefIds: Id[]): Promise<Pick<Belief, "id" | "state">[]>
+  // These Beliefs as they are now.
+  beliefsOf(beliefIds: Id[]): Promise<Pick<Belief, "id" | "state">[]>
   clock: Pick<Clock, "now">
   // How many distinct published Tickets make a Tag active.
   activeAt: number
@@ -63,7 +63,7 @@ const spaced = (text: string) => text.trim().replace(/\s+/gu, " ")
 // apart, such as the two forms of a Greek sigma.
 export const normalizeName = (name: string): string => spaced(name.normalize("NFKC").toUpperCase().toLowerCase().normalize("NFKC"))
 
-export function createTopics({ store, tickets, headsOf, clock, activeAt }: TopicsPorts): Topics {
+export function createTopics({ store, tickets, beliefsOf, clock, activeAt }: TopicsPorts): Topics {
   type Supported = { tag: Tag; carriers: TaggedTicket[] }
 
   // These Tags, or all of them for null, with the published Tickets that carry each.
@@ -80,13 +80,13 @@ export function createTopics({ store, tickets, headsOf, clock, activeAt }: Topic
   }
 
   async function overviewsOf(topics: Supported[], pins: Set<Id>): Promise<TopicOverview[]> {
-    const beliefsOf = ({ carriers }: Supported) => new Set(carriers.flatMap(({ adopted }) => adopted.map(ref => ref.belief_id)))
-    const adopted = [...new Set(topics.flatMap(topic => [...beliefsOf(topic)]))]
-    const heads = adopted.length > 0 ? await headsOf(adopted) : []
-    const active = new Set(heads.filter(({ state }) => state === BeliefState.Active).map(({ id }) => id))
+    const adoptedBy = ({ carriers }: Supported) => new Set(carriers.flatMap(({ adopted }) => adopted.map(ref => ref.belief_id)))
+    const adopted = [...new Set(topics.flatMap(topic => [...adoptedBy(topic)]))]
+    const known = adopted.length > 0 ? await beliefsOf(adopted) : []
+    const active = new Set(known.filter(({ state }) => state === BeliefState.Active).map(({ id }) => id))
     return topics.map(topic => {
       const { tag, carriers } = topic
-      const beliefs = [...beliefsOf(topic)]
+      const beliefs = [...adoptedBy(topic)]
       const present = beliefs.filter(id => active.has(id)).length
       return {
         id: tag.id,

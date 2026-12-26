@@ -34,7 +34,7 @@ for (const [id, value] of Object.entries({ ...core, ...http })) {
   const known = z.globalRegistry.get(value)
   if (!known?.id) z.globalRegistry.add(value, { ...known, id })
 }
-z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "An exact revision, `<belief_id>@<revision>`" })
+z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "The ID of a Belief" })
 
 const json = (schema: z.ZodType, example?: unknown) => ({ "application/json": { schema, ...(example !== undefined && { example }) } })
 // Several examples, each with its name.

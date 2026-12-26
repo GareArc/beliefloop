@@ -6,16 +6,15 @@ import type { ReviewRound } from "../../../runtime/candidates"
 import type { DispatchState } from "../../../runtime/dispatch-store"
 import { exactText, instant, jsonb } from "../columns"
 
-// One row: the last commit that was read into the schedule. Migration 0003 inserts it.
+// One row: the last commit that was read into the schedule. The first migration inserts it.
 export const dispatchCursor = pgTable(
   "dispatch_cursor",
   { id: integer().primaryKey(), watermark: bigint({ mode: "number" }).notNull() },
   table => [check("dispatch_cursor_one_row", sql`${table.id} = 1`)],
 )
 
-// One investigation or one final review each. A row without a role is from
-// a time when only the Investigator had tasks. `claimable_at` is when a pending task may be claimed: at once, after a retry delay, or when
-// the lease of its present `claim` runs out.
+// One investigation or one final review each. `claimable_at` is when a pending task may be claimed: at once, after a retry
+// delay, or when the lease of its present `claim` runs out.
 export const dispatches = pgTable("dispatches", {
   taskId: exactText("task_id").$type<Id>().primaryKey(),
   role: exactText().$type<InvestigatingRole>().notNull(),

@@ -1,10 +1,13 @@
 import {
   type Belief,
+  type BeliefChange,
   beliefKey,
   BeliefKind,
   type BeliefRef,
+  MutationType,
   ProjectionReadResult,
   referencesIn,
+  refOf,
   SearchResult,
   type Source,
   type SourceRef,
@@ -16,29 +19,27 @@ import { dataOf, findMissingLinks, type MissingLink, productionOf } from "./link
 export type Explanation = {
   // Its `claim`, `scope` and `basis.reason` are the recorded words.
   belief: Belief
-  // Every other revision that it rests on, directly or through a premise.
+  // Every other Belief that it rests on, directly or through a premise.
   cited: Record<BeliefKind, Belief[]>
   // The exact citations of the Belief and of everything in `cited`.
   sources: { ref: SourceRef; source: Source }[]
   unknowns: {
-    // How far the searches behind this revision could see.
+    // How far the searches behind this Belief could see.
     searched: Omit<ProjectionReadResult, "hits" | "native_context">[]
-    // Sources that the calls behind this revision returned incomplete.
+    // Sources that the calls behind this Belief returned incomplete.
     cut: SourceRef[]
     unavailable: TraceResolution["unavailable"]
     missing: MissingLink[]
   }
 }
 
-// A view of what `resolve({ belief: ref })` returned. It reads nothing else. Null if that did not find the revision.
+// A view of what `resolve({ belief: ref })` returned. It reads nothing else. Null if that did not find the Belief.
 export function explain(ref: BeliefRef, resolution: TraceResolution): Explanation | null {
-  const beliefs = new Map(
-    resolution.beliefs.map(belief => [beliefKey({ belief_id: belief.id, revision: belief.revision }), belief]),
-  )
+  const beliefs = new Map(resolution.beliefs.map(belief => [beliefKey(refOf(belief)), belief]))
   const belief = beliefs.get(beliefKey(ref))
   if (!belief) return null
 
-  // A Set also iterates over what is added on the way, and holds each revision once.
+  // A Set also iterates over what is added on the way, and holds each Belief once.
   const resting = new Set([belief])
   for (const { basis } of resting) {
     for (const premise of basis.premise_refs) {
@@ -75,10 +76,9 @@ const CONTRIBUTIONS = [
 ]
 
 function limitsOf(belief: Belief, { commits, events }: TraceResolution): Pick<Explanation["unknowns"], "searched" | "cut"> {
-  const ref = { belief_id: belief.id, revision: belief.revision }
-  const isChange = ({ after }: { after: BeliefRef }) => beliefKey(after) === beliefKey(ref)
-  const commit = commits.find(({ changes }) => changes.some(isChange))
-  const named = (commit && productionOf(commit, commit.changes.findIndex(isChange), belief, events)?.reads) ?? []
+  const isCreation = ({ type, belief: changed }: BeliefChange) => type === MutationType.Create && beliefKey(changed) === beliefKey(refOf(belief))
+  const commit = commits.find(({ changes }) => changes.some(isCreation))
+  const named = (commit && productionOf(commit, commit.changes.findIndex(isCreation), belief, events)?.reads) ?? []
   // `referencesIn` leaves out failed calls and model answers, which can look like a search result.
   const reads = events
     .filter(({ runId, sequence }) => named.some(read => read.runId === runId && read.sequence === sequence))

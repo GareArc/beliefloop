@@ -1,16 +1,16 @@
-import { ActorKind, type BeliefRef, beliefKey, type Id, OutputType, ReadStatus, SeedStatus, type SourceRef, type Timestamp } from "../../../contracts"
+import { ActorKind, type Belief, type BeliefRef, beliefKey, type Id, OutputType, ReadStatus, refOf, SeedStatus, type SourceRef, type Timestamp } from "../../../contracts"
 import { ApiError, ApiErrorCode, type DISCOVERY_OPERATIONS, EntityKind, type EntityLink, type Handlers, type RelatedEntities, RelationType } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { Sources } from "../../modules/sources"
 import type { Topics } from "../../modules/topics"
 import { admittedBy } from "../../modules/trace"
-import { type JudgmentViews, refOf } from "../evidence"
+import type { JudgmentViews } from "../evidence"
 import type { People } from "../people"
 import { beliefLink, documentLink, judgmentLink, memberLink, sourceLink, ticketLink, topicLink } from "./finders"
 
 export type RelatedPorts = {
-  catalog: Pick<BeliefCatalog, "exactly" | "headsOf" | "revisionsOf" | "citing" | "replacedBy" | "sourcesOf" | "citationsOf" | "list">
+  catalog: Pick<BeliefCatalog, "named" | "citing" | "replacedBy" | "sourcesOf" | "citationsOf" | "list">
   interaction: Pick<Interaction, "inspect" | "list" | "citing">
   topics: Pick<Topics, "activeOf">
   sources: Pick<Sources, "documents" | "capturesOf" | "recordOf">
@@ -35,11 +35,12 @@ export function createRelated({ catalog, interaction, topics, sources, judgments
   const distinct = <T>(items: T[], keyOf: (item: T) => string) => [...new Map(items.map(item => [keyOf(item), item])).values()]
 
   async function evidence(beliefs: BeliefRef[], captures: SourceRef[]): Promise<Entry[]> {
-    const [exact, cited] = await Promise.all([catalog.exactly(distinct(beliefs, beliefKey)), catalog.sourcesOf([...new Set(captures.map(({ source_id }) => source_id))])])
-    return [...exact.map(belief => ({ entity: beliefLink(belief), at: belief.recorded_at })), ...cited.map(source => ({ entity: sourceLink(source), at: source.captured_at }))]
+    const [found, cited] = await Promise.all([catalog.named([...new Set(beliefs.map(beliefKey))]), catalog.sourcesOf([...new Set(captures.map(({ source_id }) => source_id))])])
+    return [...beliefEntries(found), ...cited.map(source => ({ entity: sourceLink(source), at: source.captured_at }))]
   }
 
-  const beliefEntries = (heads: Parameters<typeof beliefLink>[0][]): Entry[] => heads.map(head => ({ entity: beliefLink(head), at: head.recorded_at }))
+  // A retired Belief stays related like any other, and stands at the time of its creation.
+  const beliefEntries = (beliefs: Belief[]): Entry[] => beliefs.map(belief => ({ entity: beliefLink(belief), at: belief.created_at }))
 
   async function tickets(filter: Parameters<Interaction["list"]>[0], except?: Id): Promise<Pick<Group, "entries" | "total">> {
     const { findings, total } = await interaction.list(filter)
@@ -88,23 +89,21 @@ export function createRelated({ catalog, interaction, topics, sources, judgments
       }
     },
 
-    async [EntityKind.Belief](key, limit) {
-      const [, beliefId, revision] = /^(.+)@(\d+)$/.exec(key) ?? []
-      const revisions = beliefId === undefined ? [] : await catalog.revisionsOf(beliefId)
-      const belief = revisions.find(each => each.revision === Number(revision))
+    async [EntityKind.Belief](beliefId, limit) {
+      const [belief] = await catalog.named([beliefId])
       if (!belief) throw missing()
-      const replacement = revisions.at(-1)!.replaced_by
+      const replacement = belief.retirement?.replaced_by
       const [cites, citing, replaces, replacedBy] = await Promise.all([
         evidence(belief.basis.premise_refs, belief.basis.source_refs),
-        catalog.citing(belief.id).then(beliefEntries),
-        catalog.replacedBy(belief.id).then(beliefEntries),
-        catalog.headsOf(replacement ? [replacement.belief_id] : []).then(beliefEntries),
+        catalog.citing(beliefId).then(beliefEntries),
+        catalog.replacedBy(beliefId).then(beliefEntries),
+        catalog.named(replacement ? [replacement.belief_id] : []).then(beliefEntries),
       ])
       return {
         entity: beliefLink(belief),
         groups: [
           { relation: RelationType.Cites, entries: cites },
-          await citedBy(citing, citing.length, revisions.map(refOf), [], limit),
+          await citedBy(citing, citing.length, [refOf(belief)], [], limit),
           { relation: RelationType.Replaces, entries: replaces },
           { relation: RelationType.ReplacedBy, entries: replacedBy },
         ],

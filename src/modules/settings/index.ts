@@ -86,7 +86,7 @@ export function createSettings({ store, vault, clock, log, correlationId = () =>
 
     function open(found: StoredSettings): CurrentSettings<V> {
       const parsed = schema.safeParse(found.values)
-      // An earlier version of this server wrote something that this one does not understand. No guess is safe here.
+      // Another version of this server wrote something that this one does not understand. No guess is safe here.
       if (!parsed.success) throw new OperationError(OperationErrorCode.Misconfigured, `The stored settings of ${area} cannot be read by this version`)
       const opened = Object.entries(found.secrets).map(([name, sealed]) => [name, vault?.open(placeOf(area, name), sealed) ?? null] as const)
       return {

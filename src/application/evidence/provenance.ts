@@ -1,4 +1,4 @@
-import { AdmissionStatus, beliefKey, type BeliefRef, type Id, ReadStatus, resolutionSignal, type SourceRef, type TicketRecord } from "../../../contracts"
+import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type TicketRecord } from "../../../contracts"
 import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { humanTaskIdOf, operationNamedBy, sourceIdOf } from "../../modules/ingestion"
@@ -17,7 +17,7 @@ export type ProvenancePorts = {
   interaction: Pick<Interaction, "inspect" | "findByOperations" | "citing">
   captures: Pick<Sources, "recordOf" | "repository" | "pullRequests" | "documents">
   findings: Pick<FindingViews, "named">
-  views: Pick<BeliefViews, "cited" | "sources">
+  views: Pick<BeliefViews, "summaries" | "sources">
   impactOf: ImpactReader
 }
 
@@ -112,17 +112,13 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
   async function citing(sourceId: Id | null, operationId: Id | null) {
     if (sourceId === null) return { beliefs: [], roots: [] }
     const [citations, entries] = await Promise.all([catalog.citationsOf(sourceId), catalog.commitsOf(operationId ? [operationId] : [])])
-    const created = new Set(entries.flatMap(({ commit }) => commit.changes.map(({ after }) => after.belief_id)))
-    const cited = [...Map.groupBy(citations, ({ belief }) => belief.id)].map(([belief_id, own]) => ({
-      belief_id,
-      revisions: [...new Set(own.flatMap(({ revisions }) => revisions))].sort((a, b) => a - b),
-      citations: own.map(({ ref }): SourceRef => ref),
-    }))
-    const shown = await views.cited(cited.map(({ belief_id, revisions }) => ({ belief_id, revision: revisions[0]! })))
+    const created = new Set(entries.flatMap(({ commit }) => commit.changes.map(({ belief }) => belief.belief_id)))
+    const cited = [...Map.groupBy(citations, ({ belief }) => belief.id)].map(([, own]) => ({ belief: own[0]!.belief, citations: own.map(({ ref }): SourceRef => ref) }))
+    const shown = await views.summaries(cited.map(({ belief }) => belief))
     return {
-      beliefs: cited.map(({ belief_id, citations }, index) => ({ ref: shown[index]!.ref, belief: shown[index]!.belief!, citations, isAdmitted: created.has(belief_id) })),
-      // A later record can rest on any revision, also on one that was retired since.
-      roots: cited.flatMap(({ belief_id, revisions }) => revisions.map((revision): BeliefRef => ({ belief_id, revision }))),
+      beliefs: cited.map(({ belief, citations }, index) => ({ ref: refOf(belief), belief: shown[index]!, citations, isAdmitted: created.has(belief.id) })),
+      // A record can rest on any of them, also on one that was retired since.
+      roots: cited.map(({ belief }) => refOf(belief)),
     }
   }
 

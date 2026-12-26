@@ -1,4 +1,4 @@
-import { ActorKind, type JsonValue, type Ticket } from "../../../contracts"
+import { ActorKind, type Classification, type JsonValue, type Ticket } from "../../../contracts"
 import type { Evidence, Key } from "./evidence"
 import type { Retrieval } from "./retrieval"
 import type { TopicShelf } from "./topics"
@@ -27,7 +27,7 @@ const EVIDENCE = `- A scope is a limit. A rule, decision or exception for one be
 - Similarity is not evidence. A search that finds nothing, or that you had to stop, supports only "I did not find X in this investigation". It never shows that X does not exist, is not recorded or was not done, or that two things agree. To say that something is absent, cite evidence that establishes it, and name the scope in which it does, such as one source that you read completely.
 - A comment, such as one in code, in a review or in a discussion, shows only what somebody said. It is context: do not state what it says as a fact, in a claim, a scope or a reason, and base no certainty on it, unless a confirmed conclusion or an independent record says the same. If it matters, say who said it and that it is unconfirmed.
 - Read the original source when the decision depends on its exact words or context.
-- Tools: name in "seeds" only the Seeds a call is really for. A record can be used as evidence only for the Seeds it was opened for. Where an input wants an exact Belief reference (belief_id and revision), give the key instead. Make independent calls together in one turn.`
+- Tools: name in "seeds" only the Seeds a call is really for. A record can be used as evidence only for the Seeds it was opened for. Where an input wants an exact Belief reference (belief_id), give the key instead. Make independent calls together in one turn.`
 const STOP = `- Stop as soon as every Seed is grounded. If two differently worded searches did not find a rule, an approval or an explanation, do not search for it again. It is then not found, not proven absent. No tool has to be used. When you are done, answer with JSON only.`
 const COMPARE = `- comparison: "consistent" when evidence for the same behavior and scope agrees and no difference that matters is left; "explained" when it differs but a record that covers this very case, not a general permission, accounts for it; "different" when a difference, also one between variants of the same operation, or a consequence matters and nothing you read explains it; "nothing_comparable" when searches worked and no record you read applies to this case; "insufficient" when a record applies, such as a rule, a condition or a statement about the same thing, and whether the Seed agrees with it depends on a fact that you could not get.
 - Such a fact is a measurement, a result, the value that is really in use, what a file holds, the other side of a comparison, or a source that could not be read. The record that applies can be another Seed or stand in the same source. That two records do not contradict each other is no agreement if this fact would decide it. Name the fact first in "unknown", do not ask a person to look it up, and leave inferences and questions empty unless the records show something else as well.
@@ -206,14 +206,14 @@ export const repairRequest = (rejected: { seed: Key; problems: string[]; entry: 
     ...rejected.map(({ seed, problems, entry }) => `${seed}:\n${problems.map(problem => `- ${problem}`).join("\n")}\nEarlier result: ${JSON.stringify(entry)}`),
   ].join("\n\n")
 
-export type ComparedQuestion = { question: string; reason: string; classification: string | null; argument: string }
+export type ComparedQuestion = { question: string; reason: string; classification: Classification; argument: string }
 export const comparePrompt = (question: ComparedQuestion, open: Map<Key, Ticket>) => {
   const shown = [...open].map(([key, { question, reason, classification, basis }]) => ({ key, question, reason, classification, argument: basis.reason }))
   return `Open questions:\n${lines(shown)}\n\nNew question:\n${json(question)}`
 }
 
 // The question under review, with keys for the exact records behind it.
-export type ReviewedQuestion = { question: string; reason: string; classification: string | null; about: Key; rests_on: Key[]; argument: string }
+export type ReviewedQuestion = { question: string; reason: string; classification: Classification; about: Key; rests_on: Key[]; argument: string }
 export const reviewTopic = (question: ReviewedQuestion) => `Question to check:\n${json(question)}`
 
 export const reviewRepairRequest = (problems: string[], entry: unknown) =>

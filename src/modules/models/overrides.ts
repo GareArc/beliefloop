@@ -25,7 +25,7 @@ export const ModelOverrides = z.strictObject({
   providers: z.record(Text, z.strictObject({ baseUrl: EndpointUrl })),
   concurrentCalls: z.int().positive().nullable(),
   // models.yaml has no price, so none is known until somebody enters it.
-  prices: ModelPrices.default({}),
+  prices: ModelPrices,
 })
 export type ModelOverrides = z.infer<typeof ModelOverrides>
 export const NO_OVERRIDES: ModelOverrides = { generation: null, roles: {}, profiles: {}, providers: {}, concurrentCalls: null, prices: {} }

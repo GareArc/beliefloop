@@ -1,4 +1,4 @@
-import { type Belief, type BeliefRef, beliefKey, type VectorSpace } from "../../../contracts"
+import { type Belief, type BeliefRef, beliefKey, refOf, type VectorSpace } from "../../../contracts"
 import type { IndexedBelief } from "./ports"
 
 // The text that lexical and semantic search compare. The four dimensions, nothing else: neither kind, state nor
@@ -12,12 +12,10 @@ export function toIndexed(belief: Belief): IndexedBelief {
     ref: refOf(belief),
     state: belief.state,
     text: indexedText(belief),
-    premises: belief.basis.premise_refs.map(({ belief_id, revision }) => ({ belief_id, revision })),
+    premises: belief.basis.premise_refs,
     sources: [...new Set(belief.basis.source_refs.map(ref => ref.source_id))],
   }
 }
-
-export const refOf = ({ id, revision }: Pick<Belief, "id" | "revision">): BeliefRef => ({ belief_id: id, revision })
 
 // Vectors are comparable only if every field matches.
 const fieldsOf = (space: VectorSpace) =>

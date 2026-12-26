@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
-import { AdmissionStatus, BeliefState, type Id, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
+import { AdmissionStatus, type Id, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
 import type { InvestigationOrigin, InvestigationTask, TaskRuns } from "../../application/runtime"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
 import { ASSISTANT_TASK_PREFIX } from "../../modules/assistant"
@@ -12,7 +12,7 @@ import type { Database } from "./database"
 import { startedIn } from "./dispatch-store"
 import { translated } from "./errors"
 import { isModelEnd } from "./model-call-records"
-import { beliefHeads, beliefRevisions, beliefSpace } from "./schema/cognition"
+import { beliefs, beliefSpace } from "./schema/cognition"
 import { dispatchCursor, dispatches } from "./schema/dispatch"
 import { intakeDeliveries as deliveries, intakeDocuments, intakeDocumentVersions as versions, intakePullRequests as pullRequests, intakeRepositories as repositories } from "./schema/intake"
 import { ticketResolutions, tickets } from "./schema/interaction"
@@ -131,14 +131,8 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
     },
 
     async beliefs() {
-      // The last commit wrote the last revision. A row from before version 0.6 that is not retired is Active.
-      const last = sql<Instant>`(select max(${beliefRevisions.recordedAt}) from ${beliefRevisions} where ${beliefRevisions.watermark} = (select max(${beliefRevisions.watermark}) from ${beliefRevisions}))`
-      const [row] = await translated(() =>
-        db
-          .select({ all: count(), retired: tally(eq(beliefRevisions.state, BeliefState.Retired)), last })
-          .from(beliefHeads)
-          .innerJoin(beliefRevisions, and(eq(beliefRevisions.beliefId, beliefHeads.beliefId), eq(beliefRevisions.revision, beliefHeads.revision))),
-      )
+      const last = sql<Instant>`greatest(max(${beliefs.createdAt}), max(${beliefs.retiredAt}))`
+      const [row] = await translated(() => db.select({ all: count(), retired: tally(isNotNull(beliefs.retiredWatermark)), last }).from(beliefs))
       const { all, retired } = row!
       return { active: all - retired, retired, lastActivityAt: toTimestamp(row!.last) }
     },
@@ -152,7 +146,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
       const [[waiting], started, [tasks], [failed], [news], [finished]] = await translated(() =>
         Promise.all([
           db
-            .select({ beliefs: sql<number>`count(distinct (${seeds.beliefId}, ${seeds.revision}))`.mapWith(Number), evidence: tally(isEvidence), internal: tally(sql`not ${isEvidence}`) })
+            .select({ beliefs: sql<number>`count(distinct ${seeds.beliefId})`.mapWith(Number), evidence: tally(isEvidence), internal: tally(sql`not ${isEvidence}`) })
             .from(seeds)
             .where(isWaitingSeed),
           startedIn(db, now, allowance),

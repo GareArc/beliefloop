@@ -25,14 +25,14 @@ const ClusterInput = z.strictObject({
 export const CLUSTER_CAPABILITY: CapabilityDescriptor = {
   name: CLUSTER,
   description:
-    "Other active Belief heads in the same reference cluster as the given exact revision, as of the cluster checkpoint. " +
+    "Other active Beliefs in the same reference cluster as the given Belief, as of the cluster checkpoint. " +
     "A cluster joins Beliefs whose bases are linked through premises or shared captures. Grouping, not evidence.",
   input_schema: z.toJSONSchema(ClusterInput, { io: "input" }) as CapabilityDescriptor["input_schema"],
 }
 
 type Published = { checkpoint: number; index: Id; clusterOf: Map<string, number>; members: Map<number, BeliefRef[]> }
 
-// Optional cluster membership: connected components of the reference graph of active heads, computed on one captured
+// Optional cluster membership: connected components of the reference graph of active Beliefs, computed on one captured
 // snapshot at W and published together with W. Its progress is its own and is never the core cursor. Kept in memory,
 // so after a restart it is not ready until the first refresh.
 export function createClusters(store: Pick<ProjectionStore, "graph">) {
@@ -62,8 +62,8 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
       })
       return {
         ...progress(),
-        coverage: `Cluster labels of the hits, computed on the active heads as of commit ${checkpoint}`,
-        limitations: ["Labels only. Only exact revisions active at the cluster checkpoint have labels."],
+        coverage: `Cluster labels of the hits, computed on the active Beliefs as of commit ${checkpoint}`,
+        limitations: ["Labels only. Only Beliefs active at the cluster checkpoint have labels."],
         hits: [],
         native_context: { index: published.index, labels },
       }
@@ -89,11 +89,11 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
       const others = members.filter(member => member.belief_id !== ref.belief_id)
       return {
         ...progress(),
-        coverage: `Active heads as of commit ${published.checkpoint}`,
+        coverage: `Active Beliefs as of commit ${published.checkpoint}`,
         limitations:
           cluster === undefined
-            ? [`${beliefKey(ref)} was not an active head in the graph at commit ${published.checkpoint}.`]
-            : ["Grouping only, not evidence. Members are heads as of the cluster checkpoint."],
+            ? [`${beliefKey(ref)} was not an active Belief in the graph at commit ${published.checkpoint}.`]
+            : ["Grouping only, not evidence. Members are the active Beliefs as of the cluster checkpoint."],
         hits: others.slice(0, limit),
         native_context: { index: published.index, cluster: cluster ?? null, size: members.length },
       }
@@ -103,9 +103,9 @@ export function createClusters(store: Pick<ProjectionStore, "graph">) {
 
 export type Clusters = ReturnType<typeof createClusters>
 
-// Union-find over premise links and shared captures. Retired heads take no part.
+// Union-find over premise links and shared captures. Retired Beliefs take no part.
 export function components(beliefs: IndexedBelief[]) {
-  const active = beliefs.filter(belief => belief.state !== BeliefState.Retired)
+  const active = beliefs.filter(belief => belief.state === BeliefState.Active)
   const parent = new Map<string, string>()
   const find = (node: string): string => {
     const up = parent.get(node) ?? node
