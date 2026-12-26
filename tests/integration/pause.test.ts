@@ -257,11 +257,15 @@ describe("a wrong configuration", () => {
     expect(await investigations.maintenance.pass()).toEqual([])
     expect(await investigations.maintenance.pass()).toEqual([])
     expect(asked).toHaveLength(afterHalt + 1)
+    expect([await investigations.runtime.isHalted(), await investigations.maintenance.isHalted()]).toEqual([true, true])
     status = 200
     await changeModels(app)
+    // Without waiting for the next poll, so that a person can start it at once.
+    expect([await investigations.runtime.isHalted(), await investigations.maintenance.isHalted()]).toEqual([false, false])
     expect(await investigations.runtime.drain()).toMatchObject({ failed: 0, pending: 0, halted: false })
     expect((await investigations.maintenance.pass()).length).toBeGreaterThan(0)
-    expect(events.filter(event => event.endsWith("_halted"))).toEqual(["deliveries_halted", "deliveries_halted", "dispatch_halted", "maintenance_halted"])
+    // Investigator and Skeptic both investigate, and each has a model of its own.
+    expect(events.filter(event => event.endsWith("_halted"))).toEqual(["deliveries_halted", "deliveries_halted", "dispatch_halted", "dispatch_halted", "maintenance_halted"])
   })
 
   test("that is corrected never ends a pause", async () => {
@@ -296,10 +300,10 @@ describe("a wrong configuration", () => {
 
     refusedKey = "sk-simulated"
     expect(await work()).toMatchObject({ documents: { halted: true }, investigation: { halted: true } })
-    expect([sources.isHalted(), interaction.isHalted(), investigations.runtime.isHalted()]).toEqual([true, true, true])
+    expect([sources.isHalted(), interaction.isHalted(), await investigations.runtime.isHalted()]).toEqual([true, true, true])
     const refused = asked.length
-    // One refusal for each kind, and then none asks again.
-    expect(refused).toBe(3)
+    // One refusal for the document, the conclusion and each of the two roles that investigate, and then none asks again.
+    expect(asked.toSorted()).toEqual(["extraction", "extraction", "plan", "plan"])
     await work()
     expect([asked.length, await settled()]).toEqual([refused, nothing])
 
@@ -314,7 +318,7 @@ describe("a wrong configuration", () => {
     }
     expect(await work()).toMatchObject({ documents: { admitted: 1, pending: 0, halted: false }, investigation: { failed: 0, pending: 0, halted: false } })
     expect(await settled()).toEqual({ documents: 1, conclusions: 1, isInvestigated: true })
-    expect([sources.isHalted(), interaction.isHalted(), investigations.runtime.isHalted()]).toEqual([false, false, false])
+    expect([sources.isHalted(), interaction.isHalted(), await investigations.runtime.isHalted()]).toEqual([false, false, false])
     expect(await rows(app, "select operation_id from commits group by operation_id having count(*) > 1")).toEqual([])
   })
 })

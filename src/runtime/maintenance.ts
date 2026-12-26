@@ -74,7 +74,7 @@ export type MaintenanceRuntime = {
   // Lets one such pass follow, and waits for nothing. While one waits already, this adds no other.
   trigger(): void
   // Whether a wrong model configuration holds up the checks in this process, until it changes.
-  isHalted(): boolean
+  isHalted(): Promise<boolean>
 }
 
 type Task = MaintenanceTarget & { taskId: Id; causes: Id[] }
@@ -269,7 +269,11 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
       isRequested = true
       void alone(passNow).catch(interrupted)
     },
-    isHalted: guard.isHalted,
+    // A pass is rare, so what the last one found may be over.
+    async isHalted() {
+      await guard.admit()
+      return guard.isHalted()
+    },
   }
 }
 

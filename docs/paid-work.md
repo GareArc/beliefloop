@@ -38,7 +38,7 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 - **Topics** cost no call of their own. A role suggests them in the answer that asks the question.
 - **Retries.** An investigation, a review and a check of Dream share their calls between all attempts. A failed extraction starts again with its 4 calls, also when somebody presses "Try again".
 - **Tokens** are a soft limit: 500,000 for an extraction, 60,000 for a unit, 40,000 for a review and for a check of Dream. The last call can pass it.
-- A refused key or an unknown model stops the work, and the tasks wait. It goes on when an Admin changes the model settings, and never against a pause.
+- A refused key or an unknown model stops the work, and the tasks wait. It goes on when an Admin changes the model settings, and never against a pause. The same holds for an account without credit: once it has some, store the key again, or restart.
 - **Another model** for a role costs what that provider asks. The limits count calls and tokens and know no prices.
 - A test of a provider asks for its list of models only and costs nothing.
 

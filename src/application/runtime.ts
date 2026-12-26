@@ -39,8 +39,8 @@ export type RuntimePorts = {
     release(change: { by: Id; at: Timestamp }): Promise<PaidCalls>
   }
   // What this process runs. `isHalted` says that a wrong model configuration holds it up.
-  investigations: { trigger(): Promise<number>; isHalted(): boolean }
-  maintenance: { trigger(): void; isHalted(): boolean }
+  investigations: { trigger(): Promise<number>; isHalted(): Promise<boolean> }
+  maintenance: { trigger(): void; isHalted(): Promise<boolean> }
   projection(): Health
   models(): Promise<ModelReadiness>
   policies(): Promise<Pick<RuntimePolicies, "checksGuidance" | "maintenance">>
@@ -95,7 +95,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
     const base = { now: at, isModelReady, limit: Number.MAX_SAFE_INTEGER }
     const checks = await readers.maintenance({ ...base, block: null })
     const checked: Counts = { pending: countIn(checks, Pending), running: countIn(checks, Running), succeeded: countIn(checks, Succeeded), failed: countIn(checks, Failed) }
-    const checking = maintenanceState(checks, checked, models, paid.isPaused, policies)
+    const checking = await maintenanceState(checks, checked, models, paid.isPaused, policies)
 
     const blockOf = (reason: StatusReason) => (paid.isPaused && mode !== null && mode !== "off" ? "paused" : BLOCKS.has(reason) ? (reason as WaitingReason) : null)
     // Documents, pull requests and conclusions are read whatever BACKGROUND_WORK says.
@@ -123,13 +123,13 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
   }
   type Look = Awaited<ReturnType<typeof look>>
 
-  function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Part {
+  async function maintenanceState(checks: RuntimeTask[], counts: Counts, models: ModelReadiness, isPaused: boolean, { checksGuidance, maintenance: { sample } }: Look["policies"]): Promise<Part> {
     if (counts.running > 0) return part("working")
     if (mode === "off") return part("background_off")
     if (mode === null) return part("not_run_here")
     if (!checksGuidance && sample === 0) return part("switched_off", null)
     if (isPaused) return part("paused")
-    const problem = missing(models, CHECKING) ?? (maintenance.isHalted() ? partFor("model_rejected", models) : null)
+    const problem = missing(models, CHECKING) ?? ((await maintenance.isHalted()) ? partFor("model_rejected", models) : null)
     if (problem) return problem
     if (counts.pending > 0) return part(checks.some(({ state, nextAttemptAt }) => state === Pending && nextAttemptAt === null) ? "queued" : "retry_scheduled")
     const ended = checks.filter(({ finishedAt }) => finishedAt !== null).toSorted((a, b) => (a.finishedAt! < b.finishedAt! ? 1 : -1))
@@ -213,7 +213,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
     if (mode === "off") return "BACKGROUND_WORK is off in this deployment. Whoever runs the server has to change it"
     if (isPaused) return "Paid model calls are paused. Resume them first"
     if (problem?.reason === "model_key_missing") return "The key of the model is missing. Set it first"
-    if (isHalted || problem) return "The provider refuses the model configuration. Correct it first"
+    if (isHalted || problem) return "The provider refuses the model configuration. Correct it first. If the account was out of credit, store the key again once it has some"
     return null
   }
 
@@ -239,7 +239,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
     if (mode === null) throw conflict("This server does no work on its own")
     if (kind === WorkKind.Collection) return syncAll()
     const service = kind === WorkKind.Investigation ? investigations : maintenance
-    const refusal = await obstacle(service.isHalted(), kind === WorkKind.Investigation ? INVESTIGATING : CHECKING)
+    const refusal = await obstacle(await service.isHalted(), kind === WorkKind.Investigation ? INVESTIGATING : CHECKING)
     if (refusal) throw conflict(refusal)
     return (await service.trigger()) ?? null
   }

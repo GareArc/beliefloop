@@ -58,11 +58,12 @@ export interface DispatchStore {
   startReviews(now: Date): Promise<number>
   // What still waits for its allowance or for the end of its quiet window.
   countWaiting(): Promise<{ seeds: number; candidates: number }>
-  // Claims one pending task until `leaseEnd`, also one whose earlier claim ran out. Null if none can be claimed.
-  claim(times: { now: Date; leaseEnd: Date }): Promise<ClaimedTask | null>
+  // Claims one pending task until `leaseEnd`, also one whose earlier claim ran out, and none of the roles `except`. Null if
+  // none can be claimed.
+  claim(options: { now: Date; leaseEnd: Date; except?: InvestigatingRole[] }): Promise<ClaimedTask | null>
   // False, with nothing changed, if `claim` no longer owns the task. A review that failed ends its candidate too.
   settle(owner: Pick<ClaimedTask, "taskId" | "claim">, settlement: Settlement): Promise<boolean>
-  countPending(): Promise<number>
+  countPending(except?: InvestigatingRole[]): Promise<number>
   // Claims the task `taskId` for a person until `leaseEnd`, in any state. Busy while the lease of another claim runs.
   take(taskId: Id, times: { now: Date; leaseEnd: Date }): Promise<Taken>
   // Ends a claim of `take`, and completes the task if `completed`. Otherwise the task is as it was before, and a retry

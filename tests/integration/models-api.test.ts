@@ -209,6 +209,17 @@ describe("a change of the models", () => {
     expect(deepseek.calls).toMatchObject([{ key: ENV_KEY, model: "deepseek-flash" }])
   })
 
+  test("a change that names a version which nobody has read is a conflict, also if that version comes meanwhile", async () => {
+    const process = await start()
+    const { modelSettings } = process.app
+    const request = { actor: { kind: "member", memberId: "alex" }, validateOnly: false } as const
+    // It is checked against the settings that it follows on, or it would send a key of the later ones to another address.
+    const early = modelSettings.update({ ...request, expectedVersion: 2 }, { providers: { acme: { baseUrl: "https://models.example.com/v1" } } })
+    const other = modelSettings.update({ ...request, expectedVersion: 1 }, { concurrentCalls: 3, credentials: { acme: { action: "replace", value: ACME_KEY } } })
+    expect(await early).toBeNull()
+    expect((await other)?.current).toMatchObject({ version: 2, values: { concurrentCalls: 3 } })
+  })
+
   test("a check stores nothing and shows what would apply", async () => {
     const process = await start()
     const checked = await process.update({ expectedVersion: 1, validateOnly: true, roles: { skeptic: "expert" } })

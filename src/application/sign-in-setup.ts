@@ -9,9 +9,6 @@ import type { IdentityService } from "./identity"
 import { KEY_REQUIRED } from "./sign-in-start"
 
 export const SETUP_PATH = "/api/auth/setup"
-// Wrong codes that one server takes per minute. Nobody guesses a code in any case, so this only keeps the load small.
-const WRONG_CODES = 20
-const WINDOW_MS = 60_000
 
 export const keyRequired = () => new OperationError(OperationErrorCode.Misconfigured, KEY_REQUIRED)
 
@@ -60,13 +57,6 @@ export function createSetup({ provider, settings, changes, clock, log, state, st
     return { purpose: purpose as SetupPurpose, expiresAt, signIn }
   }
 
-  let wrong = { since: 0, count: 0 }
-  function countWrong(): void {
-    const now = clock.now().getTime()
-    wrong = now - wrong.since < WINDOW_MS ? { ...wrong, count: wrong.count + 1 } : { since: now, count: 1 }
-  }
-  const isExhausted = () => wrong.count >= WRONG_CODES && clock.now().getTime() - wrong.since < WINDOW_MS
-
   return {
     async issueCode({ isRecovery }) {
       if (!changes) throw keyRequired()
@@ -86,10 +76,9 @@ export function createSetup({ provider, settings, changes, clock, log, state, st
 
       async redeemSetupCode({ body: { code } }) {
         if (!changes) throw keyRequired()
-        if (isExhausted()) throw new ApiError(ApiErrorCode.Unavailable, "Too many wrong codes. Wait a minute")
+        // Wrong codes have no limit. Nobody guesses a code, and a limit would let a stranger hold up the right one.
         const redeemed = await changes.redeem(code)
         if (!redeemed || (await isOver(redeemed.change))) {
-          countWrong()
           log("setup_code_refused")
           throw new ApiError(ApiErrorCode.Forbidden, "This code is wrong, was used before, is too old, or a later one replaced it. An operator creates another one at the command line of the server")
         }

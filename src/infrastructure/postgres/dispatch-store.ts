@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, notInArray, ne, sql } from "drizzle-orm"
 import { type BeliefRef, OperationError, OperationErrorCode, TraceEventName, type Watermark } from "../../../contracts"
 import type { TraceStore } from "../../modules/trace"
 import { explorationTasks, partition, periodOf, SeedOrigin, seedsLeft, selectBatch, type SeedAllowance, type WaitingSeed } from "../../runtime/batches"
@@ -232,12 +232,12 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
       return { seeds: seed!.waiting, candidates: candidate!.waiting }
     },
 
-    claim: ({ now, leaseEnd }) =>
+    claim: ({ now, leaseEnd, except = [] }) =>
       transaction(async queries => {
         const [next] = await queries
           .select({ taskId: dispatches.taskId })
           .from(dispatches)
-          .where(and(isPending, lte(dispatches.claimableAt, now.toISOString())))
+          .where(and(isPending, notInArray(dispatches.role, except), lte(dispatches.claimableAt, now.toISOString())))
           .orderBy(asc(dispatches.claimableAt), asc(dispatches.taskId))
           .limit(1)
           .for("update", { skipLocked: true })
@@ -277,8 +277,8 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
       })
     },
 
-    async countPending() {
-      const [row] = await translated(() => db.select({ pending: count() }).from(dispatches).where(isPending))
+    async countPending(except = []) {
+      const [row] = await translated(() => db.select({ pending: count() }).from(dispatches).where(and(isPending, notInArray(dispatches.role, except))))
       return row!.pending
     },
 

@@ -113,16 +113,13 @@ describe("the first setup", () => {
     expect([await app.database.db.select().from(memberRows), await signInRows(app.database.db)]).toEqual([[], []])
   })
 
-  test("many wrong codes are slowed down, and a right one works a minute later", async () => {
-    const clock = new ControlledClock(Date.now())
-    const app = await installation.start({ clock })
+  test("a stranger with many wrong codes holds up nobody", async () => {
+    const app = await installation.start()
     const { code } = await app.identity.issueSetupCode({ isRecovery: false })
     const visitor = new Visitor(app)
     const statuses = []
-    for (let guess = 0; guess < 22; guess++) statuses.push((await visitor.call("POST", "/api/auth/setup/code", { code: `guess-${guess}` })).status)
-    expect(statuses).toEqual([...Array.from({ length: 20 }, () => 403), 503, 503])
-    expect(errorOf(await visitor.call("POST", "/api/auth/setup/code", { code }))).toEqual([503, "unavailable"])
-    clock.advance(60_000)
+    for (let guess = 0; guess < 30; guess++) statuses.push((await visitor.call("POST", "/api/auth/setup/code", { code: `guess-${guess}` })).status)
+    expect(new Set(statuses)).toEqual(new Set([403]))
     expect(await visitor.redeem(code)).toMatchObject({ purpose: "bootstrap" })
   })
 
