@@ -37,7 +37,7 @@ export type Health = { lastSuccessAt: Timestamp | null; lastFailure: { at: Times
 
 export type RuntimePorts = {
   status(): Promise<SystemStatus>
-  records: Pick<OperationalRecords, "intake" | "investigation">
+  records: Pick<OperationalRecords, "intake" | "conclusions" | "investigation">
   tasks: Record<RuntimeTaskKind, TaskReader>
   findTask: TaskFinder
   details: TaskDetailPorts
@@ -162,7 +162,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
 
   async function components(seen: Look): Promise<RuntimeComponent[]> {
     const { at, status, intake, policies, checks, checking, counts, query } = seen
-    const [repositories, investigated] = await Promise.all([sources.repositories(), records.investigation(at)])
+    const [repositories, concluded, investigated] = await Promise.all([sources.repositories(), records.conclusions(at), records.investigation(at)])
     const enabled = repositories.filter(({ archivedAt, enabled }) => archivedAt === null && enabled)
     const isServing = mode !== null
     const unfinished = async (kind: RuntimeTaskKind) => {
@@ -204,8 +204,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
       },
       working(RuntimeComponentKind.Documents, RuntimeTaskKind.Document, status.documents, intake.documents.lastSucceededAt, documents),
       working(RuntimeComponentKind.PullRequests, RuntimeTaskKind.PullRequest, status.pullRequests, intake.pullRequests.lastSucceededAt, pullRequests),
-      // When a conclusion was read is not recorded.
-      working(RuntimeComponentKind.Conclusions, RuntimeTaskKind.Conclusion, status.conclusions, null, conclusions),
+      working(RuntimeComponentKind.Conclusions, RuntimeTaskKind.Conclusion, status.conclusions, concluded.lastSucceededAt, conclusions),
       working(RuntimeComponentKind.Investigation, RuntimeTaskKind.Investigation, status.investigation, investigated.lastFinishedAt, investigation),
       // Only what the settings say. Whether there is a candidate shows nowhere.
       { kind: RuntimeComponentKind.Review, ...partOf(status.review), ...NOTHING },

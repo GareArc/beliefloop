@@ -126,7 +126,12 @@ test("a Belief is admitted, investigated, asked about, answered and retired, and
     await expect(api("addComment", params, { text: "One more thing" })).rejects.toThrow("409")
 
     // 8 and 9: the frozen discussion is admitted once and gives new Beliefs.
+    const lastConclusion = async () => (await api("getRuntime")).components.find(({ kind }) => kind === "conclusions")!.lastSuccessAt
+    expect(await lastConclusion()).toBeNull()
     expect(await app.interaction.processResolutions()).toMatchObject([{ ticketId: params.ticketId, admission: { status: "admitted" } }])
+    const read = (await api("listTasks")).items.filter(({ kind }) => kind === "conclusion")
+    expect(read).toMatchObject([{ state: "succeeded", finishedAt: expect.any(String) }])
+    expect(await lastConclusion()).toBe(read[0]!.finishedAt)
     expect(await app.interaction.processResolutions()).toEqual([])
     const answer = await named(ANSWER)
     expect(answer).toMatchObject({ kind: "asserted", state: "active" })

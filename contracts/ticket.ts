@@ -37,8 +37,7 @@ export type Decision = ValueOf<typeof Decision>
 // output, so a review can never propose something to review. `recheck` means that the check was incomplete, for example
 // because no search answered. It publishes nothing.
 // An approval holds for the time of its reads. A premise can be retired, during the review or after it, and nothing here
-// notices. Publication (#33, #59) has to check, in one step with storing the Ticket, that the adopted premises are still
-// current, and has to ask for a recheck if one is not.
+// notices. Publication checks, in one step with storing the Ticket, that every adopted premise is still Active.
 // `repeats` is the open Ticket that already asks what a suppressed candidate asks. Only a suppression has it.
 export const Disposition = z.discriminatedUnion("decision", [
   z.strictObject({

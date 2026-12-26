@@ -113,7 +113,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
 
     async conclusions(now) {
       const status = sql`${ticketResolutions.admission} ->> 'status'`
-      const { admission, claim, claimableAt, lastFailure: failure, snapshot } = ticketResolutions
+      const { admission, claim, claimableAt, lastFailure: failure, settledAt, snapshot } = ticketResolutions
       const failed = tally(sql`${status} in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`)
       const [row] = await translated(() =>
         db
@@ -124,10 +124,11 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
             failed,
             retryable: failed,
             lastActivityAt: sql<string | null>`max(${snapshot} ->> 'resolvedAt')`,
+            lastSucceededAt: sql<Instant>`max(${settledAt}) filter (where ${status} in (${AdmissionStatus.Admitted}, ${AdmissionStatus.Empty}))`,
           })
           .from(ticketResolutions),
       )
-      return { ...NOTHING, ...row!, nextAttemptAt: toTimestamp(row!.nextAttemptAt) }
+      return { ...NOTHING, ...row!, nextAttemptAt: toTimestamp(row!.nextAttemptAt), lastSucceededAt: toTimestamp(row!.lastSucceededAt) }
     },
 
     async beliefs() {

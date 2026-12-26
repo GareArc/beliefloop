@@ -5,7 +5,7 @@ import type { MemberRole } from "../../../modules/members"
 import { exactText, instant } from "../columns"
 
 // One account per Google identity. `issuer` and `subject` never change. No row is ever deleted, because records name
-// members. The preset members from before the sign-in existed have no row.
+// members. Preset members, whom a fixture, a replay or a demonstration uses without a sign-in, have no row.
 export const members = pgTable(
   "members",
   {

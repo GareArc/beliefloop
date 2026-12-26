@@ -342,9 +342,3 @@ export function findSkepticProblem(judgment: Judgment, read: ReadonlyMap<string,
 export interface Investigator {
   investigate(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<JudgmentRecord>
 }
-
-// One Dream strategy: Deduplicator, Curator or Synthesizer. Null means that it changed nothing. A target that
-// somebody else retired meanwhile is skipped.
-export interface MaintenanceStrategy {
-  maintain(unit: CognitiveWorkUnit, context: ExecutionContext): Promise<Commit | null>
-}
