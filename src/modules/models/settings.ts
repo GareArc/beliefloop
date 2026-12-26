@@ -169,8 +169,12 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     check: (after: ModelState) => void,
   ): Promise<ModelState | null> {
     // The rules were checked against `before`, so the change has to follow on it.
-    if (before.current.version !== expectedVersion) return null
     const input = { actor, expectedVersion, ...next }
+    if (before.current.version !== expectedVersion) {
+      // The settings record that it came too late, and store nothing of it.
+      if (!validateOnly && expectedVersion < before.current.version) await store.change(input)
+      return null
+    }
     if (!validateOnly) {
       const stored = await store.change(input, after => check(stateOf(after)))
       return stored && stateOf(stored)
