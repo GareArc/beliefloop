@@ -1,6 +1,6 @@
 # Joint evaluation of Ingestion, the cognitive core and Memory
 
-Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log → Memory database → search and optional capabilities → exact revision → source bytes. It measures retrieval before any Investigator exists. **It is a baseline, not a T10 result.**
+Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log → Memory database → search and optional capabilities → exact Belief → source bytes. It measures retrieval before any Investigator exists. **It is a baseline, not a T10 result.**
 
 `bun run eval:joint <step> --out <dir>` records what happened and judges nothing. `bun run score:joint` compares the records with labels that were written by hand before any query ran. An agent wrote the S-05 labels, and no reviewer has confirmed them. Only the scorer reads labels. They never reach a prompt, a Belief or a query.
 
@@ -9,10 +9,10 @@ Runs the real path on one frozen corpus: Provider → Lifecycle → Commit Log �
 | `freeze` | 7 or more, paid | Admits the [publishing-defaults](../publishing-defaults/README.md) inputs in a fixed order, syncs Memory, and writes `corpus.json` |
 | `replay --corpus <corpus.json>` | none | Commits a preserved corpus through Lifecycle again. Use it to compare retrieval code on the same Beliefs. It is not evidence of live extraction. `--without <fixture,...>` leaves further captures and their Beliefs out, and `--seed <fixture>` seeds from another capture than S-05 |
 | `query` | none | Queries A, B and C for every Belief of the seed capture through search, semantic search and lexical search, each limit as a call of its own. Reads every distinct hit back to its bytes |
-| `clusters` | none | Expands every seed with clusters and neighbors, and one revision that the index does not hold |
+| `clusters` | none | Expands every seed with clusters and neighbors, and one Belief that the index does not hold |
 | `combinations` | none | One caller that knows no capability by name, against six sets of capabilities and a test double |
-| `rebuild` | none | Drops only the Memory database, rebuilds it from Core and compares Core, the indexed revisions and the results |
-| `feedback` | 6 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply and a bare "Yes". The replies and Review IDs are the transitional Answer form of the present contract, before Tickets. M6 does not exist, so the IDs are fixtures |
+| `rebuild` | none | Drops only the Memory database, rebuilds it from Core and compares Core, the indexed Beliefs and the results |
+| `feedback` | 6 or fewer, paid | A confirmed answer after a disagreement, a retry, a changed replay, an uncertain reply and a bare "Yes". No Ticket is published here, so the Ticket IDs are fixtures |
 | `drop` | none | Drops the databases of `<dir>` |
 
 Every step leaves out what [Gate 3 reserves](#reserved-for-gate-3).

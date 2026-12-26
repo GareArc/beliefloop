@@ -49,4 +49,4 @@ The hourly allowance bounds the investigations and not the whole bill: at 10 See
 
 `GET /api/analytics/usage` splits the same calls by time, role, model, profile, task and source. Work that several sources caused is told as shared and never divided. A cost is an estimate and no bill. It exists only for a model whose price an Admin entered with `PATCH /api/settings/models/prices`, and it is computed once, when the call is made. A later price changes no earlier estimate. Without a price or without reported tokens the cost is unknown, and a model that runs on the server costs 0. No limit depends on a price.
 
-Paid commands that a person starts, such as the evaluations, `demo:walk` and `smoke:generation`, are marked in [AGENTS.md](../AGENTS.md#build-test-verify).
+Paid commands that a person starts, such as the evaluations, `demo:walk` and `smoke:generation`, are marked in [AGENTS.md](../AGENTS.md#build-and-verify).

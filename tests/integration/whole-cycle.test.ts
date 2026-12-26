@@ -23,6 +23,8 @@ process.env[SIMULATED_KEY] = "sk-simulated"
 const ANSWER = TWO_DEFAULTS[0]!.claim
 const LOST_PREMISE = "The rule that it rests on was withdrawn"
 const REPLACED = "The conclusion of the discussion replaces the limit"
+// Dream adds the words that it quoted.
+const RECORDED_REASON = `${REPLACED}. It says: "${ANSWER}"`
 const answers: VendorOptions = {
   isUrgent: true,
   skepticAsks: false,
@@ -135,7 +137,7 @@ test("a Belief is admitted, investigated, asked about, answered and retired, and
     await app.investigations.maintenance.pass()
     const retiredRule = await named(WEB_RULE)
     const retiredConclusion = await named(WEB_CONCLUSION)
-    expect(retiredRule).toEqual({ ...rule, state: "retired", retirement: { at: expect.any(String) as unknown as string, watermark: expect.any(Number) as unknown as number, reason: REPLACED, replaced_by: { belief_id: answer.id } } })
+    expect(retiredRule).toEqual({ ...rule, state: "retired", retirement: { at: expect.any(String) as unknown as string, watermark: expect.any(Number) as unknown as number, reason: RECORDED_REASON, replaced_by: { belief_id: answer.id } } })
     expect(retiredConclusion).toEqual({ ...conclusion, state: "retired", retirement: { at: expect.any(String) as unknown as string, watermark: expect.any(Number) as unknown as number, reason: LOST_PREMISE } })
     expect(retiredConclusion.retirement!.watermark).toBeGreaterThan(retiredRule.retirement!.watermark)
     expect(beliefAsOf(retiredRule, rule.created_watermark)).toEqual(rule)
@@ -170,7 +172,7 @@ test("a Belief is admitted, investigated, asked about, answered and retired, and
       retired: { actor: { kind: ActorKind.Dream }, at: retiredRule.retirement!.at },
       replacedBy: { ref: { belief_id: answer.id }, state: "active" },
     })
-    expect(shown.replacements).toMatchObject({ current: { ref: { belief_id: answer.id } }, steps: [{ reason: REPLACED }] })
+    expect(shown.replacements).toMatchObject({ current: { ref: { belief_id: answer.id } }, steps: [{ reason: RECORDED_REASON }] })
     expect(shown.graph.graph.nodes.filter(node => node.kind === "belief" && node.ref.belief_id === rule.id)).toHaveLength(1)
     expect(shown.related.groups.flatMap(({ entities }) => entities.map(({ key }) => key))).toContain(`belief:${conclusion.id}`)
 

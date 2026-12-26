@@ -26,7 +26,7 @@ One writer per shared file. Each lane uses its own branch and isolated data. Rou
 
 ## Integration contract
 
-The Coordinator records routes, request and response examples and errors in #37 or a linked PR. Agree IDs and exact revision locators, UTC times, pagination, totals, nullable values, viewer identity, conflict refresh and processing states. Mark fixture, live and replay modes. Keep credentials server-side. Refresh over HTTP and refetch on focus or writes. Preserve private candidates across every public surface, including counts and search.
+The Coordinator records routes, request and response examples and errors in #37 or a linked PR. Agree IDs and exact source locators, UTC times, pagination, totals, nullable values, viewer identity, conflict refresh and processing states. Mark fixture, live and replay modes. Keep credentials server-side. Refresh over HTTP and refetch on focus or writes. Preserve private candidates across every public surface, including counts and search.
 
 Use the [prototype](https://open-design.app/artifact/c5fbd56e-5a71-48fa-8ae6-909e5f02e3b1/aa67869e-470c-4845-820f-f7ca1a4651c8) snapshot `fhrsosqpczcmkh4tvwk261i0`. Keep the existing layout. Apply the detailed screen checks in #37 and [interaction rules](interaction.md).
 

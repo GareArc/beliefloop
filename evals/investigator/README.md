@@ -92,7 +92,7 @@ Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was no
 
 - **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
 - **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.
-- **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. `HumanSignal.reviewId` and `Review.state` are transitional parts of the present contract. In this file a Review means the question that an Investigator proposes for a Ticket.
+- **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. In this file a Review means the question that an Investigator proposes for a Ticket.
 
 ## Definitions
 
@@ -116,7 +116,7 @@ The table is version 1. See [Versions](#versions) for what version 2 leaves to a
 | Opened by code | The Harness read it exactly, by its own bounded rule. That includes the best hits after a search of the agent. It shows no initiative |
 | Opened at the agent's request | The agent's own `get` or `readSource` was the first exact read. Asking again for an open record is counted apart |
 | In a model request | A recorded request held its words |
-| Adopted | The recorded Judgment names that exact revision or those lines |
+| Adopted | The recorded Judgment names that Belief or those lines |
 | Influence | Only a counterfactual pair can show it. Adoption is what the Judgment names, not what changed it |
 
 Who asked comes from the recorded `investigation.retrieve` steps. A trace without them gives `unknown`, never a guess. In a grouped unit the first stages belong to the whole unit, except where a step names its Seeds.

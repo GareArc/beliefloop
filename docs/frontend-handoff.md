@@ -73,13 +73,13 @@ The server says which mode it is in, and nothing in the client chooses one. Put 
 
 - Every operation can answer 503 `unavailable`. If all of them do, `getSession` included, the server has no complete sign-in configuration. Show the message: only an operator can correct it, at `/readyz` and in the log. Nobody is signed out by it, so do not send people to the sign-in.
 
-**Changed since the first contract.** 401 and 403 exist, and all operations need a session. `getSession` has `authentication`, `permissions`, `expiresAt`, `setupCompletedAt`, `onboardedAt` and `features.signOut`. A repository, pull request and version have `status` and `allowedActions`, and a repository can be archived. A member has `email`, `avatarUrl`, `role` and `isActive`, and `title` can be null. `listMembers` has `historical`: people whom earlier records name and who have no account. They can be shown and filtered by, and not mentioned.
+`listMembers.historical` holds people whom records name and who have no account. They can be shown and filtered by, and not mentioned.
 
-**New state `degraded`.** A `status.state` has one more value. It means that everything goes on and single inputs failed. `failed` is left for something that does not work as a whole.
+**The state `degraded`.** Everything goes on, and single inputs failed. `failed` is for something that does not work as a whole.
 
-- *Repository:* the reason `pull_requests_failed` is now `degraded` and was `failed`. `pullRequests.failed` says how many, `listPullRequests` with `state: "failed"` which ones. Each of them has the state `failed` of its own, its `processing.failure`, and `retry` in `allowedActions` for an Admin. The state goes away with the last failure.
+- *Repository:* the reason `pull_requests_failed` is `degraded`. `pullRequests.failed` says how many, `listPullRequests` with `state: "failed"` which ones. Each of them has the state `failed` of its own, its `processing.failure`, and `retry` in `allowedActions` for an Admin. The state goes away with the last failure.
 - *`getStatus`:* the reason `some_failed` of `documents`, `pullRequests` and `conclusions` is `degraded` as well.
-- *Repository as a whole:* `sync_failed` stays `failed`, and `access_refused`, `rate_limited`, `disabled` and `archived` keep their states. They come before `pull_requests_failed`, so read `pullRequests.failed` if you want to show both.
+- *Repository as a whole:* `sync_failed` is `failed`. `access_refused`, `rate_limited`, `disabled` and `archived` have states of their own. They come before `pull_requests_failed`, so read `pullRequests.failed` if you want to show both.
 
 ## Hooks
 
@@ -91,7 +91,7 @@ comment.mutate({ params: { ticketId }, body: { text, mentions: ["robin"], refere
 const { member, members, groups, nameOf, select } = useViewer()
 ```
 
-- The name of an operation is the only thing to look up. Input and answer are typed from the contract, and every answer is checked against it. Pass values as they are: `unread: true`, `beliefKey: { belief_id, revision }`.
+- The name of an operation is the only thing to look up. Input and answer are typed from the contract, and every answer is checked against it. Pass values as they are: `unread: true`, `beliefId: { belief_id }`.
 - A read is repeated every `pollSeconds`, on focus and after every write. Do not add timers or invalidations.
 - `usePagedApiQuery` returns `items` with each record once, `first` for `total` and `counts`, `hasNextPage` and `fetchNextPage`.
 - A write is never repeated by itself, and nothing is shown before the server confirmed it. It stays `isPending` until the screen is fresh again.
@@ -104,6 +104,36 @@ const { member, members, groups, nameOf, select } = useViewer()
 `/harness` shows every operation on plain HTML. It is a tool and not the product. Copy from [web/src/harness](../web/src/harness/index.tsx): the Ticket with its composer is in `ticket.tsx`, filters in `findings.tsx`, the analysis in `analysis.tsx`, upload and preview in `intake.tsx`.
 
 `bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
+
+## Beliefs, time and Tickets
+
+A Belief has one permanent ID and content that never changes. It is `active` or `retired`, and the one change is its retirement, once and for good. So a reference is `{ belief_id }` and nothing else. The [glossary](../CONTEXT.md#cognition) has the terms.
+
+| Question | Where it stands |
+|---|---|
+| Which Belief | `ref` or `belief.id`. The path parameter `beliefId` of `getBelief`, `getBeliefGraph`, `getBeliefReplacements` and `getBeliefImpact` is this ID as text. The hooks take the reference: `params: { beliefId: ref }`. `displayId` is a label and opens nothing |
+| A Belief in a list | `BeliefSummary`, as it is now. `createdAt` never changes. `retiredAt` is null while it is Active |
+| One Belief | `BeliefDetail`: `belief`, `created` and `retired` with operation, actor, time and `ticketId`, `replacedBy`, `replaces[]`, `premises[]`, `sources[]`, `citedBy[]`, `findings[]`. The reason of the retirement is `belief.retirement.reason`. `created` or `retired` can be null because the operation cannot be found, so take the state from `belief.state` |
+| What a run saw | `observed` with `state` and `at`, from the recorded read. It stands in `getJudgment` at `beliefs[]` and `runs[].evidence[]`, and in `getTicketTrace` at `nodes[]`. `null` means that no recorded read opened the Belief there. Then say that it is unknown, and do not show the present state in its place |
+| What is true now | `belief.state` beside `observed`. Show both, with their times, if they differ |
+| Evidence of a finding | `cited[]` of `getTicket`: `belief` as it is now and `isActive`. A target or a premise was Active when the Ticket was published |
+| Links in the explorer | `rests_on`, `cites`, `asks_about`, `adopts`, `asked_by`, `answered_in`. A retirement is no edge: `belief.state` of the node marks it, and `getBeliefReplacements` leads to the replacement. The key of a node is `belief:<belief_id>` |
+| Which finding | `finding.id` is the ID of the Ticket and the `ticketId` of every operation, also in `ticketIds[]`, origins and outputs. `displayId` is a label. An analysis can have no, one or several Tickets |
+
+### Breaking changes
+
+The present contract is not compatible with a client that was generated before Beliefs had one permanent identity. Generate the types again and adapt:
+
+| Before | Now |
+|---|---|
+| `BeliefRef` `{ belief_id, revision }` | `{ belief_id }`, in answers, bodies and `references[]` |
+| `/api/beliefs/:beliefKey` with `<belief_id>@<revision>`, also in `/graph`, `/replacements` and `/impact` | `/api/beliefs/:beliefId` with the ID alone. Stored links with `@<revision>` lead nowhere |
+| `belief.revision`, `recorded_at`, `retirement_reason`, `replaced_by` | `belief.created_at`, `created_watermark`, and `belief.retirement` with `at`, `watermark`, `reason`, `replaced_by` |
+| `BeliefSummary.recordedAt` | `createdAt` and `retiredAt` |
+| `BeliefDetail.revisions[]`, `isCurrent`, `head` | `created`, `retired`, `belief.state` |
+| `CitedBeliefView.current` and `belief` as it was cited | `belief` as it is now, and `isActive` |
+| No information on what a run saw | `observed` in the analysis and the trace |
+| Explorer edge `follows`, node key `belief:<belief_id>@<revision>` | No such edge. Node key `belief:<belief_id>` |
 
 ## First setup of an installation
 
@@ -127,7 +157,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 - A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
 - A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
 - Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.
-- `assistant` is a role since #113. `getModelSettings` has five roles, and `getModelUsage` can name it. A client that was generated earlier or that has one label for each role needs it. In `getModelUsage` the `estimatedCostUsd` of a local model is 0 since then, and null still means unknown.
+- `getModelSettings` has five roles: `provider`, `investigator`, `skeptic`, `dream` and `assistant`. The assistant only reads. In `getModelUsage` the `estimatedCostUsd` of a local model is 0, and null means unknown.
 
 **Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
 
@@ -139,7 +169,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 
 - **Recommend guidance first, and let people skip it.** A document with the team's rules is what later findings are compared with. `steps.guidance.state` is `open` while none is marked as guidance. `needs` then offers `addDocument`, and also `setDocument` if a document is there that could be marked. `documents` and `guidanceDocuments` count both.
 - **Skipping needs no request.** The step stays in `outstanding`, also after the completion, so you can offer it later in the same way. Documents can be added at any time.
-- **What the button needs** is one of these: a document, a repository that GitHub lets the server read, or a Belief from before. `completionBlock` is `no_input` without any of them. It never waits for the model, an investigation or a finding.
+- **What the button needs** is one of these: a document, a repository that GitHub lets the server read, or a Belief that is already there. `completionBlock` is `no_input` without any of them. It never waits for the model, an investigation or a finding.
 - **The personal welcome is separate.** A new member finds the setup done and gets only the own welcome. Nothing that a member does resets the setup.
 
 ## Screens of the prototype
@@ -156,7 +186,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 | Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |
 | Inbox (提醒) | `listFindings` with `delivery: "notify"` | `question` is the title. `isRead`, `topics[]` (can be empty), `commentCount`, `publishedAt`. |
 | All findings (全部发现) | `listFindings`, `countFindings` | Same filters for both: `delivery`, `classification`, `status`, `unread`, `topic`, `untagged`, `participant`, `from`, `to`, `text`. `sort` is `newest` or `oldest`. |
-| Finding, evidence (参考依据) | `getTicket` | `cited[]`: `belief.kind`, `belief.claim`, `sources[].location` with `sources[].ref.locator`, `isActive`. `reason` is the paragraph below the question. |
+| Finding, evidence (参考依据) | `getTicket` | `cited[]`: `belief.kind`, `belief.claim`, `sources[].location` with `sources[].ref.locator`, `isActive`. See [Beliefs, time and Tickets](#beliefs-time-and-tickets). `reason` is the paragraph below the question. |
 | Mark as read | `markFindings` | Opening a finding marks nothing. Send it when the screen opens one. Takes up to 200 IDs. |
 | Finding, discussion (动态) | `getTicket`, `addComment` | `discussion[]` has no IDs. Turns are only added at the end, so the index is a stable key. Mention picker: `members`. Citation picker: `listBeliefs` with `text`. |
 | Finding, timeline | `getTicket`, `getTicketTrace` | Asked: `judgment`. Review: `trace.review`. Resolved: `resolution`. Reused: `trace.reuse[]` with `headline` and `assessment`. |
@@ -164,7 +194,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 | Analysis drawer (分析过程) | `getJudgment` | See [below](#analysis-drawer). |
 | Source drawer (原始证据) | `getSourceFragment`, `getSource` | `lines[]` with `number`, `text`, `isCited`. A citation of a whole source has no `locator`, and then no line is marked. `source.origin`, `captured_at`, `content_hash`, `coverage`. Other uses: `citedBy[]`. |
 | Knowledge (团队认知库) | `listBeliefs` | `counts` for the tabs. Archive: `state: "retired"`. Origin: `origins[]`, empty for an inference. |
-| Belief | `getBelief` | `revisions[]` with `origin`, `replacedBy`, `replaces[]`, `premises[]`, `sources[]`, `citedBy[]`, `findings[]`. |
+| Belief | `getBelief` | `created`, `retired`, `belief.retirement`, `replacedBy`, `replaces[]`, `premises[]`, `sources[]`, `citedBy[]`, `findings[]`. |
 | All Topics (全部主题) | `listTopics`, `pinTopic` | `findings`, `beliefs.active`, `beliefs.retired`, `unreadPriority`, `isPinned`. |
 | Activity (核查动态) | `listActivity`, `listJudgments` | 核查记录 `investigation`, 数据同步 `intake`, 约定沉淀 `feedback`, 自动整理 `maintenance`, and `publication`. `counts` ignore the filter. `judgmentId`, `ticketIds`, `beliefs` and `intake` are the links. |
 | Search (⌘K) | `search` | Four lists with totals. The jumps to pages belong to the client. |
@@ -177,7 +207,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 |---|---|
 | 触发来源 | `results[].seed` and `results[].belief` |
 | 关联结论 | `results[].outputs[]`, `inferred` or `review`. `results[].assessment` is `aligned` only if that was recorded with evidence. |
-| 采用的依据 | `runs[].evidence[]` with `stage: "adopted"` |
+| 采用的依据 | `runs[].evidence[]` with `stage: "adopted"`. `observed` is the state that the run saw |
 | 已参考但未采用 | `stage: "opened"` |
 | 未展开的候选记录 | `stage: "hit"` |
 | 异常提示 | `runs[].failure`, `searches[].contributions[].status` and `.limitations` |
@@ -221,7 +251,7 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 | R5 | `trace.review` and `trace.reuse[]` are the only later events, each with its time. |
 | R6 | `runs[].evidence[]` has a stage and no reason. `seeds` can be `unknown`. |
 | R7 | `runs[].projections`, `searches` and `usage` as recorded, by model and purpose. |
-| R8 | `getBelief`: `revisions[]`, `isCurrent`, `belief.retirement_reason`, `replacedBy`, `replaces[]`. |
+| R8 | `getBelief`: `created`, `retired`, `belief.retirement`, `replacedBy`, `replaces[]`. What a run saw is `observed` in `getJudgment` and `getTicketTrace`. |
 | R9 | `topics: []`, the filter `untagged`, and an empty `listTopics`. |
 | R10 | `getIntakeCapabilities.github` says what is supported. `mergedAt` is the merge and no deployment. |
 | R11 | `getIntakeCapabilities.documents`, `linkedFindings[]`. There is no operation that deletes. |

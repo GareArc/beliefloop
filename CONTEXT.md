@@ -4,28 +4,30 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 ## Cognition
 
-**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked and refuted. Its content never changes: a correction is a new Belief, and the old one is retired. Dream may combine Inferred claims. It is the only cognitive atom. It is not an objective fact. (§2.1)
+**Belief.** One claim the system holds or proposes about one object, along one aspect, within an explicit scope. It can be independently supported, checked and refuted. It has one permanent ID, and its content never changes: a correction, replacement or merge is a new Belief, and the old one is retired. It is the only cognitive atom. It is not an objective fact. (§2.1)
 
 **Four dimensions.** The natural-language semantics of a Belief: `subject` (what it is about), `aspect` (which dimension), `claim` (the assertion), `scope` (conditions, versions, time, boundaries). Unknown scope is stated, never dropped. (§2.2)
 
-**Kind.** How a Belief was formed. A small, developer-controlled enum. Agents choose from it and never invent values. Independent of state and of truth. Fixed across a Belief identity's revisions; new formation kinds use separate identities. (§2.3)
+**Kind.** How a Belief was formed. A small, developer-controlled enum. Agents choose from it and never invent values. Independent of state and of truth. It never changes: another kind of formation gives another Belief. (§2.3)
 - **Observed:** read directly from a checked source, with explicit coverage.
 - **Asserted:** stated by a design doc, a person, or another trusted source.
 - **Inferred:** derived from other Beliefs or sources.
 
-**State.** Active or terminal Retired. Uncertainty is separate. Open and Held were states before version 0.6 and read as Active. Exact @revision references from then still resolve.
+**State.** Active or Retired. The one transition is from Active to Retired, once and final. Uncertainty is separate.
 
-**BeliefDraft.** Proposed content. Lifecycle assigns identity, timestamps and concurrency metadata.
+**Retirement.** What ends a Belief: time, watermark, reason and an optional link to the replacement. It needs no replacement and overwrites nothing of the creation. (§5.1)
 
-**Reference.** Embedded value object, not a persistent entity: BeliefRef identifies an exact Belief revision; SourceRef identifies an immutable source snapshot with optional internal locator. A shorthand like `B-014@2` is a display representation, not a moving head. No generic relation model is required.
+**BeliefDraft.** Proposed content. Lifecycle assigns ID, time and watermark.
 
-**Basis.** What a revision rests on: `source_refs`, `premise_refs` (exact Belief revisions), and a short checkable `reason`. Every reference must exist. (§2.4)
+**Reference.** Embedded value object, not a persistent entity: BeliefRef names a Belief by its ID and never leads on to its replacement; SourceRef identifies an immutable source snapshot with optional internal locator. No generic relation model is required.
+
+**Basis.** What a Belief rests on: `source_refs`, `premise_refs` (other Beliefs), and a short checkable `reason`. Every reference must exist. (§2.4)
 
 **Confidence.** A coarse support level (Low / Medium / High). Not a calibrated probability, and not the same as importance. (§2.4)
 
-**Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot rather than a Source revision; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
+**Source (Evidence).** Immutable authorized raw bytes and metadata (including image/PDF/binary), with stable snapshot ID, upstream version when available, location, hash and coverage, accessed via SourceStore. Changed upstream content yields a new snapshot; byte-level deduplication must not erase independent provenance. A Source is not a Belief. The system's interpretation of it is. (§2.5)
 
-**Belief Space.** The single shared logical store of all Beliefs, their revisions and their source references in the POC. All admitted sources and beliefs are readable by participants and cognitive roles. No tenancy, and no role of a member hides any of it. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
+**Belief Space.** The single shared logical store of all Beliefs and their source references in the POC. All admitted sources and beliefs are readable by participants and cognitive roles. No tenancy, and no role of a member hides any of it. The canonical record of the system's cognition, not of objective truth. Not tied to any database or memory framework. (§2.6)
 
 ## Two worlds
 
@@ -43,7 +45,7 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Harness.** A role’s replaceable instructions, context management, budgets, evidence requirements, termination and output checks. The Runner invokes the role. The [Investigator Harness](docs/architecture.md#investigator) owns generic investigation methodology. It names no optional capability: the Agent discovers the available capabilities at runtime and chooses what to call.
 
-**Work Unit.** A transient value object containing exact Seed revisions and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
+**Work Unit.** A transient value object containing Seeds and a minimum watermark for one cognitive invocation. Batch grouping is an execution optimization; each Seed is an independent investigation origin. No separate persistent Work Unit entity. A Run is one execution attempt; a Mutation Batch is the separate atomic write boundary.
 
 **Delivery.** One merged pull request or one document version on its way through its Provider: pending, admitted, empty or failed. It is processing history, never evidence.
 
@@ -53,21 +55,21 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **SourceStore.** Replaceable raw-resource storage, accessed by stable Source ID; preserves bytes and metadata. Separate logical ownership from canonical cognition; new snapshots and their drafts commit together. (§2.5)
 
-**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and Review content, and cannot Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
+**Investigator.** Stateless run uses bounded seed-driven exploration and Cognitive Interface capabilities to propose inferences, comparisons and questions. Can run quantity-partitioned parallel tasks sharing the whole cognitive read space; proposes only Inferred Beliefs and questions, and cannot Retire. Its work ends when it records a Judgment. (§6.3, §8.2)
 
-**Skeptic.** M4 role for grounded conflict discovery and a separate final check of Ticket candidates.
+**Skeptic.** M4 role for grounded conflict discovery and a separate final check of Ticket candidates. It cannot Retire.
 
 **Distiller.** Optional read-only consumer that produces topical Briefs. See [scope and limits](docs/architecture.md#distiller).
 
 **Brief.** A disposable summary of selected Beliefs with references per claim. It may omit details. It has no authority as evidence and never enters Belief Space as a new observation.
 
-**Dream.** Bounded maintenance from periodic random coverage, explicit guidance and retired dependencies.
+**Dream.** The only role that retires and merges Beliefs, and it merges only Inferred ones. Bounded maintenance from periodic random coverage, explicit guidance and retired dependencies.
 
-**Belief Mutation.** Create or Retire. A replacement is a Create and a Retire in one batch, or a Retire that names an existing Belief, and links the old ID to the new one. Equivalent Inferred claims may consolidate without losing their evidence.
+**Belief Mutation.** Create or Retire. A replacement is a Create and a Retire in one batch, or a Retire that names an existing Belief. Equivalent Inferred claims may consolidate without losing their evidence.
 
-**Lifecycle Manager.** The only canonical writer. Validates shape, exact refs, role-specific permitted mutations and expected revision; idempotent atomic batches, immutable revisions and ordered change outbox. No semantic truth arbitration. (§5.2)
+**Lifecycle Manager.** The only canonical writer. Validates shape, refs and role-specific permitted mutations; idempotent atomic batches and ordered change outbox. A decision on a Belief that somebody else retired meanwhile is a conflict and writes nothing. No semantic truth arbitration. (§5.2)
 
-**Cognitive Interface.** Stable operations (one configured aggregate search, exact canonical get (inspect), readSource) plus optional self-describing projection-specific capabilities discovered at runtime. It returns ranked candidates with exact references and freshness information. The Agent decides which candidates support a judgment. (§7.3)
+**Cognitive Interface.** Stable operations (one configured aggregate search, canonical get, readSource) plus optional self-describing projection-specific capabilities discovered at runtime. It returns ranked candidates with exact references and freshness information. The Agent decides which candidates support a judgment. (§7.3)
 
 **Capability.** An optional, self-describing read operation owned by a Projection and reached through `listCapabilities()` / `invoke()`. Its descriptor carries its description, input schema, result semantics, limits and usage instructions; its result discloses availability and progress. It may be absent. Its results are leads, never evidence by themselves.
 
@@ -91,27 +93,29 @@ Canonical terms for BeliefLoop. Use them exactly in code, docs and conversation.
 
 **Cause.** An operation ID that triggered another operation. `causes` may contain multiple IDs. Trace derives roots through those links; trigger causality is separate from actual adopted evidence.
 
-**Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. Recorded replay, never reconstructed from current data. See [Architecture](docs/architecture.md#instrumentation-and-trace).
+**Trace (run record).** Execution-time record of actual inputs, calls/results (including recorded projection snapshots), used refs, outputs and checkable judgment; linked across runs and feedback. Distinct from cognitive provenance, not a private thought log. It shows what the run saw when it read, from the recorded read and its time. The present state is shown separately. See [Architecture](docs/architecture.md#instrumentation-and-trace).
 
-**ReviewIntent.** Current contract for a proposed finding. Runtime hands it off by operation and output position. A **candidate** is private: it waits for a quiet window and then for its Disposition.
+**ReviewIntent.** The contract of a question in a Judgment. Runtime hands it off by operation and output position. A **candidate** is private: it waits for a quiet window and then for its Disposition.
 
 **Classification.** What one question is about: a difference that the cited records show, or an open question. It belongs to the output, never to the Seed.
 
 **Disposition.** What a Skeptic decided about one candidate: approve, suppress, or recheck because the check was incomplete. A suppressed repetition names the open Ticket that already asks the question. It is recorded apart from the judgment.
 
-**Ticket / Finding.** Published question with immutable rationale, evidence and Tag references. An Alert is its priority presentation. Read status belongs to the person.
+**Ticket / Finding.** The canonical published finding: a question with immutable rationale, evidence and Tag references. The system creates it after verification. A Judgment can lead to no, one or several Tickets. An Alert is its priority presentation. Read status belongs to the person.
 
 **Tag / Topic.** One stable classification in the product catalog. Topic Lifecycle aggregates distinct published Tickets. Clusters are replaceable search aids. The default promotion threshold is two distinct published Tickets. A Topic never becomes a Belief field.
 
-**Resolution.** One explicit conclusion freezes the original question and all attributed turns as one input. No reopening. See [interaction](docs/interaction.md).
+**Resolution.** One explicit conclusion freezes the Ticket and admits the whole attributed discussion with it, exactly once. Discussion alone creates no cognitive input. No reopening. See [interaction](docs/interaction.md).
 
 **Turn.** Ordered original text with speaker. Only a confirmed conclusion can supply new assertions. Standalone queries are read-only.
 
-**Member.** A person with an account, registered at the first sign-in with a stable ID of its own. An **Admin** also administers sources, members and the setup of the Workspace. Nobody writes a Ticket or edits a Belief by hand. A **historical member** is a preset participant that only earlier records name.
+**Member.** A person with an account, registered at the first sign-in with a stable ID of its own. An **Admin** also administers sources, members and the setup of the Workspace. Nobody writes a Ticket or edits a Belief by hand. A **historical member** has no account and stands only in records, such as a preset participant.
 
 **Workspace setup / Onboarding.** Setup is shared and happens once: guidance, repositories, the first inputs. Onboarding is the welcome of one person. Neither is a cognitive state.
 
 **Settings.** What an Admin changes at run time, in areas with one owner and a version each: sign-in, workspace, models, GitHub, runtime. The deployment keeps only what the server needs to start.
+
+**Assistant.** A model role that answers questions of one person in private and cites evidence. It is read-only: nothing it says becomes cognitive input. Analytics tell its use by the day in UTC at most.
 
 **Pause.** An Admin stops all paid model calls of the deployment. Work is still accepted and waits. Not the same as background work that is switched off, or a halt because of a refused key.
 
