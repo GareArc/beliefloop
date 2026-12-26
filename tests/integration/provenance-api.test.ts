@@ -219,7 +219,7 @@ test("a conclusion leads to its reading once it was read, and its transcript lea
   await app.interaction.processResolutions()
   calls = modelCalls
   const read = await provenanceOf({ ticketId })
-  expect(read).toMatchObject({ record: { ticketId }, processing: { state: "admitted", attempts: 1 }, attempts: [{ status: "completed" }], missing: [] })
+  expect(read).toMatchObject({ record: { ticketId }, processing: { state: "admitted", attempts: 1, settledAt: expect.any(String) }, attempts: [{ status: "completed" }], missing: [] })
   expect(read.direct.beliefs.map(({ belief, isAdmitted }) => [belief.claim, isAdmitted]).toSorted()).toEqual(TWO_DEFAULTS.map(({ claim }) => [claim, true]).toSorted())
   expect(await provenanceOf({ sourceId: read.capture!.ref.source_id })).toEqual(read)
 })

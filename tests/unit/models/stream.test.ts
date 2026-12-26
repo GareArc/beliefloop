@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationError, OperationErrorCode, type TextRequest } from "../../../contracts"
+import { ActorKind, OperationError, OperationErrorCode, RunKind, type TextRequest } from "../../../contracts"
 import { paidCallsPaused } from "../../../src/shared/paid-calls"
 import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
 import { CHARGED, ENVIRONMENT, execution, fakeVendor, models, SECRET, status, USAGE } from "./support"
@@ -8,7 +8,7 @@ import { streamed } from "../../streaming-vendor"
 const vendor = fakeVendor()
 const { generation } = models(vendor.url, { roles: "{ investigator: expert }" })
 const ADAPTERS = [
-  ["deepseek", generation(ActorKind.Assistant)],
+  ["deepseek", generation(RunKind.Assistant)],
   ["openai-compatible", generation(ActorKind.Investigator)],
 ] as const
 const question: TextRequest = { instructions: "Answer in short", messages: [{ role: "user", content: "Is it public?" }], maxOutputTokens: 100 }
@@ -102,7 +102,7 @@ profiles:
 generation: standard
 embedding: local
 `)
-  const paused = createModels(config, ENVIRONMENT, { check: async () => {}, issue: async () => Promise.reject(paidCallsPaused()) }).generation(ActorKind.Assistant)
+  const paused = createModels(config, ENVIRONMENT, { check: async () => {}, issue: async () => Promise.reject(paidCallsPaused()) }).generation(RunKind.Assistant)
   const { context, ended } = execution()
   expect(await failureOf(paused.stream(question, context, () => {}))).toMatchObject({ code: OperationErrorCode.Paused })
   expect(ended()).toMatchObject([{ failure: { code: OperationErrorCode.Paused } }])

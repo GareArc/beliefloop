@@ -65,11 +65,11 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
     if (read.status !== ReadStatus.Ok) throw missing("Ticket")
     const { intake, processing } = read.value
     if (!intake || !processing) return { record: { ticketId }, processing: null, operationId: null }
-    const { attempts, lastFailure } = processing
+    const { attempts, lastFailure, settledAt } = processing
     // An earlier failure of a conclusion that was admitted in the end says nothing about it now.
     const isOver = intake.admission?.status === AdmissionStatus.Admitted || intake.admission?.status === AdmissionStatus.Empty
     const failure = isOver ? null : lastFailureOf(intake.admission, lastFailure)
-    return { record: { ticketId }, processing: { state: processingStateOf(intake), attempts, failure, settledAt: null }, operationId: conclusionOf(read.value) }
+    return { record: { ticketId }, processing: { state: processingStateOf(intake), attempts, failure, settledAt }, operationId: conclusionOf(read.value) }
   }
 
   // From a capture back to what was read. The name of a capture alone proves nothing, so the commit of its operation or

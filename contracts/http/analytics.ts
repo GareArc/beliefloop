@@ -134,7 +134,7 @@ export type UsageTotals = z.infer<typeof UsageTotals>
 // Who works by itself. The final review is left out, see above, so `skeptic` stands for its search for conflicts.
 export const AnalyzedRole = { Provider: "provider", Investigator: "investigator", Skeptic: "skeptic", Dream: "dream", Assistant: "assistant" } as const
 export type AnalyzedRole = ValueOf<typeof AnalyzedRole>
-const role = z.enum(AnalyzedRole).describe("`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members")
+const role = z.enum(AnalyzedRole).describe("`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked")
 
 // What work belongs to: whatever was read to begin it, followed back over everything that it caused.
 // - repository: its pull requests. document: its versions.

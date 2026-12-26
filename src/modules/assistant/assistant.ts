@@ -1,4 +1,4 @@
-import { ActorKind, type Id, OperationError, OperationErrorCode, type OperationFailure } from "../../../contracts"
+import { RunKind, type Id, OperationError, OperationErrorCode, type OperationFailure } from "../../../contracts"
 import { type Clock, pause, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import { guardPaidWork, type PaidWork } from "../../shared/paid-work"
@@ -41,6 +41,8 @@ export type Assistant = {
 }
 
 export const MAX_MESSAGES = 200
+// At once and for one person, in all conversations and processes. Every role waits for the same few calls of the models.
+export const MAX_ANSWERS = 2
 // So many of the last messages help to understand a question.
 const SAID_BEFORE = 12
 const SAVE_MS = 500
@@ -117,7 +119,7 @@ export function createAssistant({ store, write, run, paidWork, modelProblem, clo
     }
 
     async function endOf(): Promise<AnswerEnd> {
-      const invocation = { taskId: `${ASSISTANT_TASK_PREFIX}${answerId}`, causes: [], actor: { kind: ActorKind.Assistant, id: ActorKind.Assistant }, budget: ANSWER_BUDGET }
+      const invocation = { taskId: `${ASSISTANT_TASK_PREFIX}${answerId}`, causes: [], actor: { kind: RunKind.Assistant, id: RunKind.Assistant }, budget: ANSWER_BUDGET }
       const error = await run(invocation, context => write({ question: question.text, said }, context, take), stop.signal).then(() => null, (thrown: unknown) => thrown)
       // Before what the run says. Nothing was taken after the stop, so an answer that came to its end meanwhile is not whole.
       if (reason === "shutdown") return { state: AnswerState.Failed, failure: STOPPED_SERVER }
@@ -181,7 +183,7 @@ export function createAssistant({ store, write, run, paidWork, modelProblem, clo
     const admission = await admit()
     const question: Question = { id: `message-${crypto.randomUUID()}`, role: "member", text, createdAt: now() }
     const answerId = `message-${crypto.randomUUID()}`
-    const asked = await store.ask({ personId, conversationId, question, answerId, aliveUntil: aliveUntil(), limits: { messages: MAX_MESSAGES, said: SAID_BEFORE } })
+    const asked = await store.ask({ personId, conversationId, question, answerId, aliveUntil: aliveUntil(), limits: { messages: MAX_MESSAGES, answers: MAX_ANSWERS, said: SAID_BEFORE } })
     if (typeof asked === "string") return { status: asked }
     return { status: "started", events: start(conversationId, question, answerId, asked.said, admission) }
   }

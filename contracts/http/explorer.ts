@@ -203,7 +203,7 @@ export const Provenance = z.strictObject({
   record: ProvenanceRecord.nullable().describe("What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way"),
   processing: IntakeProcessing.pick({ state: true, attempts: true, failure: true, settledAt: true })
     .nullable()
-    .describe("How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved"),
+    .describe("How far the reading got. `settledAt` is null for a conclusion that an earlier version read, because that time was not recorded. Null without a `record`, and for a Ticket that nobody resolved"),
   operationId: Id.nullable().describe("The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content"),
   attempts: z
     .array(AttemptView)

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorKind } from "../actor"
+import { ActorKind, RunKind } from "../actor"
 import { ModelPurpose } from "../model"
 import { Text, type ValueOf } from "../primitives"
 import { Access } from "./access"
@@ -20,7 +20,7 @@ import { changeOf, SecretChange, SecretState, settingsMeta } from "./settings"
 // The model for the embedding is shown and cannot be changed here. The search index holds vectors that only this one model
 // can compare, so another one needs a change of models.yaml, a restart and a rebuild of the index.
 
-export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream, Assistant: ActorKind.Assistant } as const
+export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream, Assistant: RunKind.Assistant } as const
 export type ModelRole = ValueOf<typeof ModelRole>
 const Role = z.enum(ModelRole)
 const Count = z.int().nonnegative()
@@ -155,7 +155,7 @@ export type ModelProviderCheck = z.infer<typeof ModelProviderCheck>
 const Tokens = z.strictObject({ known: Count, unknownCalls: Count }).describe("`known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0")
 export const ModelUsageLine = z.strictObject({
   day: z.iso.date().describe("In UTC, by the start of the call"),
-  role: z.enum(ActorKind).nullable().describe("Null if the record does not say it"),
+  role: z.enum(RunKind).nullable().describe("Null if the record does not say it"),
   profile: Text.nullable().describe("The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it"),
   model: Text.describe("`<provider>/<model>`: the one that answered, or the one that was asked if none did"),
   purpose: z.enum(ModelPurpose).nullable().describe("Null if the role did not state one"),

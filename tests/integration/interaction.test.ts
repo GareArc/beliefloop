@@ -482,7 +482,7 @@ describe("feedback", () => {
     expect(new TextDecoder().decode(bytes)).toBe(`Turn 5 of 5, by human/ben, the Final Resolution of the Review:\n> ${CONCLUSIONS.scoped.text}`)
 
     expect(valueOf(await interaction.get(ticket.id))).toMatchObject({ ticket, intake: { ticketId: ticket.id, admission } })
-    expect(valueOf(await interaction.inspect(ticket.id)).processing).toEqual({ attempts: 1, lastFailure: null, nextAttemptAt: null })
+    expect(valueOf(await interaction.inspect(ticket.id)).processing).toEqual({ attempts: 1, lastFailure: null, nextAttemptAt: null, settledAt: expect.any(String) })
     // Final. Neither a later round nor a retry delivers it again.
     expect(await interaction.processResolutions()).toEqual([])
     expect(valueOf(await interaction.retry(ticket.id))).toEqual({ ticketId: ticket.id, admission: admission! })

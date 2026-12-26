@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationError, OperationErrorCode, type TicketRecord, TraceEventName } from "../../../contracts"
+import { ActorKind, OperationError, OperationErrorCode, RunKind, type TicketRecord, TraceEventName } from "../../../contracts"
 import { ANSWER_BUDGET, type AnswerPart, ASSISTANT_TASK_PREFIX, createAnswering, type PublishedTickets, READ_TOOLS, withoutContent } from "../../../src/modules/assistant"
 import { as, draft, prepared } from "../../contract/examples"
 import { SimulatedCore } from "../../doubles/cognitive-core"
@@ -22,7 +22,8 @@ async function world(steps: ScriptedStep[], answer: string[] | (() => AsyncItera
   const gateway = new ScriptedWriter(steps, pieces)
   const published: PublishedTickets = { search: async () => tickets, about: async () => tickets }
   const trace = new SimulatedTrace()
-  const context = simulatedExecution({ taskId: `${ASSISTANT_TASK_PREFIX}a1`, ...as(ActorKind.Assistant), budget: ANSWER_BUDGET, trace })
+  const actor = { kind: RunKind.Assistant, id: RunKind.Assistant }
+  const context = { ...simulatedExecution({ taskId: `${ASSISTANT_TASK_PREFIX}a1`, ...as(ActorKind.Agent), budget: ANSWER_BUDGET, trace }), actor }
   const parts: AnswerPart[] = []
   const ask = (question: string, said: { role: "member" | "assistant"; text: string }[] = []) =>
     createAnswering({ read, tickets: published, gateway })({ question, said }, { ...context, trace: withoutContent(context.trace) }, part => void parts.push(part))

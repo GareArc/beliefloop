@@ -156,7 +156,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       ),
 
     async handoffs({ state, ticketId, limit, now }) {
-      const { admission, claim, claimableAt, lastFailure, attempts, snapshot } = ticketResolutions
+      const { admission, claim, claimableAt, lastFailure, attempts, snapshot, settledAt } = ticketResolutions
       const resolvedAt = sql<Timestamp>`(${snapshot} ->> 'resolvedAt')`
       const present = sql<HandoffState>`case
         when ${admission} is null and ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then ${HandoffState.Running}
@@ -165,7 +165,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         else ${HandoffState.Succeeded} end`
       const rows = await translated(() =>
         db
-          .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt })
+          .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt, settledAt })
           .from(ticketResolutions)
           .innerJoin(tickets, eq(tickets.id, ticketResolutions.ticketId))
           .where(and(state && eq(present, state), ticketId === undefined ? undefined : eq(tickets.id, ticketId)))
@@ -394,10 +394,11 @@ const toRecord = (ticket: TicketRow, resolution: ResolutionRow | null): TicketRe
 type FindingRow = { ticket: TicketRow; resolution: ResolutionRow | null; isRead: boolean | null; comments: number }
 const toFinding = ({ ticket, resolution, isRead, comments }: FindingRow): Finding => ({ ...toRecord(ticket, resolution), isRead, comments })
 
-const toProcessing = ({ attempts, lastFailure, admission, claim, claimableAt }: ResolutionRow): Processing => ({
+const toProcessing = ({ attempts, lastFailure, admission, claim, claimableAt, settledAt }: ResolutionRow): Processing => ({
   attempts,
   lastFailure,
   nextAttemptAt: admission === null && claim === null ? claimableAt : null,
+  settledAt,
 })
 
 function toTicket(row: TicketRow): Ticket {

@@ -30,8 +30,25 @@ type Described = Omit<AuditEntry, "actor">
 type Rule = { of(input: Input): Described; before?(input: Input): Promise<unknown>; conclude?(result: any, before: any, input: Input): AuditConclusion }
 type Rules<T> = { [K in keyof T]?: Rule }
 
-// Wraps the handlers that have a rule. Without its record such a request does nothing.
+// One after another for each key, in the order in which they came.
+function createTurns() {
+  const last = new Map<string, Promise<unknown>>()
+  return async <R>(key: string, work: () => Promise<R>): Promise<R> => {
+    const turn = (last.get(key) ?? Promise.resolve()).then(work, work)
+    last.set(key, turn)
+    try {
+      return await turn
+    } finally {
+      if (last.get(key) === turn) last.delete(key)
+    }
+  }
+}
+
+// Wraps the handlers that have a rule. Without its record such a request does nothing. Requests about one target take turns
+// in this process, because of two that ask for the same at once only the first changes it. Two processes can still both
+// record `applied` then.
 export function audited<T extends object>(audit: Audit, handlers: T, rules: Rules<T>): T {
+  const inTurn = createTurns()
   const wrapped = Object.entries<Rule | undefined>(rules).map(([name, rule]) => {
     const handler = handlers[name as keyof T] as (input: Input) => Promise<unknown>
     return [
@@ -39,9 +56,13 @@ export function audited<T extends object>(audit: Audit, handlers: T, rules: Rule
       async (input: Input) => {
         // A check of a change stores nothing.
         if (input.body?.validateOnly) return handler(input)
-        const before = await rule!.before?.(input)
         const entry: AuditEntry = { ...rule!.of(input), actor: { kind: "member", memberId: input.principal.memberId } }
-        return audit.attempt(entry, () => handler(input), result => rule!.conclude?.(result, before, input) ?? {})
+        const { before, conclude } = rule!
+        if (!before) return audit.attempt(entry, () => handler(input), result => conclude?.(result, undefined, input) ?? {})
+        return inTurn(JSON.stringify(entry.target), async () => {
+          const known = await before(input)
+          return audit.attempt(entry, () => handler(input), result => conclude?.(result, known, input) ?? {})
+        })
       },
     ]
   })

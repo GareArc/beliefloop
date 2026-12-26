@@ -1622,7 +1622,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again */
+        /** Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again */
         post: operations["askAssistant"];
         delete?: never;
         options?: never;
@@ -3165,7 +3165,7 @@ export interface components {
         };
         ActorRef: {
             /** @enum {string} */
-            kind: "provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent" | "assistant";
+            kind: "provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent";
             id: components["schemas"]["Id"];
         };
         TopicRef: {
@@ -3618,7 +3618,7 @@ export interface components {
                 id: components["schemas"]["Text"];
             } | null;
             /**
-             * @description Only `applied` changed anything for certain. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped
+             * @description Only `applied` changed anything. Of the same change by two servers or by a command at one moment, both can say it. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped
              * @enum {string}
              */
             outcome: "started" | "applied" | "unchanged" | "refused" | "failed";
@@ -4433,7 +4433,7 @@ export interface components {
         Provenance: {
             /** @description What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way */
             record: components["schemas"]["ProvenanceRecord"] | null;
-            /** @description How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved */
+            /** @description How far the reading got. `settledAt` is null for a conclusion that an earlier version read, because that time was not recorded. Null without a `record`, and for a Ticket that nobody resolved */
             processing: {
                 /** @enum {string} */
                 state: "pending" | "admitted" | "empty" | "failed";
@@ -4704,7 +4704,7 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
             text: string;
             /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
@@ -4715,7 +4715,7 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
             text: string;
             /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
@@ -4727,7 +4727,7 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
             text: string;
             /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
@@ -4739,7 +4739,7 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
             text: string;
             /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
@@ -4806,7 +4806,7 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
                 text: string;
                 /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
@@ -4822,7 +4822,7 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
                 text: string;
                 /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
@@ -11530,6 +11530,14 @@ export interface operations {
                      *           "provider": "deepseek",
                      *           "model": "deepseek-flash",
                      *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
                      *         }
                      *       ],
                      *       "profiles": [
@@ -11544,7 +11552,8 @@ export interface operations {
                      *             "maxRequestBytes": 262144
                      *           },
                      *           "usedBy": [
-                     *             "dream"
+                     *             "dream",
+                     *             "assistant"
                      *           ]
                      *         },
                      *         {
@@ -11743,6 +11752,14 @@ export interface operations {
                      *           "provider": "deepseek",
                      *           "model": "deepseek-flash",
                      *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
                      *         }
                      *       ],
                      *       "profiles": [
@@ -11758,7 +11775,8 @@ export interface operations {
                      *           },
                      *           "usedBy": [
                      *             "investigator",
-                     *             "dream"
+                     *             "dream",
+                     *             "assistant"
                      *           ]
                      *         },
                      *         {
@@ -11964,6 +11982,14 @@ export interface operations {
                      *         },
                      *         {
                      *           "role": "dream",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
                      *           "profile": "standard",
                      *           "source": "default",
                      *           "provider": "deepseek",
@@ -13519,7 +13545,7 @@ export interface operations {
                         /** @description Only roles that ran */
                         byRole: {
                             /**
-                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked
                              * @enum {string}
                              */
                             role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
@@ -13644,7 +13670,7 @@ export interface operations {
                         totals: components["schemas"]["UsageTotals"];
                         byRole: {
                             /**
-                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked
                              * @enum {string}
                              */
                             role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";

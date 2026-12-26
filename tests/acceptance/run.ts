@@ -73,7 +73,7 @@ const compose = (...command: string[]) => run(["docker", "compose", ...command])
 const query = async (text: string) => (await compose("exec", "-T", "db", "psql", "--username", "beliefloop", "--dbname", "beliefloop", "--tuples-only", "--no-align", "--command", text)).trim()
 
 async function makeCertificates(): Promise<void> {
-  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com"].map(name => `DNS:${name}`).join(",")
+  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com", "huggingface.co"].map(name => `DNS:${name}`).join(",")
   const at = (file: string) => join(tls, file)
   await run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=Acceptance test CA", "-keyout", at("ca.key"), "-out", at("ca.pem")])
   await run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=doubles", "-keyout", at("server.key"), "-out", at("server.csr")])
@@ -116,7 +116,7 @@ async function until<T>(what: string, probe: () => Promise<T | null | undefined 
 }
 
 const statusOf = async (path: string, init?: RequestInit) => (await fetch(`${BASE}${path}`, { redirect: "manual", ...init })).status
-const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; asked: Record<string, number>; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[] }
+const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; asked: Record<string, number>; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[]; waiting: number }
 // A question waits ten minutes for its review. The run does not.
 const skipQuietWindow = () => query("update candidates set quiet_until = now() - interval '1 second' where state = 'waiting'")
 const rowsOf = (tables: string[]) =>
@@ -134,7 +134,11 @@ async function restart(): Promise<void> {
   await compose("restart", "app")
   await compose("up", "--detach", "--no-build", "--wait")
 }
-const product = completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, asked: async () => (await calls()).asked, control: async path => (await fetch(`${DOUBLES}/control/${path}`)).json() })
+// As a crash or a loss of power: nothing in the process gets a chance to end.
+async function kill(): Promise<void> {
+  await compose("kill", "app")
+}
+const product = completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, kill, calls, control: async path => (await fetch(`${DOUBLES}/control/${path}`)).json() })
 
 async function publishedFinding(viewer: Browser, except: string[] = []) {
   return until("a published finding", async () => {
@@ -164,6 +168,7 @@ async function fresh(): Promise<void> {
   await persistence()
   await dynamicSettings()
   await pausing()
+  await product.recovery()
   await frontend()
   await product.audit()
   await product.isolation()
@@ -349,7 +354,8 @@ async function frontend(): Promise<void> {
       const { status, body, mode } = await outcomeOf(name, alex.session())
       holds(`${name} answers with ${status}`, [200, 404].includes(status) && mode === "live")
       // The records of the examples do not exist here, so nothing of them can be found.
-      if (API_OPERATIONS[name].method === HttpMethod.Get) holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
+      // Only the defaults of the notifications are the same everywhere.
+      if (API_OPERATIONS[name].method === HttpMethod.Get && name !== "getNotificationPreferences") holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
       outcomes[status] = (outcomes[status] ?? 0) + 1
     }
     return `${ONCE_PLANNED.length} operations: ${Object.entries(outcomes).map(([status, times]) => `${times} × ${status}`).join(", ")}`
@@ -484,6 +490,7 @@ async function sources(): Promise<void> {
     equal("diffs that were read", (await calls()).github, before.github)
     return "one admitted, one empty"
   })
+  await product.repositories()
   await check("15", "a person who did not do it sees how far the processing got", async () => {
     const { github, model, pullRequests, investigation } = await ben.call("getStatus")
     const { items } = await ben.call("listPullRequests", { params: REPOSITORY })
@@ -591,7 +598,8 @@ const authProblems = async () => {
 }
 
 async function configuration(): Promise<void> {
-  const WAITING = [...HISTORY, "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
+  // The sign-in that fails here is recorded, and nothing else.
+  const WAITING = [...HISTORY.filter(table => table !== "audit_events"), "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
   const { name, text } = DOCUMENTS.exception
   const storeKey = async (credential: { action: "clear" } | ReturnType<typeof replaceBy>) => {
     const { version } = await ana.call("getModelSettings")
@@ -609,7 +617,7 @@ async function configuration(): Promise<void> {
     await ana.call("resolveTicket", { params: { ticketId: laterId }, body: { conclusion: CONCLUSIONS.empty.text } })
     equal("the status", (await ana.call("getStatus")).model.reason, "model_key_missing")
     await compose("stop", "app")
-    const [before, asked] = [await rowsOf(WAITING), await calls()]
+    const [before, asked, audited] = [await rowsOf(WAITING), await calls(), (await digestsOf(["audit_events"])).audit_events!]
     // Under another key no stored secret can be read, that of the client at Google included. Nobody gets in any more, and
     // whoever has a session keeps it.
     await restartWith({ SETTINGS_ENCRYPTION_KEY: "another-settings-key-of-32-characters" })
@@ -625,6 +633,8 @@ async function configuration(): Promise<void> {
     for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) equal(path, await statusOf(path), 503)
     equal("requests to GitHub and the model", await calls(), asked)
     equal("the rows", await rowsOf(WAITING), before)
+    const after = (await digestsOf(["audit_events"])).audit_events!
+    equal("the audit log", [audited.filter(row => !after.includes(row)).length, after.length - audited.length], [0, 1])
     return `15 seconds, ${WAITING.length} tables unchanged, still ${asked.model} model calls and ${asked.githubRequests} requests to GitHub`
   })
   await check("25", "the corrected start and a new key work all of it off, once", async () => {
@@ -641,7 +651,7 @@ async function configuration(): Promise<void> {
     const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
     // Once at the start without the key, which halts the work and uses up no attempt, and once with it.
     equal("diffs that were read", reads(read) - reads(before), 2)
-    equal("attempts of each input", await query("select distinct attempts from intake_deliveries"), "1")
+    equal("attempts of each input", await query("select distinct attempts from intake_deliveries where id not in ('document/during-an-outage.md/1', 'document/during-a-crash.md/1')"), "1")
     // The simulated model finds nothing to record in the document and in the pull request. That is no failure.
     const { version } = await ana.call("getDocumentVersion", { params: { document: name, version: 1 } })
     const { pullRequests } = await ana.call("getRepository", { params: REPOSITORY })
@@ -718,7 +728,7 @@ async function seedBefore(): Promise<void> {
 
 async function upgrade(): Promise<void> {
   let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, asked: {} as Record<string, number>, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[] })
+  let asked = await Promise.resolve({ model: 0, asked: {} as Record<string, number>, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[], waiting: 0 })
   const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
   await check("U1", "the earlier version runs on a new volume and leaves data of two people", async () => {
     await run(["docker", "tag", values.from!, IMAGE])

@@ -317,7 +317,8 @@ describe("with simulated members", () => {
     const ask = askAs(process)
     const harbor = `${REPOSITORY}/example/harbor`
     for (let i = 0; i < 2; i++) await ask("POST", REPOSITORY, { repository: "Example/Harbor" })
-    for (let i = 0; i < 2; i++) await ask("PATCH", harbor, { enabled: false })
+    // Of two at the same moment one changes something.
+    await Promise.all([1, 2].map(() => ask("PATCH", harbor, { enabled: false })))
     expect((await ask("POST", `${harbor}/sync`)).status).toBe(409)
     for (let i = 0; i < 2; i++) await ask("POST", `${harbor}/archive`)
     for (let i = 0; i < 2; i++) await ask("POST", `${harbor}/restore`)
@@ -432,7 +433,7 @@ describe("with simulated members", () => {
     const first = await pageOf(ask, { limit: "4" })
     await ask("POST", "/api/runtime/paid-calls/pause", {})
     expect((await pageOf(ask, { after: first.nextAfter! })).items.map(({ id }) => id)).toEqual(all.slice(4).map(({ id }) => id))
-    for (const after of ["audit:999", "settings:x", "other:1", "nonsense", "setup:other"]) expect(errorOf(await ask("GET", `${EVENTS}?after=${after}`))).toEqual([400, "invalid_input"])
+    for (const after of ["audit:999", "settings:x", "other:1", "nonsense", "setup:other", "constructor:1", "__proto__:1"]) expect(errorOf(await ask("GET", `${EVENTS}?after=${after}`))).toEqual([400, "invalid_input"])
   })
 
   test("another process reads the same after a restart, and nothing ever changes or deletes an ended record", async () => {

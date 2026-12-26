@@ -66,7 +66,7 @@ export type FindingCounts = {
 
 // How far the Human Provider got with a resolution, beside its `intake`. `nextAttemptAt` is null while an attempt runs
 // and once the outcome is final. `attempts` counts from the resolution or from the last `retry`.
-export type Processing = { attempts: number; lastFailure: OperationFailure | null; nextAttemptAt: Timestamp | null }
+export type Processing = { attempts: number; lastFailure: OperationFailure | null; nextAttemptAt: Timestamp | null; settledAt: Timestamp | null }
 
 export const HandoffState = { Pending: "pending", Running: "running", Succeeded: "succeeded", Failed: "failed" } as const
 export type HandoffState = ValueOf<typeof HandoffState>

@@ -1,6 +1,6 @@
 import { OperationErrorCode, type OperationFailure } from "../../contracts"
 import { ApiError, ApiErrorCode, type ApiFailure, type ASSISTANT_OPERATIONS, type AssistantAnswer, type AssistantEvent, type AssistantMessage, type Citation, type Conversation, type Handlers, toLink } from "../../contracts/http"
-import { type Answer, type AnswerEvent, AnswerState, type Assistant, type Citation as RecordedCitation, type EndedAnswer, MAX_MESSAGES, type Message, type Refusal, type Talk } from "../modules/assistant"
+import { type Answer, type AnswerEvent, AnswerState, type Assistant, type Citation as RecordedCitation, type EndedAnswer, MAX_ANSWERS, MAX_MESSAGES, type Message, type Refusal, type Talk } from "../modules/assistant"
 
 type AssistantHandlers = Omit<Handlers<typeof ASSISTANT_OPERATIONS>, "listNextSteps" | "getDocumentGuide">
 
@@ -8,6 +8,7 @@ const notFound = (what: string) => new ApiError(ApiErrorCode.NotFound, `There is
 const REFUSED: Record<Refusal, () => ApiError> = {
   not_found: () => notFound("conversation"),
   answering: () => new ApiError(ApiErrorCode.Conflict, "Another answer of this conversation is being written"),
+  busy: () => new ApiError(ApiErrorCode.Conflict, `${MAX_ANSWERS} of your answers are being written. Wait for one or stop it.`),
   full: () => new ApiError(ApiErrorCode.Conflict, `This conversation has ${MAX_MESSAGES} messages. Start another one.`),
 }
 

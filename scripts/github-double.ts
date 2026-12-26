@@ -4,7 +4,7 @@ export type DemoPullRequest = keyof typeof PULL_REQUESTS
 type PullRequest = { [K in keyof (typeof PULL_REQUESTS)["webLimit"]]: (typeof PULL_REQUESTS)["webLimit"][K] extends number ? number : string }
 const headers = { "X-Simulated": "This is no GitHub. The development demo invented every answer." }
 
-// SIMULATED. Answers the three requests of GitHub's REST API that collection makes, for the invented repositories of the
+// SIMULATED. Answers the requests of GitHub's REST API that this server makes, for the invented repositories of the
 // development scenario, so that the real reader and the real collection run. A pull request exists once it was merged.
 export function githubDouble<Name extends string = DemoPullRequest>(merged: Iterable<Name> = [], catalog = PULL_REQUESTS as unknown as Record<Name, PullRequest>) {
   const names = Object.keys(catalog) as Name[]
@@ -19,6 +19,8 @@ export function githubDouble<Name extends string = DemoPullRequest>(merged: Iter
     updated_at: mergedAt,
     changed_files: 1,
   })
+  const shown = () => [...new Set(list().map(({ repository }) => repository))].toSorted()
+  const describeRepository = (repository: string) => ({ full_name: repository, default_branch: "main", private: false, visibility: "public", archived: false })
   const missing = () => Response.json({ message: "Not Found" }, { status: 404, headers })
   // How often a diff was asked for.
   const reads: Record<string, number> = {}
@@ -33,6 +35,10 @@ export function githubDouble<Name extends string = DemoPullRequest>(merged: Iter
     },
     fetch(request: Request): Response {
       const { pathname, searchParams } = new URL(request.url)
+      if (pathname === "/user") return Response.json({ login: "example-reader", type: "User" }, { headers })
+      if (pathname === "/user/repos") return Response.json(Number(searchParams.get("page") ?? 1) === 1 ? shown().map(describeRepository) : [], { headers })
+      const inspected = pathname.match(/^\/repos\/([^/]+\/[^/]+)$/)?.[1]
+      if (inspected) return shown().includes(inspected) ? Response.json(describeRepository(inspected), { headers }) : missing()
       const [, repository, number] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/pulls(?:\/(\d+))?$/) ?? []
       const found = list().filter(each => each.repository === repository)
       if (!repository || found.length === 0) return missing()

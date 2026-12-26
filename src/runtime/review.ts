@@ -1,4 +1,5 @@
 import {
+  isRecording,
   ActorKind,
   type ActorRef,
   type BeliefRef,
@@ -146,7 +147,9 @@ export function createReview(ports: ReviewPorts) {
   async function proposerOf({ trace }: RecordedJudgment): Promise<ActorRef> {
     const start = (await ports.traces.findRun(trace.runId))?.events.find(({ name }) => name === TraceEventName.RunStarted)
     if (!start) throw new OperationError(OperationErrorCode.InvalidInput, "The run of the judgment has no recorded start")
-    return TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(start.data).invocation.actor
+    const { actor } = TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(start.data).invocation
+    if (!isRecording(actor)) throw new OperationError(OperationErrorCode.InvalidInput, "The run of the judgment is of an actor that does not judge")
+    return actor
   }
 
   function again(round: number, reason: string): CandidateOutcome {

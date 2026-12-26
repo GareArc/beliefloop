@@ -18,8 +18,10 @@ export type Tools = {
   query(text: string): Promise<string>
   rowsOf(tables: string[]): Promise<Record<string, string>>
   restart(): Promise<void>
-  // How often each role asked the simulated model.
-  asked(): Promise<Record<string, number>>
+  // Ends the server without a warning. `restart` starts it again.
+  kill(): Promise<void>
+  // `asked` counts the calls of the simulated model by role, and `waiting` those that it holds back.
+  calls(): Promise<{ model: number; asked: Record<string, number>; waiting: number }>
   control(path: string): Promise<unknown>
 }
 
@@ -28,7 +30,7 @@ const COGNITION = ["tickets", "ticket_turns", "ticket_resolutions", "belief_revi
 const PERSONAL = ["member_preferences", "saved_filters", "notification_preferences", "notifications", "assistant_conversations", "assistant_messages"]
 const REPOSITORY = { owner: "example", name: "harbor" }
 
-export function completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, asked, control }: Tools) {
+export function completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, kill, calls: modelNow, control }: Tools) {
   const count = async (from: string) => Number(await query(`select count(*) from ${from}`))
   const idOf = async (person: Browser) => (await person.call("getSession")).member.id
   // Opens a record with the operation that its reference names.
@@ -42,7 +44,9 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
   async function evidence(ticketId: string, laterId: string): Promise<void> {
     await check("C-1", "the graph of the answer leads up to the recorded words and down to the later question", async () => {
       const ticket = await ben.call("getTicket", { params: { ticketId } })
-      const [answer] = ticket.resolution!.processing.beliefs
+      const { premises } = await ben.call("getTicket", { params: { ticketId: laterId } })
+      // The conclusion can have brought several Beliefs, and the later question rests on one of them.
+      const answer = ticket.resolution!.processing.beliefs.find(({ ref }) => premises.some(({ belief_id }) => belief_id === ref.belief_id))
       const beliefKey = `${answer!.ref.belief_id}@${answer!.ref.revision}`
       const { root, graph } = await ben.call("getBeliefGraph", { params: { beliefKey }, query: { direction: "both", depth: 10, nodes: 200 } })
       equal("the root", root, `belief:${beliefKey}`)
@@ -118,7 +122,7 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       equal("Ana", about(ofAna), ["finding_published", "mentioned", "ticket_resolved"])
       equal("Ben", about(ofBen), ["finding_published"])
       equal("who named Ana", ofAna.find(({ kind }) => kind === "mentioned")!.actor!.id, b)
-      equal("rows of both", [ofAna.length, ofBen.length], [await count(`notifications where member_id = '${a}'`), await count(`notifications where member_id = '${b}'`)])
+      equal("rows of both", [ofAna.length, ofBen.length], [await count(`notifications where person_id = '${a}'`), await count(`notifications where person_id = '${b}'`)])
       const before = await rowsOf(COGNITION)
       const [first] = ofAna
       const notificationId = first!.id
@@ -147,7 +151,7 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       equal("the list of Tickets", (await ben.call("listFindings", { query: { status: "open", limit: 1 } })).total, now.tickets.open)
       equal("Beliefs", now.beliefs, { active: await heads("active"), retired: await heads("retired") })
       equal("the list of Beliefs", (await ben.call("listBeliefs", { query: { state: "active", limit: 1 } })).total, now.beliefs.active)
-      equal("members", now.members, await count("members where is_active"))
+      equal("members", now.members, await count("members where disabled_at is null"))
       const [trend, beliefs, sources, topics] = [
         await ben.call("getTicketTrends", { query: period() }),
         await ben.call("getBeliefTrends", { query: period() }),
@@ -162,22 +166,31 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
     })
     await check("F-2", "the usage is what the simulated model was asked, without the private reviews", async () => {
       const usage = await until("nothing asks any more", async () => {
-        const before = await asked()
+        const before = (await modelNow()).asked
         const answer = await ben.call("getUsageStatistics", { query: period() })
         await Bun.sleep(3000)
-        return Bun.deepEquals(before, await asked()) && { answer, before }
+        return Bun.deepEquals(before, (await modelNow()).asked) && { answer, before }
       })
       const { extraction = 0, investigator = 0, skeptic = 0, plan = 0, dream = 0, assistant = 0 } = usage.before
-      const byRole = Object.fromEntries(usage.answer.byRole.map(({ role, calls }) => [role, calls]))
+      // The embeddings of the search run on the server and cost nothing. The settings of the models tell them apart.
+      const { lines } = await ana.call("getModelUsage")
+      const callsOf = (found: typeof lines) => {
+        const sums: Record<string, number> = {}
+        for (const { role, calls } of found) sums[String(role)] = (sums[String(role)] ?? 0) + calls
+        return sums
+      }
       const expected = { provider: extraction, investigator: investigator + plan, skeptic, dream, assistant }
-      equal("calls by role", byRole, Object.fromEntries(Object.entries(expected).filter(([, calls]) => calls > 0)))
+      equal("calls by role", callsOf(lines.filter(({ isPaid }) => isPaid)), Object.fromEntries(Object.entries(expected).filter(([, calls]) => calls > 0)))
+      equal("both reports", Object.fromEntries(usage.answer.byRole.map(({ role, calls }) => [role, calls])), callsOf(lines))
+      const paid = Object.values(expected).reduce((total, calls) => total + calls, 0)
       const { calls, inputTokens, outputTokens, estimatedCostUsd } = usage.answer.totals
+      const local = calls - paid
       // The simulated model reports 100 and 20 tokens for each call. Nobody set a price for it, so its cost is not known.
-      equal("tokens", [inputTokens, outputTokens], [{ known: calls * 100, unknownCalls: 0 }, { known: calls * 20, unknownCalls: 0 }])
-      equal("the cost", estimatedCostUsd, { known: null, unknownCalls: calls })
+      equal("tokens", [inputTokens, outputTokens], [{ known: paid * 100, unknownCalls: local }, { known: paid * 20, unknownCalls: local }])
+      equal("calls of an unknown cost", estimatedCostUsd.unknownCalls, paid)
       const runs = await ben.call("getRunStatistics", { query: period() })
       holds("no run of a review", runs.byRole.every(({ role }) => role in expected))
-      return `${calls} calls, ${runs.totals.runs} runs`
+      return `${paid} paid and ${local} local calls, ${runs.totals.runs} runs`
     })
   }
 
@@ -206,8 +219,8 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       equal("for an Admin", (await ana.refused("getConversation", { params })).code, "not_found")
       equal("a question by an Admin", (await ana.refused("deleteConversation", { params, body: {} })).code, "not_found")
       equal("the list of the Admin", (await ana.call("listConversations")).total, 0)
-      const { total } = await ana.call("listActivity", { query: { q: "What is the limit of an attachment?" } })
-      equal("the activity", total, 0)
+      const read = JSON.stringify([await ana.call("listActivity", { query: { limit: 100 } }), await ana.call("listTasks", { query: { limit: 100 } }), await ana.call("listAuditEvents", { query: { limit: 100 } }), await ana.call("discover", { query: { q: "attachment", limit: 50 } })])
+      equal("what an Admin reads", ["What is the limit of an attachment", kept.conversation].filter(text => read.includes(text)), [])
       const { conversation } = await ben.call("createConversation", { body: { title: "For a moment" } })
       await ben.ask(conversation.id, "Is there a rule about uploads?")
       await ben.call("deleteConversation", { params: { conversationId: conversation.id }, body: {} })
@@ -235,6 +248,84 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       equal("the inbox", (await ben.call("listNotifications", { query: { limit: 100 } })).items.map(({ id }) => id), kept.inbox)
       equal("the conversation", (await ben.call("getConversation", { params: { conversationId: kept.conversation } })).messages.length, 2)
       equal("a kind that is off", (await ben.call("getNotificationPreferences")).inApp.pinned_topic, false)
+    })
+  }
+
+  // J.
+  async function recovery(): Promise<void> {
+    const add = async (name: string) => {
+      await ana.call("addDocument", { body: { name, content: { text: `Nothing to record in ${name}.\n` } } })
+      return until(`the task of ${name}`, async () => (await ana.call("listTasks", { query: { kind: "document", limit: 100 } })).items.find(({ document }) => document?.name === name)?.id)
+    }
+    const detail = (taskId: string) => ana.call("getTask", { params: { taskId } })
+    const settled = (taskId: string) =>
+      until("the task goes on by itself", async () => {
+        const found = await detail(taskId)
+        return found.task.state === "succeeded" && found
+      }, 240)
+    await check("J-1", "an outage of the model stands at the task with what helps, and the task goes on by itself", async () => {
+      await control("model?down=true")
+      const taskId = await add("during-an-outage.md")
+      const failed = await until("the first attempt fails", async () => {
+        const found = await detail(taskId)
+        return found.task.failure && found
+      })
+      const [attempt] = failed.attempts.items
+      equal("the attempt", [attempt!.outcome, attempt!.failure?.code], ["failed", "unavailable"])
+      equal("the task", [failed.task.state, failed.task.waitsFor, failed.recovery[0]?.code], ["pending", "retry_scheduled", "wait"])
+      holds("nothing of the provider", !JSON.stringify(failed).includes("simulated outage"))
+      const { schedule, index } = await ana.call("getRuntimeDiagnostics")
+      holds("the diagnostics", schedule.length > 0 && index.projections.length > 0)
+      equal("a Member", (await ben.refused("getTask", { params: { taskId } })).code, "forbidden")
+      await control("model?down=false")
+      const { attempts } = await settled(taskId)
+      equal("the attempts", attempts.items.map(({ outcome }) => outcome), ["failed", "completed"])
+    })
+    await check("J-2", "after a crash in the middle of a call the document is read once more, and an open answer has an end", async () => {
+      const { conversation } = await ben.call("createConversation", { body: { title: null } })
+      const params = { conversationId: conversation.id }
+      await control("model?hold=true")
+      const taskId = await add("during-a-crash.md")
+      const answer = ben.ask(conversation.id, "Is there a limit?").catch(() => null)
+      await until("both wait for the model", async () => (await modelNow()).waiting >= 2)
+      await kill()
+      await answer
+      await control("model?hold=false")
+      const { model } = await modelNow()
+      await restart()
+      const last = await until("the answer has an end", async () => {
+        const { messages } = await ben.call("getConversation", { params })
+        const found = messages.at(-1)!
+        return found.role === "assistant" && found.state !== "running" && found
+      })
+      equal("the answer", [last.state, last.state === "failed" && last.failure.code], ["failed", "unavailable"])
+      const { attempts } = await settled(taskId)
+      equal("the attempts", attempts.items.map(({ outcome }) => outcome), ["unfinished", "completed"])
+      equal("one more call", (await modelNow()).model - model, 1)
+      equal("the next answer", (await ben.ask(conversation.id, "And now?")).at(-1)!.type, "completed")
+    })
+  }
+
+  // What GitHub shows to the stored token, and what the readings brought (#122). GitHub is simulated.
+  async function repositories(): Promise<void> {
+    await check("P", "an Admin sees what the token reaches, and every member how the readings went", async () => {
+      const { reason, account } = await ana.call("getGitHubConnection")
+      equal("the account", [reason, account?.login], ["available", "example-reader"])
+      const { items } = await ana.call("discoverRepositories")
+      equal("the repositories", items.map(({ repository, subscription }) => [repository, subscription?.enabled]), [["example/harbor", true], ["example/lighthouse", true]])
+      const { remote, collectsDefaultBranch } = await ana.call("inspectRepository", { params: REPOSITORY })
+      equal("the branch", [remote?.defaultBranch, collectsDefaultBranch], ["main", true])
+      const { items: readings } = await ben.call("listRepositorySyncs", { params: REPOSITORY, query: { limit: 100 } })
+      equal("no failure", readings.filter(({ outcome }) => outcome !== "completed"), [])
+      const found = readings.filter(({ found }) => found > 0)
+      // The backfill widened the period, and the usual reading before it found the pull request already.
+      equal("what they found", found.map(({ pullRequests }) => pullRequests.map(({ number }) => number)), [[41]])
+      holds("both kinds", new Set(readings.map(({ kind }) => kind)).size === 2)
+      const { foundBy, links } = await ana.call("getTask", { params: { taskId: found[0]!.pullRequests[0]!.taskId } })
+      equal("the reading", foundBy?.id, found[0]!.id)
+      for (const { ref } of links) await open(ana, ref)
+      for (const name of ["getGitHubConnection", "discoverRepositories"] as const) equal(name, (await ben.refused(name)).code, "forbidden")
+      return `${readings.length} readings`
     })
   }
 
@@ -285,5 +376,5 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
     })
   }
 
-  return { evidence, discovery, inbox, measurement, assistant, preferences, isolation, audit, control }
+  return { evidence, discovery, inbox, measurement, assistant, preferences, isolation, audit, recovery, repositories }
 }

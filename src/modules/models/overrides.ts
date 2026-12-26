@@ -1,13 +1,13 @@
 import { z } from "zod"
-import { ActorKind, Text } from "../../../contracts"
+import { ActorKind, RunKind, Text } from "../../../contracts"
 import { EndpointUrl } from "../../shared/config"
 import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
 import { ModelPrices } from "./prices"
 
 // The roles that call a model. The Distiller is deferred, and a person or an agent calls none.
-export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream, ActorKind.Assistant] as const
+export const MODEL_ROLES = [ActorKind.Provider, ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream, RunKind.Assistant] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
-const isModelRole = (role: ActorKind): role is ModelRole => (MODEL_ROLES as readonly ActorKind[]).includes(role)
+const isModelRole = (role: RunKind): role is ModelRole => (MODEL_ROLES as readonly RunKind[]).includes(role)
 
 const Changes = z.strictObject({
   // Only for a profile that models.yaml does not have.
@@ -42,7 +42,7 @@ export type ModelSelection = {
   orphans: { name: string; problem: string }[]
   providers: ReadonlyMap<string, ModelProvider>
   // `profile` is null if there is none with this name. Nothing takes its place, so that no role changes its model silently.
-  roleOf(role: ActorKind): SelectedRole
+  roleOf(role: RunKind): SelectedRole
   concurrentCalls: number
 }
 

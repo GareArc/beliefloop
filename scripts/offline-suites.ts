@@ -1,6 +1,7 @@
 // The development suites that the offline evaluation may run, each with the cases, the code of a case and the scorer that
 // its paid runner uses. Only the model is a script, and the Belief Space is the simulated one of the tests.
 import {
+  isRecording,
   ActorKind,
   type BeliefRef,
   type CognitiveRead,
@@ -136,7 +137,8 @@ function readRole({ role, events, names, seeds, wanted }: Recorded): { role: Rol
     return event ? referencesIn(event) : null
   }
   for (const judgment of judgments) {
-    const actor = dataOf(events, TraceEventName.RunStarted)[0]?.invocation.actor.kind ?? ActorKind.Investigator
+    const runner = dataOf(events, TraceEventName.RunStarted)[0]?.invocation.actor
+    const actor = runner && isRecording(runner) ? runner.kind : ActorKind.Investigator
     const problem = findJudgmentProblem({ seeds: judgment.results.map(({ seed }) => seed), minWatermark: 0 }, judgment, { actor, returned })
     if (problem) fail(FailureKind.InvalidReference, problem)
   }

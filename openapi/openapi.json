@@ -8461,6 +8461,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "problem": null
+                        },
+                        {
+                          "role": "assistant",
+                          "profile": "standard",
+                          "source": "default",
+                          "provider": "deepseek",
+                          "model": "deepseek-flash",
+                          "problem": null
                         }
                       ],
                       "profiles": [
@@ -8476,7 +8484,8 @@
                           },
                           "usedBy": [
                             "investigator",
-                            "dream"
+                            "dream",
+                            "assistant"
                           ]
                         },
                         {
@@ -8598,6 +8607,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "problem": null
+                        },
+                        {
+                          "role": "assistant",
+                          "profile": "standard",
+                          "source": "default",
+                          "provider": "deepseek",
+                          "model": "deepseek-flash",
+                          "problem": null
                         }
                       ],
                       "profiles": [
@@ -8613,7 +8630,8 @@
                           },
                           "usedBy": [
                             "investigator",
-                            "dream"
+                            "dream",
+                            "assistant"
                           ]
                         },
                         {
@@ -8730,6 +8748,14 @@
                         },
                         {
                           "role": "dream",
+                          "profile": "standard",
+                          "source": "default",
+                          "provider": "deepseek",
+                          "model": "deepseek-flash",
+                          "problem": null
+                        },
+                        {
+                          "role": "assistant",
                           "profile": "standard",
                           "source": "default",
                           "provider": "deepseek",
@@ -8912,6 +8938,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "problem": null
+                    },
+                    {
+                      "role": "assistant",
+                      "profile": "standard",
+                      "source": "default",
+                      "provider": "deepseek",
+                      "model": "deepseek-flash",
+                      "problem": null
                     }
                   ],
                   "profiles": [
@@ -8926,7 +8960,8 @@
                         "maxRequestBytes": 262144
                       },
                       "usedBy": [
-                        "dream"
+                        "dream",
+                        "assistant"
                       ]
                     },
                     {
@@ -9210,6 +9245,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "problem": null
+                    },
+                    {
+                      "role": "assistant",
+                      "profile": "standard",
+                      "source": "default",
+                      "provider": "deepseek",
+                      "model": "deepseek-flash",
+                      "problem": null
                     }
                   ],
                   "profiles": [
@@ -9225,7 +9268,8 @@
                       },
                       "usedBy": [
                         "investigator",
-                        "dream"
+                        "dream",
+                        "assistant"
                       ]
                     },
                     {
@@ -9567,6 +9611,14 @@
                     },
                     {
                       "role": "dream",
+                      "profile": "standard",
+                      "source": "default",
+                      "provider": "deepseek",
+                      "model": "deepseek-flash",
+                      "problem": null
+                    },
+                    {
+                      "role": "assistant",
                       "profile": "standard",
                       "source": "default",
                       "provider": "deepseek",
@@ -17392,7 +17444,7 @@
                 "dream",
                 "assistant"
               ],
-              "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+              "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked"
             }
           }
         ],
@@ -17500,7 +17552,7 @@
                               "dream",
                               "assistant"
                             ],
-                            "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+                            "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked"
                           },
                           "runs": {
                             "type": "integer",
@@ -17886,7 +17938,7 @@
                 "dream",
                 "assistant"
               ],
-              "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+              "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked"
             }
           },
           {
@@ -18156,7 +18208,7 @@
                               "dream",
                               "assistant"
                             ],
-                            "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+                            "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked"
                           },
                           "calls": {
                             "type": "integer",
@@ -18730,7 +18782,7 @@
                                       "dream",
                                       "assistant"
                                     ],
-                                    "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members"
+                                    "description": "`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked"
                                   },
                                   {
                                     "type": "null"
@@ -22953,7 +23005,7 @@
         "tags": [
           "Assistant"
         ],
-        "summary": "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
+        "summary": "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
         "x-access": "member",
         "x-implementation-status": "implemented",
         "parameters": [
@@ -33487,8 +33539,7 @@
               "dream",
               "distiller",
               "human",
-              "agent",
-              "assistant"
+              "agent"
             ]
           },
           "id": {
@@ -35929,7 +35980,7 @@
               "refused",
               "failed"
             ],
-            "description": "Only `applied` changed anything for certain. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped"
+            "description": "Only `applied` changed anything. Of the same change by two servers or by a command at one moment, both can say it. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped"
           },
           "reason": {
             "anyOf": [
@@ -39557,7 +39608,7 @@
                 "type": "null"
               }
             ],
-            "description": "How far the reading got. `settledAt` is null for a conclusion, whose time is not recorded. Null without a `record`, and for a Ticket that nobody resolved"
+            "description": "How far the reading got. `settledAt` is null for a conclusion that an earlier version read, because that time was not recorded. Null without a `record`, and for a Ticket that nobody resolved"
           },
           "operationId": {
             "anyOf": [
@@ -40710,7 +40761,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
               },
               "citations": {
                 "type": "array",
@@ -40749,7 +40800,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
               },
               "citations": {
                 "type": "array",
@@ -40792,7 +40843,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
               },
               "citations": {
                 "type": "array",
@@ -40835,7 +40886,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
               },
               "citations": {
                 "type": "array",
@@ -41106,7 +41157,7 @@
                   },
                   "text": {
                     "type": "string",
-                    "description": "The text so far. Empty until the first word is there"
+                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
                   },
                   "citations": {
                     "type": "array",
@@ -41163,7 +41214,7 @@
                   },
                   "text": {
                     "type": "string",
-                    "description": "The text so far. Empty until the first word is there"
+                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
                   },
                   "citations": {
                     "type": "array",

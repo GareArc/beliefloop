@@ -123,7 +123,7 @@ const pullRequestTasks = (sources: Pick<Sources, "repositories" | "pullRequests"
 }
 
 const CONCLUSION = "conclusion/"
-const toConclusionTask = ({ ticketId, question, resolvedAt, state, attempts, lastFailure, nextAttemptAt }: HandoffRecord, query: TaskQuery): RuntimeTask => ({
+const toConclusionTask = ({ ticketId, question, resolvedAt, state, attempts, lastFailure, nextAttemptAt, settledAt }: HandoffRecord, query: TaskQuery): RuntimeTask => ({
   ...NO_LINKS,
   id: `${CONCLUSION}${ticketId}`,
   kind: RuntimeTaskKind.Conclusion,
@@ -131,8 +131,7 @@ const toConclusionTask = ({ ticketId, question, resolvedAt, state, attempts, las
   ...(state === Pending ? waiting(nextAttemptAt, query) : NOT_WAITING),
   title: question,
   createdAt: resolvedAt,
-  // The time is not recorded.
-  finishedAt: null,
+  finishedAt: settledAt,
   attempts,
   failure: state === Succeeded ? null : shownFailure(lastFailure),
   retry: state === Failed ? { operation: "retryResolution", params: { ticketId } } : null,

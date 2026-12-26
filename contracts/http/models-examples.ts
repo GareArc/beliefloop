@@ -21,9 +21,10 @@ const settings: ModelSettings = {
     { role: "investigator", profile: "standard", source: "default", provider: "deepseek", model: "deepseek-flash", problem: null },
     { role: "skeptic", profile: "second-opinion", source: "assigned", provider: "acme", model: "acme-large", problem: null },
     { role: "dream", profile: "standard", source: "default", provider: "deepseek", model: "deepseek-flash", problem: null },
+    { role: "assistant", profile: "standard", source: "default", provider: "deepseek", model: "deepseek-flash", problem: null },
   ],
   profiles: [
-    { name: "standard", origin: "built_in", provider: "deepseek", model: "deepseek-flash", maxRequestBytes: MIB / 4, builtIn: { model: "deepseek-flash", maxRequestBytes: MIB / 4 }, usedBy: ["investigator", "dream"] },
+    { name: "standard", origin: "built_in", provider: "deepseek", model: "deepseek-flash", maxRequestBytes: MIB / 4, builtIn: { model: "deepseek-flash", maxRequestBytes: MIB / 4 }, usedBy: ["investigator", "dream", "assistant"] },
     { name: "extraction", origin: "built_in", provider: "deepseek", model: "deepseek-flash", maxRequestBytes: MIB, builtIn: { model: "deepseek-flash", maxRequestBytes: MIB }, usedBy: ["provider"] },
     { name: "expert", origin: "built_in", provider: "acme", model: "acme-medium", maxRequestBytes: MIB / 4, builtIn: { model: "acme-medium", maxRequestBytes: MIB / 4 }, usedBy: [] },
     { name: "second-opinion", origin: "added", provider: "acme", model: "acme-large", maxRequestBytes: MIB / 4, builtIn: null, usedBy: ["skeptic"] },

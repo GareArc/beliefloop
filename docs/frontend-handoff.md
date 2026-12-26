@@ -127,8 +127,11 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 - A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
 - A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
 - Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.
+- `assistant` is a role since #113. `getModelSettings` has five roles, and `getModelUsage` can name it. A client that was generated earlier or that has one label for each role needs it. In `getModelUsage` the `estimatedCostUsd` of a local model is 0 since then, and null still means unknown.
 
 **Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
+
+**Answers of the assistant.** A model wrote the text from what sources say, so treat it as foreign. Simple Markdown is fine. Show no HTML of it, load no image and open no address that it names. Only `citations` lead somewhere. A member can have two answers written at once.
 
 ## Setup of the workspace
 

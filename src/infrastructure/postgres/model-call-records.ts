@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm"
-import type { ActorKind, ModelPurpose, ModelUsage } from "../../../contracts"
+import type { ModelPurpose, ModelUsage, RunKind } from "../../../contracts"
 import { TraceEventName } from "../../../contracts"
 import type { Measured, MeasuredCalls, ModelCallRecords } from "../../application/models"
 import { LOCAL_MODEL_PREFIX } from "../../modules/models"
@@ -107,7 +107,7 @@ export function measuredFrom(row: MeasureRow): MeasuredCalls {
 }
 
 export function createModelCallRecords({ db }: Pick<Database, "db">): ModelCallRecords {
-  type Row = MeasureRow & { day: string; role: ActorKind | null; profile: string; model: string; purpose: ModelPurpose | null }
+  type Row = MeasureRow & { day: string; role: RunKind | null; profile: string; model: string; purpose: ModelPurpose | null }
   return {
     async linesBetween(from, end) {
       const rows = await translated(() =>

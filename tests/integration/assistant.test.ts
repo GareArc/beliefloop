@@ -2,7 +2,7 @@
 // vendor of the model, which plays back what a test wrote, and the encoder. The gateway and everything else is real.
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import type { AssistantEvent } from "../../contracts/http"
+import { type AssistantEvent, MODEL_OPERATIONS } from "../../contracts/http"
 import { MODEL_ROLES } from "../../src/modules/models"
 import type { Clock } from "../../src/shared/clock"
 import { ControlledClock } from "../clock"
@@ -196,6 +196,8 @@ describe("a conversation", () => {
       expect(status, path).toBe(200)
       for (const word of ["kestrel", answerId, id]) expect(JSON.stringify(body), path).not.toContain(word)
     }
+    const { lines } = MODEL_OPERATIONS.getModelUsage.response.parse((await process1.send("GET", "/api/settings/models/usage", "alex")).body)
+    expect(lines.some(({ role, calls }) => role === "assistant" && calls > 0)).toBe(true)
     expect((await process1.send("GET", `/api/judgments/${encodeURIComponent(`assistant/${answerId}`)}`, "alex")).status).toBe(404)
     const found = await process1.app.memory.read.search({ text: "kestrelanswer" }, { outsideRun: true })
     expect(JSON.stringify(found)).not.toContain("kestrel")
@@ -222,6 +224,23 @@ describe("one answer at a time", () => {
     release()
     for (const answer of [answers.find(({ status }) => status === 200)!, parallel]) expect((eventsIn(await answer.text()) as AssistantEvent[]).at(-1)!.type).toBe("completed")
     expect((await process1.answer(id, "Now?")).at(-1)!.type).toBe("completed")
+    await second.app.close()
+  })
+
+  test("a member has two at once in all conversations and processes, and nobody else waits for them", async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<void>()
+    vendor.pieces = [() => held, "Yes."]
+    const second = await startAssistant(database.url, vendor.url)
+    const ids = await Promise.all(Array.from({ length: 5 }, () => process1.create()))
+    const answers = await Promise.all(ids.map((id, index) => (index % 2 === 0 ? process1 : second).ask(id, "Is it?")))
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 200, 409, 409, 409])
+    for (const answer of answers.filter(({ status }) => status === 409)) expect(((await answer.json()) as { error: { message: string } }).error.message).toBe("2 of your answers are being written. Wait for one or stop it.")
+    const other = await process1.ask(await process1.create("sam"), "Is it?", "sam")
+    expect(other.status).toBe(200)
+    release()
+    for (const answer of [...answers.filter(({ status }) => status === 200), other]) expect((eventsIn(await answer.text()) as AssistantEvent[]).at(-1)!.type).toBe("completed")
+    const refused = ids[answers.findIndex(({ status }) => status === 409)]!
+    expect((await process1.answer(refused, "Now?")).at(-1)!.type).toBe("completed")
     await second.app.close()
   })
 

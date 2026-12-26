@@ -94,7 +94,7 @@ export const Citation = z.strictObject({
 })
 export type Citation = z.infer<typeof Citation>
 
-const ANSWER_TEXT = "The text so far. Empty until the first word is there"
+const ANSWER_TEXT = "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
 const answer = {
   id: Id,
   role: z.literal("assistant"),
@@ -179,7 +179,7 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${CONVERSATIONS}/:conversationId/messages`,
     summary:
-      "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
+      "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
     answers: AnswerKind.Events,
     errors: [ApiErrorCode.Conflict],
     params: conversationPath,

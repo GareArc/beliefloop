@@ -21,6 +21,12 @@ startSimulatedGoogle({
 const CATALOG = { ...PULL_REQUESTS, beacon: { ...PULL_REQUESTS.uncovered, repository: "example/lighthouse", number: 7 } }
 const github = githubDouble<keyof typeof CATALOG>(["webLimit", "beacon"], CATALOG)
 let isModelDown = false
+// While it is held, a call of the model gets no answer at all.
+let held: Promise<void> | null = null
+let letGo = () => {}
+let waiting = 0
+// The library of the local embedding model asks for this file whenever it loads, although the weights are mounted.
+const EMBEDDING = "/repository/node_modules/@huggingface/transformers/.cache/Xenova/multilingual-e5-small"
 let githubRequests = 0
 // How many of them brought the token.
 let githubWithToken = 0
@@ -45,6 +51,11 @@ async function answer(request: Request): Promise<Response> {
     if (bearerOf(request)) githubWithToken++
     return github.fetch(request)
   }
+  if (host === "huggingface.co") {
+    const [version] = [...new Bun.Glob("*/tokenizer_config.json").scanSync(EMBEDDING)]
+    if (version && url.pathname.endsWith("/tokenizer_config.json")) return new Response(Bun.file(`${EMBEDDING}/${version}`))
+    return Response.json({ error: "simulated: no such file" }, { status: 404 })
+  }
   if (host === "api.deepseek.com") {
     if (isModelDown) return Response.json({ error: { message: "simulated outage" } }, { status: 503 })
     const key = (ACCEPTANCE.modelKeys as readonly string[]).indexOf(bearerOf(request))
@@ -53,6 +64,11 @@ async function answer(request: Request): Promise<Response> {
     if (request.method === "GET" && url.pathname.endsWith("/models")) return Response.json({ object: "list", data: ACCEPTANCE.models.map(id => ({ id, object: "model" })) })
     const { messages, model, stream } = (await request.json()) as { messages: { role: string; content: string }[]; model: string; stream?: boolean }
     modelCalls.push({ key, model })
+    if (held) {
+      waiting++
+      await held
+      return Response.json({ error: { message: "simulated: nobody waits any more" } }, { status: 503 })
+    }
     // The assistant looks for nothing more and cites the first record, and one that it was not given.
     if (messages.some(({ role, content }) => role === "system" && content.includes("You prepare the answer to a question"))) {
       vendor.asked.push("assistant")
@@ -65,11 +81,15 @@ async function answer(request: Request): Promise<Response> {
     return Response.json(answerAsVendor(messages, vendor))
   }
   // For the run itself.
-  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, asked: Object.fromEntries(Object.entries(Object.groupBy(vendor.asked, role => role)).map(([role, calls]) => [role, calls!.length])), github: github.reads, githubRequests, githubWithToken, modelCalls })
+  if (url.pathname === "/control/calls") return Response.json({ model: vendor.asked.length, asked: Object.fromEntries(Object.entries(Object.groupBy(vendor.asked, role => role)).map(([role, calls]) => [role, calls!.length])), github: github.reads, githubRequests, githubWithToken, modelCalls, waiting })
   if (url.pathname.startsWith("/control/merge/")) return Response.json({ merged: github.merge(url.pathname.split("/").at(-1) as keyof typeof CATALOG, new Date().toISOString()) })
   if (url.pathname === "/control/model") {
     isModelDown = url.searchParams.get("down") === "true"
-    return Response.json({ isModelDown })
+    letGo()
+    held = null
+    waiting = 0
+    if (url.searchParams.get("hold") === "true") held = new Promise(resolve => (letGo = resolve))
+    return Response.json({ isModelDown, isHeld: held !== null })
   }
   return Response.json({ message: `No double for ${host}${url.pathname}` }, { status: 404 })
 }

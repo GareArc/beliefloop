@@ -137,7 +137,7 @@ export function createAuditReader({ db }: Pick<Database, "db">): AuditReader {
 
   async function find(id: string): Promise<Position | null> {
     const { source, id: key } = positionOf({ id, at: "" })
-    const table = { audit: auditEvents, settings: settingsChanges }[source as string]
+    const table = source === "audit" ? auditEvents : source === "settings" ? settingsChanges : null
     if (table) {
       const [row] = await translated(() => db.select({ at: table.at }).from(table).where(eq(table.id, numberOf(key))))
       return row ? { at: row.at, source, id: key } : null

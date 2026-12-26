@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, lt, type SQL, sql } from "drizzle-orm"
 import type { Id } from "../../../contracts"
 import { type Answer, type AnswerEnd, AnswerState, type AssistantStore, type ConversationRecord, type EndedAnswer, type Message } from "../../modules/assistant"
 import type { Database } from "./database"
@@ -69,6 +69,7 @@ export function createAssistantStore({ db, transaction }: Pick<Database, "db" | 
 
     ask: ({ personId, conversationId, question, answerId, aliveUntil, limits }) =>
       transaction(async queries => {
+        await queries.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`assistant:${personId}`}, 0))`)
         if (!(await lock(queries, own(personId, conversationId)))) return "not_found"
         const [known] = await queries
           .select({ count: sql<number>`count(*)::int`, isAnswering: sql<boolean>`coalesce(bool_or(${isRunning}), false)` })
@@ -77,6 +78,9 @@ export function createAssistantStore({ db, transaction }: Pick<Database, "db" | 
         const { count, isAnswering } = known!
         if (isAnswering) return "answering"
         if (count + 2 > limits.messages) return "full"
+        // One whose process was not heard of in time is over, also if nobody has ended it yet.
+        const others = queries.select({ id: messages.id }).from(messages).innerJoin(conversations, eq(conversations.id, messages.conversationId))
+        if ((await others.where(and(eq(conversations.personId, personId), isRunning, gt(messages.aliveUntil, question.createdAt)))).length >= limits.answers) return "busy"
         const said = await queries.select({ role: messages.role, text: messages.text }).from(messages).where(eq(messages.conversationId, conversationId)).orderBy(desc(messages.position)).limit(limits.said)
         const { id, role, text, createdAt } = question
         await queries.insert(messages).values([

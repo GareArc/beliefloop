@@ -1,5 +1,7 @@
 import { z } from "zod"
 import {
+  isRecording,
+  type RunActor,
   type ExecutionContext,
   findDispositionProblem,
   findJudgmentProblem,
@@ -21,7 +23,7 @@ import {
 import { toJson } from "./instrument"
 import { NewTraceEvent, type TraceStore } from "./store"
 
-export type RecordedRun = Pick<ExecutionContext, "runId" | "taskId" | "actor">
+export type RecordedRun = Pick<ExecutionContext<RunActor>, "runId" | "taskId" | "actor">
 export type TraceRecorderPorts = { store: TraceStore; now?: () => Date }
 
 // The shared schemas also read old events. A new one of these names has to use the words of today.
@@ -64,7 +66,10 @@ export function createTraceRecorder(ports: TraceRecorderPorts, { runId, taskId, 
     if (operationId !== taskId) throw invalid("names another operation than this run's task")
   }
 
+  const refused = () => new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
+
   async function checkDisposition(disposition: Disposition): Promise<void> {
+    if (!isRecording(actor)) throw refused()
     const judged = await store.findJudgment(disposition.candidate.operationId)
     const judgment = judged && JudgmentRecord.parse(judged.data)
     const problem = findDispositionProblem(disposition, judgment, { actor: actor.kind, ...(await readsOfRun()) })
@@ -96,9 +101,7 @@ export function createTraceRecorder(ports: TraceRecorderPorts, { runId, taskId, 
     },
 
     async recordJudgment(unit, judgment) {
-      if (!JUDGING_ROLES.has(actor.kind)) {
-        throw new OperationError(OperationErrorCode.Forbidden, `${actor.kind} cannot record a judgment`)
-      }
+      if (!isRecording(actor) || !JUDGING_ROLES.has(actor.kind)) throw refused()
       const record: JudgmentRecord = { operationId: taskId, ...parse(Judgment, { results: judgment.results }) }
       const problem = findJudgmentProblem(unit, record, { actor: actor.kind, ...(await readsOfRun()) })
       if (problem) throw invalid(problem)

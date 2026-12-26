@@ -1,4 +1,5 @@
 import {
+  type RunActor,
   type EmbeddingModel,
   type ExecutionContext,
   type GenerationRequest,
@@ -31,7 +32,7 @@ export type ScriptedStep = { usage?: ModelUsage } & (
 export class ScriptedModel implements ModelGateway {
   constructor(private readonly steps: ScriptedStep[]) {}
 
-  async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
+  async generate<T>(request: GenerationRequest<T>, context: ExecutionContext<RunActor>): Promise<GenerationResult<T>> {
     context.signal.throwIfAborted()
     const { instructions, messages, purpose = null } = request
     const input = toJson({ instructions, messages: messages.map(withoutProviderState) })

@@ -1,5 +1,5 @@
 export { ANSWER_BUDGET, type AnsweringPorts, type AnswerPart, createAnswering, READ_TOOLS, type WriteAnswer } from "./answering"
-export { type AnswerEvent, type AskResult, type Assistant, type AssistantPorts, createAssistant, MAX_MESSAGES } from "./assistant"
+export { type AnswerEvent, type AskResult, type Assistant, type AssistantPorts, createAssistant, MAX_ANSWERS, MAX_MESSAGES } from "./assistant"
 export { type CitedText, createCitationFilter } from "./citations"
 export * from "./ports"
 export { ASSISTANT_TASK_PREFIX, withoutContent } from "./trace"

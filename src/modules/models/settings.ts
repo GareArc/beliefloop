@@ -1,4 +1,4 @@
-import { ActorKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { RunKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
@@ -254,7 +254,7 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     },
 
     // What the next call of the role uses. Rejects with what is missing.
-    async generation(role: ActorKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
+    async generation(role: RunKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
       const { current, selection, keyOf, priceOf } = await read()
       const { name, profile } = selection.roleOf(role)
       if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })

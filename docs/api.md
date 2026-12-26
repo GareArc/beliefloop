@@ -4587,6 +4587,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4602,7 +4610,8 @@ Response:
       },
       "usedBy": [
         "investigator",
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -4747,6 +4756,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4761,7 +4778,8 @@ Response:
         "maxRequestBytes": 262144
       },
       "usedBy": [
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -4906,6 +4924,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4921,7 +4947,8 @@ Response:
       },
       "usedBy": [
         "investigator",
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -5096,6 +5123,14 @@ Response:
     },
     {
       "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "assistant",
       "profile": "standard",
       "source": "default",
       "provider": "deepseek",
@@ -9364,7 +9399,7 @@ Response:
 
 ### POST /api/me/assistant/conversations/:conversationId/messages
 
-Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`.
+Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `interrupted`, `failed`, `withoutEvidence`, `conflict: answering`, `conflict: full`, `unavailable: noModel`.
 

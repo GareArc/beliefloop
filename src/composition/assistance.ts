@@ -1,4 +1,4 @@
-import { ActorKind } from "../../contracts"
+import { RunKind } from "../../contracts"
 import { createAssistantHandlers } from "../application/assistant"
 import { createAssistantStore } from "../infrastructure/postgres/assistant-store"
 import { createAnswering, createAssistant, withoutContent } from "../modules/assistant"
@@ -29,11 +29,11 @@ export function createAssistance({ clock, log, settings, database, traces, memor
   }
   const assistant = createAssistant({
     store: createAssistantStore(database),
-    write: createAnswering({ read: memory.read, tickets, gateway: models.generation(ActorKind.Assistant) }),
+    write: createAnswering({ read: memory.read, tickets, gateway: models.generation(RunKind.Assistant) }),
     run: runner.run,
     paidWork,
     async modelProblem() {
-      const own = (await modelSettings.readiness()).problems.filter(({ role }) => role === ActorKind.Assistant)
+      const own = (await modelSettings.readiness()).problems.filter(({ role }) => role === RunKind.Assistant)
       if (own.length === 0) return null
       return own.some(({ code }) => code === "key_missing") ? "key_missing" : "rejected"
     },

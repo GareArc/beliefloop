@@ -6,7 +6,7 @@ A running server with a model key calls a paid model on its own. This page lists
 
 | Switch | Effect |
 |---|---|
-| **Pause**, `POST /api/runtime/paid-calls/pause` | No paid model call starts any more once it answered: not for a document, a pull request, a conclusion, an investigation, a review, a retry, a command, nor the next call of a job that runs. Calls that are on their way finish. It holds for every process on the database and outlasts a restart, and neither a new key nor other settings end it. Everything waits and uses up no attempt. `…/resume` goes on |
+| **Pause**, `POST /api/runtime/paid-calls/pause` | No paid model call starts any more once it answered: not for a document, a pull request, a conclusion, an investigation, a review, a retry, a command, a question to the assistant, nor the next call of a job that runs. Calls that are on their way finish. It holds for every process on the database and outlasts a restart, and neither a new key nor other settings end it. Everything waits and uses up no attempt. `…/resume` goes on |
 | No model key | No call at all. The server starts, and documents, pull requests, conclusions and Seeds wait. A stored key takes them up at once |
 | Settings of the runtime, `PUT /api/settings/runtime` | Each kind of background work on or off, how often, and the hard limits of calls, without a restart |
 | `BACKGROUND_WORK=off` | The server only reads what comes in: documents, pull requests and conclusions. Nothing looks for findings, nothing is reviewed and Dream does not run |
@@ -34,10 +34,11 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 | Dream, new guidance | Every minute it looks for new versions of documents marked as guidance and checks what they brought in | 4 calls per Belief, 10 checks per minute | `off`, or do not mark the document |
 | Dream, random sample | 5 Active Beliefs in every period of 6 hours. The first server start in a period does it at once | 4 calls per check | `off`, `reduced` |
 | Dream, inferences on a retired Belief | After a retirement | 4 calls per check, 5 checks per retirement | `off` |
+| An answer of the assistant | When a member asks. Every member may, and **no hourly limit** holds for it | 8 calls and 2 minutes per answer. 2 answers of one member at once | Pause paid calls, or choose a cheaper model for the role `assistant` |
 
 - **Topics** cost no call of their own. A role suggests them in the answer that asks the question.
 - **Retries.** An investigation, a review and a check of Dream share their calls between all attempts. A failed extraction starts again with its 4 calls, also when somebody presses "Try again".
-- **Tokens** are a soft limit: 500,000 for an extraction, 60,000 for a unit, 40,000 for a review and for a check of Dream. The last call can pass it.
+- **Tokens** are a soft limit: 500,000 for an extraction, 60,000 for a unit, 40,000 for a review and for a check of Dream, 80,000 for an answer of the assistant. The last call can pass it.
 - A refused key or an unknown model stops the work, and the tasks wait. It goes on when an Admin changes the model settings, and never against a pause. The same holds for an account without credit: once it has some, store the key again, or restart.
 - **Another model** for a role costs what that provider asks. The limits count calls and tokens, also if a [price](#what-it-comes-to) is known.
 - A test of a provider asks for its list of models only and costs nothing.

@@ -78,7 +78,7 @@ export const AuditEvent = z.strictObject({
   target: z.strictObject({ kind: z.enum(AuditTargetKind), id: Text }).nullable().describe("What it was about: an ID, or the name of a repository, a document, an area of the settings or an operation of this API"),
   outcome: z
     .enum(AuditOutcomeName)
-    .describe("Only `applied` changed anything for certain. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped"),
+    .describe("Only `applied` changed anything. Of the same change by two servers or by a command at one moment, both can say it. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped"),
   reason: Text.nullable().describe("A code that says why it was refused or failed. For a sign-in one of the values of `signInError`"),
   details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(Text)])).describe("Names and safe values that belong to the action, such as `from` and `to` of a role. Never a secret or a text of the request"),
   correlationId: Id.nullable().describe("The same for everything that one request did, and in its answer as `X-Request-Id`. Null for what no request did"),

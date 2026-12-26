@@ -8,17 +8,26 @@ const OPEN = /[ \t]*(?:\[[\d\s,[]*)?$/
 // Only a number that the server handed out leaves this as a citation. It is told once, before the first text that has it.
 // Any other number in brackets is taken out of the text, with its brackets. Left in, a reader would look for the record
 // behind it, and the text says enough without it.
+// What follows a bracket cannot turn it into a link or an image. Words in a source could make the model write an address, and
+// a reader who follows a citation, or whose client loads an image, would leave the product.
 // Text that could still become a group waits for the next piece, so it does not matter where the model cuts its pieces.
 export function createCitationFilter(isKnown: (number: number) => boolean) {
   const told = new Set<number>()
   let waiting = ""
   let half = ""
+  let isAfterBracket = false
+
+  const withoutLinks = (text: string) => {
+    const apart = (isAfterBracket ? "]" : "").concat(text).replaceAll(/\](?=[(:])/g, "] ").slice(isAfterBracket ? 1 : 0)
+    isAfterBracket = text.endsWith("]")
+    return apart
+  }
 
   function take(isLast: boolean): CitedText[] {
     const parts: CitedText[] = []
     let text = ""
     const flush = () => {
-      if (text !== "") parts.push({ type: "text", text })
+      if (text !== "") parts.push({ type: "text", text: withoutLinks(text) })
       text = ""
     }
     for (let match = GROUP.exec(waiting); match; match = GROUP.exec(waiting)) {

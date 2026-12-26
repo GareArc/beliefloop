@@ -355,6 +355,22 @@ test("a wrong period, zone, interval or filter is refused before anything is cou
   expect((await started.send("GET", `/api/analytics/overview?${new URLSearchParams(query)}`, "nobody")).status).toBe(400)
 })
 
+test("nobody can narrow down when the assistant was asked: only its day in UTC is told", async () => {
+  const days = [...new Set(history.runs.filter(({ role }) => role === "assistant").map(({ started }) => started))]
+  expect(days.length).toBeGreaterThan(1)
+  const instant = (at: number) => new Date(at).toISOString()
+  for (const day of days) {
+    const own = history.runs.filter(({ role, started }) => role === "assistant" && started === day).length
+    for (const timeZone of ["UTC", "Asia/Kathmandu"]) {
+      const ask = { role: "assistant", interval: "day", timeZone }
+      expect((await get(started, "getRunStatistics", { ...ask, from: instant(day), to: instant(day + 60_000) })).totals.runs).toBe(own)
+      const rest = { ...ask, from: instant(day + 1), to: instant(day + 86_400_000) }
+      expect((await get(started, "getRunStatistics", rest)).totals.runs).toBe(0)
+      expect((await get(started, "getUsageStatistics", rest)).totals.calls).toBe(0)
+    }
+  }
+})
+
 test("a new workspace: without a record everything is 0 and known, and a real question counts once it is published", async () => {
   const own = await createEmptyDatabase()
   // The recorder takes the time of the machine, so what it writes is before this moment.

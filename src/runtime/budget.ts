@@ -1,4 +1,5 @@
 import {
+  type RunActor,
   type Id,
   type InvocationContext,
   OperationError,
@@ -28,17 +29,17 @@ export async function historyOf(traces: Pick<TraceStore, "runsOf" | "findRun">, 
 // causes. So the run with the largest allowance holds the original one, whatever clock stamped it or whatever its ID.
 // Runs that tie on both spent nothing that costs in between, and their invocations are the same apart from the deadline.
 // Only the Runner starts a run, with the first event of the run, so a later `run.started` in a run counts for nothing.
-function originalInvocation(history: TraceEvent[]): InvocationContext | undefined {
+function originalInvocation(history: TraceEvent[]): InvocationContext<RunActor> | undefined {
   const firsts = [...Map.groupBy(history, ({ runId }) => runId).values()].map(events =>
     events.reduce((first, event) => (event.sequence < first.sequence ? event : first)),
   )
   const invocations = firsts
     .filter(({ name }) => name === TraceEventName.RunStarted)
     .map(({ data }) => TRACE_EVENT_DATA[TraceEventName.RunStarted].parse(data).invocation)
-  const larger = (a: InvocationContext, b: InvocationContext) =>
+  const larger = (a: InvocationContext<RunActor>, b: InvocationContext<RunActor>) =>
     b.budget.maxModelCalls > a.budget.maxModelCalls ||
     (b.budget.maxModelCalls === a.budget.maxModelCalls && b.budget.maxTokens > a.budget.maxTokens)
-  return invocations.reduce<InvocationContext | undefined>((found, next) => (found && !larger(found, next) ? found : next), undefined)
+  return invocations.reduce<InvocationContext<RunActor> | undefined>((found, next) => (found && !larger(found, next) ? found : next), undefined)
 }
 
 // A call that met a pause was never sent. Its number is unique among all runs.
@@ -66,7 +67,7 @@ function spentBy(history: TraceEvent[], isCharged: IsCharged) {
   }
 }
 
-export type Allowance = { original: InvocationContext; left: Pick<RunBudget, "maxTokens" | "maxModelCalls"> }
+export type Allowance = { original: InvocationContext<RunActor>; left: Pick<RunBudget, "maxTokens" | "maxModelCalls"> }
 
 // The original invocation of a task and what all its runs left of its budget. Undefined before its first run. Resuming a
 // task and admitting a model call both go by it.

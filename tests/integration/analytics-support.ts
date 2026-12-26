@@ -188,8 +188,10 @@ export async function seedHistory(database: Pick<Database, "db">, [first, last]:
       const ended = status && start + 30_000 + upTo(90_000)
       await writeRun(database, { runId: `run-${task.taskId}-${attempt}`, taskId: task.taskId, actor: task.actor, causes: task.causes, start, end: ended ? { at: ended, status } : null, calls: asked, isCut: task.isCut })
       const role = task.actor.kind as AnalyzedRole
-      if (!task.isCut) runs.push({ started: start, ended: ended || null, role, status })
-      calls.push(...asked.map(call => ({ ...call, cost: call.model === LOCAL ? 0 : call.cost, role: task.isCut ? null : role, taskId: task.taskId, sources: task.sources })))
+      // The day is all that the analytics tell about the assistant. Its lengths stay.
+      const shown = (at: number) => (role === "assistant" ? at - (at % 86_400_000) : at)
+      if (!task.isCut) runs.push({ started: shown(start), ended: ended ? shown(start) + ended - start : null, role, status })
+      calls.push(...asked.map(call => ({ ...call, at: shown(call.at), cost: call.model === LOCAL ? 0 : call.cost, role: task.isCut ? null : role, taskId: task.taskId, sources: task.sources })))
     }
   }
   return { tickets: ticketFacts, beliefs: beliefFacts, deliveries, calls, runs, topicIds }

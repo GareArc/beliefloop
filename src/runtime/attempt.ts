@@ -36,7 +36,7 @@ export async function resume(
 ): Promise<InvocationContext> {
   const { original, left } = allowanceOf(await historyOf(traces, taskId), isCharged) ?? { original: { causes, actor }, left: budget }
   if (original.actor.kind !== actor.kind) throw new OperationError(OperationErrorCode.InvalidInput, "This task belongs to another role")
-  return { taskId, causes: original.causes, actor: original.actor, budget: { ...left, timeoutMs } }
+  return { taskId, causes: original.causes, actor: { kind: actor.kind, id: original.actor.id }, budget: { ...left, timeoutMs } }
 }
 
 // The role gets its own copies of the invocation data, so nothing it changes reaches the commit, Trace or a later task.

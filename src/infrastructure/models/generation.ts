@@ -12,6 +12,7 @@ import {
 } from "ai"
 import { z } from "zod"
 import {
+  type RunActor,
   type ExecutionContext,
   type GenerationRequest,
   type GenerationResult,
@@ -64,7 +65,7 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
   async function call<T, V>(
     operation: string,
     request: GenerationRequest<T>,
-    { trace, signal, allowance }: ExecutionContext,
+    { trace, signal, allowance }: ExecutionContext<RunActor>,
     ask: (model: SdkModel, profile: GenerationProfile, prepared: Prepared) => Promise<Reply<V>>,
     isRead?: () => boolean,
   ) {
@@ -84,7 +85,7 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
   }
 
   return {
-    async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
+    async generate<T>(request: GenerationRequest<T>, context: ExecutionContext<RunActor>): Promise<GenerationResult<T>> {
       const { value, ...recorded } = await call("model.generate", request, context, (model, profile, prepared) => ask(model, profile, request, prepared, context.signal))
       return { ...value, ...recorded }
     },

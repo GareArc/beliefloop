@@ -27,6 +27,11 @@ const BEFORE = -1
 const bucketOrBefore = (at: SQL, span: Span) => sql`greatest(${bucketOf(at, span)}, ${BEFORE}::int)`
 
 const ANALYZED = Object.values(AnalyzedRole)
+// Conversations are private, and in a small team the moment of a question tells who asked it. So whatever the assistant did
+// counts at the begin of its day in UTC, for everybody. A fixed day, because a period or a zone of the reader could narrow it.
+const DAY_MS = 86_400_000
+const shownAt = (at: SQL, role: SQL) => sql`case when ${role} = ${AnalyzedRole.Assistant} then date_trunc('day', ${at}, 'UTC') else ${at} end`
+const withinDays = ({ until }: Span) => new Date(Date.parse(until) + DAY_MS).toISOString()
 const FOUND = [DeliveryState.Admitted, DeliveryState.Empty, DeliveryState.Failed, DeliveryState.Pending] as const
 const foundCounts = (isFound: SQL) => sql.join([sql`${tally(isFound)} as found`, ...FOUND.map(state => sql`${tally(sql`${isFound} and d.state = ${state}`)} as ${sql.identifier(state)}`)], sql`, `)
 type FoundRow = Record<"found" | (typeof FOUND)[number], number>
@@ -61,14 +66,15 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
     })
 
   const scopedCalls = (span: Span, { role, model }: UsageFilter) => sql`
-    ${modelCallsIn(span.edges[0]!, span.until)},
+    ${modelCallsIn(span.edges[0]!, withinDays(span))},
     scoped as materialized (
-      select *, case when role = any(${listOf(ANALYZED, "text")}) then role end as analyzed, ${bucketOf(sql`started_at`, span)} as bucket from model_calls
-      where ${role ? sql`role = ${role}` : sql`true`} and ${model ? sql`model = ${model}` : sql`true`}
+      select *, case when role = any(${listOf(ANALYZED, "text")}) then role end as analyzed, ${bucketOf(sql`shown_at`, span)} as bucket
+      from (select *, ${shownAt(sql`started_at`, sql`role`)} as shown_at from model_calls) as shown
+      where ${isIn(sql`shown_at`, span)} and ${role ? sql`role = ${role}` : sql`true`} and ${model ? sql`model = ${model}` : sql`true`}
     )`
   const lostCalls = (before: Timestamp) => {
     const isLost = sql`not has_ended and started_at < ${before}::timestamptz`
-    return sql`min(started_at) filter (where ${isLost}) as first_lost, max(started_at) filter (where ${isLost}) as last_lost`
+    return sql`min(shown_at) filter (where ${isLost}) as first_lost, max(shown_at) filter (where ${isLost}) as last_lost`
   }
   // The dearest first. Tokens decide while no price is known.
   const dearest = sql`sum(cost) desc nulls last, sum(total_tokens) desc nulls last, count(*) desc`
@@ -211,20 +217,20 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
       const share = (part: number) => sql`(percentile_disc(${part}::float8) within group (order by ms) filter (where ${isEnded}))::float8`
       // The end of a run holds the message of its failure, so only its first word is read.
       const rows = await read<RunRow>(sql`
-        with run as materialized (
+        with recorded as materialized (
           select ${kind} as role, e.timestamp as started_at, ended.at as ended_at, ended.status,
-            greatest(0, round(extract(epoch from ended.at - e.timestamp) * 1000)) as ms, ${bucketOf(sql`e.timestamp`, span)} as bucket
+            greatest(0, round(extract(epoch from ended.at - e.timestamp) * 1000)) as ms, ${shownAt(sql`e.timestamp`, kind)} as shown_at
           from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
           left join lateral (
             select f.timestamp as at, substring(left(f.data::text, 100) from '^\\{"status":"([a-z]+)"') as status
             from ${traceEvents} f where f.run_id = e.run_id and ${isEvent(sql`f`, TraceEventName.RunEnded)} order by f.sequence limit 1
           ) as ended on true
-          where ${isEvent(sql`e`, TraceEventName.RunStarted)} and e.sequence = 0 and ${isNoReview(sql`r.task_id`)} and ${isIn(sql`e.timestamp`, span)}
+          where ${isEvent(sql`e`, TraceEventName.RunStarted)} and e.sequence = 0 and ${isNoReview(sql`r.task_id`)} and e.timestamp >= ${span.edges[0]!}::timestamptz and e.timestamp < ${withinDays(span)}::timestamptz
             and ${kind} = any(${listOf(role ? [role] : ANALYZED, "text")})
-        )
+        ), run as materialized (select *, ${bucketOf(sql`shown_at`, span)} as bucket from recorded where ${isIn(sql`shown_at`, span)})
         select bucket, role, count(*)::int as runs, ${sql.join(Object.values(RunStatus).map(status => sql`${tally(sql`status = ${status}`)} as ${sql.identifier(status)}`), sql`, `)},
           ${share(0.5)} as median_ms, ${share(0.95)} as p95_ms, ${share(1)} as longest_ms,
-          min(started_at) filter (where ${isLost}) as first_lost, max(started_at) filter (where ${isLost}) as last_lost
+          min(shown_at) filter (where ${isLost}) as first_lost, max(shown_at) filter (where ${isLost}) as last_lost
         from run group by grouping sets ((), (bucket), (role))
       `)
       const totals = rows.find(({ bucket, role }) => bucket === null && role === null)!

@@ -30,7 +30,9 @@ describe("the citations of an answer", () => {
     ["zeros in front name the same record", "x [01]", "x [1]", [1]],
     ["blanks and line breaks inside the brackets", "x [ 1\n]", "x [1]", [1]],
     ["what an invented number hides is checked again", "x [[9]1] y [[9]8]", "x [1] y", [1]],
-    ["other brackets stay", "a[i] [x](y) [1-3] [TODO 1] []", "a[i] [x](y) [1-3] [TODO 1] []", []],
+    ["other brackets stay", "a[i] [x] [1-3] [TODO 1] []", "a[i] [x] [1-3] [TODO 1] []", []],
+    ["a citation leads nowhere else", "x [1](https://a.example) [1]: https://a.example", "x [1] (https://a.example) [1] : https://a.example", [1]],
+    ["no other link and no image either", "[x](y) ![s](https://a.example/?q=1) [9](z)", "[x] (y) ![s] (https://a.example/?q=1)(z)", []],
     ["an open bracket at the end stays", "see [1", "see [1", []],
     ["NUL and half a character go", "a\u0000b [\u00001] \ud83d", "ab [1] \ufffd", [1]],
   ] as [string, string, string, number[]][])("%s", (_, written, text, numbers) => {
@@ -47,7 +49,7 @@ describe("the citations of an answer", () => {
     // A fixed sequence, so that a failure can be repeated.
     let seed = 7
     const next = (below: number) => (seed = (seed * 48271) % 2147483647) % below
-    const SIGNS = ["[", "]", "[", "]", "1", "2", "9", "0", ",", " ", "\n", "a", ".", "[1]", "[9]", " [3, 9]", "[12]", "😀"]
+    const SIGNS = ["[", "]", "[", "]", "(", ":", "1", "2", "9", "0", ",", " ", "\n", "a", ".", "[1]", "[9]", " [3, 9]", "[12]", "😀"]
     for (let run = 0; run < 3000; run++) {
       const written = Array.from({ length: 1 + next(14) }, () => SIGNS[next(SIGNS.length)]).join("")
       const pieces: string[] = []
@@ -59,6 +61,7 @@ describe("the citations of an answer", () => {
       const parts = filtered(pieces)
       const text = textOf(parts)
       expect(text, JSON.stringify(pieces)).toBe(textOf(filtered([written])))
+      expect(text, JSON.stringify(pieces)).not.toMatch(/\][(:]/)
       expect(numbersIn(text).toSorted(), JSON.stringify(pieces)).toEqual(citedIn(parts).toSorted())
       const told = new Set<number>()
       let before = ""

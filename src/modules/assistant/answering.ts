@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type CapabilityDescriptor, type ExecutionContext, Id, type JsonValue, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunBudget, Text, type TextGateway, type ToolCall } from "../../../contracts"
+import { type RunActor, type CapabilityDescriptor, type ExecutionContext, Id, type JsonValue, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunBudget, Text, type TextGateway, type ToolCall } from "../../../contracts"
 import { createCitationFilter } from "./citations"
 import { createEvidence, type Evidence, type EvidencePorts, type Found } from "./evidence"
 import type { Citation, Said } from "./ports"
@@ -8,7 +8,7 @@ import { ANSWER, RESEARCH } from "./prompts"
 export type AnsweringPorts = EvidencePorts & { gateway: ModelGateway & TextGateway }
 export type AnswerPart = { type: "delta"; text: string } | { type: "citation"; citation: Citation }
 // Writes one answer, part by part. Resolves once it is whole.
-export type WriteAnswer = (asked: { question: string; said: Said[] }, context: ExecutionContext, tell: (part: AnswerPart) => void) => Promise<void>
+export type WriteAnswer = (asked: { question: string; said: Said[] }, context: ExecutionContext<RunActor>, tell: (part: AnswerPart) => void) => Promise<void>
 
 // What one answer may use. Every physical call counts, also a retry.
 export const ANSWER_BUDGET: RunBudget = { maxTokens: 80_000, maxModelCalls: 8, timeoutMs: 120_000 }
@@ -70,7 +70,7 @@ function earlierOf(said: Said[]): Said[] {
 // Reads first and writes then. The first search needs no model. The model may look for more in a few rounds with tools that
 // only read. The answer itself is a call of its own that has no tool at all, over the numbered records.
 export function createAnswering({ gateway, ...ports }: AnsweringPorts): WriteAnswer {
-  async function research(evidence: Evidence, asked: { question: string; earlier: Said[] }, context: ExecutionContext): Promise<void> {
+  async function research(evidence: Evidence, asked: { question: string; earlier: Said[] }, context: ExecutionContext<RunActor>): Promise<void> {
     const messages: ModelMessage[] = [{ role: "user", content: asData({ ...asked, records: evidence.shown(), notes: evidence.notes() }) }]
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const { modelCalls, tokens } = context.allowance.remaining()

@@ -93,7 +93,6 @@ const WRITE_PERMISSIONS: Readonly<Record<ActorKind, WritePermission>> = {
   [ActorKind.Distiller]: READ_ONLY,
   [ActorKind.Human]: READ_ONLY,
   [ActorKind.Agent]: READ_ONLY,
-  [ActorKind.Assistant]: READ_ONLY,
 }
 
 // Says why a role may not submit this batch. Lifecycle answers `forbidden`.
