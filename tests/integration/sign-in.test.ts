@@ -8,7 +8,7 @@ import { members as memberRows, memberSessions } from "../../src/infrastructure/
 import { createSessionStore } from "../../src/infrastructure/postgres/session-store"
 import type { Members } from "../../src/modules/members"
 import { SESSION_LIFETIME_MS } from "../../src/modules/sessions"
-import { loadAuthConfig } from "../../src/shared/config"
+import { loadAuthSettings } from "../../src/shared/config"
 import { Browser } from "../browser"
 import { type SimulatedGoogle, startSimulatedGoogle } from "../simulated-google"
 import { createStoredMembers } from "./member-support"
@@ -16,9 +16,10 @@ import { createEmptyDatabase, memoryUrlOf, SIGN_IN_ENVIRONMENT } from "./support
 
 setDefaultTimeout(30_000)
 
-const loaded = loadAuthConfig({ ...SIGN_IN_ENVIRONMENT, PUBLIC_BASE_URL: "http://localhost:3000", BOOTSTRAP_ADMIN_EMAIL: "mira@example.com" })
-if (!("config" in loaded)) throw new Error("The invented settings are wrong")
-const { config } = loaded
+// An installation of an earlier version without SETTINGS_ENCRYPTION_KEY: nothing is stored, and the environment applies.
+const loaded = loadAuthSettings({ ...SIGN_IN_ENVIRONMENT, PUBLIC_BASE_URL: "http://localhost:3000", BOOTSTRAP_ADMIN_EMAIL: "mira@example.com" })
+if (!loaded.config || !loaded.legacy.signIn) throw new Error("The invented settings are wrong")
+const config = { ...loaded.config, ...loaded.legacy.signIn }
 const PEOPLE = {
   mira: { sub: "google-1", email: "mira@example.com", name: "Mira Novak", hd: "example.com" },
   ben: { sub: "google-3", email: "ben@example.com", name: "Ben Ruiz", hd: "example.com" },
@@ -36,11 +37,12 @@ const logged: unknown[] = []
 const setActive = (isActive: boolean) => app.database.db.update(memberRows).set({ disabledAt: isActive ? null : new Date().toISOString() }).where(eq(memberRows.id, miraId))
 
 async function start(changes: Partial<typeof config> = {}): Promise<Application> {
+  const { publicOrigin, sessionSecret, ...signIn } = { ...config, ...changes }
   return compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
     {
       log: (event, fields) => void logged.push({ event, ...fields }),
-      identity: { kind: "google", config: { ...config, ...changes }, issuer: { url: google.issuer, allowHttp: true } },
+      identity: { kind: "google", auth: { ...loaded, config: { publicOrigin, sessionSecret }, legacy: { ...loaded.legacy, signIn } }, issuer: { url: google.issuer, allowHttp: true } },
     },
   )
 }
@@ -115,7 +117,7 @@ test("another allowed domain with the same database and secret ends every earlie
 
   // The Admin of the earlier domain is none here, so the installation needs an address.
   const blocked = await start({ allowedDomain: "other.example", bootstrapAdminEmail: null })
-  expect((await blocked.readiness()).auth).toEqual({ ready: false, problems: ["BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin"] })
+  expect((await blocked.readiness()).auth).toEqual({ ready: false, problems: ["BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin"], state: "misconfigured" })
   expect(await statusOf(at(blocked, mira))).toBe(503)
   expect(await storedSessions()).toEqual([])
   expect(logged).toContainEqual(expect.objectContaining({ event: "sessions_ended", count: 2 }))

@@ -36,7 +36,7 @@ const READY = {
     migrated: true,
     extensions: { vector: expect.stringMatching(/^\d/), pg_trgm: expect.stringMatching(/^\d/) },
   },
-  auth: { ready: true, problems: [] },
+  auth: { ready: true, problems: [], state: "configured" },
 }
 
 describe("startup", () => {
@@ -58,7 +58,7 @@ describe("startup", () => {
     const url = await app.waitUntilListening()
     const probe = await fetch(`${url}/readyz`)
     const problems = ["GOOGLE_CLIENT_SECRET is required", "GOOGLE_ALLOWED_DOMAIN must be one domain, such as example.com", "SESSION_SECRET must have at least 32 characters"]
-    expect([probe.status, await probe.json()]).toEqual([503, { ...READY, ready: false, auth: { ready: false, problems } }])
+    expect([probe.status, await probe.json()]).toEqual([503, { ...READY, ready: false, auth: { ready: false, problems, state: "misconfigured" } }])
     for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) {
       const refused = await fetch(`${url}${path}`, { headers: { "X-Member-Id": "alex" }, redirect: "manual" })
       expect([path, refused.status]).toEqual([path, 503])

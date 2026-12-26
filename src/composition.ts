@@ -33,6 +33,8 @@ import { createSettingsHandlers } from "./application/settings"
 import { memberPeople, type People, presetPeople } from "./application/people"
 import { createSetupService } from "./application/setup"
 import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
+import { createSignInSettingsHandlers, type SignInSettingsPorts } from "./application/sign-in-settings"
+import { takeOverEnvironment } from "./application/sign-in-start"
 import { createStatusHandlers, type ProcessFacts } from "./application/status"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
@@ -46,7 +48,7 @@ import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatab
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
-import { createMemberStore } from "./infrastructure/postgres/member-store"
+import { createMemberStore, type PolicyOf } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createOperationalRecords } from "./infrastructure/postgres/operational-records"
 import { createPaidCallControl, type PaidCallControl } from "./infrastructure/postgres/paid-call-gate"
@@ -54,18 +56,20 @@ import { createProjectionStore } from "./infrastructure/postgres/projection-stor
 import { createSessionStore } from "./infrastructure/postgres/session-store"
 import { createSettingsStore } from "./infrastructure/postgres/settings-store"
 import { createSetupStore } from "./infrastructure/postgres/setup-store"
+import { createActivate, createChangeStore } from "./infrastructure/postgres/sign-in-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
 import { createPostgresTraceStore } from "./infrastructure/postgres/trace-store"
-import { createSeal, createSessionTokens, createVault } from "./infrastructure/secrets"
+import { createSeal, createSessionTokens, createSetupTokens, createVault } from "./infrastructure/secrets"
 import { createCognitiveCore } from "./modules/cognitive-core"
 import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
-import { AdminProblem, createMembers, type Members } from "./modules/members"
+import { createMembers, type MemberPolicy, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
-import { createSessions, type Sessions } from "./modules/sessions"
+import { createSessions } from "./modules/sessions"
 import { createSettings, type SettingsService } from "./modules/settings"
+import { createSignInChanges, defineSignInSettings, policyOf } from "./modules/sign-in"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
 import { createTraceReader, createTraceRecorder, type RecordedRun } from "./modules/trace"
@@ -82,7 +86,7 @@ import { createReview, type ReviewLimits } from "./runtime/review"
 import { createRunner } from "./runtime/runner"
 import { createRuntime, type Runtime } from "./runtime/runtime"
 import { type Clock, pause, systemClock, within } from "./shared/clock"
-import type { AuthConfig, BackgroundWork, Config } from "./shared/config"
+import type { AuthSettings, BackgroundWork, Config } from "./shared/config"
 import type { Log } from "./shared/log"
 import { type Directory, toDirectory } from "./shared/workspace"
 
@@ -173,6 +177,8 @@ export const reduced = (settings: Settings): Settings => ({
   maintenance: { ...settings.maintenance, sample: 0 },
 })
 
+const AUTH_PROBE_MS = 2_000
+
 // How often collection looks for due repositories and waiting documents. How often it asks GitHub is in SourcesPolicy.
 const SOURCES_POLL_MS = 5_000
 
@@ -207,12 +213,12 @@ export type CognitiveServices = {
 }
 
 // How members identify themselves.
-// - google: a deployment. People sign in, and accounts are stored.
+// - google: a deployment. People sign in, and accounts are stored. Before its first setup nobody can.
 // - simulated: preset members without a sign-in. Only a script for a fixture, a replay, a demonstration or a test asks
 //   for it. No environment variable can.
 // - unconfigured: every business operation is refused.
 // `issuer` replaces Google in a test and is never read from the environment.
-export type IdentityOption = { kind: "google"; config: AuthConfig; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
+export type IdentityOption = { kind: "google"; auth: AuthSettings; issuer?: GoogleOptions["issuer"] } | { kind: "simulated" } | { kind: "unconfigured"; problems: string[] }
 
 export type CompositionOptions = {
   log: Log
@@ -256,8 +262,9 @@ export type Readiness = {
   core: { ready: boolean; database: "reachable" | "unreachable" }
   memory: MemoryReadiness
   // Whether people can sign in and one of them is or can become an Admin. Otherwise what an operator has to correct. It
-  // names settings and no value.
-  auth: { ready: boolean; problems: string[] }
+  // names settings and no value. A server that waits for its first setup is ready, so that somebody can finish it.
+  // `unknown` means that the Core database did not answer.
+  auth: { ready: boolean; problems: string[]; state: "configured" | "setup_required" | "misconfigured" | "unknown" }
 }
 
 export type Application = Platform & {
@@ -294,11 +301,6 @@ export type Application = Platform & {
   close(): Promise<void>
 }
 
-const ADMIN_PROBLEMS: Readonly<Record<AdminProblem, string>> = {
-  no_bootstrap_address: "BOOTSTRAP_ADMIN_EMAIL is required while no active account of GOOGLE_ALLOWED_DOMAIN is an Admin",
-  bootstrap_disabled: "BOOTSTRAP_ADMIN_EMAIL names a disabled account, and no active account of GOOGLE_ALLOWED_DOMAIN is an Admin. Name another address",
-}
-
 // The one place that builds the application. It migrates both databases, creates every service once and starts nothing.
 // The Core database must migrate, or nothing starts. The Memory database is created if its server lacks it. If it
 // cannot be prepared, the application still starts without it, says so, and the projection sync tries again.
@@ -319,7 +321,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
   const traces = createPostgresTraceStore(database)
   const now = () => clock.now()
   const core = createCognitiveCore({ ...stores, now })
-  const settingsService = createSettings({ store: createSettingsStore(database), vault: config.settingsKey ? createVault(config.settingsKey) : null, clock, log })
+  const vault = config.settingsKey ? createVault(config.settingsKey) : null
+  const settingsService = createSettings({ store: createSettingsStore(database), vault, clock, log })
   const paidCalls = createPaidCallControl(database)
   const models = createModels(modelConfig, process.env, paidCalls)
   if (models.missingSecrets.length > 0) log("missing_secrets", { variables: models.missingSecrets })
@@ -504,39 +507,49 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  const { identity, people, members } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+  const { identity, people, members, signIn } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
 
-  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null }> {
-    const preset = presetPeople(directory)
-    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
-    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
+  type Identified = { identity: IdentityService; people: People; members: Members | null; signIn: SignInSettingsPorts | null }
+  async function identify(option: IdentityOption): Promise<Identified> {
+    const preset = { people: presetPeople(directory), members: null, signIn: null }
+    if (option.kind === "simulated") return { ...preset, identity: simulatedIdentity(preset.people) }
+    if (option.kind === "unconfigured") return { ...preset, identity: unconfiguredIdentity(option.problems) }
     // Accounts (#86).
-    const { allowedDomain, sessionSecret } = option.config
-    const members = createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
+    const { auth, issuer } = option
+    const signInSettings = defineSignInSettings(settingsService)
+    const membersOf = (policy: PolicyOf) => createMembers({ store: createMemberStore(database, policy), clock })
+    const policy: PolicyOf = read => policyOf(signInSettings, read)
+    const members = membersOf(policy)
     const people = memberPeople({ members, participants: interaction.participants, preset: directory })
     // Another domain than before cuts off everybody of the earlier one. Their sessions go for good, so that the earlier
     // domain brings none back.
-    const sessions = createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock })
-    const count = await sessions.endOutside(allowedDomain)
-    if (count > 0) log("sessions_ended", { count, reason: "GOOGLE_ALLOWED_DOMAIN does not allow these accounts" })
-    // Settled here once, because the setting needs a restart and the last eligible Admin cannot be removed.
-    const problem = await members.adminProblem()
-    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members }
-  }
+    const sessionStore = createSessionStore(database)
+    const domain = (await policy()).allowedDomain ?? auth.legacy.signIn?.allowedDomain
+    const count = domain ? await sessionStore.removeOutside(domain) : 0
+    if (count > 0) log("sessions_ended", { count, reason: "The allowed domain does not cover these accounts" })
 
-  // Sign-in with Google (#85).
-  function signInWith({ config, issuer }: Extract<IdentityOption, { kind: "google" }>, members: Members, sessions: Sessions): IdentityService {
-    const { clientId, clientSecret, allowedDomain, publicOrigin, sessionSecret } = config
-    return createSignIn({
-      provider: createGoogleIdentityProvider({ clientId, clientSecret, allowedDomain, issuer, redirectUri: publicOrigin + CALLBACK_PATH }),
+    const adminProblem = (assumed: MemberPolicy) => membersOf(async () => assumed).adminProblem()
+    const problems = [...(await takeOverEnvironment({ settings: signInSettings, legacy: auth.legacy, canStore: vault !== null, adminProblem, log })), ...auth.problems]
+    if (!auth.config || problems.length > 0) return { identity: unconfiguredIdentity(problems), people, members, signIn: null }
+
+    // Sign-in with Google (#85), its first setup and its replacement (#94).
+    const { publicOrigin, sessionSecret } = auth.config
+    const callbackUrl = publicOrigin + CALLBACK_PATH
+    const provider = createGoogleIdentityProvider({ issuer, redirectUri: callbackUrl })
+    const changes = vault && createSignInChanges({ store: createChangeStore(database), tokens: createSetupTokens(sessionSecret), vault, clock })
+    const identity = createSignIn({
+      provider,
       members,
-      sessions,
+      sessions: createSessions({ store: sessionStore, tokens: createSessionTokens(sessionSecret), clock }),
+      settings: signInSettings,
+      changes,
+      activate: createActivate(database, policy),
       seal: createSeal(sessionSecret, "sign-in attempt v1"),
       clock,
       log,
-      allowedDomain,
       publicOrigin,
     })
+    return { identity, people, members, signIn: { settings: signInSettings, changes, provider, clock, callbackUrl } }
   }
 
   // Setup, personal welcome and status (#88).
@@ -562,6 +575,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     {
       // The versions of all settings and who changed them (#93). What a setting means stands with its owner.
       ...createSettingsHandlers(settingsService),
+      // The client at Google and the domain (#94).
+      ...createSignInSettingsHandlers(signIn),
       // Members (#86).
       ...createMemberHandlers({ people, members }),
       // Setup and personal welcome (#88).
@@ -618,12 +633,12 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     memoryStorage,
     async readiness() {
       const [core, memoryReadiness] = await Promise.all([probeDatabase(database.db), memoryStorage.probe()])
-      const { problems } = identity
+      const auth = await authReadiness(identity, core.ready)
       return {
-        ready: core.ready && memoryReadiness.ready && problems.length === 0,
+        ready: core.ready && memoryReadiness.ready && auth.ready,
         core: { ready: core.ready, database: core.database },
         memory: memoryReadiness,
-        auth: { ready: problems.length === 0, problems },
+        auth,
       }
     },
     projections,
@@ -645,6 +660,17 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ])
     },
   }
+}
+
+// Reads the database only if it answered a moment ago, and never waits long for it.
+async function authReadiness(identity: IdentityService, isDatabaseReady: boolean): Promise<Readiness["auth"]> {
+  const unknown: Readiness["auth"] = { ready: false, problems: [], state: "unknown" }
+  if (!isDatabaseReady) return unknown
+  const late = new OperationError(OperationErrorCode.Timeout, "The state of the sign-in could not be read in time")
+  const found = await within(systemClock, AUTH_PROBE_MS, identity.state(), late).catch(() => null)
+  if (!found) return unknown
+  const { isSetupRequired, problems } = found
+  return { ready: problems.length === 0, problems, state: problems.length > 0 ? "misconfigured" : isSetupRequired ? "setup_required" : "configured" }
 }
 
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A

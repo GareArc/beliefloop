@@ -1,45 +1,52 @@
 import { and, eq, isNull, sql } from "drizzle-orm"
 import type { Id, Timestamp } from "../../../contracts"
-import type { Account, MemberStore } from "../../modules/members"
+import type { Account, AccountsInTurn, MemberPolicy, MemberStore } from "../../modules/members"
+import type { SettingsStore } from "../../modules/settings"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { members, memberSessions } from "./schema/members"
+import { readSettings } from "./settings-store"
 import type { Queries } from "./transaction"
 
-export function createMemberStore({ db, transaction }: Pick<Database, "db" | "transaction">): MemberStore {
+// Who may enter. `read` reads the settings inside of the transaction that decides by it.
+export type PolicyOf = (read?: SettingsStore["read"]) => Promise<MemberPolicy>
+
+// Keeps every other writer of accounts out until the commit and no reader. A row lock would not do, because the first
+// account and the first Admin have no row yet.
+export async function takeTurn(queries: Queries, policyOf: PolicyOf): Promise<AccountsInTurn> {
+  await queries.execute(sql`lock table ${members} in share row exclusive mode`)
   return {
-    inTurn: work =>
-      transaction(async queries => {
-        // Keeps every other writer of accounts out until the commit and no reader. A row lock would not do, because the
-        // first account and the first Admin have no row yet.
-        await queries.execute(sql`lock table ${members} in share row exclusive mode`)
-        const reads = readsOf(queries)
-        return work({
-          find: reads.find,
-          async findByIdentity({ issuer, subject }) {
-            const [row] = await queries.select().from(members).where(and(eq(members.issuer, issuer), eq(members.subject, subject)))
-            return row ? toAccount(row) : null
-          },
-          async admins() {
-            const rows = await queries.select().from(members).where(and(eq(members.role, "admin"), isNull(members.disabledAt)))
-            return rows.map(toAccount)
-          },
-          async add({ isActive, ...account }, identity) {
-            await queries.insert(members).values({ ...account, ...identity })
-          },
-          async refresh(id, { email, googleName, avatarUrl, lastSignedInAt }) {
-            await queries.update(members).set({ email, googleName, avatarUrl, lastSignedInAt }).where(eq(members.id, id))
-          },
-          async setStanding({ id, role, isActive }, at) {
-            // An account that is disabled already keeps the time at which that happened.
-            const disabledAt = isActive ? null : sql<Timestamp>`coalesce(${members.disabledAt}, ${at}::timestamptz)`
-            await queries.update(members).set({ role, disabledAt }).where(eq(members.id, id))
-          },
-          async endSessions(id) {
-            await queries.delete(memberSessions).where(eq(memberSessions.memberId, id))
-          },
-        })
-      }),
+    policy: () => policyOf(readSettings(queries)),
+    find: readsOf(queries).find,
+    async findByIdentity({ issuer, subject }) {
+      const [row] = await queries.select().from(members).where(and(eq(members.issuer, issuer), eq(members.subject, subject)))
+      return row ? toAccount(row) : null
+    },
+    async admins() {
+      const rows = await queries.select().from(members).where(and(eq(members.role, "admin"), isNull(members.disabledAt)))
+      return rows.map(toAccount)
+    },
+    async add({ isActive, ...account }, identity) {
+      await queries.insert(members).values({ ...account, ...identity })
+    },
+    async refresh(id, { email, googleName, avatarUrl, lastSignedInAt }) {
+      await queries.update(members).set({ email, googleName, avatarUrl, lastSignedInAt }).where(eq(members.id, id))
+    },
+    async setStanding({ id, role, isActive }, at) {
+      // An account that is disabled already keeps the time at which that happened.
+      const disabledAt = isActive ? null : sql<Timestamp>`coalesce(${members.disabledAt}, ${at}::timestamptz)`
+      await queries.update(members).set({ role, disabledAt }).where(eq(members.id, id))
+    },
+    async endSessions(id) {
+      await queries.delete(memberSessions).where(eq(memberSessions.memberId, id))
+    },
+  }
+}
+
+export function createMemberStore({ db, transaction }: Pick<Database, "db" | "transaction">, policyOf: PolicyOf): MemberStore {
+  return {
+    inTurn: work => transaction(async queries => work(await takeTurn(queries, policyOf))),
+    policy: () => policyOf(),
 
     ...readsOf(db),
     list: async () => (await translated(() => db.select().from(members))).map(toAccount),

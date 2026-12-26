@@ -4,7 +4,7 @@ import { type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, 
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
-import { SIGN_IN_EXAMPLES } from "./sign-in-settings-examples"
+import { AUTH_EXAMPLES, SIGN_IN_EXAMPLES, SIGN_IN_NAMED } from "./sign-in-settings-examples"
 import { MODEL_EXAMPLES } from "./models-examples"
 import { RUNTIME_EXAMPLES } from "./runtime-examples"
 import { EXPLORER_EXAMPLES } from "./explorer-examples"
@@ -29,6 +29,7 @@ export type NamedExamples = {
     failures?: Partial<Record<ApiErrorCode, Record<string, string>>>
   }
 }
+export type ExchangeExamples = { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } }
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString()
 const hash = (digit: string) => `sha256:${digit.repeat(64)}`
@@ -343,9 +344,9 @@ export const EXAMPLES: Examples = {
 }
 
 // Of the requests that need no session.
-export const EXCHANGE_EXAMPLES: { [K in keyof typeof AUTH_EXCHANGES]?: { body?: ExchangeInput<(typeof AUTH_EXCHANGES)[K]>["body"]; response?: ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"] } } = {}
+export const EXCHANGE_EXAMPLES: ExchangeExamples = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...SIGN_IN_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture

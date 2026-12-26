@@ -5,7 +5,8 @@ import { ExecutionMode } from "../contracts/http"
 import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, type IdentityOption, reduced } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { BackgroundWork, loadAuthConfig, loadConfig, type ServerConfig } from "./shared/config"
+import { BackgroundWork, loadAuthSettings, loadConfig, type ServerConfig } from "./shared/config"
+import { pause } from "./shared/clock"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 
@@ -43,6 +44,46 @@ const aborted = (signal: AbortSignal) =>
     else signal.addEventListener("abort", () => resolve(), { once: true })
   })
 
+const SIGN_IN_CHECK_MS = 2_000
+
+// Nobody could see or stop what a server without a sign-in does. So it does nothing on its own until people can sign in:
+// it asks neither GitHub nor a model. What waits stays stored and is taken up then, without a restart if the first setup
+// or a recovery ends the wait. The server stays up meanwhile, so that its health probe can say why.
+async function startWork(app: Application, { backgroundWork }: ServerConfig, log: Log, stop: AbortSignal): Promise<void> {
+  // What the log says already.
+  let told: string | null = null
+  // Returns whether there is nothing left to wait for.
+  async function tryToStart(): Promise<boolean> {
+    // A database that does not answer now can do so later.
+    const state = await app.identity.state().catch(() => null)
+    if (stop.aborted) return true
+    if (!state) return false
+    const { isSetupRequired, problems } = state
+    if (isSetupRequired || problems.length > 0) {
+      const found = JSON.stringify(state)
+      if (told !== found && isSetupRequired) log("setup_required", { action: "Run `setup-code` at the command line of this server, and open the address that it prints. Until then nobody can sign in, and nothing is collected, read or investigated" })
+      else if (told !== found) log("sign_in_not_configured", { problems, action: "Correct this. A setting of the environment needs a restart. Until then every business operation is refused, and nothing is collected, read or investigated" })
+      told = found
+      return false
+    }
+    if (told !== null) log("sign_in_configured")
+    app.projections.start()
+    app.collection.start()
+    app.resolutions.start()
+    // What they would take up stays stored, and a later start with them takes it up.
+    if (backgroundWork !== BackgroundWork.Off) {
+      app.investigations.runtime.start()
+      app.investigations.maintenance.start()
+    }
+    return true
+  }
+  async function wait(): Promise<void> {
+    do await pause(app.clock, SIGN_IN_CHECK_MS, stop)
+    while (!stop.aborted && !(await tryToStart()))
+  }
+  if (!(await tryToStart())) void wait()
+}
+
 const DEFAULT_COMMAND = "serve"
 const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const COMMANDS: Readonly<Record<string, Command>> = {
@@ -50,22 +91,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
     const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
-    const { problems } = app.identity
-    // Nobody could see or stop what a server without a sign-in does. So it does nothing on its own: it asks neither GitHub
-    // nor a model. What waits stays stored, and the start after the correction takes it up. The server stays up, so that its
-    // health probe can say why.
-    if (problems.length > 0) {
-      log("sign_in_not_configured", { problems, action: "Correct these settings and restart. Until then every business operation is refused, and nothing is collected, read or investigated" })
-    } else {
-      app.projections.start()
-      app.collection.start()
-      app.resolutions.start()
-      // What they would take up stays stored, and a later start with them takes it up.
-      if (config.backgroundWork !== BackgroundWork.Off) {
-        app.investigations.runtime.start()
-        app.investigations.maintenance.start()
-      }
-    }
+    await startWork(app, config, log, stop)
     if (config.backgroundWork !== BackgroundWork.Full) log("background_work_limited", { mode: config.backgroundWork, note: BACKGROUND_NOTES[config.backgroundWork] })
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
@@ -75,6 +101,19 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
     return ExitCode.Done
+  },
+
+  // A code for the first setup, or with --recover for replacing a sign-in that lets nobody in any more. It goes to whoever
+  // runs this and not to the log. The server can run meanwhile.
+  "setup-code": argv => {
+    const { values } = parseArgs({ args: argv, options: { recover: { type: "boolean", default: false } } })
+    return async ({ app }) => {
+      const { code, expiresAt, address } = await app.identity.issueSetupCode({ isRecovery: values.recover }).catch(error => {
+        throw error instanceof OperationError ? new StartupError(error.message, error.code) : error
+      })
+      console.log(`\nSetup code: ${code}\nEnter it at ${address}\nIt works once, until ${expiresAt}. Every earlier code has ended.\n`)
+      return ExitCode.Done
+    }
   },
 
   // Brings the projection up to the Commit Log as it is now, recomputes clusters and exits. Opens no port.
@@ -224,10 +263,7 @@ function withBackgroundWork(options: CliOptions & { log: Log }, work: Background
 }
 
 // Only from the environment. A script that wants a simulated identity passes it itself.
-function identityOf(environment: Record<string, string | undefined>): IdentityOption {
-  const loaded = loadAuthConfig(environment)
-  return "config" in loaded ? { kind: "google", config: loaded.config } : { kind: "unconfigured", problems: loaded.problems }
-}
+const identityOf = (environment: Record<string, string | undefined>): IdentityOption => ({ kind: "google", auth: loadAuthSettings(environment) })
 
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options

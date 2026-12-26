@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { z } from "zod"
-import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, SESSION_COOKIE } from "../../contracts/http"
+import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, type Exchange, SESSION_COOKIE, SETUP_COOKIE } from "../../contracts/http"
 import type { operations } from "../../openapi/api"
 import document from "../../openapi/openapi.json"
 import { createApi } from "../../src/http/api"
@@ -9,6 +9,7 @@ import { exampleApi } from "../identity"
 
 type Operation = { operationId: string; parameters: { $ref?: string; name: string; in: string; required?: boolean; schema: object }[]; requestBody?: unknown; security?: object[]; responses: Record<string, { content?: object; headers?: Record<string, object>; $ref?: string }>; "x-access"?: string }
 const documented = Object.entries(document.paths).flatMap(([path, methods]) => Object.entries(methods as unknown as Record<string, Operation>).map(([method, operation]) => ({ path, method, ...operation })))
+const EXCHANGES = Object.entries<Exchange<any, any, any>>(AUTH_EXCHANGES)
 const parameter = (id: string, name: string) => documented.find(({ operationId }) => operationId === id)?.parameters.find(candidate => candidate.name === name)
 
 // Checked by the compiler: what the contract answers fits the generated type of each operation. That the files are up
@@ -28,15 +29,19 @@ test("it holds every operation once, with its route and its body", () => {
   expect(found.toSorted((a, b) => (a.name < b.name ? -1 : 1))).toEqual(expected.toSorted((a, b) => (a.name < b.name ? -1 : 1)))
 })
 
-test("every operation needs the session cookie, apart from the steps of the sign-in", () => {
+test("every operation needs the session cookie, apart from the steps that lead to one", () => {
   expect(document.components.securitySchemes.session).toMatchObject({ type: "apiKey", in: "cookie", name: SESSION_COOKIE })
   expect(document.security).toEqual([{ session: [] }])
-  const open = documented.filter(({ security }) => security?.length === 0).map(({ operationId }) => operationId)
-  expect(open.toSorted()).toEqual(Object.keys(AUTH_EXCHANGES).toSorted())
-  expect(documented.filter(({ security }) => security !== undefined && security.length > 0)).toEqual([])
+  expect(document.components.securitySchemes.setup).toMatchObject({ type: "apiKey", in: "cookie", name: SETUP_COOKIE })
+  // Only a step of the sign-in or of the setup says something else, and each names who it is for.
+  const SECURITY = { anyone: [], setup: [{ setup: [] }], admin: [{ session: [] }] }
+  const special = documented.filter(({ security }) => security !== undefined).map(({ operationId, security }) => [operationId, security] as const)
+  expect(Object.fromEntries(special)).toEqual(Object.fromEntries(EXCHANGES.map(([name, { admits }]) => [name, SECURITY[admits]])))
+  // Written out, so that nobody opens another one by accident.
+  expect(EXCHANGES.filter(([, { admits }]) => admits === "anyone").map(([name]) => name)).toEqual(["signIn", "completeSignIn", "signOut", "getSetupStatus", "redeemSetupCode"])
   expect(JSON.stringify(document).toLowerCase()).not.toContain("x-member-id")
   expect(documented.filter(operation => operation["x-access"] === Access.Admin).map(({ operationId }) => operationId).toSorted()).toEqual(
-    Object.entries(API_OPERATIONS).filter(([, { access }]) => access === Access.Admin).map(([name]) => name).toSorted(),
+    [...Object.entries(API_OPERATIONS).filter(([, { access }]) => access === Access.Admin), ...EXCHANGES.filter(([, { admits }]) => admits === "admin")].map(([name]) => name).toSorted(),
   )
 })
 
@@ -45,9 +50,11 @@ test("an operation names exactly the answers that it can give", () => {
     const { responses } = documented.find(({ operationId }) => operationId === name)!
     expect(Object.keys(responses).map(Number), name).toEqual([200, ...errorsOf(definition).map(code => API_ERROR_STATUS[code])].toSorted((a, b) => a - b))
   }
-  for (const [name, { status }] of Object.entries(AUTH_EXCHANGES)) {
-    const answer = documented.find(({ operationId }) => operationId === name)!.responses[status]!
-    expect(answer.content, name).toBeUndefined()
+  for (const [name, { status, errors }] of EXCHANGES) {
+    const { responses } = documented.find(({ operationId }) => operationId === name)!
+    const answer = responses[status]!
+    expect(answer.content !== undefined, name).toBe(status === 200)
+    for (const code of errors) expect(responses, name).toHaveProperty(String(API_ERROR_STATUS[code]))
     expect(Object.keys(answer.headers!), name).toEqual(status === 302 ? ["Set-Cookie", "Location"] : ["Set-Cookie"])
   }
 })

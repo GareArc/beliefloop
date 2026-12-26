@@ -43,7 +43,7 @@ export const BEN = identityOf("Ben Ruiz", "ben@example.com")
 export const CLEO = identityOf("Cleo Maas", "cleo@example.com")
 
 export const createStoredMembers = (database: Database, clock = new ControlledClock(), bootstrapAdminEmail: string | null = BOOTSTRAP, allowedDomain = "example.com") =>
-  createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail })
+  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock })
 
 // SIMULATED sign-in: whoever `start` names gets a session, without Google and with a token that is stored as it is. The
 // accounts, their role and the end of a session are those of the members module and its tables.

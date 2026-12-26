@@ -165,7 +165,7 @@
         ],
         "responses": {
           "302": {
-            "description": "To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, failed",
+            "description": "To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, wrong_account, settings_changed, setup_required, failed",
             "headers": {
               "Set-Cookie": {
                 "description": "Sets or clears a cookie that no script can read",
@@ -235,6 +235,526 @@
           },
           "403": {
             "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/setup": {
+      "get": {
+        "operationId": "getSetupStatus",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Whether this installation waits for its first setup",
+        "security": [],
+        "x-access": "anyone",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The state of the installation, for everybody",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "authentication": "google",
+                  "initialized": false,
+                  "codeRedeemed": false,
+                  "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                  "problems": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/setup/code": {
+      "post": {
+        "operationId": "redeemSetupCode",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Redeems the code that an operator created at the command line of the server. It works once",
+        "security": [],
+        "x-access": "anyone",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "invented-setup-code"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This browser may set up the sign-in. The answer sets a cookie for it",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "purpose": "bootstrap",
+                  "expiresAt": "2026-12-20T10:25:00.000Z",
+                  "signIn": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/setup/sign-in": {
+      "get": {
+        "operationId": "getSetupSignIn",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "What is staged, for a page that was loaded again",
+        "description": "Only for whoever redeemed a setup code.",
+        "security": [
+          {
+            "setup": []
+          }
+        ],
+        "x-access": "setup",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The staged sign-in",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "purpose": "bootstrap",
+                  "expiresAt": "2026-12-20T10:25:00.000Z",
+                  "signIn": {
+                    "clientId": "123456789012-present.apps.googleusercontent.com",
+                    "allowedDomain": "example.com",
+                    "adminEmail": "alex@example.com"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveSetupSignIn",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Stages the client at Google, the domain and the first Admin. Replaces what was staged before",
+        "description": "Only for whoever redeemed a setup code.",
+        "security": [
+          {
+            "setup": []
+          }
+        ],
+        "x-access": "setup",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "clientId": "123456789012-present.apps.googleusercontent.com",
+                "allowedDomain": "example.com",
+                "adminEmail": "alex@example.com",
+                "clientSecret": {
+                  "action": "replace",
+                  "value": "invented-client-secret"
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "$ref": "#/components/schemas/GoogleClientId"
+                  },
+                  "clientSecret": {
+                    "description": "Leave it out to keep the one that this server has for the same client",
+                    "$ref": "#/components/schemas/SecretReplacement"
+                  },
+                  "allowedDomain": {
+                    "description": "Only accounts of this Google Workspace can sign in",
+                    "$ref": "#/components/schemas/EmailDomain"
+                  },
+                  "adminEmail": {
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "description": "Whoever proves this address at Google becomes an Admin. It has to be of the domain"
+                  }
+                },
+                "required": [
+                  "clientId",
+                  "allowedDomain",
+                  "adminEmail"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It is staged. Nobody can sign in with it before the last step",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "purpose": "bootstrap",
+                  "expiresAt": "2026-12-20T10:25:00.000Z",
+                  "signIn": {
+                    "clientId": "123456789012-present.apps.googleusercontent.com",
+                    "allowedDomain": "example.com",
+                    "adminEmail": "alex@example.com"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/setup/sign-in/test": {
+      "post": {
+        "operationId": "testSetupSignIn",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Asks Google whether it accepts the staged client. Changes nothing",
+        "description": "Only for whoever redeemed a setup code.",
+        "security": [
+          {
+            "setup": []
+          }
+        ],
+        "x-access": "setup",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the test proves, and what only a sign-in proves",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "outcome": "accepted",
+                  "proven": [
+                    "provider_reachable",
+                    "client_accepted"
+                  ],
+                  "unproven": [
+                    "redirect_uri",
+                    "consent_screen",
+                    "allowed_domain"
+                  ],
+                  "testedAt": "2026-12-20T09:41:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/setup/google": {
+      "get": {
+        "operationId": "startSetupSignIn",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "The last step of the setup: the first Admin signs in with what is staged. Navigate the browser here",
+        "description": "Only for whoever redeemed a setup code.",
+        "security": [
+          {
+            "setup": []
+          }
+        ],
+        "x-access": "setup",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "returnTo",
+            "schema": {
+              "default": "/",
+              "type": "string",
+              "maxLength": 2000,
+              "pattern": "^\\/(?![/\\\\])[!-[\\]-~]*$"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To Google, and from there to `returnTo`. If the staged address signed in, the settings are in use, the account is an Admin with a session, and the code is spent. Otherwise `signInError` in the address says why not, and then nothing changed",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the browser goes next",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/auth/google/activation": {
+      "get": {
+        "operationId": "activateSignInSettings",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Puts the prepared sign-in in use: the Admin who prepared it signs in with it. Navigate the browser here",
+        "description": "Only for an Admin.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "returnTo",
+            "schema": {
+              "default": "/",
+              "type": "string",
+              "maxLength": 2000,
+              "pattern": "^\\/(?![/\\\\])[!-[\\]-~]*$"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To Google, and from there to `returnTo`. If the same Google account came back, everybody signs in with the new settings from now on. Otherwise `signInError` in the address says why not, and then nothing changed",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears a cookie that no script can read",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the browser goes next",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -5148,6 +5668,401 @@
         }
       }
     },
+    "/api/settings/sign-in": {
+      "get": {
+        "operationId": "getSignInSettings",
+        "tags": [
+          "Sign-in settings"
+        ],
+        "summary": "The client at Google and the domain that people sign in with, and what is prepared to replace them",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInSettings"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "version": 1,
+                      "origin": "environment",
+                      "updatedAt": "2026-12-20T09:00:00.000Z",
+                      "updatedBy": null,
+                      "clientId": "123456789012-present.apps.googleusercontent.com",
+                      "allowedDomain": "example.com",
+                      "clientSecret": {
+                        "isSet": true,
+                        "isReadable": true
+                      },
+                      "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                      "canBeChanged": true,
+                      "prepared": null
+                    }
+                  },
+                  "prepared": {
+                    "summary": "Another client waits to be activated",
+                    "value": {
+                      "version": 1,
+                      "origin": "environment",
+                      "updatedAt": "2026-12-20T09:00:00.000Z",
+                      "updatedBy": null,
+                      "clientId": "123456789012-present.apps.googleusercontent.com",
+                      "allowedDomain": "example.com",
+                      "clientSecret": {
+                        "isSet": true,
+                        "isReadable": true
+                      },
+                      "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                      "canBeChanged": true,
+                      "prepared": {
+                        "clientId": "123456789012-next.apps.googleusercontent.com",
+                        "allowedDomain": "example.com",
+                        "baseVersion": 1,
+                        "preparedAt": "2026-12-20T09:40:00.000Z",
+                        "preparedBy": "alex",
+                        "expiresAt": "2026-12-21T09:40:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/sign-in/prepared": {
+      "put": {
+        "operationId": "prepareSignInSettings",
+        "tags": [
+          "Sign-in settings"
+        ],
+        "summary": "Prepares another client or domain. The present one stays in use until `activateSignInSettings` ends well. Replaces what was prepared before",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 1,
+                "clientId": "123456789012-next.apps.googleusercontent.com",
+                "clientSecret": {
+                  "action": "replace",
+                  "value": "invented-client-secret"
+                },
+                "allowedDomain": "example.com"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  },
+                  "clientId": {
+                    "$ref": "#/components/schemas/GoogleClientId"
+                  },
+                  "clientSecret": {
+                    "description": "Leave it out to keep the one that this server has for the same client. Another client needs its own",
+                    "$ref": "#/components/schemas/SecretReplacement"
+                  },
+                  "allowedDomain": {
+                    "description": "With another domain, the sessions of everybody outside of it end when it is activated. Their accounts stay",
+                    "$ref": "#/components/schemas/EmailDomain"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "clientId",
+                  "allowedDomain"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 1,
+                  "origin": "environment",
+                  "updatedAt": "2026-12-20T09:00:00.000Z",
+                  "updatedBy": null,
+                  "clientId": "123456789012-present.apps.googleusercontent.com",
+                  "allowedDomain": "example.com",
+                  "clientSecret": {
+                    "isSet": true,
+                    "isReadable": true
+                  },
+                  "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                  "canBeChanged": true,
+                  "prepared": {
+                    "clientId": "123456789012-next.apps.googleusercontent.com",
+                    "allowedDomain": "example.com",
+                    "baseVersion": 1,
+                    "preparedAt": "2026-12-20T09:40:00.000Z",
+                    "preparedBy": "alex",
+                    "expiresAt": "2026-12-21T09:40:00.000Z"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SignInSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/sign-in/test": {
+      "post": {
+        "operationId": "testSignInSettings",
+        "tags": [
+          "Sign-in settings"
+        ],
+        "summary": "Asks Google whether it accepts a client. Changes nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "subject": "active"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "prepared"
+                    ]
+                  }
+                },
+                "required": [
+                  "subject"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTest"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "outcome": "accepted",
+                      "proven": [
+                        "provider_reachable",
+                        "client_accepted"
+                      ],
+                      "unproven": [
+                        "redirect_uri",
+                        "consent_screen",
+                        "allowed_domain"
+                      ],
+                      "testedAt": "2026-12-20T09:41:00.000Z"
+                    }
+                  },
+                  "refused": {
+                    "summary": "Google does not accept the client secret",
+                    "value": {
+                      "outcome": "refused",
+                      "proven": [
+                        "provider_reachable"
+                      ],
+                      "unproven": [
+                        "client_accepted",
+                        "redirect_uri",
+                        "consent_screen",
+                        "allowed_domain"
+                      ],
+                      "testedAt": "2026-12-20T09:41:00.000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "description": "The state changed meanwhile or does not allow it. Fetch the record again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                },
+                "examples": {
+                  "nothingPrepared": {
+                    "value": {
+                      "error": {
+                        "code": "conflict",
+                        "message": "Nothing is prepared",
+                        "retryable": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/settings/sign-in/prepared/discard": {
+      "post": {
+        "operationId": "discardSignInSettings",
+        "tags": [
+          "Sign-in settings"
+        ],
+        "summary": "Drops what is prepared. Does nothing if there is nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "version": 1,
+                  "origin": "environment",
+                  "updatedAt": "2026-12-20T09:00:00.000Z",
+                  "updatedBy": null,
+                  "clientId": "123456789012-present.apps.googleusercontent.com",
+                  "allowedDomain": "example.com",
+                  "clientSecret": {
+                    "isSet": true,
+                    "isReadable": true
+                  },
+                  "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                  "canBeChanged": true,
+                  "prepared": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SignInSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "operationId": "listTopics",
@@ -9273,6 +10188,36 @@
   },
   "components": {
     "schemas": {
+      "GoogleClientId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "pattern": "^\\S+$",
+        "description": "The client ID from the Google Cloud console"
+      },
+      "SecretReplacement": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "replace"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "action",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "EmailDomain": {
+        "type": "string",
+        "pattern": "^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$"
+      },
       "Text": {
         "type": "string",
         "pattern": "\\S"
@@ -9312,6 +10257,12 @@
         "type": "string",
         "pattern": "^L([1-9]\\d*)(?:-L([1-9]\\d*))?$"
       },
+      "ExpectedVersion": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet"
+      },
       "ApiFailure": {
         "type": "object",
         "properties": {
@@ -9349,6 +10300,159 @@
         },
         "required": [
           "error"
+        ],
+        "additionalProperties": false
+      },
+      "SetupStatus": {
+        "type": "object",
+        "properties": {
+          "authentication": {
+            "type": "string",
+            "enum": [
+              "google",
+              "simulated"
+            ],
+            "description": "`simulated` in a fixture, a replay or a demonstration, where nothing can be set up"
+          },
+          "initialized": {
+            "type": "boolean",
+            "description": "False until the first Admin has signed in. Then show the setup, and otherwise the sign-in"
+          },
+          "codeRedeemed": {
+            "type": "boolean",
+            "description": "Whether this browser redeemed a code that still admits it to the next steps"
+          },
+          "callbackUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Register exactly this address as the redirect URI of the client at Google. Null while the server does not know its own address"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "What an operator has to correct on the server first. Names settings and never a value, an account or a domain"
+          }
+        },
+        "required": [
+          "authentication",
+          "initialized",
+          "codeRedeemed",
+          "callbackUrl",
+          "problems"
+        ],
+        "additionalProperties": false
+      },
+      "SetupProgress": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "bootstrap",
+              "recovery"
+            ],
+            "description": "`recovery` replaces the sign-in of an installation that is set up already"
+          },
+          "expiresAt": {
+            "description": "Until then the setup has to be finished. Afterwards an operator creates another code",
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "signIn": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "$ref": "#/components/schemas/GoogleClientId"
+                  },
+                  "allowedDomain": {
+                    "$ref": "#/components/schemas/EmailDomain"
+                  },
+                  "adminEmail": {
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "clientId",
+                  "allowedDomain",
+                  "adminEmail"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is staged and not in use yet. The client secret is never told"
+          }
+        },
+        "required": [
+          "purpose",
+          "expiresAt",
+          "signIn"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectionTest": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "refused",
+              "unavailable",
+              "inconclusive"
+            ]
+          },
+          "proven": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "provider_reachable",
+                "client_accepted",
+                "redirect_uri",
+                "consent_screen",
+                "allowed_domain"
+              ]
+            },
+            "description": "What this test showed"
+          },
+          "unproven": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "provider_reachable",
+                "client_accepted",
+                "redirect_uri",
+                "consent_screen",
+                "allowed_domain"
+              ]
+            },
+            "description": "What it did not show. The redirect URI, the consent screen and the domain show only in a real sign-in"
+          },
+          "testedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "outcome",
+          "proven",
+          "unproven",
+          "testedAt"
         ],
         "additionalProperties": false
       },
@@ -13386,6 +14490,125 @@
         ],
         "additionalProperties": false
       },
+      "SignInSettings": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Send it back as `expectedVersion`. 0 while nothing was stored"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "default",
+              "environment",
+              "stored"
+            ],
+            "description": "`environment`: taken over once from the environment. Changes there have no effect any more"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who changed it last. Null if it was the server or an operator at its command line"
+          },
+          "clientId": {
+            "$ref": "#/components/schemas/GoogleClientId"
+          },
+          "allowedDomain": {
+            "$ref": "#/components/schemas/EmailDomain"
+          },
+          "clientSecret": {
+            "$ref": "#/components/schemas/SecretState"
+          },
+          "callbackUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Has to be registered as a redirect URI of the client at Google"
+          },
+          "canBeChanged": {
+            "type": "boolean",
+            "description": "False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again"
+          },
+          "prepared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreparedSignIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What waits to be activated, and is not in use"
+          }
+        },
+        "required": [
+          "version",
+          "origin",
+          "updatedAt",
+          "updatedBy",
+          "clientId",
+          "allowedDomain",
+          "clientSecret",
+          "callbackUrl",
+          "canBeChanged",
+          "prepared"
+        ],
+        "additionalProperties": false
+      },
+      "PreparedSignIn": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "$ref": "#/components/schemas/GoogleClientId"
+          },
+          "allowedDomain": {
+            "$ref": "#/components/schemas/EmailDomain"
+          },
+          "baseVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The version that it replaces. If the settings have another one by now, prepare it again"
+          },
+          "preparedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "preparedBy": {
+            "description": "Only this Admin can activate it",
+            "$ref": "#/components/schemas/Id"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "clientId",
+          "allowedDomain",
+          "baseVersion",
+          "preparedAt",
+          "preparedBy",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
       "IntakeCapabilities": {
         "type": "object",
         "properties": {
@@ -14371,23 +15594,6 @@
           }
         }
       },
-      "Error_unauthenticated": {
-        "description": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
-        "content": {
-          "application/json": {
-            "example": {
-              "error": {
-                "code": "unauthenticated",
-                "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
-                "retryable": false
-              }
-            },
-            "schema": {
-              "$ref": "#/components/schemas/ApiFailure"
-            }
-          }
-        }
-      },
       "Error_unsupported": {
         "description": "This build does not support what was asked",
         "content": {
@@ -14405,14 +15611,14 @@
           }
         }
       },
-      "Error_not_found": {
-        "description": "There is no such record",
+      "Error_unauthenticated": {
+        "description": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
         "content": {
           "application/json": {
             "example": {
               "error": {
-                "code": "not_found",
-                "message": "There is no such record",
+                "code": "unauthenticated",
+                "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
                 "retryable": false
               }
             },
@@ -14430,6 +15636,23 @@
               "error": {
                 "code": "conflict",
                 "message": "The state changed meanwhile or does not allow it. Fetch the record again",
+                "retryable": false
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiFailure"
+            }
+          }
+        }
+      },
+      "Error_not_found": {
+        "description": "There is no such record",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "not_found",
+                "message": "There is no such record",
                 "retryable": false
               }
             },

@@ -1,6 +1,6 @@
 import type { Id } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
-import { type Account, type AccountChange, domainOf, type MemberStore, nameOf, type ProfileChange, type VerifiedIdentity } from "./ports"
+import { type Account, type AccountChange, type AccountsInTurn, domainOf, type MemberPolicy, type MemberStore, nameOf, type ProfileChange, type VerifiedIdentity } from "./ports"
 
 export * from "./ports"
 
@@ -22,7 +22,7 @@ export type Members = {
   signIn(identity: VerifiedIdentity): Promise<Account>
   // Reads the present state, so that a role or a disabled account takes effect with the next request.
   find(id: Id): Promise<Account | null>
-  isEligible(account: Pick<Account, "isActive" | "email">): boolean
+  isEligible(account: Pick<Account, "isActive" | "email">): Promise<boolean>
   // Null if there is an eligible Admin, or if the bootstrap address can still become one.
   adminProblem(): Promise<AdminProblem | null>
   // Active ones by name, then disabled ones.
@@ -34,52 +34,66 @@ export type Members = {
   update(actorId: Id, id: Id, change: AccountChange): Promise<ChangeResult>
 }
 
-export type MemberPorts = {
-  store: MemberStore
-  clock: Clock
-  // In lower case.
-  allowedDomain: string
-  // The one address that can become Admin by signing in. Without it nobody can.
-  bootstrapAdminEmail: string | null
-}
+// The policy comes from the store, because a decision inside of a turn needs the one that is committed at that moment.
+export type MemberPorts = { store: MemberStore; clock: Clock }
 
 // An address that differs only in case is the same mailbox at Google.
 const isSameAddress = (one: string, other: string) => one.toLowerCase() === other.toLowerCase()
+const isEligibleBy = ({ isActive, email }: Pick<Account, "isActive" | "email">, { allowedDomain }: MemberPolicy) => isActive && domainOf(email) === allowedDomain
+const isAdminBy = (account: Account | null, policy: MemberPolicy) => account !== null && account.role === "admin" && isEligibleBy(account, policy)
 
-export function createMembers({ store, clock, allowedDomain, bootstrapAdminEmail }: MemberPorts): Members {
-  const isEligible: Members["isEligible"] = ({ isActive, email }) => isActive && domainOf(email) === allowedDomain
-  const isAdmin = (account: Account | null) => account !== null && account.role === "admin" && isEligible(account)
+// Creates the account of an identity, or brings a known one up to date. A disabled one is returned as it is.
+export async function register(accounts: AccountsInTurn, { issuer, subject, email, name, avatarUrl }: VerifiedIdentity, now: string): Promise<Account> {
+  const known = await accounts.findByIdentity({ issuer, subject })
+  if (known && !known.isActive) return known
+  // An account always has a name to show, also if Google gives none.
+  const provided = { email, googleName: name.trim() || email, avatarUrl: avatarUrl !== null && URL.canParse(avatarUrl) ? avatarUrl : null, lastSignedInAt: now }
+  const newcomer = { role: "member", isActive: true, displayName: null, title: null, firstSignedInAt: now } as const
+  const account: Account = { id: `member-${crypto.randomUUID()}`, ...newcomer, ...known, ...provided }
+  if (known) await accounts.refresh(known.id, provided)
+  else await accounts.add(account, { issuer, subject })
+  return account
+}
 
+async function makeAdmin(accounts: AccountsInTurn, account: Account, now: string): Promise<Account> {
+  const admin: Account = { ...account, role: "admin" }
+  await accounts.setStanding(admin, now)
+  return admin
+}
+
+// Makes an active Admin of the identity that an operator named at the command line, also if its account was disabled.
+export async function registerAdmin(accounts: AccountsInTurn, identity: VerifiedIdentity, now: string): Promise<Account> {
+  const known = await accounts.findByIdentity(identity)
+  if (known && !known.isActive) {
+    await accounts.setStanding({ ...known, isActive: true }, now)
+    await accounts.endSessions(known.id)
+  }
+  return makeAdmin(accounts, await register(accounts, identity, now), now)
+}
+
+export function createMembers({ store, clock }: MemberPorts): Members {
   return {
-    isEligible,
+    isEligible: async account => isEligibleBy(account, await store.policy()),
 
     async adminProblem() {
-      const accounts = await store.list()
-      if (accounts.some(isAdmin)) return null
+      const [accounts, policy] = [await store.list(), await store.policy()]
+      const { bootstrapAdminEmail } = policy
+      if (accounts.some(account => isAdminBy(account, policy))) return null
       if (bootstrapAdminEmail === null) return AdminProblem.NoBootstrapAddress
       // Signing in does not bring a disabled account back.
       const intended = accounts.filter(({ email }) => isSameAddress(email, bootstrapAdminEmail))
       return intended.length > 0 && intended.every(({ isActive }) => !isActive) ? AdminProblem.BootstrapDisabled : null
     },
 
-    signIn: ({ issuer, subject, email, name, avatarUrl }) =>
+    signIn: identity =>
       store.inTurn(async accounts => {
         const now = clock.now().toISOString()
-        const known = await accounts.findByIdentity({ issuer, subject })
-        if (known && !known.isActive) return known
-        // An account always has a name to show, also if Google gives none.
-        const provided = { email, googleName: name.trim() || email, avatarUrl: avatarUrl !== null && URL.canParse(avatarUrl) ? avatarUrl : null, lastSignedInAt: now }
-        const newcomer = { role: "member", isActive: true, displayName: null, title: null, firstSignedInAt: now } as const
-        const account: Account = { id: `member-${crypto.randomUUID()}`, ...newcomer, ...known, ...provided }
-        if (known) await accounts.refresh(known.id, provided)
-        else await accounts.add(account, { issuer, subject })
-
+        const account = await register(accounts, identity, now)
+        const policy = await accounts.policy()
         // Decided by the address alone and never by who came first.
-        const isIntended = bootstrapAdminEmail !== null && isSameAddress(email, bootstrapAdminEmail)
-        if (!isIntended || (await accounts.admins()).some(isAdmin)) return account
-        const admin: Account = { ...account, role: "admin" }
-        await accounts.setStanding(admin, now)
-        return admin
+        const isIntended = account.isActive && policy.bootstrapAdminEmail !== null && isSameAddress(identity.email, policy.bootstrapAdminEmail)
+        if (!isIntended || (await accounts.admins()).some(admin => isAdminBy(admin, policy))) return account
+        return makeAdmin(accounts, account, now)
       }),
 
     find: id => store.find(id),
@@ -93,6 +107,8 @@ export function createMembers({ store, clock, allowedDomain, bootstrapAdminEmail
 
     update: (actorId, id, { role, isActive }) =>
       store.inTurn(async (accounts): Promise<ChangeResult> => {
+        const policy = await accounts.policy()
+        const isAdmin = (account: Account | null) => isAdminBy(account, policy)
         // The request may have waited here while somebody else took the role away.
         if (!isAdmin(await accounts.find(actorId))) return { status: ChangeStatus.NotAllowed }
         const account = await accounts.find(id)

@@ -115,7 +115,7 @@ describe("signing in", () => {
     expect([visitor.role, eve.role]).toEqual(["member", "admin"])
     // Ada is an active Admin still, and no protection for Eve, who is the last one that can enter.
     expect(await after.find(ada.id)).toMatchObject({ role: "admin", isActive: true })
-    expect([after.isEligible(ada), after.isEligible(eve)]).toEqual([false, true])
+    expect(await Promise.all([after.isEligible(ada), after.isEligible(eve)])).toEqual([false, true])
     expect(await after.update(ada.id, eve.id, { role: "member" })).toEqual({ status: "not_allowed" })
     expect(await after.update(eve.id, eve.id, { role: "member" })).toEqual({ status: "last_admin" })
     expect(await after.update(eve.id, ada.id, { role: "member" })).toMatchObject({ account: { role: "member" } })
