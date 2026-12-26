@@ -11,6 +11,7 @@ import { DispatchState } from "../../runtime/dispatch-store"
 import type { Database } from "./database"
 import { startedIn } from "./dispatch-store"
 import { translated } from "./errors"
+import { isModelEnd } from "./model-call-records"
 import { beliefHeads, beliefRevisions, beliefSpace } from "./schema/cognition"
 import { dispatchCursor, dispatches } from "./schema/dispatch"
 import { intakeDeliveries as deliveries, intakeDocuments, intakeDocumentVersions as versions, intakePullRequests as pullRequests, intakeRepositories as repositories } from "./schema/intake"
@@ -42,9 +43,6 @@ function pendingFacts({ isPending, claim, claimableAt, failure, isHeld = sql`fal
 }
 
 const NOTHING: WorkFacts = { waiting: 0, retrying: 0, held: 0, running: 0, admitted: 0, empty: 0, failed: 0, isDue: false, nextAttemptAt: null, paused: 0, pausedUntil: null, retryable: 0, lastActivityAt: null, lastSucceededAt: null }
-
-// The newest one nearly always answers.
-const CALLS_PER_READ = 5
 
 export type OperationalRecordsOptions = { roles: InvestigatingRole[]; allowance: SeedAllowance }
 
@@ -195,29 +193,20 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
 
     // The condition on the name stands here as in the index `trace_events_calls`, or PostgreSQL would not use it. A call that
     // a stop cut off says nothing about the model. One of the assistant is left out, because everybody reads this, and it
-    // would tell when a member asked something. The payload is decoded here, because PostgreSQL cannot take every one
-    // apart. Its text only tells most calls of tools from those of a model.
+    // would tell when a member asked something.
     async lastModelCall() {
-      const isCall = sql`${traceEvents.name} = ${sql.raw(`'${TraceEventName.CallEnded}'`)}`
-      const mayNameModel = sql`strpos(${traceEvents.data}::text, '"model":{') > 0`
-      for (let offset = 0; ; offset += CALLS_PER_READ) {
-        const calls = await translated(() =>
-          db
-            .select({ at: traceEvents.timestamp, data: traceEvents.data })
-            .from(traceEvents)
-            .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
-            .where(and(isCall, mayNameModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`), notLike(traceRuns.taskId, `${ASSISTANT_TASK_PREFIX}%`)))
-            .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
-            .limit(CALLS_PER_READ)
-            .offset(offset),
-        )
-        for (const { at, data } of calls) {
-          // One record that cannot be read must not take the status away from everybody.
-          const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].safeParse(data).data ?? {}
-          if (model && failure?.code !== OperationErrorCode.Cancelled && failure?.code !== OperationErrorCode.Paused) return { at, failureCode: failure?.code ?? null }
-        }
-        if (calls.length < CALLS_PER_READ) return null
-      }
+      const failureCode = sql<OperationErrorCode | null>`${traceEvents.facts} -> 'failure' ->> 'code'`
+      const isAboutModel = sql`(${failureCode} is null or ${failureCode} not in (${OperationErrorCode.Cancelled}, ${OperationErrorCode.Paused}))`
+      const [call] = await translated(() =>
+        db
+          .select({ at: traceEvents.timestamp, failureCode })
+          .from(traceEvents)
+          .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
+          .where(and(isModelEnd(sql`${traceEvents}`), isAboutModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`), notLike(traceRuns.taskId, `${ASSISTANT_TASK_PREFIX}%`)))
+          .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
+          .limit(1),
+      )
+      return call ?? null
     },
 
     async lastPublication() {

@@ -371,6 +371,92 @@ test("nobody can narrow down when the assistant was asked: only its day in UTC i
   }
 })
 
+// Two workspaces that differ only in the moment of a question must give the same answers, at every later time and for every
+// period. So no number, time, gap or partial bucket can tell the moment, whichever field somebody looks at.
+describe("the moment of a question shows nowhere", () => {
+  const DAY = 86_400_000
+  const day = Date.parse("2026-11-10T00:00:00.000Z")
+  const instant = (at: number) => new Date(at).toISOString()
+  // Just after midnight, in the middle, and the last instant of the day.
+  const moments = [day + 61_007, day + 13 * 3_600_000 + 37 * 60_000 + 21_123, day + DAY - 1]
+  const call = { profile: "standard", model: "acme/large", tokens: { input: 100, cached: null, output: 10 }, cost: 0.001, isFailed: false, hasEnded: true }
+  const assistant = { kind: "assistant", id: "assistant" }
+
+  type Told = { answers: Record<string, string>; since: (string | null)[]; lost: string[] }
+  // Everything that adds up runs or calls, for periods whose ends go through the day, at one time of the server.
+  async function tell(asked: Started): Promise<Told> {
+    const told: Told = { answers: {}, since: [], lost: [] }
+    const ends = [0, 1, 60_000, 6 * 3_600_000, 13 * 3_600_000 + 37 * 60_000, 13 * 3_600_000 + 38 * 60_000, DAY - 1, DAY].map(ms => day + ms)
+    const periods = [[day - 3 * DAY, day + 4 * DAY], ...ends.slice(1).map(end => [day, end]), ...ends.slice(0, -1).map(begin => [begin, day + DAY])] as [number, number][]
+    for (const timeZone of ["UTC", "Asia/Kathmandu"]) {
+      for (const [from, to] of periods) {
+        const period = { from: instant(from), to: instant(to), timeZone }
+        for (const name of ["getAnalyticsOverview", "getRunStatistics", "getUsageStatistics"] as const) {
+          for (const role of name === "getAnalyticsOverview" ? [undefined] : [undefined, "assistant"]) {
+            const { computedAt: _, ...answer } = await get(asked, name, { ...period, ...(role && { role }) })
+            told.answers[`${name} ${role} ${timeZone} ${from} ${to}`] = JSON.stringify(answer)
+            told.since.push(answer.coverage.recordedSince)
+            told.lost.push(...answer.coverage.incomplete.filter(({ reason }) => reason === "records_missing").map(({ part }) => part))
+          }
+        }
+      }
+    }
+    told.answers.models = JSON.stringify((await asked.send("GET", "/api/settings/models/usage?from=2026-11-08&to=2026-11-13")).body)
+    const { observedAt: _, ...status } = (await asked.send("GET", "/api/status")).body
+    told.answers.status = JSON.stringify(status.model)
+    return told
+  }
+
+  // The answers after the end of the day, before and after the last moment at which a call could still be at work.
+  async function answersFor(at: number, hasEnded: boolean, more: Parameters<typeof writeRun>[1][], isCut = false) {
+    const own = await createEmptyDatabase()
+    const clock = new ControlledClock(day + DAY + 60_000)
+    const asked = await startProcess(own.url, NO_VENDOR, { clock })
+    const rows = openDatabase(own.url)
+    try {
+      await writeRun(rows, { runId: "run-answer", taskId: "assistant/answer", actor: assistant, start: at, end: hasEnded ? { at: at + 2_000, status: "completed" } : null, calls: [{ ...call, at: at + (at === day + DAY - 1 ? 0 : 500), hasEnded }], isCut })
+      for (const run of more) await writeRun(rows, run)
+      const told = [await tell(asked)]
+      // An hour after the question of any moment, but the last one.
+      clock.advance(3_500_000)
+      told.push(await tell(asked))
+      clock.advance(DAY)
+      told.push(await tell(asked))
+      return told as [Told, Told, Told]
+    } finally {
+      await rows.close()
+      await asked.app.close()
+      await own.drop()
+    }
+  }
+
+  test.each([[true], [false]])("the only record is an answer, with an end: %p", async hasEnded => {
+    const [first, ...others] = await Promise.all(moments.map(at => answersFor(at, hasEnded, [])))
+    for (const other of others) for (const [step, told] of other.entries()) expect(told).toEqual(first![step]!)
+    expect(new Set(first!.flatMap(({ since }) => since))).toEqual(new Set([instant(day)]))
+    // It is lost once a question from the last instant of the day would be, for all of them at the same time.
+    expect(first!.map(({ lost }) => new Set(lost))).toEqual([new Set(), new Set(), new Set(hasEnded ? [] : ["runs", "usage"])] as never)
+  })
+
+  test("an answer is earlier than all other work, or on the same day after it", async () => {
+    const investigation = (at: number) => ({ runId: "run-other", taskId: "investigate-1", actor: { kind: "investigator", id: "investigator" }, start: at, end: { at: at + 9_000, status: "completed" as const }, calls: [{ ...call, at: at + 500 }] })
+    for (const [other, since] of [[day + 2 * DAY + 5_000, day], [day + 8 * 3_600_000, day], [day - DAY + 5_000, day - DAY + 5_000]] as const) {
+      const [first, second] = await Promise.all([moments[0]!, moments[1]!].map(at => answersFor(at, true, [investigation(other)])))
+      expect(second!).toEqual(first!)
+      const runs = Object.entries(first![2].answers).filter(([name]) => name.startsWith("getRunStatistics")).map(([, answer]) => JSON.parse(answer).coverage.recordedSince)
+      expect(new Set(runs)).toEqual(new Set([instant(since)]))
+    }
+  })
+
+  test("a record that lost its begin names no role, and still tells only its day and no task", async () => {
+    const [first, second] = await Promise.all([moments[0]!, moments[1]!].map(at => answersFor(at, true, [], true)))
+    expect(second!).toEqual(first!)
+    const whole = JSON.parse(first![0].answers[`getUsageStatistics undefined UTC ${day - 3 * DAY} ${day + 4 * DAY}`]!)
+    expect(whole).toMatchObject({ totals: { calls: 1 }, withoutRole: { calls: 1 }, byRole: [], byTask: { tasks: [], others: { tasks: 1, calls: 1 } }, coverage: { recordedSince: instant(day) } })
+    expect(JSON.stringify(first)).not.toContain("assistant/")
+  })
+})
+
 test("a new workspace: without a record everything is 0 and known, and a real question counts once it is published", async () => {
   const own = await createEmptyDatabase()
   // The recorder takes the time of the machine, so what it writes is before this moment.

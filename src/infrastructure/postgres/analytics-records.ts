@@ -2,11 +2,12 @@ import { type SQL, sql } from "drizzle-orm"
 import { BeliefKind, BeliefState, Classification, type Id, ReviewDelivery, RunStatus, type Timestamp, TraceEventName } from "../../../contracts"
 import { AnalyticsPart, AnalyzedRole, type UsageSourceKind } from "../../../contracts/http"
 import type { AnalyticsRecords, InBucket, RunCounts, Span, UsageFilter } from "../../application/analytics"
+import { ASSISTANT_TASK_PREFIX } from "../../modules/assistant"
 import { PROVIDER_ACTORS } from "../../modules/ingestion"
 import { DeliveryState } from "../../modules/sources"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { isEvent, isNoReview, MEASURES, type MeasureRow, measuredFrom, modelCallsIn } from "./model-call-records"
+import { isEvent, isModelStart, isNoReview, MEASURES, type MeasureRow, measuredFrom, modelCallsIn } from "./model-call-records"
 import { beliefHeads, beliefRevisions, commits } from "./schema/cognition"
 import { intakeDeliveries, intakeDocuments, intakeDocumentVersions, intakePullRequests, intakeRepositories } from "./schema/intake"
 import { ticketResolutions, tickets } from "./schema/interaction"
@@ -29,8 +30,12 @@ const bucketOrBefore = (at: SQL, span: Span) => sql`greatest(${bucketOf(at, span
 const ANALYZED = Object.values(AnalyzedRole)
 // Conversations are private, and in a small team the moment of a question tells who asked it. So whatever the assistant did
 // counts at the begin of its day in UTC, for everybody. A fixed day, because a period or a zone of the reader could narrow it.
+// Its task tells it, also where the record of the run lost its begin and the role is unknown. No query here may let another
+// moment of it out, also not by when an answer changes: what has no end is lost once that would hold for its whole day.
 const DAY_MS = 86_400_000
-const shownAt = (at: SQL, role: SQL) => sql`case when ${role} = ${AnalyzedRole.Assistant} then date_trunc('day', ${at}, 'UTC') else ${at} end`
+const isAnswer = (taskId: SQL) => sql`starts_with(${taskId}, ${ASSISTANT_TASK_PREFIX})`
+const shownAt = (at: SQL, taskId: SQL) => sql`case when ${isAnswer(taskId)} then date_trunc('day', ${at}, 'UTC') else ${at} end`
+const isLostBefore = (before: Timestamp, at: SQL, taskId: SQL) => sql`case when ${isAnswer(taskId)} then ${shownAt(at, taskId)} + interval '24 hours' else ${at} end < ${before}::timestamptz`
 const withinDays = ({ until }: Span) => new Date(Date.parse(until) + DAY_MS).toISOString()
 const FOUND = [DeliveryState.Admitted, DeliveryState.Empty, DeliveryState.Failed, DeliveryState.Pending] as const
 const foundCounts = (isFound: SQL) => sql.join([sql`${tally(isFound)} as found`, ...FOUND.map(state => sql`${tally(sql`${isFound} and d.state = ${state}`)} as ${sql.identifier(state)}`)], sql`, `)
@@ -69,11 +74,11 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
     ${modelCallsIn(span.edges[0]!, withinDays(span))},
     scoped as materialized (
       select *, case when role = any(${listOf(ANALYZED, "text")}) then role end as analyzed, ${bucketOf(sql`shown_at`, span)} as bucket
-      from (select *, ${shownAt(sql`started_at`, sql`role`)} as shown_at from model_calls) as shown
+      from (select *, ${shownAt(sql`started_at`, sql`task_id`)} as shown_at from model_calls) as shown
       where ${isIn(sql`shown_at`, span)} and ${role ? sql`role = ${role}` : sql`true`} and ${model ? sql`model = ${model}` : sql`true`}
     )`
   const lostCalls = (before: Timestamp) => {
-    const isLost = sql`not has_ended and started_at < ${before}::timestamptz`
+    const isLost = sql`not has_ended and ${isLostBefore(before, sql`started_at`, sql`task_id`)}`
     return sql`min(shown_at) filter (where ${isLost}) as first_lost, max(shown_at) filter (where ${isLost}) as last_lost`
   }
   // The dearest first. Tokens decide while no price is known.
@@ -87,19 +92,11 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
         [AnalyticsPart.Beliefs]: sql`select min(recorded_at) from ${beliefRevisions}`,
         [AnalyticsPart.Sources]: sql`select least((select min(found_at) from ${intakePullRequests}), (select min(added_at) from ${intakeDocumentVersions}))`,
         [AnalyticsPart.Runs]: sql`
-          select min(e.timestamp) from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
+          select min(${shownAt(sql`e.timestamp`, sql`r.task_id`)}) from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
           where ${isEvent(sql`e`, TraceEventName.RunStarted)} and ${isNoReview(sql`r.task_id`)}`,
-        // The first text that names a model, sought in the order of time so that only the first few are unpacked. The words
-        // can also stand in the call of a tool, but no tool is called before a model.
         [AnalyticsPart.Usage]: sql`
-          select started.timestamp from (
-            select e.run_id, e.sequence, e.timestamp from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
-            where ${isEvent(sql`e`, TraceEventName.CallStarted)} and ${isNoReview(sql`r.task_id`)} order by e.timestamp offset 0
-          ) as started
-          cross join lateral (
-            select from ${traceEvents} c where c.run_id = started.run_id and c.sequence = started.sequence and strpos(c.data::text, '"model":{"model":') > 0 offset 0
-          ) as found
-          order by started.timestamp limit 1`,
+          select min(${shownAt(sql`e.timestamp`, sql`r.task_id`)}) from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
+          where ${isModelStart(sql`e`)} and ${isNoReview(sql`r.task_id`)}`,
       }
       const [row] = await read<Record<string, Instant>>(sql`select ${sql.join(parts.map(part => sql`(${first[part]}) as ${sql.identifier(part)}`), sql`, `)}`)
       return Object.fromEntries(parts.map(part => [part, toTimestamp(row![part]!)]))
@@ -213,16 +210,15 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
     async runs(span, lostBefore, role) {
       const kind = sql`e.data -> 'invocation' -> 'actor' ->> 'kind'`
       const isEnded = sql`ended_at is not null`
-      const isLost = sql`ended_at is null and started_at < ${lostBefore}::timestamptz`
+      const isLost = sql`ended_at is null and ${isLostBefore(lostBefore, sql`started_at`, sql`task_id`)}`
       const share = (part: number) => sql`(percentile_disc(${part}::float8) within group (order by ms) filter (where ${isEnded}))::float8`
-      // The end of a run holds the message of its failure, so only its first word is read.
       const rows = await read<RunRow>(sql`
         with recorded as materialized (
-          select ${kind} as role, e.timestamp as started_at, ended.at as ended_at, ended.status,
-            greatest(0, round(extract(epoch from ended.at - e.timestamp) * 1000)) as ms, ${shownAt(sql`e.timestamp`, kind)} as shown_at
+          select r.task_id, ${kind} as role, e.timestamp as started_at, ended.at as ended_at, ended.status,
+            greatest(0, round(extract(epoch from ended.at - e.timestamp) * 1000)) as ms, ${shownAt(sql`e.timestamp`, sql`r.task_id`)} as shown_at
           from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
           left join lateral (
-            select f.timestamp as at, substring(left(f.data::text, 100) from '^\\{"status":"([a-z]+)"') as status
+            select f.timestamp as at, f.facts ->> 'status' as status
             from ${traceEvents} f where f.run_id = e.run_id and ${isEvent(sql`f`, TraceEventName.RunEnded)} order by f.sequence limit 1
           ) as ended on true
           where ${isEvent(sql`e`, TraceEventName.RunStarted)} and e.sequence = 0 and ${isNoReview(sql`r.task_id`)} and e.timestamp >= ${span.edges[0]!}::timestamptz and e.timestamp < ${withinDays(span)}::timestamptz
@@ -301,7 +297,7 @@ export function createAnalyticsRecords({ db, transaction }: Pick<Database, "db" 
         ),
         owned as materialized (select scoped.*, a.part, a.kind, a.name from scoped join attributed a using (task_id)),
         ranked_tasks as (
-          select task_id as id, case when coalesce(max(role), '') = ${AnalyzedRole.Assistant} then ${rest} else row_number() over (partition by coalesce(max(role), '') = ${AnalyzedRole.Assistant} order by ${dearest}, task_id) end as place
+          select task_id as id, case when ${isAnswer(sql`task_id`)} then ${rest} else row_number() over (partition by ${isAnswer(sql`task_id`)} order by ${dearest}, task_id) end as place
           from scoped group by task_id
         ),
         ranked_sources as (

@@ -30,7 +30,8 @@ export type IntakeCounts = {
 
 export type TopicCounts = { topics: { topic: { id: Id; name: string }; published: number; open: number }[]; untagged: number; total: number }
 
-// Runs or calls without a recorded end that can no longer be at work: when the first and the last of them started.
+// Runs or calls without a recorded end that can no longer be at work: when the first and the last of them started. One of the
+// assistant is lost once its whole day is, because the moment of its loss would tell when it began.
 export type Lost = Bounds | null
 export type RunCounts = {
   runs: number
@@ -61,7 +62,8 @@ export type Now = { tickets: { open: number; resolved: number }; beliefs: { acti
 
 // Every method adds up in the database and answers with a bounded number of rows. A review is in no number.
 export interface AnalyticsRecords {
-  // When the first record of each part was made. Null if there is none.
+  // When the first record of each part was made. Null if there is none. What the assistant did has no moment here and in no
+  // other answer, only its day in UTC.
   firstOf(parts: AnalyticsPart[]): Promise<Partial<Record<AnalyticsPart, Timestamp | null>>>
   now(): Promise<Now>
   tickets(span: Span, filter?: TicketFilter): Promise<TicketCounts>

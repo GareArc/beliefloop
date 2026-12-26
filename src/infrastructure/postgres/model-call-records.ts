@@ -8,62 +8,30 @@ import type { Database } from "./database"
 import { translated } from "./errors"
 import { traceEvents, traceRuns } from "./schema/trace"
 
-// What the recorder writes last into a model call. Text inside of a payload escapes its quotes, so it cannot look like this.
-const MODEL_FIELD = `,"model":`
-const MODEL_KEY = `${MODEL_FIELD}{"model":`
-// Nearly always holds the whole of it. A payload can hold a document, and only one with longer names is searched whole.
-const TAIL = 1_000
-// Longer than any ID of a call.
-const HEAD = 2_000
-const NO_FAILURE = `"failure":null`
-
 const literal = (text: string) => sql.raw(`'${text.replaceAll("'", "''")}'`)
 export const isEvent = (event: SQL, name: TraceEventName) => sql`${event}.name = ${literal(name)}`
 // A review is left out of every number, because it would tell that there is a private candidate.
 export const isNoReview = (taskId: SQL) => sql`${taskId} not like ${literal(`${REVIEW_TASK_PREFIX}%`)}`
 
-// The accounting part and the ID of each call that `events` finds, which selects `run_id`, `sequence`, `timestamp`, `task_id`
-// and `data` of an event. PostgreSQL cannot decode every payload, see `trace_events`, but it can decode this part, because
-// no name in it holds a NUL. The call of a tool can hold the same words. What is cut out of it is no such part.
-// Each step is a table of its own with `offset 0`, so a payload is unpacked once. As lateral joins, PostgreSQL would keep
-// whole payloads in memory to look them up again.
-const accountedIn = (events: SQL) => sql`(
-  select run_id, sequence, timestamp, task_id, call_id, has_failure, case when pg_input_is_valid(part, 'jsonb') then part::jsonb end as model
-  from (
-    select *, substr(tail, begins + ${MODEL_FIELD.length}::int, length(tail) - begins - ${MODEL_FIELD.length}::int) as part,
-      right(left(tail, begins - 1), ${NO_FAILURE.length}::int) <> ${literal(NO_FAILURE)} as has_failure
-    from (
-      select *, length(tail) - strpos(reverse(tail), reverse(${literal(MODEL_KEY)})) - ${MODEL_KEY.length}::int + 2 as begins
-      from (
-        select run_id, sequence, timestamp, task_id, substring(left(body, ${HEAD}::int) from ${literal(String.raw`^\{"callId":("(?:[^"\\]|\\.)*")`)}) as call_id,
-          case when strpos(right(body, ${TAIL}::int), ${literal(MODEL_KEY)}) > 0 then right(body, ${TAIL}::int) when strpos(body, ${literal(MODEL_KEY)}) > 0 then body end as tail
-        from (select run_id, sequence, timestamp, task_id, data::text as body from (${events}) as events offset 0) as payloads offset 0
-      ) as ends where tail is not null offset 0
-    ) as places offset 0
-  ) as parts offset 0
-)`
+// The call of a tool has no `model` of its own, whatever its input and output say.
+export const isModelStart = (event: SQL) => sql`${isEvent(event, TraceEventName.CallStarted)} and jsonb_typeof(${event}.facts -> 'model' -> 'profile') = 'string'`
+export const isModelEnd = (event: SQL) => sql`${isEvent(event, TraceEventName.CallEnded)} and jsonb_typeof(${event}.facts -> 'model') = 'object'`
 
 // The common table expressions behind every number about usage. `model_calls` has one row for each physical call that
 // started from `from` on and before `to`, whichever run and attempt made it, with the model that answered. Of an event that
-// was recorded twice, the first one counts.
+// was recorded twice, the first one counts. What a record leaves out is null, and never 0.
 export const modelCallsIn = (from: string, to: string): SQL => sql`
   asked as materialized (
-    select distinct on (run_id, call_id) run_id, call_id, timestamp as started_at, task_id, model
-    from ${accountedIn(sql`
-      select e.run_id, e.sequence, e.timestamp, r.task_id, e.data from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
-      where ${isEvent(sql`e`, TraceEventName.CallStarted)} and e.timestamp >= ${from}::timestamptz and e.timestamp < ${to}::timestamptz and ${isNoReview(sql`r.task_id`)}
-    `)} as starts
-    where jsonb_typeof(model -> 'profile') = 'string'
-    order by run_id, call_id, sequence
+    select distinct on (e.run_id, e.facts ->> 'callId') e.run_id, e.facts ->> 'callId' as call_id, e.timestamp as started_at, r.task_id, e.facts -> 'model' as model
+    from ${traceEvents} e join ${traceRuns} r on r.run_id = e.run_id
+    where ${isModelStart(sql`e`)} and e.timestamp >= ${from}::timestamptz and e.timestamp < ${to}::timestamptz and ${isNoReview(sql`r.task_id`)}
+    order by e.run_id, e.facts ->> 'callId', e.sequence
   ),
   answered as materialized (
-    select distinct on (run_id, call_id) run_id, call_id, model, has_failure
-    from ${accountedIn(sql`
-      select e.run_id, e.sequence, e.timestamp, runs.task_id, e.data
-      from (select distinct run_id, task_id from asked) as runs join ${traceEvents} e on e.run_id = runs.run_id and ${isEvent(sql`e`, TraceEventName.CallEnded)}
-    `)} as answers
-    where jsonb_typeof(model -> 'usage') in ('object', 'null')
-    order by run_id, call_id, sequence
+    select distinct on (e.run_id, e.facts ->> 'callId') e.run_id, e.facts ->> 'callId' as call_id, e.facts -> 'model' as model, jsonb_typeof(e.facts -> 'failure') = 'object' as has_failure
+    from (select distinct run_id from asked) as runs join ${traceEvents} e on e.run_id = runs.run_id
+    where ${isModelEnd(sql`e`)}
+    order by e.run_id, e.facts ->> 'callId', e.sequence
   ),
   model_calls as materialized (
     select

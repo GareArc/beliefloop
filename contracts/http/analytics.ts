@@ -68,7 +68,7 @@ export const IncompleteReason = { NotRecordedYet: "not_recorded_yet", RecordsMis
 export type IncompleteReason = ValueOf<typeof IncompleteReason>
 
 export const AnalyticsCoverage = z.strictObject({
-  recordedSince: Timestamp.nullable().describe("The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted"),
+  recordedSince: Timestamp.nullable().describe("The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted. If that is work of the assistant, it is the begin of its day in UTC"),
   incomplete: z
     .array(
       z.strictObject({
