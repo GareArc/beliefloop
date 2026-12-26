@@ -14,6 +14,7 @@ import {
   OutputType,
   parseLocator,
   referencesIn,
+  refOf,
   SeedStatus,
   type Ticket,
   type TraceEvent,
@@ -22,7 +23,7 @@ import {
 import { checkWorld, ExpectedAction, type Expectations, Stage, type World } from "../evals/expectations"
 import { runsLocally } from "../src/infrastructure/models"
 import { breakDownUsage, type UsageLine } from "../src/modules/trace"
-import { evidenceBehind, refOf, type RunRecord, type StateRecord, WORLDS } from "./eval-gate3-run"
+import { evidenceBehind, type RunRecord, type StateRecord, WORLDS } from "./eval-gate3-run"
 
 // `passed` is null if the run gave no occasion to check it. That is no pass.
 export type Check = { name: string; passed: boolean | null; detail: string }
@@ -52,7 +53,7 @@ const judgmentsIn = (runs: RunRecord[]) =>
   runs.flatMap(({ actor, events }) => events.filter(({ name }) => name === TraceEventName.JudgmentRecorded).map(event => ({ actor, event, judgment: JudgmentRecord.parse(event.data) })))
 
 const createdBy = (commits: CommitFeedEntry[], operationId: string | undefined): Belief[] =>
-  commits.filter(({ commit }) => commit.operation_id === operationId).flatMap(({ revisions }) => revisions)
+  commits.filter(({ commit }) => commit.operation_id === operationId).flatMap(({ beliefs }) => beliefs)
 
 const incomingBeliefs = ({ commits, admissions, branch }: StateRecord) => createdBy(commits, admissions[branch!.incoming]?.operationId)
 

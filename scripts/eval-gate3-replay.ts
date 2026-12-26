@@ -1,10 +1,10 @@
 // Reads the states of a repetition again with every model disabled, and compares what it finds with the records and with
 // the original input files. The databases must still exist.
 import { createHash } from "node:crypto"
-import { type Belief, beliefKey, type EmbeddingModel, JudgmentRecord, OperationError, OperationErrorCode, parseLocator, ReadStatus, TraceEventName } from "../contracts"
+import { type Belief, beliefKey, type EmbeddingModel, JudgmentRecord, OperationError, OperationErrorCode, parseLocator, ReadStatus, refOf, TraceEventName } from "../contracts"
 import type { ScenarioInputs } from "../evals/scenario"
 import { compose, type Settings } from "../src/composition"
-import { evidenceBehind, fingerprintOf, refOf, type StateRecord, urlsOf } from "./eval-gate3-run"
+import { evidenceBehind, fingerprintOf, type StateRecord, urlsOf } from "./eval-gate3-run"
 import type { ReplayResult } from "./eval-gate3-score"
 
 const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -39,10 +39,11 @@ export async function replayState(record: StateRecord, origin: StateRecord | nul
       })
       for (const [key, { belief }] of evidenceBehind(refs, record.commits)) cited.set(key, belief)
     }
-    // The feed gives each revision as it was committed, and `get` must give the same for the exact revision.
-    for (const [key, belief] of cited) {
-      const read = await core.get(refOf(belief))
-      if (read.status !== ReadStatus.Ok || canonical(read.value.belief) !== canonical(belief)) wrong.push(`Belief ${key}`)
+    // The feed gives each Belief as a commit left it, so its last entry is what `get` must still give.
+    const latest = new Map(record.commits.flatMap(({ beliefs }) => beliefs.map(belief => [belief.id, belief] as const)))
+    for (const [key, { id }] of cited) {
+      const read = await core.get({ belief_id: id })
+      if (read.status !== ReadStatus.Ok || canonical(read.value) !== canonical(latest.get(id))) wrong.push(`Belief ${key}`)
     }
     const texts = new Map(record.sources.map(({ id, text }) => [id, text]))
     const citations = [...new Map([...cited.values()].flatMap(({ basis }) => basis.source_refs).map(ref => [JSON.stringify(ref), ref])).values()]

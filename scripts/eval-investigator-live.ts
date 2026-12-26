@@ -131,7 +131,7 @@ async function run() {
             outputs: await Promise.all(
               result.outputs.map(async (output: any) =>
                 output.type === OutputType.Inferred
-                  ? { inferred: output.draft.claim, state: output.draft.state, confidence: output.draft.confidence, basis: await describe(output.draft.basis) }
+                  ? { inferred: output.draft.claim, confidence: output.draft.confidence, basis: await describe(output.draft.basis) }
                   : { question: output.intent.question, delivery: output.intent.delivery, reason: output.intent.reason, ...(output.basis && { basis: await describe(output.basis) }) },
               ),
             ),
@@ -158,7 +158,7 @@ async function run() {
   const author = { kind: ActorKind.Human, id: "head-of-support" }
   const statement = { speaker: author, text: input("F-2").text }
   const signal = ticket
-    ? { submissionId: "live-submission", author, reviewId: ticket.id, target: ticket.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: ticket.question }, statement] }
+    ? { submissionId: "live-submission", author, ticketId: ticket.id, target: ticket.target, turns: [{ speaker: { kind: ActorKind.Investigator, id: "investigator" }, text: ticket.question }, statement] }
     : { submissionId: "live-submission", author, turns: [statement] }
   const delivered = await admitted(await ingestion.human.taskIdOf(signal), await ingestion.human.deliver(signal))
   await drain(ticket ? "a simulated feedback submission about the question comes in" : "a simulated Teach comes in, because nothing was asked", [delivered])
@@ -168,7 +168,7 @@ async function run() {
 
   async function claimOf(ref: BeliefRef) {
     const read = await app.core.get(ref)
-    return read.status === ReadStatus.Ok ? { ref: beliefKey(ref), kind: read.value.belief.kind, claim: read.value.belief.claim } : { ref: beliefKey(ref) }
+    return read.status === ReadStatus.Ok ? { ref: beliefKey(ref), kind: read.value.kind, claim: read.value.claim } : { ref: beliefKey(ref) }
   }
   async function describe(basis: { premise_refs: BeliefRef[]; source_refs: { source_id: string; locator?: string }[]; reason: string }) {
     return { reason: basis.reason, premises: await Promise.all(basis.premise_refs.map(claimOf)), sources: basis.source_refs.map(({ source_id, locator }) => `${source_id} ${locator ?? "whole"}`) }

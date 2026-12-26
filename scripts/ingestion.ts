@@ -3,15 +3,15 @@
 //
 //   bun run ingest text --file <path> --location <where> --coverage <what was captured> [--version <v>] [--media-type text/markdown]
 //   bun run ingest pull-request --file <diff> --repository <name> --number <n> --head-revision <rev> --coverage <what>
-//   bun run ingest teach --submission <id> --author <kind>:<id> (--content <text> | --turns <turns.json>) [--review <id> --target <belief>@<revision>]
+//   bun run ingest teach --submission <id> --author <kind>:<id> (--content <text> | --turns <turns.json>) [--ticket <id> --target <belief>]
 //
 // `--content` is a standalone statement: one turn by the author. `--turns` names a JSON array of { speaker, text } turns,
-// each with optional `references` to exact Beliefs, earliest first, whose final turn is the author's. An Answer (--review) needs the question as an earlier turn.
+// each with optional `references` to exact Beliefs, earliest first, whose final turn is the author's. An Answer (--ticket) needs the question as an earlier turn.
 //
 // Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
-import { type AdmissionResult, AdmissionStatus, BeliefRef, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
+import { type AdmissionResult, AdmissionStatus, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
 import { type Application, compose } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import type { Ingestion } from "../src/modules/ingestion"
@@ -62,11 +62,6 @@ export function wireIngestion(app: Application) {
   return { ingestion, usageOf, callsOf, groundingOf, eventsOf }
 }
 
-const parseTarget = (value: string) => {
-  const [belief_id, revision] = value.split("@")
-  return BeliefRef.parse({ belief_id, revision: Number(revision) })
-}
-
 async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Promise<{ taskId: Id; result: AdmissionResult }> {
   const options = {
     file: { type: "string" },
@@ -81,7 +76,7 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
     author: { type: "string" },
     content: { type: "string" },
     turns: { type: "string" },
-    review: { type: "string" },
+    ticket: { type: "string" },
     target: { type: "string" },
   } as const
   const { values } = parseArgs({ args: argv, options })
@@ -114,8 +109,8 @@ async function deliver(ingestion: Ingestion, [command, ...argv]: string[]): Prom
       submissionId: values.submission!,
       author,
       turns,
-      ...(values.review && { reviewId: values.review }),
-      ...(values.target && { target: parseTarget(values.target) }),
+      ...(values.ticket && { ticketId: values.ticket }),
+      ...(values.target && { target: { belief_id: values.target } }),
     } as HumanSignal
     return { taskId: await ingestion.human.taskIdOf(signal), result: await ingestion.human.deliver(signal) }
   }

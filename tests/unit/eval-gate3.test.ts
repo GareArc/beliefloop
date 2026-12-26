@@ -16,11 +16,11 @@ describe("the settings of the evaluation", () => {
 
 describe("the Ticket to resolve", () => {
   const belief = (id: string, premises: string[] = []) =>
-    ({ id, revision: 1, basis: { source_refs: [], premise_refs: premises.map(belief_id => ({ belief_id })) } }) as never
+    ({ id, basis: { source_refs: [], premise_refs: premises.map(belief_id => ({ belief_id })) } }) as never
   const commits = [
-    { commit: { operation_id: "first" }, revisions: [belief("rule")] },
-    { commit: { operation_id: "second" }, revisions: [belief("change")] },
-    { commit: { operation_id: "judgment" }, revisions: [belief("inferred", ["rule", "change"])] },
+    { commit: { operation_id: "first" }, beliefs: [belief("rule")] },
+    { commit: { operation_id: "second" }, beliefs: [belief("change")] },
+    { commit: { operation_id: "judgment" }, beliefs: [belief("inferred", ["rule", "change"])] },
   ] as never
   const admissions = { A: { operationId: "first" }, B: { operationId: "second" } } as never
   const ticket = (id: string, premises: string[], delivery = "board", publishedAt = "2026-01-01T00:00:00Z") =>

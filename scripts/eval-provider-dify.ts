@@ -80,10 +80,10 @@ async function evaluate(only: string[]): Promise<number> {
     const beliefs =
       result.status === AdmissionStatus.Admitted
         ? await Promise.all(
-            result.commit.changes.map(async ({ after }) => {
-              const read = await app.core.get(after)
-              if (read.status !== ReadStatus.Ok) throw new Error(`${after.belief_id} cannot be read`)
-              const { subject, aspect, claim, scope, kind, state, confidence, basis } = read.value.belief
+            result.commit.changes.map(async ({ belief: ref }) => {
+              const read = await app.core.get(ref)
+              if (read.status !== ReadStatus.Ok) throw new Error(`${ref.belief_id} cannot be read`)
+              const { subject, aspect, claim, scope, kind, state, confidence, basis } = read.value
               const evidence = await Promise.all(
                 basis.source_refs.map(async ref => {
                   const cited = await app.core.readSource(ref)

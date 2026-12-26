@@ -73,18 +73,18 @@ export async function maintain(own: DreamCase, background: Capture[], repeat: nu
       `admit-${id}`,
       beliefs.map(({ name: _, line: __, ...stated }, index) => ({
         type: MutationType.Create,
-        draft: { ...stated, state: "active", confidence: "high", basis: { source_refs: [{ source_id: source.id, locator: `L${index + 1}` }], premise_refs: [], reason: "The line states it" } },
+        draft: { ...stated, confidence: "high", basis: { source_refs: [{ source_id: source.id, locator: `L${index + 1}` }], premise_refs: [], reason: "The line states it" } },
       })),
       [{ source, bytes }],
     )
-    changes.forEach(({ after }, index) => name(after, beliefs[index]!.name))
+    changes.forEach(({ belief }, index) => name(belief, beliefs[index]!.name))
   }
 
   for (const capture of [...background, ...own.captures]) await admit(capture)
   for (const { name: own_, premises, reason, ...stated } of own.inferences) {
     const basis = { source_refs: [], premise_refs: premises.map(premise => refs.get(premise)!), reason }
-    const { changes } = await commit(ActorKind.Investigator, `infer-${own_}`, [{ type: MutationType.Create, draft: { ...stated, kind: "inferred", state: "active", confidence: "medium", basis } }])
-    name(changes[0]!.after, own_)
+    const { changes } = await commit(ActorKind.Investigator, `infer-${own_}`, [{ type: MutationType.Create, draft: { ...stated, kind: "inferred", confidence: "medium", basis } }])
+    name(changes[0]!.belief, own_)
   }
   for (const { record, by, reason } of own.withdrawn) {
     await commit(ActorKind.Dream, `withdraw-${record}`, [{ type: MutationType.Retire, target: refs.get(record)!, reason, replacement: { ref: refs.get(by)! } }])
@@ -106,7 +106,7 @@ export async function maintain(own: DreamCase, background: Capture[], repeat: nu
   for (const ref of outcome?.retired ?? []) {
     const found = await core.get(ref)
     if (found.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} is lost`)
-    const { replaced_by } = found.value.belief
+    const replaced_by = found.value.retirement?.replaced_by
     retired[names.get(ref.belief_id)!] = replaced_by ? (names.get(replaced_by.belief_id) ?? "new") : null
   }
   return { case: own.id, repeat, result: outcome?.result ?? null, reason: outcome?.reason ?? "", retired, error, events: await eventsOf(store, taskId), names: Object.fromEntries(names) }

@@ -1,16 +1,13 @@
 // The frozen corpus format of the joint evaluation: what the Providers admitted once, with the captured text and every
 // citation. A corpus can be committed again through Lifecycle, whole or without some captures.
-import * as contracts from "../contracts"
 import {
   ActorKind,
   type Belief,
-  BeliefDraft,
+  type BeliefDraft,
   beliefKey,
-  BeliefRef,
-  type JudgmentOutput,
+  type BeliefRef,
   MutationStatus,
   MutationType,
-  type OutputType,
   type PreparedSource,
   ReadStatus,
 } from "../contracts"
@@ -19,8 +16,9 @@ import { createProjectionStore } from "../src/infrastructure/postgres/projection
 
 type Evidence = { fixture: string; locator: string | null; cited: string }
 export type Head = Pick<BeliefDraft, "kind" | "confidence" | "subject" | "aspect" | "claim" | "scope"> & {
-  // In the words of the contract that froze it.
+  // In the words of the contract that froze it. A commit leaves it out.
   state: string
+  // A label. It names the head inside of the file, and `commitCorpus` says which Belief stands for it in one database.
   ref: string
   fixture: string
   reason: string
@@ -29,20 +27,11 @@ export type Head = Pick<BeliefDraft, "kind" | "confidence" | "subject" | "aspect
 export type Capture = { fixture: string; source: PreparedSource["source"]; text: string }
 export type Corpus = { note: string; captures: Capture[]; heads: Head[]; canonicalWatermark: number; projection: unknown; deliveries: unknown[] }
 
-// A draft as it was frozen, or with the only state of a new write where the contract no longer has the frozen one (#58).
-// The frozen files stay as they are.
-export function currentDraft(frozen: Omit<BeliefDraft, "state"> & { state: string }): BeliefDraft {
-  const kept = BeliefDraft.safeParse(frozen)
-  return kept.success ? kept.data : BeliefDraft.parse({ ...frozen, state: "active" })
+// The words of a frozen head as a Provider proposes them, on the evidence that it cited.
+export function draftOf({ kind, confidence, subject, aspect, claim, scope, reason, evidence }: Head, sourceId: string): BeliefDraft {
+  const source_refs = evidence.map(({ locator }) => ({ source_id: sourceId, ...(locator && { locator }) }))
+  return { kind, confidence, subject, aspect, claim, scope, basis: { source_refs, premise_refs: [], reason } }
 }
-
-// The question of a stub, with the classification that the contract requires since #58 and refuses before it. Write the
-// field in place once #58 is merged.
-type Question = Extract<JudgmentOutput, { type: typeof OutputType.Review }>
-export const currentQuestion = (question: Question): Question => ({
-  ...question,
-  ...("Classification" in contracts && { classification: "open_question" as const }),
-})
 
 // ---- What Gate 3 reserves
 //
@@ -78,11 +67,6 @@ export function refuseReserved({ captures }: Fixtures, seed: string, isFull: boo
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
-export const refOf = (key: string) => {
-  const [belief_id, revision] = key.split("@")
-  return BeliefRef.parse({ belief_id, revision: Number(revision) })
-}
-
 export const reduceCorpus = (corpus: Corpus, without: string[]): Corpus => ({
   ...corpus,
   captures: corpus.captures.filter(({ fixture }) => !without.includes(fixture)),
@@ -92,15 +76,15 @@ export const reduceCorpus = (corpus: Corpus, without: string[]): Corpus => ({
 // The Belief and the exact bytes that each of its citations names, read back through the Cognitive Interface.
 export async function readBack(app: Application, ref: BeliefRef): Promise<{ belief: Belief; cited: { source_id: string; locator: string | null; cited: string }[] }> {
   const read = await app.memory.read.get(ref)
-  if (read.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} has no canonical revision`)
+  if (read.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} has no canonical record`)
   const cited = await Promise.all(
-    read.value.belief.basis.source_refs.map(async source => {
+    read.value.basis.source_refs.map(async source => {
       const fragment = await app.memory.read.readSource(source)
       if (fragment.status !== ReadStatus.Ok) throw new Error(`${beliefKey(ref)} cites bytes that cannot be read`)
       return { source_id: source.source_id, locator: source.locator ?? null, cited: decode(fragment.value.bytes) }
     }),
   )
-  return { belief: read.value.belief, cited }
+  return { belief: read.value, cited }
 }
 
 // What was admitted, as a corpus file holds it.
@@ -122,21 +106,18 @@ export async function describeAdmitted(app: Application, admitted: { fixture: st
   return { captures: [...captures.values()], heads }
 }
 
-// Commits a corpus through Lifecycle, byte for byte and without a model. Returns the reference that each head has in this
-// database by the one it has in the corpus.
+// Commits a corpus through Lifecycle, byte for byte and without a model. Returns the ID that each head has in this
+// database by its label in the corpus.
 export async function commitCorpus(app: Application, corpus: Corpus): Promise<Record<string, string>> {
   const actor = { kind: ActorKind.Provider, id: "corpus-replay" }
   const refs: Record<string, string> = {}
   for (const { fixture, source, text } of corpus.captures) {
     const own = corpus.heads.filter(head => head.fixture === fixture)
-    const mutations = own.map(({ kind, state, confidence, subject, aspect, claim, scope, reason, evidence }) => {
-      const source_refs = evidence.map(({ locator }) => ({ source_id: source.id, ...(locator && { locator }) }))
-      return { type: MutationType.Create, draft: currentDraft({ kind, state, confidence, subject, aspect, claim, scope, basis: { source_refs, premise_refs: [], reason } }) }
-    })
+    const mutations = own.map(head => ({ type: MutationType.Create, draft: draftOf(head, source.id) }))
     const sources = [{ source, bytes: new TextEncoder().encode(text) }]
     const result = await app.core.commit({ operation_id: `replay-${source.id}`, actor, causes: [], sources, mutations }, { actor })
     if (result.status !== MutationStatus.Committed) throw new Error(`${fixture}: ${JSON.stringify(result)}`)
-    own.forEach((head, position) => (refs[head.ref] = beliefKey(result.commit.changes[position]!.after)))
+    own.forEach((head, position) => (refs[head.ref] = beliefKey(result.commit.changes[position]!.belief)))
   }
   return refs
 }

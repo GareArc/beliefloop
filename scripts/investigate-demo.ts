@@ -13,7 +13,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import { type Belief, type BeliefRef, type JudgmentRecord, OutputType, ReadStatus, TraceEventName } from "../contracts"
+import { type Belief, type BeliefRef, type JudgmentRecord, MutationType, OutputType, ReadStatus, TraceEventName } from "../contracts"
 import { CONCLUSIONS, DISCUSSION, DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { candidates } from "../src/infrastructure/postgres/schema/scheduling"
@@ -56,7 +56,7 @@ const show = (step: string, content: object) => console.log(JSON.stringify({ ste
 
 async function claimOf(ref: BeliefRef) {
   const found = await core.get(ref)
-  return found.status === ReadStatus.Ok ? found.value.belief.claim : `${found.status}: ${ref.belief_id}`
+  return found.status === ReadStatus.Ok ? found.value.claim : `${found.status}: ${ref.belief_id}`
 }
 const claimsOf = (refs: BeliefRef[]) => Promise.all(refs.map(claimOf))
 const describe = ({ kind, claim, scope }: Belief) => ({ kind, claim, scope })
@@ -66,7 +66,7 @@ let watermark = 0
 async function newBeliefs() {
   const commits = await core.read({ after: watermark, limit: 1_000 })
   watermark = commits.at(-1)?.commit.watermark ?? watermark
-  return commits.flatMap(({ revisions }) => revisions.map(describe))
+  return commits.flatMap(({ commit, beliefs }) => beliefs.filter((_, index) => commit.changes[index]!.type === MutationType.Create).map(describe))
 }
 
 async function admit(step: string) {

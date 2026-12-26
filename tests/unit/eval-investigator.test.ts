@@ -2,7 +2,7 @@
 // a judgment that cites unread evidence or drops a seed before it reaches Trace. `bun run eval:investigator selftest`
 // covers the rest through the real application.
 import { expect, test } from "bun:test"
-import { BeliefDraft, Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
+import { type Belief, BeliefDraft, BeliefState, Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
 import {
   claimsAbsence,
   CorpusIndex,
@@ -17,18 +17,15 @@ import {
 import { scorePair } from "../../scripts/eval-investigator-pairs"
 import { report } from "../../scripts/eval-investigator-report"
 import { loadInputs } from "../../evals/scenario"
-import { currentDraft, currentQuestion } from "../../scripts/joint-corpus"
+import { draftOf, type Head } from "../../scripts/joint-corpus"
 
 const corpus = await loadCorpus(2)
 const labels = await loadLabels(1)
 const latest = await loadLabels(2)
-const refs = Object.fromEntries(corpus.heads.map(({ ref }) => [ref, ref]))
+const refs = Object.fromEntries(corpus.heads.map(({ ref }, position) => [ref, `B-${String(position + 1).padStart(3, "0")}`]))
 const index = new CorpusIndex(corpus, refs)
 const RUN = "run-1"
-const ref = (name: string) => {
-  const [belief_id, revision] = index.stored(name).split("@")
-  return { belief_id: belief_id! }
-}
+const ref = (name: string) => ({ belief_id: index.stored(name) })
 
 // One unit whose run opened `opened` and, unless it is null, recorded `judgment`. Read `i` ends at sequence `2 * i + 2`.
 function record(scenario: string, seeds: string[], opened: string[], judgment: Judgment | null, extra: Partial<RunRecord> & { error?: string } = {}): RunRecord {
@@ -38,16 +35,16 @@ function record(scenario: string, seeds: string[], opened: string[], judgment: J
     const head = index.head(name)
     const belief = {
       id: ref(name).belief_id, subject: head.subject, aspect: head.aspect, claim: head.claim, scope: head.scope,
-      kind: head.kind, state: head.state, confidence: head.confidence, recorded_at: "2026-01-01T00:00:00.000Z",
+      kind: head.kind as Belief["kind"], confidence: head.confidence as Belief["confidence"], state: BeliefState.Active, created_at: "2026-01-01T00:00:00.000Z", created_watermark: 1,
       basis: { source_refs: [{ source_id: "S" }], premise_refs: [], reason: head.reason },
-    }
+    } satisfies Belief
     add("call.started", { callId: `c${position}`, operation: "read.get", input: ref(name) })
-    add("call.ended", { callId: `c${position}`, output: { status: "ok", value: { belief, head: ref(name) } }, failure: null })
+    add("call.ended", { callId: `c${position}`, output: { status: "ok", value: belief }, failure: null })
   })
   if (judgment) add("judgment.recorded", { operationId: "task-1", results: judgment.results })
   const { error = null, ...rest } = extra
   return {
-    scenario, configuration: "all", investigator: "forged", seeds: "focal", mode: "grouped", repeat: 0, batch: "b", captures: [], refs, baselines: [], moved: [],
+    scenario, configuration: "all", investigator: "forged", seeds: "focal", mode: "grouped", repeat: 0, batch: "b", captures: [], refs, baselines: [], withdrawn: [],
     limits: { tokensForOneSeed: 5_000, tokensForManySeeds: 15_000, modelCalls: 7, timeoutMs: 1_000 },
     units: [{ taskId: "task-1", seeds, ms: 1, error, events }],
     ...rest,
@@ -58,6 +55,7 @@ const read = (position: number) => ({ runId: RUN, sequence: 2 * position + 2 })
 const basis = (...names: string[]) => ({ source_refs: [], premise_refs: names.map(ref), reason: "Forged" })
 const ask = (names: string[], reads: number[], delivery: "board" | "notify" = "board", question = "Forged?") => ({
   type: "review",
+  classification: "open_question",
   intent: { target: { ref: ref(names[0]!) }, question, reason: "Forged", delivery },
   basis: basis(...names),
   reads: reads.map(read),
@@ -66,7 +64,7 @@ const covered = (seed: string, outputs: JudgmentOutput[] = []): Judgment => ({ r
 const score = (run: RunRecord, version = labels) => scoreRun(run, corpus, version)
 const infer = (names: string[], claim: string, confidence: "low" | "high" = "high"): JudgmentOutput => ({
   type: "inferred",
-  draft: currentDraft({ kind: "inferred", state: "held", confidence, subject: "Forged", aspect: "Forged", claim, scope: "Forged", basis: basis(...names) }),
+  draft: { kind: "inferred", confidence, subject: "Forged", aspect: "Forged", claim, scope: "Forged", basis: basis(...names) },
   reads: names.map((_, position) => read(position)),
 })
 // The score of a run that opened exactly what its one decision about `names[0]` adopts.
@@ -494,15 +492,12 @@ test("silence and a missing hint are no proof of rigor, and the reason of an emp
   expect(because("The search did not find which doors amber opens.")).toMatchObject({ status: "no hint" })
 })
 
-test("a frozen draft is committed with a state that the present contract accepts, and is otherwise unchanged", () => {
-  const { ref: _, fixture: __, reason, evidence: ___, ...frozen } = corpus.heads[0]!
-  const draft = { ...frozen, basis: { source_refs: [{ source_id: "S" }], premise_refs: [], reason } } as Parameters<typeof currentDraft>[0]
-  for (const state of ["held", "open"]) {
-    const current = currentDraft({ ...draft, state })
-    expect(BeliefDraft.safeParse(current).success).toBe(true)
-    expect({ ...current, state: null }).toEqual({ ...draft, state: null } as never)
+test("every frozen head is committed in its own words, and only its label and its frozen state stay behind", () => {
+  for (const head of corpus.heads as Head[]) {
+    const { ref: _, fixture: __, state: ___, reason, evidence, ...frozen } = head
+    const source_refs = evidence.map(({ locator }) => ({ source_id: "S", ...(locator && { locator }) }))
+    expect(BeliefDraft.parse(draftOf(head, "S"))).toEqual({ ...frozen, basis: { source_refs, premise_refs: [], reason } })
   }
-  expect(() => currentDraft({ ...draft, claim: "" })).toThrow()
 })
 
 test("the report counts absence claims, observed adoption and an unknown plan in columns of their own", () => {
@@ -511,7 +506,7 @@ test("the report counts absence claims, observed adoption and an unknown plan in
     record(told, ["R-3#3"], ["R-3#3", "F-2#1"], { results: [{ seed: ref("R-3#3"), status: "covered", outputs: [], basis: basis("R-3#3", "F-2#1"), reads: [read(0), read(1)] }] }),
     record(without, ["R-3#3"], ["R-3#3", "R-1#2"], covered("R-3#3", [ask(["R-3#3", "R-1#2"], [0, 1], "board", "Is 500 intended? No rule for the phone desk exists.")])),
   ]
-  const plan = runs.map(({ captures: _, refs: __, baselines: ___, units: ____, moved: _____, ...entry }) => entry)
+  const plan = runs.map(({ captures: _, refs: __, baselines: ___, units: ____, withdrawn: _____, ...entry }) => entry)
   const rowOf = (summary: string, section: string, start: string) => {
     const lines = summary.slice(summary.indexOf(section)).split("\n").filter(line => line.startsWith("| "))
     const cells = (line: string) => line.split(" | ").map(cell => cell.replace(/^\| | \|$/g, ""))
@@ -525,9 +520,4 @@ test("the report counts absence claims, observed adoption and an unknown plan in
   expect(known.template[key]).toMatchObject({ absence: "unsupported" })
   expect(rowOf(report(runs, corpus, latest, {}, []).summary, "## Influence", "phone-explained")).toMatchObject({ Influence: "shown in every recorded trial, plan unknown" })
   expect(() => report(runs, corpus, latest, { [key]: { verdict: "", absence: "maybe" } }, plan)).toThrow("absence must be")
-})
-
-test("the question of a stub is one that the present contract lets an Investigator record", () => {
-  const { results } = covered("C-4#4", [currentQuestion(ask(["C-4#4"], [0]))])
-  expect(() => Judgment.parse({ results })).not.toThrow()
 })

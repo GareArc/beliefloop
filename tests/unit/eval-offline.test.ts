@@ -30,7 +30,7 @@ const hidingRule = (read: CognitiveRead): CognitiveRead => ({
   async search(query, scope) {
     const { hits, contributions } = await read.search(query, scope)
     const found = await Promise.all(hits.map(ref => read.get(ref)))
-    const kept = hits.filter((_, index) => found[index]!.status === ReadStatus.Ok && found[index]!.value.belief.claim !== RULE)
+    const kept = hits.filter((_, index) => found[index]!.status === ReadStatus.Ok && found[index]!.value.claim !== RULE)
     return { hits: kept, contributions: contributions.map(contribution => ({ ...contribution, hits: kept })) }
   },
 })

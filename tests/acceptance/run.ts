@@ -12,21 +12,18 @@ import { ACCEPTANCE } from "./people"
 
 // The integrated acceptance of the product. It builds the image, starts it with Docker Compose in a project of its own,
 // walks through the product over HTTP as several people, and removes everything again.
-//   bun run accept:foundation                          a fresh installation, which gets three settings of the deployment and
-//                                                      everything else over the API
-//   bun run accept:foundation --from <image>           an image of an earlier version writes data first, then this one
-//                                                      starts on the same volume and takes its environment over
-//   --out <file>                                       writes the results as JSON
+//   bun run accept:foundation [--out <file>] [--keep]
+// It is a fresh installation, which gets three settings of the deployment and everything else over the API. `--out` writes
+// the results as JSON, and `--keep` leaves the containers and the volume for a look at them.
 // SIMULATED: Google, GitHub and the model, see doubles.ts. So this shows how the parts work together. It is no evidence
 // that a real Google client, a real repository or a real model works. One thing is shortened: the ten minutes that a
 // question waits before its review are set back in the database.
 
-const { values } = parseArgs({ options: { from: { type: "string" }, out: { type: "string" }, keep: { type: "boolean", default: false } } })
+const { values } = parseArgs({ options: { out: { type: "string" }, keep: { type: "boolean", default: false } } })
 const ROOT = join(import.meta.dir, "../..")
-const isUpgrade = values.from !== undefined
-const PORT = Number(process.env.ACCEPT_PORT ?? (isUpgrade ? 3920 : 3910))
+const PORT = Number(process.env.ACCEPT_PORT ?? 3910)
 const DOUBLES_PORT = PORT + 1
-const PROJECT = `beliefloop-accept-${isUpgrade ? "upgrade" : "fresh"}`
+const PROJECT = "beliefloop-accept"
 const IMAGE = `${PROJECT}-app`
 const BASE = `http://localhost:${PORT}`
 const DOUBLES = `http://127.0.0.1:${DOUBLES_PORT}`
@@ -50,18 +47,9 @@ const environment: Record<string, string | undefined> = {
   SETTINGS_ENCRYPTION_KEY: ACCEPTANCE.settingsKey,
   MODEL_ENDPOINT_ALLOWLIST: "https://api.deepseek.com/approved",
 }
-// What an earlier version had in its environment. A new installation gets none of it.
-const LEGACY = {
-  DEEPSEEK_API_KEY: ACCEPTANCE.modelKeys[0],
-  GITHUB_TOKEN: ACCEPTANCE.githubToken,
-  GOOGLE_CLIENT_ID: ACCEPTANCE.clientId,
-  GOOGLE_CLIENT_SECRET: ACCEPTANCE.clientSecret,
-  GOOGLE_ALLOWED_DOMAIN: ACCEPTANCE.domain,
-  BOOTSTRAP_ADMIN_EMAIL: ACCEPTANCE.admin,
-}
-const leaveOut = () => Object.assign(environment, Object.fromEntries(Object.keys(LEGACY).map(name => [name, ""])))
-leaveOut()
-if (isUpgrade) Object.assign(environment, LEGACY)
+// Whoever runs this may have them set. A new installation gets none of them from its environment.
+const LEFT_OUT = ["DEEPSEEK_API_KEY", "GITHUB_TOKEN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_ALLOWED_DOMAIN", "BOOTSTRAP_ADMIN_EMAIL"]
+for (const name of LEFT_OUT) environment[name] = ""
 
 async function run(command: string[], changes: Record<string, string> = {}): Promise<string> {
   const child = Bun.spawn(command, { cwd: ROOT, env: { ...environment, ...changes }, stdout: "pipe", stderr: "pipe" })
@@ -126,7 +114,7 @@ const rowsOf = (tables: string[]) =>
 const digestsOf = (tables: string[]) =>
   Promise.all(tables.map(async table => [table, (await query(`select md5(t::text) from ${table} t`)).split("\n").filter(Boolean)] as const)).then(rows => Object.fromEntries(rows) as Record<string, string[]>)
 
-const { browser, used, forget } = createBrowsers(BASE, DOUBLES)
+const { browser, used } = createBrowsers(BASE, DOUBLES)
 const ana = browser()
 const ben = browser()
 
@@ -562,7 +550,7 @@ async function cognition(): Promise<void> {
   })
 }
 
-const HISTORY = ["audit_events", "notification_events", "notifications", "members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
+const HISTORY = ["audit_events", "notification_events", "notifications", "members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "beliefs", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
 async function persistence(): Promise<void> {
   await check("20", "a restart keeps accounts, sessions, setup and history", async () => {
     const [before, asked] = [await rowsOf(HISTORY), await calls()]
@@ -694,129 +682,10 @@ async function configuration(): Promise<void> {
   })
 }
 
-// What an earlier version wrote, over its own API, as two people. Before accounts existed they were preset members.
-let hasAccounts = false
-let people: [string, string] = ["alex", "robin"]
-async function seedBefore(): Promise<void> {
-  hasAccounts = (await statusOf("/api/session", { headers: { "X-Member-Id": "alex" } })) === 401
-  if (hasAccounts) {
-    await ana.signIn("ana")
-    await ben.signIn("ben")
-    const [a, b] = await Promise.all([ana, ben].map(async each => (await each.raw("GET", "/api/session")).member.id as string))
-    people = [a!, b!]
-  }
-  const as = async (memberId: string, method: string, path: string, body?: object) => {
-    if (hasAccounts) return (memberId === "alex" ? ana : ben).raw(method, path, body)
-    const response = await fetch(`${BASE}${path}`, { method, headers: { "X-Member-Id": memberId, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) })
-    const answer = (await response.json()) as any
-    if (!response.ok) throw new Error(`The earlier version answered ${path} with ${response.status}: ${JSON.stringify(answer)}`)
-    return answer
-  }
-  await as("alex", "POST", "/api/documents", { name: DOCUMENTS.rule.name, guidance: true, content: { text: DOCUMENTS.rule.text } })
-  await until("the document is read", async () => (await as("alex", "GET", `/api/documents/${DOCUMENTS.rule.name}`)).versions[0].processing.state === "admitted")
-  await as("alex", "POST", "/api/integrations/github/repositories", { repository: "example/harbor" })
-  await as("alex", "POST", "/api/integrations/github/repositories/example/harbor/backfill", { since: "2026-03-01T00:00:00.000Z" })
-  const finding = await until("the finding of the earlier version", async () => {
-    await skipQuietWindow()
-    return (await as("alex", "GET", "/api/findings")).items[0]
-  })
-  ticketId = finding.id
-  await as("alex", "PUT", "/api/findings/read", { ticketIds: [ticketId], read: true })
-  await as("alex", "POST", `/api/tickets/${ticketId}/comments`, { text: "Written before the upgrade.", mentions: [people[1]] })
-  await as("robin", "POST", `/api/tickets/${ticketId}/resolution`, { conclusion: CONCLUSIONS.scoped.text })
-  await until("the answer is read", async () => (await as("robin", "GET", `/api/tickets/${ticketId}`)).resolution.processing.state === "admitted")
-}
-
-async function upgrade(): Promise<void> {
-  let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, asked: {} as Record<string, number>, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[], waiting: 0 })
-  const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
-  await check("U1", "the earlier version runs on a new volume and leaves data of two people", async () => {
-    await run(["docker", "tag", values.from!, IMAGE])
-    await compose("up", "--detach", "--no-build", "--wait")
-    await seedBefore()
-    // Whatever still works in the background ends before the rows are compared.
-    await until("nothing runs", async () => {
-      const now = JSON.stringify(await calls())
-      await Bun.sleep(5000)
-      return JSON.stringify(await calls()) === now
-    })
-    await compose("stop", "app")
-    ;[before, asked] = [await digestsOf(KEPT), await calls()]
-    forget()
-    return `${hasAccounts ? "with accounts" : "with preset members"}, ${ticketId}`
-  })
-  await check("22a", "docker compose up --build --wait upgrades the volume, and no recorded row changes", async () => {
-    await compose("up", "--build", "--detach", "--wait")
-    const after = await digestsOf(KEPT)
-    holds("earlier rows", KEPT.every(table => before[table]?.length))
-    for (const table of KEPT) equal(`rows of ${table} that changed or went`, before[table]!.filter(row => !after[table]!.includes(row)).length, 0)
-    // The new version works on, for example on a check that the stop had cut off.
-    return KEPT.map(table => `${table} ${before[table]!.length}${after[table]!.length > before[table]!.length ? ` (and ${after[table]!.length - before[table]!.length} new)` : ""}`).join(", ")
-  })
-  await check("2", "the preset members are no way in", async () => {
-    for (const memberId of ["alex", "robin"]) equal(memberId, await statusOf("/api/session", { headers: { "X-Member-Id": memberId } }), 401)
-  })
-  await check("22b", "earlier evidence, discussion and answer resolve, and no account takes them over", async () => {
-    // A session of the earlier version goes on.
-    if (hasAccounts) equal("the session", (await ana.call("getSession")).member.id, people[0])
-    else await ana.signIn("ana")
-    const alex = browser()
-    await alex.signIn("alex")
-    const ticket = await ana.call("getTicket", { params: { ticketId } })
-    equal("who spoke", [ticket.discussion[0]!.speaker.id, ticket.resolution!.resolver.id], people)
-    const { members, historical } = await ana.call("listMembers")
-    equal("the names of the past", historical.map(({ id }) => id).toSorted(), hasAccounts ? [] : ["alex", "robin"])
-    const account = members.find(({ name }) => name === "Alex Chen")!
-    holds("an ID of its own", account.id !== "alex")
-    // The preset Alex had read the finding. The account has not.
-    equal("read state", (await alex.call("getTicket", { params: { ticketId } })).finding.isRead, false)
-    const cited = ticket.cited.flatMap(({ sources }) => sources)
-    for (const { ref } of cited) holds(ref.source_id, (await ana.call("getSourceFragment", { params: { sourceId: ref.source_id }, query: ref.locator ? { locator: ref.locator } : {} })).lines.length)
-    const trace = await ana.call("getTicketTrace", { params: { ticketId } })
-    return `${cited.length} citations and ${trace.nodes.length} records of the trace`
-  })
-  await check("11", "the existing data counts for the setup, and nothing is read again", async () => {
-    const { steps } = await ana.call("getSetup")
-    const states = Object.entries(steps).map(([step, { state }]) => `${step} ${state}`)
-    holds("every step is done", states.every(state => state.endsWith(" done")))
-    holds("the completion", (await ana.call("completeSetup")).completedAt)
-    equal("diffs that were read", (await calls()).github, asked.github)
-    return states.join(", ")
-  })
-  await check("16", "a new change is judged against the earlier answer", async () => {
-    await fetch(`${DOUBLES}/control/merge/mobileLimit`)
-    await ana.call("syncRepository", { params: REPOSITORY })
-    const later = await publishedFinding(ana, [ticketId])
-    holds("the reuse", (await ana.call("getTicketTrace", { params: { ticketId } })).reuse.some(({ ticketId: id }) => id === later.id))
-    return later.question
-  })
-  await check("U2", "the environment was taken over once, and the server goes on without it", async () => {
-    const { areas } = await ana.call("listSettings")
-    const taken = areas.filter(({ origin }) => origin === "environment").map(({ area }) => area)
-    equal("the areas", taken.toSorted(), ["github", "models", "sign_in"])
-    leaveOut()
-    await compose("up", "--detach", "--no-build", "--wait")
-    equal("the session", (await ana.call("getSession")).member.role, "admin")
-    const back = browser()
-    equal("a new sign-in", await back.signIn("ben"), "/")
-    const before = await calls()
-    await ana.call("addDocument", { body: { name: "after-the-upgrade.md", content: { text: "Nothing to record here.\n" } } })
-    await until("the document is read", async () => (await ana.call("getDocumentVersion", { params: { document: "after-the-upgrade.md", version: 1 } })).version.processing.state === "empty")
-    equal("the key", (await calls()).modelCalls.at(-1)!.key, 0)
-    await ana.call("syncRepository", { params: REPOSITORY })
-    await until("GitHub is asked with the token", async () => {
-      const now = await calls()
-      return now.githubWithToken > before.githubWithToken && now.githubRequests - before.githubRequests === now.githubWithToken - before.githubWithToken
-    })
-    return taken.join(", ")
-  })
-}
-
 const started = performance.now()
 try {
   await makeCertificates()
-  await (isUpgrade ? upgrade() : fresh())
+  await fresh()
   await check("23", "every answer kept to the contract, and every status stands in the OpenAPI document", async () => {
     const statuses = [...used].map(([name, seen]) => `${name} ${[...seen].toSorted().join("/")}`)
     holds("answers", statuses.length > 5)
@@ -836,6 +705,6 @@ try {
   }
 }
 const failed = results.filter(({ isPassed }) => !isPassed).length
-if (values.out) await Bun.write(values.out, `${JSON.stringify({ kind: isUpgrade ? "upgrade" : "fresh", seconds: Math.round((performance.now() - started) / 1000), results }, null, 2)}\n`)
+if (values.out) await Bun.write(values.out, `${JSON.stringify({ seconds: Math.round((performance.now() - started) / 1000), results }, null, 2)}\n`)
 console.log(`${results.length - failed} passed, ${failed} failed in ${Math.round((performance.now() - started) / 1000)} s`)
 process.exit(failed === 0 ? 0 : 1)

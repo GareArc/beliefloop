@@ -55,7 +55,7 @@ import { type Plan, report, type Verdicts } from "./eval-investigator-report"
 import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
 import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
 import { wireIngestion } from "./ingestion"
-import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, refOf, RESERVED_CAPTURES } from "./joint-corpus"
+import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, RESERVED_CAPTURES } from "./joint-corpus"
 
 const HOME = new URL("../evals/investigator/", import.meta.url).pathname
 const PUBLISHING = new URL("../evals/joint/corpora/3b2dcee/corpus.json", import.meta.url).pathname
@@ -147,7 +147,7 @@ async function freeze() {
         result = await ingestion.pullRequest.deliver(signal)
       }
       if (result.status !== AdmissionStatus.Admitted) throw new Error(`${input.id} was not admitted: ${result.status}`)
-      admitted.set(input.id, result.commit.changes.map(({ after }) => after))
+      admitted.set(input.id, result.commit.changes.map(({ belief }) => belief))
       deliveries.push({ fixture: input.id, beliefs: result.commit.changes.length, usage: await usageOf(taskId) })
       console.error(`${input.id}: ${result.commit.changes.length} Beliefs`)
     })
@@ -196,7 +196,7 @@ async function prepare(scenario: Scenario, whole: FrozenCorpus, labels: Labels, 
       const alone: string[][] = []
       const tools: string[][] = []
       for (const name of expectation.focal) {
-        const ref = refOf(index.stored(name))
+        const ref = { belief_id: index.stored(name) }
         const text = index.head(name).claim
         const named = (hits: BeliefRef[]) => hits.map(hit => index.nameOf(hit))
         const search = named((await memory.read.search({ text }, OUTSIDE)).hits)
@@ -290,7 +290,7 @@ async function readFor(configuration: string, app: Application, encoder: Embeddi
         status: ProjectionStatus.Ready,
         coverage: "All current Beliefs",
         limitations: matches.length > 20 ? [`Only 20 of ${matches.length} are listed.`] : [],
-        hits: matches.slice(0, 20).map(({ ref }) => refOf(refs[ref]!)),
+        hits: matches.slice(0, 20).map(({ ref }) => ({ belief_id: refs[ref]! })),
       }
     },
   }
@@ -387,14 +387,14 @@ async function run(out: string) {
       .filter(({ fixture }) => scenario.incoming.includes(fixture))
       .map(({ ref }) => index.nameOfLabel(ref))
       .filter(name => (choice === "all" && scenario.seeds !== "focal") || focal.has(name))
-      .map(name => ({ name, ref: refOf(index.stored(name)) }))
+      .map(name => ({ name, ref: { belief_id: index.stored(name) } }))
     const size = mode === "solo" ? 1 : settings.batch.unitSize
-    const { units, moved } = await investigateUnits({
+    const { units, withdrawn } = await investigateUnits({
       what: scenario.id,
       databaseUrl: base.databaseUrl,
       units: Array.from({ length: Math.ceil(seeds.length / size) }, (_, part) => seeds.slice(part * size, (part + 1) * size)),
       isolation, settings, encoder, log,
-      heads: own.heads.map(({ ref }) => refOf(base.refs[ref]!)),
+      existing: own.heads.map(({ ref }) => ({ belief_id: base.refs[ref]! })),
       async investigatorFor(app) {
         const read = await readFor(configuration, app, encoder, own.heads, base.refs)
         return create ? create({ read, gateway: app.models.generation(ActorKind.Investigator) }) : createStub(stub!, { read, index, expectations })
@@ -402,7 +402,7 @@ async function run(out: string) {
     })
     const record: RunRecord = {
       ...common, scenario: scenario.id, configuration, repeat,
-      captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, moved: moved.map(ref => index.nameOf(ref)),
+      captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, withdrawn: withdrawn.map(ref => index.nameOf(ref)),
     }
     failed += units.filter(({ error }) => error !== null).length
     await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, batch, repeat].join("_")}.json`, record)

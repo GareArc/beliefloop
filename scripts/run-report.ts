@@ -37,17 +37,8 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
       all.flatMap(({ name, runId, data }) => (name === TraceEventName.RunStarted ? [[runId, (data as unknown as { invocation: InvocationContext }).invocation.actor] as const] : [])),
     )
 
-  // Every Belief revision in the order in which it was recorded.
-  async function beliefs(): Promise<Belief[]> {
-    const found: Belief[] = []
-    for (let after = 0; ; ) {
-      const page = await core.read({ after, limit: 200 })
-      found.push(...page.flatMap(({ revisions }) => revisions))
-      const last = page.at(-1)
-      if (!last) return found
-      after = last.commit.watermark
-    }
-  }
+  // Every Belief as it is now, in the order in which they were recorded.
+  const beliefs = async (): Promise<Belief[]> => (await core.snapshot()).beliefs
 
   // Follows every record that a Ticket adopted down to captured bytes. `broken` names each branch that ends before.
   async function evidenceOfTicket({ target, basis }: Ticket) {
@@ -59,7 +50,7 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
       beliefsRead.add(beliefKey(ref))
       const read = await core.get(ref)
       if (read.status !== ReadStatus.Ok) return void broken.push(beliefKey(ref))
-      await followBasis(read.value.belief.basis)
+      await followBasis(read.value.basis)
     }
     async function open(ref: SourceRef): Promise<void> {
       const key = `${ref.source_id} ${ref.locator ?? "whole"}`
@@ -99,7 +90,7 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
     async candidates() {
       const all = await events()
       const actors = actorsOf(all)
-      const claims = new Map((await beliefs()).map(belief => [`${belief.id}@${belief.revision}`, belief.claim]))
+      const claims = new Map((await beliefs()).map(belief => [belief.id, belief.claim]))
       const claimed = (ref: BeliefRef) => ({ ref: beliefKey(ref), claim: claims.get(beliefKey(ref)) ?? null })
       const rows = await database.db.select().from(candidates)
       const found = rows.map(row => {
@@ -136,7 +127,7 @@ export function createRunReport(app: Pick<Application, "core" | "database" | "in
           seed: claimed(result!.seed),
           question: output.intent.question,
           reason: output.intent.reason,
-          classification: output.classification ?? null,
+          classification: output.classification,
           delivery: output.intent.delivery,
           premises: basis.premise_refs.map(claimed),
           sources: basis.source_refs,

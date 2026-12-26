@@ -129,7 +129,7 @@ function readRole({ role, events, names, seeds, wanted }: Recorded): { role: Rol
     }
   }
   const judgments = dataOf(events, TraceEventName.JudgmentRecorded)
-  const refs = Object.entries(names).flatMap(([belief_id, name]) => (seeds?.includes(name) ? [{ belief_id, revision: 1 }] : []))
+  const refs = Object.entries(names).flatMap(([belief_id, name]) => (seeds?.includes(name) ? [{ belief_id }] : []))
   for (const seed of findSeedGaps(refs, judgments.flatMap(({ results }) => results.map(({ seed }) => seed))).missing) fail(FailureKind.UncoveredSeed, `${nameOf(seed)}: no result`)
   // Checked again from the trace, so that this does not rest on the recorder.
   const returned = ({ runId, sequence }: { runId: string; sequence: number }) => {

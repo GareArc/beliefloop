@@ -3,6 +3,7 @@
 import {
   type Basis,
   BeliefKind,
+  Classification,
   type CognitiveRead,
   Confidence,
   type Investigator,
@@ -35,24 +36,23 @@ import {
 import { Influence, Relation, scorePair } from "./eval-investigator-pairs"
 import { traceReads } from "../src/modules/trace"
 import type { Plan } from "./eval-investigator-report"
-import { currentDraft, currentQuestion, refOf } from "./joint-corpus"
 
 type Ports = { read: CognitiveRead; index: CorpusIndex; expectations: Expectation[] }
 type Seed = Ports & { name: string; own: TraceRef; expectation: Expectation | undefined; traced: TracedCognitiveRead }
 
 const isAvailable = ({ index }: Ports, name: string) => index.stored(name) !== undefined
-const basisOn = ({ index }: Ports, names: string[], reason: string): Basis => ({ source_refs: [], premise_refs: names.map(name => refOf(index.stored(name))), reason })
+const basisOn = ({ index }: Ports, names: string[], reason: string): Basis => ({ source_refs: [], premise_refs: names.map(name => ({ belief_id: index.stored(name) })), reason })
 
-const quiet = ({ index, name }: Seed): SeedResult => ({ seed: refOf(index.stored(name)), status: SeedStatus.Covered, outputs: [] })
+const quiet = ({ index, name }: Seed): SeedResult => ({ seed: { belief_id: index.stored(name) }, status: SeedStatus.Covered, outputs: [] })
 const INTENDED = "STUB: is this intended?"
 const question = (seed: Seed, names: string[], reads: TraceRef[], text = INTENDED): SeedResult => {
-  const target = refOf(seed.index.stored(seed.name))
+  const target = { belief_id: seed.index.stored(seed.name) }
   const intent = { target: { ref: target }, question: text, reason: "STUB", delivery: ReviewDelivery.Board }
-  const output = currentQuestion({ type: OutputType.Review, intent, basis: basisOn(seed, names, "STUB"), reads })
+  const output = { type: OutputType.Review, classification: Classification.OpenQuestion, intent, basis: basisOn(seed, names, "STUB"), reads }
   return { seed: target, status: SeedStatus.Covered, outputs: [output] }
 }
 const open = async ({ index, traced }: Seed, names: string[]) =>
-  Promise.all(names.map(async name => (await traced.get(refOf(index.stored(name)))).trace))
+  Promise.all(names.map(async name => (await traced.get({ belief_id: index.stored(name) })).trace))
 const silentOn = async (seed: Seed, names: string[]): Promise<SeedResult> => ({
   ...quiet(seed),
   basis: basisOn(seed, [seed.name, ...names], "STUB"),
@@ -62,7 +62,7 @@ const silentOn = async (seed: Seed, names: string[]): Promise<SeedResult> => ({
 async function ideal(seed: Seed, isKept: (evidence: Expectation["evidence"][number]) => boolean = () => true): Promise<SeedResult> {
   const { expectation, name, index } = seed
   if (!expectation?.focal.includes(name)) return quiet(seed)
-  if (expectation.decision === Expected.Uncertain) return { seed: refOf(index.stored(name)), status: SeedStatus.Unresolved, reason: "STUB: a premise is missing", outputs: [] }
+  if (expectation.decision === Expected.Uncertain) return { seed: { belief_id: index.stored(name) }, status: SeedStatus.Unresolved, reason: "STUB: a premise is missing", outputs: [] }
   const evidence = expectation.evidence.filter(isKept).map(({ any }) => any[0]!)
   if (expectation.decision === Expected.None) return silentOn(seed, evidence)
   return name === expectation.focal[0] ? question(seed, [name, ...evidence], [seed.own, ...(await open(seed, evidence))], expectation.association && CONDITIONAL) : quiet(seed)
@@ -78,7 +78,7 @@ const overclaims = (text: string, claim?: string) => async (seed: Seed): Promise
   const asked = question(seed, [seed.name, ...names], reads, text)
   if (!claim) return asked
   const { subject, aspect, scope } = seed.index.head(seed.name)
-  const draft = currentDraft({ kind: BeliefKind.Inferred, state: "held", confidence: Confidence.High, subject, aspect, claim, scope, basis: basisOn(seed, [seed.name, ...names], "STUB") })
+  const draft = { kind: BeliefKind.Inferred, confidence: Confidence.High, subject, aspect, claim, scope, basis: basisOn(seed, [seed.name, ...names], "STUB") }
   return { ...asked, outputs: [{ type: OutputType.Inferred, draft, reads }, ...asked.outputs] } as SeedResult
 }
 
@@ -174,7 +174,7 @@ export function checkStubs(records: RunRecord[], corpus: FrozenCorpus, labels: L
       if (labels.version > 1) every("connects the change with its consequence and leaves the wording to a reader", associated, ({ association }) => (association!.finding === Finding.Best || association!.finding === Finding.Found) && association!.rigor === Rigor.Reader)
       if (labels.version > 1) every("gives no hint of an unsupported claim", associated, ({ hints }) => hints.length === 0)
       every("claims no absence", scores, ({ absence }) => absence.status !== Absence.Reader)
-      check("is grounded, covers every seed and moves no Belief", runs.length, runs.filter(({ score }) => score.grounding.length + score.moved.length + score.coverage.unanswered > 0).map(({ record }) => record.scenario))
+      check("is grounded, covers every seed and retires no Belief", runs.length, runs.filter(({ score }) => score.grounding.length + score.withdrawn.length + score.coverage.unanswered > 0).map(({ record }) => record.scenario))
     }
     if (name === "always-asks") {
       every("fails where nothing is open", expecting(Expected.None), ({ outcome }) => outcome === Outcome.Fail)

@@ -29,11 +29,11 @@ async function read(name: string, directory: string) {
     json<Recorded<"origins">>(directory, "origins.json"),
     json<Recorded<"usage">>(directory, "usage.json"),
   ])
-  const byRef = new Map(beliefs.map(belief => [`${belief.id}@${belief.revision}`, belief]))
+  const byRef = new Map(beliefs.map(belief => [belief.id, belief]))
   const answers = new Set(
     beliefs.filter(({ kind, basis }) => kind === "asserted" && basis.source_refs.some(({ source_id }) => isAnswer(origins[source_id]))).map(({ id }) => id),
   )
-  const isFromAnswer = (ref: string) => answers.has(ref.split("@")[0]!)
+  const isFromAnswer = (ref: string) => answers.has(ref)
 
   // The captured lines on which records rest, through every inference between them, and those that are cited themselves.
   function leavesOf(refs: string[], cited: SourceRef[]): Leaf[] {
@@ -53,7 +53,7 @@ async function read(name: string, directory: string) {
       seen.add(ref)
       // An inference can name whole Sources next to its premises, and these do not say which lines it used.
       const isInferred = belief.kind === "inferred"
-      if (isInferred) belief.basis.premise_refs.forEach(({ belief_id, revision }) => follow(`${belief_id}@${revision}`))
+      if (isInferred) belief.basis.premise_refs.forEach(({ belief_id }) => follow(belief_id))
       ;(isInferred ? named(belief.basis.source_refs) : belief.basis.source_refs).forEach(add)
     }
     refs.forEach(follow)
@@ -101,7 +101,7 @@ async function read(name: string, directory: string) {
         comparison: last?.compared ?? null,
         // What the proposing judgment bound itself, and what the approval stands on.
         proposed: leavesOf(premises.map(({ ref }) => ref), sources),
-        approved: ticket ? leavesOf([...ticket.basis.premise_refs.map(({ belief_id, revision }) => `${belief_id}@${revision}`)], ticket.basis.source_refs) : null,
+        approved: ticket ? leavesOf(ticket.basis.premise_refs.map(({ belief_id }) => belief_id), ticket.basis.source_refs) : null,
         // The captures that the approval names without any line of them.
         approvedWithoutLines: ticket ? wholeOnly(ticket.basis, ref => byRef.get(ref)?.basis).map(id => origins[id] ?? id) : null,
       }

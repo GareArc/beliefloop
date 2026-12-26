@@ -12,6 +12,7 @@ import {
   JudgmentRecord,
   OutputType,
   referencesIn,
+  refOf,
   SeedStatus,
   type TraceEvent,
   TraceEventName,
@@ -86,8 +87,8 @@ export type WorldReport = {
 }
 
 // Follows the reply through the recorded run: did it become Beliefs, did a read return one of them, did an output or a
-// no-finding decision adopt that exact revision, and does the decision match and rest on both the reply and the incoming
-// change? The state of a Review is never consulted.
+// no-finding decision adopt that exact Belief, and does the decision match and rest on both the reply and the incoming
+// change? What became of the question later is never consulted.
 export function checkWorld({ reply, actions }: World, { formed, events }: WorldRun): WorldReport {
   const recorded = events.find(event => event.name === TraceEventName.JudgmentRecorded)
   const judgment = recorded ? JudgmentRecord.parse(recorded.data) : null
@@ -95,7 +96,7 @@ export function checkWorld({ reply, actions }: World, { formed, events }: WorldR
   const grounds = judgment ? groundsOf(judgment) : []
   const citedIn = (refs: BeliefRef[]) => {
     const keys = new Set(refs.map(beliefKey))
-    return ({ id, revision }: Belief) => keys.has(beliefKey({ belief_id: id, revision }))
+    return (belief: Belief) => keys.has(beliefKey(refOf(belief)))
   }
   const retrieved = events.flatMap(event => {
     const returned = referencesIn(event)

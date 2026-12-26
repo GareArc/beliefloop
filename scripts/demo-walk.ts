@@ -8,10 +8,11 @@
 // restart, or in a replay, that everything still stands. Exits with 1 if a check failed. `not observed` is no failure and
 // no success: it names something that this run of the models did not bring up.
 import { parseArgs } from "node:util"
-import { beliefKey, type BeliefRef, BeliefState, type SourceRef } from "../contracts"
+import { beliefKey, type BeliefRef, BeliefState, refOf, type SourceRef } from "../contracts"
 import { API_OPERATIONS, type ApiOperations, ApiFailure, SIMULATED_MEMBER_HEADER, type OperationInput } from "../contracts/http"
 import type { z } from "zod"
 import { DOCUMENTS, PULL_REQUESTS, RULE_UPDATE } from "../evals/development/scenario"
+import { withoutRevisions } from "../evals/recordings"
 
 const JOURNEYS = ["bootstrap", "inspect", "learn", "maintain"] as const
 type Journey = (typeof JOURNEYS)[number]
@@ -113,8 +114,7 @@ async function until<T>(seconds: number, ask: () => Promise<T | null | undefined
   }
 }
 
-const keyOf = (ref: BeliefRef) => ({ beliefKey: beliefKey(ref) }) as never
-const belief = (ref: BeliefRef) => call("getBelief", { params: keyOf(ref) })
+const belief = (ref: BeliefRef) => call("getBelief", { params: { beliefId: ref.belief_id } })
 const has = (refs: BeliefRef[], ref: BeliefRef) => refs.some(other => beliefKey(other) === beliefKey(ref))
 
 // Whether every fragment has cited lines with text in it.
@@ -322,7 +322,7 @@ async function learn() {
 async function maintain() {
   const old = await Promise.all(need(ids.ruleBeliefs, "the Beliefs of the first version").map(belief))
   const target = need(old.find(({ belief: { claim } }) => /web/i.test(claim) && /20/.test(claim)), "a Belief of the first version about the limit of the web editor")
-  const ref = { belief_id: target.belief.id, revision: target.belief.revision }
+  const ref = refOf(target.belief)
   const added = await call("addDocumentVersion", { params: { document: rule.name }, body: { content: { text: RULE_UPDATE } } })
   check("the update is a second version and keeps the first", added.versions.map(({ version }) => version).join() === "2,1")
   const updated = need(
@@ -334,20 +334,20 @@ async function maintain() {
   )
   check("the update was admitted and Dream has checked it", updated.version.processing.state === "admitted")
   const now = await belief(ref)
-  check("the exact old revision still opens as it was", JSON.stringify(now.belief) === JSON.stringify(target.belief))
-  const head = await belief(now.head)
-  const { state, retirement_reason, replaced_by, scope, basis } = head.belief
-  check("the superseded limit of the web editor was retired with a reason", state === BeliefState.Retired && Boolean(retirement_reason), { state, retirement_reason, replaced_by })
+  const { state, retirement, ...content } = now.belief
+  const replaced_by = retirement?.replaced_by
+  check("the superseded limit of the web editor was retired with a reason", state === BeliefState.Retired && Boolean(retirement?.reason), { state, retirement })
   if (state !== BeliefState.Retired) return
   ids.retired = ref
-  check("its scope and its evidence did not change", scope === target.belief.scope && JSON.stringify(basis) === JSON.stringify(target.belief.basis))
+  const { state: _, ...before } = target.belief
+  check("its words, its evidence and its creation did not change", Bun.deepEquals(content, before))
   const fresh = updated.admitted.beliefs.map(({ ref: each }) => each)
   check("its replacement is a Belief of the new version", replaced_by !== undefined && has(fresh, replaced_by), { replaced_by })
   if (replaced_by) ids.replacement = replaced_by
   const listed = async (query: object) => (await call("listBeliefs", { query: { limit: "200", ...query } as never })).items.some(({ ref: { belief_id } }) => belief_id === ref.belief_id)
   check("it left the active Beliefs and stands in the archive", !(await listed({ state: "active" })) && (await listed({ state: "retired" })))
   const mobile = old.filter(({ belief: { claim } }) => /mobile/i.test(claim) && !/web/i.test(claim))
-  const kept = await Promise.all(mobile.map(async ({ belief: { id, revision } }) => (await belief({ belief_id: id, revision })).isCurrent))
+  const kept = await Promise.all(mobile.map(async ({ belief: each }) => (await belief(refOf(each))).belief.state === BeliefState.Active))
   check("the limit of the mobile app, which the update repeats, is still held by an active Belief", kept.includes(true) || updated.admitted.beliefs.some(({ claim, isActive }) => /mobile/i.test(claim) && isActive), { kept })
   const { items: events } = await call("listActivity", { query: { type: "maintenance" } as never })
   check("the activity shows the retirement", events.some(({ beliefs }) => beliefs.some(({ belief_id }) => belief_id === ref.belief_id)))
@@ -355,13 +355,12 @@ async function maintain() {
   if (!citing) return notObserved("a finding that cites the retired limit")
   const detail = await call("getTicket", { params: { ticketId: citing.id } })
   const cited = detail.cited.find(each => beliefKey(each.ref) === beliefKey(ref))
-  check("a finding that cites it keeps the old reference and shows what is current", cited?.belief?.claim === target.belief.claim && !cited.isActive && cited.current?.state === BeliefState.Retired)
+  check("a finding that cites it keeps its words and shows that it is retired", cited?.belief?.claim === target.belief.claim && !cited.isActive)
 }
 
 async function verify(file: string) {
   journey = "verify"
-  const { ids: recorded } = (await Bun.file(file).json()) as { ids: Ids }
-  Object.assign(ids, recorded)
+  const recorded = withoutRevisions(((await Bun.file(file).json()) as { ids: Ids }).ids)
   const { ticketId, asserted = [], reuse, retired, replacement } = recorded
   const params = { ticketId: need(ticketId, "the record names a resolved finding") }
   const { resolution, canComment, discussion } = await call("getTicket", { params })
@@ -375,9 +374,9 @@ async function verify(file: string) {
   check("the activity still shows intake, analysis, publication and the resolution", [counts.intake, counts.investigation, counts.publication, counts.feedback].every(count => count > 0), counts)
   if (!retired || !replacement) return notObserved("a retirement in the recorded walk")
   const old = await belief(retired)
-  const head = await belief(old.head)
-  check("the retired limit still opens and names its replacement", head.belief.state === BeliefState.Retired && head.belief.replaced_by !== undefined && beliefKey(head.belief.replaced_by) === beliefKey(replacement))
-  check("its replacement is active", (await belief(replacement)).isCurrent)
+  const replacedBy = old.belief.retirement?.replaced_by
+  check("the retired limit still opens and names its replacement", replacedBy !== undefined && beliefKey(replacedBy) === beliefKey(replacement))
+  check("its replacement is active", (await belief(replacement)).belief.state === BeliefState.Active)
 }
 
 const started = new Date()

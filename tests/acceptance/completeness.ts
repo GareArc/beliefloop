@@ -26,7 +26,7 @@ export type Tools = {
 }
 
 // Nothing that somebody reads, marks or asks may change one of these.
-const COGNITION = ["tickets", "ticket_turns", "ticket_resolutions", "belief_revisions", "belief_heads", "sources", "commits", "seeds", "candidates", "intake_deliveries"]
+const COGNITION = ["tickets", "ticket_turns", "ticket_resolutions", "beliefs", "sources", "commits", "seeds", "candidates", "intake_deliveries"]
 const PERSONAL = ["member_preferences", "saved_filters", "notification_preferences", "notifications", "assistant_conversations", "assistant_messages"]
 const REPOSITORY = { owner: "example", name: "harbor" }
 
@@ -47,9 +47,9 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       const { premises } = await ben.call("getTicket", { params: { ticketId: laterId } })
       // The conclusion can have brought several Beliefs, and the later question rests on one of them.
       const answer = ticket.resolution!.processing.beliefs.find(({ ref }) => premises.some(({ belief_id }) => belief_id === ref.belief_id))
-      const beliefKey = `${answer!.ref.belief_id}@${answer!.ref.revision}`
-      const { root, graph } = await ben.call("getBeliefGraph", { params: { beliefKey }, query: { direction: "both", depth: 10, nodes: 200 } })
-      equal("the root", root, `belief:${beliefKey}`)
+      const beliefId = answer!.ref.belief_id
+      const { root, graph } = await ben.call("getBeliefGraph", { params: { beliefId }, query: { direction: "both", depth: 10, nodes: 200 } })
+      equal("the root", root, `belief:${beliefId}`)
       const ends = new Set([...graph.nodes, ...graph.gaps].map(({ id }) => id))
       holds("closed", graph.edges.every(({ from, to }) => ends.has(from) && ends.has(to)))
       holds("complete", graph.isComplete)
@@ -60,16 +60,16 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
         const { lines } = await ben.call("getSourceFragment", { params: { sourceId }, query: locator ? { locator } : {} })
         holds("the cited lines", lines.length > 0)
       }
-      for (const node of graph.nodes) if (node.kind === "belief") await ben.call("getBelief", { params: { beliefKey: node.id.slice("belief:".length) } })
-      const impact = await ben.call("getBeliefImpact", { params: { beliefKey }, query: { nodes: 200 } })
+      for (const node of graph.nodes) if (node.kind === "belief") await ben.call("getBelief", { params: { beliefId: node.id.slice("belief:".length) } })
+      const impact = await ben.call("getBeliefImpact", { params: { beliefId }, query: { nodes: 200 } })
       const affected = impact.tickets.map(({ finding }) => finding.id)
       // Found again from the other side, in what each Ticket itself names.
-      const reached = new Set([beliefKey, ...impact.beliefs.map(({ belief }) => `${belief.ref.belief_id}@${belief.ref.revision}`)])
+      const reached = new Set([beliefId, ...impact.beliefs.map(({ belief }) => belief.ref.belief_id)])
       const { items } = await ben.call("listFindings", { query: { limit: 100 } })
       const naming: string[] = []
       for (const { id } of items) {
         const { target, premises } = await ben.call("getTicket", { params: { ticketId: id } })
-        if ([target, ...premises].some(ref => ref && reached.has(`${ref.belief_id}@${ref.revision}`))) naming.push(id)
+        if ([target, ...premises].some(ref => ref && reached.has(ref.belief_id))) naming.push(id)
       }
       equal("the affected Tickets", affected.toSorted(), naming.toSorted())
       holds("the later question", affected.includes(laterId))
@@ -82,7 +82,7 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       for (const subject of [{ repository: "example/harbor", number }, { document: DOCUMENTS.rule.name, version: 1 }, { ticketId }]) {
         const { capture, direct, attempts, usage, missing } = await ben.call("getProvenance", { query: subject })
         const sourceId = capture!.ref.source_id
-        const citing = await query(`select count(distinct belief_id) from belief_revisions where revision = 1 and basis -> 'source_refs' @> '[{"source_id": "${sourceId}"}]'`)
+        const citing = await query(`select count(*) from beliefs where basis -> 'source_refs' @> '[{"source_id": "${sourceId}"}]'`)
         equal("the Beliefs that cite the capture", direct.beliefs.length, Number(citing))
         holds("an attempt with its usage", attempts.length > 0 && usage.every(({ calls }) => calls > 0) && missing.length === 0)
         for (const { citations } of direct.beliefs) for (const { source_id, locator } of citations) await ben.call("getSourceFragment", { params: { sourceId: source_id }, query: locator ? { locator } : {} })
@@ -144,12 +144,11 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
     const period = () => ({ from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 3_600_000).toISOString() })
     await check("F-1", "the dashboard agrees with the rows and with the lists", async () => {
       const { now, inPeriod } = await ben.call("getAnalyticsOverview", { query: period() })
-      const heads = async (state: string) => count(`belief_heads h join belief_revisions r on r.belief_id = h.belief_id and r.revision = h.revision where r.state = '${state}'`)
       const resolved = await count("ticket_resolutions")
       const tickets = await count("tickets")
       equal("Tickets", [now.tickets, inPeriod.ticketsPublished, inPeriod.ticketsResolved], [{ open: tickets - resolved, resolved }, tickets, resolved])
       equal("the list of Tickets", (await ben.call("listFindings", { query: { status: "open", limit: 1 } })).total, now.tickets.open)
-      equal("Beliefs", now.beliefs, { active: await heads("active"), retired: await heads("retired") })
+      equal("Beliefs", now.beliefs, { active: await count("beliefs where retired_at is null"), retired: await count("beliefs where retired_at is not null") })
       equal("the list of Beliefs", (await ben.call("listBeliefs", { query: { state: "active", limit: 1 } })).total, now.beliefs.active)
       equal("members", now.members, await count("members where disabled_at is null"))
       const [trend, beliefs, sources, topics] = [

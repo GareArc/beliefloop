@@ -47,9 +47,9 @@ const CASES: Case[] = [
     expected: [`a: adoption`, `a: decision`, `a: ${TRACED}`, `b: adoption`, `b: decision`, `b: ${PEOPLE}`, `b: ${TRACED}`, `case-outside-the-answer: decision`, `case-outside-the-answer: ${EVIDENCE}`, `case-outside-the-answer: ${PEOPLE}`],
   },
   {
-    name: "another revision of the asserted Belief",
+    name: "another Belief than the asserted one",
     behaviour: "follows the feedback",
-    change: records => records.map(adoptAnotherRevision),
+    change: records => records.map(adoptAnotherBelief),
     expected: [`a: adoption`, `a: decision`, `a: ${TRACED}`, `b: adoption`, `b: decision`, `b: ${PEOPLE}`, `b: ${TRACED}`, `case-outside-the-answer: ${EVIDENCE}`, `case-outside-the-answer: ${PEOPLE}`],
   },
   {
@@ -60,11 +60,11 @@ const CASES: Case[] = [
   },
 ]
 
-// The judgments and Tickets then name revision 2 of what the feedback became, and only revision 1 exists.
-function adoptAnotherRevision(record: StateRecord): StateRecord {
-  const formed = record.commits.filter(({ commit }) => commit.operation_id === record.feedback?.operationId).flatMap(({ revisions }) => revisions)
+// The judgments and Tickets then name an ID that nothing has, where they named what the feedback became.
+function adoptAnotherBelief(record: StateRecord): StateRecord {
+  const formed = record.commits.filter(({ commit }) => commit.operation_id === record.feedback?.operationId).flatMap(({ beliefs }) => beliefs)
   const ids = new Set(formed.map(({ id }) => id))
-  const moved = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_, item) => (ids.has(item?.belief_id) ? { ...item, revision: 2 } : item))
+  const moved = <T>(value: T): T => JSON.parse(JSON.stringify(value), (_, item) => (ids.has(item?.belief_id) ? { belief_id: `${item.belief_id}-other` } : item))
   return {
     ...record,
     runs: record.runs.map(run => ({ ...run, events: run.events.map(event => (event.name === "judgment.recorded" ? moved(event) : event)) })),

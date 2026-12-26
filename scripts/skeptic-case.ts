@@ -24,7 +24,6 @@ import {
 import { type Capture, type Case, type CaseRun, type Finding, Proposer } from "../evals/skeptic/evaluation"
 import { createCandidateReviewer, createInvestigator, createSkeptic, REVIEW } from "../src/modules/investigation"
 import { createTraceReader, traceReads } from "../src/modules/trace"
-import { RecordingReviewDesk } from "../tests/doubles/interaction"
 import { eventsOf, runnerOf, type World } from "./eval-world"
 import { admitCapture } from "./skeptic-records"
 
@@ -37,7 +36,7 @@ export type SkepticRun = CaseRun & { events: Record<string, TraceEvent[]>; names
 
 export async function investigateAndReview(own: Case, background: Capture[], repeat: number, world: World): Promise<SkepticRun> {
   const { core, store, now } = world
-  const reader = createTraceReader({ store, facts: world.facts, reviews: new RecordingReviewDesk() })
+  const reader = createTraceReader({ store, facts: world.facts })
   const runner = runnerOf(world)
   const ports = { read: world.read, gateway: world.generation(ActorKind.Skeptic) }
   const names = new Map<string, string>()

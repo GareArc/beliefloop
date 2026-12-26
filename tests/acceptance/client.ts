@@ -81,13 +81,6 @@ export function createBrowsers(base: string, doubles: string) {
       return { status: response.status, body: (response.status === 200 ? schema.parse(payload) : payload) as never }
     }
 
-    // Without a check against the contract, for a server of an earlier version.
-    async function raw(method: string, path: string, body?: object): Promise<any> {
-      const response = await request(path, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: base } }) })
-      if (!response.ok) throw new Error(`${path} answered with ${response.status}: ${await response.text()}`)
-      return response.json()
-    }
-
     // Returns where the browser ends. The simulated Google answers as the given person at once.
     async function signIn(person: PersonName, returnTo = "/", by: "signIn" | "startSetupSignIn" | "activateSignInSettings" = "signIn"): Promise<string> {
       const start = await request(`${AUTH_EXCHANGES[by].path}?${new URLSearchParams({ returnTo })}`)
@@ -112,12 +105,8 @@ export function createBrowsers(base: string, doubles: string) {
       return status
     }
 
-    return { jar, call, refused, ask, signIn, signOut, step, raw, session: () => jar.get(SESSION_COOKIE) }
+    return { jar, call, refused, ask, signIn, signOut, step, session: () => jar.get(SESSION_COOKIE) }
   }
-  // Another version answers from now on.
-  const forget = () => {
-    declared = null
-  }
-  return { browser, used, forget }
+  return { browser, used }
 }
 export type Browser = ReturnType<ReturnType<typeof createBrowsers>["browser"]>
