@@ -101,6 +101,8 @@ export type Interaction = TicketPublisher &
     tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
     // One Ticket with its discussion, its resolution, the state of its processing and what became of the cited Beliefs.
     inspect(ticketId: Id, personId?: Id): Promise<ReadOutcome<FindingDetail>>
+    // The people whom any discussion or resolution names: speakers, mentioned ones and resolvers, each once.
+    participants(): Promise<Id[]>
     // Personal. Changes neither the finding nor cognition. Returns the Tickets among these that exist.
     setRead(ticketIds: Id[], personId: Id, isRead: boolean): Promise<Id[]>
     comment(ticketId: Id, input: CommentInput): Promise<CommentResult>
@@ -275,6 +277,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       return { status: ReadStatus.Ok, value: { ...found, cited: await Promise.all(uniqueRefs(refs).map(inspectCited)) } }
     },
 
+    participants: () => store.participants(),
     setRead: async (ticketIds, personId, isRead) => store.setRead(ticketIds, parse(Id, personId), isRead),
 
     async comment(ticketId, { personId, text, mentions, references }) {

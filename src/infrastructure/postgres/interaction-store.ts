@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, not, or, type SQL, sql } from "drizzle-orm"
 import {
+  ActorKind,
   AdmissionStatus,
   type BeliefRef,
   Classification,
@@ -202,6 +203,16 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .limit(limit),
       )
       return rows.map(toTicket)
+    },
+
+    // Reads every discussion, so ask only when a directory or an unknown ID needs it.
+    async participants() {
+      const speakers = sql`select ${ticketTurns.turn} -> 'speaker' as person from ${ticketTurns}`
+      const mentioned = sql`select jsonb_array_elements(${ticketTurns.turn} -> 'mentions') from ${ticketTurns}`
+      const resolvers = sql`select (${ticketResolutions.snapshot} -> 'resolver')::jsonb from ${ticketResolutions}`
+      const named = sql`(${speakers} union all ${mentioned} union all ${resolvers}) as named`
+      const rows = await translated(() => db.execute<{ id: Id }>(sql`select distinct person ->> 'id' as id from ${named} where person ->> 'kind' = ${ActorKind.Human} order by id`))
+      return [...rows].map(({ id }) => id)
     },
 
     async setRead(ticketIds, personId, isRead) {
