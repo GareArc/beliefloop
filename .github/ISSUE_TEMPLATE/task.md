@@ -9,7 +9,7 @@ about: A scoped piece of work with acceptance criteria
 
 ## Serves
 
-<!-- Which POC acceptance criteria (C1–C12, docs/product.md §11.3) or spec sections this advances. -->
+<!-- Which POC acceptance criteria (C1–C16, docs/product.md §11.3) or spec sections this advances. -->
 
 ## Scope
 

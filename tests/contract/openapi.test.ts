@@ -72,6 +72,17 @@ test("it needs no other file", () => {
   }
 })
 
+test("a Belief has one identity: nothing names a revision, a head or an entity that holds a finding beside the Ticket", () => {
+  const names = new Set<string>()
+  JSON.stringify(document, (key, value) => {
+    if (key === "properties") for (const name of Object.keys(value)) names.add(name)
+    return value
+  })
+  expect(names).toContain("belief_id")
+  const gone = ["revision", "revisions", "head", "beliefKey", "recorded_at", "retirement_reason", "reviewId", "review_id"]
+  expect(gone.filter(name => names.has(name) || documented.some(({ parameters }) => parameters.some(parameter => parameter.name === name)))).toEqual([])
+})
+
 test("a parameter says what the server accepts", () => {
   expect(parameter("listFindings", "limit")).toMatchObject({ in: "query", schema: { type: "integer", minimum: 1, maximum: 200, default: 50 } })
   expect(parameter("listFindings", "unread")).toMatchObject({ schema: { type: "string", enum: ["true", "false"] } })

@@ -77,6 +77,15 @@ test("the Core and Memory histories share no table, and Core holds nothing of a 
   expect(core.statements.flat().some(statement => /projection/i.test(statement))).toBe(false)
 })
 
+// `belief_space` holds the watermark of the log.
+test("one table holds the Beliefs, without revisions, heads or reviews of their own", async () => {
+  const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
+  expect(core.tables.filter(table => /belief|review|revision/.test(table))).toEqual(["belief_space", "beliefs"])
+  const columns = [...core.snapshots, ...memory.snapshots].flatMap(({ tables }) => Object.values(tables).flatMap(table => Object.keys((table as unknown as { columns: object }).columns)))
+  expect(columns).toContain("belief_id")
+  expect(columns.filter(name => /revision|review_id/.test(name) && name !== "head_revision")).toEqual([])
+})
+
 test("each database installs the extensions that its queries need, before anything else", async () => {
   const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
   const installed = (statements: string[]) => statements.filter(statement => /create extension/i.test(statement))

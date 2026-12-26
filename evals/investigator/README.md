@@ -90,8 +90,8 @@ Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was no
 
 `run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and doubles stand in for the final review and the Tickets. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
 
-- **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
-- **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.
+- **The double shows** that published questions arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
+- **It leaves out** the Ticket that shows the question, its discussion and its resolution. A script writes the submission, with a text from `inputs.json`. No person takes part.
 - **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. In this file a Review means the question that an Investigator proposes for a Ticket.
 
 ## Definitions
