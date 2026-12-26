@@ -30,7 +30,7 @@ export function createSettingsHandlers({ overview, records }: Pick<SettingsServi
       const { items, total } = await records(query)
       const { limit, offset } = query
       return {
-        items: items.map(({ actor, area, ...record }) => ({ ...record, area: area as SettingsArea, actor: { kind: actor.kind, memberId: memberOfActor(actor) } })),
+        items: items.map(({ actor, area, correlationId: _, ...record }) => ({ ...record, area: area as SettingsArea, actor: { kind: actor.kind, memberId: memberOfActor(actor) } })),
         total,
         limit,
         offset,

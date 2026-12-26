@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { type Id, type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import type { SecretVault, SettingsAction, SettingsActor, SettingsStore, SettingsWrite, StoredSettings } from "./ports"
@@ -65,7 +65,8 @@ export type Settings<V extends JsonValue> = {
   importOnce(from: () => { values: V; secrets: Record<string, string | undefined> } | null): Promise<"imported" | "present" | "nothing" | "not_stored">
 }
 
-export type SettingsPorts = { store: SettingsStore; vault: SecretVault | null; clock: Clock; log: Log }
+// `correlationId` names the present request, or nothing outside of one.
+export type SettingsPorts = { store: SettingsStore; vault: SecretVault | null; clock: Clock; log: Log; correlationId?: () => Id | null }
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 const placeOf = (area: string, name: string) => `${area}.${name}`
@@ -77,7 +78,7 @@ function changedKeys(before: JsonValue, after: JsonValue, secrets: string[]): st
   return [...names.filter(name => !Bun.deepEquals(one[name], other[name])), ...secrets].toSorted()
 }
 
-export function createSettings({ store, vault, clock, log }: SettingsPorts) {
+export function createSettings({ store, vault, clock, log, correlationId = () => null }: SettingsPorts) {
   function define<V extends JsonValue>({ area, values: schema, defaults }: SettingsDefinition<V>): Settings<V> {
     // Only while no version is stored. See `importOnce`.
     let unstored: CurrentSettings<V> | null = null
@@ -121,7 +122,7 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
       const [at, version] = [clock.now().toISOString(), expectedVersion + 1]
       const next: StoredSettings = { area, version, values: parsed.data, secrets: sealed, isImported: action === "imported", updatedAt: at, updatedBy: actor }
       const keys = changedKeys(before.values, parsed.data, changes.map(([name]) => name))
-      return { next: open(next), write: { expectedVersion, next, record: { area, at, actor, action, outcome: "applied", version, keys } } }
+      return { next: open(next), write: { expectedVersion, next, record: { area, at, actor, action, outcome: "applied", version, keys, correlationId: correlationId() } } }
     }
 
     async function commit({ next, write }: PreparedSettings<V>): Promise<CurrentSettings<V> | null> {
