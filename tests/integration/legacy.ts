@@ -40,12 +40,7 @@ export async function createLegacyDatabases(): Promise<{ url: string; memoryUrl:
   const { core, memory } = await readLegacyStore()
   const empty = await createEmptyDatabase()
   const memoryUrl = memoryUrlOf(empty.url)
-  const legacyFolder = await legacyMigrations()
-  try {
-    await migrateDatabase(empty.url, legacyFolder)
-  } finally {
-    await rm(legacyFolder, { recursive: true })
-  }
+  await migrateUpTo(empty.url, LAST_LEGACY_MIGRATION)
   await load(empty.url, core)
   await administer(`create database ${new URL(memoryUrl).pathname.slice(1)}`)
   await migrateDatabase(memoryUrl, MEMORY_MIGRATIONS_FOLDER)
@@ -53,11 +48,20 @@ export async function createLegacyDatabases(): Promise<{ url: string; memoryUrl:
   return { url: empty.url, memoryUrl, upgrade: () => migrateDatabase(empty.url, MIGRATIONS_FOLDER), drop: empty.drop }
 }
 
-// The migration history as it was, so that the upgrade applies what came after it.
-async function legacyMigrations(): Promise<string> {
+// Leaves the Core database as an earlier version did, so that `migrateDatabase` applies what came after it.
+export async function migrateUpTo(url: string, last: number): Promise<void> {
+  const folder = await migrationsUpTo(last)
+  try {
+    await migrateDatabase(url, folder)
+  } finally {
+    await rm(folder, { recursive: true })
+  }
+}
+
+async function migrationsUpTo(last: number): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "legacy-migrations-"))
   const { entries } = await readMigrations()
-  const kept = entries.filter(({ idx }) => idx <= LAST_LEGACY_MIGRATION)
+  const kept = entries.filter(({ idx }) => idx <= last)
   const journal = await Bun.file(join(MIGRATIONS_FOLDER, "meta/_journal.json")).json()
   await Bun.write(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries: kept }))
   for (const { tag } of kept) await Bun.write(join(folder, `${tag}.sql`), Bun.file(join(MIGRATIONS_FOLDER, `${tag}.sql`)))
