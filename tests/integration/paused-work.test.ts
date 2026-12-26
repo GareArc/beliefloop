@@ -89,7 +89,7 @@ test.each(WRONG)("while %s, nothing outside is asked and nothing that waits chan
     const url = await wrong.waitUntilListening()
     await Bun.sleep(WATCHED_MS)
     const probe = await fetch(`${url}/readyz`)
-    expect([probe.status, ((await probe.json()) as any).auth]).toEqual([503, { ready: false, problems: [problem] }])
+    expect([probe.status, ((await probe.json()) as any).auth]).toEqual([503, { ready: false, problems: [problem], state: "misconfigured" }])
     expect((await fetch(`${url}/api/findings`)).status).toBe(503)
     expect((await wrong.exit("SIGTERM")).code).toBe(0)
     expect([asked.github, prompts]).toEqual([0, []])

@@ -37,6 +37,9 @@ export const SecretChange = z
   .describe("Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one")
 export type SecretChange = z.infer<typeof SecretChange>
 
+// For a secret without which its area does not work at all, so that nobody clears it by accident.
+export const SecretReplacement = SecretChange.options[0]
+
 export const SecretState = z.strictObject({
   isSet: z.boolean().describe("Whether a value is stored that this server can read. It does not say that the value works"),
   isReadable: z.boolean().describe("False if a value is stored under another encryption key. Replace it"),

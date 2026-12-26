@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 import type { Seal } from "../application/sign-in"
 import type { SessionTokens } from "../modules/sessions"
 import type { SecretVault } from "../modules/settings"
+import type { SetupTokens } from "../modules/sign-in"
 
 const KEY_BYTES = 32
 const NONCE_BYTES = 12
@@ -11,13 +12,17 @@ const CIPHER = "aes-256-gcm"
 // One key per purpose, so that a value of one kind can never pass as another one.
 const keyOf = (secret: string, purpose: string) => Buffer.from(hkdfSync("sha256", secret, "beliefloop", purpose, KEY_BYTES))
 
-export function createSessionTokens(secret: string): SessionTokens {
-  const key = keyOf(secret, "session token v1")
+function createTokens(secret: string, purpose: string): SessionTokens & SetupTokens {
+  const key = keyOf(secret, purpose)
   return {
     create: () => randomBytes(32).toString("base64url"),
     idOf: token => createHmac("sha256", key).update(token).digest("base64url"),
   }
 }
+
+export const createSessionTokens = (secret: string): SessionTokens => createTokens(secret, "session token v1")
+// The code from the command line, and the cookie of the browser that redeemed it.
+export const createSetupTokens = (secret: string): SetupTokens => createTokens(secret, "setup token v1")
 
 // Encrypts and authenticates a short text for a cookie. Whoever holds it can neither read nor change it.
 export function createSeal(secret: string, purpose: string): Seal {

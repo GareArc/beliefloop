@@ -382,12 +382,15 @@ async function everyPath(current: Application): Promise<string[]> {
   return [...paths.filter(path => !path.includes(":") && path !== "/api/search"), ...more, ...text]
 }
 
+// The members of these servers are simulated, so there is no sign-in to show.
+const statusOf = (path: string) => (path === "/api/settings/sign-in" ? 422 : 200)
+
 describe("private candidates", () => {
   test("their text and their reviews are in no response of any operation", async () => {
     const paths = await everyPath(app)
     for (const path of paths) {
       const { status, text } = await answered(app, path)
-      expect([path, status]).toEqual([path, 200])
+      expect([path, status]).toEqual([path, statusOf(path)])
       if (path.includes(`=${PRIVATE}`)) expect([path, JSON.stringify(JSON.parse(text)).match(/"total":[1-9]/)]).toEqual([path, null])
       expect([path, text.toLowerCase().includes(PRIVATE)]).toEqual([path, false])
       expect([path, privateIds.filter(id => text.includes(id))]).toEqual([path, []])
@@ -530,7 +533,7 @@ test("a store from before version 0.6 is shown with its several wordings, and it
   const old = await open(legacy.url)
   try {
     for (const path of await everyPath(old)) {
-      expect([path, (await answered(old, path)).status]).toEqual([path, 200])
+      expect([path, (await answered(old, path)).status]).toEqual([path, statusOf(path)])
     }
     const [first] = (await get(old, "listBeliefs", "/api/beliefs?limit=200")).items.filter(({ ref }) => ref.belief_id === "B-conclusion")
     expect(first!.ref.revision).toBe(3)

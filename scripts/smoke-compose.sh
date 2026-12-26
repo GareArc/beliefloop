@@ -4,9 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" DB_PORT="${SMOKE_DB_PORT:-54329}"
-# A complete sign-in configuration with invented values. Nobody signs in here.
-export GOOGLE_CLIENT_ID=smoke-client GOOGLE_CLIENT_SECRET=smoke-client-secret GOOGLE_ALLOWED_DOMAIN=example.com
-export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters BOOTSTRAP_ADMIN_EMAIL=admin@example.com
+# All that a new installation needs, with invented values. Nobody signs in here.
+export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters SETTINGS_ENCRYPTION_KEY=smoke-settings-key-of-32-characters
+export GOOGLE_CLIENT_ID='' GOOGLE_CLIENT_SECRET='' GOOGLE_ALLOWED_DOMAIN='' BOOTSTRAP_ADMIN_EMAIL=''
 trap 'docker compose down --volumes --timeout 5 >/dev/null 2>&1' EXIT
 
 docker compose up --build --detach --wait
@@ -15,7 +15,7 @@ readiness=$(curl --fail --silent --show-error "http://127.0.0.1:${PORT}/readyz")
 echo "${readiness}"
 grep --quiet '"core":{"ready":true' <<<"${readiness}"
 grep --quiet '"memory":{"ready":true' <<<"${readiness}"
-grep --quiet '"auth":{"ready":true' <<<"${readiness}"
+grep --quiet '"auth":{"ready":true,"problems":\[\],"state":"setup_required"' <<<"${readiness}"
 
 for path in api/session api/findings api/documents; do
   status=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'X-Member-Id: alex' "http://127.0.0.1:${PORT}/${path}")
@@ -23,6 +23,17 @@ for path in api/session api/findings api/documents; do
   [ "$status" = 401 ]
 done
 [ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/openapi.json")" = 200 ]
+
+# The code for the first setup comes from the command line while the server runs, works once and stands in no log.
+code=$(docker compose exec -T app bun dist/main.js setup-code | sed -n 's/^Setup code: //p')
+[ -n "$code" ]
+redeem() {
+  curl --silent --output /dev/null --write-out '%{http_code}' --header 'Content-Type: application/json' --data "{\"code\":\"${code}\"}" "http://127.0.0.1:${PORT}/api/auth/setup/code"
+}
+[ "$(redeem)" = 200 ]
+[ "$(redeem)" = 403 ]
+if docker compose logs app | grep --quiet --fixed-strings -- "$code"; then exit 1; fi
+echo "setup code: redeemed once"
 
 memory_tables=$(docker compose exec -T db psql --username beliefloop --dbname beliefloop_memory --tuples-only --no-align \
   --command "select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public'")
@@ -33,7 +44,9 @@ core_projection_tables=$(docker compose exec -T db psql --username beliefloop --
 echo "projection tables in the core database: ${core_projection_tables}"
 [ "$core_projection_tables" = 0 ]
 
-# Without the domain nobody gets in, and the probe names the setting.
+# An installation of an earlier version keeps its sign-in in the environment while it has no key to store it with. Without
+# the domain nobody gets in, and the probe names the setting.
+export SETTINGS_ENCRYPTION_KEY='' GOOGLE_CLIENT_ID=smoke-client GOOGLE_CLIENT_SECRET=smoke-client-secret GOOGLE_ALLOWED_DOMAIN=example.com BOOTSTRAP_ADMIN_EMAIL=admin@example.com
 GOOGLE_ALLOWED_DOMAIN='' docker compose up --detach --no-build app
 unconfigured=""
 for _ in $(seq 30); do

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ConfigurationError, loadAuthConfig, loadConfig } from "../../src/shared/config"
+import { ConfigurationError, loadAuthSettings, loadConfig } from "../../src/shared/config"
 
 const DATABASE_URL = "postgres://user:hunter2@db.internal:5432/app"
 const MEMORY_DATABASE_URL = "postgres://user:hunter2@db.internal:5432/app_memory"
@@ -78,25 +78,30 @@ describe("the sign-in settings", () => {
     BOOTSTRAP_ADMIN_EMAIL: "Admin@Example.com",
   }
   const problemsOf = (change: Record<string, string | undefined>) => {
-    const loaded = loadAuthConfig({ ...complete, ...change })
-    return "problems" in loaded ? loaded.problems : []
+    const { legacy, problems } = loadAuthSettings({ ...complete, ...change })
+    return [...legacy.problems, ...problems]
   }
 
   test("are normalized", () => {
-    expect(loadAuthConfig(complete)).toEqual({
-      config: { clientId: "client", clientSecret: "client-secret", allowedDomain: "example.com", publicOrigin: "https://beliefloop.example.com", sessionSecret: "s".repeat(32), bootstrapAdminEmail: "admin@example.com" },
+    expect(loadAuthSettings(complete)).toEqual({
+      config: { publicOrigin: "https://beliefloop.example.com", sessionSecret: "s".repeat(32) },
+      problems: [],
+      legacy: {
+        variables: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_ALLOWED_DOMAIN", "BOOTSTRAP_ADMIN_EMAIL"],
+        signIn: { clientId: "client", clientSecret: "client-secret", allowedDomain: "example.com", bootstrapAdminEmail: "admin@example.com" },
+        problems: [],
+      },
     })
-    expect(loadAuthConfig({ ...complete, BOOTSTRAP_ADMIN_EMAIL: "" })).toMatchObject({ config: { bootstrapAdminEmail: null } })
+    expect(loadAuthSettings({ ...complete, BOOTSTRAP_ADMIN_EMAIL: "" })).toMatchObject({ legacy: { signIn: { bootstrapAdminEmail: null } } })
   })
 
-  test("have no default: every missing one is named", () => {
-    expect(problemsOf(Object.fromEntries(Object.keys(complete).map(name => [name, undefined])))).toEqual([
-      "GOOGLE_CLIENT_ID is required",
-      "GOOGLE_CLIENT_SECRET is required",
-      "GOOGLE_ALLOWED_DOMAIN is required",
-      "PUBLIC_BASE_URL is required",
-      "SESSION_SECRET is required",
-    ])
+  test("have no default: every missing one is named, and those of Google only if one of them is set", () => {
+    const nothing = Object.fromEntries(Object.keys(complete).map(name => [name, undefined]))
+    expect(problemsOf(nothing)).toEqual(["PUBLIC_BASE_URL is required", "SESSION_SECRET is required"])
+    // The setup asks for these, and compose.yaml passes an empty text for each.
+    expect(loadAuthSettings({ ...complete, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_ALLOWED_DOMAIN: "" }).legacy).toEqual({ variables: ["BOOTSTRAP_ADMIN_EMAIL"], signIn: null, problems: [] })
+    expect(problemsOf({ ...nothing, GOOGLE_CLIENT_ID: "client" })).toEqual(["GOOGLE_CLIENT_SECRET is required", "GOOGLE_ALLOWED_DOMAIN is required", "PUBLIC_BASE_URL is required", "SESSION_SECRET is required"])
+    expect(problemsOf({ GOOGLE_CLIENT_ID: undefined })).toEqual(["GOOGLE_CLIENT_ID is required"])
     expect(problemsOf({ GOOGLE_ALLOWED_DOMAIN: " " })).toEqual(["GOOGLE_ALLOWED_DOMAIN is required"])
   })
 

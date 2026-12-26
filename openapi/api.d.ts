@@ -55,6 +55,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this installation waits for its first setup */
+        get: operations["getSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeems the code that an operator created at the command line of the server. It works once */
+        post: operations["redeemSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is staged, for a page that was loaded again
+         * @description Only for whoever redeemed a setup code.
+         */
+        get: operations["getSetupSignIn"];
+        /**
+         * Stages the client at Google, the domain and the first Admin. Replaces what was staged before
+         * @description Only for whoever redeemed a setup code.
+         */
+        put: operations["saveSetupSignIn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/sign-in/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks Google whether it accepts the staged client. Changes nothing
+         * @description Only for whoever redeemed a setup code.
+         */
+        post: operations["testSetupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last step of the setup: the first Admin signs in with what is staged. Navigate the browser here
+         * @description Only for whoever redeemed a setup code.
+         */
+        get: operations["startSetupSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Puts the prepared sign-in in use: the Admin who prepared it signs in with it. Navigate the browser here
+         * @description Only for an Admin.
+         */
+        get: operations["activateSignInSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -651,6 +769,86 @@ export interface paths {
          * @description Only for an Admin.
          */
         delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client at Google and the domain that people sign in with, and what is prepared to replace them
+         * @description Only for an Admin.
+         */
+        get: operations["getSignInSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/prepared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Prepares another client or domain. The present one stays in use until `activateSignInSettings` ends well. Replaces what was prepared before
+         * @description Only for an Admin.
+         */
+        put: operations["prepareSignInSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks Google whether it accepts a client. Changes nothing
+         * @description Only for an Admin.
+         */
+        post: operations["testSignInSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/sign-in/prepared/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drops what is prepared. Does nothing if there is nothing
+         * @description Only for an Admin.
+         */
+        post: operations["discardSignInSettings"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1615,6 +1813,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The client ID from the Google Cloud console */
+        GoogleClientId: string;
+        SecretReplacement: {
+            /** @constant */
+            action: "replace";
+            value: string;
+        };
+        EmailDomain: string;
         Text: string;
         Id: string;
         /** Format: date-time */
@@ -1709,6 +1915,46 @@ export interface components {
                 message: components["schemas"]["Text"];
                 retryable: boolean;
             };
+        };
+        SetupStatus: {
+            /**
+             * @description `simulated` in a fixture, a replay or a demonstration, where nothing can be set up
+             * @enum {string}
+             */
+            authentication: "google" | "simulated";
+            /** @description False until the first Admin has signed in. Then show the setup, and otherwise the sign-in */
+            initialized: boolean;
+            /** @description Whether this browser redeemed a code that still admits it to the next steps */
+            codeRedeemed: boolean;
+            /** @description Register exactly this address as the redirect URI of the client at Google. Null while the server does not know its own address */
+            callbackUrl: string | null;
+            /** @description What an operator has to correct on the server first. Names settings and never a value, an account or a domain */
+            problems: components["schemas"]["Text"][];
+        };
+        SetupProgress: {
+            /**
+             * @description `recovery` replaces the sign-in of an installation that is set up already
+             * @enum {string}
+             */
+            purpose: "bootstrap" | "recovery";
+            /** @description Until then the setup has to be finished. Afterwards an operator creates another code */
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description What is staged and not in use yet. The client secret is never told */
+            signIn: {
+                clientId: components["schemas"]["GoogleClientId"];
+                allowedDomain: components["schemas"]["EmailDomain"];
+                /** Format: email */
+                adminEmail: string;
+            } | null;
+        };
+        ConnectionTest: {
+            /** @enum {string} */
+            outcome: "accepted" | "refused" | "unavailable" | "inconclusive";
+            /** @description What this test showed */
+            proven: ("provider_reachable" | "client_accepted" | "redirect_uri" | "consent_screen" | "allowed_domain")[];
+            /** @description What it did not show. The redirect URI, the consent screen and the domain show only in a real sign-in */
+            unproven: ("provider_reachable" | "client_accepted" | "redirect_uri" | "consent_screen" | "allowed_domain")[];
+            testedAt: components["schemas"]["Timestamp"];
         };
         Directory: {
             members: components["schemas"]["Member"][];
@@ -2632,6 +2878,40 @@ export interface components {
             memberCount: number;
             /** @description Active ones by name, then disabled ones */
             members: components["schemas"]["Member"][];
+        };
+        SignInSettings: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            clientId: components["schemas"]["GoogleClientId"];
+            allowedDomain: components["schemas"]["EmailDomain"];
+            clientSecret: components["schemas"]["SecretState"];
+            /**
+             * Format: uri
+             * @description Has to be registered as a redirect URI of the client at Google
+             */
+            callbackUrl: string;
+            /** @description False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again */
+            canBeChanged: boolean;
+            /** @description What waits to be activated, and is not in use */
+            prepared: components["schemas"]["PreparedSignIn"] | null;
+        };
+        PreparedSignIn: {
+            clientId: components["schemas"]["GoogleClientId"];
+            allowedDomain: components["schemas"]["EmailDomain"];
+            /** @description The version that it replaces. If the settings have another one by now, prepare it again */
+            baseVersion: number;
+            preparedAt: components["schemas"]["Timestamp"];
+            /** @description Only this Admin can activate it */
+            preparedBy: components["schemas"]["Id"];
+            expiresAt: components["schemas"]["Timestamp"];
         };
         BeliefGraph: {
             /** @description The node of the Belief that was asked for */
@@ -3575,6 +3855,24 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
+        /** @description This build does not support what was asked */
+        Error_unsupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unsupported",
+                 *         "message": "This build does not support what was asked",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
         /** @description Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login` */
         Error_unauthenticated: {
             headers: {
@@ -3586,24 +3884,6 @@ export interface components {
                  *       "error": {
                  *         "code": "unauthenticated",
                  *         "message": "Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
-        /** @description There is no such record */
-        Error_not_found: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "not_found",
-                 *         "message": "There is no such record",
                  *         "retryable": false
                  *       }
                  *     }
@@ -3629,8 +3909,8 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description This build does not support what was asked */
-        Error_unsupported: {
+        /** @description There is no such record */
+        Error_not_found: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3638,8 +3918,8 @@ export interface components {
                 /**
                  * @example {
                  *       "error": {
-                 *         "code": "unsupported",
-                 *         "message": "This build does not support what was asked",
+                 *         "code": "not_found",
+                 *         "message": "There is no such record",
                  *         "retryable": false
                  *       }
                  *     }
@@ -3671,6 +3951,9 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type GoogleClientId = components['schemas']['GoogleClientId'];
+export type SecretReplacement = components['schemas']['SecretReplacement'];
+export type EmailDomain = components['schemas']['EmailDomain'];
 export type Text = components['schemas']['Text'];
 export type Id = components['schemas']['Id'];
 export type Timestamp = components['schemas']['Timestamp'];
@@ -3682,6 +3965,9 @@ export type TimeZone = components['schemas']['TimeZone'];
 export type EntityKey = components['schemas']['EntityKey'];
 export type SavedQuery = components['schemas']['SavedQuery'];
 export type ApiFailure = components['schemas']['ApiFailure'];
+export type SetupStatus = components['schemas']['SetupStatus'];
+export type SetupProgress = components['schemas']['SetupProgress'];
+export type ConnectionTest = components['schemas']['ConnectionTest'];
 export type Directory = components['schemas']['Directory'];
 export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
@@ -3741,6 +4027,8 @@ export type SettingsChange = components['schemas']['SettingsChange'];
 export type WorkspaceView = components['schemas']['WorkspaceView'];
 export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
+export type SignInSettings = components['schemas']['SignInSettings'];
+export type PreparedSignIn = components['schemas']['PreparedSignIn'];
 export type BeliefGraph = components['schemas']['BeliefGraph'];
 export type EvidenceGraph = components['schemas']['EvidenceGraph'];
 export type GraphNode = components['schemas']['GraphNode'];
@@ -3792,10 +4080,10 @@ export type ResponseErrorInvalidInput = components['responses']['Error_invalid_i
 export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
 export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
-export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
-export type ResponseErrorNotFound = components['responses']['Error_not_found'];
-export type ResponseErrorConflict = components['responses']['Error_conflict'];
 export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
+export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
+export type ResponseErrorConflict = components['responses']['Error_conflict'];
+export type ResponseErrorNotFound = components['responses']['Error_not_found'];
 export type ResponseErrorNotImplemented = components['responses']['Error_not_implemented'];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -3840,7 +4128,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, failed */
+            /** @description To `returnTo`. The answer sets the session cookie, or `signInError` in the address says why not: cancelled, expired, domain_not_allowed, email_not_verified, account_disabled, wrong_account, settings_changed, setup_required, failed */
             302: {
                 headers: {
                     /** @description Sets or clears a cookie that no script can read */
@@ -3881,6 +4169,299 @@ export interface operations {
             };
             400: components["responses"]["Error_invalid_input"];
             403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the installation, for everybody */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "authentication": "google",
+                     *       "initialized": false,
+                     *       "codeRedeemed": false,
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "problems": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    redeemSetupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "invented-setup-code"
+                 *     }
+                 */
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description This browser may set up the sign-in. The answer sets a cookie for it */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staged sign-in */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": {
+                     *         "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "adminEmail": "alex@example.com"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    saveSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                 *       "allowedDomain": "example.com",
+                 *       "adminEmail": "alex@example.com",
+                 *       "clientSecret": {
+                 *         "action": "replace",
+                 *         "value": "invented-client-secret"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    clientId: components["schemas"]["GoogleClientId"];
+                    /** @description Leave it out to keep the one that this server has for the same client */
+                    clientSecret?: components["schemas"]["SecretReplacement"];
+                    /** @description Only accounts of this Google Workspace can sign in */
+                    allowedDomain: components["schemas"]["EmailDomain"];
+                    /**
+                     * Format: email
+                     * @description Whoever proves this address at Google becomes an Admin. It has to be of the domain
+                     */
+                    adminEmail: string;
+                };
+            };
+        };
+        responses: {
+            /** @description It is staged. Nobody can sign in with it before the last step */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "purpose": "bootstrap",
+                     *       "expiresAt": "2026-12-20T10:25:00.000Z",
+                     *       "signIn": {
+                     *         "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "adminEmail": "alex@example.com"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SetupProgress"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testSetupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description What the test proves, and what only a sign-in proves */
+            200: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "outcome": "accepted",
+                     *       "proven": [
+                     *         "provider_reachable",
+                     *         "client_accepted"
+                     *       ],
+                     *       "unproven": [
+                     *         "redirect_uri",
+                     *         "consent_screen",
+                     *         "allowed_domain"
+                     *       ],
+                     *       "testedAt": "2026-12-20T09:41:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    startSetupSignIn: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, and from there to `returnTo`. If the staged address signed in, the settings are in use, the account is an Admin with a session, and the code is spent. Otherwise `signInError` in the address says why not, and then nothing changed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    activateSignInSettings: {
+        parameters: {
+            query?: {
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, and from there to `returnTo`. If the same Google account came back, everybody signs in with the new settings from now on. Otherwise `signInError` in the address says why not, and then nothing changed */
+            302: {
+                headers: {
+                    /** @description Sets or clears a cookie that no script can read */
+                    "Set-Cookie"?: string;
+                    /** @description Where the browser goes next */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -8276,6 +8857,205 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    prepareSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "clientId": "123456789012-next.apps.googleusercontent.com",
+                 *       "clientSecret": {
+                 *         "action": "replace",
+                 *         "value": "invented-client-secret"
+                 *       },
+                 *       "allowedDomain": "example.com"
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    clientId: components["schemas"]["GoogleClientId"];
+                    /** @description Leave it out to keep the one that this server has for the same client. Another client needs its own */
+                    clientSecret?: components["schemas"]["SecretReplacement"];
+                    /** @description With another domain, the sessions of everybody outside of it end when it is activated. Their accounts stay */
+                    allowedDomain: components["schemas"]["EmailDomain"];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 1,
+                     *       "origin": "environment",
+                     *       "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *       "updatedBy": null,
+                     *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *       "allowedDomain": "example.com",
+                     *       "clientSecret": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       },
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "canBeChanged": true,
+                     *       "prepared": {
+                     *         "clientId": "123456789012-next.apps.googleusercontent.com",
+                     *         "allowedDomain": "example.com",
+                     *         "baseVersion": 1,
+                     *         "preparedAt": "2026-12-20T09:40:00.000Z",
+                     *         "preparedBy": "alex",
+                     *         "expiresAt": "2026-12-21T09:40:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    testSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "subject": "active"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    subject: "active" | "prepared";
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discardSignInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 1,
+                     *       "origin": "environment",
+                     *       "updatedAt": "2026-12-20T09:00:00.000Z",
+                     *       "updatedBy": null,
+                     *       "clientId": "123456789012-present.apps.googleusercontent.com",
+                     *       "allowedDomain": "example.com",
+                     *       "clientSecret": {
+                     *         "isSet": true,
+                     *         "isReadable": true
+                     *       },
+                     *       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
+                     *       "canBeChanged": true,
+                     *       "prepared": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
             422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
