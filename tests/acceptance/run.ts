@@ -3,14 +3,17 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
+import { API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, type ModelUsageReport } from "../../contracts/http"
+import { requestOf } from "../requests"
 import { type Browser, createBrowsers } from "./client"
 import { ACCEPTANCE } from "./people"
 
-// The integrated acceptance of the Product Foundation. It builds the image, starts it with Docker Compose in a project of
-// its own, walks through the product over HTTP as several people, and removes everything again.
-//   bun run accept:foundation                          a fresh installation
+// The integrated acceptance of the product. It builds the image, starts it with Docker Compose in a project of its own,
+// walks through the product over HTTP as several people, and removes everything again.
+//   bun run accept:foundation                          a fresh installation, which gets three settings of the deployment and
+//                                                      everything else over the API
 //   bun run accept:foundation --from <image>           an image of an earlier version writes data first, then this one
-//                                                      starts on the same volume
+//                                                      starts on the same volume and takes its environment over
 //   --out <file>                                       writes the results as JSON
 // SIMULATED: Google, GitHub and the model, see doubles.ts. So this shows how the parts work together. It is no evidence
 // that a real Google client, a real repository or a real model works. One thing is shortened: the ten minutes that a
@@ -39,16 +42,23 @@ const environment: Record<string, string | undefined> = {
   ACCEPT_TLS: tls,
   ACCEPT_REPOSITORY: ROOT,
   ACCEPT_DOUBLES_PORT: String(DOUBLES_PORT),
-  DEEPSEEK_API_KEY: "simulated-key",
-  GITHUB_TOKEN: "simulated-github-token",
   BACKGROUND_WORK: "full",
+  PUBLIC_BASE_URL: BASE,
+  SESSION_SECRET: ACCEPTANCE.sessionSecret,
+  SETTINGS_ENCRYPTION_KEY: ACCEPTANCE.settingsKey,
+}
+// What an earlier version had in its environment. A new installation gets none of it.
+const LEGACY = {
+  DEEPSEEK_API_KEY: ACCEPTANCE.modelKeys[0],
+  GITHUB_TOKEN: ACCEPTANCE.githubToken,
   GOOGLE_CLIENT_ID: ACCEPTANCE.clientId,
   GOOGLE_CLIENT_SECRET: ACCEPTANCE.clientSecret,
   GOOGLE_ALLOWED_DOMAIN: ACCEPTANCE.domain,
-  PUBLIC_BASE_URL: BASE,
-  SESSION_SECRET: ACCEPTANCE.sessionSecret,
   BOOTSTRAP_ADMIN_EMAIL: ACCEPTANCE.admin,
 }
+const leaveOut = () => Object.assign(environment, Object.fromEntries(Object.keys(LEGACY).map(name => [name, ""])))
+leaveOut()
+if (isUpgrade) Object.assign(environment, LEGACY)
 
 async function run(command: string[], changes: Record<string, string> = {}): Promise<string> {
   const child = Bun.spawn(command, { cwd: ROOT, env: { ...environment, ...changes }, stdout: "pipe", stderr: "pipe" })
@@ -103,7 +113,7 @@ async function until<T>(what: string, probe: () => Promise<T | null | undefined 
 }
 
 const statusOf = async (path: string, init?: RequestInit) => (await fetch(`${BASE}${path}`, { redirect: "manual", ...init })).status
-const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number>; githubRequests: number }
+const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[] }
 // A question waits ten minutes for its review. The run does not.
 const skipQuietWindow = () => query("update candidates set quiet_until = now() - interval '1 second' where state = 'waiting'")
 const rowsOf = (tables: string[]) =>
@@ -113,7 +123,7 @@ const rowsOf = (tables: string[]) =>
 const digestsOf = (tables: string[]) =>
   Promise.all(tables.map(async table => [table, (await query(`select md5(t::text) from ${table} t`)).split("\n").filter(Boolean)] as const)).then(rows => Object.fromEntries(rows) as Record<string, string[]>)
 
-const { browser, used } = createBrowsers(BASE, DOUBLES)
+const { browser, used, forget } = createBrowsers(BASE, DOUBLES)
 const ana = browser()
 const ben = browser()
 
@@ -128,14 +138,210 @@ async function publishedFinding(viewer: Browser, except: string[] = []) {
 async function fresh(): Promise<void> {
   await check("1", "docker compose up --build --wait on an empty volume", async () => {
     await compose("up", "--build", "--detach", "--wait")
-    const report = (await (await fetch(`${BASE}/readyz`)).json()) as { ready: boolean }
-    equal("ready", report.ready, true)
+    const report = (await (await fetch(`${BASE}/readyz`)).json()) as { ready: boolean; auth: { state: string } }
+    equal("the report", [report.ready, report.auth.state], [true, "setup_required"])
   })
+  await firstSetup()
   await signingIn()
+  await settings()
   await sources()
   await cognition()
   await persistence()
+  await dynamicSettings()
+  await pausing()
+  await frontend()
+  await leaving()
   await configuration()
+}
+
+const setupCode = async (...options: string[]) => (await compose("exec", "-T", "app", "bun", "dist/main.js", "setup-code", ...options)).match(/^Setup code: (\S+)$/m)![1]!
+const replaceBy = (value: string) => ({ action: "replace" as const, value })
+const staged = (allowedDomain: string, adminEmail: string) => ({ clientId: ACCEPTANCE.clientId, clientSecret: replaceBy(ACCEPTANCE.clientSecret), allowedDomain, adminEmail })
+
+// Scenario A, the first part: from an empty volume to the first Admin.
+async function firstSetup(): Promise<void> {
+  await check("A1", "before the setup nobody gets in, and only a code from the command line opens it", async () => {
+    equal("a sign-in", await browser().signIn("ana").catch(() => "refused"), "refused")
+    equal("without a code", (await ana.step("saveSetupSignIn", staged(ACCEPTANCE.domain, ACCEPTANCE.admin))).status, 401)
+    const { body } = await ana.step("getSetupStatus")
+    equal("the installation", [body.initialized, body.codeRedeemed, body.callbackUrl, body.problems], [false, false, `${BASE}/api/auth/google/callback`, []])
+    const code = await setupCode()
+    equal("the code", (await ana.step("redeemSetupCode", { code })).status, 200)
+    equal("the code again", (await browser().step("redeemSetupCode", { code })).status, 403)
+  })
+  await check("A2", "a client that Google refuses is told, and nobody but the named first Admin finishes the setup", async () => {
+    await ana.step("saveSetupSignIn", { ...staged(ACCEPTANCE.domain, ACCEPTANCE.admin), clientSecret: replaceBy("a-wrong-secret") })
+    const refused = (await ana.step("testSetupSignIn")).body.outcome
+    await ana.step("saveSetupSignIn", staged(ACCEPTANCE.domain, ACCEPTANCE.admin))
+    const accepted = (await ana.step("testSetupSignIn")).body.outcome
+    holds("two outcomes", refused !== accepted)
+    equal("another account", await ana.signIn("ben", "/", "startSetupSignIn"), "/?signInError=wrong_account")
+    equal("accounts", await query("select count(*) from members"), "0")
+    equal("the way back", await ana.signIn("ana", "/", "startSetupSignIn"), "/")
+    const { member } = await ana.call("getSession")
+    equal("the first Admin", [member.name, member.role], ["Ana Lopes", "admin"])
+    equal("the installation", (await browser().step("getSetupStatus")).body.initialized, true)
+    return `${refused}, then ${accepted}`
+  })
+}
+
+// Scenario A, the second part: what an Admin sets without touching the server.
+async function settings(): Promise<void> {
+  await check("A3", "an Admin names the workspace and makes a group, and every member sees it", async () => {
+    const { version } = await ana.call("getWorkspace")
+    await ana.call("updateWorkspace", { body: { expectedVersion: version, name: "Harbor Team" } })
+    equal("the name", (await ben.call("getSession")).workspace.name, "Harbor Team")
+    const { id } = await ana.call("createGroup", { body: { name: "Platform" } })
+    const { member } = await ben.call("getSession")
+    await ana.call("addGroupMember", { params: { groupId: id, memberId: member.id } })
+    equal("the groups", (await ben.call("listGroups")).items.map(({ name }) => name), ["Platform"])
+  })
+  await check("A4", "a missing key of the model is told as such, and an Admin tests and stores one without a restart", async () => {
+    const before = await ben.call("getStatus")
+    equal("before", [before.model.reason, before.model.action?.code], ["model_key_missing", "store_model_key"])
+    const { features } = await ana.call("getCapabilities")
+    equal("the feature", features.filter(({ id }) => id === "models").map(({ supported, configured }) => [supported, configured]), [["all", false]])
+    const params = { provider: "deepseek" }
+    equal("a wrong key", (await ana.call("testModelProvider", { params, body: { key: "a-wrong-key" } })).outcome, "refused")
+    equal("a right key", (await ana.call("testModelProvider", { params, body: { key: ACCEPTANCE.modelKeys[0] } })).outcome, "listed")
+    const { version } = await ana.call("getModelSettings")
+    const stored = await ana.call("setModelCredential", { params, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[0]) } })
+    holds("no key in the answer", !JSON.stringify(stored).includes(ACCEPTANCE.modelKeys[0]))
+    equal("model calls", (await calls()).model, 0)
+  })
+  await check("A5", "an Admin tests and stores the token of GitHub", async () => {
+    equal("without one", (await ana.call("testGitHubSettings", { body: {} })).outcome, "not_set")
+    equal("a wrong one", (await ana.call("testGitHubSettings", { body: { token: "a-wrong-token" } })).outcome, "refused")
+    const { version } = await ana.call("getGitHubSettings")
+    await ana.call("updateGitHubSettings", { body: { expectedVersion: version, token: replaceBy(ACCEPTANCE.githubToken) } })
+    equal("the stored one", (await ana.call("testGitHubSettings", { body: {} })).outcome, "accepted")
+  })
+}
+
+// Scenario B.
+async function dynamicSettings(): Promise<void> {
+  const params = { provider: "deepseek" }
+  const read = (name: string) =>
+    until(`${name} is read`, async () => {
+      const { version } = await ana.call("getDocumentVersion", { params: { document: name, version: 1 } })
+      return version.processing.state === "empty" && version
+    })
+  const lastCall = async () => (await calls()).modelCalls.at(-1)
+  // The Provider reads documents. Its calls are the only ones here, because these documents hold no Belief.
+  const readOne = async (name: string) => {
+    await ana.call("addDocument", { body: { name, content: { text: `Nothing to record in ${name}.\n` } } })
+    await read(name)
+    return lastCall()
+  }
+  await check("B1", "another key and another model are used by the next call, without a restart", async () => {
+    equal("before", await readOne("first.md"), { key: 0, model: ACCEPTANCE.models[0] })
+    const { version } = await ana.call("getModelSettings")
+    const keyed = await ana.call("setModelCredential", { params, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[1]) } })
+    equal("another key", await readOne("second.md"), { key: 1, model: ACCEPTANCE.models[0] })
+    await ana.call("updateModelSettings", { body: { expectedVersion: keyed.version, profiles: { other: { provider: "deepseek", model: ACCEPTANCE.models[1], maxRequestBytes: 1_048_576 } }, roles: { provider: "other" } } })
+    equal("another model", await readOne("third.md"), { key: 1, model: ACCEPTANCE.models[1] })
+    equal("a change of an old version", (await ana.refused("updateModelSettings", { body: { expectedVersion: version, concurrentCalls: 2 } })).code, "conflict")
+  })
+  await check("B2", "a restart keeps the settings, and the usage is told by model and role", async () => {
+    await compose("restart", "app")
+    await compose("up", "--detach", "--no-build", "--wait")
+    equal("after the restart", await readOne("fourth.md"), { key: 1, model: ACCEPTANCE.models[1] })
+    const usage: ModelUsageReport = await ana.call("getModelUsage")
+    const text = JSON.stringify(usage)
+    holds("both profiles", text.includes('"other"') && text.includes('"extraction"'))
+    const { version } = await ana.call("getModelSettings")
+    await ana.call("resetModelSettings", { body: { expectedVersion: version } })
+    equal("after a reset, which keeps the key", await readOne("fifth.md"), { key: 1, model: ACCEPTANCE.models[0] })
+    const { items } = await ana.call("listSettingsChanges", { query: { area: "models" } })
+    holds("the names of the changes", items.length >= 4 && !JSON.stringify(items).includes(ACCEPTANCE.modelKeys[1]))
+  })
+}
+
+// Scenario C.
+async function pausing(): Promise<void> {
+  const document = "during-the-pause.md"
+  const waits = async () => {
+    const { items } = await ana.call("listTasks", { query: { state: "pending" } })
+    return items.map(({ kind, waitsFor }) => `${kind} ${waitsFor}`).toSorted()
+  }
+  let held = 0
+  await check("C1", "a pause stops every paid call, and what comes in is accepted and waits", async () => {
+    await until("nothing runs", async () => (await ana.call("listTasks", { query: { state: "running" } })).total === 0)
+    equal("a Member", (await ben.refused("pausePaidCalls", { body: {} })).code, "forbidden")
+    equal("the pause", (await ana.call("pausePaidCalls", { body: { reason: "Acceptance run" } })).isPaused, true)
+    held = (await calls()).model
+    await ana.call("addDocument", { body: { name: document, content: { text: "Nothing to record here either.\n" } } })
+    await fetch(`${DOUBLES}/control/merge/uncovered`)
+    await ana.call("triggerWork", { body: { kind: "collection" } })
+    const waiting = await until("both wait", async () => {
+      const found = await waits()
+      return found.includes("document paused") && found.includes("pull_request paused") && found
+    })
+    equal("a triggered investigation", (await ana.refused("triggerWork", { body: { kind: "investigation" } })).code, "conflict")
+    equal("the status of every member", (await ben.call("getStatus")).documents.reason, "paused")
+    await Bun.sleep(8_000)
+    equal("model calls", (await calls()).model, held)
+    return waiting.join(", ")
+  })
+  await check("C2", "neither a restart nor other settings end the pause", async () => {
+    await compose("restart", "app")
+    await compose("up", "--detach", "--no-build", "--wait")
+    const { version } = await ana.call("getModelSettings")
+    await ana.call("setModelCredential", { params: { provider: "deepseek" }, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[0]) } })
+    await Bun.sleep(8_000)
+    const { paidCalls } = await ana.call("getRuntime")
+    equal("the pause", [paidCalls.isPaused, paidCalls.reason], [true, "Acceptance run"])
+    equal("model calls", (await calls()).model, held)
+  })
+  await check("C3", "resuming works all of it off, each once", async () => {
+    await ana.call("resumePaidCalls", { body: {} })
+    await until("everything is read", async () => {
+      const [{ version }, { pullRequests }] = await Promise.all([ana.call("getDocumentVersion", { params: { document, version: 1 } }), ana.call("getRepository", { params: REPOSITORY })])
+      return version.processing.state === "empty" && pullRequests.pending === 0
+    })
+    const { model, github } = await calls()
+    equal("one call for each input", model - held, 2)
+    equal("reads of the diff", github[`example/harbor#${PULL_REQUESTS.uncovered.number}`], 1)
+    await compose("restart", "app")
+    await compose("up", "--detach", "--no-build", "--wait")
+    await Bun.sleep(8_000)
+    equal("after another restart", (await calls()).model, model)
+  })
+}
+
+// Scenarios E and F: every operation as somebody who may not call it, and every planned one as somebody who may.
+async function frontend(): Promise<void> {
+  const names = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
+  const outcomeOf = async (name: keyof ApiOperations, cookie: string | undefined) => {
+    const request = requestOf(name, BASE)
+    const headers = { ...Object.fromEntries(request.headers), ...(cookie && { Cookie: `beliefloop_session=${cookie}` }), ...(request.method !== HttpMethod.Get && { Origin: BASE }) }
+    const response = await fetch(new Request(request, { headers }))
+    return { status: response.status, body: await response.json(), mode: response.headers.get("X-Execution-Mode") }
+  }
+  await check("E", "every planned operation says 501 to a request that is right, and never answers with an example", async () => {
+    const planned = names.filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned)
+    for (const name of planned) {
+      equal(name, await outcomeOf(name, ana.session()), { status: 501, body: { error: { code: "not_implemented", message: "Feature pending", retryable: false } }, mode: "live" })
+    }
+    const { features } = await ana.call("getCapabilities")
+    equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations).toSorted(), planned.toSorted())
+    return `${planned.length} of ${names.length} operations`
+  })
+  await check("F1", "without a session every operation is refused, and a Member is refused every administration", async () => {
+    for (const name of names) equal(name, (await outcomeOf(name, undefined)).status, 401)
+    const administration = names.filter(name => API_OPERATIONS[name].access === "admin")
+    for (const name of administration) equal(name, (await outcomeOf(name, ben.session())).status, 403)
+    return `${names.length} and ${administration.length} operations`
+  })
+  await check("F2", "an invalid input and a change of an old version change nothing", async () => {
+    const before = await rowsOf(["settings"])
+    const { version } = await ana.call("getWorkspace")
+    equal("an old version", (await ana.refused("updateWorkspace", { body: { expectedVersion: version - 1, name: "Too late" } })).code, "conflict")
+    equal("an empty name", (await ana.refused("updateWorkspace", { body: { expectedVersion: version, name: "" } })).code, "invalid_input")
+    const { version: current, values: found } = await ana.call("getRuntimeSettings")
+    equal("a wrong limit", (await ana.refused("updateRuntimeSettings", { body: { expectedVersion: current, values: { ...found, collection: { everyMinutes: 0 } } } })).code, "invalid_input")
+    equal("the rows", await rowsOf(["settings"]), before)
+  })
 }
 
 async function signingIn(): Promise<void> {
@@ -151,16 +357,15 @@ async function signingIn(): Promise<void> {
       equal(person, await visitor.signIn(person, "/harness?view=inbox"), `/harness?view=inbox&signInError=${code}`)
       equal("the session", (await visitor.refused("getSession")).code, "unauthenticated")
     }
-    equal("accounts", await query("select count(*) from members"), "0")
+    equal("accounts beside the first Admin", await query("select count(*) from members"), "1")
   })
   await check("4", "a valid identity is accepted and returns to where it started", async () => {
-    // Ben comes first and must not become an Admin.
     equal("the way back", await ben.signIn("ben", "/harness"), "/harness")
     const { member, authentication, mode } = await ben.call("getSession")
     equal("the session", [member.name, member.role, authentication, mode], ["Ben Roth", "member", "google", "live"])
   })
   await check("5", "the first sign-in registers the account", async () => {
-    equal("accounts", await query("select count(*) from members"), "1")
+    equal("accounts", await query("select count(*) from members"), "2")
     const { member, googleName } = await ben.call("getProfile")
     equal("the profile", [member.email, googleName], ["ben@example.com", "Ben Roth"])
   })
@@ -168,9 +373,9 @@ async function signingIn(): Promise<void> {
     const again = browser()
     await again.signIn("ben")
     equal("the member", (await again.call("getSession")).member.id, (await ben.call("getSession")).member.id)
-    equal("accounts", await query("select count(*) from members"), "1")
+    equal("accounts", await query("select count(*) from members"), "2")
   })
-  await check("7", "the configured address becomes the first Admin", async () => {
+  await check("7", "the first Admin signs in again as everybody does, and stays one", async () => {
     await ana.signIn("ana")
     const { member, permissions } = await ana.call("getSession")
     equal("the role", member.role, "admin")
@@ -322,7 +527,7 @@ async function cognition(): Promise<void> {
   })
 }
 
-const HISTORY = ["members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings"]
+const HISTORY = ["members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
 async function persistence(): Promise<void> {
   await check("20", "a restart keeps accounts, sessions, setup and history", async () => {
     const [before, asked] = [await rowsOf(HISTORY), await calls()]
@@ -333,6 +538,10 @@ async function persistence(): Promise<void> {
     holds("the Ticket", (await ben.call("getTicket", { params: { ticketId } })).resolution)
     equal("diffs that were read", (await calls()).github, asked.github)
   })
+}
+
+// Last of the checks that need Ben.
+async function leaving(): Promise<void> {
   await check("21", "signing out and disabling an account end its sessions", async () => {
     const other = browser()
     await other.signIn("ben")
@@ -348,7 +557,7 @@ async function persistence(): Promise<void> {
   })
 }
 
-// Starts the same image and volume with other settings.
+// Starts the same image and volume with other settings of the deployment.
 const restartWith = (changes: Record<string, string>, ...options: string[]) => run(["docker", "compose", "up", "--detach", "--no-build", ...options, "app"], changes)
 const authProblems = async () => {
   const response = await fetch(`${BASE}/readyz`)
@@ -358,34 +567,43 @@ const authProblems = async () => {
 async function configuration(): Promise<void> {
   const WAITING = [...HISTORY, "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
   const { name, text } = DOCUMENTS.exception
-  await check("24", "without a complete sign-in configuration nothing outside is asked and everything that waits stays", async () => {
-    // Without a key the server takes input and reads none of it.
-    await restartWith({ DEEPSEEK_API_KEY: "" }, "--wait")
+  const storeKey = async (credential: { action: "clear" } | ReturnType<typeof replaceBy>) => {
+    const { version } = await ana.call("getModelSettings")
+    await ana.call("setModelCredential", { params: { provider: "deepseek" }, body: { expectedVersion: version, credential } })
+  }
+  const inputs = "select id || attempts from intake_deliveries order by 1"
+  await check("24", "without a way to sign in nothing outside is asked, and everything that waits stays", async () => {
+    // Without a key of the model the server takes input and reads none of it. The environment does not bring the key back.
+    await storeKey({ action: "clear" })
+    await restartWith({ DEEPSEEK_API_KEY: ACCEPTANCE.modelKeys[0] }, "--wait")
     await ana.call("addDocument", { body: { name, content: { text } } })
     await fetch(`${DOUBLES}/control/merge/importLimit`)
     await ana.call("syncRepository", { params: REPOSITORY })
     await until("the pull request is found", async () => (await ana.call("getRepository", { params: REPOSITORY })).pullRequests.pending === 1)
     await ana.call("resolveTicket", { params: { ticketId: laterId }, body: { conclusion: CONCLUSIONS.empty.text } })
+    equal("the status", (await ana.call("getStatus")).model.reason, "model_key_missing")
     await compose("stop", "app")
     const [before, asked] = [await rowsOf(WAITING), await calls()]
-    // With the key, with background work and with two repositories that are due.
-    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "" })
-    equal("the reason", await until("the server answers", authProblems), ["GOOGLE_ALLOWED_DOMAIN is required"])
+    // Under another key no stored secret can be read, that of the client at Google included.
+    await restartWith({ SETTINGS_ENCRYPTION_KEY: "another-settings-key-of-32-characters" })
+    const [problem] = await until("the server answers", authProblems)
+    holds(problem!, problem!.includes("SETTINGS_ENCRYPTION_KEY"))
     await Bun.sleep(15_000)
     for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) equal(path, await statusOf(path), 503)
     equal("requests to GitHub and the model", await calls(), asked)
     equal("the rows", await rowsOf(WAITING), before)
     return `15 seconds, ${WAITING.length} tables unchanged, still ${asked.model} model calls and ${asked.githubRequests} requests to GitHub`
   })
-  await check("25", "the corrected start works all of it off, once", async () => {
+  await check("25", "the corrected start and a new key work all of it off, once", async () => {
     const captures = () => query("select count(*) from sources").then(Number)
     const [earlier, before] = [await captures(), await calls()]
     await restartWith({}, "--wait")
+    await storeKey(replaceBy(ACCEPTANCE.modelKeys[0]))
     await until("the inputs are read", async () => {
       const [document, repository, ticket] = await Promise.all([ana.call("getDocumentVersion", { params: { document: name, version: 1 } }), ana.call("getRepository", { params: REPOSITORY }), ana.call("getTicket", { params: { ticketId: laterId } })])
       return document.version.processing.settledAt && repository.pullRequests.pending === 0 && ticket.resolution!.processing.state === "empty"
     })
-    const [read, settled] = [await calls(), await query("select id || attempts from intake_deliveries order by 1")]
+    const [read, settled] = [await calls(), await query(inputs)]
     const { repository, number } = PULL_REQUESTS.importLimit
     const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
     equal("diffs that were read", reads(read) - reads(before), 1)
@@ -397,57 +615,53 @@ async function configuration(): Promise<void> {
     const added = (await captures()) - earlier
     await restartWith({}, "--wait", "--force-recreate")
     await Bun.sleep(8_000)
-    equal("read again", [await query("select id || attempts from intake_deliveries order by 1"), (await captures()) - earlier, (await calls()).github], [settled, added, read.github])
+    equal("read again", [await query(inputs), (await captures()) - earlier, (await calls()).github], [settled, added, read.github])
     return "one attempt for each input, and nothing of it again after another restart"
   })
-  await check("26a", "another domain signs everybody out and needs the address of its first Admin", async () => {
-    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "example.org", BOOTSTRAP_ADMIN_EMAIL: "" })
-    const [problem] = await until("the server answers", authProblems)
-    holds(problem!, problem!.startsWith("BOOTSTRAP_ADMIN_EMAIL is required"))
-    equal("sessions", await query("select count(*) from member_sessions"), "0")
-    await restartWith({ GOOGLE_ALLOWED_DOMAIN: "example.org", BOOTSTRAP_ADMIN_EMAIL: "sam@example.org" }, "--wait")
+  const recover = async (domain: string, address: string, person: "stranger" | "alex") => {
+    const visitor = browser()
+    equal("the code", (await visitor.step("redeemSetupCode", { code: await setupCode("--recover") })).status, 200)
+    await visitor.step("saveSetupSignIn", staged(domain, address))
+    equal("the way back", await visitor.signIn(person, "/", "startSetupSignIn"), "/")
+    equal("the role", (await visitor.call("getSession")).member.role, "admin")
+    return visitor
+  }
+  await check("26a", "the recovery moves the installation to another domain, which signs everybody else out", async () => {
+    const sam = await recover("example.org", "sam@example.org", "stranger")
+    equal("sessions", await query("select count(*) from member_sessions"), "1")
     equal("the session of the earlier Admin", (await ana.refused("getSession")).code, "unauthenticated")
     equal("a new sign-in", await browser().signIn("ana"), "/?signInError=domain_not_allowed")
-    const [guest, sam] = [browser(), browser()]
+    const guest = browser()
     await guest.signIn("guest")
-    await sam.signIn("stranger")
-    equal("the roles", [(await guest.call("getSession")).member.role, (await sam.call("getSession")).member.role], ["member", "admin"])
+    equal("the role of the next one", (await guest.call("getSession")).member.role, "member")
     // What the earlier people wrote stays under their names.
     equal("the history", (await sam.call("getTicket", { params: { ticketId } })).resolution!.resolver.id, await query("select id from members where email = 'ben@example.com'"))
-    return `with the same volume and SESSION_SECRET, first: ${problem}`
+    const { version } = await sam.call("getModelSettings")
+    holds("the other settings", version > 1)
   })
-  await check("26b", "going back revives no session, and an Admin who is there needs no address", async () => {
-    await restartWith({ BOOTSTRAP_ADMIN_EMAIL: "" }, "--wait")
+  await check("26b", "going back revives no session, and makes the named Member an Admin", async () => {
+    equal("before", await query("select role from members where email = 'alex@example.com'"), "member")
+    await recover(ACCEPTANCE.domain, "alex@example.com", "alex")
     equal("the earlier session", (await ana.refused("getSession")).code, "unauthenticated")
     await ana.signIn("ana")
     equal("the role", (await ana.call("getSession")).member.role, "admin")
     equal("accounts with this address", await query("select count(*) from members where email = 'ana@example.com'"), "1")
   })
-  await check("27", "the documented recovery makes exactly one account an Admin, and an unknown ID changes nothing", async () => {
-    const guide = await Bun.file(join(ROOT, "docs/deployment.md")).text()
-    const statement = guide.match(/<<'SQL'\n([\s\S]*?)\n *SQL\n/)?.[1]
-    if (!statement) throw new Error("The guide has no such statement")
-    const promote = (id: string) => run(["sh", "-c", `docker compose exec -T db psql --username beliefloop --set ON_ERROR_STOP=1 --set id=${id} <<'SQL'\n${statement}\nSQL`])
-    const alex = browser()
-    await alex.signIn("alex")
-    const { member } = await alex.call("getSession")
-    equal("before", member.role, "member")
-    const before = await query("select id, role from members order by id")
-    const refused = await promote("member-unknown").then(() => null, (error: Error) => error.message)
-    holds("the refusal", refused?.includes("division by zero"))
-    // Ben, whose account is disabled.
-    const { resolution } = await ana.call("getTicket", { params: { ticketId } })
-    holds("the refusal of a disabled account", await promote(resolution!.resolver.id).then(() => false, () => true))
-    equal("the accounts", await query("select id, role from members order by id"), before)
-    await promote(member.id)
-    equal("after", (await alex.call("getSession")).member.role, "admin")
-    equal("the accounts", await query("select id, role from members order by id"), before.replace(`${member.id}|member`, `${member.id}|admin`))
-  })
 }
 
-// What an earlier version wrote, over its own API, with its preset members.
+// What an earlier version wrote, over its own API, as two people. Before accounts existed they were preset members.
+let hasAccounts = false
+let people: [string, string] = ["alex", "robin"]
 async function seedBefore(): Promise<void> {
+  hasAccounts = (await statusOf("/api/session", { headers: { "X-Member-Id": "alex" } })) === 401
+  if (hasAccounts) {
+    await ana.signIn("ana")
+    await ben.signIn("ben")
+    const [a, b] = await Promise.all([ana, ben].map(async each => (await each.raw("GET", "/api/session")).member.id as string))
+    people = [a!, b!]
+  }
   const as = async (memberId: string, method: string, path: string, body?: object) => {
+    if (hasAccounts) return (memberId === "alex" ? ana : ben).raw(method, path, body)
     const response = await fetch(`${BASE}${path}`, { method, headers: { "X-Member-Id": memberId, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) })
     const answer = (await response.json()) as any
     if (!response.ok) throw new Error(`The earlier version answered ${path} with ${response.status}: ${JSON.stringify(answer)}`)
@@ -463,16 +677,16 @@ async function seedBefore(): Promise<void> {
   })
   ticketId = finding.id
   await as("alex", "PUT", "/api/findings/read", { ticketIds: [ticketId], read: true })
-  await as("alex", "POST", `/api/tickets/${ticketId}/comments`, { text: "Written by a preset member.", mentions: ["robin"] })
+  await as("alex", "POST", `/api/tickets/${ticketId}/comments`, { text: "Written before the upgrade.", mentions: [people[1]] })
   await as("robin", "POST", `/api/tickets/${ticketId}/resolution`, { conclusion: CONCLUSIONS.scoped.text })
   await until("the answer is read", async () => (await as("robin", "GET", `/api/tickets/${ticketId}`)).resolution.processing.state === "admitted")
 }
 
 async function upgrade(): Promise<void> {
   let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number>, githubRequests: 0 })
+  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[] })
   const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
-  await check("U1", "the earlier version runs on a new volume and leaves data of preset members", async () => {
+  await check("U1", "the earlier version runs on a new volume and leaves data of two people", async () => {
     await run(["docker", "tag", values.from!, IMAGE])
     await compose("up", "--detach", "--no-build", "--wait")
     await seedBefore()
@@ -484,7 +698,8 @@ async function upgrade(): Promise<void> {
     })
     await compose("stop", "app")
     ;[before, asked] = [await digestsOf(KEPT), await calls()]
-    return ticketId
+    forget()
+    return `${hasAccounts ? "with accounts" : "with preset members"}, ${ticketId}`
   })
   await check("22a", "docker compose up --build --wait upgrades the volume, and no recorded row changes", async () => {
     await compose("up", "--build", "--detach", "--wait")
@@ -494,17 +709,19 @@ async function upgrade(): Promise<void> {
     // The new version works on, for example on a check that the stop had cut off.
     return KEPT.map(table => `${table} ${before[table]!.length}${after[table]!.length > before[table]!.length ? ` (and ${after[table]!.length - before[table]!.length} new)` : ""}`).join(", ")
   })
-  await check("2", "the preset members are no way in any more", async () => {
+  await check("2", "the preset members are no way in", async () => {
     for (const memberId of ["alex", "robin"]) equal(memberId, await statusOf("/api/session", { headers: { "X-Member-Id": memberId } }), 401)
   })
   await check("22b", "earlier evidence, discussion and answer resolve, and no account takes them over", async () => {
-    await ana.signIn("ana")
+    // A session of the earlier version goes on.
+    if (hasAccounts) equal("the session", (await ana.call("getSession")).member.id, people[0])
+    else await ana.signIn("ana")
     const alex = browser()
     await alex.signIn("alex")
     const ticket = await ana.call("getTicket", { params: { ticketId } })
-    equal("who spoke", [ticket.discussion[0]!.speaker.id, ticket.resolution!.resolver.id], ["alex", "robin"])
+    equal("who spoke", [ticket.discussion[0]!.speaker.id, ticket.resolution!.resolver.id], people)
     const { members, historical } = await ana.call("listMembers")
-    equal("the names of the past", historical.map(({ id }) => id).toSorted(), ["alex", "robin"])
+    equal("the names of the past", historical.map(({ id }) => id).toSorted(), hasAccounts ? [] : ["alex", "robin"])
     const account = members.find(({ name }) => name === "Alex Chen")!
     holds("an ID of its own", account.id !== "alex")
     // The preset Alex had read the finding. The account has not.
@@ -529,6 +746,26 @@ async function upgrade(): Promise<void> {
     holds("the reuse", (await ana.call("getTicketTrace", { params: { ticketId } })).reuse.some(({ ticketId: id }) => id === later.id))
     return later.question
   })
+  await check("U2", "the environment was taken over once, and the server goes on without it", async () => {
+    const { areas } = await ana.call("listSettings")
+    const taken = areas.filter(({ origin }) => origin === "environment").map(({ area }) => area)
+    equal("the areas", taken.toSorted(), ["github", "models", "sign_in"])
+    leaveOut()
+    await compose("up", "--detach", "--no-build", "--wait")
+    equal("the session", (await ana.call("getSession")).member.role, "admin")
+    const back = browser()
+    equal("a new sign-in", await back.signIn("ben"), "/")
+    const before = await calls()
+    await ana.call("addDocument", { body: { name: "after-the-upgrade.md", content: { text: "Nothing to record here.\n" } } })
+    await until("the document is read", async () => (await ana.call("getDocumentVersion", { params: { document: "after-the-upgrade.md", version: 1 } })).version.processing.state === "empty")
+    equal("the key", (await calls()).modelCalls.at(-1)!.key, 0)
+    await ana.call("syncRepository", { params: REPOSITORY })
+    await until("GitHub is asked with the token", async () => {
+      const now = await calls()
+      return now.githubWithToken > before.githubWithToken && now.githubRequests - before.githubRequests === now.githubWithToken - before.githubWithToken
+    })
+    return taken.join(", ")
+  })
 }
 
 const started = performance.now()
@@ -542,7 +779,7 @@ try {
   })
   await check("log", "no secret, cookie or address stands in the log", async () => {
     const log = await compose("logs", "app")
-    for (const secret of [ACCEPTANCE.clientSecret, ACCEPTANCE.sessionSecret, "simulated-key", "simulated-github-token", "ana@example.com", ana.session() ?? "none"]) holds(`${secret.slice(0, 6)}… is absent`, !log.includes(secret))
+    for (const secret of [ACCEPTANCE.clientSecret, ACCEPTANCE.sessionSecret, ACCEPTANCE.settingsKey, ...ACCEPTANCE.modelKeys, ACCEPTANCE.githubToken, "ana@example.com", ana.session() ?? "none"]) holds(`${secret.slice(0, 6)}… is absent`, !log.includes(secret))
     return `${log.split("\n").length} lines`
   })
 } finally {
