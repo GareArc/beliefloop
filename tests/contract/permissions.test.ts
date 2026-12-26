@@ -1,0 +1,96 @@
+import { describe, expect, test } from "bun:test"
+import { API_OPERATIONS, HttpMethod, isAllowed, PERMISSIONS } from "../../contracts/http"
+
+// Who may call what, written out. A new operation fails here until somebody has decided about it.
+const DECIDED: Record<string, "member" | "admin"> = {
+  "GET /api/session": "member",
+  "GET /api/findings": "member",
+  "GET /api/findings/counts": "member",
+  "PUT /api/findings/read": "member",
+  "GET /api/tickets/:ticketId": "member",
+  "POST /api/tickets/:ticketId/comments": "member",
+  "POST /api/tickets/:ticketId/resolution": "member",
+  "POST /api/tickets/:ticketId/resolution/retry": "member",
+  "GET /api/members": "member",
+  "GET /api/me": "member",
+  "PATCH /api/me": "member",
+  "PATCH /api/members/:memberId": "admin",
+  "GET /api/setup": "member",
+  "POST /api/setup/completion": "admin",
+  "GET /api/me/onboarding": "member",
+  "POST /api/me/onboarding/acknowledgement": "member",
+  "GET /api/status": "member",
+  "GET /api/beliefs": "member",
+  "GET /api/beliefs/:beliefKey": "member",
+  "GET /api/sources/:sourceId": "member",
+  "GET /api/sources/:sourceId/fragment": "member",
+  "GET /api/judgments": "member",
+  "GET /api/judgments/:operationId": "member",
+  "GET /api/tickets/:ticketId/trace": "member",
+  "GET /api/activity": "member",
+  "GET /api/search": "member",
+  "GET /api/topics": "member",
+  "GET /api/topics/:topicId": "member",
+  "PUT /api/topics/:topicId/pin": "member",
+  "GET /api/integrations/capabilities": "member",
+  "GET /api/integrations/github/repositories": "member",
+  "POST /api/integrations/github/repositories": "admin",
+  "GET /api/integrations/github/repositories/:owner/:name": "member",
+  "PATCH /api/integrations/github/repositories/:owner/:name": "admin",
+  "POST /api/integrations/github/repositories/:owner/:name/access": "admin",
+  "POST /api/integrations/github/repositories/:owner/:name/sync": "admin",
+  "POST /api/integrations/github/repositories/:owner/:name/backfill": "admin",
+  "GET /api/integrations/github/repositories/:owner/:name/pull-requests": "member",
+  "GET /api/integrations/github/repositories/:owner/:name/pull-requests/:number": "member",
+  "POST /api/integrations/github/repositories/:owner/:name/pull-requests/:number/retry": "admin",
+  "GET /api/documents": "member",
+  "POST /api/documents/preview": "admin",
+  "POST /api/documents": "admin",
+  "GET /api/documents/:document": "member",
+  "PATCH /api/documents/:document": "admin",
+  "POST /api/documents/:document/versions": "admin",
+  "GET /api/documents/:document/versions/:version": "member",
+  "POST /api/documents/:document/versions/:version/retry": "admin",
+}
+const ROUTES = Object.values(API_OPERATIONS).map(({ method, path, access }) => ({ route: `${method} ${path}`, method, path: path as string, access }))
+const writes = ROUTES.filter(({ method }) => method !== HttpMethod.Get)
+
+describe("permissions", () => {
+  test("every operation has the access that was decided for it", () => {
+    expect(Object.fromEntries(ROUTES.map(({ route, access }) => [route, access]))).toEqual(DECIDED)
+  })
+
+  test("a member reads everything, and an Admin may do whatever a member may", () => {
+    expect(ROUTES.filter(({ method, access }) => method === HttpMethod.Get && access !== "member")).toEqual([])
+    for (const access of ["member", "admin"] as const) {
+      expect(isAllowed({ role: "admin" }, access)).toBe(true)
+      expect(isAllowed({ role: "member" }, access)).toBe(access === "member")
+    }
+    expect(PERMISSIONS).toEqual({ member: ["participate"], admin: ["participate", "manage_workspace", "manage_sources", "manage_members"] })
+  })
+
+  test("every write to a source, to the shared setup or to another account needs an Admin", () => {
+    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members)\b/.test(path)
+    expect(writes.filter(route => administers(route) !== (route.access === "admin"))).toEqual([])
+  })
+
+  // Tickets come from a reviewed judgment alone, and Beliefs from Lifecycle.
+  test("nobody can create a Ticket or change a Belief, a Source or a judgment", () => {
+    const personal = ({ path }: { path: string }) => /^\/api\/me\b/.test(path)
+    const shared = writes.filter(route => route.access === "member" && !personal(route)).map(({ route }) => route)
+    expect(shared.sort()).toEqual([
+      "POST /api/tickets/:ticketId/comments",
+      "POST /api/tickets/:ticketId/resolution",
+      "POST /api/tickets/:ticketId/resolution/retry",
+      "PUT /api/findings/read",
+      "PUT /api/topics/:topicId/pin",
+    ])
+    expect(writes.filter(({ path, access }) => access === "admin" && /^\/api\/(tickets|findings|beliefs|judgments|sources|topics)\b/.test(path))).toEqual([])
+  })
+
+  test("no body or query of any operation names who acts", () => {
+    const names = Object.values(API_OPERATIONS).flatMap(({ body, query }) => [...Object.keys(query.shape), ...("shape" in body ? Object.keys(body.shape) : [])])
+    expect(names.length).toBeGreaterThan(20)
+    expect(names.filter(name => /member|viewer|person|actor|author|speaker|resolver|user/i.test(name))).toEqual([])
+  })
+})

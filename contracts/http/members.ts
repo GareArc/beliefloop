@@ -16,6 +16,7 @@ export const Member = z.strictObject({
   role: z.enum(MemberRole),
   // False once an Admin disabled the account. It keeps its attributions.
   isActive: z.boolean(),
+  // Only a simulated member is in one. Nobody assigns an account to a group yet.
   groupIds: z.array(Id),
 })
 export type Member = z.infer<typeof Member>
@@ -44,7 +45,8 @@ export const Profile = z.strictObject({
 })
 export type Profile = z.infer<typeof Profile>
 
-const ProfileText = Text.max(80)
+// Spaces around it are dropped before the length counts.
+const ProfileText = Text.trim().max(80)
 
 export const MEMBER_OPERATIONS = {
   listMembers: operation({ method: HttpMethod.Get, path: "/api/members", summary: "Everybody who has signed in, and who else stands in earlier records", response: Directory }),
@@ -52,16 +54,17 @@ export const MEMBER_OPERATIONS = {
   updateProfile: operation({
     method: HttpMethod.Patch,
     path: "/api/me",
-    summary: "Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here",
+    summary: "Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member",
+    errors: [ApiErrorCode.Unsupported],
     body: z.strictObject({ displayName: ProfileText.nullable().optional(), title: ProfileText.nullable().optional() }),
     response: Profile,
   }),
   updateMember: operation({
     method: HttpMethod.Patch,
     path: "/api/members/:memberId",
-    summary: "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left",
+    summary: "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members",
     access: Access.Admin,
-    errors: [ApiErrorCode.Conflict],
+    errors: [ApiErrorCode.Conflict, ApiErrorCode.Unsupported],
     params: { memberId: Id },
     body: z.strictObject({ role: z.enum(MemberRole).optional(), isActive: z.boolean().optional() }),
     response: Member,

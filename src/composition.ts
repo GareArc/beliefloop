@@ -22,13 +22,14 @@ import {
   topicsOf,
   type TraceReader,
 } from "../contracts"
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MEMBER_OPERATIONS, SETUP_OPERATIONS } from "../contracts/http"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, SETUP_OPERATIONS } from "../contracts/http"
 import openApi from "../openapi/openapi.json"
 import { createEvidenceHandlers } from "./application/evidence"
 import { createFindingViews } from "./application/findings"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "./application/identity"
 import { createIntakeActivity, createIntakeService } from "./application/intake"
-import { type People, presetPeople } from "./application/people"
+import { createMemberHandlers } from "./application/members"
+import { memberPeople, type People, presetPeople } from "./application/people"
 import { createTopicHandlers, createTopicSearch } from "./application/topics"
 import { createWorkspaceHandlers, type WorkspacePorts } from "./application/workspace"
 import { createApi, notBuilt } from "./http/api"
@@ -40,6 +41,7 @@ import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatab
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
+import { createMemberStore } from "./infrastructure/postgres/member-store"
 import { createMemoryStorage, type MemoryReadiness, type MemoryStorage } from "./infrastructure/postgres/memory-database"
 import { createProjectionStore } from "./infrastructure/postgres/projection-store"
 import { createTopicStore } from "./infrastructure/postgres/topic-store"
@@ -49,6 +51,7 @@ import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
+import { createMembers, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSources, type GitHubReader, type Sources, type SourcesPolicy } from "./modules/sources"
 import { createTopics, type Topics } from "./modules/topics"
@@ -472,13 +475,16 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  const { identity, people } = identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+  const { identity, people, members } = identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
 
-  function identify(option: IdentityOption): { identity: IdentityService; people: People } {
-    const people = presetPeople(directory)
-    if (option.kind === "simulated") return { identity: simulatedIdentity(people), people }
-    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people }
-    return { identity: unconfiguredIdentity([]), people }
+  function identify(option: IdentityOption): { identity: IdentityService; people: People; members: Members | null } {
+    const preset = presetPeople(directory)
+    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
+    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
+    // Accounts (#86).
+    const members = createMembers({ store: createMemberStore(database), clock, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
+    const people = memberPeople({ members, participants: interaction.participants, preset: directory })
+    return { identity: unconfiguredIdentity([]), people, members }
   }
 
   // One application service per group of operations.
@@ -486,9 +492,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     API_OPERATIONS,
     {
       // Members (#86).
-      ...notBuilt(MEMBER_OPERATIONS),
-      listMembers: () => people.directory(),
-      getProfile: async ({ viewerId }) => ({ member: (await people.find(viewerId))!, googleName: null, displayName: null, firstSignedInAt: null, lastSignedInAt: null }),
+      ...createMemberHandlers({ people, members }),
       // Setup and personal welcome (#88).
       ...notBuilt(SETUP_OPERATIONS),
       getSetup: async () => ({ completedAt: null }),
