@@ -194,12 +194,12 @@ Claims and file names of all references stand once in `beliefs[]` and `sources[]
 | Fixed stages such as 检索规划 | `usage[].purpose` | A run has no fixed stages. |
 | "14/14" of an index | `checkpoint`, `status` | The goal of the wait is not part of the answer. |
 | Workspace switch | Leave it out | `features` says false. There is one Workspace. |
-| Groups of a member | `title` | Nothing assigns an account to a group yet, so `groupIds` is empty. |
+| Permissions of a group | `groupIds`, `listGroups` | A group labels people. It gives no access and changes no finding. |
 | Topic of a Belief, 查看同主题认知 | The Topics of its `findings[]` | Topics belong to findings. |
 | Topics with zero findings | An empty state | Only active Topics exist. One becomes active with the second published finding. |
 | 待核实 on an inference | `kind` and `confidence` | No Belief waits for a confirmation. |
 | Notification sent, monitoring after publication | Leave them out | No such event is recorded. |
-| Install the GitHub App, manage permissions | `access.status`, `hasToken` | The server holds a token or none. |
+| Install the GitHub App, manage permissions | `access.status`, `testGitHubSettings`, `updateGitHubSettings` | The server holds one token or none, and an Admin can test and change it. |
 | Other branches, open, draft or bot PRs, path filters | Leave them out | Merged pull requests into the main branch only. |
 | 最近 20 个 PR | `backfillRepository` with `since` | A backfill starts at a date. |
 | Word upload, images, headings as locators | `documents.formats`, `omissions[]`, `L12-L18` | UTF-8 Markdown and plain text. A locator names lines. |
