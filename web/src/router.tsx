@@ -1,8 +1,9 @@
 import { Permission, SIGN_IN_ERROR_PARAM } from "@contracts/http"
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useSearch } from "@tanstack/react-router"
-import { Activity, BookOpen, Database, Users } from "lucide-react"
+import { Activity, Database, Users } from "lucide-react"
 import { z } from "zod"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
+import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
 import { PhasePlaceholder } from "@/features/shell/phase-placeholder"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
@@ -19,6 +20,10 @@ const FindingsSearch = z.object({
   ticket: z.string().optional().catch(undefined),
 })
 
+const KnowledgeSearch = z.object({
+  belief: z.string().optional().catch(undefined),
+})
+
 function InboxPage() {
   const { ticket } = useSearch({ from: "/_workbench/inbox" })
   return <FindingsWorkspace mode="inbox" selectedTicketId={ticket} />
@@ -27,6 +32,11 @@ function InboxPage() {
 function AllFindingsPage() {
   const { ticket, topic } = useSearch({ from: "/_workbench/findings" })
   return <FindingsWorkspace mode="all" selectedTicketId={ticket} initialTopicId={topic} />
+}
+
+function KnowledgePage() {
+  const { belief } = useSearch({ from: "/_workbench/knowledge" })
+  return <KnowledgeWorkspace selectedBeliefKey={belief} />
 }
 
 function SetupPage() {
@@ -74,14 +84,8 @@ const findingsRoute = createRoute({
 const knowledgeRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/knowledge",
-  component: () => (
-    <PhasePlaceholder
-      title="Knowledge"
-      icon={BookOpen}
-      phaseLabel="Phase 3"
-      description="Team Belief Space browser with Active/Retired views, kind tabs, replacement chains, and read-only inspection drawers."
-    />
-  ),
+  validateSearch: KnowledgeSearch,
+  component: KnowledgePage,
 })
 
 const activityRoute = createRoute({
