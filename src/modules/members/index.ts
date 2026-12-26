@@ -2,6 +2,7 @@ import type { Id } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
 import { type Account, type AccountChange, domainOf, type MemberStore, nameOf, type ProfileChange, type VerifiedIdentity } from "./ports"
 
+export * from "./groups"
 export * from "./ports"
 
 export const ChangeStatus = { Changed: "changed", NotFound: "not_found", LastAdmin: "last_admin", NotAllowed: "not_allowed" } as const

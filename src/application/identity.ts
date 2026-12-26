@@ -35,6 +35,7 @@ export function simulatedIdentity(people: People): IdentityService {
       if (cookies[SESSION_COOKIE] === SIGNED_OUT) throw unauthenticated()
       const member = simulatedMember === null ? (await people.directory()).members[0] : await people.find(simulatedMember)
       if (!member) throw new ApiError(ApiErrorCode.InvalidInput, "There is no such simulated member")
+      if (!member.isActive) throw unauthenticated()
       return { memberId: member.id, role: member.role, expiresAt: null }
     },
     exchanges: {

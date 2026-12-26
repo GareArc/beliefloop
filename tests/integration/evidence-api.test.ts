@@ -333,7 +333,8 @@ test("search looks at findings, Beliefs and judgments, and `kind` keeps the tota
   expect(archive).toMatchObject({ beliefs: { items: [], total: 1 }, judgments: { total: 1, items: [{ operationId: "investigate-1" }] } })
 })
 
-// Every GET operation with every record that the database holds.
+// Every GET operation with every record that the database holds. A planned one reads nothing and says so with 501, and it
+// belongs here as soon as it is built.
 async function everyPath(current: Application): Promise<string[]> {
   const { db } = current.database
   const ids = async (query: ReturnType<typeof sql>) => (await db.execute<{ id: string }>(query)).map(({ id }) => encodeURIComponent(id))
@@ -344,8 +345,8 @@ async function everyPath(current: Application): Promise<string[]> {
     ids(sql`select id from tickets`),
   ])
   const text = [PRIVATE, "limit", "scanner", "mobile"].flatMap(word => [`/api/search?q=${word}&limit=20`, `/api/beliefs?text=${word}`, `/api/findings?text=${word}`, `/api/findings/counts?text=${word}`])
-  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets }
-  const tables = Object.values(API_OPERATIONS).filter(({ method }) => method === "GET")
+  const values: Record<string, string[]> = { beliefKey: beliefs, sourceId: sources, operationId: operations, ticketId: tickets, memberId: ["alex"], groupId: ["product"] }
+  const tables = Object.values(API_OPERATIONS).filter(({ method, status }) => method === "GET" && status === "implemented")
   const paths = tables.flatMap(({ path }) => {
     const parameter = /:(\w+)/.exec(path)?.[1]
     return parameter ? (values[parameter] ?? []).map(value => path.replace(`:${parameter}`, value)) : [path]

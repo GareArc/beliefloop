@@ -15,13 +15,14 @@ import {
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
 import { createFixtureIntake } from "./fixture-intake"
+import { createFixtureOrganization } from "./fixture-organization"
 import { fixtureHandlers } from "./fixtures"
 
 // The examples of the contract as a small workspace in memory, for work on screens. It adds what one frozen answer per
 // operation cannot show: who has read what, a comment, a resolution with its conflict, a conclusion that is processed
 // and can fail, pins, and the setup and the welcome before and after. Every link in an answer leads to a record. Everything
-// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`.
-// The real server is the reference.
+// is invented and gone when it stops. Filters are as simple as they can be. The data sources are in `fixture-intake.ts`, and
+// members, groups and the Workspace in `fixture-organization.ts`. The real server is the reference.
 //
 // The words of a conclusion choose what becomes of it: `#fail` fails until somebody retries, `#empty` holds no
 // assertion, and everything else is admitted.
@@ -357,6 +358,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
 
   const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
   const present = () => new Date(now()).toISOString()
+  const { memberOf, workspaceOf, ...organization } = createFixtureOrganization(present)
 
   // The setup starts with its first document being read, so that an Admin can complete it. Its steps stay as they are.
   let completion: { completedAt: string; completedBy: string } | null = null
@@ -365,7 +367,6 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     return { ...EXAMPLES.getSetup.response, ...completion, canComplete: completionBlock === null, completionBlock }
   }
   const acknowledged = new Map<string, string>()
-  const memberOf = (id: string) => found(EXAMPLES.listMembers.response.members.find(member => member.id === id))
   const onboardingOf = (viewerId: string): Result<"getOnboarding"> => {
     const acknowledgedAt = acknowledged.get(viewerId) ?? null
     const missingProfileFields: "title"[] = memberOf(viewerId).title ? [] : ["title"]
@@ -385,6 +386,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
     },
     getSession: async ({ viewerId, principal }) => ({
       ...EXAMPLES.getSession.response,
+      workspace: workspaceOf(),
       setupCompletedAt: completion?.completedAt ?? null,
       onboardedAt: acknowledged.get(viewerId) ?? null,
       permissions: [...PERMISSIONS[principal.role]],
@@ -540,7 +542,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000 }: 
       return handler(input)
     },
   ])
-  return { ...fixtureHandlers, ...createFixtureIntake(), ...Object.fromEntries(settling) }
+  return { ...fixtureHandlers, ...createFixtureIntake(), ...organization.handlers, ...Object.fromEntries(settling) }
 }
 
 type FindingFilters = Partial<Pick<FindingSummary, "delivery" | "classification" | "status">> & { text?: string; unread?: boolean; topic?: string; untagged?: boolean }

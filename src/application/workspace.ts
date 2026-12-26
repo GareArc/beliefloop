@@ -45,7 +45,8 @@ import { processingStateOf, summariesOf, type TopicNames } from "./findings"
 import type { People } from "./people"
 
 export type WorkspacePorts = {
-  workspace: { id: Id; name: string }
+  // As it is called at this moment.
+  workspace(): Promise<{ id: Id; name: string }>
   people: People
   interaction: Interaction
   topics: TopicNames
@@ -193,7 +194,7 @@ export function createWorkspaceHandlers(ports: WorkspacePorts): Handlers<typeof 
         mode: session.mode,
         modeNote: session.note,
         authentication,
-        workspace,
+        workspace: await workspace(),
         member,
         permissions: [...PERMISSIONS[principal.role]],
         expiresAt: principal.expiresAt,

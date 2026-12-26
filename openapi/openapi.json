@@ -295,12 +295,14 @@
                   ],
                   "groups": [
                     {
-                      "id": "product",
-                      "name": "Product"
+                      "id": "engineering",
+                      "name": "Engineering",
+                      "description": "Who builds and runs the gateway"
                     },
                     {
-                      "id": "engineering",
-                      "name": "Engineering"
+                      "id": "product",
+                      "name": "Product",
+                      "description": null
                     }
                   ]
                 },
@@ -315,6 +317,339 @@
           },
           "401": {
             "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/members/search": {
+      "get": {
+        "operationId": "searchMembers",
+        "tags": [
+          "Members"
+        ],
+        "summary": "One page of the members that every filter lets through. `listMembers` has all of them at once, for a mention",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "description": "Every word of it occurs in the name, the address or the job title, in any case",
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "Every word of it occurs in the name, the address or the job title, in any case"
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "member"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "description": "Lets nobody through if there is no such group",
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Lets nobody through if there is no such group"
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "name",
+              "description": "`role`: Admins first. `last_sign_in`: the latest first, only for an Admin and otherwise `forbidden`. Then by name",
+              "type": "string",
+              "enum": [
+                "name",
+                "role",
+                "last_sign_in"
+              ]
+            },
+            "description": "`role`: Admins first. `last_sign_in`: the latest first, only for an Admin and otherwise `forbidden`. Then by name"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "robin",
+                      "name": "Robin Park",
+                      "title": "Backend engineer",
+                      "email": "robin@example.com",
+                      "avatarUrl": null,
+                      "role": "member",
+                      "isActive": true,
+                      "groupIds": [
+                        "engineering"
+                      ],
+                      "signIns": {
+                        "firstAt": "2026-12-18T10:00:00.000Z",
+                        "lastAt": "2026-12-20T07:45:00.000Z"
+                      }
+                    }
+                  ],
+                  "total": 1,
+                  "limit": 50,
+                  "offset": 0
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemberRow"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/members/{memberId}": {
+      "get": {
+        "operationId": "getMember",
+        "tags": [
+          "Members"
+        ],
+        "summary": "One member with the groups. `not_found` for somebody who only stands in earlier records",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "robin",
+                  "name": "Robin Park",
+                  "title": "Backend engineer",
+                  "email": "robin@example.com",
+                  "avatarUrl": null,
+                  "role": "member",
+                  "isActive": true,
+                  "groupIds": [
+                    "engineering"
+                  ],
+                  "signIns": {
+                    "firstAt": "2026-12-18T10:00:00.000Z",
+                    "lastAt": "2026-12-20T07:45:00.000Z"
+                  },
+                  "groups": [
+                    {
+                      "id": "engineering",
+                      "name": "Engineering",
+                      "description": "Who builds and runs the gateway"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMember",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "role": "admin"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "member"
+                    ]
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "robin",
+                  "name": "Robin Park",
+                  "title": "Backend engineer",
+                  "email": "robin@example.com",
+                  "avatarUrl": null,
+                  "role": "admin",
+                  "isActive": true,
+                  "groupIds": [
+                    "engineering"
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
           },
           "500": {
             "$ref": "#/components/responses/Error_internal"
@@ -467,102 +802,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Error_forbidden"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error_unsupported"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error_internal"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error_unavailable"
-          }
-        }
-      }
-    },
-    "/api/members/{memberId}": {
-      "patch": {
-        "operationId": "updateMember",
-        "tags": [
-          "Members"
-        ],
-        "summary": "Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members",
-        "description": "Only for an Admin.",
-        "x-access": "admin",
-        "x-implementation-status": "implemented",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "memberId",
-            "schema": {
-              "$ref": "#/components/schemas/Id"
-            },
-            "required": true
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "example": {
-                "role": "admin"
-              },
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "role": {
-                    "type": "string",
-                    "enum": [
-                      "admin",
-                      "member"
-                    ]
-                  },
-                  "isActive": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The answer",
-            "content": {
-              "application/json": {
-                "example": {
-                  "id": "robin",
-                  "name": "Robin Park",
-                  "title": "Backend engineer",
-                  "email": "robin@example.com",
-                  "avatarUrl": null,
-                  "role": "admin",
-                  "isActive": true,
-                  "groupIds": [
-                    "engineering"
-                  ]
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Member"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error_invalid_input"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error_unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error_forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error_not_found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error_conflict"
           },
           "422": {
             "$ref": "#/components/responses/Error_unsupported"
@@ -5148,6 +5387,893 @@
         }
       }
     },
+    "/api/workspace": {
+      "get": {
+        "operationId": "getWorkspace",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Name and description of the Workspace",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "default",
+                  "name": "BeliefLoop",
+                  "description": null,
+                  "defaults": {
+                    "name": "BeliefLoop",
+                    "description": null
+                  },
+                  "version": 0,
+                  "origin": "default",
+                  "updatedAt": null,
+                  "updatedBy": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWorkspace",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Changes the name or the description. What is left out stays. `conflict` if somebody else changed them meanwhile",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 0,
+                "description": "What the gateway team knows and has agreed on."
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500,
+                        "pattern": "\\S",
+                        "$ref": "#/components/schemas/Text"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "default",
+                  "name": "BeliefLoop",
+                  "description": "What the gateway team knows and has agreed on.",
+                  "defaults": {
+                    "name": "BeliefLoop",
+                    "description": null
+                  },
+                  "version": 1,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:22:00.000Z",
+                  "updatedBy": "alex"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/workspace/reset": {
+      "post": {
+        "operationId": "resetWorkspace",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Brings back the name and the description of the installation. `conflict` if somebody else changed them meanwhile",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "expectedVersion": 1
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "$ref": "#/components/schemas/ExpectedVersion"
+                  },
+                  "validateOnly": {
+                    "default": false,
+                    "description": "Checks the change and stores nothing",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "default",
+                  "name": "BeliefLoop",
+                  "description": null,
+                  "defaults": {
+                    "name": "BeliefLoop",
+                    "description": null
+                  },
+                  "version": 2,
+                  "origin": "stored",
+                  "updatedAt": "2026-12-20T09:24:00.000Z",
+                  "updatedBy": "alex"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/groups": {
+      "get": {
+        "operationId": "listGroups",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Groups by name. They sort people and change neither what anybody sees nor what is investigated",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "description": "Every word of it occurs in the name or the description, in any case",
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "Every word of it occurs in the name or the description, in any case"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "items": [
+                    {
+                      "id": "engineering",
+                      "name": "Engineering",
+                      "description": "Who builds and runs the gateway",
+                      "memberCount": 1
+                    },
+                    {
+                      "id": "product",
+                      "name": "Product",
+                      "description": null,
+                      "memberCount": 1
+                    }
+                  ],
+                  "total": 2,
+                  "limit": 50,
+                  "offset": 0
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupSummary"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createGroup",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Creates an empty group. `unsupported` for simulated members, like every change of a group",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Support"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "description": "No other group has it, in whatever letter case. `conflict` otherwise",
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "description": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500,
+                        "pattern": "\\S",
+                        "$ref": "#/components/schemas/Text"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "group-support",
+                  "name": "Support",
+                  "description": null,
+                  "memberCount": 0,
+                  "members": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/groups/{groupId}": {
+      "get": {
+        "operationId": "getGroup",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "One group with its members",
+        "x-access": "member",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "engineering",
+                  "name": "Engineering",
+                  "description": "Who builds and runs the gateway",
+                  "memberCount": 1,
+                  "members": [
+                    {
+                      "id": "robin",
+                      "name": "Robin Park",
+                      "title": "Backend engineer",
+                      "email": "robin@example.com",
+                      "avatarUrl": null,
+                      "role": "member",
+                      "isActive": true,
+                      "groupIds": [
+                        "engineering"
+                      ]
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateGroup",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Changes the name or the description. What is left out stays",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Platform"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "description": "No other group has it, in whatever letter case. `conflict` otherwise",
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500,
+                        "pattern": "\\S",
+                        "$ref": "#/components/schemas/Text"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "engineering",
+                  "name": "Platform",
+                  "description": "Who builds and runs the gateway",
+                  "memberCount": 1,
+                  "members": [
+                    {
+                      "id": "robin",
+                      "name": "Robin Park",
+                      "title": "Backend engineer",
+                      "email": "robin@example.com",
+                      "avatarUrl": null,
+                      "role": "member",
+                      "isActive": true,
+                      "groupIds": [
+                        "engineering"
+                      ]
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGroup",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Deletes the group and touches no member. `not_found` if it is gone already",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "deleted": "engineering"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "$ref": "#/components/schemas/Id"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
+    "/api/groups/{groupId}/members/{memberId}": {
+      "put": {
+        "operationId": "addGroupMember",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Puts a member into the group, beside any other group. Again, it changes nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "engineering",
+                  "name": "Engineering",
+                  "description": "Who builds and runs the gateway",
+                  "memberCount": 2,
+                  "members": [
+                    {
+                      "id": "alex",
+                      "name": "Alex Chen",
+                      "title": "Product lead",
+                      "email": "alex@example.com",
+                      "avatarUrl": "https://example.com/alex.png",
+                      "role": "admin",
+                      "isActive": true,
+                      "groupIds": [
+                        "engineering",
+                        "product"
+                      ]
+                    },
+                    {
+                      "id": "robin",
+                      "name": "Robin Park",
+                      "title": "Backend engineer",
+                      "email": "robin@example.com",
+                      "avatarUrl": null,
+                      "role": "member",
+                      "isActive": true,
+                      "groupIds": [
+                        "engineering"
+                      ]
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeGroupMember",
+        "tags": [
+          "Workspace and groups"
+        ],
+        "summary": "Takes a member out of the group. Again, it changes nothing",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "engineering",
+                  "name": "Engineering",
+                  "description": "Who builds and runs the gateway",
+                  "memberCount": 0,
+                  "members": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error_unsupported"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "operationId": "listTopics",
@@ -9312,6 +10438,12 @@
         "type": "string",
         "pattern": "^L([1-9]\\d*)(?:-L([1-9]\\d*))?$"
       },
+      "ExpectedVersion": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet"
+      },
       "ApiFailure": {
         "type": "object",
         "properties": {
@@ -9473,11 +10605,221 @@
           },
           "name": {
             "$ref": "#/components/schemas/Text"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "MemberRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "signIns": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "firstAt": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  },
+                  "lastAt": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  }
+                },
+                "required": [
+                  "firstAt",
+                  "lastAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "avatarUrl",
+          "role",
+          "isActive",
+          "groupIds",
+          "signIns"
+        ],
+        "additionalProperties": false
+      },
+      "MemberDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "signIns": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "firstAt": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  },
+                  "lastAt": {
+                    "$ref": "#/components/schemas/Timestamp"
+                  }
+                },
+                "required": [
+                  "firstAt",
+                  "lastAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "avatarUrl",
+          "role",
+          "isActive",
+          "groupIds",
+          "signIns",
+          "groups"
         ],
         "additionalProperties": false
       },
@@ -13386,6 +14728,176 @@
         ],
         "additionalProperties": false
       },
+      "WorkspaceView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "There is one Workspace, so no operation asks for this",
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "description": "What `GET /api/session` tells too",
+            "$ref": "#/components/schemas/Text"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaults": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "additionalProperties": false,
+            "description": "What a reset brings back. It comes with the installation"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Send it back as `expectedVersion`. 0 while nothing was stored"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "default",
+              "environment",
+              "stored"
+            ],
+            "description": "`environment`: taken over once from the environment. Changes there have no effect any more"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who changed it last. Null if it was the server or an operator at its command line"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "defaults",
+          "version",
+          "origin",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "additionalProperties": false
+      },
+      "GroupSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Also counts disabled accounts"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "memberCount"
+        ],
+        "additionalProperties": false
+      },
+      "GroupDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Also counts disabled accounts"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "description": "Active ones by name, then disabled ones"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "memberCount",
+          "members"
+        ],
+        "additionalProperties": false
+      },
       "IntakeCapabilities": {
         "type": "object",
         "properties": {
@@ -14388,23 +15900,6 @@
           }
         }
       },
-      "Error_unsupported": {
-        "description": "This build does not support what was asked",
-        "content": {
-          "application/json": {
-            "example": {
-              "error": {
-                "code": "unsupported",
-                "message": "This build does not support what was asked",
-                "retryable": false
-              }
-            },
-            "schema": {
-              "$ref": "#/components/schemas/ApiFailure"
-            }
-          }
-        }
-      },
       "Error_not_found": {
         "description": "There is no such record",
         "content": {
@@ -14430,6 +15925,23 @@
               "error": {
                 "code": "conflict",
                 "message": "The state changed meanwhile or does not allow it. Fetch the record again",
+                "retryable": false
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/ApiFailure"
+            }
+          }
+        }
+      },
+      "Error_unsupported": {
+        "description": "This build does not support what was asked",
+        "content": {
+          "application/json": {
+            "example": {
+              "error": {
+                "code": "unsupported",
+                "message": "This build does not support what was asked",
                 "retryable": false
               }
             },

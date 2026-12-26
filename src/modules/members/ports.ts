@@ -53,3 +53,21 @@ export interface MemberStore {
   // Null if there is no active account with this ID.
   updateProfile(id: Id, change: ProfileChange): Promise<Account | null>
 }
+
+export type Group = { id: Id; name: string; description: string | null }
+export type GroupWithMembers = Group & { memberIds: Id[] }
+export const MembershipStatus = { Done: "done", NoGroup: "no_group", NoMember: "no_member" } as const
+export type MembershipStatus = (typeof MembershipStatus)[keyof typeof MembershipStatus]
+
+export interface GroupStore {
+  // The groups and their members as they were at one moment.
+  list(): Promise<GroupWithMembers[]>
+  ofMember(memberId: Id): Promise<Pick<Group, "id" | "name">[]>
+  // `key` is the name as it is compared. False if another group has it.
+  add(group: Group & { key: string }, at: Timestamp): Promise<boolean>
+  update(id: Id, change: Partial<Group & { key: string }>, at: Timestamp): Promise<"done" | "not_found" | "name_taken">
+  // With its memberships. False if there is no such group.
+  remove(id: Id): Promise<boolean>
+  // Puts the member into the group since `addedAt`, or takes them out for null. An earlier membership stays as it is.
+  setMember(id: Id, memberId: Id, addedAt: Timestamp | null): Promise<MembershipStatus>
+}

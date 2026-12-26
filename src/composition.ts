@@ -30,6 +30,7 @@ import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from ".
 import { createIntakeActivity, createIntakeService } from "./application/intake"
 import { createMemberHandlers } from "./application/members"
 import { createSettingsHandlers } from "./application/settings"
+import { createOrganizationHandlers, defineWorkspace } from "./application/organization"
 import { memberPeople, type People, presetPeople } from "./application/people"
 import { createSetupService } from "./application/setup"
 import { CALLBACK_PATH, createSignIn } from "./application/sign-in"
@@ -44,6 +45,7 @@ import { createCandidateStore } from "./infrastructure/postgres/candidate-store"
 import { createCanonicalStores } from "./infrastructure/postgres/canonical-stores"
 import { CALL_LIMIT_MS, type Database, migrateDatabase, openDatabase, probeDatabase } from "./infrastructure/postgres/database"
 import { createDispatchStore } from "./infrastructure/postgres/dispatch-store"
+import { createGroupStore } from "./infrastructure/postgres/group-store"
 import { createIntakeStore } from "./infrastructure/postgres/intake-store"
 import { createInteractionStore } from "./infrastructure/postgres/interaction-store"
 import { createMemberStore } from "./infrastructure/postgres/member-store"
@@ -62,7 +64,7 @@ import { createDream } from "./modules/dream"
 import { createIngestion, humanTaskIdOf, type Ingestion } from "./modules/ingestion"
 import { createInteraction, type Interaction } from "./modules/interaction"
 import { createCandidateReviewer, createInvestigator, createSkeptic } from "./modules/investigation"
-import { AdminProblem, createMembers, type Members } from "./modules/members"
+import { AdminProblem, createGroups, createMembers, type Groups, type Members } from "./modules/members"
 import { createMemory, type Memory } from "./modules/memory"
 import { createSessions, type Sessions } from "./modules/sessions"
 import { createSettings, type SettingsService } from "./modules/settings"
@@ -271,7 +273,7 @@ export type Application = Platform & {
   interaction: Interaction
   // M6: the topic catalog.
   topics: Topics
-  // The workspace, its groups and the preset members.
+  // What workspace.yaml says: the ID and the first name of the workspace, and the preset members with their groups.
   directory: Directory
   // Versioned settings and their secrets. Each owner defines its own area.
   settings: SettingsService
@@ -504,16 +506,17 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { reviewer, skeptic: createSkeptic({ ...skepticPorts, topics }), publisher: interaction, tickets: interaction }
   }
 
-  const { identity, people, members } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
+  const { identity, people, members, groups } = await identify(options.identity ?? { kind: "unconfigured", problems: ["No identity was chosen"] })
 
-  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null }> {
+  async function identify(option: IdentityOption): Promise<{ identity: IdentityService; people: People; members: Members | null; groups: Groups | null }> {
     const preset = presetPeople(directory)
-    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null }
-    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null }
+    if (option.kind === "simulated") return { identity: simulatedIdentity(preset), people: preset, members: null, groups: null }
+    if (option.kind === "unconfigured") return { identity: unconfiguredIdentity(option.problems), people: preset, members: null, groups: null }
     // Accounts (#86).
     const { allowedDomain, sessionSecret } = option.config
     const members = createMembers({ store: createMemberStore(database), clock, allowedDomain, bootstrapAdminEmail: option.config.bootstrapAdminEmail })
-    const people = memberPeople({ members, participants: interaction.participants, preset: directory })
+    const groups = createGroups({ store: createGroupStore(database), clock })
+    const people = memberPeople({ members, groups, participants: interaction.participants, preset: directory })
     // Another domain than before cuts off everybody of the earlier one. Their sessions go for good, so that the earlier
     // domain brings none back.
     const sessions = createSessions({ store: createSessionStore(database), tokens: createSessionTokens(sessionSecret), clock })
@@ -521,7 +524,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     if (count > 0) log("sessions_ended", { count, reason: "GOOGLE_ALLOWED_DOMAIN does not allow these accounts" })
     // Settled here once, because the setting needs a restart and the last eligible Admin cannot be removed.
     const problem = await members.adminProblem()
-    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members }
+    return { identity: problem ? unconfiguredIdentity([ADMIN_PROBLEMS[problem]]) : signInWith(option, members, sessions), people, members, groups }
   }
 
   // Sign-in with Google (#85).
@@ -556,6 +559,8 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     return { core, memory }
   }
 
+  const workspace = defineWorkspace(settingsService, directory.workspace)
+
   // One application service per group of operations.
   const api = createApi(
     API_OPERATIONS,
@@ -564,12 +569,14 @@ export async function compose(config: Config, options: CompositionOptions): Prom
       ...createSettingsHandlers(settingsService),
       // Members (#86).
       ...createMemberHandlers({ people, members }),
+      // Workspace and groups (#95).
+      ...createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }),
       // Setup and personal welcome (#88).
       ...setup.handlers,
       // Status (#88).
       ...createStatusHandlers({ records, probe, process: processFacts, now }),
       ...createWorkspaceHandlers({
-        workspace: directory.workspace,
+        workspace: async () => ({ id: directory.workspace.id, name: (await workspace.current()).values.name }),
         people,
         authentication: identity.authentication,
         welcome: setup.welcome,

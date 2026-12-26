@@ -72,6 +72,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of the members that every filter lets through. `listMembers` has all of them at once, for a mention */
+        get: operations["searchMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One member with the groups. `not_found` for somebody who only stands in earlier records */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
+         * @description Only for an Admin.
+         */
+        patch: operations["updateMember"];
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -88,26 +126,6 @@ export interface paths {
         head?: never;
         /** Changes the own display name and job title. Null removes one, and what is left out stays. Address, avatar and role are not editable here. `unsupported` for a simulated member */
         patch: operations["updateProfile"];
-        trace?: never;
-    };
-    "/api/members/{memberId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Changes a role, or disables an account and ends its sessions. `conflict` if no active Admin would be left, and `unsupported` for simulated members
-         * @description Only for an Admin.
-         */
-        patch: operations["updateMember"];
         trace?: never;
     };
     "/api/setup": {
@@ -527,6 +545,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Name and description of the Workspace */
+        get: operations["getWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the name or the description. What is left out stays. `conflict` if somebody else changed them meanwhile
+         * @description Only for an Admin.
+         */
+        patch: operations["updateWorkspace"];
+        trace?: never;
+    };
+    "/api/workspace/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Brings back the name and the description of the installation. `conflict` if somebody else changed them meanwhile
+         * @description Only for an Admin.
+         */
+        post: operations["resetWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups by name. They sort people and change neither what anybody sees nor what is investigated */
+        get: operations["listGroups"];
+        put?: never;
+        /**
+         * Creates an empty group. `unsupported` for simulated members, like every change of a group
+         * @description Only for an Admin.
+         */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One group with its members */
+        get: operations["getGroup"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes the group and touches no member. `not_found` if it is gone already
+         * @description Only for an Admin.
+         */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Changes the name or the description. What is left out stays
+         * @description Only for an Admin.
+         */
+        patch: operations["updateGroup"];
+        trace?: never;
+    };
+    "/api/groups/{groupId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Puts a member into the group, beside any other group. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        put: operations["addGroupMember"];
+        post?: never;
+        /**
+         * Takes a member out of the group. Again, it changes nothing
+         * @description Only for an Admin.
+         */
+        delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -925,6 +1054,8 @@ export interface components {
         /** @description An exact revision, `<belief_id>@<revision>` */
         BeliefKeyParam: string;
         SourceLocator: string;
+        /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
+        ExpectedVersion: number;
         ApiFailure: {
             error: {
                 /** @enum {string} */
@@ -955,6 +1086,40 @@ export interface components {
         Group: {
             id: components["schemas"]["Id"];
             name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+        };
+        MemberRow: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
+            groupIds: components["schemas"]["Id"][];
+            /** @description Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in */
+            signIns: {
+                firstAt: components["schemas"]["Timestamp"];
+                lastAt: components["schemas"]["Timestamp"];
+            } | null;
+        };
+        MemberDetail: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            title: components["schemas"]["Text"] | null;
+            email: string | null;
+            avatarUrl: string | null;
+            /** @enum {string} */
+            role: "admin" | "member";
+            isActive: boolean;
+            groupIds: components["schemas"]["Id"][];
+            /** @description Only for an Admin and for the member. Null for anybody else, and for a simulated member, who never signs in */
+            signIns: {
+                firstAt: components["schemas"]["Timestamp"];
+                lastAt: components["schemas"]["Timestamp"];
+            } | null;
+            groups: components["schemas"]["Group"][];
         };
         Profile: {
             member: components["schemas"]["Member"];
@@ -1784,6 +1949,44 @@ export interface components {
             /** @description The names of what changed or should have. Never a value */
             keys: components["schemas"]["Text"][];
         };
+        WorkspaceView: {
+            /** @description There is one Workspace, so no operation asks for this */
+            id: components["schemas"]["Id"];
+            /** @description What `GET /api/session` tells too */
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description What a reset brings back. It comes with the installation */
+            defaults: {
+                name: components["schemas"]["Text"];
+                description: components["schemas"]["Text"] | null;
+            };
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+        };
+        GroupSummary: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description Also counts disabled accounts */
+            memberCount: number;
+        };
+        GroupDetail: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["Text"];
+            description: components["schemas"]["Text"] | null;
+            /** @description Also counts disabled accounts */
+            memberCount: number;
+            /** @description Active ones by name, then disabled ones */
+            members: components["schemas"]["Member"][];
+        };
         IntakeCapabilities: {
             github: {
                 branch: components["schemas"]["Text"];
@@ -2063,24 +2266,6 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description This build does not support what was asked */
-        Error_unsupported: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "unsupported",
-                 *         "message": "This build does not support what was asked",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
         /** @description There is no such record */
         Error_not_found: {
             headers: {
@@ -2117,6 +2302,24 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
+        /** @description This build does not support what was asked */
+        Error_unsupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "unsupported",
+                 *         "message": "This build does not support what was asked",
+                 *         "retryable": false
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiFailure"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -2129,10 +2332,13 @@ export type Timestamp = components['schemas']['Timestamp'];
 export type BeliefRef = components['schemas']['BeliefRef'];
 export type BeliefKeyParam = components['schemas']['BeliefKeyParam'];
 export type SourceLocator = components['schemas']['SourceLocator'];
+export type ExpectedVersion = components['schemas']['ExpectedVersion'];
 export type ApiFailure = components['schemas']['ApiFailure'];
 export type Directory = components['schemas']['Directory'];
 export type Member = components['schemas']['Member'];
 export type Group = components['schemas']['Group'];
+export type MemberRow = components['schemas']['MemberRow'];
+export type MemberDetail = components['schemas']['MemberDetail'];
 export type Profile = components['schemas']['Profile'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
 export type NextAction = components['schemas']['NextAction'];
@@ -2184,6 +2390,9 @@ export type TopicSummary = components['schemas']['TopicSummary'];
 export type SettingsSummary = components['schemas']['SettingsSummary'];
 export type SecretState = components['schemas']['SecretState'];
 export type SettingsChange = components['schemas']['SettingsChange'];
+export type WorkspaceView = components['schemas']['WorkspaceView'];
+export type GroupSummary = components['schemas']['GroupSummary'];
+export type GroupDetail = components['schemas']['GroupDetail'];
 export type IntakeCapabilities = components['schemas']['IntakeCapabilities'];
 export type RepositoryView = components['schemas']['RepositoryView'];
 export type RepositoryStatus = components['schemas']['RepositoryStatus'];
@@ -2199,9 +2408,9 @@ export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
 export type ResponseErrorForbidden = components['responses']['Error_forbidden'];
 export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
-export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
 export type ResponseErrorNotFound = components['responses']['Error_not_found'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
+export type ResponseErrorUnsupported = components['responses']['Error_unsupported'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -2341,12 +2550,14 @@ export interface operations {
                      *       ],
                      *       "groups": [
                      *         {
-                     *           "id": "product",
-                     *           "name": "Product"
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway"
                      *         },
                      *         {
-                     *           "id": "engineering",
-                     *           "name": "Engineering"
+                     *           "id": "product",
+                     *           "name": "Product",
+                     *           "description": null
                      *         }
                      *       ]
                      *     }
@@ -2356,6 +2567,181 @@ export interface operations {
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    searchMembers: {
+        parameters: {
+            query?: {
+                /** @description Every word of it occurs in the name, the address or the job title, in any case */
+                text?: components["schemas"]["Text"];
+                role?: "admin" | "member";
+                status?: "active" | "disabled";
+                /** @description Lets nobody through if there is no such group */
+                group?: components["schemas"]["Id"];
+                /** @description `role`: Admins first. `last_sign_in`: the latest first, only for an Admin and otherwise `forbidden`. Then by name */
+                sort?: "name" | "role" | "last_sign_in";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ],
+                     *           "signIns": {
+                     *             "firstAt": "2026-12-18T10:00:00.000Z",
+                     *             "lastAt": "2026-12-20T07:45:00.000Z"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "total": 1,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["MemberRow"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "member",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ],
+                     *       "signIns": {
+                     *         "firstAt": "2026-12-18T10:00:00.000Z",
+                     *         "lastAt": "2026-12-20T07:45:00.000Z"
+                     *       },
+                     *       "groups": [
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "role": "admin"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "admin" | "member";
+                    isActive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "robin",
+                     *       "name": "Robin Park",
+                     *       "title": "Backend engineer",
+                     *       "email": "robin@example.com",
+                     *       "avatarUrl": null,
+                     *       "role": "admin",
+                     *       "isActive": true,
+                     *       "groupIds": [
+                     *         "engineering"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };
@@ -2458,63 +2844,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
-            422: components["responses"]["Error_unsupported"];
-            500: components["responses"]["Error_internal"];
-            503: components["responses"]["Error_unavailable"];
-        };
-    };
-    updateMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memberId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "role": "admin"
-                 *     }
-                 */
-                "application/json": {
-                    /** @enum {string} */
-                    role?: "admin" | "member";
-                    isActive?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description The answer */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "robin",
-                     *       "name": "Robin Park",
-                     *       "title": "Backend engineer",
-                     *       "email": "robin@example.com",
-                     *       "avatarUrl": null,
-                     *       "role": "admin",
-                     *       "isActive": true,
-                     *       "groupIds": [
-                     *         "engineering"
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Member"];
-                };
-            };
-            400: components["responses"]["Error_invalid_input"];
-            401: components["responses"]["Error_unauthenticated"];
-            403: components["responses"]["Error_forbidden"];
-            404: components["responses"]["Error_not_found"];
-            409: components["responses"]["Error_conflict"];
             422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
@@ -6032,6 +6361,536 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": null,
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 0,
+                     *       "origin": "default",
+                     *       "updatedAt": null,
+                     *       "updatedBy": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "description": "What the gateway team knows and has agreed on."
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    name?: components["schemas"]["Text"];
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": "What the gateway team knows and has agreed on.",
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 1,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:22:00.000Z",
+                     *       "updatedBy": "alex"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    resetWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "default",
+                     *       "name": "BeliefLoop",
+                     *       "description": null,
+                     *       "defaults": {
+                     *         "name": "BeliefLoop",
+                     *         "description": null
+                     *       },
+                     *       "version": 2,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:24:00.000Z",
+                     *       "updatedBy": "alex"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceView"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: {
+                /** @description Every word of it occurs in the name or the description, in any case */
+                text?: components["schemas"]["Text"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "engineering",
+                     *           "name": "Engineering",
+                     *           "description": "Who builds and runs the gateway",
+                     *           "memberCount": 1
+                     *         },
+                     *         {
+                     *           "id": "product",
+                     *           "name": "Product",
+                     *           "description": null,
+                     *           "memberCount": 1
+                     *         }
+                     *       ],
+                     *       "total": 2,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["GroupSummary"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Support"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other group has it, in whatever letter case. `conflict` otherwise */
+                    name: components["schemas"]["Text"];
+                    /** @default null */
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "group-support",
+                     *       "name": "Support",
+                     *       "description": null,
+                     *       "memberCount": 0,
+                     *       "members": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 1,
+                     *       "members": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deleted": "engineering"
+                     *     }
+                     */
+                    "application/json": {
+                        deleted: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Platform"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description No other group has it, in whatever letter case. `conflict` otherwise */
+                    name?: components["schemas"]["Text"];
+                    description?: components["schemas"]["Text"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Platform",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 1,
+                     *       "members": [
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            409: components["responses"]["Error_conflict"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    addGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 2,
+                     *       "members": [
+                     *         {
+                     *           "id": "alex",
+                     *           "name": "Alex Chen",
+                     *           "title": "Product lead",
+                     *           "email": "alex@example.com",
+                     *           "avatarUrl": "https://example.com/alex.png",
+                     *           "role": "admin",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering",
+                     *             "product"
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "robin",
+                     *           "name": "Robin Park",
+                     *           "title": "Backend engineer",
+                     *           "email": "robin@example.com",
+                     *           "avatarUrl": null,
+                     *           "role": "member",
+                     *           "isActive": true,
+                     *           "groupIds": [
+                     *             "engineering"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    removeGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: components["schemas"]["Id"];
+                memberId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "engineering",
+                     *       "name": "Engineering",
+                     *       "description": "Who builds and runs the gateway",
+                     *       "memberCount": 0,
+                     *       "members": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GroupDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

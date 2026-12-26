@@ -70,12 +70,88 @@ Response:
   ],
   "groups": [
     {
-      "id": "product",
-      "name": "Product"
+      "id": "engineering",
+      "name": "Engineering",
+      "description": "Who builds and runs the gateway"
     },
     {
+      "id": "product",
+      "name": "Product",
+      "description": null
+    }
+  ]
+}
+```
+
+</details>
+
+### GET /api/members/search
+
+One page of the members that every filter lets through. `listMembers` has all of them at once, for a mention. Operation `searchMembers`. Errors: `forbidden`.
+
+Query: `text`, `role` (admin, member), `status` (active, disabled), `group`, `sort` (name, role, last_sign_in) = name, `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "robin",
+      "name": "Robin Park",
+      "title": "Backend engineer",
+      "email": "robin@example.com",
+      "avatarUrl": null,
+      "role": "member",
+      "isActive": true,
+      "groupIds": [
+        "engineering"
+      ],
+      "signIns": {
+        "firstAt": "2026-12-18T10:00:00.000Z",
+        "lastAt": "2026-12-20T07:45:00.000Z"
+      }
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
+### GET /api/members/:memberId
+
+One member with the groups. `not_found` for somebody who only stands in earlier records. Operation `getMember`. Errors: `not_found`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "id": "robin",
+  "name": "Robin Park",
+  "title": "Backend engineer",
+  "email": "robin@example.com",
+  "avatarUrl": null,
+  "role": "member",
+  "isActive": true,
+  "groupIds": [
+    "engineering"
+  ],
+  "signIns": {
+    "firstAt": "2026-12-18T10:00:00.000Z",
+    "lastAt": "2026-12-20T07:45:00.000Z"
+  },
+  "groups": [
+    {
       "id": "engineering",
-      "name": "Engineering"
+      "name": "Engineering",
+      "description": "Who builds and runs the gateway"
     }
   ]
 }
@@ -3260,7 +3336,336 @@ Response:
 
 ## Workspace and groups
 
+### GET /api/workspace
 
+Name and description of the Workspace. Operation `getWorkspace`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "id": "default",
+  "name": "BeliefLoop",
+  "description": null,
+  "defaults": {
+    "name": "BeliefLoop",
+    "description": null
+  },
+  "version": 0,
+  "origin": "default",
+  "updatedAt": null,
+  "updatedBy": null
+}
+```
+
+</details>
+
+### PATCH /api/workspace
+
+Changes the name or the description. What is left out stays. `conflict` if somebody else changed them meanwhile. Operation `updateWorkspace`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 0,
+  "description": "What the gateway team knows and has agreed on."
+}
+```
+
+Response:
+
+```json
+{
+  "id": "default",
+  "name": "BeliefLoop",
+  "description": "What the gateway team knows and has agreed on.",
+  "defaults": {
+    "name": "BeliefLoop",
+    "description": null
+  },
+  "version": 1,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:22:00.000Z",
+  "updatedBy": "alex"
+}
+```
+
+</details>
+
+### POST /api/workspace/reset
+
+Brings back the name and the description of the installation. `conflict` if somebody else changed them meanwhile. Operation `resetWorkspace`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 1
+}
+```
+
+Response:
+
+```json
+{
+  "id": "default",
+  "name": "BeliefLoop",
+  "description": null,
+  "defaults": {
+    "name": "BeliefLoop",
+    "description": null
+  },
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:24:00.000Z",
+  "updatedBy": "alex"
+}
+```
+
+</details>
+
+### GET /api/groups
+
+Groups by name. They sort people and change neither what anybody sees nor what is investigated. Operation `listGroups`.
+
+Query: `text`, `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "description": "Who builds and runs the gateway",
+      "memberCount": 1
+    },
+    {
+      "id": "product",
+      "name": "Product",
+      "description": null,
+      "memberCount": 1
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
+### GET /api/groups/:groupId
+
+One group with its members. Operation `getGroup`. Errors: `not_found`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "id": "engineering",
+  "name": "Engineering",
+  "description": "Who builds and runs the gateway",
+  "memberCount": 1,
+  "members": [
+    {
+      "id": "robin",
+      "name": "Robin Park",
+      "title": "Backend engineer",
+      "email": "robin@example.com",
+      "avatarUrl": null,
+      "role": "member",
+      "isActive": true,
+      "groupIds": [
+        "engineering"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+### POST /api/groups
+
+Creates an empty group. `unsupported` for simulated members, like every change of a group. Operation `createGroup`. Only for an Admin. Errors: `forbidden`, `conflict`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "name": "Support"
+}
+```
+
+Response:
+
+```json
+{
+  "id": "group-support",
+  "name": "Support",
+  "description": null,
+  "memberCount": 0,
+  "members": []
+}
+```
+
+</details>
+
+### PATCH /api/groups/:groupId
+
+Changes the name or the description. What is left out stays. Operation `updateGroup`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "name": "Platform"
+}
+```
+
+Response:
+
+```json
+{
+  "id": "engineering",
+  "name": "Platform",
+  "description": "Who builds and runs the gateway",
+  "memberCount": 1,
+  "members": [
+    {
+      "id": "robin",
+      "name": "Robin Park",
+      "title": "Backend engineer",
+      "email": "robin@example.com",
+      "avatarUrl": null,
+      "role": "member",
+      "isActive": true,
+      "groupIds": [
+        "engineering"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+### DELETE /api/groups/:groupId
+
+Deletes the group and touches no member. `not_found` if it is gone already. Operation `deleteGroup`. Only for an Admin. Errors: `forbidden`, `not_found`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "deleted": "engineering"
+}
+```
+
+</details>
+
+### PUT /api/groups/:groupId/members/:memberId
+
+Puts a member into the group, beside any other group. Again, it changes nothing. Operation `addGroupMember`. Only for an Admin. Errors: `forbidden`, `not_found`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "id": "engineering",
+  "name": "Engineering",
+  "description": "Who builds and runs the gateway",
+  "memberCount": 2,
+  "members": [
+    {
+      "id": "alex",
+      "name": "Alex Chen",
+      "title": "Product lead",
+      "email": "alex@example.com",
+      "avatarUrl": "https://example.com/alex.png",
+      "role": "admin",
+      "isActive": true,
+      "groupIds": [
+        "engineering",
+        "product"
+      ]
+    },
+    {
+      "id": "robin",
+      "name": "Robin Park",
+      "title": "Backend engineer",
+      "email": "robin@example.com",
+      "avatarUrl": null,
+      "role": "member",
+      "isActive": true,
+      "groupIds": [
+        "engineering"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+### DELETE /api/groups/:groupId/members/:memberId
+
+Takes a member out of the group. Again, it changes nothing. Operation `removeGroupMember`. Only for an Admin. Errors: `forbidden`, `not_found`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "id": "engineering",
+  "name": "Engineering",
+  "description": "Who builds and runs the gateway",
+  "memberCount": 0,
+  "members": []
+}
+```
+
+</details>
 
 ## Sign-in settings
 

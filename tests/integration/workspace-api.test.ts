@@ -64,7 +64,7 @@ function serve({ database = migrated.database, clock = new ControlledClock(), st
     ...ports,
   })
   const logged: string[] = []
-  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ workspace: directory.workspace, people, interaction, topics, canonical: core, clock, session, authentication: "simulated", welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }), {
+  const api = createApi(WORKSPACE_OPERATIONS, createWorkspaceHandlers({ workspace: async () => directory.workspace, people, interaction, topics, canonical: core, clock, session, authentication: "simulated", welcome: async () => ({ setupCompletedAt: null, onboardedAt: null }) }), {
     log: event => logged.push(event),
     ...simulatedApi(),
   })

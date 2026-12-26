@@ -15,6 +15,18 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/me": "member",
   "PATCH /api/me": "member",
   "PATCH /api/members/:memberId": "admin",
+  "GET /api/members/search": "member",
+  "GET /api/members/:memberId": "member",
+  "GET /api/workspace": "member",
+  "PATCH /api/workspace": "admin",
+  "POST /api/workspace/reset": "admin",
+  "GET /api/groups": "member",
+  "GET /api/groups/:groupId": "member",
+  "POST /api/groups": "admin",
+  "PATCH /api/groups/:groupId": "admin",
+  "DELETE /api/groups/:groupId": "admin",
+  "PUT /api/groups/:groupId/members/:memberId": "admin",
+  "DELETE /api/groups/:groupId/members/:memberId": "admin",
   "GET /api/setup": "member",
   "POST /api/setup/completion": "admin",
   "GET /api/me/onboarding": "member",
@@ -75,7 +87,7 @@ describe("permissions", () => {
   })
 
   test("every write to a source, to the shared setup or to another account needs an Admin", () => {
-    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members)\b/.test(path)
+    const administers = ({ path }: { path: string }) => /^\/api\/(integrations|documents|setup|members|groups|workspace)\b/.test(path)
     expect(writes.filter(route => administers(route) !== (route.access === "admin"))).toEqual([])
   })
 

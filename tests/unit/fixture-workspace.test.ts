@@ -11,6 +11,7 @@ function open() {
   const clock = { now: Date.UTC(2026, 11, 21) }
   const api = createApi(API_OPERATIONS, createFixtureWorkspace({ now: () => clock.now, processingMs: 1000 }), {
     log: () => undefined,
+    mode: "fixture",
     ...exampleApi(),
   })
   const send = async (method: string, path: string, body?: object, member = "alex") => {
