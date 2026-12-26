@@ -39,11 +39,13 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 - **Retries.** An investigation, a review and a check of Dream share their calls between all attempts. A failed extraction starts again with its 4 calls, also when somebody presses "Try again".
 - **Tokens** are a soft limit: 500,000 for an extraction, 60,000 for a unit, 40,000 for a review and for a check of Dream. The last call can pass it.
 - A refused key or an unknown model stops the work, and the tasks wait. It goes on when an Admin changes the model settings, and never against a pause. The same holds for an account without credit: once it has some, store the key again, or restart.
-- **Another model** for a role costs what that provider asks. The limits count calls and tokens and know no prices.
+- **Another model** for a role costs what that provider asks. The limits count calls and tokens, also if a [price](#what-it-comes-to) is known.
 - A test of a provider asks for its list of models only and costs nothing.
 
 ## What it comes to
 
 The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD in one run, and 163 calls and 0.21 USD in a later one. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. `GET /api/settings/models/usage` gives an Admin the totals by model and role for up to 31 days. It leaves out the private reviews and says so.
+
+`GET /api/analytics/usage` splits the same calls by time, role, model, profile, task and source. Work that several sources caused is told as shared and never divided. A cost is an estimate and no bill. It exists only for a model whose price an Admin entered with `PATCH /api/settings/models/prices`, and it is computed once, when the call is made. A later price changes no earlier estimate. Without a price or without reported tokens the cost is unknown, and a model that runs on the server costs 0. No limit depends on a price.
 
 Paid commands that a person starts, such as the evaluations, `demo:walk` and `smoke:generation`, are marked in [AGENTS.md](../AGENTS.md#build-test-verify).

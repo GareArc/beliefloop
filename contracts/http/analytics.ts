@@ -3,7 +3,8 @@ import { BeliefKind } from "../cognition/belief"
 import { Classification, ReviewDelivery } from "../judgment"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { NotShown } from "./entity"
-import { HttpMethod, ImplementationStatus, operation } from "./operation"
+import { UsageExcludes } from "./models"
+import { HttpMethod, operation } from "./operation"
 import { TopicRef } from "./workspace"
 
 // Counts and trends over time, so that no client loads whole lists to add them up. See #101. Owner: a read model over the
@@ -126,7 +127,7 @@ export const UsageTotals = z.strictObject({
   cachedInputTokens: Tokens.describe("The part of the input that the provider took from its cache"),
   outputTokens: Tokens,
   totalTokens: Tokens,
-  estimatedCostUsd: measured(z.number().nonnegative(), "An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free"),
+  estimatedCostUsd: measured(z.number().nonnegative(), "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"),
 })
 export type UsageTotals = z.infer<typeof UsageTotals>
 
@@ -134,6 +135,14 @@ export type UsageTotals = z.infer<typeof UsageTotals>
 export const AnalyzedRole = { Provider: "provider", Investigator: "investigator", Skeptic: "skeptic", Dream: "dream", Assistant: "assistant" } as const
 export type AnalyzedRole = ValueOf<typeof AnalyzedRole>
 const role = z.enum(AnalyzedRole).describe("`provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members")
+
+// What work belongs to: whatever was read to begin it, followed back over everything that it caused.
+// - repository: its pull requests. document: its versions.
+// - conclusions: what members concluded in Tickets, all together.
+export const UsageSourceKind = { Repository: "repository", Document: "document", Conclusions: "conclusions" } as const
+export type UsageSourceKind = ValueOf<typeof UsageSourceKind>
+// The most lines that a split by task or by source names one by one.
+export const USAGE_LINES = 50
 
 const Milliseconds = z.int().nonnegative()
 export const RunTotals = z.strictObject({
@@ -159,7 +168,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/overview",
       summary: "The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`",
-      status: ImplementationStatus.Planned,
       query: periodQuery,
       response: z.strictObject({
         ...periodAnswer,
@@ -191,7 +199,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/tickets",
       summary: "Published and resolved Tickets over time. Every filter narrows it",
-      status: ImplementationStatus.Planned,
       query: { ...trendQuery, topic: Id.optional(), classification: z.enum(Classification).optional(), delivery: z.enum(ReviewDelivery).optional() },
       response: trendOf(
         { published: Count, resolved: Count, openAtEnd: Count.describe("Open at the end of the bucket, or now if it is not over") },
@@ -211,7 +218,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/beliefs",
       summary: "Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality",
-      status: ImplementationStatus.Planned,
       query: { ...trendQuery, kind: z.enum(BeliefKind).optional() },
       response: trendOf({ recorded: byKind, retired: Count, activeAtEnd: Count }, { totals: z.strictObject({ recorded: byKind, retired: Count, replaced: Count.describe("How many of the retired ones name a replacement") }) }),
     }),
@@ -221,7 +227,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/sources",
       summary: "What each repository and all documents brought in, and how current each one is",
-      status: ImplementationStatus.Planned,
       query: trendQuery,
       response: trendOf(
         { admitted: Count, empty: Count, failed: Count },
@@ -244,7 +249,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/topics",
       summary: "How the Tickets that were published in a period spread over the active Topics",
-      status: ImplementationStatus.Planned,
       query: periodQuery,
       response: z.strictObject({
         ...periodAnswer,
@@ -259,7 +263,6 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/runs",
       summary: "The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private",
-      status: ImplementationStatus.Planned,
       query: { ...trendQuery, role: role.optional() },
       response: trendOf({ runs: Count, failed: Count }, { totals: RunTotals, byRole: z.array(z.strictObject({ role, ...RunTotals.shape })).describe("Only roles that ran") }),
     }),
@@ -269,12 +272,41 @@ export const ANALYTICS_OPERATIONS = {
       method: HttpMethod.Get,
       path: "/api/analytics/usage",
       summary: "Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions",
-      status: ImplementationStatus.Planned,
       query: { ...trendQuery, role: role.optional(), model: Text.optional() },
       response: trendOf(UsageTotals.shape, {
         totals: UsageTotals,
         byRole: z.array(z.strictObject({ role, ...UsageTotals.shape })),
-        byModel: z.array(z.strictObject({ model: Text, ...UsageTotals.shape })).describe("By the name of the model that answered, with its provider in front"),
+        byModel: z
+          .array(z.strictObject({ model: Text, isPaid: z.boolean().describe("False for a model that runs on the server itself"), ...UsageTotals.shape }))
+          .describe("By the name of the model that answered, with its provider in front"),
+        byProfile: z.array(z.strictObject({ profile: Text, ...UsageTotals.shape })).describe("By the profile at the time of the call, also if it was changed or removed since"),
+        withoutRole: UsageTotals.describe("Calls whose record does not say who made them. `byRole` and this add up to `totals`"),
+        byTask: z
+          .strictObject({
+            tasks: z
+              .array(z.strictObject({ taskId: Id.describe("The same for every attempt, and the ID of the judgment if it made one"), role: role.nullable(), ...UsageTotals.shape }))
+              .describe(`The ${USAGE_LINES} that cost the most. While no cost is known, those with the most tokens`),
+            others: z.strictObject({ tasks: Count, ...UsageTotals.shape }).describe("All other ones together. Answers of the assistant are always here, because a conversation belongs to one member"),
+          })
+          .describe("Every call counts for exactly one task, so both parts add up to `totals`"),
+        bySource: z
+          .strictObject({
+            sources: z
+              .array(
+                z.strictObject({
+                  kind: z.enum(UsageSourceKind).describe("`repository`: its pull requests. `document`: all its versions. `conclusions`: the conclusions of all Tickets together"),
+                  name: Text.nullable().describe("The repository or the document. Null for `conclusions`"),
+                  ...UsageTotals.shape,
+                  sharedCalls: Count.describe("Calls that it caused together with something else. They are in `shared` and not in the other numbers here. Two sources can both name the same call, so never add these up"),
+                }),
+              )
+              .describe(`What was caused by one source alone: the ${USAGE_LINES} that cost the most`),
+            others: z.strictObject({ sources: Count, ...UsageTotals.shape }).describe("All further sources together"),
+            shared: UsageTotals.describe("Work with several causes, such as an investigation of Beliefs from two sources. It is not divided, because nothing says which part belongs to which"),
+            unattributed: UsageTotals.describe("Work that no source caused, such as periodic exploration and answers of the assistant, or whose cause is not recorded"),
+          })
+          .describe("Every call counts in exactly one of the four parts, so they add up to `totals`. A source counts for its own reading and for everything that followed from it"),
+        excludes: UsageExcludes,
       }),
     }),
   ),

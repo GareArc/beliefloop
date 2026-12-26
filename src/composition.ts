@@ -56,7 +56,7 @@ export async function compose(config: Config, options: CompositionOptions): Prom
     {
       ...createKnowledge({ ...foundation, ...cognition, people, authentication: identity.authentication, welcome: operations.welcome, workspace, session: options.session }),
       ...createAdministration({ ...foundation, ...cognition, ...identified, workspace }),
-      ...createMeasurement(foundation),
+      ...createMeasurement({ ...foundation, topics, people }),
       ...operations.handlers,
     },
     { log, authenticate: identity.authenticate, exchanges: { operations: AUTH_EXCHANGES, handlers: identity.exchanges }, publicOrigin: identity.publicOrigin, mode: options.session?.mode, document: openApi },
